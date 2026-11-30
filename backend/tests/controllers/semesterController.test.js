@@ -21,7 +21,13 @@ const mockPeriodWorkflowPolicyVersion = {
     deleteMany: jest.fn(),
 };
 
+const mockProjectCatalog = {
+    count: jest.fn(),
+};
+
 const mockRubricVersion = {
+    count: jest.fn(),
+    findFirst: jest.fn(),
     findMany: jest.fn(),
     deleteMany: jest.fn(),
 };
@@ -32,6 +38,7 @@ const mockRubricCategory = {
 
 const mockPrisma = {
     semester: mockSemester,
+    projectCatalog: mockProjectCatalog,
     topic: mockTopic,
     topicRegistration: mockTopicRegistration,
     council: mockCouncil,
@@ -209,6 +216,142 @@ describe('semesterController', () => {
         expect(res.json).toHaveBeenCalledWith(expect.objectContaining({
             success: true,
         }));
+        expect(next).not.toHaveBeenCalled();
+    });
+
+    test('getSemesterReadiness returns canCreate=true when active catalog and active rubric exist', async () => {
+        const appliedDate = new Date('2026-02-15T08:30:00.000Z');
+        prisma.projectCatalog.count.mockResolvedValue(2);
+        prisma.rubricVersion.count.mockResolvedValue(1);
+        prisma.rubricVersion.findFirst.mockResolvedValue({
+            id: 11,
+            version: 'v1_standard_14',
+            title: 'Barem Chuẩn ĐATN',
+            status: 'ACTIVE',
+            isActive: true,
+            publishedAt: null,
+            lockedAt: appliedDate,
+            updatedAt: new Date('2026-02-10T00:00:00.000Z'),
+            createdAt: new Date('2026-02-01T00:00:00.000Z'),
+        });
+
+        const req = createMockReq();
+        const res = createMockRes();
+        const next = createNext();
+
+        await semesterController.getSemesterReadiness(req, res, next);
+
+        expect(prisma.projectCatalog.count).toHaveBeenCalledWith({ where: { isActive: true } });
+        expect(res.json).toHaveBeenCalledWith({
+            success: true,
+            data: {
+                canCreate: true,
+                checks: {
+                    projectCatalog: {
+                        passed: true,
+                        count: 2,
+                        silent: true,
+                    },
+                    rubric: {
+                        passed: true,
+                        count: 1,
+                        activeRubric: {
+                            id: 11,
+                            name: 'Barem Chuẩn ĐATN',
+                            title: 'Barem Chuẩn ĐATN',
+                            version: 'v1_standard_14',
+                            status: 'ACTIVE',
+                            appliedAt: appliedDate,
+                        },
+                        actionPath: '/admin/rubric-management',
+                    },
+                },
+            },
+        });
+        expect(next).not.toHaveBeenCalled();
+    });
+
+    test('getSemesterReadiness returns canCreate=false when active rubric is missing', async () => {
+        prisma.projectCatalog.count.mockResolvedValue(1);
+        prisma.rubricVersion.count.mockResolvedValue(0);
+        prisma.rubricVersion.findFirst.mockResolvedValue(null);
+
+        const req = createMockReq();
+        const res = createMockRes();
+        const next = createNext();
+
+        await semesterController.getSemesterReadiness(req, res, next);
+
+        expect(res.json).toHaveBeenCalledWith({
+            success: true,
+            data: {
+                canCreate: false,
+                checks: {
+                    projectCatalog: {
+                        passed: true,
+                        count: 1,
+                        silent: true,
+                    },
+                    rubric: {
+                        passed: false,
+                        count: 0,
+                        activeRubric: null,
+                        actionPath: '/admin/rubric-management',
+                    },
+                },
+            },
+        });
+        expect(next).not.toHaveBeenCalled();
+    });
+
+    test('getSemesterReadiness returns canCreate=false when active projectCatalog is missing (silent check)', async () => {
+        const publishedDate = new Date('2026-03-01T00:00:00.000Z');
+        prisma.projectCatalog.count.mockResolvedValue(0);
+        prisma.rubricVersion.count.mockResolvedValue(1);
+        prisma.rubricVersion.findFirst.mockResolvedValue({
+            id: 12,
+            version: 'v2_2026',
+            title: 'Barem 2026',
+            status: 'ACTIVE',
+            isActive: true,
+            publishedAt: publishedDate,
+            lockedAt: null,
+            updatedAt: publishedDate,
+            createdAt: publishedDate,
+        });
+
+        const req = createMockReq();
+        const res = createMockRes();
+        const next = createNext();
+
+        await semesterController.getSemesterReadiness(req, res, next);
+
+        expect(res.json).toHaveBeenCalledWith({
+            success: true,
+            data: {
+                canCreate: false,
+                checks: {
+                    projectCatalog: {
+                        passed: false,
+                        count: 0,
+                        silent: true,
+                    },
+                    rubric: {
+                        passed: true,
+                        count: 1,
+                        activeRubric: {
+                            id: 12,
+                            name: 'Barem 2026',
+                            title: 'Barem 2026',
+                            version: 'v2_2026',
+                            status: 'ACTIVE',
+                            appliedAt: publishedDate,
+                        },
+                        actionPath: '/admin/rubric-management',
+                    },
+                },
+            },
+        });
         expect(next).not.toHaveBeenCalled();
     });
 });

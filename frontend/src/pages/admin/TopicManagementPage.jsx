@@ -44,7 +44,7 @@ function TopicManagementPage() {
         const rawStatus = searchParams.get('status');
         return rawStatus && STATUS_TABS.some((tab) => tab.key === rawStatus) ? rawStatus : 'all';
     });
-    const [catalogFilter, setCatalogFilter] = useState('all');
+    const [catalogFilter, setCatalogFilter] = useState(null);
     const [semesterFilter, setSemesterFilter] = useState(() => {
         const rawSemesterId = searchParams.get('semesterId');
         const parsed = rawSemesterId ? Number(rawSemesterId) : null;
@@ -249,10 +249,12 @@ function TopicManagementPage() {
         setDrawerOpen(true);
     };
 
+    const effectiveCatalogFilter = catalogFilter || catalogs[0]?.id || null;
+
     const baseTopics = useMemo(() => {
         let list = topics;
-        if (catalogFilter !== 'all') {
-            const catId = Number(catalogFilter);
+        if (effectiveCatalogFilter) {
+            const catId = Number(effectiveCatalogFilter);
             list = list.filter((t) => t.projectCatalogId === catId || t.projectCatalog?.code === catalogFilter);
         }
         if (semesterFilter !== 'all') {
@@ -260,7 +262,7 @@ function TopicManagementPage() {
             list = list.filter((t) => t.semesterId === semId || t.semesterId === semesterFilter);
         }
         return list;
-    }, [topics, catalogFilter, semesterFilter]);
+    }, [topics, effectiveCatalogFilter, catalogFilter, semesterFilter]);
 
     const counts = useMemo(() => {
         return {
@@ -282,8 +284,8 @@ function TopicManagementPage() {
             const desc = (topic.description || '').toLowerCase();
             const mentorName = (topic.mentor?.fullName || '').toLowerCase();
             const mentorCode = (topic.mentor?.code || '').toLowerCase();
-            const studentName = (topic.registrations?.[0]?.student?.fullName || '').toLowerCase();
-            const studentCode = (topic.registrations?.[0]?.student?.code || '').toLowerCase();
+            const studentName = (topic.registrations?.[0]?.student?.fullName || (topic.proposedBy?.role === 'STUDENT' ? topic.proposedBy?.fullName : '') || '').toLowerCase();
+            const studentCode = (topic.registrations?.[0]?.student?.code || (topic.proposedBy?.role === 'STUDENT' ? topic.proposedBy?.code : '') || '').toLowerCase();
             return (
                 codeStr.includes(query) ||
                 title.includes(query) ||
@@ -333,9 +335,6 @@ function TopicManagementPage() {
                     <div className="text-sm font-bold text-slate-900 group-hover:text-[#0F766E] transition-colors line-clamp-2">
                         {text}
                     </div>
-                    {record.description && (
-                        <div className="text-xs text-slate-500 line-clamp-1">{record.description}</div>
-                    )}
                     <span className="text-[11px] text-slate-500 font-medium">
                         {record.semester?.name || 'Đợt đồ án'}
                     </span>
@@ -364,20 +363,36 @@ function TopicManagementPage() {
             key: 'student',
             width: 200,
             render: (_, record) => {
-                const reg = record.registrations?.[0];
-                if (!reg?.student) {
+                const regStudent = record.registrations?.[0]?.student;
+                const proposerStudent = record.proposedBy?.role === 'STUDENT' ? record.proposedBy : null;
+                const displayStudent = regStudent || proposerStudent;
+                if (!displayStudent) {
                     return <span className="text-xs text-slate-500 italic font-medium">Chưa có sinh viên</span>;
                 }
-                const sName = reg.student.fullName || 'SV';
+                const isProposerOnly = !regStudent && Boolean(proposerStudent);
+                const sName = displayStudent.fullName || 'SV';
                 const initial = sName.trim().split(' ').slice(-1)[0][0]?.toUpperCase() || 'S';
                 return (
                     <div className="flex items-center gap-2">
-                        <div className="w-7 h-7 rounded-full bg-slate-100 text-slate-700 flex items-center justify-center text-xs font-bold shrink-0 border border-slate-200">
+                        <div className={`w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold shrink-0 border ${
+                            isProposerOnly
+                                ? 'bg-amber-50 text-amber-700 border-amber-200'
+                                : 'bg-slate-100 text-slate-700 border-slate-200'
+                        }`}>
                             {initial}
                         </div>
                         <div className="min-w-0">
                             <span className="text-xs font-semibold text-slate-800 block truncate">{sName}</span>
-                            <span className="text-[10px] text-slate-500 font-mono font-medium">{reg.student.code || ''}</span>
+                            <div className="flex items-center gap-1.5 flex-wrap">
+                                {displayStudent.code && (
+                                    <span className="text-[10px] text-slate-500 font-mono font-medium">{displayStudent.code}</span>
+                                )}
+                                {isProposerOnly && (
+                                    <span className="text-[10px] font-semibold px-1.5 py-0 rounded bg-amber-50 text-amber-700 border border-amber-200">
+                                        SV đề xuất
+                                    </span>
+                                )}
+                            </div>
                         </div>
                     </div>
                 );
@@ -397,6 +412,10 @@ function TopicManagementPage() {
             align: 'right',
             render: (_, record) => {
                 const hasStudent = (record._count?.registrations || record.registrations?.length || 0) > 0;
+                const isStudentProposalForOtherMentor =
+                    record.status === 'PENDING' &&
+                    record.proposedBy?.role === 'STUDENT' &&
+                    record.mentorId !== user?.id;
                 return (
                     <div className="flex items-center justify-end gap-1.5">
                         <Button
@@ -405,7 +424,7 @@ function TopicManagementPage() {
                             onClick={() => handleOpenDrawer(record)}
                             className="text-xs font-medium border-slate-200"
                         >
-                            Thẩm định
+                            {isStudentProposalForOtherMentor ? 'Xem chi tiết' : 'Thẩm định'}
                         </Button>
                         {!hasStudent && (
                             <>
@@ -578,21 +597,18 @@ function TopicManagementPage() {
                             className="w-full sm:w-72"
                         />
                         <Select
-                            value={catalogFilter}
+                            value={effectiveCatalogFilter}
                             onChange={setCatalogFilter}
                             style={{ minWidth: 190 }}
-                            placeholder="Tất cả loại đồ án"
-                            options={[
-                                { value: 'all', label: 'Tất cả loại đồ án' },
-                                ...catalogs.map((c) => ({ value: c.id, label: `${c.code} - ${c.name}` })),
-                            ]}
+                            placeholder="Loại đồ án"
+                            options={catalogs.map((c) => ({ value: c.id, label: `${c.code} - ${c.name}` }))}
                         />
                         <Select
                             value={semesterFilter}
                             onChange={setSemesterFilter}
                             style={{ minWidth: 210 }}
                             options={[
-                                { value: 'all', label: 'Tất cả đợt đồ án' },
+                                { value: 'all', label: 'Tất cả học kỳ' },
                                 ...semesters,
                             ]}
                         />
@@ -759,6 +775,16 @@ function TopicManagementPage() {
 
                         {/* Thẩm định & Quyết định Admin */}
                         {drawerTopic.status === 'PENDING' && (
+                            drawerTopic.proposedBy?.role === 'STUDENT' && drawerTopic.mentorId !== user?.id ? (
+                                <div className="p-4 bg-sky-50/80 border border-sky-200 rounded-xl space-y-1.5">
+                                    <div className="font-bold text-sky-900 text-xs flex items-center gap-1.5">
+                                        <AuditOutlined /> Chờ Giảng viên hướng dẫn xem xét
+                                    </div>
+                                    <p className="text-xs text-sky-800 m-0 leading-relaxed">
+                                        Đề tài do sinh viên tự đề xuất gửi trực tiếp cho Giảng viên hướng dẫn. Chỉ Giảng viên hướng dẫn được chọn mới có quyền phê duyệt hoặc từ chối tiếp nhận.
+                                    </p>
+                                </div>
+                            ) : (
                             <div className="p-4 bg-amber-50/70 border border-amber-200 rounded-xl space-y-3 pt-3">
                                 <div className="flex items-center justify-between">
                                     <div className="font-bold text-amber-900 text-xs flex items-center gap-1.5">
@@ -805,6 +831,7 @@ function TopicManagementPage() {
                                     </Button>
                                 </div>
                             </div>
+                            )
                         )}
 
                         {drawerTopic.rejectReason && (

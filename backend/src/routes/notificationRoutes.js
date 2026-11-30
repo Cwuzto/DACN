@@ -65,13 +65,75 @@ router.post(
         authorizePermission(PERMISSIONS.NOTIFICATION_MANAGE),
         body('title').isString().trim().notEmpty().withMessage('title bắt buộc phải là chuỗi.'),
         body('content').isString().trim().notEmpty().withMessage('content bắt buộc phải là chuỗi.'),
+        body('targetAudience')
+            .optional()
+            .isIn([
+                'ALL_USERS',
+                'ALL_STUDENTS',
+                'ALL_LECTURERS',
+                'ALL_ADMINS',
+                'SPECIFIC_COUNCIL',
+                'SEMESTER_STUDENTS',
+                'SEMESTER_LECTURERS',
+                'SEMESTER_ALL',
+                'DEPARTMENT_LECTURERS',
+                'MAJOR_STUDENTS',
+                'SPECIFIC_USERS',
+            ])
+            .withMessage('targetAudience không hợp lệ.'),
         body('audience')
-            .isIn(['ALL_USERS', 'ALL_STUDENTS', 'ALL_LECTURERS', 'ALL_ADMINS', 'SPECIFIC_COUNCIL'])
+            .optional()
+            .isIn([
+                'ALL_USERS',
+                'ALL_STUDENTS',
+                'ALL_LECTURERS',
+                'ALL_ADMINS',
+                'SPECIFIC_COUNCIL',
+                'SEMESTER_STUDENTS',
+                'SEMESTER_LECTURERS',
+                'SEMESTER_ALL',
+                'DEPARTMENT_LECTURERS',
+                'MAJOR_STUDENTS',
+                'SPECIFIC_USERS',
+            ])
             .withMessage('audience không hợp lệ.'),
+        body('type')
+            .optional()
+            .isIn([
+                'SYSTEM',
+                'TASK_REMINDER',
+                'APPROVAL',
+                'REGISTRATION',
+                'SUBMISSION',
+                'DEFENSE',
+                'DEFENSE_SCHEDULE_PUBLISHED',
+                'DEFENSE_SCHEDULE_ADJUSTED',
+            ])
+            .withMessage('type thông báo không hợp lệ.'),
         body('councilId')
-            .if(body('audience').equals('SPECIFIC_COUNCIL'))
+            .optional({ nullable: true })
             .isInt({ min: 1 })
-            .withMessage('councilId bắt buộc và phải là số nguyên dương khi audience=SPECIFIC_COUNCIL.'),
+            .withMessage('councilId phải là số nguyên dương.'),
+        body('semesterId')
+            .optional({ nullable: true })
+            .isInt({ min: 1 })
+            .withMessage('semesterId phải là số nguyên dương.'),
+        body('department')
+            .optional({ nullable: true })
+            .isString()
+            .trim(),
+        body('major')
+            .optional({ nullable: true })
+            .isString()
+            .trim(),
+        body('targetUserIds')
+            .optional({ nullable: true })
+            .isArray()
+            .withMessage('targetUserIds phải là mảng.'),
+        body('referenceUrl')
+            .optional({ nullable: true })
+            .isString()
+            .trim(),
         validateRequest,
     ],
     notificationController.sendBroadcastNotification

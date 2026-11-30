@@ -38,6 +38,7 @@ import OverviewKpis from '../../components/lecturer/OverviewKpis';
 import AttentionQueue from '../../components/lecturer/AttentionQueue';
 import BM01WatchList from '../../components/lecturer/BM01WatchList';
 import SupervisedStudentList from '../../components/lecturer/SupervisedStudentList';
+import { formatSemesterLabel } from '../../utils/semesterDisplay';
 import './lecturer-opendesign.css';
 
 const getMilestoneWeight = (status) => {
@@ -198,7 +199,7 @@ export default function LecturerDashboardPage() {
     );
 
     const semesterOptions = useMemo(
-        () => semesters.map((s) => ({ value: s.id, label: s.name || s.code || `Đợt #${s.id}` })),
+        () => semesters.map((s) => ({ value: s.id, label: formatSemesterLabel(s) })),
         [semesters],
     );
 
@@ -581,6 +582,7 @@ export default function LecturerDashboardPage() {
                         <div className="min-w-0">
                             <AttentionQueue
                                 items={attentionItems}
+                                summary={mentorSummary}
                                 syncKey={overview?.generatedAt}
                                 onNavigate={(target) => navigate(target)}
                             />

@@ -25,18 +25,23 @@ import { getEffectivePermissions, canPerformFeatureAction } from '../../auth/pol
 import projectEnrollmentService from '../../services/projectEnrollmentService';
 
 import useAuthStore from '../../stores/authStore';
-import { formatSemesterLabel } from '../../utils/semesterDisplay';
+import { extractProjectNameFromSemester, formatSemesterLabel } from '../../utils/semesterDisplay';
 import CoordinationOverviewTab from '../../components/coordination/CoordinationOverviewTab';
 import LecturerAssignmentTab from '../../components/coordination/LecturerAssignmentTab';
 import BulkAssignRosterModal from '../../components/coordination/BulkAssignRosterModal';
 
 const EMPTY_LIST = [];
 
-export function ProjectEnrollmentPage() {
+export function ProjectEnrollmentPage({ embeddedSemesterId = null } = {}) {
     const navigate = useNavigate();
     const { roundId } = useParams();
     const [searchParams, setSearchParams] = useSearchParams();
     const user = useAuthStore((state) => state.user);
+
+    const parsedEmbeddedSemesterId = embeddedSemesterId !== null && embeddedSemesterId !== undefined
+        ? Number(embeddedSemesterId)
+        : null;
+    const isEmbedded = Number.isInteger(parsedEmbeddedSemesterId) && parsedEmbeddedSemesterId > 0;
 
     // Tab-level RBAC
     const canAccessLecturers = useMemo(() => {
@@ -69,25 +74,39 @@ export function ProjectEnrollmentPage() {
         );
     }, [user]);
 
-    // Active tab state from URL or permissions
+    // Active tab state from local state (embedded) or URL/permissions (standalone)
     const rawTab = searchParams.get('tab');
     const defaultTab = canAccessOverview ? 'overview' : (canAccessStudents ? 'students' : 'lecturers');
-    const activeTab = (rawTab && ['overview', 'students', 'lecturers'].includes(rawTab)) ? rawTab : defaultTab;
+    const [embeddedActiveTab, setEmbeddedActiveTab] = useState(defaultTab);
+    const isEmbeddedTabPermitted =
+        (embeddedActiveTab === 'overview' && canAccessOverview) ||
+        (embeddedActiveTab === 'students' && canAccessStudents) ||
+        (embeddedActiveTab === 'lecturers' && canAccessLecturers);
+    const activeTab = isEmbedded
+        ? (isEmbeddedTabPermitted ? embeddedActiveTab : defaultTab)
+        : ((rawTab && ['overview', 'students', 'lecturers'].includes(rawTab)) ? rawTab : defaultTab);
 
     const handleTabChange = (newTab) => {
+        if (isEmbedded) {
+            setEmbeddedActiveTab(newTab);
+            return;
+        }
         const next = new URLSearchParams(searchParams);
         next.set('tab', newTab);
         setSearchParams(next, { replace: true });
     };
 
     // Filters (Semester & Catalog)
-    const [filterSemesterId, setFilterSemesterId] = useState(() => {
+    const [filterSemesterIdState, setFilterSemesterIdState] = useState(() => {
+        if (isEmbedded) return parsedEmbeddedSemesterId;
         if (roundId) return Number(roundId);
         const qSem = searchParams.get('semesterId');
         return qSem ? Number(qSem) : null;
     });
+    const filterSemesterId = isEmbedded ? parsedEmbeddedSemesterId : filterSemesterIdState;
 
     const [filterCatalogId, setFilterCatalogId] = useState(() => {
+        if (isEmbedded) return null;
         const qCat = searchParams.get('projectCatalogId');
         return qCat ? Number(qCat) : null;
     });
@@ -107,9 +126,10 @@ export function ProjectEnrollmentPage() {
 
     const [form] = Form.useForm();
 
-    // Sync state with URL params
+    // Sync state with URL params (standalone mode only)
     const updateFilterSemester = (id) => {
-        setFilterSemesterId(id);
+        if (isEmbedded) return;
+        setFilterSemesterIdState(id);
         form.setFieldsValue({ semesterId: id });
         const next = new URLSearchParams(searchParams);
         if (id && !roundId) next.set('semesterId', id);
@@ -120,6 +140,7 @@ export function ProjectEnrollmentPage() {
     const updateFilterCatalog = (id) => {
         setFilterCatalogId(id);
         form.setFieldsValue({ projectCatalogId: id });
+        if (isEmbedded) return;
         const next = new URLSearchParams(searchParams);
         if (id) next.set('projectCatalogId', id);
         else next.delete('projectCatalogId');
@@ -155,15 +176,36 @@ export function ProjectEnrollmentPage() {
     );
     const assignedLecturersCount = lecturerAssignmentsQuery.data?.length ?? 0;
     useEffect(() => {
+        if (isEmbedded) {
+            form.setFieldsValue({ semesterId: parsedEmbeddedSemesterId });
+            return;
+        }
         if (filterSemesterId || !semesters.length) return;
         const matched = roundId ? semesters.find(s => s.id === Number(roundId)) : semesters.find(s => ['REGISTRATION', 'ONGOING', 'DEFENSE'].includes(s.status));
         const selectedId = matched?.id || semesters[0]?.id;
-        setFilterSemesterId(selectedId);
+        setFilterSemesterIdState(selectedId);
         form.setFieldsValue({ semesterId: selectedId });
-    }, [filterSemesterId, semesters, roundId, form]);
+    }, [isEmbedded, parsedEmbeddedSemesterId, filterSemesterId, semesters, roundId, form]);
 
     useEffect(() => {
         if (!catalogs.length) return;
+        if (isEmbedded) {
+            const currentSemester = semesters.find((s) => Number(s.id) === parsedEmbeddedSemesterId);
+            const semesterProjectName = currentSemester
+                ? extractProjectNameFromSemester(currentSemester).toLowerCase()
+                : '';
+            const matchedCatalog = semesterProjectName
+                ? catalogs.find((c) => String(c?.name || '').trim().toLowerCase() === semesterProjectName)
+                : null;
+            const resolvedCatalogId = matchedCatalog?.id || catalogs[0]?.id || null;
+            if (resolvedCatalogId && filterCatalogId !== resolvedCatalogId) {
+                setFilterCatalogId(resolvedCatalogId);
+            }
+            if (resolvedCatalogId) {
+                form.setFieldsValue({ projectCatalogId: resolvedCatalogId });
+            }
+            return;
+        }
         const defaultCatId = filterCatalogId || catalogs[0]?.id;
         if (catalogs.length === 1 && !filterCatalogId) {
             setFilterCatalogId(defaultCatId);
@@ -171,7 +213,7 @@ export function ProjectEnrollmentPage() {
         if (defaultCatId && !form.getFieldValue('projectCatalogId')) {
             form.setFieldsValue({ projectCatalogId: defaultCatId });
         }
-    }, [catalogs, filterCatalogId, form]);
+    }, [isEmbedded, parsedEmbeddedSemesterId, semesters, catalogs, filterCatalogId, form]);
 
     useEffect(() => {
         if (showAssignPanel) {
@@ -306,8 +348,14 @@ export function ProjectEnrollmentPage() {
             .map((s) => ({
                 value: s.id,
                 label: `${s.fullName} (${s.code || 'Chưa có mã'})${s.major ? ` - ${s.major}` : ''}`,
+                raw: s,
             }));
     }, [availableStudents, rows, filterCatalogId]);
+
+    const bulkStudentItems = useMemo(
+        () => studentOptions.map((o) => o.raw).filter(Boolean),
+        [studentOptions]
+    );
 
     const studentColumns = [
         {
@@ -464,6 +512,7 @@ export function ProjectEnrollmentPage() {
                                             options={semesterOptions}
                                             value={filterSemesterId}
                                             onChange={updateFilterSemester}
+                                            disabled={isEmbedded}
                                         />
                                     </Form.Item>
                                     <Form.Item name="projectCatalogId" label="Loại đồ án" rules={[{ required: true, message: 'Vui lòng chọn loại đồ án' }]}>
@@ -471,7 +520,7 @@ export function ProjectEnrollmentPage() {
                                             options={catalogOptions}
                                             value={form.getFieldValue('projectCatalogId') || filterCatalogId || catalogs[0]?.id}
                                             onChange={updateFilterCatalog}
-                                            disabled={catalogOptions.length <= 1}
+                                            disabled={isEmbedded || catalogOptions.length <= 1}
                                             placeholder="Chọn loại đồ án"
                                         />
                                     </Form.Item>
@@ -647,45 +696,49 @@ export function ProjectEnrollmentPage() {
 
     return (
         <QueryPanel query={semestersQuery}><QueryPanel query={catalogsQuery}>
-        <div className="space-y-5">
-            <PageHeader
-                icon={<TeamOutlined />}
-                accent="sky"
-                title="Điều phối Đợt đồ án & Phân công"
-                subtitle="Quản lý danh sách sinh viên tham gia, phân công giảng viên hướng dẫn và kiểm tra tiến độ điều phối theo đợt."
-            />
+        <div className="space-y-4">
+            {!isEmbedded && (
+                <PageHeader
+                    icon={<TeamOutlined />}
+                    accent="sky"
+                    title="Điều phối Đợt đồ án & Phân công"
+                    subtitle="Quản lý danh sách sinh viên tham gia, phân công giảng viên hướng dẫn và kiểm tra tiến độ điều phối theo đợt."
+                />
+            )}
 
-            {/* Global Filters Strip */}
-            <div className="bg-white rounded-2xl border border-slate-200/80 shadow-sm px-4 py-3 flex flex-wrap items-center justify-between gap-3">
-                <div className="text-xs font-semibold uppercase tracking-wide text-slate-500">
-                    Phạm vi điều phối
-                </div>
-                <div className="flex items-center gap-3 flex-wrap">
-                    <div className="flex items-center gap-2">
-                        <span className="text-xs font-semibold text-slate-500">Đợt đồ án:</span>
-                        <Select
-                            placeholder={semesters.length === 0 ? 'Chưa có đợt đồ án' : 'Chọn đợt đồ án'}
-                            style={{ minWidth: 220 }}
-                            loading={semestersQuery.isPending}
-                            disabled={semesters.length === 0}
-                            value={filterSemesterId}
-                            onChange={updateFilterSemester}
-                            options={semesterOptions}
-                        />
+            {/* Global Filters Strip (standalone mode only) */}
+            {!isEmbedded && (
+                <div className="bg-white rounded-2xl border border-slate-200/80 shadow-sm px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+                    <div className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+                        Phạm vi điều phối
                     </div>
-                    <div className="flex items-center gap-2">
-                        <span className="text-xs font-semibold text-slate-500">Loại đồ án:</span>
-                        <Select
-                            placeholder="Tất cả loại đồ án"
-                            style={{ minWidth: 200 }}
-                            value={filterCatalogId}
-                            onChange={updateFilterCatalog}
-                            options={catalogOptions}
-                            allowClear
-                        />
+                    <div className="flex items-center gap-3 flex-wrap">
+                        <div className="flex items-center gap-2">
+                            <span className="text-xs font-semibold text-slate-500">Đợt đồ án:</span>
+                            <Select
+                                placeholder={semesters.length === 0 ? 'Chưa có đợt đồ án' : 'Chọn đợt đồ án'}
+                                style={{ minWidth: 220 }}
+                                loading={semestersQuery.isPending}
+                                disabled={semesters.length === 0}
+                                value={filterSemesterId}
+                                onChange={updateFilterSemester}
+                                options={semesterOptions}
+                            />
+                        </div>
+                        <div className="flex items-center gap-2">
+                            <span className="text-xs font-semibold text-slate-500">Loại đồ án:</span>
+                            <Select
+                                placeholder="Tất cả loại đồ án"
+                                style={{ minWidth: 200 }}
+                                value={filterCatalogId}
+                                onChange={updateFilterCatalog}
+                                options={catalogOptions}
+                                allowClear
+                            />
+                        </div>
                     </div>
                 </div>
-            </div>
+            )}
 
             {/* 3-Tab Coordination Hub or Empty State when no semesters */}
             {!semestersQuery.isPending && semesters.length === 0 ? (
@@ -739,7 +792,7 @@ export function ProjectEnrollmentPage() {
                 onCancel={() => setBulkRosterOpen(false)}
                 title="Xác nhận gán danh sách Sinh viên vào đợt"
                 subtitle="Mặc định chọn tất cả sinh viên khả dụng. Bỏ tick những sinh viên không muốn gán trước khi xác nhận."
-                items={studentOptions.map((o) => o.raw)}
+                items={bulkStudentItems}
                 loading={loadingAvailableStudents}
                 submitting={saving}
                 searchPlaceholder="Tìm theo MSSV, họ tên, ngành, email..."

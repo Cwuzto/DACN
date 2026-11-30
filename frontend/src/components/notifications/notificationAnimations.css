@@ -1,0 +1,72 @@
+/* Notification System Animations - ui-ux-pro-max Education Dashboard */
+
+@keyframes notifBellRing {
+    0%, 76%, 100% {
+        transform: rotate(0deg);
+    }
+    79% {
+        transform: rotate(14deg);
+    }
+    82% {
+        transform: rotate(-12deg);
+    }
+    85% {
+        transform: rotate(10deg);
+    }
+    88% {
+        transform: rotate(-8deg);
+    }
+    91% {
+        transform: rotate(5deg);
+    }
+    94% {
+        transform: rotate(-3deg);
+    }
+}
+
+@keyframes notifItemEnter {
+    0% {
+        opacity: 0;
+        transform: translateY(8px);
+    }
+    100% {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+@keyframes notifPulseDot {
+    0%, 100% {
+        transform: scale(1);
+        box-shadow: 0 0 0 0 rgba(13, 148, 136, 0.45);
+    }
+    50% {
+        transform: scale(1.12);
+        box-shadow: 0 0 0 5px rgba(13, 148, 136, 0);
+    }
+}
+
+.notif-bell-ring {
+    display: inline-flex;
+    transform-origin: top center;
+    animation: notifBellRing 5s ease-in-out infinite;
+}
+
+.notif-item-enter {
+    opacity: 0;
+    animation: notifItemEnter 0.28s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.notif-pulse-dot {
+    animation: notifPulseDot 2.2s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .notif-bell-ring,
+    .notif-item-enter,
+    .notif-pulse-dot {
+        animation: none !important;
+        opacity: 1 !important;
+        transform: none !important;
+    }
+}

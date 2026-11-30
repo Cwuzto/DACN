@@ -11,10 +11,21 @@ router.use(authenticate);
 // 1. Danh sach Kho luu chieu toan khoa
 router.get(
     '/',
-    authorizePermission(PERMISSIONS.FINAL_DOCUMENT_REVIEW),
+    authorizePermission(PERMISSIONS.FINAL_DOCUMENT_REVIEW, PERMISSIONS.ARCHIVE_ACADEMIC_AFFAIRS_REVIEW),
     [
         query('semesterId').optional().isInt({ min: 1 }),
-        query('status').optional().isIn(['ALL', 'SUBMITTED', 'APPROVED', 'REVISION_REQUIRED']),
+        query('status').optional().isIn([
+            'ALL',
+            'SUBMITTED',
+            'APPROVED',
+            'REVISION_REQUIRED',
+            'MENTOR_APPROVED',
+            'ACADEMIC_AFFAIRS_APPROVED',
+            'PENDING_INSTITUTE_SIGNATURE',
+            'COMPLETED',
+            'ARCHIVE_INCOMPLETE',
+            'ARCHIVE_REJECTED',
+        ]),
         query('page').optional().isInt({ min: 1 }),
         query('limit').optional().isInt({ min: 1, max: 100 }),
         validateRequest,
@@ -25,7 +36,7 @@ router.get(
 // 2. Health Radar canh bao som tien do & luu chieu
 router.get(
     '/health-radar',
-    authorizePermission(PERMISSIONS.FINAL_DOCUMENT_REVIEW),
+    authorizePermission(PERMISSIONS.FINAL_DOCUMENT_REVIEW, PERMISSIONS.ARCHIVE_ACADEMIC_AFFAIRS_REVIEW),
     [
         query('semesterId').optional().isInt({ min: 1 }),
         validateRequest,

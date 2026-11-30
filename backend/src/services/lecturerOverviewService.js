@@ -212,6 +212,8 @@ async function buildMentorOverview({ actorId, semesterId, semester = null, now =
                 supervisedCount: 0,
                 maxStudents: MAX_STUDENTS_PER_MENTOR,
                 pendingFeedbackCount: 0,
+                pendingRegistrationsCount: 0,
+                pendingStudentProposalsCount: 0,
                 actionableCount: 0,
                 upcomingDeadlineCount: 0,
             },
@@ -226,6 +228,7 @@ async function buildMentorOverview({ actorId, semesterId, semester = null, now =
         pendingFeedbackCount,
         pendingFeedbackPreview,
         pendingBm02aRequests,
+        pendingStudentProposals,
         upcomingDeadlineCount,
         resolvedSemester,
     ] = await Promise.all([
@@ -308,6 +311,24 @@ async function buildMentorOverview({ actorId, semesterId, semester = null, now =
                 take: 10,
             })
             : Promise.resolve([]),
+        typeof db.topic?.findMany === 'function'
+            ? db.topic.findMany({
+                where: {
+                    semesterId,
+                    mentorId: actorId,
+                    status: 'PENDING',
+                    proposedBy: { role: 'STUDENT' },
+                },
+                select: {
+                    id: true,
+                    title: true,
+                    createdAt: true,
+                    proposedBy: { select: { id: true, fullName: true, code: true } },
+                },
+                orderBy: { createdAt: 'desc' },
+                take: 20,
+            })
+            : Promise.resolve([]),
         db.task.count({
             where: {
                 dueDate: { gt: now },
@@ -332,10 +353,29 @@ async function buildMentorOverview({ actorId, semesterId, semester = null, now =
     const previewSubs = Array.isArray(pendingFeedbackPreview) ? pendingFeedbackPreview : [];
     const bm02aRequests = (Array.isArray(pendingBm02aRequests) ? pendingBm02aRequests : [])
         .filter((req) => !req.status || req.status === 'PENDING_ADVISOR');
+    const studentProposals = Array.isArray(pendingStudentProposals) ? pendingStudentProposals : [];
 
     const attentionItems = [];
     let pendingRegCount = 0;
     let bm01PendingCount = 0;
+
+    for (const proposal of studentProposals) {
+        const studentLabel = proposal.proposedBy?.fullName || proposal.proposedBy?.code || 'Sinh viên';
+        attentionItems.push({
+            id: `mentor-student-proposal-${proposal.id}`,
+            source: 'MENTOR',
+            kind: 'STUDENT_TOPIC_PROPOSAL_PENDING',
+            title: `Xem xét đề tài SV đề xuất: ${studentLabel}`,
+            description: proposal.title || 'Đề tài sinh viên đề xuất',
+            semesterId,
+            topicId: proposal.id,
+            dueAt: null,
+            priority: 'NORMAL',
+            isActionable: true,
+            target: '/lecturer/approvals?tab=proposals',
+            allowedAction: 'REVIEW_STUDENT_PROPOSAL',
+        });
+    }
 
     for (const reg of regList) {
         const studentLabel = reg.student?.fullName || reg.student?.code || `SV-${reg.id}`;
@@ -354,7 +394,7 @@ async function buildMentorOverview({ actorId, semesterId, semester = null, now =
                 dueAt: null,
                 priority: 'NORMAL',
                 isActionable: true,
-                target: '/lecturer/topics',
+                target: '/lecturer/approvals',
                 allowedAction: 'REVIEW_REGISTRATION',
             });
         } else if (BM01_PENDING_STATUSES.has(reg.status)) {
@@ -501,13 +541,19 @@ async function buildMentorOverview({ actorId, semesterId, semester = null, now =
     }));
 
     const realPendingFeedback = Number.isInteger(pendingFeedbackCount) ? pendingFeedbackCount : previewSubs.length;
-    const actionableCount = realPendingFeedback + pendingRegCount + bm01PendingCount + bm02aRequests.length;
+    const pendingStudentProposalsCount = studentProposals.length;
+    const actionableCount = realPendingFeedback + pendingRegCount + pendingStudentProposalsCount + bm01PendingCount + bm02aRequests.length;
+    const supervisedCount = regList.filter(
+        (r) => !['PENDING', 'REJECTED', 'DROPPED', 'WITHDRAWN', 'CANCELLED'].includes(r.status)
+    ).length;
 
     return {
         mentorSummary: {
-            supervisedCount: regList.length,
+            supervisedCount,
             maxStudents: MAX_STUDENTS_PER_MENTOR,
             pendingFeedbackCount: realPendingFeedback,
+            pendingRegistrationsCount: pendingRegCount,
+            pendingStudentProposalsCount,
             actionableCount,
             upcomingDeadlineCount: Number.isInteger(upcomingDeadlineCount) ? upcomingDeadlineCount : 0,
         },

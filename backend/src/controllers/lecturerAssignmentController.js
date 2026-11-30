@@ -1,11 +1,14 @@
 const prisma = require('../config/database');
 const { validatePlannedQuotaSweep, calculateMentorPeakWorkload } = require('../utils/workloadSweep');
 const { getDefaultSemester } = require('../utils/semesterResolver');
+const { safeNotify, safeNotifyMany } = require('../services/notificationService');
 
 const INACTIVE_REGISTRATION_STATUSES = [
+    'PENDING',
     'DROPPED',
     'WITHDRAWN',
     'REJECTED',
+    'CANCELLED',
     'TERMINATED_BM01',
     'TERMINATED_BM02',
     'TERMINATED_FAILED_PROGRESS',
@@ -233,6 +236,20 @@ const createLecturerAssignment = async (req, res, next) => {
             },
         });
 
+        if (proposedStatus === 'ACTIVE' && (!existingSame || existingSame.status !== 'ACTIVE')) {
+            const catalogName = assignment.projectCatalog?.name ? ` (${assignment.projectCatalog.name})` : '';
+            await safeNotify(
+                {
+                    userId: Number(lecturerId),
+                    title: 'Phân công hướng dẫn đợt đồ án mới',
+                    content: `Bạn đã được phân công hướng dẫn đồ án trong ${targetSemester.name}${catalogName} với định mức ${proposedQuota} sinh viên. Vui lòng tạo hoặc quản lý danh sách đề tài.`,
+                    type: 'REGISTRATION',
+                    referenceUrl: '/lecturer/topics',
+                },
+                'createLecturerAssignment',
+            );
+        }
+
         return res.status(201).json({ success: true, data: assignment });
     } catch (error) {
         next(error);
@@ -459,6 +476,7 @@ const bulkUpsertLecturerAssignments = async (req, res, next) => {
             }
         }
 
+        const newlyAssignedRows = [];
         const result = await prisma.$transaction(async (tx) => {
             let created = 0;
             let updated = 0;
@@ -472,7 +490,7 @@ const bulkUpsertLecturerAssignments = async (req, res, next) => {
                             projectCatalogId: row.projectCatalogId,
                         },
                     },
-                    select: { id: true },
+                    select: { id: true, status: true },
                 });
 
                 if (existing) {
@@ -484,6 +502,9 @@ const bulkUpsertLecturerAssignments = async (req, res, next) => {
                             assignedById: req.user.id,
                         },
                     });
+                    if (existing.status !== 'ACTIVE' && row.status === 'ACTIVE') {
+                        newlyAssignedRows.push(row);
+                    }
                     updated++;
                 } else {
                     await tx.lecturerProjectAssignment.create({
@@ -496,12 +517,47 @@ const bulkUpsertLecturerAssignments = async (req, res, next) => {
                             assignedById: req.user.id,
                         },
                     });
+                    if (row.status === 'ACTIVE') {
+                        newlyAssignedRows.push(row);
+                    }
                     created++;
                 }
             }
 
             return { created, updated };
         });
+
+        if (newlyAssignedRows.length > 0) {
+            const semesterNameMap = new Map();
+            try {
+                if (prisma.semester?.findMany) {
+                    const semIds = Array.from(new Set(newlyAssignedRows.map((r) => r.semesterId)));
+                    const semesters = await prisma.semester.findMany({
+                        where: { id: { in: semIds } },
+                        select: { id: true, name: true },
+                    });
+                    for (const sem of semesters || []) {
+                        semesterNameMap.set(sem.id, sem.name);
+                    }
+                }
+            } catch (_) {
+                // Non-fatal lookup failure
+            }
+
+            await safeNotifyMany(
+                newlyAssignedRows.map((row) => {
+                    const semName = semesterNameMap.get(row.semesterId) || `đợt đồ án #${row.semesterId}`;
+                    return {
+                        userId: row.lecturerId,
+                        title: 'Phân công hướng dẫn đợt đồ án mới',
+                        content: `Bạn đã được phân công hướng dẫn đồ án trong ${semName} với định mức ${row.plannedQuota} sinh viên. Vui lòng tạo hoặc quản lý danh sách đề tài.`,
+                        type: 'REGISTRATION',
+                        referenceUrl: '/lecturer/topics',
+                    };
+                }),
+                'bulkUpsertLecturerAssignments',
+            );
+        }
 
         return res.json({ success: true, data: result });
     } catch (error) {

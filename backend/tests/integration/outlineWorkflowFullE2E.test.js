@@ -611,8 +611,9 @@ describe('Full E2E Outline Review & Council Lifecycle (Task 7 - Steps 1 to 9)', 
     });
 
     test('Bước 3: Chủ tịch công bố lịch bảo vệ (PUT /api/councils/:id/schedule)', async () => {
+        const defenseDateIso = new Date(Date.now() + 5 * 86400000).toISOString();
         const schedulePayload = {
-            defenseDate: '2026-11-20T08:30:00.000Z',
+            defenseDate: defenseDateIso,
             meetingMode: 'IN_PERSON',
             location: 'Phòng Hội đồng B102',
         };
@@ -628,7 +629,7 @@ describe('Full E2E Outline Review & Council Lifecycle (Task 7 - Steps 1 to 9)', 
 
         // Verify Council Schedule Published
         const council = store.councils.find((c) => c.id === createdCouncilId);
-        expect(council.defenseDate).toEqual(new Date('2026-11-20T08:30:00.000Z'));
+        expect(council.defenseDate).toEqual(new Date(defenseDateIso));
         expect(council.location).toBe('Phòng Hội đồng B102');
         expect(council.schedulePublishedAt).toBeDefined();
     });
@@ -694,8 +695,9 @@ describe('Full E2E Outline Review & Council Lifecycle (Task 7 - Steps 1 to 9)', 
     });
 
     test('Bước 6: Chủ tịch đặt hạn nộp lại (PUT /api/councils/:id/revision-deadline) -> Task BM01_RESUBMISSION OPEN', async () => {
+        const revisionDeadlineIso = new Date(Date.now() + 10 * 86400000).toISOString();
         const deadlinePayload = {
-            revisionDeadline: '2026-11-25T17:00:00.000Z',
+            revisionDeadline: revisionDeadlineIso,
         };
 
         const res = await request(app)
@@ -709,7 +711,7 @@ describe('Full E2E Outline Review & Council Lifecycle (Task 7 - Steps 1 to 9)', 
 
         // Verify Council revisionSubmissionDeadline updated
         const council = store.councils.find((c) => c.id === createdCouncilId);
-        expect(council.revisionSubmissionDeadline).toEqual(new Date('2026-11-25T17:00:00.000Z'));
+        expect(council.revisionSubmissionDeadline).toEqual(new Date(revisionDeadlineIso));
 
         // Verify BM01_RESUBMISSION Task created with OPEN status
         const resubmissionTask = store.tasks.find(
@@ -717,7 +719,7 @@ describe('Full E2E Outline Review & Council Lifecycle (Task 7 - Steps 1 to 9)', 
         );
         expect(resubmissionTask).toBeDefined();
         expect(resubmissionTask.status).toBe('OPEN');
-        expect(resubmissionTask.dueDate).toEqual(new Date('2026-11-25T17:00:00.000Z'));
+        expect(resubmissionTask.dueDate).toEqual(new Date(revisionDeadlineIso));
     });
 
     test('Bước 7: Sinh viên nộp lại file v2 (POST /api/outline/resubmissions) -> BM01_RESUBMITTED và chặn nộp lại lần nữa (409)', async () => {

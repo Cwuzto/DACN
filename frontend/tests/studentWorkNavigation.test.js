@@ -133,8 +133,8 @@ test('Student menu displays "Việc của tôi" and eliminates separate "Lưu ch
         ]
     );
 
-    // Total registry items is now 26 (down from 27)
-    assert.equal(NAVIGATION_REGISTRY.length, 26, 'NAVIGATION_REGISTRY must have 26 items without my-archive menu');
+    // Total registry items is now 25 (without my-archive and project-enrollments menus)
+    assert.equal(NAVIGATION_REGISTRY.length, 25, 'NAVIGATION_REGISTRY must have 25 items without my-archive and project-enrollments menus');
 });
 
 test('Archival permissions VIEW_MY_ARCHIVE and SUBMIT_FINAL_ARCHIVE remain active in policy system', () => {

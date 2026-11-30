@@ -2336,6 +2336,27 @@ model StoredAssetCleanupJob {
   @@map("stored_asset_cleanup_jobs")
 }
 
+enum AcademicUnitType {
+  DEPARTMENT
+  MAJOR
+}
+
+model AcademicUnit {
+  id        Int              @id @default(autoincrement())
+  type      AcademicUnitType
+  code      String           @unique
+  name      String
+  isActive  Boolean          @default(true) @map("is_active")
+  sortOrder Int              @default(0) @map("sort_order")
+  createdAt DateTime         @default(now()) @map("created_at")
+  updatedAt DateTime         @updatedAt @map("updated_at")
+
+  @@unique([type, name])
+  @@index([type, isActive])
+  @@map("academic_units")
+}
+
+
 
 
 

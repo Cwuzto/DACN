@@ -95,8 +95,7 @@ describe('assetPolicyCatalog', () => {
             const policy = getAssetPolicy(STORED_DOCUMENT_TYPES.BM01);
             expect(policy.bucket).toBe('hoc-vu');
             expect(policy.maxBytes).toBe(20971520);
-            expect(policy.extensions).toContain('pdf');
-            expect(policy.extensions).toContain('docx');
+            expect(policy.extensions).toEqual(['pdf']);
             expect(policy.visibility).toBe('PRIVATE');
         });
     });

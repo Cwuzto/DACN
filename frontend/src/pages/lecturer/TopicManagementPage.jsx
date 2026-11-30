@@ -30,6 +30,7 @@ import { getEffectivePermissions } from '../../auth/policyEvaluator';
 import QueryPanel from '../../components/common/QueryPanel';
 import ContentSkeleton from '../../components/common/ContentSkeleton';
 import AuthorizedAction from '../../components/common/AuthorizedAction';
+import { formatSemesterLabel } from '../../utils/semesterDisplay';
 
 /**
  * TopicManagementPage — 100% OpenDesign Golden Standard
@@ -126,7 +127,7 @@ export default function TopicManagementPage() {
     // Semesters & Filter State
     const [selectedSemesterId, setSelectedSemesterId] = useState(null);
     const [filterSemesterId, setFilterSemesterId] = useState('ALL');
-    const [filterCatalog, setFilterCatalog] = useState('ALL');
+    const [filterCatalog, setFilterCatalog] = useState(null);
     const [sortBy, setSortBy] = useState('attention');
 
     // New Topic Form State
@@ -165,10 +166,20 @@ export default function TopicManagementPage() {
 
     const rawTopics = topicsQuery.data || [];
     const topics = useMemo(() => {
-        return rawTopics.filter(
-            (topic) => topic.proposedById === user?.id || topic.proposedBy?.id === user?.id || topic.mentorId === user?.id || topic.mentor?.id === user?.id,
-        );
+        return rawTopics.filter((topic) => {
+            const isMine =
+                topic.proposedById === user?.id ||
+                topic.proposedBy?.id === user?.id ||
+                topic.mentorId === user?.id ||
+                topic.mentor?.id === user?.id;
+            if (!isMine) return false;
+            const isUnapprovedStudentProposal =
+                topic.proposedBy?.role === 'STUDENT' && topic.status !== 'APPROVED';
+            return !isUnapprovedStudentProposal;
+        });
     }, [rawTopics, user?.id]);
+
+    const effectiveFilterCatalog = filterCatalog || catalogs[0]?.code || null;
 
     // Base topics filtered by selected Semester & Project Catalog
     const periodBaseTopics = useMemo(() => {
@@ -176,15 +187,15 @@ export default function TopicManagementPage() {
         if (filterSemesterId !== 'ALL') {
             list = list.filter((t) => t.semesterId === Number(filterSemesterId));
         }
-        if (filterCatalog !== 'ALL') {
+        if (effectiveFilterCatalog) {
             list = list.filter(
                 (t) =>
-                    t.projectCatalog?.code === filterCatalog ||
-                    t.projectCatalogId === Number(filterCatalog)
+                    t.projectCatalog?.code === effectiveFilterCatalog ||
+                    t.projectCatalogId === Number(effectiveFilterCatalog)
             );
         }
         return list;
-    }, [topics, filterSemesterId, filterCatalog]);
+    }, [topics, filterSemesterId, effectiveFilterCatalog]);
 
     // Computed Counts for Segmented Tabs (bám theo đợt đang lọc)
     const counts = useMemo(() => {
@@ -217,7 +228,12 @@ export default function TopicManagementPage() {
 
     // Capacity metrics for the currently filtered semester
     const capacityMetrics = useMemo(() => {
-        const activeCount = periodBaseTopics.length;
+        const EXCLUDED_LOAD_STATUSES = new Set(['PENDING', 'REJECTED', 'DROPPED', 'WITHDRAWN', 'CANCELLED']);
+        const activeCount = periodBaseTopics.reduce((sum, topic) => {
+            const regs = Array.isArray(topic.registrations) ? topic.registrations : [];
+            const approvedRegs = regs.filter((r) => r && !EXCLUDED_LOAD_STATUSES.has(r.status));
+            return sum + approvedRegs.length;
+        }, 0);
         const maxSlots = 10;
         const percent = Math.min(100, Math.round((activeCount / maxSlots) * 100));
         const remainingSlots = Math.max(0, maxSlots - activeCount);
@@ -522,7 +538,7 @@ export default function TopicManagementPage() {
                         {/* Semester Select */}
                         <div className="flex items-center gap-2">
                             <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">
-                                Đợt đồ án:
+                                Học kỳ:
                             </span>
                             <Select
                                 value={filterSemesterId}
@@ -530,10 +546,10 @@ export default function TopicManagementPage() {
                                 className="w-56"
                                 size="middle"
                                 options={[
-                                    { value: 'ALL', label: 'Tất cả các đợt đồ án' },
+                                    { value: 'ALL', label: 'Tất cả các học kỳ' },
                                     ...semesters.map((s) => ({
                                         value: s.id,
-                                        label: `${s.name} ${s.status === 'ONGOING' ? '(Hiện tại)' : ''}`,
+                                        label: `${formatSemesterLabel(s)} ${['ONGOING', 'REGISTRATION', 'DEFENSE'].includes(s.status) ? '(Hiện tại)' : ''}`,
                                     })),
                                 ]}
                             />
@@ -545,17 +561,14 @@ export default function TopicManagementPage() {
                                 Loại đồ án:
                             </span>
                             <Select
-                                value={filterCatalog}
+                                value={effectiveFilterCatalog}
                                 onChange={(val) => setFilterCatalog(val)}
                                 className="w-56"
                                 size="middle"
-                                options={[
-                                    { value: 'ALL', label: 'Tất cả loại đồ án' },
-                                    ...catalogs.map((c) => ({
-                                        value: c.code,
-                                        label: `${c.code} · ${c.name}`,
-                                    })),
-                                ]}
+                                options={catalogs.map((c) => ({
+                                    value: c.code,
+                                    label: `${c.code} · ${c.name}`,
+                                }))}
                             />
                         </div>
 
@@ -609,7 +622,10 @@ export default function TopicManagementPage() {
                     <div className="flex flex-wrap items-center gap-4 text-slate-600">
                         <span className="font-semibold text-slate-800 flex items-center gap-1.5">
                             <CalendarOutlined className="text-blue-600" />
-                            Đợt đang xem: {filterSemesterId === 'ALL' ? 'Tất cả các đợt' : (semesters.find(s => s.id === Number(filterSemesterId))?.name || 'Đợt đồ án')}
+                            Học kỳ đang xem: {filterSemesterId === 'ALL' ? 'Tất cả các học kỳ' : (() => {
+                                const matched = semesters.find(s => s.id === Number(filterSemesterId));
+                                return matched ? formatSemesterLabel(matched) : 'Học kỳ';
+                            })()}
                         </span>
                         <span>
                             Số lượng: <strong className="text-slate-900">{capacityMetrics.activeCount}</strong>/{capacityMetrics.maxSlots} sinh viên

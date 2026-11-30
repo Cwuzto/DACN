@@ -1,10 +1,9 @@
 import { Suspense, useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { useNavigate, useLocation, Outlet } from 'react-router-dom';
-import { Badge, Button } from 'antd';
+import { Button } from 'antd';
 import { MenuOutlined, HomeOutlined } from '@ant-design/icons';
 import useAuthStore from '../../stores/authStore';
 import authService from '../../services/authService';
-import notificationService from '../../services/notificationService';
 import { semesterService } from '../../services/semesterService';
 import { getClosestSemester, resolveCurrentSemester } from '../../utils/semesterDisplay';
 import registrationService from '../../services/registrationService';
@@ -12,12 +11,12 @@ import { getVisibleNavigation, isNavigationItemActive } from '../../auth/policyE
 import { isInstituteDirector, getUserDisplayRole } from '../../utils/authRedirect';
 import NavIcon from './NavIcon';
 import NavContent from './NavContent';
+import NotificationPopover from './NotificationPopover';
 import OpenDrawer from '../common/OpenDrawer';
 import AcademicChatWidget from '../common/AcademicChatWidget';
 import RouteContentBoundary from '../common/RouteContentBoundary';
 import ContentSkeleton from '../common/ContentSkeleton';
 import { queryKeys } from '../../query/queryKeys';
-import { useMyNotifications } from '../../queries/notificationQueries';
 import { useSemesters, usePublicSemesters, useAssignedSemesters } from '../../queries/semesterQueries';
 import { useRegistrations } from '../../queries/registrationQueries';
 import { useLecturerOverview } from '../../queries/dashboardQueries';
@@ -136,33 +135,6 @@ function AppLayout({ role }) {
     });
 
     const scope = queryKeys.scope(user);
-    const unreadQuery = useMyNotifications(scope, { unreadOnly: 'true' }, Boolean(user));
-    const unreadCount = unreadQuery.data?.length ?? 0;
-
-    const fetchUnreadNotifications = useCallback(async () => {
-        if (!user) return;
-        try {
-            await unreadQuery.refetch();
-        } catch (_) {
-            // Ignore polling errors silently
-        }
-    }, [user, unreadQuery]);
-
-    useEffect(() => {
-        if (!user) return;
-        fetchUnreadNotifications();
-        const intervalId = setInterval(fetchUnreadNotifications, 30000);
-        const onVisibilityChange = () => {
-            if (document.visibilityState === 'visible') {
-                fetchUnreadNotifications();
-            }
-        };
-        document.addEventListener('visibilitychange', onVisibilityChange);
-        return () => {
-            clearInterval(intervalId);
-            document.removeEventListener('visibilitychange', onVisibilityChange);
-        };
-    }, [user, fetchUnreadNotifications]);
 
     const toggleCollapse = () => {
         setCollapsed((prev) => {
@@ -439,18 +411,8 @@ function AppLayout({ role }) {
                             <span className="hidden md:inline">Trang chủ</span>
                         </button>
 
-                        {/* Notifications Quick Link */}
-                        <Badge count={unreadCount} overflowCount={99} size="small" offset={[-2, 2]}>
-                            <button
-                                type="button"
-                                className="btn btn-secondary btn-sm"
-                                onClick={() => navigate(notificationsPath)}
-                                title={unreadCount > 0 ? `Có ${unreadCount} thông báo chưa đọc` : 'Thông báo hệ thống'}
-                            >
-                                <NavIcon name="notifications" size={16} />
-                                <span className="hidden md:inline">Thông báo</span>
-                            </button>
-                        </Badge>
+                        {/* Notifications Quick Popover */}
+                        <NotificationPopover basePath={basePath} />
 
                         {/* User Profile Quick Trigger */}
                         <button

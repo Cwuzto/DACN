@@ -4,6 +4,7 @@ jest.mock('../../src/config/database', () => ({
     },
     user: {
         findUnique: jest.fn(),
+        findMany: jest.fn(),
     },
     topic: {
         create: jest.fn(),
@@ -15,6 +16,7 @@ jest.mock('../../src/config/database', () => ({
     topicRegistration: {
         findFirst: jest.fn(),
         findUnique: jest.fn(),
+        findMany: jest.fn(),
     },
     projectCatalog: {
         findUnique: jest.fn(),
@@ -280,5 +282,130 @@ describe('topicController.deleteTopic', () => {
             })
         );
         expect(prisma.topic.delete).not.toHaveBeenCalled();
+    });
+});
+
+describe('topicController.getAvailableMentors', () => {
+    beforeEach(() => {
+        jest.clearAllMocks();
+    });
+
+    test('returns mentors with normalized expertiseAreas, contact info, and grouped occupancy capacity', async () => {
+        prisma.user.findMany.mockResolvedValueOnce([
+            {
+                id: 10,
+                fullName: 'Nguyễn Văn A',
+                code: 'GV001',
+                academicTitle: 'TIEN_SI',
+                department: 'Kỹ thuật phần mềm',
+                email: 'a@uni.edu.vn',
+                avatarUrl: 'https://cdn.example.com/a.jpg',
+                expertiseAreas: ['AI / Machine Learning', '  ', 'Web Development', null],
+                lecturerProjectAssignments: [{ plannedQuota: 8, projectCatalogId: 2 }],
+            },
+            {
+                id: 11,
+                fullName: 'Trần Thị B',
+                code: 'GV002',
+                academicTitle: 'PHO_GIAO_SU',
+                department: 'Khoa học dữ liệu',
+                email: 'b@uni.edu.vn',
+                avatarUrl: null,
+                expertiseAreas: null,
+                lecturerProjectAssignments: [{ plannedQuota: 15, projectCatalogId: 2 }],
+            },
+        ]);
+
+        prisma.topicRegistration.findMany.mockResolvedValueOnce([
+            { topic: { mentorId: 10 } },
+            { topic: { mentorId: 10 } },
+            { topic: { mentorId: 10 } },
+            { topic: { mentorId: 10 } },
+            { topic: { mentorId: 10 } },
+            { topic: { mentorId: 10 } },
+            { topic: { mentorId: 10 } },
+            { topic: { mentorId: 10 } },
+            { topic: { mentorId: 11 } },
+            { topic: { mentorId: 11 } },
+        ]);
+
+        const req = createMockReq({
+            query: { semesterId: '5', projectCatalogId: '2' },
+        });
+        const res = createMockRes();
+        const next = createNext();
+
+        await topicController.getAvailableMentors(req, res, next);
+
+        expect(next).not.toHaveBeenCalled();
+        expect(prisma.topicRegistration.findMany).toHaveBeenCalledTimes(1);
+        expect(res.json).toHaveBeenCalledWith({
+            success: true,
+            data: [
+                {
+                    id: 10,
+                    fullName: 'Nguyễn Văn A',
+                    code: 'GV001',
+                    academicTitle: 'TIEN_SI',
+                    department: 'Kỹ thuật phần mềm',
+                    email: 'a@uni.edu.vn',
+                    avatarUrl: 'https://cdn.example.com/a.jpg',
+                    expertiseAreas: ['AI / Machine Learning', 'Web Development'],
+                    currentStudents: 8,
+                    maxStudents: 8,
+                    remainingSlots: 0,
+                    isFull: true,
+                },
+                {
+                    id: 11,
+                    fullName: 'Trần Thị B',
+                    code: 'GV002',
+                    academicTitle: 'PHO_GIAO_SU',
+                    department: 'Khoa học dữ liệu',
+                    email: 'b@uni.edu.vn',
+                    avatarUrl: null,
+                    expertiseAreas: [],
+                    currentStudents: 2,
+                    maxStudents: 10,
+                    remainingSlots: 8,
+                    isFull: false,
+                },
+            ],
+        });
+    });
+});
+
+describe('topicController.changeTopicStatus', () => {
+    beforeEach(() => {
+        jest.clearAllMocks();
+    });
+
+    test('blocks admin/reviewer from approving or rejecting student-proposed topic assigned to another mentor', async () => {
+        prisma.topic.findUnique.mockResolvedValueOnce({
+            id: 88,
+            status: 'PENDING',
+            mentorId: 15,
+            proposedById: 99,
+            proposedBy: { id: 99, role: 'STUDENT' },
+        });
+
+        const req = createMockReq({
+            user: { id: 1, role: 'ADMIN', permissions: ['TOPIC_REVIEW', 'MENTOR_REQUEST_REVIEW'] },
+            params: { id: '88' },
+            body: { status: 'APPROVED' },
+        });
+        const res = createMockRes();
+        const next = createNext();
+
+        await topicController.changeTopicStatus(req, res, next);
+
+        expect(res.status).toHaveBeenCalledWith(403);
+        expect(res.json).toHaveBeenCalledWith(
+            expect.objectContaining({
+                success: false,
+                code: 'ONLY_ASSIGNED_MENTOR_CAN_REVIEW_STUDENT_PROPOSAL',
+            })
+        );
+        expect(prisma.topic.update).not.toHaveBeenCalled();
     });
 });

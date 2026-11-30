@@ -3,9 +3,11 @@ import { Button, Card, Empty, Tag } from 'antd';
 import {
     ArrowRightOutlined,
     BellOutlined,
+    BulbOutlined,
     CheckOutlined,
     ClockCircleOutlined,
     ExclamationCircleOutlined,
+    FileProtectOutlined,
 } from '@ant-design/icons';
 import dayjs from 'dayjs';
 
@@ -44,6 +46,7 @@ const SOURCE_LABELS = {
 
 const ACTION_LABELS = {
     REVIEW_REGISTRATION: 'Xem xét đăng ký',
+    REVIEW_STUDENT_PROPOSAL: 'Xem xét đề xuất',
     REVIEW_BM01: 'Duyệt đề cương',
     REVIEW_TITLE_ADJUSTMENT: 'Xử lý đổi tên',
     PROVIDE_FEEDBACK: 'Phản hồi bài nộp',
@@ -58,6 +61,7 @@ const ACTION_LABELS = {
  */
 export default function AttentionQueue({
     items = [],
+    summary = null,
     syncKey = null,
     onNavigate,
     maxVisible = 8,
@@ -93,6 +97,10 @@ export default function AttentionQueue({
     const animatedIds = motionState.animatedIds;
 
     const visibleItems = items.slice(0, maxVisible);
+    const pendingRegistrationsCount = summary?.pendingRegistrationsCount
+        ?? items.filter((item) => item.kind === 'REGISTRATION_PENDING').length;
+    const pendingStudentProposalsCount = summary?.pendingStudentProposalsCount
+        ?? items.filter((item) => item.kind === 'STUDENT_TOPIC_PROPOSAL_PENDING').length;
 
     return (
         <Card
@@ -111,6 +119,71 @@ export default function AttentionQueue({
                 <Tag color="blue" className="m-0 font-semibold">
                     {items.length} mục
                 </Tag>
+            </div>
+
+            {/* Thống kê nhanh: Nguyện vọng đề tài cần duyệt & Đề tài SV đề xuất cần xem xét */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 mb-3.5">
+                <button
+                    type="button"
+                    onClick={() => onNavigate?.('/lecturer/approvals?tab=proposals')}
+                    className={`group text-left rounded-xl border p-3 transition-all cursor-pointer flex items-center justify-between gap-2.5 ${
+                        pendingRegistrationsCount > 0
+                            ? 'border-sky-200 bg-gradient-to-br from-sky-50/90 to-white hover:border-sky-400 hover:shadow-xs'
+                            : 'border-slate-200 bg-slate-50/70 hover:border-slate-300'
+                    }`}
+                >
+                    <div className="flex items-center gap-2.5 min-w-0">
+                        <div className={`w-9 h-9 rounded-lg flex items-center justify-center shrink-0 text-base ${
+                            pendingRegistrationsCount > 0
+                                ? 'bg-sky-600 text-white shadow-xs'
+                                : 'bg-slate-200/80 text-slate-500'
+                        }`}>
+                            <FileProtectOutlined />
+                        </div>
+                        <div className="min-w-0">
+                            <div className="text-[11px] font-semibold text-slate-600 leading-tight">
+                                Nguyện vọng đề tài cần duyệt
+                            </div>
+                            <div className={`text-lg font-extrabold font-mono leading-tight mt-0.5 tabular-nums ${
+                                pendingRegistrationsCount > 0 ? 'text-sky-700' : 'text-slate-500'
+                            }`}>
+                                {pendingRegistrationsCount}
+                            </div>
+                        </div>
+                    </div>
+                    <ArrowRightOutlined className="text-xs text-slate-400 group-hover:text-sky-600 group-hover:translate-x-0.5 transition-all shrink-0" />
+                </button>
+
+                <button
+                    type="button"
+                    onClick={() => onNavigate?.('/lecturer/approvals?tab=proposals')}
+                    className={`group text-left rounded-xl border p-3 transition-all cursor-pointer flex items-center justify-between gap-2.5 ${
+                        pendingStudentProposalsCount > 0
+                            ? 'border-amber-200 bg-gradient-to-br from-amber-50/90 to-white hover:border-amber-400 hover:shadow-xs'
+                            : 'border-slate-200 bg-slate-50/70 hover:border-slate-300'
+                    }`}
+                >
+                    <div className="flex items-center gap-2.5 min-w-0">
+                        <div className={`w-9 h-9 rounded-lg flex items-center justify-center shrink-0 text-base ${
+                            pendingStudentProposalsCount > 0
+                                ? 'bg-amber-500 text-white shadow-xs'
+                                : 'bg-slate-200/80 text-slate-500'
+                        }`}>
+                            <BulbOutlined />
+                        </div>
+                        <div className="min-w-0">
+                            <div className="text-[11px] font-semibold text-slate-600 leading-tight">
+                                Đề tài SV đề xuất cần xem xét
+                            </div>
+                            <div className={`text-lg font-extrabold font-mono leading-tight mt-0.5 tabular-nums ${
+                                pendingStudentProposalsCount > 0 ? 'text-amber-700' : 'text-slate-500'
+                            }`}>
+                                {pendingStudentProposalsCount}
+                            </div>
+                        </div>
+                    </div>
+                    <ArrowRightOutlined className="text-xs text-slate-400 group-hover:text-amber-600 group-hover:translate-x-0.5 transition-all shrink-0" />
+                </button>
             </div>
 
             {visibleItems.length === 0 ? (

@@ -9,6 +9,7 @@ const {
     UnprocessableEntityError,
 } = require('../utils/errors');
 const { storedAssetService, StoredAssetServiceError } = require('./storedAssetService');
+const { safeNotify, safeNotifyMany } = require('./notificationService');
 
 const BM01_MAX_FILE_BYTES = 20 * 1024 * 1024; // 20 MB
 
@@ -145,7 +146,7 @@ async function validateAndResolveBM01PdfAsset({ fileData, regId, userId, maxSize
         if (asset.detectedMime && String(asset.detectedMime).toLowerCase() !== 'application/pdf') {
             throw new BadRequestError('INVALID_PDF_ASSET');
         }
-        if (asset.extension && String(asset.extension).toLowerCase() !== 'pdf') {
+        if (asset.extension && String(asset.extension).replace(/^\./, '').toLowerCase() !== 'pdf') {
             throw new BadRequestError('INVALID_FILE_EXTENSION');
         }
         if (asset.sizeBytes != null && Number(asset.sizeBytes) > maxSizeBytes) {
@@ -184,9 +185,16 @@ async function submitInitialOutline(registrationIdOrInput, fileDataArg, userIdAr
     const idempotencyKey = options.idempotencyKey || null;
     const scope = 'outline:submit-initial';
 
-    return db.$transaction(async (tx) => {
+    let notifyMentorId = null;
+    let notifyTopicTitle = '';
+    let isIdempotentReplay = false;
+
+    const result = await db.$transaction(async (tx) => {
         const registration = await tx.topicRegistration.findUnique({
             where: { id: regId },
+            include: {
+                topic: { select: { mentorId: true, title: true } },
+            },
         });
 
         if (!registration) {
@@ -234,6 +242,7 @@ async function submitInitialOutline(registrationIdOrInput, fileDataArg, userIdAr
                 if (existingKey.commandHash !== cmdHash) {
                     throw new UnprocessableEntityError('IDEMPOTENCY_KEY_REUSE_PAYLOAD_MISMATCH');
                 }
+                isIdempotentReplay = true;
                 return existingKey.response;
             }
         }
@@ -347,8 +356,23 @@ async function submitInitialOutline(registrationIdOrInput, fileDataArg, userIdAr
             });
         }
 
+        notifyMentorId = registration.topic?.mentorId || null;
+        notifyTopicTitle = registration.topic?.title || '';
+
         return newSubmission;
     });
+
+    if (!isIdempotentReplay && notifyMentorId) {
+        await safeNotify({
+            userId: notifyMentorId,
+            title: 'Sinh viên đã nộp đề cương BM01',
+            content: `Sinh viên đã nộp đề cương chi tiết BM01${notifyTopicTitle ? ` cho đề tài "${notifyTopicTitle}"` : ''}. Vui lòng theo dõi quá trình thẩm định đề cương.`,
+            type: 'SUBMISSION',
+            referenceUrl: `/lecturer/students/${regId}`,
+        }, 'submitInitialOutline');
+    }
+
+    return result;
 }
 
 /**
@@ -660,7 +684,10 @@ async function publishCouncilResults(councilId, chairId, idempotencyKey, options
     const commandPayload = { councilId: cId, chairId: chId };
     const cmdHash = crypto.createHash('sha256').update(JSON.stringify(commandPayload)).digest('hex');
 
-    return db.$transaction(async (tx) => {
+    const notifyRows = [];
+    let isIdempotentReplay = false;
+
+    const result = await db.$transaction(async (tx) => {
         const member = await tx.councilMember.findFirst({
             where: {
                 councilId: cId,
@@ -680,6 +707,7 @@ async function publishCouncilResults(councilId, chairId, idempotencyKey, options
                 if (existingKey.commandHash !== cmdHash) {
                     throw new UnprocessableEntityError('IDEMPOTENCY_KEY_REUSE_PAYLOAD_MISMATCH');
                 }
+                isIdempotentReplay = true;
                 return existingKey.response;
             }
         }
@@ -730,7 +758,7 @@ async function publishCouncilResults(councilId, chairId, idempotencyKey, options
                 }
                 const bm01Title = reg?.bm01ApprovedTitleSnapshot || reg?.topic?.title || null;
 
-                await tx.topicRegistration.update({
+                const updatedReg = await tx.topicRegistration.update({
                     where: { id: evaluation.registrationId },
                     data: {
                         status: 'BM01_PASSED',
@@ -739,6 +767,17 @@ async function publishCouncilResults(councilId, chairId, idempotencyKey, options
                         ...(policyVersionId && !reg?.periodPolicyVersionId ? { periodPolicyVersionId: policyVersionId } : {}),
                     },
                 });
+
+                const studentId = reg?.studentId || updatedReg?.studentId;
+                if (studentId) {
+                    notifyRows.push({
+                        userId: studentId,
+                        title: 'Đề cương BM01 đã đạt thẩm định',
+                        content: 'Chúc mừng! Đề cương BM01 của bạn đã ĐẠT thẩm định. Bạn có thể tiếp tục bước nộp đơn đăng ký đề tài chính thức BM02.',
+                        type: 'APPROVAL',
+                        referenceUrl: '/student/submissions?work=BM01',
+                    });
+                }
 
                 // Create BM02 task if not already existing
                 if (tx.task) {
@@ -772,13 +811,22 @@ async function publishCouncilResults(councilId, chairId, idempotencyKey, options
                         revisionApprovalStatus: 'REJECTED',
                     },
                 });
-                await tx.topicRegistration.update({
+                const updatedReg = await tx.topicRegistration.update({
                     where: { id: evaluation.registrationId },
                     data: {
                         status: 'TERMINATED_BM01',
                         stateVersion: { increment: 1 },
                     },
                 });
+                if (updatedReg?.studentId) {
+                    notifyRows.push({
+                        userId: updatedReg.studentId,
+                        title: 'Đề cương BM01 không đạt thẩm định',
+                        content: 'Hội đồng thẩm định đề cương BM01 đã công bố kết quả KHÔNG ĐẠT cho hồ sơ của bạn.',
+                        type: 'APPROVAL',
+                        referenceUrl: '/student/submissions?work=BM01',
+                    });
+                }
             } else {
                 await tx.bM01Evaluation.update({
                     where: { id: evaluation.id },
@@ -787,13 +835,22 @@ async function publishCouncilResults(councilId, chairId, idempotencyKey, options
                         revisionApprovalStatus: 'PENDING',
                     },
                 });
-                await tx.topicRegistration.update({
+                const updatedReg = await tx.topicRegistration.update({
                     where: { id: evaluation.registrationId },
                     data: {
                         status: 'BM01_NEEDS_REVISION',
                         stateVersion: { increment: 1 },
                     },
                 });
+                if (updatedReg?.studentId) {
+                    notifyRows.push({
+                        userId: updatedReg.studentId,
+                        title: 'Đề cương BM01 cần chỉnh sửa bổ sung',
+                        content: 'Hội đồng thẩm định đề cương BM01 yêu cầu bạn chỉnh sửa và nộp lại đề cương theo góp ý.',
+                        type: 'APPROVAL',
+                        referenceUrl: '/student/submissions?work=BM01',
+                    });
+                }
             }
         }
 
@@ -810,6 +867,12 @@ async function publishCouncilResults(councilId, chairId, idempotencyKey, options
 
         return updatedBatch;
     });
+
+    if (!isIdempotentReplay && notifyRows.length > 0) {
+        await safeNotifyMany(notifyRows, 'publishCouncilResults');
+    }
+
+    return result;
 }
 
 /**
@@ -1060,7 +1123,9 @@ async function reviewResubmission(councilId, registrationId, decision, revisionF
         throw new BadRequestError('INVALID_DECISION');
     }
 
-    return db.$transaction(async (tx) => {
+    let notifyStudentId = null;
+
+    const result = await db.$transaction(async (tx) => {
         const member = await tx.councilMember.findFirst({
             where: {
                 councilId: cId,
@@ -1078,6 +1143,7 @@ async function reviewResubmission(councilId, registrationId, decision, revisionF
         if (!registration || registration.outlineCouncilId !== cId || registration.status !== 'BM01_RESUBMITTED') {
             throw new BadRequestError('INVALID_REGISTRATION_STATUS');
         }
+        notifyStudentId = registration.studentId || null;
 
         const evaluation = await tx.bM01Evaluation.findFirst({
             where: { registrationId: regId },
@@ -1179,6 +1245,24 @@ async function reviewResubmission(councilId, registrationId, decision, revisionF
 
         return updatedReg;
     });
+
+    if (notifyStudentId) {
+        const isApproved = decision === 'APPROVE';
+        const feedbackText = revisionFeedback && typeof revisionFeedback === 'string' && revisionFeedback.trim()
+            ? ` Nhận xét: ${revisionFeedback.trim()}`
+            : '';
+        await safeNotify({
+            userId: notifyStudentId,
+            title: isApproved ? 'Đề cương BM01 chỉnh sửa đã đạt thẩm định' : 'Đề cương BM01 chỉnh sửa không đạt thẩm định',
+            content: isApproved
+                ? `Chúc mừng! Bản chỉnh sửa đề cương BM01 của bạn đã ĐẠT thẩm định. Bạn có thể tiếp tục bước nộp BM02.${feedbackText}`
+                : `Bản chỉnh sửa đề cương BM01 của bạn không đạt thẩm định.${feedbackText}`,
+            type: 'APPROVAL',
+            referenceUrl: '/student/submissions?work=BM01',
+        }, `reviewResubmission:${decision}`);
+    }
+
+    return result;
 }
 
 /**

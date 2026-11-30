@@ -8,7 +8,24 @@ const AUDIENCE = {
     ALL_LECTURERS: 'ALL_LECTURERS',
     ALL_ADMINS: 'ALL_ADMINS',
     SPECIFIC_COUNCIL: 'SPECIFIC_COUNCIL',
+    SEMESTER_STUDENTS: 'SEMESTER_STUDENTS',
+    SEMESTER_LECTURERS: 'SEMESTER_LECTURERS',
+    SEMESTER_ALL: 'SEMESTER_ALL',
+    DEPARTMENT_LECTURERS: 'DEPARTMENT_LECTURERS',
+    MAJOR_STUDENTS: 'MAJOR_STUDENTS',
+    SPECIFIC_USERS: 'SPECIFIC_USERS',
 };
+
+const VALID_NOTIFICATION_TYPES = [
+    'SYSTEM',
+    'TASK_REMINDER',
+    'APPROVAL',
+    'REGISTRATION',
+    'SUBMISSION',
+    'DEFENSE',
+    'DEFENSE_SCHEDULE_PUBLISHED',
+    'DEFENSE_SCHEDULE_ADJUSTED',
+];
 
 const deriveAudience = (roles) => {
     const uniqueRoles = Array.from(new Set(roles));
@@ -182,29 +199,95 @@ const buildAudienceWhere = (audience) => {
     return null;
 };
 
+const resolveSemesterStudentIds = async (semesterId) => {
+    const [enrollments, registrations] = await Promise.all([
+        prisma.studentProjectEnrollment.findMany({
+            where: {
+                semesterId,
+                status: 'ACTIVE',
+                student: { isActive: true },
+            },
+            select: { studentId: true },
+        }),
+        prisma.topicRegistration.findMany({
+            where: {
+                semesterId,
+                status: { not: 'REJECTED' },
+                student: { isActive: true },
+            },
+            select: { studentId: true },
+        }),
+    ]);
+
+    const ids = new Set();
+    for (const row of enrollments) {
+        if (row?.studentId) ids.add(row.studentId);
+    }
+    for (const row of registrations) {
+        if (row?.studentId) ids.add(row.studentId);
+    }
+    return Array.from(ids);
+};
+
+const resolveSemesterLecturerIds = async (semesterId) => {
+    const assignments = await prisma.lecturerProjectAssignment.findMany({
+        where: {
+            semesterId,
+            status: 'ACTIVE',
+            lecturer: { isActive: true },
+        },
+        select: { lecturerId: true },
+    });
+
+    return Array.from(new Set(assignments.map((row) => row.lecturerId).filter(Boolean)));
+};
+
 const sendBroadcastNotification = async (req, res, next) => {
     try {
-        const { title, content, audience, councilId } = req.body;
+        const {
+            title,
+            content,
+            audience,
+            targetAudience,
+            type,
+            councilId,
+            semesterId,
+            department,
+            major,
+            targetUserIds,
+            referenceUrl,
+        } = req.body || {};
 
-        if (!title || !content || !audience) {
+        const resolvedAudience = targetAudience || audience;
+
+        if (!title || !content || !resolvedAudience) {
             return res.status(400).json({
                 success: false,
-                message: 'Thiếu thông tin bắt buộc: title, content, audience.',
+                message: 'Thiếu thông tin bắt buộc: title, content, targetAudience.',
             });
         }
 
-        if (!Object.values(AUDIENCE).includes(audience)) {
+        if (!Object.values(AUDIENCE).includes(resolvedAudience)) {
             return res.status(400).json({
                 success: false,
-                message: 'Thiếu thông tin bắt buộc: title, content, audience.',
+                message: 'Đối tượng nhận thông báo (targetAudience) không hợp lệ.',
                 detail: 'Audience không hợp lệ.',
             });
         }
 
-        let recipients = [];
+        const resolvedType = type || 'SYSTEM';
+        if (!VALID_NOTIFICATION_TYPES.includes(resolvedType)) {
+            return res.status(400).json({
+                success: false,
+                message: 'Loại thông báo (type) không hợp lệ.',
+            });
+        }
 
-        if (audience === AUDIENCE.SPECIFIC_COUNCIL) {
-            if (!councilId) {
+        let recipientIds = [];
+
+        if (resolvedAudience === AUDIENCE.SPECIFIC_COUNCIL) {
+            const parsedCouncilId = parseInt(councilId, 10);
+            if (!Number.isInteger(parsedCouncilId) || parsedCouncilId <= 0) {
                 return res.status(400).json({
                     success: false,
                     message: 'Vui lòng chọn hội đồng khi gửi theo SPECIFIC_COUNCIL.',
@@ -212,7 +295,7 @@ const sendBroadcastNotification = async (req, res, next) => {
             }
 
             const council = await prisma.council.findUnique({
-                where: { id: parseInt(councilId, 10) },
+                where: { id: parsedCouncilId },
                 include: {
                     members: {
                         select: {
@@ -229,16 +312,100 @@ const sendBroadcastNotification = async (req, res, next) => {
                 });
             }
 
-            recipients = council.members.map((member) => ({ id: member.lecturerId }));
+            recipientIds = Array.from(new Set(council.members.map((member) => member.lecturerId).filter(Boolean)));
+        } else if (
+            resolvedAudience === AUDIENCE.SEMESTER_STUDENTS
+            || resolvedAudience === AUDIENCE.SEMESTER_LECTURERS
+            || resolvedAudience === AUDIENCE.SEMESTER_ALL
+        ) {
+            const parsedSemesterId = parseInt(semesterId, 10);
+            if (!Number.isInteger(parsedSemesterId) || parsedSemesterId <= 0) {
+                return res.status(400).json({
+                    success: false,
+                    message: `Vui lòng chọn học kỳ (semesterId) khi gửi theo ${resolvedAudience}.`,
+                });
+            }
+
+            if (resolvedAudience === AUDIENCE.SEMESTER_STUDENTS) {
+                recipientIds = await resolveSemesterStudentIds(parsedSemesterId);
+            } else if (resolvedAudience === AUDIENCE.SEMESTER_LECTURERS) {
+                recipientIds = await resolveSemesterLecturerIds(parsedSemesterId);
+            } else {
+                const [studentIds, lecturerIds] = await Promise.all([
+                    resolveSemesterStudentIds(parsedSemesterId),
+                    resolveSemesterLecturerIds(parsedSemesterId),
+                ]);
+                recipientIds = Array.from(new Set([...studentIds, ...lecturerIds]));
+            }
+        } else if (resolvedAudience === AUDIENCE.DEPARTMENT_LECTURERS) {
+            const trimmedDepartment = typeof department === 'string' ? department.trim() : '';
+            if (!trimmedDepartment) {
+                return res.status(400).json({
+                    success: false,
+                    message: 'Vui lòng chọn khoa/bộ môn (department) khi gửi theo DEPARTMENT_LECTURERS.',
+                });
+            }
+
+            const lecturers = await prisma.user.findMany({
+                where: {
+                    role: 'LECTURER',
+                    isActive: true,
+                    department: trimmedDepartment,
+                },
+                select: { id: true },
+            });
+            recipientIds = lecturers.map((item) => item.id);
+        } else if (resolvedAudience === AUDIENCE.MAJOR_STUDENTS) {
+            const trimmedMajor = typeof major === 'string' ? major.trim() : '';
+            if (!trimmedMajor) {
+                return res.status(400).json({
+                    success: false,
+                    message: 'Vui lòng chọn chuyên ngành (major) khi gửi theo MAJOR_STUDENTS.',
+                });
+            }
+
+            const students = await prisma.user.findMany({
+                where: {
+                    role: 'STUDENT',
+                    isActive: true,
+                    studentProfile: {
+                        major: trimmedMajor,
+                    },
+                },
+                select: { id: true },
+            });
+            recipientIds = students.map((item) => item.id);
+        } else if (resolvedAudience === AUDIENCE.SPECIFIC_USERS) {
+            const parsedIds = Array.isArray(targetUserIds)
+                ? Array.from(new Set(targetUserIds.map((id) => parseInt(id, 10)).filter((id) => Number.isInteger(id) && id > 0)))
+                : [];
+            if (parsedIds.length === 0) {
+                return res.status(400).json({
+                    success: false,
+                    message: 'Vui lòng chọn ít nhất một người nhận (targetUserIds) khi gửi theo SPECIFIC_USERS.',
+                });
+            }
+
+            const users = await prisma.user.findMany({
+                where: {
+                    isActive: true,
+                    id: { in: parsedIds },
+                },
+                select: { id: true },
+            });
+            recipientIds = users.map((item) => item.id);
         } else {
-            const where = buildAudienceWhere(audience);
-            recipients = await prisma.user.findMany({
+            const where = buildAudienceWhere(resolvedAudience);
+            const recipients = await prisma.user.findMany({
                 where,
                 select: { id: true },
             });
+            recipientIds = recipients.map((item) => item.id);
         }
 
-        if (!recipients.length) {
+        const uniqueRecipientIds = Array.from(new Set(recipientIds.filter(Boolean)));
+
+        if (!uniqueRecipientIds.length) {
             return res.status(400).json({
                 success: false,
                 message: 'Không có người nhận phù hợp cho thông báo này.',
@@ -247,12 +414,12 @@ const sendBroadcastNotification = async (req, res, next) => {
 
         const now = new Date();
         await safeNotifyMany(
-            recipients.map((recipient) => ({
-                userId: recipient.id,
-                title,
-                content,
-                type: 'SYSTEM',
-                createdAt: now,
+            uniqueRecipientIds.map((userId) => ({
+                userId,
+                title: String(title).trim(),
+                content: String(content).trim(),
+                type: resolvedType,
+                ...(referenceUrl !== undefined ? { referenceUrl } : {}),
             })),
             'sendBroadcastNotification',
         );
@@ -261,8 +428,10 @@ const sendBroadcastNotification = async (req, res, next) => {
             success: true,
             message: 'Đã gửi thông báo thành công.',
             data: {
-                sentCount: recipients.length,
-                audience,
+                sentCount: uniqueRecipientIds.length,
+                targetAudience: resolvedAudience,
+                audience: resolvedAudience,
+                type: resolvedType,
                 sentAt: now,
             },
         });

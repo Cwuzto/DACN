@@ -233,13 +233,18 @@ describe('Task 2: Protect System Groups and Canonicalize Stored Permissions', ()
             expect(ACADEMIC_PROTECTED_PERMISSIONS.has('BM02_DEPARTMENT_SIGN')).toBe(true);
         });
 
-        test('GVHD mặc định chỉ có BM02_ADVISOR_SIGN, không có BM02_DEPARTMENT_SIGN; không nhóm mặc định nào có BM02_DEPARTMENT_SIGN', () => {
+        test('GVHD mặc định chỉ có BM02_ADVISOR_SIGN, không có BM02_DEPARTMENT_SIGN; chỉ VIEN_TRUONG có BM02_DEPARTMENT_SIGN', () => {
             const gvhd = DEFAULT_GROUPS.find((g) => g.code === 'GVHD');
             expect(gvhd).toBeDefined();
             expect(gvhd.permissions).toContain('BM02_ADVISOR_SIGN');
             expect(gvhd.permissions).not.toContain('BM02_DEPARTMENT_SIGN');
 
+            const vienTruong = DEFAULT_GROUPS.find((g) => g.code === 'VIEN_TRUONG');
+            expect(vienTruong).toBeDefined();
+            expect(vienTruong.permissions).toContain('BM02_DEPARTMENT_SIGN');
+
             for (const group of DEFAULT_GROUPS) {
+                if (group.code === 'VIEN_TRUONG') continue;
                 expect(group.permissions).not.toContain('BM02_DEPARTMENT_SIGN');
             }
         });

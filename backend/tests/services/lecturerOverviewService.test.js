@@ -183,9 +183,11 @@ describe('lecturerOverviewService', () => {
             expect(db.topicTitleAdjustment.findMany).not.toHaveBeenCalled();
 
             expect(result.mentorSummary).toEqual({
-                supervisedCount: 2,
+                supervisedCount: 1,
                 maxStudents: 10,
                 pendingFeedbackCount: 6,
+                pendingRegistrationsCount: 1,
+                pendingStudentProposalsCount: 0,
                 actionableCount: 9, // 6 submissions + 1 PENDING reg + 1 BM01_RESUBMITTED + 1 BM02-A adjustment
                 upcomingDeadlineCount: 1,
             });

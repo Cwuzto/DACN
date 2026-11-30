@@ -24,13 +24,12 @@ import { getUserDisplayRole, isInstituteDirector } from '../../utils/authRedirec
 import { LECTURER_DEPARTMENT_OPTIONS } from '../../constants/academicUnits';
 
 function formatCohortDisplay(className) {
-    if (!className) return 'D22 — Nhập học năm 2022';
+    if (!className) return 'D22';
     const match = String(className).match(/^[dD](\d{2})/);
     if (match) {
-        const year = match[1];
-        return `D${year} — Nhập học năm 20${year}`;
+        return `D${match[1]}`;
     }
-    return 'D22 — Nhập học năm 2022';
+    return 'D22';
 }
 
 function getAcademicTitleLabel(title) {

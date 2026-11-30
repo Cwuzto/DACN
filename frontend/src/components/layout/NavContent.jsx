@@ -177,11 +177,6 @@ function NavContent({
                             <span className={`inline-flex items-center px-1.5 py-0.5 rounded-md text-[10px] font-bold leading-none ${roleTheme.badge}`}>
                                 {roleTheme.label}
                             </span>
-                            {user?.code && (
-                                <span className="text-[11px] text-slate-500 font-medium truncate">
-                                    {user.code}
-                                </span>
-                            )}
                         </div>
                     </div>
                     <RightOutlined className="text-[11px] text-slate-400 shrink-0" aria-hidden="true" />
@@ -195,7 +190,7 @@ function NavContent({
                         current={lecturerStudentCount}
                         max={lecturerMaxQuota}
                         label="Chỉ tiêu hướng dẫn"
-                        showPercentage={true}
+                        showRemaining={false}
                     />
                 </div>
             )}

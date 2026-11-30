@@ -101,42 +101,30 @@ test('Task 5: TopicManagementPage connects real topic cloning and removes mock t
     );
 });
 
-test('Task 5: RubricManagementPage integrates portalContentService and removes mock download toasts', () => {
+test('Task 5: RubricManagementPage focuses purely on Rubric and removes hardcoded DEFAULT_FORMS catalog', () => {
     const pageSrc = read('frontend/src/pages/admin/RubricManagementPage.jsx');
 
-    // Elimination of fake download toasts
+    // Elimination of fake download toasts and hardcoded DEFAULT_FORMS catalog
     assert.ok(
         !pageSrc.includes('Đang tải mẫu chuẩn:'),
         'RubricManagementPage must not contain fake toast "Đang tải mẫu chuẩn:"'
     );
-
-    // Integration of portalContentService
-    assert.match(
-        pageSrc,
-        /import portalContentService from '\.\.\/\.\.\/services\/portalContentService'/,
-        'RubricManagementPage must import portalContentService'
+    assert.ok(
+        !pageSrc.includes('DEFAULT_FORMS'),
+        'RubricManagementPage must not contain hardcoded DEFAULT_FORMS array'
+    );
+    assert.ok(
+        !pageSrc.includes('Biểu mẫu chuẩn'),
+        'RubricManagementPage must not contain fake "Biểu mẫu chuẩn" KPI card'
+    );
+    assert.ok(
+        !pageSrc.includes('previewForm'),
+        'RubricManagementPage must not contain legacy form preview modal state'
     );
     assert.match(
         pageSrc,
-        /portalContentService\.getPublicContent/,
-        'RubricManagementPage must call portalContentService.getPublicContent'
-    );
-
-    // Real download vs disabled tooltip check
-    assert.match(
-        pageSrc,
-        /window\.open\((?:form|previewForm)\.fileUrl,\s*['_"]_blank['_"]\)/,
-        'RubricManagementPage must open real fileUrl in new window for download'
-    );
-    assert.match(
-        pageSrc,
-        /Biểu mẫu chưa được tải lên hệ thống/,
-        'RubricManagementPage must display tooltip when file is not yet uploaded'
-    );
-    assert.match(
-        pageSrc,
-        /Chưa có file/,
-        'RubricManagementPage must show disabled button "Chưa có file" when no fileUrl'
+        /useState\(['"]rubric['"]\)/,
+        'RubricManagementPage must default activeTab to rubric editor'
     );
 });
 

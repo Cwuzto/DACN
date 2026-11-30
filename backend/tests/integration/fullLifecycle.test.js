@@ -81,7 +81,9 @@ jest.mock('../../src/config/database', () => ({
 }));
 
 jest.mock('../../src/constants/mentorCapacity', () => ({
+    ...jest.requireActual('../../src/constants/mentorCapacity'),
     getMentorMaxSlots: jest.fn().mockReturnValue(10),
+    assertMentorCapacity: jest.fn().mockResolvedValue(undefined),
 }));
 
 jest.mock('../../src/services/auditLogService', () => ({
@@ -319,7 +321,7 @@ describe('Full 6-Stage Graduation Project Lifecycle Integration Test Suite', () 
                 .send({ registrationIds: [501] });
 
             expect(res.status).toBe(400);
-            expect(res.body.message).toContain('biểu mẫu BM04');
+            expect(res.body.message).toContain('BM04');
             expect(prisma.task.findMany).not.toHaveBeenCalled();
         });
 

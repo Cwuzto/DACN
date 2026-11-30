@@ -1,13 +1,10 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
     Button,
-    Collapse,
     message,
     Modal,
     Popconfirm,
     Select,
-    Tag,
-    Tooltip,
 } from 'antd';
 import {
     AuditOutlined,
@@ -16,31 +13,23 @@ import {
     ClockCircleOutlined,
     CopyOutlined,
     DeleteOutlined,
-    DownloadOutlined,
     ExclamationCircleOutlined,
-    EyeOutlined,
-    FileTextOutlined,
     InfoCircleOutlined,
     LockOutlined,
     PlusOutlined,
     ReloadOutlined,
     SaveOutlined,
-    SearchOutlined,
     SettingOutlined,
-    UserOutlined,
     WarningOutlined,
 } from '@ant-design/icons';
-import rubricService from '../../services/rubricService';
-import portalContentService from '../../services/portalContentService';
 import useAuthStore from '../../stores/authStore';
 import { queryKeys } from '../../query/queryKeys';
 import { useRubricVersions, useRubricDetail, useRubricMutation } from '../../queries/rubricQueries';
 import { useSemesters } from '../../queries/semesterQueries';
-import { usePublicPortalContent } from '../../queries/portalQueries';
 import QueryPanel from '../../components/common/QueryPanel';
 import AuthorizedAction from '../../components/common/AuthorizedAction';
 import PageHeader from '../../components/common/PageHeader';
-import { canPerformFeatureAction } from '../../auth/policyEvaluator';
+import { formatSemesterLabel } from '../../utils/semesterDisplay';
 
 const round2 = (num) => Math.round((Number(num) || 0) * 100) / 100;
 
@@ -113,144 +102,6 @@ const formatPolicyRangeText = (levelMeta, levelPolicy) => {
     return `${min}% – ${upperPrefix}${max}% · Gợi ý ${suggested}%`;
 };
 
-const DEFAULT_FORMS = [
-    {
-        code: 'BM01',
-        title: 'Đề cương Nghiên cứu Khóa luận Tốt nghiệp',
-        sub: 'Bản thuyết minh đề tài, mục tiêu, phương pháp, công nghệ và kế hoạch 15 tuần',
-        role: 'Sinh viên & GVHD',
-        roleCategory: 'student',
-        period: 'Đầu kỳ (Hạn: Tuần 4)',
-        version: 'v2.4',
-        status: 'active',
-        updatedAt: '15/10/2026',
-        fileFormat: '.docx / .pdf',
-        fileName: 'BM01_De_Cuong_Nghien_Cuu_DACN_2026.docx',
-        fileSize: '142 KB',
-        reviewCouncil: 'Hội đồng Thẩm định Đề cương Pha 2',
-        fields: [
-            { name: 'Tên đề tài (Tiếng Việt & Tiếng Anh)', type: 'Text', required: true },
-            { name: 'Tính cấp thiết & Mục tiêu nghiên cứu', type: 'Textarea', required: true },
-            { name: 'Phạm vi & Đối tượng nghiên cứu', type: 'Textarea', required: true },
-            { name: 'Công nghệ & Kiến trúc dự kiến', type: 'Text', required: true },
-            { name: 'Kế hoạch triển khai chi tiết 15 tuần', type: 'Table / Grid', required: true },
-            { name: 'Sản phẩm dự kiến & Demo bàn giao', type: 'Textarea', required: true },
-            { name: 'Tài liệu tham khảo chính', type: 'Textarea', required: false },
-            { name: 'Tệp đính kèm Thuyết minh toàn văn', type: 'File (.pdf scan có chữ ký)', required: true },
-        ],
-    },
-    {
-        code: 'BM02',
-        title: 'Đơn Đăng Ký & Giao Nhận Đề Tài Chính Thức',
-        sub: 'Văn bản cam kết sau khi đề tài vượt qua thẩm định đề cương; xác nhận GVHD chính thức',
-        role: 'Sinh viên, GVHD & Trưởng Bộ Môn',
-        roleCategory: 'student',
-        period: 'Đầu kỳ (Hạn: Tuần 5)',
-        version: 'v2.4',
-        status: 'active',
-        updatedAt: '15/10/2026',
-        fileFormat: '.docx / .pdf',
-        fileName: 'BM02_Don_Giao_Nhan_De_Tai_DACN_2026.docx',
-        fileSize: '118 KB',
-        reviewCouncil: 'Phê duyệt của Trưởng Bộ Môn',
-        fields: [
-            { name: 'Thông tin sinh viên & Mã số SV', type: 'Text', required: true },
-            { name: 'Đơn vị / Lớp sinh hoạt', type: 'Text', required: true },
-            { name: 'Tên đề tài đã được thẩm định thông qua', type: 'Text', required: true },
-            { name: 'Họ tên & Đơn vị công tác GVHD', type: 'Text', required: true },
-            { name: 'Cam kết tiến độ và liêm chính học thuật', type: 'Checkbox', required: true },
-            { name: 'Xác nhận chữ ký số của GVHD & Trưởng Bộ Môn', type: 'Digital Signature', required: true },
-        ],
-    },
-    {
-        code: 'BM03',
-        title: 'Sổ Theo Dõi Tiến Độ & Nhật Ký Hướng Dẫn',
-        sub: 'Ghi nhận lịch họp Lab, đánh giá Checkpoint Tuần 6 & 11, cảnh báo chậm trễ > 21 ngày',
-        role: 'GVHD & Sinh viên',
-        roleCategory: 'lecturer',
-        period: 'Định kỳ hàng tuần',
-        version: 'v2.4',
-        status: 'active',
-        updatedAt: '15/10/2026',
-        fileFormat: '.docx / .pdf',
-        fileName: 'BM03_Nhat_Ky_Huong_Dan_Lab_DACN_2026.docx',
-        fileSize: '164 KB',
-        reviewCouncil: 'Giáo vụ Viện & Ban Chủ nhiệm',
-        fields: [
-            { name: 'Ngày trao đổi & Địa điểm (Lab/Online/Văn phòng)', type: 'Date + Select', required: true },
-            { name: 'Tóm tắt nội dung sinh viên đã báo cáo', type: 'Textarea', required: true },
-            { name: 'Kế hoạch công việc tuần tiếp theo', type: 'Textarea', required: true },
-            { name: 'Nhận xét & Đánh giá thái độ của GVHD', type: 'Textarea', required: true },
-            { name: 'Đánh giá mốc Checkpoint (Tuần 6 & Tuần 11)', type: 'Radio (Đạt / Không đạt)', required: true },
-        ],
-    },
-    {
-        code: 'BM04',
-        title: 'Phiếu Nhận Xét & Thẩm Định Khóa Luận Của GVHD',
-        sub: 'Tổng hợp số buổi gặp Lab, cho điểm quá trình và quyết định cho/không cho ra bảo vệ',
-        role: 'Giảng viên hướng dẫn',
-        roleCategory: 'lecturer',
-        period: 'Trước ngày bảo vệ 7 ngày',
-        version: 'v2.4',
-        status: 'active',
-        updatedAt: '15/10/2026',
-        fileFormat: '.docx / .pdf',
-        fileName: 'BM04_Phieu_Nhan_Xet_GVHD_DACN_2026.docx',
-        fileSize: '135 KB',
-        reviewCouncil: 'Điều kiện xếp Hội đồng bảo vệ',
-        fields: [
-            { name: 'Tổng số buổi gặp mặt & làm việc thực tế tại Lab', type: 'Number (Tự động tính)', required: true },
-            { name: 'Đánh giá tinh thần, thái độ và sự chủ động', type: 'Textarea', required: true },
-            { name: 'Đánh giá chất lượng sản phẩm & Báo cáo', type: 'Textarea', required: true },
-            { name: 'Điểm đánh giá quá trình (Thang 10 - Hệ số 20%)', type: 'Number (0 - 10)', required: true },
-            { name: 'Kết luận: Cho phép bảo vệ / Không đồng ý bảo vệ', type: 'Radio (Quyết định pháp lý)', required: true },
-        ],
-    },
-    {
-        code: 'BM05',
-        title: 'Biên Bản Họp Hội Đồng & Phiếu Điểm Chi Tiết Rubric',
-        sub: 'Tổng hợp điểm của 4 thành viên Hội đồng, chữ ký điện tử Chủ tịch & Thư ký',
-        role: 'Hội đồng Bảo vệ & Thư ký',
-        roleCategory: 'council',
-        period: 'Tại buổi lễ bảo vệ',
-        version: 'v2.4',
-        status: 'active',
-        updatedAt: '15/10/2026',
-        fileFormat: '.docx / .pdf',
-        fileName: 'BM05_Bien_Ban_Hoi_Dong_Rubric_DACN_2026.docx',
-        fileSize: '210 KB',
-        reviewCouncil: 'Quyết định Điểm Khóa Luận Chính thức',
-        fields: [
-            { name: 'Thành phần Hội đồng & Danh sách Sinh viên', type: 'Table Header', required: true },
-            { name: 'Bảng điểm chi tiết 4 tiêu chí Rubric từng giám khảo', type: 'Rubric Matrix', required: true },
-            { name: 'Nhận xét chuyên môn của Hội đồng', type: 'Textarea', required: true },
-            { name: 'Điểm tổng hợp: GVHD (20%) + PB (20%) + HĐ (60%)', type: 'Auto Calculated', required: true },
-            { name: 'Chữ ký số xác nhận của Chủ tịch & Thư ký', type: 'Digital Signature', required: true },
-        ],
-    },
-    {
-        code: 'BM06',
-        title: 'Giấy Chứng Nhận Hoàn Tất Hồ Sơ & Nộp Lưu Chiểu Số',
-        sub: 'Thư viện số và Giáo vụ xác nhận mã Hash nộp bản toàn văn & mã nguồn hoàn chỉnh',
-        role: 'Sinh viên & Thư viện / Giáo vụ',
-        roleCategory: 'student',
-        period: 'Sau bảo vệ 10 ngày',
-        version: 'v2.4',
-        status: 'active',
-        updatedAt: '15/10/2026',
-        fileFormat: '.docx / .pdf',
-        fileName: 'BM06_Chung_Nhan_Luu_Chieu_So_DACN_2026.docx',
-        fileSize: '115 KB',
-        reviewCouncil: 'Điều kiện xét Tốt nghiệp & Ra trường',
-        fields: [
-            { name: 'Mã số đề tài & Thông tin sinh viên', type: 'Text', required: true },
-            { name: 'Đường dẫn Git Repository lưu chiểu', type: 'URL', required: true },
-            { name: 'Mã băm SHA-256 bản toàn văn (.pdf)', type: 'Hash String', required: true },
-            { name: 'Xác nhận của Thư viện trường & Viện CNS', type: 'QR Code Stamp', required: true },
-        ],
-    },
-];
-
 export default function RubricManagementPage() {
     const user = useAuthStore((state) => state.user);
     const scope = queryKeys.scope(user);
@@ -266,22 +117,13 @@ export default function RubricManagementPage() {
         () => semesters.find((s) => s.isActive || s.status === 'ACTIVE') || semesters[0] || null,
         [semesters]
     );
-    // Queries portal templates via portalContentService.getPublicContent
-    const portalContentQuery = usePublicPortalContent(scope);
 
     const versions = useMemo(() => versionsQuery.data?.versions || [], [versionsQuery.data?.versions]);
-    const systemEditable = versionsQuery.data?.systemEditable !== undefined ? Boolean(versionsQuery.data.systemEditable) : true;
-    const systemEditableReason = versionsQuery.data?.systemEditableReason || '';
 
-    // Tab state: 'catalog' | 'rubric' | 'history'
-    const [activeTab, setActiveTab] = useState('catalog');
+    // Tab state: 'rubric' | 'history'
+    const [activeTab, setActiveTab] = useState('rubric');
 
-    // Forms Catalog search & filter state
-    const [formsSearch, setFormsSearch] = useState('');
-    const [formsRoleFilter, setFormsRoleFilter] = useState('all');
-    const [previewForm, setPreviewForm] = useState(null);
-
-    // Active Rubric Editing state (Tab 2)
+    // Active Rubric Editing state
     const [activeRubricId, setActiveRubricId] = useState(null);
     const hasAutoSelectedRef = useRef(false);
     const detailQuery = useRubricDetail(scope, activeRubricId, Boolean(activeRubricId));
@@ -371,55 +213,20 @@ export default function RubricManagementPage() {
 
     const canEditScoreLevelPolicy = !activeRubricId || (Boolean(currentRubric) && !isRubricLocked && !isUsedInGrading);
 
-    // Merge public portal templates with defaults
-    const forms = useMemo(() => {
-        const dbTemplates = portalContentQuery.data?.templates;
-        if (Array.isArray(dbTemplates) && dbTemplates.length > 0) {
-            const merged = DEFAULT_FORMS.map((def) => {
-                const matched = dbTemplates.find((t) => t.code === def.code || t.title === def.title);
-                return matched ? { ...def, ...matched } : def;
-            });
-            dbTemplates.forEach((t) => {
-                if (!merged.some((m) => m.code === t.code || m.id === t.id)) {
-                    merged.push({
-                        code: t.code || 'BM',
-                        title: t.title || 'Biểu mẫu',
-                        sub: t.description || '',
-                        role: t.role || 'Chung',
-                        roleCategory: t.roleCategory || 'student',
-                        period: t.period || 'Trong kỳ',
-                        version: t.version ? `v${t.version}` : 'v1.0',
-                        fileName: t.fileName || `${t.code || 'Bieu_mau'}.docx`,
-                        fileSize: t.fileSize || '',
-                        fileUrl: t.fileUrl,
-                        reviewCouncil: t.reviewCouncil || 'Giáo vụ',
-                        fields: Array.isArray(t.fields) ? t.fields : [],
-                        ...t,
-                    });
-                }
-            });
-            return merged;
-        }
-        return DEFAULT_FORMS;
-    }, [portalContentQuery.data]);
-
     // Active version summary
     const activeVersionObj = useMemo(() => {
         return versions.find((v) => v.isActive) || versions[0] || null;
     }, [versions]);
 
-    // Filtered Forms
-    const filteredForms = useMemo(() => {
-        return forms.filter((f) => {
-            const matchSearch =
-                !formsSearch ||
-                f.code?.toLowerCase().includes(formsSearch.toLowerCase()) ||
-                f.title?.toLowerCase().includes(formsSearch.toLowerCase()) ||
-                f.sub?.toLowerCase().includes(formsSearch.toLowerCase());
-            const matchRole = formsRoleFilter === 'all' || f.roleCategory === formsRoleFilter;
-            return matchSearch && matchRole;
-        });
-    }, [forms, formsSearch, formsRoleFilter]);
+    const lockedVersionsCount = useMemo(
+        () => versions.filter((v) => v.isLocked || Boolean(v.lockedAt)).length,
+        [versions]
+    );
+
+    const draftVersionsCount = useMemo(
+        () => versions.filter((v) => !v.isActive && v.status !== 'ARCHIVED').length,
+        [versions]
+    );
 
     // Real-time calculation of total score
     const totalScore = useMemo(() => {
@@ -917,12 +724,12 @@ export default function RubricManagementPage() {
     };
 
     return (
-        <div className="space-y-5" data-od-id="view-forms">
+        <div className="space-y-5" data-od-id="view-rubric">
             <PageHeader
                 icon={<AuditOutlined />}
                 accent="amber"
-                title="Quản lý Biểu mẫu Học vụ & Tiêu chuẩn Rubric"
-                subtitle="Hệ thống quản lý, biên tập và ban hành các biểu mẫu chuẩn (BM01 – BM06) cùng bảng tiêu chí Rubric đánh giá khóa luận tốt nghiệp toàn Viện."
+                title="Quản lý Tiêu chí Chấm điểm (Rubric)"
+                subtitle="Biên tập, chuẩn hóa thang điểm 10.0đ, cấu hình chính sách mức điểm và quản lý lịch sử các phiên bản Rubric đánh giá khóa luận tốt nghiệp toàn Viện."
                 actions={
                     <>
                         <AuthorizedAction feature="rubric-config" action="manage">
@@ -963,16 +770,20 @@ export default function RubricManagementPage() {
             />
 
             {/* KPI Summary Cards */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                 <div className="bg-white rounded-2xl border border-teal-200/80 p-4 shadow-sm hover:shadow-md transition-shadow flex flex-col justify-between">
                     <div className="flex items-center justify-between gap-2">
-                        <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">Biểu mẫu chuẩn</span>
+                        <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">Tổng phiên bản Rubric</span>
                         <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200/80 shrink-0">
-                            Hiệu lực 100%
+                            {lockedVersionsCount} đã khóa
                         </span>
                     </div>
-                    <div className="text-2xl font-bold text-teal-800 mt-2 tabular-nums whitespace-nowrap">{DEFAULT_FORMS.length} Biểu mẫu</div>
-                    <div className="text-xs text-slate-500 mt-1.5">BM01 → BM06 & Rubric V1 chuẩn hóa</div>
+                    <div className="text-2xl font-bold text-teal-800 mt-2 tabular-nums whitespace-nowrap">
+                        {versions.length} phiên bản
+                    </div>
+                    <div className="text-xs text-slate-500 mt-1.5">
+                        {draftVersionsCount} bản thảo · {activeVersionObj?.isActive ? '1 đang áp dụng chính thức' : 'Chưa có phiên bản kích hoạt'}
+                    </div>
                 </div>
 
                 <div className={`bg-white rounded-2xl border p-4 shadow-sm hover:shadow-md transition-shadow flex flex-col justify-between ${isScoreValid ? 'border-sky-200/80' : 'border-rose-200/80 bg-rose-50/30'}`}>
@@ -997,28 +808,19 @@ export default function RubricManagementPage() {
                     </div>
                 </div>
 
-                <div className="bg-white rounded-2xl border border-indigo-200/80 p-4 shadow-sm hover:shadow-md transition-shadow flex flex-col justify-between">
-                    <div className="flex items-center justify-between gap-2">
-                        <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">Quy chuẩn nộp</span>
-                        <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-slate-100 text-slate-600 border border-slate-200 shrink-0">
-                            Số hóa & Chữ ký
-                        </span>
-                    </div>
-                    <div className="text-xl font-bold text-slate-900 mt-2 whitespace-nowrap">Nộp Hybrid</div>
-                    <div className="text-xs text-slate-500 mt-1.5">Form trực tuyến + Bản quét PDF có chữ ký</div>
-                </div>
-
                 <div className="bg-white rounded-2xl border border-amber-200/80 p-4 shadow-sm hover:shadow-md transition-shadow flex flex-col justify-between">
                     <div className="flex items-center justify-between gap-2">
-                        <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">Phiên bản ban hành</span>
+                        <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">Phiên bản đang áp dụng</span>
                         <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-50 text-amber-700 border border-amber-200/80 shrink-0">
-                            Ban Chủ Nhiệm
+                            {activeVersionObj?.isActive ? 'Đang hiệu lực' : 'Bản thảo'}
                         </span>
                     </div>
                     <div className="text-xl font-bold text-amber-700 mt-2 tabular-nums whitespace-nowrap">
-                        {activeVersionObj?.version?.toUpperCase() || 'v2.4'}
+                        {activeVersionObj?.version?.toUpperCase() || '—'}
                     </div>
-                    <div className="text-xs text-slate-500 mt-1.5">Áp dụng cho Học kỳ hiện hành (2026 – 2027)</div>
+                    <div className="text-xs text-slate-500 mt-1.5 truncate" title={activeVersionObj?.title || ''}>
+                        {activeVersionObj?.title || (defaultSemester?.name ? `Áp dụng cho ${defaultSemester.name}` : 'Chưa có phiên bản Rubric nào')}
+                    </div>
                 </div>
             </div>
 
@@ -1026,19 +828,11 @@ export default function RubricManagementPage() {
             <div className="council-phase-nav">
                 <button
                     type="button"
-                    className={`phase-nav-btn ${activeTab === 'catalog' ? 'active' : ''}`}
-                    onClick={() => setActiveTab('catalog')}
-                >
-                    <FileTextOutlined aria-hidden="true" />
-                    <span>1. Danh mục Biểu mẫu Học vụ (BM01 – BM06)</span>
-                </button>
-                <button
-                    type="button"
                     className={`phase-nav-btn ${activeTab === 'rubric' ? 'active' : ''}`}
                     onClick={() => setActiveTab('rubric')}
                 >
                     <BarChartOutlined aria-hidden="true" />
-                    <span>2. Biên tập Tiêu chuẩn Rubric Đánh giá</span>
+                    <span>1. Biên tập Tiêu chuẩn Rubric Đánh giá</span>
                 </button>
                 <button
                     type="button"
@@ -1046,139 +840,11 @@ export default function RubricManagementPage() {
                     onClick={() => setActiveTab('history')}
                 >
                     <ClockCircleOutlined aria-hidden="true" />
-                    <span>3. Lịch sử Phiên bản & Quyết định Ban hành ({versions.length})</span>
+                    <span>2. Lịch sử Phiên bản & Quyết định Ban hành ({versions.length})</span>
                 </button>
             </div>
 
-            {/* TAB 1: DANH MỤC BIỂU MẪU */}
-            {activeTab === 'catalog' && (
-                <QueryPanel query={portalContentQuery}>
-                    <div>
-                        {/* Search & Filter Controls */}
-                        <div className="bg-white rounded-2xl border border-slate-200/80 shadow-sm px-4 py-3 mb-4 flex flex-wrap items-center justify-between gap-3">
-                            <div className="flex flex-wrap gap-3 items-center flex-1 min-w-[260px]">
-                                <div className="relative flex-1 max-w-[380px] min-w-[220px]">
-                                    <SearchOutlined className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" aria-hidden="true" />
-                                    <input
-                                        type="text"
-                                        className="search-input"
-                                        placeholder="Tìm theo mã BM, tên biểu mẫu, đối tượng..."
-                                        value={formsSearch}
-                                        onChange={(e) => setFormsSearch(e.target.value)}
-                                    />
-                                </div>
-                                <select
-                                    className="select-dropdown w-48"
-                                    value={formsRoleFilter}
-                                    onChange={(e) => setFormsRoleFilter(e.target.value)}
-                                >
-                                    <option value="all">Tất cả đối tượng</option>
-                                    <option value="student">Dành cho Sinh viên</option>
-                                    <option value="lecturer">Dành cho Giảng viên</option>
-                                    <option value="council">Dành cho Hội đồng</option>
-                                </select>
-                            </div>
-                            <div className="flex gap-2">
-                                <Button
-                                    icon={<ReloadOutlined />}
-                                    onClick={() => {
-                                        setFormsSearch('');
-                                        setFormsRoleFilter('all');
-                                        portalContentQuery.refetch();
-                                    }}
-                                >
-                                    Làm mới
-                                </Button>
-                            </div>
-                        </div>
-
-                    {/* Forms Cards Grid */}
-                    <div className="forms-grid">
-                        {filteredForms.map((form) => (
-                            <div className="form-card" key={form.code}>
-                                <div>
-                                    <div className="form-card-top">
-                                        <span className="form-code-pill">
-                                            <span>{form.code}</span>
-                                            <span style={{ fontSize: 10, opacity: 0.8 }}>({form.version})</span>
-                                        </span>
-                                        <span className="status-badge" style={{ background: 'var(--success-soft)', color: 'var(--success)' }}>
-                                            Chuẩn ban hành
-                                        </span>
-                                    </div>
-                                    <h3 style={{ fontSize: 15, fontWeight: 700, color: 'var(--fg)', marginBottom: 6 }}>{form.title}</h3>
-                                    <p style={{ fontSize: 12.5, color: 'var(--muted)', lineHeight: 1.5, marginBottom: 14 }}>{form.sub}</p>
-
-                                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: 14 }}>
-                                        <span className="form-field-badge"><UserOutlined aria-hidden="true" /> {form.role}</span>
-                                        <span className="form-field-badge"><ClockCircleOutlined aria-hidden="true" /> {form.period}</span>
-                                        <span className="form-field-badge"><AuditOutlined aria-hidden="true" /> {form.reviewCouncil}</span>
-                                    </div>
-
-                                    <div style={{ background: 'var(--bg)', borderRadius: 6, padding: '10px 12px', marginBottom: 16 }}>
-                                        <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--muted)', textTransform: 'uppercase', marginBottom: 6 }}>
-                                            Các trường thông tin bắt buộc ({form.fields?.length || 0}):
-                                        </div>
-                                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
-                                            {(form.fields || []).slice(0, 4).map((fld, idx) => (
-                                                <span key={idx} style={{ fontSize: 11, background: '#fff', border: '1px solid var(--border)', borderRadius: 4, padding: '2px 6px', color: '#334155' }}>
-                                                    {fld.name?.length > 28 ? fld.name.slice(0, 28) + '...' : fld.name}
-                                                </span>
-                                            ))}
-                                            {(form.fields?.length || 0) > 4 && (
-                                                <span style={{ fontSize: 11, color: 'var(--primary)', fontWeight: 600, padding: '2px 4px' }}>
-                                                    +{form.fields.length - 4} trường khác
-                                                </span>
-                                            )}
-                                        </div>
-                                    </div>
-                                </div>
-
-                                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderTop: '1px solid var(--border-light)', paddingTop: 14 }}>
-                                    <div style={{ fontSize: 11.5, color: 'var(--muted)' }}>
-                                        <span>{form.fileName || `${form.code || 'Bieu_mau'}.docx`}</span>
-                                        <span style={{ marginLeft: 6, opacity: 0.8 }}>({form.fileSize || 'Đang cập nhật'})</span>
-                                    </div>
-                                    <div style={{ display: 'flex', gap: 8 }}>
-                                        <Button
-                                            size="small"
-                                            onClick={() => setPreviewForm(form)}
-                                            style={{ padding: '4px 10px', fontSize: 12 }}
-                                        >
-                                            Xem Mẫu
-                                        </Button>
-                                        {form.fileUrl ? (
-                                            <Button
-                                                type="primary"
-                                                size="small"
-                                                icon={<DownloadOutlined />}
-                                                onClick={() => window.open(form.fileUrl, '_blank')}
-                                                style={{ padding: '4px 10px', fontSize: 12 }}
-                                            >
-                                                Tải .docx
-                                            </Button>
-                                        ) : (
-                                            <Tooltip title="Biểu mẫu chưa được tải lên hệ thống">
-                                                <Button
-                                                    disabled
-                                                    size="small"
-                                                    icon={<DownloadOutlined />}
-                                                    style={{ padding: '4px 10px', fontSize: 12 }}
-                                                >
-                                                    Chưa có file
-                                                </Button>
-                                            </Tooltip>
-                                        )}
-                                    </div>
-                                </div>
-                            </div>
-                        ))}
-                    </div>
-                </div>
-                </QueryPanel>
-            )}
-
-            {/* TAB 2: BIÊN TẬP RUBRIC BUILDER */}
+            {/* TAB 1: BIÊN TẬP RUBRIC BUILDER */}
             {activeTab === 'rubric' && (
                 <QueryPanel query={versionsQuery}>
                     <QueryPanel query={activeRubricId ? detailQuery : { isPending: false, isError: false, isFetching: false, data: true }}>
@@ -1746,12 +1412,12 @@ export default function RubricManagementPage() {
                 </QueryPanel>
             )}
 
-            {/* TAB 3: LỊCH SỬ PHIÊN BẢN */}
+            {/* TAB 2: LỊCH SỬ PHIÊN BẢN */}
             {activeTab === 'history' && (
                 <QueryPanel query={versionsQuery}>
                     <div className="card" style={{ padding: 20 }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
-                        <h3 className="h3">Nhật Ký Ban Hành Biểu Mẫu & Cập Nhật Rubric</h3>
+                        <h3 className="h3">Nhật Ký Phiên Bản & Ban Hành Rubric</h3>
                         <span className="meta">{versions.length} phiên bản trong cơ sở dữ liệu</span>
                     </div>
 
@@ -1869,87 +1535,6 @@ export default function RubricManagementPage() {
                 </QueryPanel>
             )}
 
-            {/* PREVIEW FORM MODAL (A4 Layout) */}
-            <Modal
-                title={previewForm ? `${previewForm.code} · ${previewForm.title}` : 'Xem Biểu Mẫu'}
-                open={Boolean(previewForm)}
-                onCancel={() => setPreviewForm(null)}
-                width={760}
-                footer={[
-                    <Button key="close" onClick={() => setPreviewForm(null)}>
-                        Đóng
-                    </Button>,
-                    previewForm?.fileUrl ? (
-                        <Button
-                            key="download"
-                            type="primary"
-                            icon={<DownloadOutlined />}
-                            onClick={() => {
-                                window.open(previewForm.fileUrl, '_blank');
-                                setPreviewForm(null);
-                            }}
-                        >
-                            Tải Mẫu Chuẩn (.docx)
-                        </Button>
-                    ) : (
-                        <Tooltip key="download" title="Biểu mẫu chưa được tải lên hệ thống">
-                            <Button disabled icon={<DownloadOutlined />}>
-                                Chưa có file
-                            </Button>
-                        </Tooltip>
-                    ),
-                ]}
-            >
-                {previewForm && (
-                    <div style={{ padding: '16px 20px', background: '#F8FAFC', borderRadius: 8 }}>
-                        <div style={{ textAlign: 'center', borderBottom: '2px solid #0F172A', paddingBottom: 16, marginBottom: 16 }}>
-                            <div style={{ fontSize: 13, fontWeight: 700, textTransform: 'uppercase' }}>
-                                TRƯỜNG ĐẠI HỌC THỦ DẦU MỘT · VIỆN CÔNG NGHỆ SỐ
-                            </div>
-                            <div style={{ fontSize: 16, fontWeight: 800, color: 'var(--institutional)', marginTop: 8 }}>
-                                {previewForm.code}: {previewForm.title.toUpperCase()}
-                            </div>
-                            <div style={{ fontSize: 12, color: 'var(--muted)', marginTop: 4 }}>
-                                Khóa luận Tốt nghiệp Đại học · Áp dụng Phiên bản {previewForm.version} (2026)
-                            </div>
-                        </div>
-
-                        <div style={{ marginBottom: 16 }}>
-                            <div style={{ fontWeight: 700, fontSize: 13, marginBottom: 6 }}>Mục đích & Phạm vi áp dụng:</div>
-                            <p style={{ fontSize: 13, color: '#334155', lineHeight: 1.6 }}>{previewForm.sub}</p>
-                        </div>
-
-                        <div style={{ marginBottom: 16 }}>
-                            <div style={{ fontWeight: 700, fontSize: 13, marginBottom: 8 }}>Cấu trúc các trường học vụ:</div>
-                            <div style={{ border: '1px solid var(--border)', borderRadius: 6, background: '#fff', overflow: 'hidden' }}>
-                                {previewForm.fields.map((fld, idx) => (
-                                    <div
-                                        key={idx}
-                                        style={{
-                                            padding: '10px 14px',
-                                            borderBottom: idx < previewForm.fields.length - 1 ? '1px solid #F1F5F9' : 'none',
-                                            display: 'flex',
-                                            justifyContent: 'space-between',
-                                            alignItems: 'center',
-                                        }}
-                                    >
-                                        <span style={{ fontSize: 13, fontWeight: 600 }}>{fld.name}</span>
-                                        <span style={{ fontSize: 12, color: 'var(--muted)', fontFamily: 'var(--font-mono)' }}>
-                                            {fld.type} {fld.required && <strong style={{ color: 'var(--danger)' }}>*</strong>}
-                                        </span>
-                                    </div>
-                                ))}
-                            </div>
-                        </div>
-
-                        <div style={{ fontSize: 12, color: 'var(--muted)', display: 'flex', justifyContent: 'space-between' }}>
-                            <span>Quy chuẩn: {previewForm.period}</span>
-                            <span>Thẩm quyền: {previewForm.reviewCouncil}</span>
-                        </div>
-                    </div>
-                )}
-            </Modal>
-
             {/* LOCK RUBRIC FOR SEMESTER MODAL */}
             <Modal
                 title="Kích hoạt & Khóa Rubric cho Học kỳ"
@@ -1976,7 +1561,7 @@ export default function RubricManagementPage() {
                             loading={semestersQuery.isLoading}
                             options={semesters.map((s) => ({
                                 value: s.id,
-                                label: `${s.name}${s.isActive || s.status === 'ACTIVE' ? ' (Đang hoạt động)' : ''}`,
+                                label: `${formatSemesterLabel(s)}${s.isActive || s.status === 'ACTIVE' ? ' (Đang hoạt động)' : ''}`,
                             }))}
                         />
                     </div>

@@ -33,4 +33,9 @@ export const queryKeys = {
     councils: createResourceKeys('councils'),
     topics: createResourceKeys('topics'),
     notifications: createResourceKeys('notifications'),
+    masterData: {
+        ...createResourceKeys('master-data'),
+        projectCatalogs: (scope, filters = {}) => [...scope, 'master-data', 'project-catalogs', filters],
+        academicUnits: (scope, filters = {}) => [...scope, 'master-data', 'academic-units', filters],
+    },
 };

@@ -1,128 +1,37 @@
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Avatar, Badge, Button, Tabs, message } from 'antd';
 import {
+    Button,
+    Input,
+    Popconfirm,
+    Segmented,
+    Tooltip,
+    message,
+} from 'antd';
+import {
+    ArrowRightOutlined,
     BellOutlined,
     CheckOutlined,
     DeleteOutlined,
-    FileTextOutlined,
-    InfoCircleOutlined,
     ReloadOutlined,
-    RightOutlined,
-    SettingOutlined,
-    TeamOutlined,
-    WarningOutlined,
+    SearchOutlined,
 } from '@ant-design/icons';
 import dayjs from 'dayjs';
 
-import PageHeader from '../../components/common/PageHeader';
 import QueryPanel from '../../components/common/QueryPanel';
 import useAuthStore from '../../stores/authStore';
 import { queryKeys } from '../../query/queryKeys';
 import { useMyNotifications, useNotificationMutation } from '../../queries/notificationQueries';
-
-const typeIconMap = {
-    SYSTEM: <SettingOutlined className="text-slate-500" />,
-    APPROVAL: <InfoCircleOutlined className="text-purple-500" />,
-    TASK_REMINDER: <WarningOutlined className="text-orange-500" />,
-    REGISTRATION: <TeamOutlined className="text-teal-500" />,
-    SUBMISSION: <FileTextOutlined className="text-blue-500" />,
-    DEFENSE: <FileTextOutlined className="text-blue-500" />,
-    DEFENSE_SCHEDULE_PUBLISHED: <FileTextOutlined className="text-emerald-600" />,
-    DEFENSE_SCHEDULE_ADJUSTED: <WarningOutlined className="text-amber-600" />,
-};
-
-const resolveNotificationTarget = (notification, role) => {
-    const rawRef = typeof notification?.referenceUrl === 'string' ? notification.referenceUrl.trim() : '';
-    if (rawRef.startsWith('/') && rawRef !== '/student/submissions' && rawRef !== '/student/submissions/') {
-        return rawRef;
-    }
-
-    const type = notification?.type;
-    const text = `${notification?.title || ''} ${notification?.content || ''}`.toLowerCase();
-
-    if (role === 'STUDENT') {
-        if (text.includes('đề xuất đề tài')) return '/student/topics';
-        if (text.includes('lưu chiểu') || text.includes('hồ sơ lưu chiểu')) {
-            return '/student/submissions?work=SUBMIT_ARCHIVE';
-        }
-        if (text.includes('bm03') || text.includes('checkpoint') || text.includes('tiến độ')) {
-            if (text.includes('khiếu nại') || text.includes('giải trình')) {
-                return '/student/submissions?work=BM03_APPEAL';
-            }
-            return '/student/submissions?work=BM03_ACK';
-        }
-        if (text.includes('bm02') || text.includes('đơn đăng ký chính thức')) {
-            return '/student/submissions?work=BM02';
-        }
-        if (text.includes('bm01') || text.includes('đề cương')) {
-            if (text.includes('nộp lại') || text.includes('chỉnh sửa') || text.includes('sửa')) {
-                return '/student/submissions?work=BM01_RESUBMIT';
-            }
-            return '/student/submissions?work=BM01_INITIAL';
-        }
-        if (text.includes('trước bảo vệ') || text.includes('sơ bộ')) {
-            return '/student/submissions?work=PRE_DEFENSE';
-        }
-        if (text.includes('điểm') || text.includes('bảo vệ')) return '/student/grades';
-        switch (type) {
-            case 'REGISTRATION':
-            case 'APPROVAL':
-                return '/student/topics';
-            case 'TASK_REMINDER':
-            case 'SUBMISSION':
-                return '/student/submissions?work=BM01_INITIAL';
-            case 'DEFENSE':
-            case 'DEFENSE_SCHEDULE_PUBLISHED':
-            case 'DEFENSE_SCHEDULE_ADJUSTED':
-                return '/student/grades';
-            default:
-                return '/student/dashboard';
-        }
-    }
-
-    if (role === 'LECTURER') {
-        if (text.includes('đổi tên') || text.includes('bm02-a') || text.includes('bm02a')) {
-            return '/lecturer/title-adjustments';
-        }
-        if (text.includes('đề xuất đề tài')) return '/lecturer/topics';
-        if (text.includes('đề cương') || text.includes('bm01')) return '/lecturer/outline-evaluations';
-        if (text.includes('tiến độ') || text.includes('bm03') || text.includes('bm04')) return '/lecturer/progress';
-        switch (type) {
-            case 'REGISTRATION':
-            case 'APPROVAL':
-                return '/lecturer/approvals';
-            case 'TASK_REMINDER':
-            case 'SUBMISSION':
-                return '/lecturer/progress';
-            case 'DEFENSE':
-            case 'DEFENSE_SCHEDULE_PUBLISHED':
-            case 'DEFENSE_SCHEDULE_ADJUSTED':
-                return '/lecturer/grading';
-            default:
-                return '/lecturer/dashboard';
-        }
-    }
-
-    // ADMIN
-    if (text.includes('hội đồng')) return '/admin/defense-councils';
-    if (text.includes('đợt') || text.includes('điều phối')) return '/admin/project-enrollments';
-    switch (type) {
-        case 'REGISTRATION':
-            return '/admin/project-enrollments';
-        case 'APPROVAL':
-            return '/admin/approvals';
-        case 'TASK_REMINDER':
-        case 'SUBMISSION':
-            return '/admin/oversight';
-        case 'DEFENSE':
-        case 'DEFENSE_SCHEDULE_PUBLISHED':
-        case 'DEFENSE_SCHEDULE_ADJUSTED':
-            return '/admin/defense-councils';
-        default:
-            return '/admin/dashboard';
-    }
-};
+import {
+    NOTIFICATION_FILTER_GROUPS,
+    extractStudentTopicModalIntent,
+    formatRelativeTime,
+    getNotificationTypeMeta,
+    groupNotificationsByDate,
+    resolveNotificationTarget,
+} from '../../components/notifications/notificationVisuals';
+import StudentTopicDetailModal from '../../components/topics/StudentTopicDetailModal';
+import '../../components/notifications/notificationAnimations.css';
 
 function NotificationsPage() {
     const navigate = useNavigate();
@@ -130,16 +39,31 @@ function NotificationsPage() {
     const scope = queryKeys.scope(user);
     const notificationsQuery = useMyNotifications(scope);
     const notificationMutation = useNotificationMutation(scope);
+    const [topicModalState, setTopicModalState] = useState({
+        open: false,
+        topicId: null,
+        openLatestRejected: false,
+    });
 
-    const notifications = notificationsQuery.data || [];
-    const [activeTab, setActiveTab] = useState('all');
+    const notifications = useMemo(
+        () => (Array.isArray(notificationsQuery.data) ? notificationsQuery.data : []),
+        [notificationsQuery.data]
+    );
 
-    const unreadCount = useMemo(() => notifications.filter((item) => !item.isRead).length, [notifications]);
+    const [readFilter, setReadFilter] = useState('all');
+    const [typeGroup, setTypeGroup] = useState('ALL');
+    const [searchText, setSearchText] = useState('');
+
+    const unreadCount = useMemo(
+        () => notifications.filter((item) => !item.isRead).length,
+        [notifications]
+    );
+
+    const readCount = notifications.length - unreadCount;
 
     const markAsRead = async (id) => {
         const target = notifications.find((item) => item.id === id);
         if (!target || target.isRead) return;
-
         try {
             await notificationMutation.mutateAsync({ action: 'markRead', args: [id] });
         } catch (error) {
@@ -148,6 +72,7 @@ function NotificationsPage() {
     };
 
     const markAllRead = async () => {
+        if (unreadCount === 0) return;
         try {
             await notificationMutation.mutateAsync({ action: 'markAllRead', args: [] });
             message.success('Đã đánh dấu tất cả thông báo là đã đọc');
@@ -159,20 +84,24 @@ function NotificationsPage() {
     const deleteNotification = async (id) => {
         try {
             await notificationMutation.mutateAsync({ action: 'deleteNotification', args: [id] });
+            message.success('Đã xóa thông báo');
         } catch (error) {
             message.error(error?.message || 'Không thể xóa thông báo');
         }
     };
 
-    const filteredNotifications = useMemo(() => {
-        if (activeTab === 'unread') return notifications.filter((item) => !item.isRead);
-        if (activeTab === 'read') return notifications.filter((item) => item.isRead);
-        return notifications;
-    }, [activeTab, notifications]);
-
-    const handleNotificationClick = async (notification) => {
+    const handleOpenDetail = async (notification) => {
         if (!notification?.isRead) {
             markAsRead(notification.id);
+        }
+        const topicModalIntent = extractStudentTopicModalIntent(notification, user?.role);
+        if (topicModalIntent?.openModal) {
+            setTopicModalState({
+                open: true,
+                topicId: topicModalIntent.topicId,
+                openLatestRejected: Boolean(topicModalIntent.openLatestRejected),
+            });
+            return;
         }
         const target = resolveNotificationTarget(notification, user?.role);
         if (target) {
@@ -180,109 +109,295 @@ function NotificationsPage() {
         }
     };
 
-    const tabItems = [
-        {
-            key: 'all',
-            label: <Badge count={notifications.length} size="small" offset={[10, 0]}>Tất cả</Badge>,
-        },
-        {
-            key: 'unread',
-            label: <Badge count={unreadCount} size="small" offset={[10, 0]}>Chưa đọc</Badge>,
-        },
-        {
-            key: 'read',
-            label: 'Đã đọc',
-        },
-    ];
+    const filteredNotifications = useMemo(() => {
+        const activeGroup = NOTIFICATION_FILTER_GROUPS.find((g) => g.key === typeGroup);
+        const keyword = searchText.trim().toLowerCase();
+
+        return notifications.filter((item) => {
+            if (readFilter === 'unread' && item.isRead) return false;
+            if (readFilter === 'read' && !item.isRead) return false;
+
+            if (activeGroup?.types && !activeGroup.types.includes(item.type)) {
+                return false;
+            }
+
+            if (keyword) {
+                const hay = `${item.title || ''} ${item.content || ''}`.toLowerCase();
+                if (!hay.includes(keyword)) return false;
+            }
+            return true;
+        });
+    }, [notifications, readFilter, typeGroup, searchText]);
+
+    const groupedNotifications = useMemo(
+        () => groupNotificationsByDate(filteredNotifications),
+        [filteredNotifications]
+    );
+
+    const groupCounts = useMemo(() => {
+        const counts = {};
+        NOTIFICATION_FILTER_GROUPS.forEach((group) => {
+            if (!group.types) {
+                counts[group.key] = notifications.length;
+            } else {
+                counts[group.key] = notifications.filter((n) => group.types.includes(n.type)).length;
+            }
+        });
+        return counts;
+    }, [notifications]);
 
     return (
-        <div className="py-2">
-            <PageHeader
-                title="Thông báo"
-                subtitle={`${unreadCount} thông báo chưa đọc`}
-                actions={
+        <div className="space-y-5 pb-6">
+            {/* Compact Hero Header */}
+            <div className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-[#0F766E] via-[#0D9488] to-[#0E7490] px-6 py-5 text-white shadow-md">
+                <div className="pointer-events-none absolute -right-8 -top-8 h-36 w-36 rounded-full bg-white/10 blur-2xl" />
+                <div className="relative flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+                    <div className="flex items-center gap-4">
+                        <div className="w-12 h-12 rounded-2xl bg-white/15 backdrop-blur-sm border border-white/25 flex items-center justify-center text-2xl shrink-0 shadow-sm">
+                            <BellOutlined className={unreadCount > 0 ? 'notif-bell-ring' : ''} />
+                        </div>
+                        <div>
+                            <h1 className="text-xl sm:text-2xl font-bold text-white tracking-tight m-0">
+                                Hộp thư Thông báo
+                            </h1>
+                            <div className="flex flex-wrap items-center gap-2 mt-1.5">
+                                <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-white/20 text-white border border-white/25 tabular-nums">
+                                    {unreadCount} chưa đọc
+                                </span>
+                                <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-black/15 text-teal-50 border border-white/15 tabular-nums">
+                                    Tổng {notifications.length} thông báo
+                                </span>
+                            </div>
+                        </div>
+                    </div>
+
                     <div className="flex items-center gap-2 flex-wrap">
                         <Button
                             icon={<ReloadOutlined />}
                             loading={notificationsQuery.isFetching}
                             onClick={() => notificationsQuery.refetch()}
+                            className="!bg-white/15 hover:!bg-white/25 !text-white !border-white/30 !rounded-xl !font-medium !shadow-none"
                         >
                             Làm mới
                         </Button>
-                        <Button icon={<CheckOutlined />} onClick={markAllRead} disabled={unreadCount === 0}>
+                        <Button
+                            icon={<CheckOutlined />}
+                            onClick={markAllRead}
+                            disabled={unreadCount === 0}
+                            loading={notificationMutation.isPending}
+                            className="!bg-white hover:!bg-teal-50 !text-[#0F766E] !border-white !rounded-xl !font-semibold !shadow-xs disabled:!opacity-55"
+                        >
                             Đánh dấu tất cả đã đọc
                         </Button>
                     </div>
-                }
-            />
-
-            <div className="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
-                <Tabs
-                    items={tabItems}
-                    activeKey={activeTab}
-                    onChange={setActiveTab}
-                    className="px-6 pt-4"
-                    tabBarStyle={{ marginBottom: 0, borderBottom: '1px solid #f1f5f9' }}
-                />
-
-                <div className="divide-y divide-slate-100 min-h-[400px]">
-                    <QueryPanel
-                        query={notificationsQuery}
-                        empty={filteredNotifications.length === 0}
-                        emptyDescription="Bạn hiện không có thông báo nào trong mục này."
-                    >
-                        {filteredNotifications.map((notification) => (
-                            <div
-                                key={notification.id}
-                                className={`p-5 cursor-pointer transition-colors hover:bg-slate-50 flex gap-4 items-start ${
-                                    notification.isRead ? 'bg-white' : 'bg-blue-50/30'
-                                }`}
-                                onClick={() => handleNotificationClick(notification)}
-                            >
-                                <Avatar
-                                    size={44}
-                                    icon={typeIconMap[notification.type] || <InfoCircleOutlined />}
-                                    className={`shrink-0 ${
-                                        notification.isRead ? 'bg-slate-100' : 'bg-white shadow-sm border border-blue-100'
-                                    }`}
-                                />
-                                <div className="flex-1 min-w-0">
-                                    <div className="flex justify-between items-start gap-4 mb-1">
-                                        <h4 className={`text-sm m-0 ${notification.isRead ? 'font-medium text-slate-700' : 'font-bold text-slate-900'}`}>
-                                            {notification.title}
-                                        </h4>
-                                        <div className="flex items-center gap-2 shrink-0">
-                                            <span className="text-xs text-slate-500 font-medium">
-                                                {dayjs(notification.createdAt).format('HH:mm DD/MM/YYYY')}
-                                            </span>
-                                            <Button
-                                                type="text"
-                                                size="small"
-                                                danger
-                                                icon={<DeleteOutlined />}
-                                                onClick={(event) => {
-                                                    event.stopPropagation();
-                                                    deleteNotification(notification.id);
-                                                }}
-                                                className="opacity-50 hover:opacity-100"
-                                            />
-                                            <RightOutlined className="text-xs text-slate-400" />
-                                        </div>
-                                    </div>
-                                    <p className="text-sm text-slate-600 truncate mb-0">
-                                        {notification.content}
-                                    </p>
-                                    {!notification.isRead && (
-                                        <div className="mt-2">
-                                            <Badge status="processing" text={<span className="text-xs text-primary font-medium">Mới</span>} />
-                                        </div>
-                                    )}
-                                </div>
-                            </div>
-                        ))}
-                    </QueryPanel>
                 </div>
             </div>
+
+            {/* Filter & Search Bar */}
+            <div className="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-xs space-y-3.5">
+                <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
+                    <Segmented
+                        value={readFilter}
+                        onChange={setReadFilter}
+                        options={[
+                            { label: `Tất cả (${notifications.length})`, value: 'all' },
+                            { label: `Chưa đọc (${unreadCount})`, value: 'unread' },
+                            { label: `Đã đọc (${readCount})`, value: 'read' },
+                        ]}
+                    />
+
+                    <Input
+                        allowClear
+                        prefix={<SearchOutlined className="text-slate-400" />}
+                        placeholder="Tìm kiếm theo tiêu đề, nội dung thông báo..."
+                        value={searchText}
+                        onChange={(e) => setSearchText(e.target.value)}
+                        className="md:max-w-sm"
+                    />
+                </div>
+
+                {/* Color-Coded Type Filter Chips */}
+                <div className="flex flex-wrap items-center gap-2 pt-1 border-t border-slate-100">
+                    {NOTIFICATION_FILTER_GROUPS.map((group) => {
+                        const isSelected = typeGroup === group.key;
+                        const count = groupCounts[group.key] || 0;
+                        return (
+                            <button
+                                key={group.key}
+                                type="button"
+                                onClick={() => setTypeGroup(group.key)}
+                                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold border transition-all cursor-pointer tabular-nums ${
+                                    isSelected
+                                        ? group.activeChipClass
+                                        : `${group.pillClass} hover:opacity-85`
+                                }`}
+                            >
+                                {!isSelected && (
+                                    <span
+                                        className="w-2 h-2 rounded-full shrink-0"
+                                        style={{ backgroundColor: group.dotColor }}
+                                    />
+                                )}
+                                <span>{group.label}</span>
+                                <span
+                                    className={`px-1.5 py-0.2 rounded-full text-[10px] ${
+                                        isSelected ? 'bg-white/20 text-white' : 'bg-white/80 text-slate-600'
+                                    }`}
+                                >
+                                    {count}
+                                </span>
+                            </button>
+                        );
+                    })}
+                </div>
+            </div>
+
+            {/* Grouped Notifications List */}
+            <QueryPanel
+                query={notificationsQuery}
+                empty={groupedNotifications.length === 0}
+                emptyDescription="Không có thông báo nào phù hợp với bộ lọc hiện tại."
+            >
+                <div className="space-y-6">
+                    {groupedNotifications.map((group) => (
+                        <section key={group.key} className="space-y-3">
+                            <div className="flex items-center gap-3 px-1">
+                                <span className="text-xs font-bold uppercase tracking-wider text-slate-500">
+                                    {group.label}
+                                </span>
+                                <span className="inline-flex items-center justify-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-slate-100 text-slate-600 tabular-nums">
+                                    {group.items.length}
+                                </span>
+                                <div className="h-px flex-1 bg-slate-200/80" />
+                            </div>
+
+                            <div className="space-y-3">
+                                {group.items.map((notification, index) => {
+                                    const meta = getNotificationTypeMeta(notification.type);
+                                    const isUnread = !notification.isRead;
+                                    const exactTime = dayjs(notification.createdAt).format('HH:mm DD/MM/YYYY');
+
+                                    return (
+                                        <div
+                                            key={notification.id}
+                                            style={{ animationDelay: `${Math.min(index, 10) * 35}ms` }}
+                                            className={`notif-item-enter rounded-2xl border border-slate-200/90 border-l-4 ${meta.borderAccent} p-4 sm:p-5 shadow-xs hover:shadow-md transition-all ${
+                                                isUnread ? meta.bgTint : 'bg-white'
+                                            }`}
+                                        >
+                                            <div className="flex flex-col sm:flex-row sm:items-start gap-4">
+                                                {/* Gradient Icon Box */}
+                                                <div
+                                                    className={`w-11 h-11 rounded-2xl bg-gradient-to-br ${meta.gradient} text-white flex items-center justify-center text-lg shrink-0 shadow-sm`}
+                                                >
+                                                    {meta.icon}
+                                                </div>
+
+                                                {/* Body */}
+                                                <div className="flex-1 min-w-0 space-y-2">
+                                                    <div className="flex flex-wrap items-center justify-between gap-2">
+                                                        <div className="flex flex-wrap items-center gap-2 min-w-0">
+                                                            <span
+                                                                className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold border ${meta.pillClass}`}
+                                                            >
+                                                                {meta.icon}
+                                                                <span>{meta.label}</span>
+                                                            </span>
+
+                                                            {isUnread && (
+                                                                <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-teal-700">
+                                                                    <span
+                                                                        className="notif-pulse-dot w-2 h-2 rounded-full"
+                                                                        style={{ backgroundColor: meta.dotColor }}
+                                                                    />
+                                                                    Mới
+                                                                </span>
+                                                            )}
+                                                        </div>
+
+                                                        <Tooltip title={exactTime}>
+                                                            <span className="text-xs text-slate-500 font-medium cursor-default tabular-nums">
+                                                                {formatRelativeTime(notification.createdAt)}
+                                                            </span>
+                                                        </Tooltip>
+                                                    </div>
+
+                                                    <div>
+                                                        <h3
+                                                            onClick={() => handleOpenDetail(notification)}
+                                                            className={`text-sm sm:text-[15px] m-0 leading-snug cursor-pointer hover:text-teal-700 transition-colors ${
+                                                                isUnread ? 'font-bold text-slate-900' : 'font-semibold text-slate-700'
+                                                            }`}
+                                                        >
+                                                            {notification.title}
+                                                        </h3>
+                                                        <p className="text-sm text-slate-600 mt-1.5 mb-0 leading-relaxed whitespace-pre-line">
+                                                            {notification.content}
+                                                        </p>
+                                                    </div>
+
+                                                    {/* Action Bar */}
+                                                    <div className="flex flex-wrap items-center justify-end gap-2 pt-2 border-t border-slate-200/60">
+                                                        <Button
+                                                            type="primary"
+                                                            size="small"
+                                                            icon={<ArrowRightOutlined />}
+                                                            iconPosition="end"
+                                                            onClick={() => handleOpenDetail(notification)}
+                                                            className="!bg-[#0F766E] hover:!bg-[#0D9488] !rounded-lg !font-medium"
+                                                        >
+                                                            Xem chi tiết
+                                                        </Button>
+
+                                                        {isUnread && (
+                                                            <Button
+                                                                size="small"
+                                                                icon={<CheckOutlined />}
+                                                                onClick={() => markAsRead(notification.id)}
+                                                                className="!rounded-lg"
+                                                            >
+                                                                Đánh dấu đã đọc
+                                                            </Button>
+                                                        )}
+
+                                                        <Popconfirm
+                                                            title="Xóa thông báo này?"
+                                                            description="Thông báo sẽ bị xóa vĩnh viễn khỏi hộp thư của bạn."
+                                                            okText="Xóa"
+                                                            cancelText="Hủy"
+                                                            okButtonProps={{ danger: true }}
+                                                            onConfirm={() => deleteNotification(notification.id)}
+                                                        >
+                                                            <Button
+                                                                size="small"
+                                                                danger
+                                                                type="text"
+                                                                icon={<DeleteOutlined />}
+                                                                className="!rounded-lg"
+                                                            >
+                                                                Xóa
+                                                            </Button>
+                                                        </Popconfirm>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    );
+                                })}
+                            </div>
+                        </section>
+                    ))}
+                </div>
+            </QueryPanel>
+
+            <StudentTopicDetailModal
+                open={topicModalState.open}
+                topicId={topicModalState.topicId}
+                openLatestRejected={topicModalState.openLatestRejected}
+                userId={user?.id}
+                onClose={() => setTopicModalState({ open: false, topicId: null, openLatestRejected: false })}
+                onGoToTopics={(url) => navigate(url)}
+            />
         </div>
     );
 }

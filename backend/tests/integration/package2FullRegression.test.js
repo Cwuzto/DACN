@@ -268,7 +268,7 @@ describe('Package 2: State History, Audit Log, Real Cloning & Rule 2.6 Full Regr
         ]);
 
         prisma.semester.findFirst.mockImplementation(async ({ where }) => {
-            if (where?.status === 'ACTIVE') return activeSemester;
+            if (where?.status === 'ACTIVE' || Array.isArray(where?.status?.in)) return activeSemester;
             return null;
         });
     });
@@ -602,7 +602,7 @@ describe('Package 2: State History, Audit Log, Real Cloning & Rule 2.6 Full Regr
             expect(councilDetail).toMatch(/Nhật ký đổi ca/);
             expect(gradingDefense).toMatch(/evaluationService\.getScoreBookReturnLogs|useScoreBookReturnLogs/);
             expect(gradingDefense).toMatch(/Hội đồng có lượt hoàn trả sổ điểm/);
-            expect(gradingDefense).toMatch(/Xem lịch sử trả/);
+            expect(gradingDefense).toMatch(/Lịch sử hoàn trả/);
         });
 
         test('5.5: Tuân thủ tuyệt đối AGENTS.md Rule 2.6 - Không chèn emoji/ký tự đồ họa thô vào nhãn nút bấm', () => {

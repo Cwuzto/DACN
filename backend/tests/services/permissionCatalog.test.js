@@ -230,7 +230,7 @@ describe('Permission catalog invariants & 2-tier capability foundation', () => {
     test('PERMISSION_DEFINITIONS meets canonical metadata invariants', () => {
         expect(Array.isArray(PERMISSION_DEFINITIONS)).toBe(true);
         expect(Object.isFrozen(PERMISSION_DEFINITIONS)).toBe(true);
-        expect(PERMISSION_DEFINITIONS.length).toBe(93);
+        expect(PERMISSION_DEFINITIONS.length).toBe(95);
 
         const allowedKinds = new Set(['VIEW', 'ACTION']);
         const allowedDomains = new Set(['TECHNICAL', 'ACADEMIC', 'STUDENT_BASE']);

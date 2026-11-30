@@ -1,5 +1,5 @@
-import { useState, useMemo, useCallback } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useState, useMemo, useCallback, useEffect } from 'react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
     Modal,
     Button,
@@ -20,7 +20,8 @@ import { useTopics, useMentors, useTopicMutation, useProjectCatalogs } from '../
 import { useStudentRegistration, useMyProjectEnrollments } from '../../queries/registrationQueries';
 import { useStudentRegistrationMutation, useWithdrawRegistrationMutation } from '../../queries/studentDashboardQueries';
 import QueryPanel from '../../components/common/QueryPanel';
-import { STUDENT_MAJORS } from '../../constants/academicUnits';
+import ProposeTopicModal from '../../components/topics/ProposeTopicModal';
+import { formatSemesterLabel } from '../../utils/semesterDisplay';
 
 const ACTIVE_STATUSES = ['REGISTRATION', 'ONGOING', 'DEFENSE'];
 
@@ -53,11 +54,11 @@ const formatRegistrationStatus = (status) => {
 
 export default function TopicListPage() {
     const navigate = useNavigate();
+    const [searchParams, setSearchParams] = useSearchParams();
     const user = useAuthStore((s) => s.user);
     const scope = queryKeys.scope(user);
 
     const [searchText, setSearchText] = useState('');
-    const [filterMajor, setFilterMajor] = useState('ALL');
     const [filterStatus, setFilterStatus] = useState('ALL');
     const [activeTab, setActiveTab] = useState('available');
 
@@ -80,7 +81,7 @@ export default function TopicListPage() {
     const [registering, setRegistering] = useState(false);
     const [withdrawing, setWithdrawing] = useState(false);
     const [submittingPropose, setSubmittingPropose] = useState(false);
-    const [proposeForm, setProposeForm] = useState({ title: '', mentorId: '', description: '' });
+    const [proposeCatalogId, setProposeCatalogId] = useState(null);
 
     // Semesters query
     const semestersQuery = useSemesters(scope);
@@ -110,20 +111,18 @@ export default function TopicListPage() {
 
     // Selected semester & catalog filters
     const [selectedSemesterId, setSelectedSemesterId] = useState(null);
-    const [selectedProjectCatalogId, setSelectedProjectCatalogId] = useState('ALL');
+    const [selectedProjectCatalogId, setSelectedProjectCatalogId] = useState(null);
 
     const effectiveSemesterId = selectedSemesterId || currentSemesterId;
-    const effectiveCatalogId = selectedProjectCatalogId !== 'ALL'
-        ? Number(selectedProjectCatalogId)
-        : (catalogs[0]?.id || null);
+    const effectiveCatalogId = selectedProjectCatalogId || catalogs[0]?.id || null;
 
     // Topics query
     const topicParams = useMemo(() => {
         const p = {};
         if (effectiveSemesterId) p.semesterId = effectiveSemesterId;
-        if (selectedProjectCatalogId !== 'ALL') p.projectCatalogId = Number(selectedProjectCatalogId);
+        if (effectiveCatalogId) p.projectCatalogId = Number(effectiveCatalogId);
         return p;
-    }, [effectiveSemesterId, selectedProjectCatalogId]);
+    }, [effectiveSemesterId, effectiveCatalogId]);
 
     const topicsQuery = useTopics(scope, topicParams, Boolean(effectiveSemesterId));
     const rawTopics = topicsQuery.data || [];
@@ -135,10 +134,11 @@ export default function TopicListPage() {
         }));
     }, [rawTopics]);
 
-    // Mentors query
+    // Mentors query (follows active catalog selected in ProposeTopicModal when open)
+    const activeProposeCatalogId = proposeCatalogId || effectiveCatalogId;
     const mentorsQuery = useMentors(scope, {
         semesterId: effectiveSemesterId,
-        ...(effectiveCatalogId ? { projectCatalogId: effectiveCatalogId } : {}),
+        ...(activeProposeCatalogId ? { projectCatalogId: activeProposeCatalogId } : {}),
     }, Boolean(effectiveSemesterId));
     const mentors = mentorsQuery.data || [];
 
@@ -182,24 +182,6 @@ export default function TopicListPage() {
             result = result.filter((t) => t.status === 'APPROVED' && (t._count?.registrations || 0) >= 1);
         }
 
-        if (filterMajor !== 'ALL') {
-            const target = filterMajor.toLowerCase();
-            result = result.filter((t) => {
-                const major = (t.major || '').toLowerCase();
-                const title = (t.title || '').toLowerCase();
-                const catalog = (t.projectCatalog?.name || '').toLowerCase();
-                const mentorDept = (t.mentor?.department || '').toLowerCase();
-                return (
-                    major === target ||
-                    major.includes(target) ||
-                    title.includes(target) ||
-                    catalog.includes(target) ||
-                    mentorDept === target ||
-                    mentorDept.includes(target)
-                );
-            });
-        }
-
         if (searchText.trim()) {
             const query = searchText.trim().toLowerCase();
             result = result.filter((t) => {
@@ -211,7 +193,7 @@ export default function TopicListPage() {
         }
 
         return result;
-    }, [topics, searchText, filterMajor, filterStatus, filterSavedOnly, savedIds]);
+    }, [topics, searchText, filterStatus, filterSavedOnly, savedIds]);
 
     const availableTopics = useMemo(
         () => filteredTopics.filter((t) => t.proposedById !== user?.id && t.status === 'APPROVED'),
@@ -232,7 +214,7 @@ export default function TopicListPage() {
         });
     };
 
-    const handleViewDetail = async (id) => {
+    const handleViewDetail = useCallback(async (id) => {
         try {
             const res = await topicService.getById(id);
             setDetailTopic(res.data);
@@ -240,7 +222,38 @@ export default function TopicListPage() {
         } catch {
             message.error('Không thể xem chi tiết đề tài.');
         }
-    };
+    }, []);
+
+    useEffect(() => {
+        const tabParam = searchParams.get('tab');
+        if (tabParam === 'my-proposals' || tabParam === 'proposals') {
+            setActiveTab('my-proposals');
+        }
+
+        const topicIdParam = searchParams.get('topicId');
+        const openLatestRejected = searchParams.get('openLatestRejected') === '1';
+
+        if (topicIdParam) {
+            const numericTopicId = Number(topicIdParam);
+            if (Number.isInteger(numericTopicId) && numericTopicId > 0) {
+                handleViewDetail(numericTopicId);
+            }
+            const next = new URLSearchParams(searchParams);
+            next.delete('topicId');
+            setSearchParams(next, { replace: true });
+            return;
+        }
+
+        if (openLatestRejected && myProposedTopics.length > 0) {
+            const latestRejected = myProposedTopics.find((t) => t.status === 'REJECTED');
+            if (latestRejected?.id) {
+                handleViewDetail(latestRejected.id);
+            }
+            const next = new URLSearchParams(searchParams);
+            next.delete('openLatestRejected');
+            setSearchParams(next, { replace: true });
+        }
+    }, [searchParams, setSearchParams, handleViewDetail, myProposedTopics]);
 
     const hasExistingRegistration = Boolean(myRegistration && myRegistration.status !== 'REJECTED');
     const isRegistrationRejected = myRegistration?.status === 'REJECTED';
@@ -319,31 +332,30 @@ export default function TopicListPage() {
         }
     };
 
-    const handleProposeSubmit = async (e) => {
-        e?.preventDefault();
+    const handleProposeSubmit = async (formData) => {
         if (hasExistingRegistration) {
             message.warning('Bạn đã có đề tài chính thức trong học kỳ này, không thể đề xuất thêm.');
-            return;
+            return false;
         }
         if (myPendingProposal) {
             message.warning('Bạn đã có một đề tài tự đề xuất đang chờ giảng viên duyệt.');
-            return;
+            return false;
         }
-        if (!proposeForm.title.trim()) {
+        if (!formData?.title?.trim()) {
             message.warning('Vui lòng nhập tên đề tài.');
-            return;
+            return false;
         }
-        if (!proposeForm.mentorId) {
+        if (!formData?.mentorId) {
             message.warning('Vui lòng chọn giảng viên hướng dẫn dự kiến.');
-            return;
+            return false;
         }
         try {
             setSubmittingPropose(true);
-            const targetCatalogId = proposeForm.projectCatalogId || effectiveCatalogId;
+            const targetCatalogId = formData.projectCatalogId || effectiveCatalogId;
             const payload = {
-                title: proposeForm.title.trim(),
-                description: proposeForm.description.trim(),
-                mentorId: proposeForm.mentorId,
+                title: formData.title.trim(),
+                description: (formData.description || '').trim(),
+                mentorId: formData.mentorId,
                 semesterId: effectiveSemesterId || currentSemesterId,
                 projectCatalogId: targetCatalogId,
             };
@@ -353,9 +365,11 @@ export default function TopicListPage() {
             });
             message.success('Đã gửi đề xuất đề tài thành công!');
             setProposeModalOpen(false);
-            setProposeForm({ title: '', mentorId: '', description: '', projectCatalogId: undefined });
+            setProposeCatalogId(null);
+            return true;
         } catch (err) {
             message.error(err?.message || 'Không thể đề xuất đề tài.');
+            return false;
         } finally {
             setSubmittingPropose(false);
         }
@@ -452,7 +466,10 @@ export default function TopicListPage() {
                         type="primary"
                         size="small"
                         icon={<PlusOutlined />}
-                        onClick={() => setProposeModalOpen(true)}
+                        onClick={() => {
+                            setProposeCatalogId(effectiveCatalogId);
+                            setProposeModalOpen(true);
+                        }}
                     >
                         Đề xuất đề tài tự do
                     </Button>
@@ -476,41 +493,26 @@ export default function TopicListPage() {
                         className="form-control"
                         value={selectedSemesterId || currentSemesterId || ''}
                         onChange={(e) => setSelectedSemesterId(Number(e.target.value))}
-                        style={{ width: 175 }}
-                        title="Đợt đồ án (Học kỳ)"
+                        style={{ width: 205 }}
+                        title="Học kỳ"
                     >
                         {semesters.map((s) => (
                             <option key={s.id} value={s.id}>
-                                {s.name} {ACTIVE_STATUSES.includes(s.status) ? '(Hiện tại)' : ''}
+                                {formatSemesterLabel(s)} {ACTIVE_STATUSES.includes(s.status) ? '(Hiện tại)' : ''}
                             </option>
                         ))}
                     </select>
 
                     <select
                         className="form-control"
-                        value={selectedProjectCatalogId}
-                        onChange={(e) => setSelectedProjectCatalogId(e.target.value === 'ALL' ? 'ALL' : Number(e.target.value))}
-                        style={{ width: 185 }}
+                        value={effectiveCatalogId || ''}
+                        onChange={(e) => setSelectedProjectCatalogId(Number(e.target.value))}
+                        style={{ width: 195 }}
                         title="Loại đồ án"
                     >
-                        <option value="ALL">Tất cả loại đồ án</option>
                         {catalogs.map((c) => (
                             <option key={c.id} value={c.id}>
                                 {c.code} · {c.name}
-                            </option>
-                        ))}
-                    </select>
-
-                    <select
-                        className="form-control"
-                        value={filterMajor}
-                        onChange={(e) => setFilterMajor(e.target.value)}
-                        style={{ width: 190 }}
-                    >
-                        <option value="ALL">Tất cả chuyên ngành</option>
-                        {STUDENT_MAJORS.map((major) => (
-                            <option key={major} value={major}>
-                                {major}
                             </option>
                         ))}
                     </select>
@@ -935,80 +937,18 @@ export default function TopicListPage() {
             </Modal>
 
             {/* PROPOSE TOPIC MODAL */}
-            <Modal
-                title="Đề xuất Đề tài Tự do (Sinh viên chủ động)"
+            <ProposeTopicModal
                 open={proposeModalOpen}
                 onCancel={() => setProposeModalOpen(false)}
-                onOk={handleProposeSubmit}
-                confirmLoading={submittingPropose}
-                okText="Gửi đề xuất"
-                cancelText="Hủy"
-                width={650}
-            >
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 14, paddingTop: 10 }}>
-                    <div>
-                        <label style={{ fontSize: 13, fontWeight: 700, display: 'block', marginBottom: 6 }}>
-                            Tên đề tài đề xuất: <strong style={{ color: 'var(--danger)' }}>*</strong>
-                        </label>
-                        <input
-                            type="text"
-                            className="input-field"
-                            placeholder="Nhập tên đề tài nghiên cứu..."
-                            value={proposeForm.title}
-                            onChange={(e) => setProposeForm({ ...proposeForm, title: e.target.value })}
-                            style={{ width: '100%' }}
-                        />
-                    </div>
-                    <div>
-                        <label style={{ fontSize: 13, fontWeight: 700, display: 'block', marginBottom: 6 }}>
-                            Loại đồ án: <strong style={{ color: 'var(--danger)' }}>*</strong>
-                        </label>
-                        <select
-                            className="form-control"
-                            value={proposeForm.projectCatalogId || effectiveCatalogId || ''}
-                            onChange={(e) => setProposeForm({ ...proposeForm, projectCatalogId: Number(e.target.value) })}
-                            style={{ width: '100%' }}
-                        >
-                            {catalogs.map((c) => (
-                                <option key={c.id} value={c.id}>
-                                    {c.code} · {c.name}
-                                </option>
-                            ))}
-                        </select>
-                    </div>
-                    <div>
-                        <label style={{ fontSize: 13, fontWeight: 700, display: 'block', marginBottom: 6 }}>
-                            Giảng viên hướng dẫn mong muốn: <strong style={{ color: 'var(--danger)' }}>*</strong>
-                        </label>
-                        <select
-                            className="form-control"
-                            value={proposeForm.mentorId}
-                            onChange={(e) => setProposeForm({ ...proposeForm, mentorId: e.target.value })}
-                            style={{ width: '100%' }}
-                        >
-                            <option value="">-- Chọn Giảng viên hướng dẫn --</option>
-                            {mentors.map((m) => (
-                                <option key={m.id} value={m.id}>
-                                    {m.fullName}{m.code ? ` (${m.code})` : m.email ? ` (${m.email})` : ''}
-                                </option>
-                            ))}
-                        </select>
-                    </div>
-                    <div>
-                        <label style={{ fontSize: 13, fontWeight: 700, display: 'block', marginBottom: 6 }}>
-                            Mô tả mục tiêu & Phạm vi dự kiến:
-                        </label>
-                        <textarea
-                            className="input-field"
-                            rows={4}
-                            placeholder="Nêu tóm tắt mục tiêu nghiên cứu, công nghệ dự kiến và sản phẩm bàn giao..."
-                            value={proposeForm.description}
-                            onChange={(e) => setProposeForm({ ...proposeForm, description: e.target.value })}
-                            style={{ width: '100%', resize: 'vertical' }}
-                        />
-                    </div>
-                </div>
-            </Modal>
+                onSubmit={handleProposeSubmit}
+                submitting={submittingPropose}
+                catalogs={catalogs}
+                defaultCatalogId={activeProposeCatalogId}
+                onCatalogChange={(nextCatalogId) => setProposeCatalogId(nextCatalogId)}
+                mentors={mentors}
+                mentorsLoading={mentorsQuery.isLoading || mentorsQuery.isFetching}
+                semesterName={currentSemester?.name || ''}
+            />
         </div>
     );
 }

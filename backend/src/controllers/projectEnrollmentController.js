@@ -1,4 +1,5 @@
 const prisma = require('../config/database');
+const { safeNotifyMany } = require('../services/notificationService');
 
 const parsePositiveInt = (value) => {
     const parsed = parseInt(value, 10);
@@ -73,6 +74,7 @@ const bulkUpsertStudentProjectEnrollments = async (req, res, next) => {
             });
         }
 
+        const newlyAssignedRows = [];
         const result = await prisma.$transaction(async (tx) => {
             let created = 0;
             let updated = 0;
@@ -86,7 +88,7 @@ const bulkUpsertStudentProjectEnrollments = async (req, res, next) => {
                             projectCatalogId: row.projectCatalogId,
                         },
                     },
-                    select: { id: true },
+                    select: { id: true, status: true },
                 });
 
                 if (existing) {
@@ -98,15 +100,53 @@ const bulkUpsertStudentProjectEnrollments = async (req, res, next) => {
                             importBatchId: row.importBatchId,
                         },
                     });
+                    if (existing.status !== 'ACTIVE' && row.status === 'ACTIVE') {
+                        newlyAssignedRows.push(row);
+                    }
                     updated += 1;
                 } else {
                     await tx.studentProjectEnrollment.create({ data: row });
+                    if (row.status === 'ACTIVE') {
+                        newlyAssignedRows.push(row);
+                    }
                     created += 1;
                 }
             }
 
             return { created, updated };
         });
+
+        if (newlyAssignedRows.length > 0) {
+            const semesterNameMap = new Map();
+            try {
+                if (prisma.semester?.findMany) {
+                    const semIds = Array.from(new Set(newlyAssignedRows.map((r) => r.semesterId)));
+                    const semesters = await prisma.semester.findMany({
+                        where: { id: { in: semIds } },
+                        select: { id: true, name: true },
+                    });
+                    for (const sem of semesters || []) {
+                        semesterNameMap.set(sem.id, sem.name);
+                    }
+                }
+            } catch (_) {
+                // Non-fatal lookup failure
+            }
+
+            await safeNotifyMany(
+                newlyAssignedRows.map((row) => {
+                    const semName = semesterNameMap.get(row.semesterId) || `đợt đồ án #${row.semesterId}`;
+                    return {
+                        userId: row.studentId,
+                        title: 'Bạn đã được gán vào đợt đồ án',
+                        content: `Bạn đã được gán tham gia ${semName}. Vui lòng truy cập mục Đề tài để chọn hoặc đề xuất đề tài với GVHD.`,
+                        type: 'REGISTRATION',
+                        referenceUrl: '/student/topics',
+                    };
+                }),
+                'bulkUpsertStudentProjectEnrollments',
+            );
+        }
 
         res.json({
             success: true,
@@ -242,6 +282,7 @@ const importEnrollmentsExcel = async (req, res, next) => {
 
         let createdCount = 0;
         let updatedCount = 0;
+        const newlyAssignedStudentIds = [];
 
         if (validStudentRows.length > 0) {
             await prisma.$transaction(async (tx) => {
@@ -254,7 +295,7 @@ const importEnrollmentsExcel = async (req, res, next) => {
                                 projectCatalogId: row.projectCatalogId,
                             },
                         },
-                        select: { id: true },
+                        select: { id: true, status: true },
                     });
 
                     if (existing) {
@@ -266,13 +307,31 @@ const importEnrollmentsExcel = async (req, res, next) => {
                                 importBatchId: row.importBatchId,
                             },
                         });
+                        if (existing.status !== 'ACTIVE') {
+                            newlyAssignedStudentIds.push(row.studentId);
+                        }
                         updatedCount += 1;
                     } else {
                         await tx.studentProjectEnrollment.create({ data: row });
+                        newlyAssignedStudentIds.push(row.studentId);
                         createdCount += 1;
                     }
                 }
             });
+        }
+
+        if (newlyAssignedStudentIds.length > 0) {
+            const uniqueStudentIds = Array.from(new Set(newlyAssignedStudentIds));
+            await safeNotifyMany(
+                uniqueStudentIds.map((studentId) => ({
+                    userId: studentId,
+                    title: 'Bạn đã được gán vào đợt đồ án',
+                    content: `Bạn đã được gán tham gia ${semester.name} (${catalog.name}). Vui lòng truy cập mục Đề tài để chọn hoặc đề xuất đề tài với GVHD.`,
+                    type: 'REGISTRATION',
+                    referenceUrl: '/student/topics',
+                })),
+                'importEnrollmentsExcel',
+            );
         }
 
         res.json({

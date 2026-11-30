@@ -11,6 +11,7 @@ export default function QuotaMeter({
     max = 10,
     label = 'Định mức hướng dẫn',
     showLabel = true,
+    showRemaining = true,
     compact = false,
     className = '',
 }) {
@@ -56,10 +57,15 @@ export default function QuotaMeter({
                 <div className="flex items-center justify-between text-xs mb-1.5 font-medium">
                     <span className="text-slate-600">{label}:</span>
                     <span className={`font-mono font-semibold ${statusColor}`}>
-                        {safeCurrent} / {safeMax} SV{' '}
-                        <span className="text-[11px] font-normal text-slate-500">
-                            ({isFull ? `Đã đủ ${safeMax}/${safeMax}` : `Còn ${remaining} chỗ`})
-                        </span>
+                        {safeCurrent} / {safeMax} SV
+                        {showRemaining && (
+                            <>
+                                {' '}
+                                <span className="text-[11px] font-normal text-slate-500">
+                                    ({isFull ? `Đã đủ ${safeMax}/${safeMax}` : `Còn ${remaining} chỗ`})
+                                </span>
+                            </>
+                        )}
                     </span>
                 </div>
             )}

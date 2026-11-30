@@ -229,13 +229,13 @@ export default function GradingDefensePage() {
         ...(selectedCouncilId ? { councilId: selectedCouncilId } : {}),
         ...(debouncedSearchText.trim() ? { search: debouncedSearchText.trim() } : {}),
     }), [activeTab, selectedSemesterId, selectedProjectCatalogId, selectedCouncilId, debouncedSearchText]);
-    const ledgerEnabled = canReadLedger && Boolean(semesterQuery.data) && (Boolean(selectedSemesterId) || semesters.length === 0);
+    const ledgerEnabled = canReadLedger && Boolean(semesterQuery.data) && Boolean(selectedSemesterId);
     const resultsQuery = useDefenseResults(scope, filters, { enabled: ledgerEnabled });
     const approvalsQuery = useResultApprovals(scope, filters, { enabled: ledgerEnabled && searchParams.get('tab') === 'approvals' });
     const approveMutation = useApproveDefenseResult(scope, selectedSemesterId);
     const data = resultsQuery.data?.data || [];
     const meta = resultsQuery.data?.meta || { counts: {}, targetSemester: null, total: 0 };
-    const loading = canReadLedger && !semesterQuery.isError && !resultsQuery.data && (semesterQuery.isPending || resultsQuery.isPending);
+    const loading = canReadLedger && !semesterQuery.isError && !resultsQuery.data && (semesterQuery.isPending || (ledgerEnabled && resultsQuery.isPending));
     const fetchData = resultsQuery.refetch;
     // The ledger already supplies council identities; result viewers must never
     // request the council-management endpoint just to populate an optional filter.
@@ -1108,11 +1108,10 @@ export default function GradingDefensePage() {
                         <Select
                             aria-label="Lọc theo loại đồ án"
                             className="w-full"
-                            allowClear
-                            value={selectedProjectCatalogId}
-                            onChange={(val) => setSelectedProjectCatalogId(val || undefined)}
+                            value={selectedProjectCatalogId ?? projectCatalogs[0]?.id}
+                            onChange={(val) => setSelectedProjectCatalogId(val)}
                             loading={projectCatalogsQuery.isPending}
-                            placeholder="Tất cả loại đồ án"
+                            placeholder="Chọn loại đồ án"
                             options={projectCatalogs.map((cat) => ({
                                 value: cat.id,
                                 label: cat.name,
@@ -1303,7 +1302,9 @@ export default function GradingDefensePage() {
                         {filteredData.length === 0 ? (
                             <tr>
                                 <td colSpan="9" className="text-center py-12 text-sm text-slate-500">
-                                    Không có hồ sơ nào phù hợp với bộ lọc hiện tại.
+                                    {semesters.length === 0
+                                        ? 'Chưa có đợt đồ án nào trong hệ thống.'
+                                        : 'Không có hồ sơ nào phù hợp với bộ lọc hiện tại.'}
                                 </td>
                             </tr>
                         ) : (

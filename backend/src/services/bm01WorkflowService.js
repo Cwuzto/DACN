@@ -2,6 +2,7 @@ const crypto = require('crypto');
 const prisma = require('../config/database');
 const { transitionRegistration, WorkflowTransitionError } = require('./registrationTransitionService');
 const { validateAcademicScope } = require('./academicScopeService');
+const { safeNotify } = require('./notificationService');
 
 const REVIEW_SCOPE = 'bm01-review-command';
 const INITIAL_SUBMIT_SCOPE = 'bm01-initial-submit-command';
@@ -45,6 +46,12 @@ async function loadRegistrationAndPolicy(tx, registrationId) {
             status: true,
             stateVersion: true,
             periodPolicyVersionId: true,
+            topic: {
+                select: {
+                    mentorId: true,
+                    title: true,
+                },
+            },
         },
     });
     if (!registration) throw new WorkflowTransitionError('REGISTRATION_NOT_FOUND', 404);
@@ -94,8 +101,12 @@ async function submitBM01Initial(input, options = {}) {
         fileName: input.fileName || null,
     });
 
+    let notifyMentorId = null;
+    let notifyRegistrationId = null;
+    let notifyTopicTitle = null;
+
     try {
-        return await db.$transaction(async (tx) => {
+        const result = await db.$transaction(async (tx) => {
             const retry = await findReceipt(tx, INITIAL_SUBMIT_SCOPE, key, commandHash);
             if (retry) return retry;
 
@@ -152,6 +163,10 @@ async function submitBM01Initial(input, options = {}) {
                 changes: { outlineReviewStatus: 'PENDING' },
             }, { tx });
 
+            notifyMentorId = registration.topic?.mentorId || null;
+            notifyRegistrationId = registration.id;
+            notifyTopicTitle = registration.topic?.title || '';
+
             const response = { submission };
             await saveReceipt(tx, {
                 scope: INITIAL_SUBMIT_SCOPE,
@@ -162,6 +177,18 @@ async function submitBM01Initial(input, options = {}) {
             });
             return { ...response, idempotent: false };
         });
+
+        if (!result.idempotent && notifyMentorId) {
+            await safeNotify({
+                userId: notifyMentorId,
+                title: 'Sinh viên đã nộp đề cương BM01',
+                content: `Sinh viên đã nộp đề cương chi tiết BM01${notifyTopicTitle ? ` cho đề tài "${notifyTopicTitle}"` : ''}. Vui lòng kiểm tra và theo dõi quá trình thẩm định.`,
+                type: 'SUBMISSION',
+                referenceUrl: notifyRegistrationId ? `/lecturer/students/${notifyRegistrationId}` : '/lecturer/approvals',
+            }, 'submitBM01Initial');
+        }
+
+        return result;
     } catch (error) {
         if (error?.code === 'P2002') {
             const receipt = await db.idempotencyRecord.findUnique({
@@ -194,8 +221,11 @@ async function reviewBM01(input, options = {}) {
         ? 'FAIL'
         : (input.outcome === 'PASSED' ? 'PASSED' : 'NEEDS_REVISION');
 
+    let notifyStudentId = null;
+    let notifyTargetStatus = null;
+
     try {
-        return await db.$transaction(async (tx) => {
+        const result = await db.$transaction(async (tx) => {
             const retry = await findReceipt(tx, REVIEW_SCOPE, key, hash);
             if (retry) return retry;
 
@@ -313,6 +343,9 @@ async function reviewBM01(input, options = {}) {
                 },
             }, { tx });
 
+            notifyStudentId = registration.studentId || null;
+            notifyTargetStatus = targetStatus;
+
             const response = { evaluation, targetStatus };
             await saveReceipt(tx, {
                 scope: REVIEW_SCOPE,
@@ -323,6 +356,30 @@ async function reviewBM01(input, options = {}) {
             });
             return { ...response, idempotent: false };
         });
+
+        if (!result.idempotent && notifyStudentId && notifyTargetStatus) {
+            const feedbackText = input.feedback ? ` Nhận xét: ${String(input.feedback).trim()}` : '';
+            const title = notifyTargetStatus === 'BM01_PASSED'
+                ? 'Đề cương BM01 đã đạt thẩm định'
+                : (notifyTargetStatus === 'BM01_NEEDS_REVISION'
+                    ? 'Đề cương BM01 cần chỉnh sửa bổ sung'
+                    : 'Đề cương BM01 không đạt thẩm định');
+            const content = notifyTargetStatus === 'BM01_PASSED'
+                ? `Chúc mừng! Đề cương BM01 của bạn đã ĐẠT thẩm định. Bạn có thể tiếp tục bước nộp đơn đăng ký đề tài chính thức BM02.${feedbackText}`
+                : (notifyTargetStatus === 'BM01_NEEDS_REVISION'
+                    ? `Đề cương BM01 của bạn cần chỉnh sửa theo góp ý của hội đồng.${feedbackText}`
+                    : `Đề cương BM01 của bạn không đạt thẩm định.${feedbackText}`);
+
+            await safeNotify({
+                userId: notifyStudentId,
+                title,
+                content,
+                type: 'APPROVAL',
+                referenceUrl: '/student/submissions?work=BM01',
+            }, `reviewBM01:${notifyTargetStatus}`);
+        }
+
+        return result;
     } catch (error) {
         if (error?.code === 'P2002') {
             const receipt = await db.idempotencyRecord.findUnique({

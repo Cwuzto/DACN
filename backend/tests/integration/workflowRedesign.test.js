@@ -17,6 +17,7 @@ jest.mock('../../src/config/database', () => ({
         updateMany: jest.fn(),
     },
     bM02Submission: { findFirst: jest.fn(), create: jest.fn(), update: jest.fn() },
+    electronicSignatureEvent: { create: jest.fn().mockResolvedValue({ id: 1 }) },
     idempotencyRecord: { findUnique: jest.fn(), create: jest.fn() },
     registrationStateHistory: { create: jest.fn() },
     topic: {

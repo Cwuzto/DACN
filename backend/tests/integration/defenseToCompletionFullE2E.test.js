@@ -160,6 +160,19 @@ jest.mock('../../src/config/database', () => mockDatabase);
 jest.mock('../../src/services/auditLogService', () => ({
     auditLog: jest.fn().mockResolvedValue(undefined),
 }));
+jest.mock('../../src/services/storedAssetService', () => {
+    const actual = jest.requireActual('../../src/services/storedAssetService');
+    return {
+        ...actual,
+        storedAssetService: {
+            ...actual.storedAssetService,
+            createStoredAssetFromBuffer: jest.fn().mockResolvedValue({
+                id: 'mock-cert-asset-1',
+                objectKey: 'hoc-vu/clearance_certificate.pdf',
+            }),
+        },
+    };
+});
 jest.mock('jsonwebtoken', () => ({
     verify: jest.fn(),
 }));
@@ -314,7 +327,9 @@ describe('Task 8: Defense to Completion Full End-to-End Integration Verification
                 id: 101,
                 semesterId: 1,
                 name: 'Hội đồng Bảo vệ 1',
+                location: 'Phòng Hội đồng B201',
                 defenseDate: new Date('2026-11-20T00:00:00+07:00'),
+                assignmentConfirmedAt: new Date('2026-11-11T08:00:00+07:00'),
                 scheduleConfirmedAt: null,
                 semester: {
                     id: 1,
@@ -862,7 +877,7 @@ describe('Task 8: Defense to Completion Full End-to-End Integration Verification
                 .set('Authorization', 'Bearer student-token')
                 .send({
                     documentType: 'DEMO_VIDEO',
-                    fileUrl: '/uploads/archive/demo.mp4',
+                    demoVideoExternalUrl: 'https://storage.example.com/archive/demo.mp4',
                     fileName: 'demo.mp4',
                 });
 

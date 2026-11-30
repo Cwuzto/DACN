@@ -121,7 +121,7 @@ describe('Task 5: Canonical Authorization Routes Matrix and Separation of View v
         });
 
         mockUser.findUnique.mockImplementation(({ where }) => {
-            if (where.id === 10) return Promise.resolve(buildTestUser(10, 'LECTURER', [PERMISSIONS.VIEW_PROJECT_OVERSIGHT]));
+            if (where.id === 10) return Promise.resolve(buildTestUser(10, 'LECTURER', [PERMISSIONS.REPORT_VIEW, PERMISSIONS.VIEW_PROJECT_OVERSIGHT]));
             if (where.id === 11) return Promise.resolve(buildTestUser(11, 'ADMIN', [])); // Admin without permissions
             if (where.id === 12) return Promise.resolve(buildTestUser(12, 'ADMIN', [PERMISSIONS.VIEW_PERMISSIONS, PERMISSIONS.VIEW_PERMISSION_GROUPS]));
             if (where.id === 13) return Promise.resolve(buildTestUser(13, 'ADMIN', [PERMISSIONS.PERMISSION_GROUP_MANAGE]));

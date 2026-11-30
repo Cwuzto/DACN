@@ -37,6 +37,7 @@ import PublicationQueue from '../../components/institute/PublicationQueue';
 import AcademicDelegationDrawer from '../../components/institute/AcademicDelegationDrawer';
 import ContentSkeleton from '../../components/common/ContentSkeleton';
 import QueryErrorState from '../../components/common/QueryErrorState';
+import { formatSemesterLabel } from '../../utils/semesterDisplay';
 
 const { Title, Text } = Typography;
 
@@ -484,7 +485,7 @@ export default function InstituteOperationsPage() {
                             onChange={handleSemesterChange}
                             options={semesters.map((s) => ({
                                 value: s.id,
-                                label: s.name || s.code,
+                                label: formatSemesterLabel(s),
                             }))}
                         />
                         <Select

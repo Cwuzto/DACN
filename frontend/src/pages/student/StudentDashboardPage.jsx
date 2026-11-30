@@ -1091,10 +1091,9 @@ export default function StudentDashboardPage() {
                                         <span style={{ fontWeight: 700, fontSize: 13.5, color: '#0F172A' }}>
                                             {user?.fullName || 'Sinh viên'}
                                         </span>
-                                        <span className="tag teal">Chủ nhiệm đề tài</span>
                                     </div>
                                     <div style={{ fontSize: 12, color: '#475569', marginTop: 4 }}>
-                                        MSSV: <strong>{user?.code || '---'}</strong> · Lớp/Khóa: <strong>{user?.studentProfile?.academicYear || 'Chưa cập nhật'}</strong> · Email: <strong>{user?.email || '---'}</strong>
+                                        MSSV: <strong>{user?.code || '---'}</strong> · Lớp: <strong>{user?.studentProfile?.className || currentRegistration?.student?.studentProfile?.className || user?.className || 'Chưa cập nhật'}</strong> · Email: <strong>{user?.email || '---'}</strong>
                                     </div>
                                 </div>
                             </div>

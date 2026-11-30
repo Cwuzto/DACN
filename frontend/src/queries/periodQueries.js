@@ -26,7 +26,7 @@ export const usePeriodMutation = scope => {
     return useMutation({
         mutationFn: async ({ action, args }) => requireSuccess(await (action === 'publishTopicDecision' ? registrationService : semesterService)[action](...args)),
         onSuccess: async (_, { action }) => {
-            const keys = [queryKeys.semesters.list(scope)];
+            const keys = [queryKeys.semesters.list(scope), queryKeys.semesters.details(scope)];
             if (['issuePeriodDecision', 'createDecisionAmendment', 'publishTopicDecision'].includes(action)) keys.push(queryKeys.registrations.lists(scope));
             await Promise.all(keys.map(queryKey => client.invalidateQueries({ queryKey })));
         },

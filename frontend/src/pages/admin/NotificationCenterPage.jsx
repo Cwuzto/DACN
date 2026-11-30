@@ -1,46 +1,162 @@
 import { useMemo, useState } from 'react';
 import {
-    Tabs,
-    Table,
-    Input,
-    Select,
-    Modal,
-    Form,
+    AutoComplete,
+    Button,
     Checkbox,
+    Form,
+    Input,
+    Modal,
+    Progress,
+    Select,
+    Switch,
+    Table,
+    Tabs,
     Tag,
     message,
-    Progress,
-    Button,
-    Space,
 } from 'antd';
 import {
-    EditOutlined,
-    FormOutlined,
-    HistoryOutlined,
-    TeamOutlined,
-    UserOutlined,
-    InfoCircleOutlined,
-    PlusOutlined,
-    ReloadOutlined,
-    SendOutlined,
     BellOutlined,
     CheckCircleOutlined,
+    EditOutlined,
+    EyeOutlined,
+    FormOutlined,
+    HistoryOutlined,
+    InfoCircleOutlined,
+    LinkOutlined,
+    ReloadOutlined,
+    SearchOutlined,
+    SendOutlined,
     ThunderboltOutlined,
 } from '@ant-design/icons';
 import dayjs from 'dayjs';
+import { formatSemesterLabel } from '../../utils/semesterDisplay';
 
-import notificationService from '../../services/notificationService';
-import councilService from '../../services/councilService';
 import useAuthStore from '../../stores/authStore';
 import { queryKeys } from '../../query/queryKeys';
 import {
     useNotificationHistory,
-    useNotificationTemplates,
     useNotificationMutation,
+    useNotificationTemplates,
 } from '../../queries/notificationQueries';
+import { useSemesters } from '../../queries/semesterQueries';
 import { useCouncils } from '../../queries/councilQueries';
+import { useUsers } from '../../queries/userQueries';
+import {
+    LECTURER_DEPARTMENT_OPTIONS,
+    STUDENT_MAJOR_OPTIONS,
+} from '../../constants/academicUnits';
 import QueryPanel from '../../components/common/QueryPanel';
-import PageHeader from '../../components/common/PageHeader';
+import {
+    NOTIFICATION_TYPE_META,
+    getNotificationTypeMeta,
+} from '../../components/notifications/notificationVisuals';
+import '../../components/notifications/notificationAnimations.css';
+
+const AUDIENCE_OPTIONS = [
+    {
+        label: 'Phạm vi toàn trường',
+        options: [
+            { value: 'ALL_USERS', label: 'Toàn bộ hệ thống (SV + GV + Quản trị)' },
+            { value: 'ALL_STUDENTS', label: 'Toàn bộ Sinh viên' },
+            { value: 'ALL_LECTURERS', label: 'Toàn bộ Giảng viên' },
+            { value: 'ALL_ADMINS', label: 'Toàn bộ Quản trị viên' },
+        ],
+    },
+    {
+        label: 'Theo Đợt đồ án & Hội đồng',
+        options: [
+            { value: 'SEMESTER_STUDENTS', label: 'Sinh viên trong Đợt đồ án' },
+            { value: 'SEMESTER_LECTURERS', label: 'Giảng viên trong Đợt đồ án' },
+            { value: 'SEMESTER_ALL', label: 'Toàn bộ SV & GV trong Đợt đồ án' },
+            { value: 'SPECIFIC_COUNCIL', label: 'Thành viên Hội đồng bảo vệ cụ thể' },
+        ],
+    },
+    {
+        label: 'Theo Đơn vị & Cá nhân',
+        options: [
+            { value: 'DEPARTMENT_LECTURERS', label: 'Giảng viên theo Khoa / Bộ môn' },
+            { value: 'MAJOR_STUDENTS', label: 'Sinh viên theo Chuyên ngành' },
+            { value: 'SPECIFIC_USERS', label: 'Chọn cá nhân người dùng cụ thể' },
+        ],
+    },
+];
+
+const AUDIENCE_LABEL_MAP = {
+    ALL_USERS: { label: 'Toàn bộ hệ thống', color: 'cyan' },
+    ALL_STUDENTS: { label: 'Toàn bộ Sinh viên', color: 'blue' },
+    ALL_LECTURERS: { label: 'Toàn bộ Giảng viên', color: 'purple' },
+    ALL_ADMINS: { label: 'Quản trị viên', color: 'magenta' },
+    SEMESTER_STUDENTS: { label: 'SV theo Đợt đồ án', color: 'geekblue' },
+    SEMESTER_LECTURERS: { label: 'GV theo Đợt đồ án', color: 'purple' },
+    SEMESTER_ALL: { label: 'SV & GV theo Đợt', color: 'cyan' },
+    SPECIFIC_COUNCIL: { label: 'Theo Hội đồng', color: 'gold' },
+    DEPARTMENT_LECTURERS: { label: 'GV theo Bộ môn', color: 'volcano' },
+    MAJOR_STUDENTS: { label: 'SV theo Chuyên ngành', color: 'blue' },
+    SPECIFIC_USERS: { label: 'Cá nhân cụ thể', color: 'green' },
+    CUSTOM: { label: 'Nhóm tùy chọn', color: 'default' },
+};
+
+const QUICK_ROUTE_OPTIONS = [
+    { value: '/student/topics', label: '/student/topics — Đăng ký & Chọn đề tài (SV)' },
+    { value: '/student/submissions?work=BM01_INITIAL', label: '/student/submissions?work=BM01_INITIAL — Nộp đề cương BM01 (SV)' },
+    { value: '/student/submissions?work=BM02', label: '/student/submissions?work=BM02 — Nộp đơn đăng ký BM02 (SV)' },
+    { value: '/student/submissions?work=SUBMIT_ARCHIVE', label: '/student/submissions?work=SUBMIT_ARCHIVE — Nộp hồ sơ lưu chiểu (SV)' },
+    { value: '/student/grades', label: '/student/grades — Lịch bảo vệ & Điểm (SV)' },
+    { value: '/lecturer/approvals', label: '/lecturer/approvals — Duyệt đăng ký đề tài (GV)' },
+    { value: '/lecturer/progress', label: '/lecturer/progress — Quản lý tiến độ BM03/BM04 (GV)' },
+    { value: '/lecturer/grading', label: '/lecturer/grading — Lịch chấm hội đồng (GV)' },
+    { value: '/admin/defense-councils', label: '/admin/defense-councils — Hội đồng bảo vệ (Admin)' },
+];
+
+const QUICK_TEMPLATES = [
+    {
+        id: 'reg-deadline',
+        label: 'Nhắc hạn đăng ký đề tài',
+        type: 'REGISTRATION',
+        audience: 'ALL_STUDENTS',
+        title: 'Nhắc nhở: Sắp hết hạn đăng ký đề tài đồ án chuyên ngành',
+        content: 'Hệ thống nhắc nhở sinh viên khẩn trương hoàn tất đăng ký đề tài và xác nhận giảng viên hướng dẫn trước thời hạn đóng cổng đăng ký của đợt đồ án hiện tại.',
+        referenceUrl: '/student/topics',
+    },
+    {
+        id: 'bm01-deadline',
+        label: 'Nhắc nộp đề cương BM01',
+        type: 'TASK_REMINDER',
+        audience: 'ALL_STUDENTS',
+        title: 'Nhắc việc: Hoàn thành và nộp đề cương chi tiết (BM01)',
+        content: 'Sinh viên vui lòng kiểm tra lại cấu trúc đề cương BM01, xin ý kiến góp ý của Giảng viên hướng dẫn và tải bản chính thức lên hệ thống đúng hạn quy định.',
+        referenceUrl: '/student/submissions?work=BM01_INITIAL',
+    },
+    {
+        id: 'defense-schedule',
+        label: 'Thông báo lịch bảo vệ',
+        type: 'DEFENSE_SCHEDULE_PUBLISHED',
+        audience: 'ALL_USERS',
+        title: 'Công bố lịch bảo vệ đồ án trước Hội đồng đánh giá',
+        content: 'Lịch phân bổ Hội đồng bảo vệ, phòng thi và khung giờ trình bày đã được công bố trên hệ thống. Sinh viên và Giảng viên vui lòng kiểm tra chi tiết và chuẩn bị đầy đủ tài liệu.',
+        referenceUrl: '/student/grades',
+    },
+    {
+        id: 'archive-deadline',
+        label: 'Nhắc hoàn tất lưu chiểu',
+        type: 'SUBMISSION',
+        audience: 'ALL_STUDENTS',
+        title: 'Nhắc nộp hồ sơ lưu chiểu sau bảo vệ (trong hạn 14 ngày)',
+        content: 'Sinh viên đã bảo vệ đạt yêu cầu vui lòng hoàn thiện chỉnh sửa theo góp ý Hội đồng và nộp đủ bộ hồ sơ lưu chiểu (báo cáo PDF, mã nguồn, biên bản chỉnh sửa) trong cửa sổ 14 ngày.',
+        referenceUrl: '/student/submissions?work=SUBMIT_ARCHIVE',
+    },
+];
+
+const SEMESTER_AUDIENCES = ['SEMESTER_STUDENTS', 'SEMESTER_LECTURERS', 'SEMESTER_ALL'];
+
+const TEMPLATE_ACCENT_STYLES = [
+    { border: 'border-l-[#0D9488]', badgeBg: 'bg-teal-50 text-teal-700 border-teal-200' },
+    { border: 'border-l-[#0284C7]', badgeBg: 'bg-sky-50 text-sky-700 border-sky-200' },
+    { border: 'border-l-[#7C3AED]', badgeBg: 'bg-violet-50 text-violet-700 border-violet-200' },
+    { border: 'border-l-[#059669]', badgeBg: 'bg-emerald-50 text-emerald-700 border-emerald-200' },
+    { border: 'border-l-[#D97706]', badgeBg: 'bg-amber-50 text-amber-700 border-amber-200' },
+    { border: 'border-l-[#4F46E5]', badgeBg: 'bg-indigo-50 text-indigo-700 border-indigo-200' },
+];
 
 function NotificationCenterPage() {
     const user = useAuthStore((state) => state.user);
@@ -48,48 +164,153 @@ function NotificationCenterPage() {
 
     const historyQuery = useNotificationHistory(scope);
     const templatesQuery = useNotificationTemplates(scope);
+    const semestersQuery = useSemesters(scope);
     const notificationMutation = useNotificationMutation(scope);
 
     const [form] = Form.useForm();
     const [templateForm] = Form.useForm();
-    const selectedAudience = Form.useWatch('audience', form);
 
-    const councilsQuery = useCouncils(scope, {}, selectedAudience === 'SPECIFIC_COUNCIL');
-    const councils = councilsQuery.data || [];
-    const history = historyQuery.data || [];
-    const templates = templatesQuery.data || [];
-
+    const [activeTab, setActiveTab] = useState('compose');
     const [sending, setSending] = useState(false);
     const [savingTemplate, setSavingTemplate] = useState(false);
-    const [isSendModalOpen, setIsSendModalOpen] = useState(false);
+    const [togglingKey, setTogglingKey] = useState(null);
     const [isTemplateModalOpen, setIsTemplateModalOpen] = useState(false);
     const [editingTemplate, setEditingTemplate] = useState(null);
-    const [activeTab, setActiveTab] = useState('history');
 
-    const handleSendNotification = async () => {
+    // Search & filter state for History tab
+    const [historySearch, setHistorySearch] = useState('');
+    const [historyTypeFilter, setHistoryTypeFilter] = useState('ALL');
+
+    // User search state for SPECIFIC_USERS audience
+    const [userSearch, setUserSearch] = useState('');
+
+    // Watched fields for dynamic controls & live preview
+    const watchedAudience = Form.useWatch('audience', form) || 'ALL_USERS';
+    const watchedType = Form.useWatch('type', form) || 'SYSTEM';
+    const watchedTitle = Form.useWatch('title', form) || '';
+    const watchedContent = Form.useWatch('content', form) || '';
+    const watchedReferenceUrl = Form.useWatch('referenceUrl', form) || '';
+
+    const councilsQuery = useCouncils(scope, {}, watchedAudience === 'SPECIFIC_COUNCIL');
+    const usersQuery = useUsers(
+        scope,
+        { search: userSearch.trim() || undefined, limit: 50 },
+        watchedAudience === 'SPECIFIC_USERS'
+    );
+
+    const history = useMemo(() => historyQuery.data || [], [historyQuery.data]);
+    const templates = useMemo(() => templatesQuery.data || [], [templatesQuery.data]);
+    const semesters = useMemo(() => semestersQuery.data || [], [semestersQuery.data]);
+    const councils = useMemo(() => councilsQuery.data || [], [councilsQuery.data]);
+    const userOptions = useMemo(() => {
+        const list = Array.isArray(usersQuery.data?.data) ? usersQuery.data.data : [];
+        return list.map((u) => {
+            const code = u.studentCode || u.lecturerCode || u.email || '';
+            const roleTag = u.role === 'STUDENT' ? 'SV' : u.role === 'LECTURER' ? 'GV' : 'Admin';
+            return {
+                value: u.id,
+                label: `${u.fullName} (${code}) · ${roleTag}`,
+            };
+        });
+    }, [usersQuery.data]);
+
+    const averageReadRate = useMemo(() => {
+        if (!history.length) return 0;
+        const totalPercents = history.reduce((acc, item) => {
+            const denominator = item.totalAudience || 1;
+            return acc + ((item.readCount || 0) / denominator) * 100;
+        }, 0);
+        return Math.round(totalPercents / history.length);
+    }, [history]);
+
+    const activeTemplatesCount = useMemo(
+        () => templates.filter((t) => t.isActive).length,
+        [templates]
+    );
+
+    const filteredHistory = useMemo(() => {
+        const q = historySearch.trim().toLowerCase();
+        return history.filter((item) => {
+            if (historyTypeFilter !== 'ALL' && item.type !== historyTypeFilter) {
+                return false;
+            }
+            if (!q) return true;
+            return (
+                String(item.title || '').toLowerCase().includes(q)
+                || String(item.content || '').toLowerCase().includes(q)
+            );
+        });
+    }, [history, historySearch, historyTypeFilter]);
+
+    const previewMeta = getNotificationTypeMeta(watchedType);
+    const audienceBadge = AUDIENCE_LABEL_MAP[watchedAudience] || AUDIENCE_LABEL_MAP.ALL_USERS;
+
+    const handleApplyQuickTemplate = (preset) => {
+        form.setFieldsValue({
+            audience: preset.audience,
+            type: preset.type,
+            title: preset.title,
+            content: preset.content,
+            referenceUrl: preset.referenceUrl,
+        });
+        message.info(`Đã nạp mẫu nhanh: ${preset.label}`);
+    };
+
+    const handleSendBroadcast = async (values) => {
         try {
-            const values = await form.validateFields();
             setSending(true);
             const payload = {
-                title: values.title,
-                content: values.content,
+                title: values.title.trim(),
+                content: values.content.trim(),
+                targetAudience: values.audience,
                 audience: values.audience,
-                councilId: values.audience === 'SPECIFIC_COUNCIL' ? values.councilId : null,
-                isEmail: Boolean(values.isEmail),
+                type: values.type || 'SYSTEM',
+                ...(SEMESTER_AUDIENCES.includes(values.audience) ? { semesterId: values.semesterId } : {}),
+                ...(values.audience === 'SPECIFIC_COUNCIL' ? { councilId: values.councilId } : {}),
+                ...(values.audience === 'DEPARTMENT_LECTURERS' ? { department: values.department } : {}),
+                ...(values.audience === 'MAJOR_STUDENTS' ? { major: values.major } : {}),
+                ...(values.audience === 'SPECIFIC_USERS' ? { targetUserIds: values.targetUserIds } : {}),
+                ...(values.referenceUrl?.trim() ? { referenceUrl: values.referenceUrl.trim() } : {}),
             };
 
             const response = await notificationMutation.mutateAsync({
                 action: 'sendBroadcast',
                 args: [payload],
             });
-            message.success(`Đã gửi thông báo thành công (${response?.data?.sentCount || 0} người nhận)`);
-            setIsSendModalOpen(false);
+
+            const sentCount = response?.data?.sentCount || 0;
+            message.success(`Đã phát thông báo thành công tới ${sentCount} người nhận`);
             form.resetFields();
+            form.setFieldsValue({ audience: 'ALL_USERS', type: 'SYSTEM' });
             setActiveTab('history');
         } catch (error) {
             message.error(error?.message || 'Không thể gửi thông báo');
         } finally {
             setSending(false);
+        }
+    };
+
+    const handleToggleTemplate = async (template, checked) => {
+        try {
+            setTogglingKey(template.key);
+            await notificationMutation.mutateAsync({
+                action: 'updateTemplate',
+                args: [
+                    template.key,
+                    {
+                        name: template.name,
+                        title: template.title,
+                        content: template.content,
+                        autoTrigger: template.autoTrigger,
+                        isActive: checked,
+                    },
+                ],
+            });
+            message.success(checked ? `Đã bật mẫu "${template.name}"` : `Đã tạm tắt mẫu "${template.name}"`);
+        } catch (error) {
+            message.error(error?.message || 'Không thể cập nhật trạng thái mẫu');
+        } finally {
+            setTogglingKey(null);
         }
     };
 
@@ -114,70 +335,79 @@ function NotificationCenterPage() {
                 action: 'updateTemplate',
                 args: [editingTemplate.key, values],
             });
-            message.success('Đã cập nhật template');
+            message.success('Đã cập nhật mẫu thông báo tự động');
             setIsTemplateModalOpen(false);
             setEditingTemplate(null);
         } catch (error) {
-            message.error(error?.message || 'Không thể cập nhật template');
+            if (error?.errorFields) return;
+            message.error(error?.message || 'Không thể cập nhật mẫu thông báo');
         } finally {
             setSavingTemplate(false);
         }
     };
 
-    const audienceTag = (audience) => {
-        if (audience === 'ALL_STUDENTS') return <Tag color="blue" icon={<UserOutlined />}>Toàn bộ Sinh viên</Tag>;
-        if (audience === 'ALL_LECTURERS') return <Tag color="purple" icon={<TeamOutlined />}>Toàn bộ Giảng viên</Tag>;
-        if (audience === 'ALL_ADMINS') return <Tag color="red">Toàn bộ Quản trị viên</Tag>;
-        if (audience === 'ALL_USERS') return <Tag color="geekblue">Toàn bộ Hệ thống</Tag>;
-        if (audience === 'SPECIFIC_COUNCIL') return <Tag color="gold">Theo hội đồng cụ thể</Tag>;
-        return <Tag>{audience}</Tag>;
-    };
-
     const columnsHistory = useMemo(
         () => [
             {
-                title: 'Tiêu đề thông báo',
+                title: 'Phân loại',
+                dataIndex: 'type',
+                key: 'type',
+                width: 155,
+                render: (type) => {
+                    const meta = getNotificationTypeMeta(type);
+                    return (
+                        <span
+                            className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold border ${meta.pillClass}`}
+                        >
+                            {meta.icon}
+                            <span>{meta.label}</span>
+                        </span>
+                    );
+                },
+            },
+            {
+                title: 'Tiêu đề & Nội dung',
                 dataIndex: 'title',
                 key: 'title',
-                width: '38%',
+                width: '36%',
                 render: (text, record) => (
-                    <div className="space-y-1">
-                        <div className="font-bold text-slate-900 leading-snug line-clamp-2 text-sm">{text}</div>
-                        <code className="text-[10px] text-slate-500 font-mono px-1.5 py-0.5 bg-slate-100 rounded border border-slate-200 inline-block">
-                            {record.type || 'BROADCAST'}
-                        </code>
+                    <div className="space-y-1 min-w-0">
+                        <div className="font-bold text-slate-900 leading-snug line-clamp-1 text-sm">
+                            {text}
+                        </div>
+                        <div className="text-xs text-slate-500 line-clamp-2 leading-relaxed">
+                            {record.content}
+                        </div>
                     </div>
                 ),
             },
             {
-                title: 'Đối tượng nhận',
+                title: 'Nhóm đối tượng',
                 dataIndex: 'audience',
                 key: 'audience',
-                width: 200,
-                render: (value) => audienceTag(value),
-            },
-            {
-                title: 'Thời gian gửi',
-                dataIndex: 'sentAt',
-                key: 'sentAt',
-                width: 170,
-                render: (time) => (
-                    <span className="text-xs font-mono text-slate-600">
-                        {dayjs(time).format('HH:mm DD/MM/YYYY')}
-                    </span>
-                ),
-            },
-            {
-                title: 'Tỉ lệ đã đọc',
-                key: 'readRate',
-                render: (_, record) => {
-                    const denominator = record.totalAudience || 1;
-                    const percent = Math.round(((record.readCount || 0) / denominator) * 100);
+                width: 175,
+                render: (value) => {
+                    const info = AUDIENCE_LABEL_MAP[value] || { label: value || 'Hệ thống', color: 'default' };
                     return (
-                        <div className="w-full max-w-[200px]">
-                            <div className="flex justify-between text-xs mb-1">
+                        <Tag color={info.color} className="!rounded-full !px-2.5 !font-medium !m-0">
+                            {info.label}
+                        </Tag>
+                    );
+                },
+            },
+            {
+                title: 'Hiệu quả đọc',
+                key: 'readRate',
+                width: 200,
+                render: (_, record) => {
+                    const total = record.totalAudience || 0;
+                    const read = record.readCount || 0;
+                    const percent = total > 0 ? Math.round((read / total) * 100) : 0;
+                    return (
+                        <div className="w-full max-w-[180px]">
+                            <div className="flex justify-between text-xs mb-1 tabular-nums">
                                 <span className="text-slate-500">
-                                    {record.readCount || 0} / {record.totalAudience || 0} người
+                                    {read} / {total} người
                                 </span>
                                 <span className="font-bold text-slate-800">{percent}%</span>
                             </div>
@@ -185,127 +415,546 @@ function NotificationCenterPage() {
                                 percent={percent}
                                 showInfo={false}
                                 size="small"
-                                status={percent >= 80 ? 'success' : 'active'}
-                                strokeColor="#0F766E"
+                                strokeColor={percent >= 75 ? '#059669' : percent >= 40 ? '#0D9488' : '#D97706'}
                             />
                         </div>
                     );
                 },
             },
+            {
+                title: 'Thời gian gửi',
+                dataIndex: 'sentAt',
+                key: 'sentAt',
+                width: 155,
+                render: (time) => (
+                    <span className="text-xs font-mono text-slate-600 tabular-nums">
+                        {dayjs(time).format('HH:mm DD/MM/YYYY')}
+                    </span>
+                ),
+            },
         ],
         []
     );
 
-    const averageReadRate = useMemo(() => {
-        if (!history.length) return 0;
-        const totalPercents = history.reduce((acc, item) => {
-            const denominator = item.totalAudience || 1;
-            return acc + ((item.readCount || 0) / denominator) * 100;
-        }, 0);
-        return Math.round(totalPercents / history.length);
-    }, [history]);
-
-    const activeTemplatesCount = useMemo(() => templates.filter((t) => t.isActive).length, [templates]);
+    const handleRefreshAll = () => {
+        historyQuery.refetch();
+        templatesQuery.refetch();
+        semestersQuery.refetch();
+    };
 
     return (
-        <div className="space-y-5">
-            <PageHeader
-                icon={<BellOutlined />}
-                accent="rose"
-                title="Gửi Thông báo Người dùng"
-                subtitle="Gửi thông báo trực tiếp tới tài khoản Sinh viên, Giảng viên, Hội đồng và cấu hình mẫu gửi tự động."
-                actions={
-                    <>
+        <div className="space-y-6 pb-4">
+            {/* Hero Header Banner Gradient Teal */}
+            <div className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-[#0F766E] via-[#0D9488] to-[#0E7490] px-6 py-6 text-white shadow-md">
+                <div className="pointer-events-none absolute -right-10 -top-10 h-44 w-44 rounded-full bg-white/10 blur-2xl" />
+                <div className="pointer-events-none absolute -bottom-12 left-1/3 h-36 w-36 rounded-full bg-cyan-300/15 blur-2xl" />
+
+                <div className="relative flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+                    <div className="flex items-start gap-4">
+                        <div className="w-12 h-12 rounded-2xl bg-white/15 backdrop-blur-sm border border-white/25 flex items-center justify-center text-2xl shrink-0 shadow-sm">
+                            <BellOutlined />
+                        </div>
+                        <div>
+                            <h1 className="text-xl sm:text-2xl font-bold text-white tracking-tight m-0">
+                                Trung tâm Điều phối &amp; Quản lý Thông báo
+                            </h1>
+                            <p className="text-teal-50/90 text-sm mt-1 mb-0 max-w-2xl">
+                                Phát thông báo trực tiếp theo 11 nhóm đối tượng học vụ, theo dõi tỷ lệ tiếp cận thực tế và cấu hình mẫu sự kiện tự động.
+                            </p>
+                        </div>
+                    </div>
+
+                    <div className="flex items-center gap-2 shrink-0">
                         <Button
                             icon={<ReloadOutlined />}
-                            onClick={() => {
-                                historyQuery.refetch();
-                                templatesQuery.refetch();
-                            }}
+                            loading={historyQuery.isFetching || templatesQuery.isFetching}
+                            onClick={handleRefreshAll}
+                            className="!bg-white/15 hover:!bg-white/25 !text-white !border-white/30 !rounded-xl !font-medium !shadow-none"
                         >
                             Làm mới
                         </Button>
-                        <Button
-                            type="primary"
-                            icon={<SendOutlined />}
-                            onClick={() => {
-                                setIsSendModalOpen(true);
-                                form.resetFields();
-                            }}
-                        >
-                            Gửi thông báo người dùng
-                        </Button>
-                    </>
-                }
-            />
+                    </div>
+                </div>
+            </div>
 
-            {/* 3 KPI Cards */}
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                <div className="bg-white rounded-2xl border border-rose-200/80 p-4 shadow-sm hover:shadow-md transition-shadow flex items-start justify-between gap-3">
-                    <div>
-                        <div className="text-[11px] font-bold uppercase tracking-wider text-slate-500">Tổng lượt gửi broadcast</div>
-                        <div className="text-2xl font-bold text-slate-900 mt-1 tabular-nums">{history.length}</div>
-                        <div className="text-xs text-slate-500 mt-1">Lịch sử tin nhắn toàn trường</div>
-                    </div>
-                    <div className="w-10 h-10 rounded-xl bg-rose-50 border border-rose-200/80 flex items-center justify-center shrink-0 text-rose-600 text-lg">
-                        <BellOutlined />
-                    </div>
-                </div>
-                <div className="bg-white rounded-2xl border border-sky-200/80 p-4 shadow-sm hover:shadow-md transition-shadow flex items-start justify-between gap-3">
-                    <div>
-                        <div className="text-[11px] font-bold uppercase tracking-wider text-sky-600">Tỉ lệ đã đọc trung bình</div>
-                        <div className="text-2xl font-bold text-sky-700 mt-1 tabular-nums">{averageReadRate}%</div>
-                        <div className="text-xs text-slate-500 mt-1">Hiệu quả tiếp cận thông tin</div>
-                    </div>
-                    <div className="w-10 h-10 rounded-xl bg-sky-50 border border-sky-200/80 flex items-center justify-center shrink-0 text-sky-600 text-lg">
-                        <CheckCircleOutlined />
-                    </div>
-                </div>
-                <div className="bg-white rounded-2xl border border-emerald-200/80 p-4 shadow-sm hover:shadow-md transition-shadow flex items-start justify-between gap-3">
-                    <div>
-                        <div className="text-[11px] font-bold uppercase tracking-wider text-emerald-600">Mẫu tự động kích hoạt</div>
-                        <div className="text-2xl font-bold text-emerald-700 mt-1 tabular-nums">
-                            {activeTemplatesCount} / {templates.length}
+            {/* 3 Bento KPI Cards */}
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                {/* Teal KPI */}
+                <div className="bg-white rounded-2xl border border-teal-200/80 p-5 shadow-xs hover:shadow-md transition-shadow flex items-start justify-between gap-4">
+                    <div className="min-w-0">
+                        <div className="text-[11px] font-bold uppercase tracking-wider text-teal-700">
+                            Tổng lượt thông báo đã gửi
                         </div>
-                        <div className="text-xs text-slate-500 mt-1">Đang tự kích hoạt theo sự kiện</div>
+                        <div className="text-3xl font-extrabold text-slate-900 mt-1.5 tabular-nums">
+                            {history.length}
+                        </div>
+                        <div className="text-xs text-slate-500 mt-1">
+                            Đợt phát tin in-app được ghi nhận
+                        </div>
                     </div>
-                    <div className="w-10 h-10 rounded-xl bg-emerald-50 border border-emerald-200/80 flex items-center justify-center shrink-0 text-emerald-600 text-lg">
+                    <div className="w-11 h-11 rounded-2xl bg-gradient-to-br from-[#0F766E] to-[#0D9488] text-white flex items-center justify-center text-lg shrink-0 shadow-sm">
+                        <SendOutlined />
+                    </div>
+                </div>
+
+                {/* Emerald KPI + Mini Progress */}
+                <div className="bg-white rounded-2xl border border-emerald-200/80 p-5 shadow-xs hover:shadow-md transition-shadow flex flex-col justify-between gap-2.5">
+                    <div className="flex items-start justify-between gap-4">
+                        <div className="min-w-0">
+                            <div className="text-[11px] font-bold uppercase tracking-wider text-emerald-700">
+                                Tỷ lệ đã đọc trung bình
+                            </div>
+                            <div className="text-3xl font-extrabold text-emerald-700 mt-1.5 tabular-nums">
+                                {averageReadRate}%
+                            </div>
+                        </div>
+                        <div className="w-11 h-11 rounded-2xl bg-gradient-to-br from-[#059669] to-[#10B981] text-white flex items-center justify-center text-lg shrink-0 shadow-sm">
+                            <CheckCircleOutlined />
+                        </div>
+                    </div>
+                    <Progress
+                        percent={averageReadRate}
+                        showInfo={false}
+                        size="small"
+                        strokeColor="#059669"
+                        railColor="#D1FAE5"
+                        className="!m-0"
+                    />
+                </div>
+
+                {/* Violet KPI */}
+                <div className="bg-white rounded-2xl border border-violet-200/80 p-5 shadow-xs hover:shadow-md transition-shadow flex items-start justify-between gap-4">
+                    <div className="min-w-0">
+                        <div className="text-[11px] font-bold uppercase tracking-wider text-violet-700">
+                            Mẫu thông báo tự động đang bật
+                        </div>
+                        <div className="text-3xl font-extrabold text-violet-700 mt-1.5 tabular-nums">
+                            {activeTemplatesCount}
+                            <span className="text-base font-semibold text-slate-400"> / {templates.length}</span>
+                        </div>
+                        <div className="text-xs text-slate-500 mt-1">
+                            Tự động kích hoạt theo sự kiện đào tạo
+                        </div>
+                    </div>
+                    <div className="w-11 h-11 rounded-2xl bg-gradient-to-br from-[#7C3AED] to-[#8B5CF6] text-white flex items-center justify-center text-lg shrink-0 shadow-sm">
                         <ThunderboltOutlined />
                     </div>
                 </div>
             </div>
 
-            {/* Main Content Tabs Card */}
-            <div className="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">
+            {/* Main 3 Tabs Card */}
+            <div className="bg-white rounded-2xl border border-slate-200/80 shadow-xs overflow-hidden">
                 <Tabs
                     activeKey={activeTab}
                     onChange={setActiveTab}
-                    className="px-4 lg:px-6 pt-2"
+                    className="px-4 sm:px-6 pt-2"
                     tabBarStyle={{ marginBottom: 0, borderBottom: '1px solid #e2e8f0' }}
                     items={[
                         {
-                            key: 'history',
+                            key: 'compose',
                             label: (
-                                <span className="font-semibold flex items-center gap-1.5">
-                                    <HistoryOutlined /> Lịch sử gửi thông báo ({history.length})
+                                <span className="font-semibold flex items-center gap-1.5 py-1">
+                                    <SendOutlined /> Soạn &amp; Gửi thông báo tổng
                                 </span>
                             ),
                             children: (
-                                <div className="py-4 space-y-4 min-h-[400px]">
+                                <div className="py-5">
+                                    <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+                                        {/* Left Column: Broadcast Composer Form */}
+                                        <div className="lg:col-span-7 bg-slate-50/60 border border-slate-200/80 rounded-2xl p-5">
+                                            <div className="text-xs text-teal-800 bg-teal-50/90 p-3 rounded-xl border border-teal-200/80 mb-5 flex items-start gap-2.5">
+                                                <InfoCircleOutlined className="text-teal-600 mt-0.5 shrink-0 text-sm" />
+                                                <span>
+                                                    Thông báo phát từ đây sẽ gửi trực tiếp tới chuông tài khoản của từng người nhận và tự động cập nhật bộ đếm chưa đọc.
+                                                </span>
+                                            </div>
+
+                                            <Form
+                                                form={form}
+                                                layout="vertical"
+                                                initialValues={{
+                                                    audience: 'ALL_USERS',
+                                                    type: 'SYSTEM',
+                                                }}
+                                                onFinish={handleSendBroadcast}
+                                            >
+                                                <Form.Item
+                                                    name="audience"
+                                                    label={<span className="text-xs font-bold text-slate-700">Nhóm đối tượng nhận thông báo</span>}
+                                                    rules={[{ required: true, message: 'Vui lòng chọn nhóm đối tượng nhận' }]}
+                                                >
+                                                    <Select
+                                                        size="large"
+                                                        placeholder="Chọn nhóm đối tượng nhận..."
+                                                        options={AUDIENCE_OPTIONS}
+                                                        onChange={() => {
+                                                            form.setFieldsValue({
+                                                                semesterId: undefined,
+                                                                councilId: undefined,
+                                                                department: undefined,
+                                                                major: undefined,
+                                                                targetUserIds: undefined,
+                                                            });
+                                                        }}
+                                                    />
+                                                </Form.Item>
+
+                                                {/* Dynamic Dependent Selector: Semester */}
+                                                {SEMESTER_AUDIENCES.includes(watchedAudience) && (
+                                                    <Form.Item
+                                                        name="semesterId"
+                                                        label={<span className="text-xs font-bold text-slate-700">Chọn Đợt đồ án</span>}
+                                                        rules={[{ required: true, message: 'Vui lòng chọn Đợt đồ án' }]}
+                                                    >
+                                                        <Select
+                                                            size="large"
+                                                            loading={semestersQuery.isLoading}
+                                                            placeholder="Chọn một Đợt đồ án..."
+                                                            options={semesters.map((s) => ({
+                                                                value: s.id,
+                                                                label: `${formatSemesterLabel(s)} (${s.code})`,
+                                                            }))}
+                                                        />
+                                                    </Form.Item>
+                                                )}
+
+                                                {/* Dynamic Dependent Selector: Council */}
+                                                {watchedAudience === 'SPECIFIC_COUNCIL' && (
+                                                    <Form.Item
+                                                        name="councilId"
+                                                        label={<span className="text-xs font-bold text-slate-700">Chọn Hội đồng bảo vệ</span>}
+                                                        rules={[{ required: true, message: 'Vui lòng chọn Hội đồng bảo vệ' }]}
+                                                    >
+                                                        <Select
+                                                            size="large"
+                                                            loading={councilsQuery.isLoading}
+                                                            placeholder="Chọn một Hội đồng..."
+                                                            options={councils.map((c) => ({
+                                                                value: c.id,
+                                                                label: c.name,
+                                                            }))}
+                                                        />
+                                                    </Form.Item>
+                                                )}
+
+                                                {/* Dynamic Dependent Selector: Department */}
+                                                {watchedAudience === 'DEPARTMENT_LECTURERS' && (
+                                                    <Form.Item
+                                                        name="department"
+                                                        label={<span className="text-xs font-bold text-slate-700">Chọn Khoa / Bộ môn</span>}
+                                                        rules={[{ required: true, message: 'Vui lòng chọn Khoa / Bộ môn' }]}
+                                                    >
+                                                        <Select
+                                                            size="large"
+                                                            placeholder="Chọn Khoa / Bộ môn..."
+                                                            options={LECTURER_DEPARTMENT_OPTIONS}
+                                                        />
+                                                    </Form.Item>
+                                                )}
+
+                                                {/* Dynamic Dependent Selector: Major */}
+                                                {watchedAudience === 'MAJOR_STUDENTS' && (
+                                                    <Form.Item
+                                                        name="major"
+                                                        label={<span className="text-xs font-bold text-slate-700">Chọn Chuyên ngành Sinh viên</span>}
+                                                        rules={[{ required: true, message: 'Vui lòng chọn Chuyên ngành' }]}
+                                                    >
+                                                        <Select
+                                                            size="large"
+                                                            placeholder="Chọn Chuyên ngành..."
+                                                            options={STUDENT_MAJOR_OPTIONS}
+                                                        />
+                                                    </Form.Item>
+                                                )}
+
+                                                {/* Dynamic Dependent Selector: Specific Users */}
+                                                {watchedAudience === 'SPECIFIC_USERS' && (
+                                                    <Form.Item
+                                                        name="targetUserIds"
+                                                        label={<span className="text-xs font-bold text-slate-700">Chọn người nhận cụ thể (Tìm theo tên hoặc mã)</span>}
+                                                        rules={[{ required: true, message: 'Vui lòng chọn ít nhất một người nhận' }]}
+                                                    >
+                                                        <Select
+                                                            mode="multiple"
+                                                            size="large"
+                                                            showSearch
+                                                            filterOption={false}
+                                                            onSearch={(val) => setUserSearch(val)}
+                                                            loading={usersQuery.isFetching}
+                                                            placeholder="Nhập tên, mã SV/GV hoặc email để tìm kiếm..."
+                                                            options={userOptions}
+                                                            notFoundContent={
+                                                                usersQuery.isFetching
+                                                                    ? 'Đang tìm kiếm...'
+                                                                    : 'Không tìm thấy tài khoản phù hợp'
+                                                            }
+                                                        />
+                                                    </Form.Item>
+                                                )}
+
+                                                {/* Color-coded Notification Type Selector */}
+                                                <Form.Item
+                                                    name="type"
+                                                    label={<span className="text-xs font-bold text-slate-700">Phân loại màu sắc &amp; biểu tượng</span>}
+                                                    rules={[{ required: true, message: 'Vui lòng chọn phân loại thông báo' }]}
+                                                >
+                                                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                                                        {Object.values(NOTIFICATION_TYPE_META).map((meta) => {
+                                                            const isSelected = watchedType === meta.key;
+                                                            return (
+                                                                <button
+                                                                    key={meta.key}
+                                                                    type="button"
+                                                                    onClick={() => form.setFieldValue('type', meta.key)}
+                                                                    className={`flex items-center gap-2 px-3 py-2 rounded-xl border text-xs font-semibold transition-all cursor-pointer text-left ${
+                                                                        isSelected
+                                                                            ? meta.activeChipClass
+                                                                            : 'bg-white text-slate-700 border-slate-200 hover:border-slate-300'
+                                                                    }`}
+                                                                >
+                                                                    <span className="text-sm shrink-0">{meta.icon}</span>
+                                                                    <span className="truncate">{meta.label}</span>
+                                                                </button>
+                                                            );
+                                                        })}
+                                                    </div>
+                                                </Form.Item>
+
+                                                <Form.Item
+                                                    name="title"
+                                                    label={<span className="text-xs font-bold text-slate-700">Tiêu đề thông báo</span>}
+                                                    rules={[{ required: true, message: 'Vui lòng nhập tiêu đề thông báo' }]}
+                                                >
+                                                    <Input
+                                                        size="large"
+                                                        maxLength={255}
+                                                        showCount
+                                                        placeholder="VD: Thông báo gia hạn thời gian nộp đề cương chi tiết BM01"
+                                                    />
+                                                </Form.Item>
+
+                                                <Form.Item
+                                                    name="content"
+                                                    label={<span className="text-xs font-bold text-slate-700">Nội dung chi tiết</span>}
+                                                    rules={[{ required: true, message: 'Vui lòng nhập nội dung thông báo' }]}
+                                                >
+                                                    <Input.TextArea
+                                                        rows={5}
+                                                        showCount
+                                                        maxLength={2000}
+                                                        placeholder="Nhập nội dung đầy đủ, rõ ràng để người dùng nắm bắt và thực hiện..."
+                                                    />
+                                                </Form.Item>
+
+                                                <Form.Item
+                                                    name="referenceUrl"
+                                                    label={
+                                                        <span className="text-xs font-bold text-slate-700 flex items-center gap-1.5">
+                                                            <LinkOutlined className="text-teal-600" />
+                                                            Đường dẫn điều hướng nhanh (Tùy chọn)
+                                                        </span>
+                                                    }
+                                                >
+                                                    <AutoComplete
+                                                        size="large"
+                                                        options={QUICK_ROUTE_OPTIONS}
+                                                        placeholder="Chọn gợi ý hoặc nhập đường dẫn nội bộ (VD: /student/topics)"
+                                                        filterOption={(inputValue, option) =>
+                                                            option.label.toLowerCase().includes(inputValue.toLowerCase())
+                                                        }
+                                                        allowClear
+                                                    />
+                                                </Form.Item>
+
+                                                <div className="flex items-center justify-end gap-3 pt-2">
+                                                    <Button
+                                                        onClick={() => {
+                                                            form.resetFields();
+                                                            form.setFieldsValue({ audience: 'ALL_USERS', type: 'SYSTEM' });
+                                                        }}
+                                                    >
+                                                        Xóa nháp
+                                                    </Button>
+                                                    <Button
+                                                        type="primary"
+                                                        size="large"
+                                                        htmlType="submit"
+                                                        icon={<SendOutlined />}
+                                                        loading={sending}
+                                                        className="!bg-[#0F766E] hover:!bg-[#0D9488] !rounded-xl !font-semibold !px-6"
+                                                    >
+                                                        Gửi thông báo ngay
+                                                    </Button>
+                                                </div>
+                                            </Form>
+                                        </div>
+
+                                        {/* Right Column: Live Preview + Quick 1-Click Templates */}
+                                        <div className="lg:col-span-5 space-y-5">
+                                            {/* Live Preview Card */}
+                                            <div className="rounded-2xl border border-slate-200/90 bg-white shadow-sm overflow-hidden">
+                                                <div className="px-4 py-3 bg-slate-50 border-b border-slate-100 flex items-center justify-between">
+                                                    <span className="text-xs font-bold text-slate-700 flex items-center gap-1.5">
+                                                        <EyeOutlined className="text-teal-600" />
+                                                        Xem trước trực tiếp trên Chuông thông báo
+                                                    </span>
+                                                    <Tag color={audienceBadge.color} className="!m-0 !rounded-full !text-[11px]">
+                                                        {audienceBadge.label}
+                                                    </Tag>
+                                                </div>
+
+                                                {/* Simulated Popover Header */}
+                                                <div className="p-4 bg-slate-100/70">
+                                                    <div className="rounded-2xl bg-white shadow-md border border-slate-200/80 overflow-hidden">
+                                                        <div className="bg-gradient-to-r from-[#0F766E] via-[#0D9488] to-[#0E7490] px-4 py-2.5 text-white flex items-center justify-between">
+                                                            <div className="flex items-center gap-2">
+                                                                <BellOutlined />
+                                                                <span className="text-xs font-bold">Thông báo</span>
+                                                                <span className="px-1.5 py-0.5 rounded-full text-[10px] font-semibold bg-white/20">
+                                                                    1 mới
+                                                                </span>
+                                                            </div>
+                                                            <span className="text-[10px] text-teal-100">Mô phỏng hiển thị</span>
+                                                        </div>
+
+                                                        {/* Simulated Notification Item */}
+                                                        <div className={`p-4 flex items-start gap-3 ${previewMeta.bgTint}`}>
+                                                            <div
+                                                                className={`w-10 h-10 rounded-xl bg-gradient-to-br ${previewMeta.gradient} text-white flex items-center justify-center text-base shrink-0 shadow-sm`}
+                                                            >
+                                                                {previewMeta.icon}
+                                                            </div>
+                                                            <div className="flex-1 min-w-0">
+                                                                <div className="flex items-start justify-between gap-2">
+                                                                    <p className="text-sm font-bold text-slate-900 m-0 leading-snug">
+                                                                        {watchedTitle.trim() || 'Tiêu đề thông báo sẽ hiển thị tại đây...'}
+                                                                    </p>
+                                                                    <span
+                                                                        className="notif-pulse-dot w-2 h-2 rounded-full shrink-0 mt-1.5"
+                                                                        style={{ backgroundColor: previewMeta.dotColor }}
+                                                                    />
+                                                                </div>
+                                                                <p className="text-xs text-slate-600 mt-1 mb-2 leading-relaxed whitespace-pre-line line-clamp-3">
+                                                                    {watchedContent.trim() || 'Nội dung chi tiết của thông báo sẽ cập nhật theo thời gian thực khi bạn soạn thảo ở cột bên trái.'}
+                                                                </p>
+                                                                <div className="flex flex-wrap items-center gap-2">
+                                                                    <span
+                                                                        className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-semibold border ${previewMeta.pillClass}`}
+                                                                    >
+                                                                        {previewMeta.label}
+                                                                    </span>
+                                                                    <span className="text-[11px] text-slate-400">Vừa xong</span>
+                                                                    {watchedReferenceUrl?.trim() && (
+                                                                        <span className="text-[11px] text-teal-700 font-mono truncate max-w-[160px]">
+                                                                            {watchedReferenceUrl.trim()}
+                                                                        </span>
+                                                                    )}
+                                                                </div>
+                                                            </div>
+                                                        </div>
+                                                    </div>
+                                                </div>
+                                            </div>
+
+                                            {/* 4 Quick 1-Click Presets */}
+                                            <div className="rounded-2xl border border-slate-200/90 bg-white p-4 shadow-xs">
+                                                <div className="flex items-center gap-2 mb-3">
+                                                    <div className="w-7 h-7 rounded-lg bg-amber-50 text-amber-600 border border-amber-200 flex items-center justify-center text-sm">
+                                                        <ThunderboltOutlined />
+                                                    </div>
+                                                    <div>
+                                                        <div className="text-xs font-bold text-slate-900">
+                                                            Mẫu soạn nhanh 1-click
+                                                        </div>
+                                                        <div className="text-[11px] text-slate-500">
+                                                            Tự động điền loại, tiêu đề, nội dung và đường dẫn chuẩn
+                                                        </div>
+                                                    </div>
+                                                </div>
+
+                                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                                                    {QUICK_TEMPLATES.map((preset) => {
+                                                        const meta = getNotificationTypeMeta(preset.type);
+                                                        return (
+                                                            <button
+                                                                key={preset.id}
+                                                                type="button"
+                                                                onClick={() => handleApplyQuickTemplate(preset)}
+                                                                className={`group p-3 rounded-xl border border-slate-200/90 border-l-4 ${meta.borderAccent} bg-slate-50/50 hover:bg-white hover:shadow-sm transition-all text-left cursor-pointer`}
+                                                            >
+                                                                <div className="flex items-center gap-2 mb-1">
+                                                                    <span
+                                                                        className={`w-6 h-6 rounded-lg bg-gradient-to-br ${meta.gradient} text-white flex items-center justify-center text-xs shrink-0`}
+                                                                    >
+                                                                        {meta.icon}
+                                                                    </span>
+                                                                    <span className="text-xs font-bold text-slate-800 group-hover:text-teal-700 transition-colors line-clamp-1">
+                                                                        {preset.label}
+                                                                    </span>
+                                                                </div>
+                                                                <p className="text-[11px] text-slate-500 line-clamp-2 m-0 leading-relaxed">
+                                                                    {preset.title}
+                                                                </p>
+                                                            </button>
+                                                        );
+                                                    })}
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            ),
+                        },
+                        {
+                            key: 'history',
+                            label: (
+                                <span className="font-semibold flex items-center gap-1.5 py-1">
+                                    <HistoryOutlined /> Lịch sử gửi &amp; Hiệu quả ({history.length})
+                                </span>
+                            ),
+                            children: (
+                                <div className="py-5 space-y-4 min-h-[420px]">
+                                    {/* Search & Filter Toolbar */}
+                                    <div className="flex flex-col sm:flex-row gap-3 items-stretch sm:items-center justify-between">
+                                        <Input
+                                            allowClear
+                                            prefix={<SearchOutlined className="text-slate-400" />}
+                                            placeholder="Tìm kiếm theo tiêu đề hoặc nội dung thông báo..."
+                                            value={historySearch}
+                                            onChange={(e) => setHistorySearch(e.target.value)}
+                                            className="sm:max-w-md"
+                                        />
+                                        <Select
+                                            value={historyTypeFilter}
+                                            onChange={setHistoryTypeFilter}
+                                            className="sm:w-56"
+                                            options={[
+                                                { value: 'ALL', label: 'Tất cả phân loại' },
+                                                ...Object.values(NOTIFICATION_TYPE_META).map((m) => ({
+                                                    value: m.key,
+                                                    label: m.label,
+                                                })),
+                                            ]}
+                                        />
+                                    </div>
+
                                     <QueryPanel
                                         query={historyQuery}
-                                        empty={history.length === 0}
-                                        emptyDescription="Chưa có lịch sử gửi thông báo"
+                                        empty={filteredHistory.length === 0}
+                                        emptyDescription="Chưa có lịch sử gửi thông báo phù hợp"
                                         variant="table"
                                     >
-                                        <div className="border border-slate-200 rounded-lg overflow-hidden shadow-xs">
+                                        <div className="border border-slate-200 rounded-xl overflow-hidden shadow-xs">
                                             <Table
                                                 columns={columnsHistory}
-                                                dataSource={history}
+                                                dataSource={filteredHistory}
                                                 rowKey="id"
-                                                pagination={{ pageSize: 8, showTotal: (t) => `Tổng ${t} lượt gửi` }}
+                                                pagination={{
+                                                    pageSize: 8,
+                                                    showTotal: (t) => `Tổng ${t} lượt phát tin`,
+                                                }}
                                                 size="middle"
-                                                scroll={{ x: 800 }}
+                                                scroll={{ x: 860 }}
                                             />
                                         </div>
                                     </QueryPanel>
@@ -315,63 +964,79 @@ function NotificationCenterPage() {
                         {
                             key: 'templates',
                             label: (
-                                <span className="font-semibold flex items-center gap-1.5">
-                                    <FormOutlined /> Cấu hình Mẫu sự kiện tự động ({templates.length})
+                                <span className="font-semibold flex items-center gap-1.5 py-1">
+                                    <FormOutlined /> Mẫu thông báo tự động ({templates.length})
                                 </span>
                             ),
                             children: (
-                                <div className="py-4 min-h-[400px]">
+                                <div className="py-5 min-h-[420px]">
                                     <QueryPanel
                                         query={templatesQuery}
                                         empty={templates.length === 0}
-                                        emptyDescription="Chưa có cấu hình mẫu thông báo nào"
+                                        emptyDescription="Chưa có cấu hình mẫu thông báo tự động"
                                     >
                                         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-                                            {templates.map((template) => (
-                                                <div
-                                                    key={template.key}
-                                                    className="bg-white border border-slate-200 p-4 rounded-xl hover:shadow-sm hover:border-slate-300 transition-all flex flex-col gap-3"
-                                                >
-                                                    <div className="flex justify-between items-start gap-4">
-                                                        <div>
-                                                            <h3 className="font-bold text-slate-900 text-sm mb-1">
-                                                                {template.name}
-                                                            </h3>
-                                                            <code className="text-[11px] font-mono text-slate-500 bg-slate-50 px-2 py-0.5 rounded border border-slate-200">
-                                                                {template.key}
-                                                            </code>
-                                                        </div>
-                                                        <Button
-                                                            size="small"
-                                                            icon={<EditOutlined />}
-                                                            onClick={() => handleEditTemplate(template)}
-                                                        >
-                                                            Sửa mẫu
-                                                        </Button>
-                                                    </div>
+                                            {templates.map((template, idx) => {
+                                                const accent = TEMPLATE_ACCENT_STYLES[idx % TEMPLATE_ACCENT_STYLES.length];
+                                                return (
+                                                    <div
+                                                        key={template.key}
+                                                        className={`bg-white border border-slate-200/90 border-l-4 ${accent.border} p-4 rounded-2xl hover:shadow-md transition-all flex flex-col gap-3`}
+                                                    >
+                                                        <div className="flex justify-between items-start gap-3">
+                                                            <div className="min-w-0">
+                                                                <h3 className="font-bold text-slate-900 text-sm mb-1 leading-snug">
+                                                                    {template.name}
+                                                                </h3>
+                                                                <code className="text-[11px] font-mono text-slate-500 bg-slate-50 px-2 py-0.5 rounded-md border border-slate-200 inline-block">
+                                                                    {template.key}
+                                                                </code>
+                                                            </div>
 
-                                                    <div className="flex flex-wrap items-center gap-2">
-                                                        <Tag color="cyan" className="text-[10px] font-mono font-bold uppercase m-0">
-                                                            Trigger: {template.autoTrigger}
-                                                        </Tag>
-                                                        <Tag
-                                                            color={template.isActive ? 'success' : 'default'}
-                                                            className="text-[10px] font-bold uppercase m-0"
-                                                        >
-                                                            {template.isActive ? 'Kích hoạt' : 'Tạm tắt'}
-                                                        </Tag>
-                                                    </div>
+                                                            <div className="flex items-center gap-2 shrink-0">
+                                                                <Switch
+                                                                    checked={Boolean(template.isActive)}
+                                                                    loading={togglingKey === template.key}
+                                                                    onChange={(checked) => handleToggleTemplate(template, checked)}
+                                                                    checkedChildren="Bật"
+                                                                    unCheckedChildren="Tắt"
+                                                                />
+                                                                <Button
+                                                                    size="small"
+                                                                    icon={<EditOutlined />}
+                                                                    onClick={() => handleEditTemplate(template)}
+                                                                >
+                                                                    Chỉnh sửa mẫu
+                                                                </Button>
+                                                            </div>
+                                                        </div>
 
-                                                    <div className="bg-slate-50 p-3 rounded-lg border border-slate-200 text-xs flex-1 space-y-1">
-                                                        <div className="font-bold text-slate-800">
-                                                            Tiêu đề: {template.title}
+                                                        <div className="flex flex-wrap items-center gap-2">
+                                                            <span
+                                                                className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-mono font-semibold border ${accent.badgeBg}`}
+                                                            >
+                                                                <ThunderboltOutlined />
+                                                                {template.autoTrigger}
+                                                            </span>
+                                                            <Tag
+                                                                color={template.isActive ? 'success' : 'default'}
+                                                                className="!m-0 !rounded-full !text-[11px] !font-semibold"
+                                                            >
+                                                                {template.isActive ? 'Đang kích hoạt' : 'Đang tạm tắt'}
+                                                            </Tag>
                                                         </div>
-                                                        <div className="text-slate-600 whitespace-pre-wrap leading-relaxed line-clamp-3">
-                                                            {template.content}
+
+                                                        <div className="bg-slate-50/90 p-3 rounded-xl border border-slate-200/70 text-xs flex-1 space-y-1">
+                                                            <div className="font-bold text-slate-800">
+                                                                {template.title}
+                                                            </div>
+                                                            <div className="text-slate-600 whitespace-pre-wrap leading-relaxed line-clamp-3">
+                                                                {template.content}
+                                                            </div>
                                                         </div>
                                                     </div>
-                                                </div>
-                                            ))}
+                                                );
+                                            })}
                                         </div>
                                     </QueryPanel>
                                 </div>
@@ -381,96 +1046,12 @@ function NotificationCenterPage() {
                 />
             </div>
 
-            {/* Modal Soạn thông báo Broadcast */}
+            {/* Centered Modal for Editing Auto-Notification Template */}
             <Modal
                 title={
                     <div className="flex items-center gap-2 text-base font-bold text-slate-900">
-                        <SendOutlined className="text-primary" />
-                        Soạn Thông Báo Gửi Người Dùng (In-App Alert)
-                    </div>
-                }
-                open={isSendModalOpen}
-                onCancel={() => setIsSendModalOpen(false)}
-                onOk={handleSendNotification}
-                okText="Gửi thông báo ngay"
-                cancelText="Hủy bỏ"
-                width={680}
-                confirmLoading={sending}
-                centered
-            >
-                <div className="text-xs text-blue-700 bg-blue-50 p-2.5 rounded-lg border border-blue-200 mb-3 flex items-start gap-2">
-                    <BellOutlined className="text-blue-600 mt-0.5 shrink-0" aria-hidden="true" />
-                    <span>
-                        <b>Lưu ý:</b> Tính năng này gửi tin nhắn trực tiếp đến quả chuông của tài khoản cá nhân người dùng (Sinh viên/Giảng viên/Hội đồng). Nếu bạn muốn đăng tin tức hoặc quyết định công khai lên trang chủ Portal, vui lòng dùng mục <b>Bản tin & Quyết định Portal</b>.
-                    </span>
-                </div>
-                <Form form={form} layout="vertical" className="pt-1">
-                    <Form.Item
-                        name="audience"
-                        label={<span className="text-xs font-bold text-slate-700">Đối tượng nhận thông báo</span>}
-                        rules={[{ required: true, message: 'Vui lòng chọn đối tượng nhận' }]}
-                    >
-                        <Select
-                            placeholder="Chọn nhóm người dùng nhận thông báo"
-                            options={[
-                                { value: 'ALL_USERS', label: 'Toàn bộ hệ thống (Sinh viên + Giảng viên + Quản trị)' },
-                                { value: 'ALL_STUDENTS', label: 'Toàn bộ Sinh viên' },
-                                { value: 'ALL_LECTURERS', label: 'Toàn bộ Giảng viên' },
-                                { value: 'ALL_ADMINS', label: 'Toàn bộ Quản trị viên' },
-                                { value: 'SPECIFIC_COUNCIL', label: 'Theo Hội đồng cụ thể' },
-                            ]}
-                        />
-                    </Form.Item>
-
-                    {selectedAudience === 'SPECIFIC_COUNCIL' && (
-                        <Form.Item
-                            name="councilId"
-                            label={<span className="text-xs font-bold text-slate-700">Chọn Hội đồng bảo vệ</span>}
-                            rules={[{ required: true, message: 'Vui lòng chọn hội đồng' }]}
-                        >
-                            <Select
-                                placeholder="-- Chọn một hội đồng --"
-                                options={councils.map((council) => ({
-                                    value: council.id,
-                                    label: council.name,
-                                }))}
-                            />
-                        </Form.Item>
-                    )}
-
-                    <Form.Item
-                        name="title"
-                        label={<span className="text-xs font-bold text-slate-700">Tiêu đề thông báo</span>}
-                        rules={[{ required: true, message: 'Vui lòng nhập tiêu đề' }]}
-                    >
-                        <Input placeholder="VD: Thông báo về thời hạn nộp biểu mẫu BM02 giữa kỳ" maxLength={255} />
-                    </Form.Item>
-
-                    <Form.Item
-                        name="content"
-                        label={<span className="text-xs font-bold text-slate-700">Nội dung chi tiết</span>}
-                        rules={[{ required: true, message: 'Vui lòng nhập nội dung' }]}
-                    >
-                        <Input.TextArea
-                            rows={5}
-                            placeholder="Nhập nội dung đầy đủ muốn phát tới toàn bộ người dùng mục tiêu..."
-                        />
-                    </Form.Item>
-
-                    <Form.Item name="isEmail" valuePropName="checked" className="mb-0">
-                        <Checkbox className="text-xs text-slate-700 font-medium">
-                            Đồng thời gửi Email thông báo tự động (Hệ thống sẽ xếp hàng gửi email trong nền)
-                        </Checkbox>
-                    </Form.Item>
-                </Form>
-            </Modal>
-
-            {/* Modal Cập nhật Mẫu thông báo sự kiện */}
-            <Modal
-                title={
-                    <div className="flex items-center gap-2 text-base font-bold text-slate-900">
-                        <FormOutlined className="text-primary" />
-                        Cập nhật Mẫu Thông báo Sự kiện Tự động
+                        <FormOutlined className="text-teal-600" />
+                        Chỉnh sửa Mẫu Thông báo Sự kiện Tự động
                     </div>
                 }
                 open={isTemplateModalOpen}
@@ -485,31 +1066,31 @@ function NotificationCenterPage() {
                 width={620}
                 centered
             >
-                <div className="bg-blue-50 text-blue-900 p-3 rounded-xl mb-4 text-xs border border-blue-200 flex gap-2.5">
-                    <InfoCircleOutlined className="text-blue-600 mt-0.5 shrink-0" />
+                <div className="bg-teal-50 text-teal-900 p-3 rounded-xl mb-4 text-xs border border-teal-200 flex gap-2.5">
+                    <InfoCircleOutlined className="text-teal-600 mt-0.5 shrink-0" />
                     <p className="m-0">
-                        Mẫu thông báo được hệ thống kích hoạt tự động theo các sự kiện đào tạo (gán hội đồng, duyệt đề tài, mở đăng ký).
+                        Mẫu thông báo được hệ thống kích hoạt tự động theo các sự kiện học vụ (gán hội đồng, duyệt đề tài, mở đăng ký, nhắc hạn).
                     </p>
                 </div>
                 <Form form={templateForm} layout="vertical">
                     <Form.Item
                         name="name"
-                        label={<span className="text-xs font-bold text-slate-700">Tên Mẫu hiển thị</span>}
-                        rules={[{ required: true, message: 'Nhập tên mẫu!' }]}
+                        label={<span className="text-xs font-bold text-slate-700">Tên mẫu hiển thị</span>}
+                        rules={[{ required: true, message: 'Vui lòng nhập tên mẫu' }]}
                     >
                         <Input />
                     </Form.Item>
                     <Form.Item
                         name="title"
                         label={<span className="text-xs font-bold text-slate-700">Tiêu đề gửi tới người dùng</span>}
-                        rules={[{ required: true, message: 'Nhập tiêu đề!' }]}
+                        rules={[{ required: true, message: 'Vui lòng nhập tiêu đề' }]}
                     >
                         <Input />
                     </Form.Item>
                     <Form.Item
                         name="content"
                         label={<span className="text-xs font-bold text-slate-700">Nội dung mẫu</span>}
-                        rules={[{ required: true, message: 'Nhập nội dung mẫu!' }]}
+                        rules={[{ required: true, message: 'Vui lòng nhập nội dung mẫu' }]}
                     >
                         <Input.TextArea rows={4} />
                     </Form.Item>
@@ -521,7 +1102,7 @@ function NotificationCenterPage() {
                     </Form.Item>
                     <Form.Item name="isActive" valuePropName="checked" className="mb-0">
                         <Checkbox className="text-xs text-slate-800 font-semibold">
-                            Bật kích hoạt Mẫu thông báo này
+                            Bật kích hoạt mẫu thông báo này
                         </Checkbox>
                     </Form.Item>
                 </Form>

@@ -14,10 +14,13 @@ const PLATFORM_AUTHORIZATION_EXEMPTIONS = [
   { routeFile: 'notificationRoutes', method: 'POST', path: '/lecturer-broadcast', type: 'OWNERSHIP_GUARDED', reason: 'Giảng viên gửi thông báo đến các sinh viên mình đang hướng dẫn.' },
   { routeFile: 'rubricRoutes', method: 'GET', path: '/active', type: 'SELF_SERVICE', reason: 'Rubric active cho user đã đăng nhập.' },
   { routeFile: 'portalContentRoutes', method: 'GET', path: '/public', type: 'PUBLIC', reason: 'Nội dung Portal đã công bố.' },
+  { routeFile: 'masterDataRoutes', method: 'GET', path: '/project-catalogs', type: 'SELF_SERVICE', reason: 'Danh mục loại đồ án dùng chung cho user đã đăng nhập.' },
+  { routeFile: 'masterDataRoutes', method: 'GET', path: '/academic-units', type: 'SELF_SERVICE', reason: 'Danh mục bộ môn & ngành học dùng chung cho user đã đăng nhập.' },
 ];
 
 const ACADEMIC_AUTHORIZATION_EXEMPTIONS = [
   { routeFile: 'topicRoutes', method: 'GET', path: '/mentors', type: 'SELF_SERVICE', reason: 'Danh sách GVHD cho user đã đăng nhập.' },
+  { routeFile: 'topicRoutes', method: 'GET', path: '/mentors/:mentorId/capacity', type: 'SELF_SERVICE', reason: 'Xem sức chứa hướng dẫn của GVHD cho user đã đăng nhập.' },
   { routeFile: 'topicRoutes', method: 'GET', path: '/catalogs', type: 'SELF_SERVICE', reason: 'Danh mục loại đồ án (DATN) dùng chung cho user đã đăng nhập.' },
   { routeFile: 'topicRoutes', method: 'GET', path: '/cloneable', type: 'OWNERSHIP_GUARDED', reason: 'Danh sách đề tài kỳ trước có thể sao chép cho giảng viên hoặc quản trị viên.' },
   { routeFile: 'topicRoutes', method: 'POST', path: '/clone', type: 'OWNERSHIP_GUARDED', reason: 'Sao chép đề tài từ kỳ trước sang học kỳ hiện tại cho giảng viên hoặc quản trị viên.' },

@@ -50,6 +50,7 @@ import { useMeetingLogs, useBM03Record, useMeetingMutation } from '../../queries
 import { useStudentArchive, useDefenseDossier } from '../../queries/archiveQueries';
 import QueryPanel from '../../components/common/QueryPanel';
 import ContentSkeleton from '../../components/common/ContentSkeleton';
+import { formatSemesterLabel } from '../../utils/semesterDisplay';
 
 /**
  * ProgressTrackingPage — 100% OpenDesign Golden Standard
@@ -155,12 +156,13 @@ export default function ProgressTrackingPage() {
             list = list.filter((s) => s.semesterId === Number(filterSemesterId) || s.topic?.semesterId === Number(filterSemesterId));
         }
 
-        if (filterCatalog !== 'ALL') {
+        const effectiveCatalog = filterCatalog !== 'ALL' ? filterCatalog : (catalogs[0]?.code || null);
+        if (effectiveCatalog) {
             list = list.filter((s) => {
                 const catCode = s.topic?.projectCatalog?.code;
                 const catName = s.topic?.projectCatalog?.name;
                 const catId = s.topic?.projectCatalogId || s.topic?.projectCatalog?.id;
-                return catCode === filterCatalog || catName === filterCatalog || String(catId) === String(filterCatalog);
+                return catCode === effectiveCatalog || catName === effectiveCatalog || String(catId) === String(effectiveCatalog);
             });
         }
 
@@ -613,25 +615,22 @@ export default function ProgressTrackingPage() {
                                 value={filterSemesterId}
                                 onChange={(val) => setFilterSemesterId(val)}
                                 options={[
-                                    { value: 'ALL', label: 'Tất cả đợt' },
+                                    { value: 'ALL', label: 'Tất cả học kỳ' },
                                     ...semesters.map((s) => ({
                                         value: s.id,
-                                        label: s.name,
+                                        label: formatSemesterLabel(s),
                                     })),
                                 ]}
                             />
                             <Select
                                 size="small"
                                 className="w-full text-xs"
-                                value={filterCatalog}
+                                value={filterCatalog !== 'ALL' ? filterCatalog : (catalogs[0]?.code || undefined)}
                                 onChange={(val) => setFilterCatalog(val)}
-                                options={[
-                                    { value: 'ALL', label: 'Tất cả loại' },
-                                    ...catalogs.map((c) => ({
-                                        value: c.code,
-                                        label: c.code,
-                                    })),
-                                ]}
+                                options={catalogs.map((c) => ({
+                                    value: c.code,
+                                    label: c.code,
+                                }))}
                             />
                         </div>
                     </div>

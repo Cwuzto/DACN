@@ -486,7 +486,7 @@ async function reviewArchiveByMentor(input, options = {}) {
                     actorId: mentorId,
                     reason: notes || 'GVHD từ chối hồ sơ lưu chiểu chuyên môn',
                     idempotencyKey: idempotencyKey || `archive-mentor-reject-${registration.id}-${registration.stateVersion || 0}`,
-                }, { tx });
+                }, { tx, uploadService: options.uploadService });
             }
         } else if (status === 'REVISION_REQUIRED') {
             nextArchiveStatus = 'REVISION_REQUIRED';
@@ -510,7 +510,7 @@ async function reviewArchiveByMentor(input, options = {}) {
                     actorId: mentorId,
                     reason: 'Hồ sơ đủ 4 loại tài liệu và được cả GVHD lẫn Giáo vụ phê duyệt lưu chiểu',
                     idempotencyKey: idempotencyKey || `archive-pending-sig-${registration.id}-${registration.stateVersion || 0}`,
-                }, { tx });
+                }, { tx, uploadService: options.uploadService });
                 nextArchiveStatus = 'PENDING_INSTITUTE_SIGNATURE';
             } else {
                 nextArchiveStatus = 'MENTOR_APPROVED';
@@ -541,12 +541,23 @@ async function reviewArchiveByMentor(input, options = {}) {
 
         const studentId = registration.studentId || registration.student?.id;
         if (studentId) {
-            if (status === 'REVISION_REQUIRED') {
+            if (status === 'APPROVED') {
+                await safeNotify({
+                    userId: studentId,
+                    title: 'GVHD đã duyệt chuyên môn hồ sơ lưu chiểu',
+                    content: nextArchiveStatus === 'PENDING_INSTITUTE_SIGNATURE'
+                        ? 'Hồ sơ lưu chiểu của bạn đã được cả GVHD và Giáo vụ phê duyệt, đang chờ Viện trưởng ký Giấy xác nhận hoàn thành.'
+                        : 'GVHD đã phê duyệt chuyên môn hồ sơ lưu chiểu (tầng 1). Hồ sơ đang chờ Giáo vụ kiểm tra thủ tục.',
+                    type: 'APPROVAL',
+                    referenceUrl: '/student/grades',
+                }, 'reviewArchiveByMentor:APPROVED');
+            } else if (status === 'REVISION_REQUIRED') {
                 await safeNotify({
                     userId: studentId,
                     title: 'Hồ sơ lưu chiểu cần chỉnh sửa bổ sung',
                     content: notes ? `Hồ sơ lưu chiểu cần chỉnh sửa bổ sung. Ghi chú: ${notes}` : 'Hồ sơ lưu chiểu cần chỉnh sửa bổ sung theo yêu cầu của GVHD.',
                     type: 'SUBMISSION',
+                    referenceUrl: '/student/grades',
                 }, 'reviewArchiveByMentor:REVISION_REQUIRED');
             } else if (status === 'REJECTED') {
                 await safeNotify({
@@ -554,6 +565,7 @@ async function reviewArchiveByMentor(input, options = {}) {
                     title: 'Hồ sơ lưu chiểu chuyên môn bị từ chối',
                     content: notes ? `Hồ sơ lưu chiểu chuyên môn bị từ chối. Ghi chú: ${notes}` : 'Hồ sơ lưu chiểu chuyên môn bị từ chối bởi GVHD.',
                     type: 'SUBMISSION',
+                    referenceUrl: '/student/grades',
                 }, 'reviewArchiveByMentor:REJECTED');
             }
         }
@@ -655,7 +667,7 @@ async function reviewArchiveByAcademicAffairs(input, options = {}) {
                     actorId: reviewerId,
                     reason: notes || 'Giáo vụ từ chối thủ tục hồ sơ lưu chiểu',
                     idempotencyKey: idempotencyKey || `archive-aa-reject-${registration.id}-${registration.stateVersion || 0}`,
-                }, { tx });
+                }, { tx, uploadService: options.uploadService });
             }
         } else if (status === 'REVISION_REQUIRED') {
             nextArchiveStatus = 'REVISION_REQUIRED';
@@ -679,7 +691,7 @@ async function reviewArchiveByAcademicAffairs(input, options = {}) {
                     actorId: reviewerId,
                     reason: 'Hồ sơ đủ 4 loại tài liệu và được cả GVHD lẫn Giáo vụ phê duyệt lưu chiểu',
                     idempotencyKey: idempotencyKey || `archive-pending-sig-${registration.id}-${registration.stateVersion || 0}`,
-                }, { tx });
+                }, { tx, uploadService: options.uploadService });
                 nextArchiveStatus = 'PENDING_INSTITUTE_SIGNATURE';
             } else {
                 nextArchiveStatus = 'ACADEMIC_AFFAIRS_APPROVED';
@@ -710,12 +722,23 @@ async function reviewArchiveByAcademicAffairs(input, options = {}) {
 
         const studentId = registration.studentId || registration.student?.id;
         if (studentId) {
-            if (status === 'REVISION_REQUIRED') {
+            if (status === 'APPROVED') {
+                await safeNotify({
+                    userId: studentId,
+                    title: 'Giáo vụ đã duyệt thủ tục hồ sơ lưu chiểu',
+                    content: nextArchiveStatus === 'PENDING_INSTITUTE_SIGNATURE'
+                        ? 'Hồ sơ lưu chiểu của bạn đã được cả GVHD và Giáo vụ phê duyệt, đang chờ Viện trưởng ký Giấy xác nhận hoàn thành.'
+                        : 'Giáo vụ đã phê duyệt thủ tục hồ sơ lưu chiểu (tầng 2). Hồ sơ đang chờ GVHD xác nhận chuyên môn.',
+                    type: 'APPROVAL',
+                    referenceUrl: '/student/grades',
+                }, 'reviewArchiveByAcademicAffairs:APPROVED');
+            } else if (status === 'REVISION_REQUIRED') {
                 await safeNotify({
                     userId: studentId,
                     title: 'Hồ sơ lưu chiểu cần bổ sung thủ tục (Giáo vụ)',
                     content: notes ? `Hồ sơ lưu chiểu cần bổ sung thủ tục (Giáo vụ). Ghi chú: ${notes}` : 'Hồ sơ lưu chiểu cần bổ sung thủ tục theo yêu cầu của Giáo vụ.',
                     type: 'SUBMISSION',
+                    referenceUrl: '/student/grades',
                 }, 'reviewArchiveByAcademicAffairs:REVISION_REQUIRED');
             } else if (status === 'REJECTED') {
                 await safeNotify({
@@ -723,6 +746,7 @@ async function reviewArchiveByAcademicAffairs(input, options = {}) {
                     title: 'Hồ sơ lưu chiểu bị từ chối (Giáo vụ)',
                     content: notes ? `Hồ sơ lưu chiểu bị từ chối (Giáo vụ). Ghi chú: ${notes}` : 'Hồ sơ lưu chiểu bị từ chối bởi Giáo vụ.',
                     type: 'SUBMISSION',
+                    referenceUrl: '/student/grades',
                 }, 'reviewArchiveByAcademicAffairs:REJECTED');
             }
         }
@@ -895,7 +919,7 @@ async function signClearanceCertificateByInstituteDirector(input, options = {}) 
             action: 'SIGN_CLEARANCE_CERTIFICATE',
             actualPayload: certPayload,
             expectedPayloadHash: payloadHash,
-        }, { tx });
+        }, { tx, uploadService: options.uploadService });
 
         // Generate immutable academic PDF
         const pdfResult = await generateImmutableAcademicPdf({
@@ -933,7 +957,7 @@ async function signClearanceCertificateByInstituteDirector(input, options = {}) 
                     systemNote: `Chữ ký số điện tử xác thực - Event ID: ${sigEvent.id}`,
                 },
             ],
-        }, { tx });
+        }, { tx, uploadService: options.uploadService });
 
         // Update ProjectArchive
         const updatedArchive = await tx.projectArchive.update({
@@ -968,7 +992,7 @@ async function signClearanceCertificateByInstituteDirector(input, options = {}) 
             actorId: directorUser.id,
             reason: 'Viện trưởng ký số Giấy xác nhận hoàn thành đồ án tốt nghiệp',
             idempotencyKey: idempotencyKey || `archive-cert-sign-${registration.id}-${registration.stateVersion || 0}`,
-        }, { tx });
+        }, { tx, uploadService: options.uploadService });
 
         const studentId = registration.studentId || registration.student?.id;
         if (studentId) {

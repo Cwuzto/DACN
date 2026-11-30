@@ -22,7 +22,13 @@ const mockPeriodWorkflowPolicyVersion = {
     deleteMany: jest.fn(),
 };
 
+const mockProjectCatalog = {
+    count: jest.fn(),
+};
+
 const mockRubricVersion = {
+    count: jest.fn(),
+    findFirst: jest.fn(),
     findMany: jest.fn(),
     deleteMany: jest.fn(),
 };
@@ -38,6 +44,7 @@ const mockUser = {
 const mockPrisma = {
     user: mockUser,
     semester: mockSemester,
+    projectCatalog: mockProjectCatalog,
     topic: mockTopic,
     topicRegistration: mockTopicRegistration,
     council: mockCouncil,
@@ -130,6 +137,42 @@ describe('Integration - semesters routes', () => {
         expect(res.status).toBe(200);
         expect(res.body.success).toBe(true);
         expect(Array.isArray(res.body.data)).toBe(true);
+    });
+
+    test('GET /api/semesters/readiness returns readiness status for SEMESTER_MANAGE user', async () => {
+        prisma.projectCatalog.count.mockResolvedValue(1);
+        prisma.rubricVersion.count.mockResolvedValue(1);
+        prisma.rubricVersion.findFirst.mockResolvedValue({
+            id: 7,
+            version: 'v1_standard_14',
+            title: 'Barem Chuẩn',
+            status: 'ACTIVE',
+            isActive: true,
+            publishedAt: new Date('2026-01-10T00:00:00.000Z'),
+            lockedAt: null,
+            updatedAt: new Date('2026-01-10T00:00:00.000Z'),
+            createdAt: new Date('2026-01-01T00:00:00.000Z'),
+        });
+
+        const res = await request(app)
+            .get('/api/semesters/readiness')
+            .set('Authorization', 'Bearer admin-token');
+
+        expect(res.status).toBe(200);
+        expect(res.body.success).toBe(true);
+        expect(res.body.data.canCreate).toBe(true);
+        expect(res.body.data.checks.projectCatalog).toEqual({ passed: true, count: 1, silent: true });
+        expect(res.body.data.checks.rubric.passed).toBe(true);
+        expect(res.body.data.checks.rubric.activeRubric.version).toBe('v1_standard_14');
+    });
+
+    test('GET /api/semesters/readiness rejects user without SEMESTER_MANAGE permission', async () => {
+        const res = await request(app)
+            .get('/api/semesters/readiness')
+            .set('Authorization', 'Bearer lecturer-token');
+
+        expect(res.status).toBe(403);
+        expect(res.body.success).toBe(false);
     });
 
     test('POST /api/semesters rejects non-admin role', async () => {

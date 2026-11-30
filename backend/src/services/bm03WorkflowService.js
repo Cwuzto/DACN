@@ -3,6 +3,7 @@ const { resolveEffectiveTopicTitle } = require('./topicTitleResolverService');
 const { computeCanonicalPayloadHash, recordSignatureEvent } = require('./electronicSignatureService');
 const { generateImmutableAcademicPdf } = require('./academicPdfService');
 const { validateAcademicScope } = require('./academicScopeService');
+const { safeNotify } = require('./notificationService');
 
 class BM03WorkflowError extends Error {
     constructor(message, code, statusCode = 400) {
@@ -836,6 +837,9 @@ async function decideStopReview(input, options = {}) {
  * Wrapped in prisma.$transaction for multi-table atomicity.
  */
 async function advisorSignWholeBM03(input, options = {}) {
+    let notifyStudentId = null;
+    let notifyTopicTitle = null;
+
     const execute = async (tx) => {
         const { bm03RecordId, advisorId, signatureImageId, ipAddress, userAgent } = input || {};
 
@@ -935,11 +939,25 @@ async function advisorSignWholeBM03(input, options = {}) {
             },
         });
 
+        notifyStudentId = record.registration?.studentId || null;
+        notifyTopicTitle = record.effectiveTitleSnapshot || record.registration?.topic?.title || '';
+
         return updated;
     };
 
-    if (options.tx) return execute(options.tx);
-    return prisma.$transaction(execute);
+    const result = options.tx ? await execute(options.tx) : await prisma.$transaction(execute);
+
+    if (notifyStudentId) {
+        await safeNotify({
+            userId: notifyStudentId,
+            title: 'Yêu cầu ký xác nhận biên bản tiến độ BM03',
+            content: `GVHD đã chốt và ký biên bản theo dõi tiến độ BM03${notifyTopicTitle ? ` cho đề tài "${notifyTopicTitle}"` : ''}. Vui lòng kiểm tra và ký xác nhận trong vòng 48 giờ.`,
+            type: 'TASK_REMINDER',
+            referenceUrl: '/student/submissions?work=BM03_ACK',
+        }, 'advisorSignWholeBM03');
+    }
+
+    return result;
 }
 
 /**
@@ -950,6 +968,12 @@ async function advisorSignWholeBM03(input, options = {}) {
  * Wrapped in prisma.$transaction for multi-table atomicity.
  */
 async function studentAcknowledgeBM03(input, options = {}) {
+    let notifyMentorId = null;
+    let notifyRegistrationId = null;
+    let notifyStudentName = '';
+    let notifyAction = null;
+    let notifyComment = null;
+
     const execute = async (tx) => {
         const { bm03RecordId, studentId, action, comment, ipAddress, userAgent } = input || {};
 
@@ -1139,11 +1163,32 @@ async function studentAcknowledgeBM03(input, options = {}) {
             }
         }
 
+        notifyMentorId = record.registration?.topic?.mentorId || record.advisorSignedById || null;
+        notifyRegistrationId = record.registrationId;
+        notifyStudentName = record.registration?.student?.fullName || '';
+        notifyAction = action;
+        notifyComment = comment ? String(comment).trim() : null;
+
         return updated;
     };
 
-    if (options.tx) return execute(options.tx);
-    return prisma.$transaction(execute);
+    const result = options.tx ? await execute(options.tx) : await prisma.$transaction(execute);
+
+    if (notifyMentorId) {
+        const isDeclined = notifyAction === 'DECLINED_TO_ACKNOWLEDGE';
+        const studentLabel = notifyStudentName ? `Sinh viên ${notifyStudentName}` : 'Sinh viên';
+        await safeNotify({
+            userId: notifyMentorId,
+            title: isDeclined ? 'Sinh viên từ chối ký xác nhận BM03' : 'Sinh viên đã ký xác nhận BM03',
+            content: isDeclined
+                ? `${studentLabel} đã từ chối ký xác nhận biên bản tiến độ BM03. Lý do: ${notifyComment || 'Không nêu rõ'}.`
+                : `${studentLabel} đã ký xác nhận biên bản tiến độ BM03${notifyComment ? ` (Ý kiến: ${notifyComment})` : ''}.`,
+            type: 'APPROVAL',
+            referenceUrl: notifyRegistrationId ? `/lecturer/students/${notifyRegistrationId}` : '/lecturer/approvals',
+        }, `studentAcknowledgeBM03:${notifyAction}`);
+    }
+
+    return result;
 }
 
 /**

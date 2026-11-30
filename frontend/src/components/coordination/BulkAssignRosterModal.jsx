@@ -22,24 +22,29 @@ export default function BulkAssignRosterModal({
     const [selectedRowKeys, setSelectedRowKeys] = useState([]);
     const [searchText, setSearchText] = useState('');
 
+    const safeItems = useMemo(
+        () => (Array.isArray(items) ? items.filter((item) => item && item.id !== undefined && item.id !== null) : []),
+        [items]
+    );
+
     useEffect(() => {
         if (open) {
-            setSelectedRowKeys(items.map((item) => item.id));
+            setSelectedRowKeys(safeItems.map((item) => item.id));
             setSearchText('');
         }
-    }, [open, items]);
+    }, [open, safeItems]);
 
     const filteredItems = useMemo(() => {
         const kw = searchText.trim().toLowerCase();
-        if (!kw) return items;
-        return items.filter((item) =>
-            [item.code, item.fullName, item.email, item.department, item.studentProfile?.major]
+        if (!kw) return safeItems;
+        return safeItems.filter((item) =>
+            [item.code, item.fullName, item.email, item.department, item.major, item.studentProfile?.major]
                 .filter(Boolean)
                 .some((val) => String(val).toLowerCase().includes(kw))
         );
-    }, [items, searchText]);
+    }, [safeItems, searchText]);
 
-    const allIds = useMemo(() => items.map((i) => i.id), [items]);
+    const allIds = useMemo(() => safeItems.map((i) => i.id), [safeItems]);
 
     return (
         <Modal
@@ -81,13 +86,13 @@ export default function BulkAssignRosterModal({
                     />
                     <div className="flex items-center gap-2 text-xs">
                         <span className="text-slate-600 font-medium">
-                            Đã chọn: <strong className="text-teal-700">{selectedRowKeys.length}</strong> / {items.length}
+                            Đã chọn: <strong className="text-teal-700">{selectedRowKeys.length}</strong> / {safeItems.length}
                         </span>
                         <Button
                             type="link"
                             size="small"
                             className="p-0 h-auto text-xs font-semibold"
-                            disabled={items.length === 0 || selectedRowKeys.length === items.length}
+                            disabled={safeItems.length === 0 || selectedRowKeys.length === safeItems.length}
                             onClick={() => setSelectedRowKeys(allIds)}
                         >
                             Chọn tất cả

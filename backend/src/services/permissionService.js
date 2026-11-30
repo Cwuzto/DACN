@@ -27,12 +27,86 @@ const listPermissions = async () =>
     orderBy: [{ module: 'asc' }, { code: 'asc' }],
   });
 
-const listGroups = async () =>
-  prisma.permissionGroup.findMany({
+const ACADEMIC_GROUP_CODES = ['VIEN_TRUONG', 'GVHD', 'GIAO_VU'];
+
+const countActiveVienTruong = async (db = prisma) => {
+  if (typeof db.user?.count === 'function') {
+    return db.user.count({
+      where: {
+        isActive: true,
+        permissionGroups: {
+          some: {
+            permissionGroup: { code: 'VIEN_TRUONG' },
+          },
+        },
+      },
+    });
+  }
+  return 1;
+};
+
+const enrichGroupsWithActorCapabilities = (groups, actor, activeVienTruongCount) => {
+  const actorPermissions = actor?.permissions || [];
+  const hasAcademicAuthority = actorPermissions.includes('PERMISSION_ASSIGN_ACADEMIC');
+  const hasTechnicalAuthority = actorPermissions.includes('PERMISSION_GROUP_MANAGE');
+  const canBootstrapVienTruong = hasTechnicalAuthority && activeVienTruongCount === 0;
+
+  const enriched = (groups || []).map((group) => {
+    let canAssign = false;
+    let canRemove = false;
+
+    if (group.code === 'VIEN_TRUONG') {
+      canAssign = hasAcademicAuthority || canBootstrapVienTruong;
+      canRemove = hasAcademicAuthority;
+    } else if (group.code === 'GVHD') {
+      canAssign = hasAcademicAuthority;
+      canRemove = hasAcademicAuthority || hasTechnicalAuthority;
+    } else if (group.code === 'GIAO_VU') {
+      canAssign = hasAcademicAuthority;
+      canRemove = hasAcademicAuthority;
+    } else {
+      const hasProtectedPerm = (group.permissions || []).some((p) => {
+        const rawCode = p.permission?.code || p.code;
+        if (!rawCode || TECHNICAL_PERMISSIONS.includes(rawCode)) return false;
+        const normalized = normalizePermissionCode(rawCode) || rawCode;
+        return ACADEMIC_PROTECTED_PERMISSIONS.includes(normalized);
+      });
+      canAssign = hasTechnicalAuthority && (!hasProtectedPerm || hasAcademicAuthority);
+      canRemove = hasTechnicalAuthority && (!hasProtectedPerm || hasAcademicAuthority);
+    }
+
+    return {
+      ...group,
+      canAssign,
+      canRemove,
+    };
+  });
+
+  return {
+    groups: enriched,
+    meta: {
+      canBootstrapVienTruong,
+      activeVienTruongCount,
+      hasAcademicAuthority,
+      hasTechnicalAuthority,
+    },
+  };
+};
+
+const listGroups = async (actor = null) => {
+  const groups = await prisma.permissionGroup.findMany({
     where: { code: { not: 'SYSTEM_STUDENT_BASE' } },
     include: { permissions: { include: { permission: true } }, _count: { select: { users: true } } },
     orderBy: { id: 'asc' },
   });
+
+  if (!actor) {
+    return groups;
+  }
+
+  const activeVienTruongCount = await countActiveVienTruong(prisma);
+  return enrichGroupsWithActorCapabilities(groups, actor, activeVienTruongCount);
+};
 
 const getGroupById = async (id) =>
   prisma.permissionGroup.findUnique({
@@ -196,17 +270,25 @@ const setUserGroups = async (userId, groupIds, actor) => {
       throw error;
     }
 
+    const currentGroups = (targetUser.permissionGroups || [])
+      .map((pg) => pg.permissionGroup)
+      .filter(Boolean);
+    const currentGroupCodes = currentGroups.map((g) => g.code).filter(Boolean);
+
     const currentPermCodes = new Set();
-    (targetUser.permissionGroups || []).forEach((pg) => {
-      (pg.permissionGroup?.permissions || []).forEach((p) => {
+    currentGroups.forEach((group) => {
+      (group.permissions || []).forEach((p) => {
         if (p.permission?.code) currentPermCodes.add(p.permission.code);
       });
     });
 
-    const selectedGroups = await tx.permissionGroup.findMany({
-      where: { id: { in: groupIdsInt } },
-      include: { permissions: { include: { permission: true } } },
-    });
+    const selectedGroups = groupIdsInt.length > 0
+      ? await tx.permissionGroup.findMany({
+          where: { id: { in: groupIdsInt } },
+          include: { permissions: { include: { permission: true } } },
+        })
+      : [];
+    const selectedGroupCodes = selectedGroups.map((g) => g.code).filter(Boolean);
 
     const nextPermCodes = new Set();
     selectedGroups.forEach((g) => {
@@ -217,12 +299,26 @@ const setUserGroups = async (userId, groupIds, actor) => {
 
     const addedCodes = [...nextPermCodes].filter((c) => !currentPermCodes.has(c));
     const removedCodes = [...currentPermCodes].filter((c) => !nextPermCodes.has(c));
+    const addedGroupCodes = selectedGroupCodes.filter((c) => !currentGroupCodes.includes(c));
+    const removedGroupCodes = currentGroupCodes.filter((c) => !selectedGroupCodes.includes(c));
+
+    const actorPermissions = actor?.permissions || [];
+    const hasAcademicAuthority = actorPermissions.includes('PERMISSION_ASSIGN_ACADEMIC');
+    let allowVienTruongBootstrap = false;
+    if (addedGroupCodes.includes('VIEN_TRUONG') && !hasAcademicAuthority && targetUser.role === 'LECTURER') {
+      const activeVienTruongCount = await countActiveVienTruong(tx);
+      allowVienTruongBootstrap = activeVienTruongCount === 0;
+    }
 
     assertPermissionMutationAuthority({
       actor,
       addedCodes,
       removedCodes,
-      targetGroups: selectedGroups,
+      targetGroups: [...currentGroups, ...selectedGroups],
+      addedGroupCodes,
+      removedGroupCodes,
+      allowVienTruongBootstrap,
+      isUserGroupAssignment: true,
     });
 
     await tx.userPermissionGroup.deleteMany({ where: { userId: userIdInt } });

@@ -82,3 +82,4 @@ Tài liệu này tổng hợp đầy đủ yêu cầu môi trường cài đặt
    - Tất cả tệp mã nguồn và tài liệu lưu chuẩn **UTF-8 (no BOM)**.
    - Bộ font giao diện đồng bộ: `Lexend` (tiêu đề), `Inter` (nội dung), `JetBrains Mono` (mã số/điểm/KPI).
    - Nút bấm sử dụng `@ant-design/icons` qua prop `icon`, không chèn ký tự thô hoặc emoji vào nhãn văn bản.
+

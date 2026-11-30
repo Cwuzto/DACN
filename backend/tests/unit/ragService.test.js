@@ -119,7 +119,7 @@ describe('ragService.js - Academic Knowledge RAG Engine', () => {
       const studentUser = { role: 'STUDENT' };
       const lecturerUser = { role: 'LECTURER' };
       const giaoVuUser = { role: 'LECTURER', permissionGroups: ['GIAO_VU'] };
-      const oversightUser = { role: 'LECTURER', permissionGroups: ['PROJECT_OVERSIGHT_MANAGE'] };
+      const oversightUser = { role: 'LECTURER', permissions: ['PROJECT_OVERSIGHT_MANAGE'] };
       const vienTruongUser = { role: 'VIEN_TRUONG' };
 
       expect(ragService.filterChunksByRole(sampleChunks, studentUser).map((c) => c.id)).toEqual(['s1', 's2']);

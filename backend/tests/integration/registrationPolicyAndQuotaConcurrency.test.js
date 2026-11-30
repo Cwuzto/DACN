@@ -360,18 +360,18 @@ describe('Registration Policy Fail-Closed, Quota Concurrency & Decision Guards',
 
         // Required ACTIVE_MENTOR_OCCUPANCY_STATUSES statuses
         const requiredStatuses = [
-            'ASSIGNED',
+            'APPROVED',
+            'IN_PROGRESS',
             'BM01_SUBMITTED',
             'BM01_PASSED',
-            'BM01_REVISION_SUBMITTED',
+            'BM01_RESUBMITTED',
             'BM02_SUBMITTED',
             'BM02_APPROVED',
             'BM03_PASSED',
             'DEFENSE_ELIGIBLE',
             'DEFENSE_READY',
-            'DEFENSE_SCHEDULED',
+            'DEFENSE_PASSED',
             'COMPLETED',
-            'PASSED',
         ];
         expect(ACTIVE_MENTOR_OCCUPANCY_STATUSES).toEqual(expect.arrayContaining(requiredStatuses));
 

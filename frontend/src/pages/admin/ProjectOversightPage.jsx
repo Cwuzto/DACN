@@ -128,7 +128,13 @@ const computeSemesterClosestToNow = (list = []) => {
 function ProjectOversightPage() {
     const user = useAuthStore((state) => state.user);
     const scope = queryKeys.scope(user);
-    const canReviewArchive = (user?.permissions || []).includes('FINAL_DOCUMENT_REVIEW') || (user?.permissions || []).includes('ARCHIVE_ACADEMIC_AFFAIRS_REVIEW');
+    const userPermissions = user?.permissions || [];
+    const canReviewArchive = userPermissions.includes('FINAL_DOCUMENT_REVIEW') || userPermissions.includes('ARCHIVE_ACADEMIC_AFFAIRS_REVIEW');
+    const canReviewAcademicAffairs = userPermissions.includes('ARCHIVE_ACADEMIC_AFFAIRS_REVIEW');
+    const canSignClearance = userPermissions.includes('CLEARANCE_CERTIFICATE_SIGN');
+    const canManageManualReview = userPermissions.includes('PROJECT_OVERSIGHT_MANAGE');
+    const canReviewBm03Stop = userPermissions.includes('BM03_STOP_REVIEW');
+    const canReviewBm04Defense = userPermissions.includes('BM04_REVIEW') || userPermissions.includes('BM04_REJECTION_REVIEW');
 
     const [searchText, setSearchText] = useState('');
     const [statusFilter, setStatusFilter] = useState(null);
@@ -224,13 +230,13 @@ function ProjectOversightPage() {
         status: manualReviewStatusFilter !== 'ALL' ? manualReviewStatusFilter : undefined,
         semesterId: semesterFilter || undefined,
         limit: 100,
-    });
+    }, canManageManualReview);
     const appealsQuery = useCheckpointAppeals(scope, {
         status: appealStatusFilter !== 'ALL' ? appealStatusFilter : undefined,
         semesterId: semesterFilter || undefined,
     });
-    const bm03StopQuery = useBm03StopReviews(scope);
-    const bm04DefenseQuery = useBm04DefenseReviews(scope);
+    const bm03StopQuery = useBm03StopReviews(scope, canReviewBm03Stop);
+    const bm04DefenseQuery = useBm04DefenseReviews(scope, canReviewBm04Defense);
     const manualReviewMutation = useManualReviewMutation(scope);
 
     const manualReviewCases = manualReviewQuery.data?.cases || (Array.isArray(manualReviewQuery.data) ? manualReviewQuery.data : []);
@@ -507,11 +513,16 @@ function ProjectOversightPage() {
     const filteredTopics = useMemo(() => {
         return tableData.filter((item) => {
             const keyword = searchText.trim().toLowerCase();
+            const proposerName = item.proposedBy?.role === 'STUDENT' ? item.proposedBy?.fullName?.toLowerCase() : '';
+            const proposerCode = item.proposedBy?.role === 'STUDENT' ? item.proposedBy?.code?.toLowerCase() : '';
             const matchSearch =
                 !keyword ||
                 item.title?.toLowerCase().includes(keyword) ||
                 item.code.toLowerCase().includes(keyword) ||
-                item.mentor?.fullName?.toLowerCase().includes(keyword);
+                item.mentor?.fullName?.toLowerCase().includes(keyword) ||
+                item.students?.some((s) => s?.toLowerCase().includes(keyword)) ||
+                (proposerName && proposerName.includes(keyword)) ||
+                (proposerCode && proposerCode.includes(keyword));
             const matchStatus = statusFilter ? item.status === statusFilter : true;
             const matchSemester = semesterFilter ? item.semesterId === semesterFilter : true;
             const matchProjectName = projectNameFilter
@@ -680,6 +691,9 @@ function ProjectOversightPage() {
 
     // BM01 - BM04 Milestone helper
     const renderBmMilestones = (record) => {
+        if (record.status !== 'APPROVED') {
+            return <span className="text-xs text-slate-500 italic font-medium">Chưa có</span>;
+        }
         const reg = record.registrationEvents?.[0];
         if (!reg) {
             return <span className="text-xs text-slate-500 italic font-medium">Chưa có SV</span>;
@@ -804,21 +818,36 @@ function ProjectOversightPage() {
             dataIndex: 'students',
             key: 'students',
             width: 200,
-            render: (students) =>
-                students.length > 0 ? (
-                    <div className="space-y-1">
-                        {students.map((name, idx) => (
-                            <div
-                                key={`${name}-${idx}`}
-                                className="text-xs font-semibold text-slate-700 bg-slate-50 border border-slate-200 px-2 py-1 rounded-lg w-fit"
-                            >
-                                {name}
+            render: (students, record) => {
+                if (students.length > 0) {
+                    return (
+                        <div className="space-y-1">
+                            {students.map((name, idx) => (
+                                <div
+                                    key={`${name}-${idx}`}
+                                    className="text-xs font-semibold text-slate-700 bg-slate-50 border border-slate-200 px-2 py-1 rounded-lg w-fit"
+                                >
+                                    {name}
+                                </div>
+                            ))}
+                        </div>
+                    );
+                }
+                if (record.proposedBy?.role === 'STUDENT') {
+                    return (
+                        <div className="space-y-1">
+                            <div className="text-xs font-semibold text-slate-800 bg-amber-50/70 border border-amber-200 px-2 py-1 rounded-lg w-fit">
+                                {record.proposedBy.fullName || 'Sinh viên'}
+                                {record.proposedBy.code ? ` · ${record.proposedBy.code}` : ''}
                             </div>
-                        ))}
-                    </div>
-                ) : (
-                    <span className="text-xs text-slate-500 italic font-medium">Chưa có SV đăng ký</span>
-                ),
+                            <span className="inline-block text-[10px] font-semibold px-1.5 py-0 rounded bg-amber-50 text-amber-700 border border-amber-200">
+                                SV đề xuất
+                            </span>
+                        </div>
+                    );
+                }
+                return <span className="text-xs text-slate-500 italic font-medium">Chưa có SV đăng ký</span>;
+            },
         },
         {
             title: 'Tiến trình mốc học vụ',
@@ -850,8 +879,12 @@ function ProjectOversightPage() {
             align: 'right',
             render: (_, record) => {
                 const menuItems = [];
+                const isStudentProposalForOtherMentor =
+                    record.status === 'PENDING' &&
+                    record.proposedBy?.role === 'STUDENT' &&
+                    record.mentorId !== user?.id;
 
-                if (record.status === 'PENDING') {
+                if (record.status === 'PENDING' && !isStudentProposalForOtherMentor) {
                     menuItems.push({
                         key: 'APPROVE',
                         icon: <CheckCircleOutlined className="text-emerald-600" />,
@@ -859,7 +892,7 @@ function ProjectOversightPage() {
                     });
                 }
 
-                if (record.status !== 'REJECTED') {
+                if (record.status !== 'REJECTED' && !isStudentProposalForOtherMentor) {
                     menuItems.push({
                         key: 'REJECT',
                         danger: true,
@@ -1120,6 +1153,12 @@ function ProjectOversightPage() {
                     if (status === 'PENDING_INSTITUTE_SIGNATURE') {
                         return <Tag color="purple" icon={<ClockCircleOutlined />}>Chờ Viện trưởng ký</Tag>;
                     }
+                    if (status === 'MENTOR_APPROVED') {
+                        return <Tag color="cyan" icon={<CheckCircleOutlined />}>GVHD đã duyệt</Tag>;
+                    }
+                    if (status === 'ACADEMIC_AFFAIRS_APPROVED') {
+                        return <Tag color="geekblue" icon={<CheckCircleOutlined />}>Giáo vụ đã duyệt</Tag>;
+                    }
                     if (status === 'REVISION_REQUIRED') {
                         return <Tag color="warning" icon={<ExclamationCircleOutlined />}>Cần sửa đổi</Tag>;
                     }
@@ -1139,7 +1178,8 @@ function ProjectOversightPage() {
                 align: 'right',
                 render: (_, record) => {
                     const isApproved = record.status === 'APPROVED' || record.status === 'COMPLETED';
-                    const canSign = record.status === 'PENDING_INSTITUTE_SIGNATURE' || record.academicReviewStatus === 'APPROVED';
+                    const isAcademicApproved = record.academicAffairsReviewStatus === 'APPROVED';
+                    const canSign = canSignClearance && !isApproved && record.status === 'PENDING_INSTITUTE_SIGNATURE';
                     return (
                         <Space size="small" wrap>
                             <Button
@@ -1150,7 +1190,7 @@ function ProjectOversightPage() {
                             >
                                 AI Đối soát
                             </Button>
-                            {canReviewArchive && !isApproved && (
+                            {canReviewAcademicAffairs && !isApproved && !isAcademicApproved && (
                                 <>
                                     <Button
                                         size="small"
@@ -1201,7 +1241,7 @@ function ProjectOversightPage() {
                 },
             },
         ],
-        [canReviewArchive]
+        [canReviewAcademicAffairs, canSignClearance]
     );
 
     const manualReviewColumns = [
@@ -2055,6 +2095,8 @@ function ProjectOversightPage() {
                                                 options={[
                                                     { value: 'ALL', label: 'Tất cả trạng thái nghiệm thu' },
                                                     { value: 'SUBMITTED', label: 'Chờ nghiệm thu' },
+                                                    { value: 'MENTOR_APPROVED', label: 'GVHD đã duyệt' },
+                                                    { value: 'ACADEMIC_AFFAIRS_APPROVED', label: 'Giáo vụ đã duyệt' },
                                                     { value: 'APPROVED', label: 'Đã nghiệm thu' },
                                                     { value: 'REVISION_REQUIRED', label: 'Cần chỉnh sửa' },
                                                     { value: 'DEFENSE_PASSED', label: 'Đã bảo vệ đạt' },

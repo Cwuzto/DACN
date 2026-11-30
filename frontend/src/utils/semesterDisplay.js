@@ -1,4 +1,15 @@
-export const PROJECT_NAME = 'Đồ án tốt nghiệp';
+export const PROJECT_NAME = 'Đồ án Tốt nghiệp';
+
+export const extractProjectNameFromSemester = (semester) => {
+    const rawName = String(semester?.name || '').trim();
+    if (!rawName) return PROJECT_NAME;
+    const match = rawName.match(/^(.+?)\s*[-–]\s*(?:HK|Học\s*kỳ)\s*[12]/i);
+    if (!match || !match[1]) return PROJECT_NAME;
+    const extracted = match[1].trim();
+    if (!extracted) return PROJECT_NAME;
+    if (extracted.toLowerCase() === 'đồ án tốt nghiệp') return PROJECT_NAME;
+    return extracted;
+};
 
 const parseTermFromName = (name = '') => {
     const normalized = String(name);
@@ -28,15 +39,17 @@ const deriveAcademicYearFromDate = (startDate, term = 1) => {
 };
 
 export const extractSemesterMeta = (semester) => {
+    const projectName = extractProjectNameFromSemester(semester);
     const term = parseTermFromName(semester?.name) || deriveTermFromDate(semester?.startDate);
     const academicYear = parseAcademicYearFromName(semester?.name)
         || deriveAcademicYearFromDate(semester?.startDate, term);
 
-    return { term, academicYear };
+    return { projectName, term, academicYear };
 };
 
-export const buildSemesterName = ({ term, academicYear }) => {
-    return `${PROJECT_NAME} - HK${term} ${academicYear}`;
+export const buildSemesterName = ({ projectName = PROJECT_NAME, term, academicYear }) => {
+    const resolvedProjectName = String(projectName || PROJECT_NAME).trim() || PROJECT_NAME;
+    return `${resolvedProjectName} - HK${term} ${academicYear}`;
 };
 
 export const buildSemesterCode = ({ projectCode = 'DATN', term = 1, academicYear = '', round = null } = {}) => {

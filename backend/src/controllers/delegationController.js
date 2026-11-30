@@ -3,6 +3,7 @@ const { auditLog } = require('../services/auditLogService');
 const { grantablePermissionCodes } = require('../constants/permissions');
 const { clearAuthCache } = require('../middlewares/auth');
 const { invalidatePermissions } = require('../services/permissionInvalidationService');
+const { safeNotify } = require('../services/notificationService');
 
 /**
  * GET /api/delegations
@@ -218,6 +219,17 @@ const createDelegation = async (req, res, next) => {
             req.ip
         );
 
+        await safeNotify(
+            {
+                userId: delegatee.id,
+                title: 'Bạn vừa được ủy quyền chuyên môn học thuật',
+                content: `Bạn được ủy quyền quyền "${capabilityCode}" tại đơn vị ${delegationDepartment} (hiệu lực đến ${toDate.toISOString().split('T')[0]}). Lý do: ${reason.trim()}.`,
+                type: 'SYSTEM',
+                referenceUrl: '/lecturer',
+            },
+            'createDelegation',
+        );
+
         res.status(201).json({
             success: true,
             data: delegation,
@@ -325,6 +337,17 @@ const revokeDelegation = async (req, res, next) => {
                 department: delegation.department,
             },
             req.ip
+        );
+
+        await safeNotify(
+            {
+                userId: delegation.delegateeId,
+                title: 'Ủy quyền chuyên môn học thuật đã bị thu hồi',
+                content: `Quyền ủy quyền "${delegation.capabilityCode}" tại đơn vị ${delegation.department} của bạn đã bị thu hồi.`,
+                type: 'SYSTEM',
+                referenceUrl: '/lecturer',
+            },
+            'revokeDelegation',
         );
 
         res.json({

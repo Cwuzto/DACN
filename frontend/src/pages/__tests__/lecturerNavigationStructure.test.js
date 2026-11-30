@@ -8,6 +8,7 @@ import {
     NAVIGATION_GROUPS,
     getVisibleNavigation,
 } from '../../config/navigationRegistry.js';
+import { canPerformFeatureAction } from '../../auth/policyEvaluator.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -279,8 +280,8 @@ test('All items in NAVIGATION_REGISTRY strictly adhere to Rule 2.6 (No raw emoji
     }
 });
 
-test('NAVIGATION_REGISTRY maintains 26 workflow items, 9 groups, and valid routing structure', () => {
-    assert.equal(NAVIGATION_REGISTRY.length, 26, 'Registry must maintain 26 items');
+test('NAVIGATION_REGISTRY maintains 27 workflow items, 9 groups, and valid routing structure', () => {
+    assert.equal(NAVIGATION_REGISTRY.length, 27, 'Registry must maintain 27 items');
     assert.equal(NAVIGATION_GROUPS.length, 9, 'Must define 9 workflow business groups');
 
     for (const item of NAVIGATION_REGISTRY) {
@@ -288,4 +289,22 @@ test('NAVIGATION_REGISTRY maintains 26 workflow items, 9 groups, and valid routi
         assert.ok(NAVIGATION_GROUPS.includes(item.group), `Group ${item.group} must be in NAVIGATION_GROUPS`);
         assert.ok(item.icon, `Icon for ${item.key} must be defined`);
     }
+});
+
+test('Viện trưởng with VIEW_USERS and PERMISSION_ASSIGN_ACADEMIC sees users nav item and can assign groups without USER_MANAGE', () => {
+    const vienTruongUser = {
+        role: 'LECTURER',
+        permissions: ['VIEW_USERS', 'PERMISSION_ASSIGN_ACADEMIC'],
+    };
+
+    const visibleGroups = getVisibleNavigation(vienTruongUser);
+    const allItems = visibleGroups.flatMap((g) => g.items);
+    const usersItem = allItems.find((i) => i.key === 'users');
+
+    assert.ok(usersItem, 'Viện trưởng must see users menu item');
+    assert.equal(usersItem.route, '/admin/users');
+    assert.equal(canPerformFeatureAction(vienTruongUser, 'users', 'assignGroups'), true);
+    assert.equal(canPerformFeatureAction(vienTruongUser, 'users', 'create'), false);
+    assert.equal(canPerformFeatureAction(vienTruongUser, 'users', 'edit'), false);
+    assert.equal(canPerformFeatureAction(vienTruongUser, 'users', 'import'), false);
 });

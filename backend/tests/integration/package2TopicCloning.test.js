@@ -161,7 +161,8 @@ describe('Package 2 Task 2: Topic Cloning API Integration Tests', () => {
             expect(res.body.success).toBe(true);
             expect(res.body.data).toHaveLength(2);
             expect(prisma.semester.findFirst).toHaveBeenCalledWith({
-                where: { status: 'ACTIVE' },
+                where: { status: { in: ['ONGOING', 'REGISTRATION', 'DEFENSE'] } },
+                orderBy: { startDate: 'desc' },
             });
             expect(prisma.topic.findMany).toHaveBeenCalledWith(
                 expect.objectContaining({

@@ -145,13 +145,7 @@ export const FEATURE_POLICIES = Object.freeze({
         key: 'project-enrollments',
         workspace: 'admin',
         route: '/admin/project-enrollments',
-        menu: {
-            label: 'Điều phối sinh viên',
-            icon: 'playlist_add_check',
-            group: 'Đợt & đăng ký',
-            order: 2,
-            requiredPermission: 'VIEW_PROJECT_ENROLLMENTS',
-        },
+        menu: null,
         viewAnyOf: [
             'VIEW_PROJECT_ENROLLMENTS',
             'VIEW_PROJECT_CATALOGS',
@@ -231,7 +225,7 @@ export const FEATURE_POLICIES = Object.freeze({
             order: 3,
             requiredPermission: 'VIEW_PROJECT_OVERSIGHT',
         },
-        viewAnyOf: ['VIEW_PROJECT_OVERSIGHT', 'PROJECT_OVERSIGHT_MANAGE'],
+        viewAnyOf: ['VIEW_PROJECT_OVERSIGHT', 'PROJECT_OVERSIGHT_MANAGE', 'ARCHIVE_ACADEMIC_AFFAIRS_REVIEW'],
         actions: {
             manage: 'PROJECT_OVERSIGHT_MANAGE',
         },
@@ -474,12 +468,13 @@ export const FEATURE_POLICIES = Object.freeze({
             order: 4,
             requiredPermission: 'VIEW_USERS',
         },
-        viewAnyOf: ['VIEW_USERS', 'USER_MANAGE', 'PERMISSION_GROUP_MANAGE'],
+        viewAnyOf: ['VIEW_USERS', 'USER_MANAGE', 'PERMISSION_GROUP_MANAGE', 'PERMISSION_ASSIGN_ACADEMIC'],
         actions: {
             create: 'USER_MANAGE',
             edit: 'USER_MANAGE',
             delete: 'USER_MANAGE',
             import: 'USER_IMPORT',
+            assignGroups: ['PERMISSION_GROUP_MANAGE', 'PERMISSION_ASSIGN_ACADEMIC'],
         },
     },
     'permissions': {
@@ -497,6 +492,38 @@ export const FEATURE_POLICIES = Object.freeze({
         actions: {
             manageGroups: 'PERMISSION_GROUP_MANAGE',
             assignAcademic: 'PERMISSION_ASSIGN_ACADEMIC',
+        },
+    },
+    'master-data': {
+        key: 'master-data',
+        workspace: 'admin',
+        route: '/admin/master-data',
+        menu: {
+            label: 'Danh mục chuẩn',
+            icon: 'inventory_2',
+            group: 'Nội dung & hệ thống',
+            order: 5,
+            requiredPermission: 'PROJECT_CATALOG_MANAGE',
+        },
+        viewAnyOf: ['PROJECT_CATALOG_MANAGE', 'SEMESTER_MANAGE', 'VIEW_PROJECT_CATALOGS'],
+        actions: {
+            manage: ['PROJECT_CATALOG_MANAGE', 'SEMESTER_MANAGE'],
+        },
+    },
+    'dev-date-adjuster': {
+        key: 'dev-date-adjuster',
+        workspace: 'admin',
+        route: '/admin/dev-date-adjuster',
+        menu: {
+            label: 'Điều chỉnh mốc ngày (Tạm)',
+            icon: 'calendar_month',
+            group: 'Nội dung & hệ thống',
+            order: 6,
+            requiredPermission: 'SEMESTER_MANAGE',
+        },
+        viewAnyOf: ['SEMESTER_MANAGE'],
+        actions: {
+            manage: 'SEMESTER_MANAGE',
         },
     },
 

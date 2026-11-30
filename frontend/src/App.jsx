@@ -101,6 +101,7 @@ const HomePage = lazy(() => import('./pages/common/HomePage'));
 const DashboardPage = lazy(() => import('./pages/admin/DashboardPage'));
 const UserManagementPage = lazy(() => import('./pages/admin/UserManagementPage'));
 const ProjectPeriodPage = lazy(() => import('./pages/admin/ProjectPeriodPage'));
+const ProjectPeriodDetailPage = lazy(() => import('./pages/admin/ProjectPeriodDetailPage'));
 const AdminTopicManagementPage = lazy(() => import('./pages/admin/TopicManagementPage'));
 const CouncilAssignmentPage = lazy(() => import('./pages/admin/CouncilAssignmentPage'));
 const CouncilDetailPage = lazy(() => import('./pages/admin/CouncilDetailPage'));
@@ -113,6 +114,8 @@ const PermissionGroupPage = lazy(() => import('./pages/admin/PermissionGroupPage
 const AnnouncementManagementPage = lazy(() => import('./pages/admin/AnnouncementManagementPage'));
 const RubricManagementPage = lazy(() => import('./pages/admin/RubricManagementPage'));
 const PortalContentManagementPage = lazy(() => import('./pages/admin/PortalContentManagementPage'));
+const MasterDataPage = lazy(() => import('./pages/admin/MasterDataPage'));
+const DevDateAdjusterPage = lazy(() => import('./pages/admin/DevDateAdjusterPage'));
 
 // Lecturer pages
 const LecturerDashboardPage = lazy(() => import('./pages/lecturer/LecturerDashboardPage'));
@@ -169,16 +172,17 @@ function App() {
                                 <Route element={<ProtectedRoute featureKey="admin-dashboard" allowedRoles={['ADMIN']} />}>
                                     <Route path="dashboard" element={<DashboardPage />} />
                                 </Route>
-                                <Route element={<ProtectedRoute featureKey="users" requiredAnyPermissions={['VIEW_USERS', 'USER_MANAGE', 'PERMISSION_GROUP_MANAGE']} />}>
+                                <Route element={<ProtectedRoute featureKey="users" requiredAnyPermissions={['VIEW_USERS', 'USER_MANAGE', 'PERMISSION_GROUP_MANAGE', 'PERMISSION_ASSIGN_ACADEMIC']} />}>
                                     <Route path="users" element={<UserManagementPage />} />
                                 </Route>
                                 <Route element={<ProtectedRoute featureKey="project-periods" requiredAnyPermissions={['VIEW_PROJECT_PERIODS', 'SEMESTER_MANAGE']} />}>
                                     <Route path="project-periods" element={<ProjectPeriodPage />} />
+                                    <Route path="project-periods/:semesterId" element={<ProjectPeriodDetailPage />} />
                                 </Route>
                                 <Route element={<ProtectedRoute featureKey="all-topics" requiredAnyPermissions={['VIEW_ALL_TOPICS', 'TOPIC_REVIEW']} />}>
                                     <Route path="topics" element={<AdminTopicManagementPage />} />
                                 </Route>
-                                <Route element={<ProtectedRoute featureKey="project-oversight" requiredAnyPermissions={['VIEW_PROJECT_OVERSIGHT', 'PROJECT_OVERSIGHT_MANAGE']} />}>
+                                <Route element={<ProtectedRoute featureKey="project-oversight" requiredAnyPermissions={['VIEW_PROJECT_OVERSIGHT', 'PROJECT_OVERSIGHT_MANAGE', 'ARCHIVE_ACADEMIC_AFFAIRS_REVIEW']} />}>
                                     <Route path="oversight" element={<ProjectOversightPage />} />
                                 </Route>
                                 <Route element={<ProtectedRoute featureKey="academic-reports" requiredAnyPermissions={['REPORT_VIEW']} />}>
@@ -217,6 +221,12 @@ function App() {
                                 </Route>
                                 <Route element={<ProtectedRoute featureKey="notifications" requiredAnyPermissions={['VIEW_NOTIFICATIONS', 'NOTIFICATION_MANAGE']} />}>
                                     <Route path="notifications" element={<NotificationCenterPage />} />
+                                </Route>
+                                <Route element={<ProtectedRoute featureKey="master-data" requiredAnyPermissions={['PROJECT_CATALOG_MANAGE', 'SEMESTER_MANAGE', 'VIEW_PROJECT_CATALOGS']} />}>
+                                    <Route path="master-data" element={<MasterDataPage />} />
+                                </Route>
+                                <Route element={<ProtectedRoute featureKey="dev-date-adjuster" requiredAnyPermissions={['SEMESTER_MANAGE']} />}>
+                                    <Route path="dev-date-adjuster" element={<DevDateAdjusterPage />} />
                                 </Route>
                                 <Route path="profile" element={<ProfilePage />} />
                             </Route>

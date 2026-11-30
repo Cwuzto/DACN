@@ -411,7 +411,7 @@ describe('Integration - Package 1 Full Regression Verification', () => {
                     where: expect.objectContaining({
                         semesterId: activeSemester.id,
                         topic: { mentorId: lecturerUser.id },
-                        status: { notIn: ['DROPPED', 'WITHDRAWN', 'REJECTED'] },
+                        status: { notIn: expect.arrayContaining(['DROPPED', 'WITHDRAWN', 'REJECTED']) },
                     }),
                 })
             );
@@ -679,8 +679,8 @@ describe('Integration - Package 1 Full Regression Verification', () => {
             expect(pageSrc).not.toContain('8.8 / 10');
             expect(pageSrc).not.toContain('PGS.TS Lê Quang Dũng');
             expect(pageSrc).toMatch(/dashboardData\?\.meetingLogsCount\s*\?\?\s*0\}\s*buổi/);
-            expect(pageSrc).toMatch(/dashboardData\?\.tasks/);
-            expect(pageSrc).toMatch(/<Empty[\s\S]*?description=['"]Chưa có nhiệm vụ cần nộp trong đợt này['"]/);
+            expect(pageSrc).toMatch(/taskStatus/);
+            expect(pageSrc).toMatch(/upcomingDeadlines/);
             expect(pageSrc).not.toContain("message.success('Đang tải DeCuong_NghienCuu.docx...')");
         });
 

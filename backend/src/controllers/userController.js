@@ -674,7 +674,7 @@ const updateUser = async (req, res, next) => {
                     : (existing.studentProfile?.className || (isRoleChanged ? 'CHUA_PHAN_LOP' : undefined)),
                 major: (req.body.major || req.body.nganh) !== undefined
                     ? (req.body.major || req.body.nganh)
-                    : (existing.studentProfile?.major || (isRoleChanged ? 'CHUA_PHAN_NGANH' : undefined)),
+                    : (existing.studentProfile?.major || (isRoleChanged ? 'Công Nghệ Thông Tin' : undefined)),
                 academicYear: (req.body.academicYear ?? req.body.khoaDaoTao ?? req.body.khoa) !== undefined
                     ? (req.body.academicYear ?? req.body.khoaDaoTao ?? req.body.khoa)
                     : existing.studentProfile?.academicYear,
@@ -1007,21 +1007,6 @@ const updateUserPermissionGroups = async (req, res, next) => {
         }
 
         const groupIdsInt = [...new Set(groupIds.map((v) => parseInt(v, 10)).filter((v) => !isNaN(v)))];
-        const selectedGroups = await prisma.permissionGroup.findMany({
-            where: { id: { in: groupIdsInt } },
-            select: { id: true, code: true, isSystem: true },
-        });
-
-        const hasAcademicDelegation = (req.user?.permissions || []).includes('PERMISSION_ASSIGN_ACADEMIC');
-        const hasAcademicGroup = selectedGroups.some((g) => ['VIEN_TRUONG', 'GVHD', 'GIAO_VU'].includes(g.code));
-
-        if (hasAcademicGroup && !hasAcademicDelegation) {
-            return res.status(403).json({
-                success: false,
-                error: 'FORBIDDEN_ACADEMIC_GROUP_ASSIGNMENT',
-                message: 'Quản trị viên kỹ thuật không được phép gán nhóm quyền học thuật (VIEN_TRUONG, GVHD, GIAO_VU).',
-            });
-        }
 
         const { setUserGroups } = require('../services/permissionService');
         await setUserGroups(targetUserId, groupIdsInt, req.user);

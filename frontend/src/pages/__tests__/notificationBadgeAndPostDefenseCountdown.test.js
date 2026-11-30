@@ -8,27 +8,35 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 const appLayoutPath = path.resolve(__dirname, '../../components/layout/AppLayout.jsx');
+const notificationPopoverPath = path.resolve(__dirname, '../../components/layout/NotificationPopover.jsx');
 const studentDashboardPath = path.resolve(__dirname, '../student/StudentDashboardPage.jsx');
 const projectOversightPath = path.resolve(__dirname, '../admin/ProjectOversightPage.jsx');
 
 test('P1.2: AppLayout.jsx integrates notification badge and polling without breaking Rule 2.6', () => {
     assert.ok(fs.existsSync(appLayoutPath), 'AppLayout.jsx must exist');
-    const content = fs.readFileSync(appLayoutPath, 'utf8');
+    assert.ok(fs.existsSync(notificationPopoverPath), 'NotificationPopover.jsx must exist');
+    const layoutContent = fs.readFileSync(appLayoutPath, 'utf8');
+    const popoverContent = fs.readFileSync(notificationPopoverPath, 'utf8');
 
     // UTF-8 no BOM check
-    assert.ok(!content.startsWith('\uFEFF'), 'AppLayout.jsx must not have BOM');
+    assert.ok(!layoutContent.startsWith('\uFEFF'), 'AppLayout.jsx must not have BOM');
+    assert.ok(!popoverContent.startsWith('\uFEFF'), 'NotificationPopover.jsx must not have BOM');
 
-    // Badge import and usage
-    assert.ok(content.includes("import { Badge } from 'antd';") || content.includes('Badge'), 'Must import Badge from antd');
-    assert.ok(content.includes('notificationService'), 'Must import and use notificationService');
-    assert.ok(content.includes('fetchUnreadNotifications'), 'Must have fetchUnreadNotifications helper');
-    assert.ok(content.includes("unreadOnly: 'true'"), 'Must query unreadOnly: true');
-    assert.ok(content.includes('<Badge count={unreadCount}'), 'Must wrap notification button with Badge');
+    // AppLayout mounts NotificationPopover
+    assert.ok(layoutContent.includes('NotificationPopover'), 'AppLayout must import and mount NotificationPopover');
+    assert.ok(layoutContent.includes('<NotificationPopover basePath={basePath} />'), 'AppLayout must pass basePath to NotificationPopover');
+
+    // NotificationPopover integrates Badge and useMyNotifications
+    assert.ok(popoverContent.includes('Badge'), 'NotificationPopover must import Badge from antd');
+    assert.ok(popoverContent.includes('useMyNotifications'), 'NotificationPopover must use useMyNotifications');
+    assert.ok(popoverContent.includes('<Badge count={unreadCount}'), 'NotificationPopover must wrap notification button with Badge');
 
     // Rule 2.6 Button text integrity
-    const buttonMatches = content.match(/<button[^>]*>([\s\S]*?)<\/button>/gi) || [];
-    for (const btn of buttonMatches) {
-        assert.ok(!/[←→+🤖✓⚠️⚙📋✏️👥🗑️🔓▾▴↗🎉📦🏛️]/.test(btn), `Button label should not contain raw emoji: ${btn}`);
+    for (const content of [layoutContent, popoverContent]) {
+        const buttonMatches = content.match(/<button[^>]*>([\s\S]*?)<\/button>/gi) || [];
+        for (const btn of buttonMatches) {
+            assert.ok(!/[←→+🤖✓⚠️⚙📋✏️👥🗑️🔓▾▴↗🎉📦🏛️]/.test(btn), `Button label should not contain raw emoji: ${btn}`);
+        }
     }
 });
 

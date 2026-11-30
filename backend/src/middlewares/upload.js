@@ -48,22 +48,12 @@ const fileFilter = (req, file, cb) => {
 };
 
 /**
- * Validates magic bytes directly from a disk file path.
+ * Validates magic bytes from an in-memory Buffer.
  */
-const validateFileMagicBytesOnDisk = (filePath, declaredMime) => {
-    if (!filePath || !fs.existsSync(filePath)) {
-        return { valid: false, error: 'Tệp tải lên không tồn tại trên đĩa.' };
-    }
-
-    const stat = fs.statSync(filePath);
-    if (stat.size === 0) {
+const validateFileMagicBytes = (header, declaredMime) => {
+    if (!Buffer.isBuffer(header) || header.length === 0) {
         return { valid: false, error: 'Tệp tải lên rỗng (0 bytes).' };
     }
-
-    const fd = fs.openSync(filePath, 'r');
-    const header = Buffer.alloc(Math.min(stat.size, 16));
-    fs.readSync(fd, header, 0, header.length, 0);
-    fs.closeSync(fd);
 
     const normalizedMime = (declaredMime || '').toLowerCase().trim();
 
@@ -143,6 +133,27 @@ const validateFileMagicBytesOnDisk = (filePath, declaredMime) => {
     }
 };
 
+/**
+ * Validates magic bytes directly from a disk file path.
+ */
+const validateFileMagicBytesOnDisk = (filePath, declaredMime) => {
+    if (!filePath || !fs.existsSync(filePath)) {
+        return { valid: false, error: 'Tệp tải lên không tồn tại trên đĩa.' };
+    }
+
+    const stat = fs.statSync(filePath);
+    if (stat.size === 0) {
+        return { valid: false, error: 'Tệp tải lên rỗng (0 bytes).' };
+    }
+
+    const fd = fs.openSync(filePath, 'r');
+    const header = Buffer.alloc(Math.min(stat.size, 16));
+    fs.readSync(fd, header, 0, header.length, 0);
+    fs.closeSync(fd);
+
+    return validateFileMagicBytes(header, declaredMime);
+};
+
 const rawUpload = multer({
     storage: diskStorage,
     limits: {
@@ -213,5 +224,6 @@ const upload = {
 
 module.exports = upload;
 module.exports.upload = upload;
+module.exports.validateFileMagicBytes = validateFileMagicBytes;
 module.exports.validateFileMagicBytesOnDisk = validateFileMagicBytesOnDisk;
 module.exports.ALLOWED_MIME_TYPES = ALLOWED_MIME_TYPES;

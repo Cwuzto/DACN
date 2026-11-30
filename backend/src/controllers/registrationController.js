@@ -1383,7 +1383,9 @@ const updateOutlineReview = async (req, res, next) => {
         }
 
         const userPermissions = req.user?.permissions || [];
-        const hasApproveCapability = userPermissions.includes('OUTLINE_APPROVE') || userPermissions.includes('OUTLINE_REVIEW');
+        const hasApproveCapability = userPermissions.includes('OUTLINE_APPROVE');
+        const hasReviewCapability = hasApproveCapability || userPermissions.includes('OUTLINE_REVIEW');
+        const hasOutlineCouncil = Boolean(existing.outlineCouncilId || existing.outlineCouncil);
         const councilMembers = existing.outlineCouncil?.members || [];
         const membership = councilMembers.find((m) => m.lecturerId === req.user.id);
 
@@ -1395,7 +1397,14 @@ const updateOutlineReview = async (req, res, next) => {
                     message: 'Chỉ Chủ tịch Hội đồng thẩm định đề cương mới có quyền kết luận duyệt hoặc yêu cầu chỉnh sửa đề cương.',
                 });
             }
-        } else if (!hasApproveCapability && existing.topic?.mentorId !== req.user.id) {
+        } else if (hasOutlineCouncil) {
+            if (!hasApproveCapability) {
+                return res.status(403).json({
+                    success: false,
+                    message: 'Bạn không thuộc Hội đồng thẩm định đề cương này và không có quyền phê duyệt cấp Viện.',
+                });
+            }
+        } else if (!hasReviewCapability && existing.topic?.mentorId !== req.user.id) {
             return res.status(403).json({
                 success: false,
                 message: 'Bạn không có quyền cập nhật kết quả xét duyệt đề cương này.',
@@ -1410,6 +1419,14 @@ const updateOutlineReview = async (req, res, next) => {
         }
 
         const attemptNo = existing.status === 'BM01_RESUBMITTED' ? 2 : 1;
+
+        if (hasOutlineCouncil && attemptNo === 1 && normalizedOutcome === 'FAIL') {
+            return res.status(400).json({
+                success: false,
+                code: 'INVALID_ATTEMPT_1_OUTCOME',
+                message: 'Lần thẩm định đề cương đầu tiên chỉ chấp nhận kết luận ĐẠT (PASSED) hoặc CẦN CHỈNH SỬA (NEEDS_REVISION).',
+            });
+        }
 
         const result = await reviewBM01({
             registrationId,

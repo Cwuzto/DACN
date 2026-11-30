@@ -22,6 +22,14 @@ export const semesterService = {
         }
     },
 
+    getReadiness: async () => {
+        try {
+            return await api.get('/semesters/readiness');
+        } catch (error) {
+            throw wrapServiceError(error, 'Đã xảy ra lỗi khi kiểm tra điều kiện mở đợt đồ án');
+        }
+    },
+
     getById: async (id) => {
         try {
             return await api.get(`/semesters/${id}`);

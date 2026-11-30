@@ -1474,14 +1474,14 @@ export const MODULE_COLORS = {
 };
 
 export const MODULE_TITLES = {
-    PORTAL: 'Cổng thông tin & Biểu mẫu Portal',
+    PORTAL: 'Cổng thông tin & Biểu mẫu',
     ANNOUNCEMENT: 'Bản tin & Quyết định học vụ',
     LECTURER: 'Danh bạ Giảng viên',
-    MENTOR: 'Phân công hướng dẫn (GVHD)',
+    MENTOR: 'Phân công Giảng viên hướng dẫn',
     TOPIC: 'Đề tài & Xét duyệt chuyên môn',
-    OUTLINE: 'Đề cương BM01 & Hội đồng thẩm định',
-    REGISTRATION: 'Đơn BM02 & Quyết định giao đề tài',
-    PROGRESS: 'Tiến độ BM03, Checkpoint & BM04',
+    OUTLINE: 'Đề cương chi tiết & Hội đồng thẩm định',
+    REGISTRATION: 'Đơn đăng ký đề tài & Quyết định giao đề tài',
+    PROGRESS: 'Theo dõi tiến độ & Phiếu nhận xét hướng dẫn',
     DEFENSE: 'Hội đồng Chấm bảo vệ & Điểm số',
     REVISION: 'Lưu chiểu số & Sau bảo vệ',
     REPORT: 'Báo cáo & Thống kê học vụ',

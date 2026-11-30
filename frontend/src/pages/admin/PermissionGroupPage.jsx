@@ -61,6 +61,41 @@ import {
     isStudentPermission,
 } from '../../config/permissionsConfig';
 
+const formatPermissionLabel = (rawLabel = '') => {
+    if (!rawLabel || typeof rawLabel !== 'string') return '';
+    return rawLabel
+        // Bỏ các từ tiếng Anh trong ngoặc đơn như (Enrollment), (Rubric), (Portal), ...
+        .replace(/\s*\(\s*(?:Enrollment|Rubric|Portal|Snapshot|RBAC|Audit|Override|Scope|Catalog|Checkpoint|Archive|Appeal)\s*\)/gi, '')
+        // Chuẩn hóa tên biểu mẫu viết tắt sang tiếng Việt đầy đủ, tránh lặp từ
+        .replace(/đề cương\s+BM0?1/gi, 'đề cương chi tiết')
+        .replace(/thẩm định\s+BM0?1/gi, 'thẩm định đề cương chi tiết')
+        .replace(/\bBM0?1\b/gi, 'đề cương chi tiết')
+        .replace(/điều chỉnh tên đề tài\s+BM0?2-?A/gi, 'điều chỉnh tên đề tài')
+        .replace(/\bBM0?2-?A\b/gi, 'đơn điều chỉnh tên đề tài')
+        .replace(/đơn đăng ký đề tài\s+BM0?2/gi, 'đơn đăng ký đề tài')
+        .replace(/đơn đăng ký\s+BM0?2/gi, 'đơn đăng ký đề tài')
+        .replace(/\bBM0?2\b/gi, 'đơn đăng ký đề tài')
+        .replace(/tiến độ\s+BM0?3/gi, 'tiến độ thực hiện')
+        .replace(/nhật ký hướng dẫn\s+BM0?3/gi, 'nhật ký hướng dẫn')
+        .replace(/nhiệm vụ\s+BM0?3/gi, 'nhiệm vụ thực hiện')
+        .replace(/giai đoạn\s+BM0?3/gi, 'tiến độ định kỳ')
+        .replace(/dừng đề tài\s+BM0?3/gi, 'dừng thực hiện đề tài')
+        .replace(/\bBM0?3\b/gi, 'sổ theo dõi tiến độ')
+        .replace(/phiếu nhận xét\s+BM0?4/gi, 'phiếu nhận xét hướng dẫn')
+        .replace(/đánh giá\s+BM0?4/gi, 'phiếu nhận xét đánh giá hướng dẫn')
+        .replace(/không cho bảo vệ\s+BM0?4/gi, 'không đủ điều kiện bảo vệ')
+        .replace(/\bBM0?4\b/gi, 'phiếu nhận xét giảng viên hướng dẫn')
+        .replace(/\bBM0?5\b/gi, 'biên bản chấm bảo vệ')
+        // Thay từ tiếng Anh còn sót trong câu
+        .replace(/\bPortal\b/gi, 'Cổng thông tin')
+        .replace(/bảng tiêu chí\s+Rubric/gi, 'bảng tiêu chí chấm điểm')
+        .replace(/tiêu chí\s+Rubric/gi, 'tiêu chí chấm điểm')
+        .replace(/\bRubric\b/gi, 'tiêu chí chấm điểm')
+        .replace(/\bCheckpoint\b/gi, 'mốc kiểm tra tiến độ')
+        .replace(/\s{2,}/g, ' ')
+        .trim();
+};
+
 function PermissionGroupPage() {
     const currentUser = useAuthStore((state) => state.user);
     const canAssignAcademic = Boolean(currentUser?.permissions?.includes('PERMISSION_ASSIGN_ACADEMIC'));
@@ -161,7 +196,7 @@ function PermissionGroupPage() {
     const toggleCell = (roleId, perm) => {
         // Kiểm tra thẩm quyền điều chỉnh chức năng học vụ
         if (!canAssignAcademic && isAcademicProtected(perm.code)) {
-            message.warning(`Chức năng "${perm.label}" thuộc quy chế chuyên môn học vụ. Bạn cần thẩm quyền quản lý học vụ để điều chỉnh.`);
+            message.warning(`Chức năng "${formatPermissionLabel(perm.label)}" thuộc quy chế chuyên môn học vụ. Bạn cần thẩm quyền quản lý học vụ để điều chỉnh.`);
             return;
         }
 
@@ -225,7 +260,7 @@ function PermissionGroupPage() {
     // Thao tác áp dụng 1 quyền cho toàn bộ Role (Toggle Row)
     const togglePermAll = (perm, checked) => {
         if (!canAssignAcademic && isAcademicProtected(perm.code)) {
-            message.warning(`Chức năng "${perm.label}" thuộc quy chế chuyên môn học vụ. Bạn cần thẩm quyền quản lý học vụ để điều chỉnh.`);
+            message.warning(`Chức năng "${formatPermissionLabel(perm.label)}" thuộc quy chế chuyên môn học vụ. Bạn cần thẩm quyền quản lý học vụ để điều chỉnh.`);
             return;
         }
 
@@ -335,7 +370,8 @@ function PermissionGroupPage() {
                     if (protectionFilter === 'TECHNICAL' && !isTechnical(p.code)) return false;
 
                     if (query) {
-                        const matchLabel = p.label?.toLowerCase().includes(query);
+                        const displayLabel = formatPermissionLabel(p.label).toLowerCase();
+                        const matchLabel = displayLabel.includes(query) || p.label?.toLowerCase().includes(query);
                         const matchCode = p.code?.toLowerCase().includes(query);
                         const matchModule = p.module?.toLowerCase().includes(query);
                         const aliasCode = getAliasCode(p.code);
@@ -467,18 +503,13 @@ function PermissionGroupPage() {
             key: 'name',
             width: 250,
             render: (name, record) => (
-                <div className="flex flex-col gap-1">
-                    <div className="flex items-center gap-2">
-                        {record.isSystem && (
-                            <Tooltip title="Vai trò mặc định của hệ thống — Không thể xóa">
-                                <LockOutlined className="text-amber-600 text-xs" />
-                            </Tooltip>
-                        )}
-                        <span className="font-bold text-slate-900 text-sm">{name}</span>
-                    </div>
-                    <span className="text-[11px] font-mono font-semibold text-slate-700 bg-slate-100 px-1.5 py-0.5 rounded border border-slate-300 w-fit">
-                        {record.code}
-                    </span>
+                <div className="flex items-center gap-2">
+                    {record.isSystem && (
+                        <Tooltip title="Vai trò mặc định của hệ thống — Không thể xóa">
+                            <LockOutlined className="text-amber-600 text-xs" />
+                        </Tooltip>
+                    )}
+                    <span className="font-bold text-slate-900 text-sm">{name}</span>
                 </div>
             ),
         },
@@ -523,7 +554,7 @@ function PermissionGroupPage() {
                 return (
                     <div className="flex flex-wrap gap-1">
                         {visible.map((p) => {
-                            const label = p.permission?.label || p.label || p.permission?.code || p.code;
+                            const label = formatPermissionLabel(p.permission?.label || p.label || '');
                             const code = p.permission?.code || p.code;
                             const isProt = isAcademicProtected(code);
                             return (
@@ -917,9 +948,6 @@ function PermissionGroupPage() {
                                                                             >
                                                                                 <div className="flex flex-col items-center">
                                                                                     <span className="font-bold text-slate-900 text-xs sm:text-sm">{role.name}</span>
-                                                                                    <span className="text-[11px] text-slate-600 font-mono font-semibold mt-0.5">
-                                                                                        {role.code}
-                                                                                    </span>
                                                                                 </div>
                                                                             </th>
                                                                         ))}
@@ -972,7 +1000,7 @@ function PermissionGroupPage() {
                                                                                         <div className="flex flex-col gap-1">
                                                                                             <div className="flex items-center gap-2 flex-wrap">
                                                                                                 <span style={{ fontWeight: 700, color: '#0F172A', fontSize: 13.5 }}>
-                                                                                                    {perm.label}
+                                                                                                    {formatPermissionLabel(perm.label)}
                                                                                                 </span>
                                                                                                 {isProt && (
                                                                                                     <Tooltip title="Chức năng chuyên môn học vụ được bảo vệ theo quy chế đào tạo.">
@@ -991,12 +1019,6 @@ function PermissionGroupPage() {
                                                                                                         Xem dữ liệu
                                                                                                     </Tag>
                                                                                                 )}
-                                                                                            </div>
-
-                                                                                            <div className="flex items-center gap-2">
-                                                                                                <span className="text-[11px] text-slate-700 font-mono font-semibold bg-slate-100 border border-slate-300 px-1.5 py-0.5 rounded">
-                                                                                                    Mã hệ thống: {perm.code}
-                                                                                                </span>
                                                                                             </div>
                                                                                         </div>
                                                                                     </div>
@@ -1019,8 +1041,8 @@ function PermissionGroupPage() {
                                                                                             <Tooltip
                                                                                                 title={
                                                                                                     isCellDisabled
-                                                                                                        ? `Bị khóa: Chức năng "${perm.label}" thuộc quy chế chuyên môn học vụ, chỉ người có thẩm quyền mới được điều chỉnh.`
-                                                                                                        : `${role.name}: ${perm.label} (${checked ? 'Đang cấp' : 'Chưa cấp'})`
+                                                                                                        ? `Bị khóa: Chức năng "${formatPermissionLabel(perm.label)}" thuộc quy chế chuyên môn học vụ, chỉ người có thẩm quyền mới được điều chỉnh.`
+                                                                                                        : `${role.name}: ${formatPermissionLabel(perm.label)} (${checked ? 'Đang cấp' : 'Chưa cấp'})`
                                                                                                 }
                                                                                             >
                                                                                                 <button
@@ -1150,7 +1172,7 @@ function PermissionGroupPage() {
                                                     return (
                                                         <div key={p.code} style={{ borderBottom: '1px solid #E2E8F0', paddingBottom: 8 }}>
                                                             <div className="flex items-center justify-between gap-2">
-                                                                <span style={{ fontWeight: 700, fontSize: 13, color: '#0F172A' }}>{p.label}</span>
+                                                                <span style={{ fontWeight: 700, fontSize: 13, color: '#0F172A' }}>{formatPermissionLabel(p.label)}</span>
                                                                 <div className="flex items-center gap-1">
                                                                     {isProt && (
                                                                         <Tag color="volcano" className="text-[10px] m-0 font-bold px-1.5 py-0 border border-red-300">
@@ -1167,11 +1189,6 @@ function PermissionGroupPage() {
                                                                         </Tag>
                                                                     )}
                                                                 </div>
-                                                            </div>
-                                                            <div className="flex items-center gap-2 mt-1">
-                                                                <span className="text-[11px] text-slate-700 font-mono font-semibold bg-slate-100 border border-slate-300 px-1.5 py-0.5 rounded">
-                                                                    Mã hệ thống: {p.code}
-                                                                </span>
                                                             </div>
                                                         </div>
                                                     );
@@ -1246,22 +1263,33 @@ function PermissionGroupPage() {
                             maxTagCount="responsive"
                             className="w-full"
                         >
-                            {Object.entries(permissionsByModule).map(([module, perms]) => (
+                            {Object.entries(permissionsByModule)
+                                .map(([module, perms]) => {
+                                    const editingCodes = new Set(
+                                        (editingGroup?.permissions || []).map((p) => p.permission?.code || p.code)
+                                    );
+                                    const visiblePerms = perms.filter(
+                                        (p) => canAssignAcademic || !isAcademicProtected(p.code) || editingCodes.has(p.code)
+                                    );
+                                    return [module, visiblePerms];
+                                })
+                                .filter(([, perms]) => perms.length > 0)
+                                .map(([module, perms]) => (
                                 <Select.OptGroup key={module} label={`[Lĩnh vực: ${MODULE_TITLES[module] || module}]`}>
                                     {perms.map((p) => {
                                         const isProt = isAcademicProtected(p.code);
                                         const disabled = !canAssignAcademic && isProt;
 
+                                        const displayLabel = formatPermissionLabel(p.label);
                                         return (
                                             <Select.Option
                                                 key={p.code}
                                                 value={p.code}
                                                 disabled={disabled}
-                                                label={`${p.label} ${p.code}`}
+                                                label={displayLabel}
                                             >
                                                 <div className="flex items-center gap-2">
-                                                    <span className="text-xs font-semibold text-slate-900">{p.label}</span>
-                                                    <span className="text-[11px] text-slate-600 font-mono font-medium">({p.code})</span>
+                                                    <span className="text-xs font-semibold text-slate-900">{displayLabel}</span>
                                                     {isProt && (
                                                         <Tag color="volcano" className="text-[9px] m-0 ml-auto font-bold border border-red-300">
                                                             Quy chế bảo vệ

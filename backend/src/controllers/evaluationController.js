@@ -383,7 +383,24 @@ const getAdminDefenseCenter = async (req, res, next) => {
         const targetSemester = await getTargetSemesterForDefenseCenter(semesterId);
 
         if (!targetSemester) {
-            return res.status(404).json({ success: false, message: 'Không tìm thấy học kỳ phù hợp.' });
+            if (semesterId !== undefined && semesterId !== null && String(semesterId).trim() !== '') {
+                return res.status(404).json({ success: false, message: 'Không tìm thấy học kỳ phù hợp.' });
+            }
+            return res.json({
+                success: true,
+                data: [],
+                meta: {
+                    targetSemester: null,
+                    total: 0,
+                    counts: {
+                        all: 0,
+                        awaitingGrading: 0,
+                        awaitingPublish: 0,
+                        completed: 0,
+                        scoreLocked: 0,
+                    },
+                },
+            });
         }
 
         const andConditions = [];

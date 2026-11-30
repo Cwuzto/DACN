@@ -27,6 +27,7 @@ const outlineRoutes = require('./outlineRoutes');
 const reportRoutes = require('./reportRoutes');
 const storedAssetRoutes = require('./storedAssetRoutes');
 const instituteOperationsRoutes = require('./instituteOperationsRoutes');
+const masterDataRoutes = require('./masterDataRoutes');
 
 // Đăng ký routes
 router.use('/assets', storedAssetRoutes);
@@ -54,6 +55,7 @@ router.use('/delegations', delegationRoutes);
 router.use('/lecturer-assignments', lecturerAssignmentRoutes);
 router.use('/reports', reportRoutes);
 router.use('/institute', instituteOperationsRoutes);
+router.use('/master-data', masterDataRoutes);
 router.use('/', meetingLogRoutes);
 
 // Health check

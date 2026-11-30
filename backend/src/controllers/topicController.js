@@ -543,7 +543,10 @@ const changeTopicStatus = async (req, res, next) => {
             return res.status(400).json({ success: false, message: 'Vui lòng nhập lý do từ chối.' });
         }
 
-        const existing = await prisma.topic.findUnique({ where: { id: topicId } });
+        const existing = await prisma.topic.findUnique({
+            where: { id: topicId },
+            include: { proposedBy: { select: { id: true, role: true } } },
+        });
 
         if (!existing) {
             return res.status(404).json({ success: false, message: 'Không tìm thấy đề tài.' });
@@ -553,10 +556,21 @@ const changeTopicStatus = async (req, res, next) => {
             return res.status(400).json({ success: false, message: `Chỉ duyệt/từ chối đề tài ở trạng thái PENDING. Hiện: ${existing.status}.` });
         }
 
-        const userPerms = req.user.permissions || [];
-        const hasInstituteReview = userPerms.includes('TOPIC_REVIEW') || userPerms.includes('MENTOR_REQUEST_REVIEW');
-        if (!hasInstituteReview && existing.mentorId !== req.user.id) {
-            return res.status(403).json({ success: false, message: 'Bạn chỉ có quyền duyệt đề tài do mình hướng dẫn.' });
+        const isStudentProposal = existing.proposedBy?.role === 'STUDENT';
+        if (isStudentProposal) {
+            if (existing.mentorId !== req.user.id) {
+                return res.status(403).json({
+                    success: false,
+                    code: 'ONLY_ASSIGNED_MENTOR_CAN_REVIEW_STUDENT_PROPOSAL',
+                    message: 'Đề tài do sinh viên tự đề xuất chỉ được phép do chính Giảng viên hướng dẫn được chọn xem xét và phê duyệt.',
+                });
+            }
+        } else {
+            const userPerms = req.user.permissions || [];
+            const hasInstituteReview = userPerms.includes('TOPIC_REVIEW') || userPerms.includes('MENTOR_REQUEST_REVIEW');
+            if (!hasInstituteReview && existing.mentorId !== req.user.id) {
+                return res.status(403).json({ success: false, message: 'Bạn chỉ có quyền duyệt đề tài do mình hướng dẫn.' });
+            }
         }
 
         let topic;
@@ -648,6 +662,41 @@ const changeTopicStatus = async (req, res, next) => {
             getRequestIp(req),
         );
 
+        const notifTargets = [];
+        const topicTitle = topic?.title || existing.title || `#${topicId}`;
+        const isApprovedStatus = status === 'APPROVED';
+        const notifTitle = isApprovedStatus ? 'Đề tài đã được phê duyệt' : 'Đề tài bị từ chối';
+        const notifContent = isApprovedStatus
+            ? `Đề tài "${topicTitle}" đã được phê duyệt.`
+            : `Đề tài "${topicTitle}" đã bị từ chối. Lý do: ${rejectReason}`;
+
+        if (existing.proposedById) {
+            const proposerIsLecturer = existing.proposedBy?.role === 'LECTURER' || topic?.proposedBy?.role === 'LECTURER' || existing.proposedById === existing.mentorId;
+            notifTargets.push({
+                userId: existing.proposedById,
+                title: notifTitle,
+                content: notifContent,
+                type: 'APPROVAL',
+                referenceUrl: proposerIsLecturer
+                    ? '/lecturer/topics'
+                    : `/student/topics?tab=my-proposals&topicId=${existing.id}`,
+            });
+        }
+
+        if (existing.mentorId && existing.mentorId !== existing.proposedById) {
+            notifTargets.push({
+                userId: existing.mentorId,
+                title: notifTitle,
+                content: notifContent,
+                type: 'APPROVAL',
+                referenceUrl: '/lecturer/topics',
+            });
+        }
+
+        if (notifTargets.length > 0) {
+            await safeNotifyMany(notifTargets, `changeTopicStatus:${status}`);
+        }
+
         res.json({
             success: true,
             message: status === 'APPROVED' ? 'Đã duyệt đề tài.' : 'Đã từ chối đề tài.',
@@ -709,32 +758,125 @@ const getAvailableMentors = async (req, res, next) => {
             isActive: true,
         };
 
-        if (semesterId) {
-            const semesterIdInt = parseInt(semesterId, 10);
-            if (Number.isInteger(semesterIdInt)) {
-                where.lecturerProjectAssignments = {
-                    some: {
-                        semesterId: semesterIdInt,
-                        status: 'ACTIVE',
-                        ...(projectCatalogId ? { projectCatalogId: parseInt(projectCatalogId, 10) } : {}),
-                    },
-                };
-            }
+        const semesterIdInt = semesterId !== undefined && semesterId !== null && semesterId !== ''
+            ? parseInt(semesterId, 10)
+            : null;
+        const hasValidSemesterId = Number.isInteger(semesterIdInt);
+        const projectCatalogIdInt = projectCatalogId !== undefined && projectCatalogId !== null && projectCatalogId !== ''
+            ? parseInt(projectCatalogId, 10)
+            : null;
+        const hasValidCatalogId = Number.isInteger(projectCatalogIdInt);
+
+        if (hasValidSemesterId) {
+            where.lecturerProjectAssignments = {
+                some: {
+                    semesterId: semesterIdInt,
+                    status: 'ACTIVE',
+                    ...(hasValidCatalogId ? { projectCatalogId: projectCatalogIdInt } : {}),
+                },
+            };
+        }
+
+        const select = {
+            id: true,
+            fullName: true,
+            code: true,
+            academicTitle: true,
+            department: true,
+            email: true,
+            avatarUrl: true,
+            expertiseAreas: true,
+        };
+
+        if (hasValidSemesterId) {
+            select.lecturerProjectAssignments = {
+                where: {
+                    semesterId: semesterIdInt,
+                    status: 'ACTIVE',
+                    ...(hasValidCatalogId ? { projectCatalogId: projectCatalogIdInt } : {}),
+                },
+                select: {
+                    plannedQuota: true,
+                    projectCatalogId: true,
+                },
+            };
         }
 
         const mentors = await prisma.user.findMany({
             where,
-            select: {
-                id: true,
-                fullName: true,
-                code: true,
-                academicTitle: true,
-                department: true,
-            },
+            select,
             orderBy: { fullName: 'asc' },
         });
 
-        res.json({ success: true, data: mentors });
+        const mentorIds = mentors.map((m) => m.id);
+        const countByMentorId = new Map();
+
+        if (mentorIds.length > 0 && prisma.topicRegistration?.findMany) {
+            const regWhere = {
+                status: { in: ACTIVE_MENTOR_OCCUPANCY_STATUSES },
+                topic: {
+                    mentorId: { in: mentorIds },
+                    ...(hasValidSemesterId ? { semesterId: semesterIdInt } : {}),
+                },
+                ...(hasValidSemesterId ? { semesterId: semesterIdInt } : {}),
+            };
+
+            const activeRegistrations = await prisma.topicRegistration.findMany({
+                where: regWhere,
+                select: {
+                    topic: {
+                        select: { mentorId: true },
+                    },
+                },
+            });
+
+            for (const reg of activeRegistrations) {
+                const mId = reg?.topic?.mentorId;
+                if (mId != null) {
+                    countByMentorId.set(mId, (countByMentorId.get(mId) || 0) + 1);
+                }
+            }
+        }
+
+        const data = mentors.map((m) => {
+            const assignments = Array.isArray(m.lecturerProjectAssignments) ? m.lecturerProjectAssignments : [];
+            let maxStudents = DEFAULT_MAX_STUDENTS_PER_MENTOR;
+            if (assignments.length > 0) {
+                const validQuotas = assignments
+                    .map((a) => Number(a.plannedQuota))
+                    .filter((q) => Number.isFinite(q) && q > 0);
+                if (validQuotas.length > 0) {
+                    const quotaCandidate = hasValidCatalogId ? validQuotas[0] : Math.max(...validQuotas);
+                    maxStudents = Math.min(quotaCandidate, DEFAULT_MAX_STUDENTS_PER_MENTOR);
+                }
+            }
+
+            const currentStudents = countByMentorId.get(m.id) || 0;
+            const remainingSlots = Math.max(0, maxStudents - currentStudents);
+            const isFull = remainingSlots <= 0;
+            const expertiseAreas = Array.isArray(m.expertiseAreas)
+                ? m.expertiseAreas
+                    .map((item) => (typeof item === 'string' ? item.trim() : ''))
+                    .filter(Boolean)
+                : [];
+
+            return {
+                id: m.id,
+                fullName: m.fullName,
+                code: m.code,
+                academicTitle: m.academicTitle,
+                department: m.department,
+                email: m.email || null,
+                avatarUrl: m.avatarUrl || null,
+                expertiseAreas,
+                currentStudents,
+                maxStudents,
+                remainingSlots,
+                isFull,
+            };
+        });
+
+        res.json({ success: true, data });
     } catch (error) {
         if (error.statusCode) {
             return res.status(error.statusCode).json({ success: false, message: error.message, code: error.code });

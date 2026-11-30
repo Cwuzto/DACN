@@ -620,7 +620,12 @@ describe('Five-Persona Authorization Matrix (Task 10)', () => {
             const adminRes = await request(app)
                 .post('/api/users')
                 .set('Authorization', bearer(PERSONA_QUAN_TRI_VIEN))
-                .send({ email: 'newuser@tdmu.edu.vn', role: 'LECTURER', fullName: 'New Lecturer' });
+                .send({
+                    email: 'newuser@tdmu.edu.vn',
+                    role: 'LECTURER',
+                    fullName: 'New Lecturer',
+                    expertiseAreas: ['Công nghệ phần mềm'],
+                });
             expect(adminRes.status).toBe(201);
 
             const studentRes = await request(app).post('/api/users').set('Authorization', bearer(PERSONA_STUDENT)).send({});

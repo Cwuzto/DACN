@@ -268,6 +268,80 @@ const getAllSemesters = async (req, res, next) => {
     }
 };
 
+const getSemesterReadiness = async (req, res, next) => {
+    try {
+        const [activeCatalogCount, activeRubricCount, activeRubric] = await Promise.all([
+            prisma.projectCatalog?.count
+                ? prisma.projectCatalog.count({ where: { isActive: true } })
+                : Promise.resolve(0),
+            prisma.rubricVersion?.count
+                ? prisma.rubricVersion.count({
+                    where: { OR: [{ isActive: true }, { status: 'ACTIVE' }] },
+                })
+                : Promise.resolve(0),
+            prisma.rubricVersion?.findFirst
+                ? prisma.rubricVersion.findFirst({
+                    where: { OR: [{ isActive: true }, { status: 'ACTIVE' }] },
+                    orderBy: [
+                        { isActive: 'desc' },
+                        { publishedAt: 'desc' },
+                        { lockedAt: 'desc' },
+                        { updatedAt: 'desc' },
+                    ],
+                    select: {
+                        id: true,
+                        version: true,
+                        title: true,
+                        status: true,
+                        isActive: true,
+                        publishedAt: true,
+                        lockedAt: true,
+                        updatedAt: true,
+                        createdAt: true,
+                    },
+                })
+                : Promise.resolve(null),
+        ]);
+
+        const projectCatalogPassed = activeCatalogCount > 0;
+        const rubricPassed = Boolean(activeRubric);
+        const appliedAt = activeRubric
+            ? (activeRubric.publishedAt || activeRubric.lockedAt || activeRubric.updatedAt || activeRubric.createdAt || null)
+            : null;
+
+        res.json({
+            success: true,
+            data: {
+                canCreate: projectCatalogPassed && rubricPassed,
+                checks: {
+                    projectCatalog: {
+                        passed: projectCatalogPassed,
+                        count: activeCatalogCount,
+                        silent: true,
+                    },
+                    rubric: {
+                        passed: rubricPassed,
+                        count: activeRubricCount || (activeRubric ? 1 : 0),
+                        activeRubric: activeRubric
+                            ? {
+                                id: activeRubric.id,
+                                name: activeRubric.title,
+                                title: activeRubric.title,
+                                version: activeRubric.version,
+                                status: activeRubric.status,
+                                appliedAt,
+                            }
+                            : null,
+                        actionPath: '/admin/rubric-management',
+                    },
+                },
+            },
+        });
+    } catch (error) {
+        next(error);
+    }
+};
+
 const getSemesterById = async (req, res, next) => {
     try {
         const semesterId = parseInt(req.params.id, 10);
@@ -1024,6 +1098,7 @@ const amendAssignmentDecision = async (req, res, next) => {
 
 module.exports = {
     getAllSemesters,
+    getSemesterReadiness,
     getSemesterById,
     createSemester,
     updateSemester,

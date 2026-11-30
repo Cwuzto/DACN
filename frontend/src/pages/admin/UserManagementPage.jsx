@@ -15,6 +15,7 @@ import {
     Progress,
     Descriptions,
     DatePicker,
+    Alert,
 } from 'antd';
 import dayjs from 'dayjs';
 import {
@@ -154,8 +155,48 @@ function UserManagementPage() {
     const allGroups = groupsQuery.data || [];
     const permissionsQuery = useUserPermissions(scope, permModal.open ? permModal.user?.id : null);
     const [draftUserId, setDraftUserId] = useState(null);
+    const [initialGroupIds, setInitialGroupIds] = useState([]);
     const [selectedGroupIds, setSelectedGroupIds] = useState([]);
     const [permSubmitting, setPermSubmitting] = useState(false);
+
+    const actorPermissions = user?.permissions || [];
+    const hasTechnicalAuthority = actorPermissions.includes('PERMISSION_GROUP_MANAGE');
+    const hasAcademicAuthority = actorPermissions.includes('PERMISSION_ASSIGN_ACADEMIC');
+    const canManageUser = canPerformFeatureAction(user, 'users', 'edit');
+    const canAssignGroups = canPerformFeatureAction(user, 'users', 'assignGroups');
+
+    const canOpenPermForRecord = (record) => {
+        if (!record || !canAssignGroups) return false;
+        if (record.role === 'STUDENT') return false;
+        if (record.id === user?.id) return false;
+        if (record.role === 'ADMIN') return hasTechnicalAuthority;
+        return true;
+    };
+
+    const roleEligibleGroups = permModal.user
+        ? allGroups.filter((g) => {
+            if (permModal.user.role === 'STUDENT') return false;
+            if (permModal.user.role === 'ADMIN') {
+                return !['VIEN_TRUONG', 'GVHD', 'GIAO_VU', 'SYSTEM_STUDENT_BASE'].includes(g.code);
+            }
+            if (permModal.user.role === 'LECTURER') {
+                return g.code !== 'QUAN_TRI_VIEN' && g.code !== 'SYSTEM_STUDENT_BASE';
+            }
+            return true;
+        })
+        : [];
+
+    const lockedExistingGroups = roleEligibleGroups.filter(
+        (g) => initialGroupIds.includes(g.id) && g.canRemove === false
+    );
+    const lockedGroupIdSet = new Set(lockedExistingGroups.map((g) => g.id));
+
+    const actionableGroups = roleEligibleGroups.filter((g) => {
+        if (lockedGroupIdSet.has(g.id)) return false;
+        if (g.canAssign === true) return true;
+        if (initialGroupIds.includes(g.id) && g.canRemove === true) return true;
+        return false;
+    });
 
     const usersQuery = useUsers(scope, {
         page: pageState.current, limit: pageState.pageSize, role: activeRole,
@@ -177,7 +218,9 @@ function UserManagementPage() {
 
     useEffect(() => {
         if (!permModal.open || !permissionsQuery.data || draftUserId === permModal.user?.id) return;
-        setSelectedGroupIds((permissionsQuery.data.groups || []).map(group => group.id));
+        const existingIds = (permissionsQuery.data.groups || []).map(group => group.id);
+        setInitialGroupIds(existingIds);
+        setSelectedGroupIds(existingIds);
         setDraftUserId(permModal.user.id);
     }, [permModal, permissionsQuery.data, draftUserId]);
 
@@ -200,6 +243,7 @@ function UserManagementPage() {
 
     const handleOpenPermModal = (record) => {
         setDraftUserId(null);
+        setInitialGroupIds([]);
         setSelectedGroupIds([]);
         setPermModal({ open: true, user: record });
     };
@@ -208,7 +252,13 @@ function UserManagementPage() {
         if (!permModal.user) return;
         setPermSubmitting(true);
         try {
-            const res = await userMutation.mutateAsync({ action: 'permissionGroups', id: permModal.user.id, data: selectedGroupIds });
+            const payloadGroupIds = [
+                ...new Set([
+                    ...selectedGroupIds,
+                    ...lockedExistingGroups.map((g) => g.id),
+                ]),
+            ];
+            const res = await userMutation.mutateAsync({ action: 'permissionGroups', id: permModal.user.id, data: payloadGroupIds });
             if (res.success) {
                 message.success(res.message || 'Cập nhật nhóm quyền thành công');
                 setPermModal({ open: false, user: null });
@@ -506,7 +556,7 @@ function UserManagementPage() {
             width: 130,
             align: 'right',
             render: (_, record) => {
-                const canManageUser = canPerformFeatureAction(user, 'users', 'edit');
+                const allowPerm = canOpenPermForRecord(record);
                 const items = [
                     {
                         key: 'detail',
@@ -514,11 +564,13 @@ function UserManagementPage() {
                         label: 'Xem hồ sơ chi tiết',
                     },
                     ...(canManageUser
+                        ? [{ key: 'edit', icon: <EditOutlined />, label: 'Chỉnh sửa thông tin' }]
+                        : []),
+                    ...(allowPerm
+                        ? [{ key: 'perm', icon: <SafetyCertificateOutlined />, label: 'Phân quyền nhóm' }]
+                        : []),
+                    ...(canManageUser
                         ? [
-                            { key: 'edit', icon: <EditOutlined />, label: 'Chỉnh sửa thông tin' },
-                            ...(record.role !== 'STUDENT'
-                                ? [{ key: 'perm', icon: <SafetyCertificateOutlined />, label: 'Phân quyền nhóm' }]
-                                : []),
                             {
                                 key: 'toggle',
                                 icon: record.isActive ? <LockOutlined /> : <UnlockOutlined />,
@@ -602,13 +654,15 @@ function UserManagementPage() {
                                 Nhập từ Excel
                             </Button>
                         </AuthorizedAction>
-                        <Button
-                            icon={<DownloadOutlined />}
-                            loading={exporting}
-                            onClick={handleExport}
-                        >
-                            Xuất Excel
-                        </Button>
+                        <AuthorizedAction feature="users" action="import">
+                            <Button
+                                icon={<DownloadOutlined />}
+                                loading={exporting}
+                                onClick={handleExport}
+                            >
+                                Xuất Excel
+                            </Button>
+                        </AuthorizedAction>
                         <AuthorizedAction feature="users" action="create">
                             <Button
                                 type="primary"
@@ -938,55 +992,63 @@ function UserManagementPage() {
                         </div>
 
                         {/* Quick Actions */}
-                        {canPerformFeatureAction(user, 'users', 'edit') && (
+                        {(canManageUser || canOpenPermForRecord(drawerUser)) && (
                             <div className="space-y-2 pt-4 border-t border-slate-200">
                                 <h4 className="text-xs font-bold text-slate-500 uppercase tracking-wider">Thao tác nhanh</h4>
                                 <div className="grid grid-cols-2 gap-2">
-                                    <Button
-                                        icon={<EditOutlined />}
-                                        onClick={() => handleEdit(drawerUser)}
-                                        className="text-xs"
-                                    >
-                                        Sửa thông tin
-                                    </Button>
-                                    <Button
-                                        icon={<SafetyCertificateOutlined />}
-                                        onClick={() => handleOpenPermModal(drawerUser)}
-                                        className="text-xs"
-                                    >
-                                        Phân quyền kiêm nhiệm
-                                    </Button>
-                                    <Button
-                                        icon={<KeyOutlined />}
-                                        onClick={() => {
-                                            Modal.confirm({
-                                                title: 'Reset mật khẩu?',
-                                                content: `Mật khẩu mới sẽ quay về mã số người dùng: ${drawerUser.code}`,
-                                                okText: 'Reset',
-                                                cancelText: 'Hủy',
-                                                onOk: () => handleResetPassword(drawerUser),
-                                            });
-                                        }}
-                                        className="text-xs"
-                                    >
-                                        Reset mật khẩu
-                                    </Button>
-                                    <Button
-                                        danger={drawerUser.isActive}
-                                        icon={drawerUser.isActive ? <LockOutlined /> : <UnlockOutlined />}
-                                        onClick={() => {
-                                            Modal.confirm({
-                                                title: drawerUser.isActive ? 'Khóa tài khoản?' : 'Mở khóa?',
-                                                content: `Xác nhận ${drawerUser.isActive ? 'khóa' : 'mở khóa'} tài khoản "${drawerUser.fullName}"?`,
-                                                okText: 'Đồng ý',
-                                                cancelText: 'Hủy',
-                                                onOk: () => handleToggleLock(drawerUser),
-                                            });
-                                        }}
-                                        className="text-xs"
-                                    >
-                                        {drawerUser.isActive ? 'Khóa tài khoản' : 'Mở khóa'}
-                                    </Button>
+                                    {canManageUser && (
+                                        <Button
+                                            icon={<EditOutlined />}
+                                            onClick={() => handleEdit(drawerUser)}
+                                            className="text-xs"
+                                        >
+                                            Sửa thông tin
+                                        </Button>
+                                    )}
+                                    {canOpenPermForRecord(drawerUser) && (
+                                        <Button
+                                            icon={<SafetyCertificateOutlined />}
+                                            onClick={() => handleOpenPermModal(drawerUser)}
+                                            className="text-xs"
+                                        >
+                                            Phân quyền kiêm nhiệm
+                                        </Button>
+                                    )}
+                                    {canManageUser && (
+                                        <Button
+                                            icon={<KeyOutlined />}
+                                            onClick={() => {
+                                                Modal.confirm({
+                                                    title: 'Reset mật khẩu?',
+                                                    content: `Mật khẩu mới sẽ quay về mã số người dùng: ${drawerUser.code}`,
+                                                    okText: 'Reset',
+                                                    cancelText: 'Hủy',
+                                                    onOk: () => handleResetPassword(drawerUser),
+                                                });
+                                            }}
+                                            className="text-xs"
+                                        >
+                                            Reset mật khẩu
+                                        </Button>
+                                    )}
+                                    {canManageUser && (
+                                        <Button
+                                            danger={drawerUser.isActive}
+                                            icon={drawerUser.isActive ? <LockOutlined /> : <UnlockOutlined />}
+                                            onClick={() => {
+                                                Modal.confirm({
+                                                    title: drawerUser.isActive ? 'Khóa tài khoản?' : 'Mở khóa?',
+                                                    content: `Xác nhận ${drawerUser.isActive ? 'khóa' : 'mở khóa'} tài khoản "${drawerUser.fullName}"?`,
+                                                    okText: 'Đồng ý',
+                                                    cancelText: 'Hủy',
+                                                    onOk: () => handleToggleLock(drawerUser),
+                                                });
+                                            }}
+                                            className="text-xs"
+                                        >
+                                            {drawerUser.isActive ? 'Khóa tài khoản' : 'Mở khóa'}
+                                        </Button>
+                                    )}
                                 </div>
                             </div>
                         )}
@@ -1249,7 +1311,13 @@ function UserManagementPage() {
                 okText="Lưu nhóm quyền"
                 cancelText="Hủy"
                 confirmLoading={permSubmitting}
-                okButtonProps={{ disabled: !groupsQuery.isSuccess || !permissionsQuery.isSuccess || draftUserId !== permModal.user?.id }}
+                okButtonProps={{
+                    disabled:
+                        !groupsQuery.isSuccess ||
+                        !permissionsQuery.isSuccess ||
+                        draftUserId !== permModal.user?.id ||
+                        actionableGroups.length === 0,
+                }}
                 width={560}
                 centered
                 destroyOnHidden
@@ -1283,56 +1351,87 @@ function UserManagementPage() {
                         <QueryPanel query={permissionsQuery} />
                         <QueryPanel query={groupsQuery} empty={allGroups.length === 0 && permissionsQuery.data !== undefined}>
                         {permissionsQuery.data !== undefined && (
-                        <div className="space-y-2 max-h-[320px] overflow-y-auto">
-                            {allGroups
-                                .filter((g) => {
-                                    if (permModal.user.role === 'STUDENT') return false;
-                                    if (permModal.user.role === 'ADMIN') return g.code === 'QUAN_TRI_VIEN';
-                                    if (permModal.user.role === 'LECTURER') return g.code === 'GVHD' || g.code === 'GIAO_VU';
-                                    return true;
-                                })
-                                .map((group) => {
-                                    const checked = selectedGroupIds.includes(group.id);
-                                    return (
-                                        <label
-                                            key={group.id}
-                                            className={`flex items-start gap-3 p-3 rounded-xl border cursor-pointer transition-all ${
-                                                checked
-                                                    ? 'border-teal-300 bg-teal-50/70 shadow-xs'
-                                                    : 'border-slate-200 bg-white hover:border-slate-300'
-                                            }`}
-                                        >
-                                            <input
-                                                type="checkbox"
-                                                className="mt-1 accent-teal-600"
-                                                checked={checked}
-                                                onChange={(e) => {
-                                                    if (e.target.checked) {
-                                                        setSelectedGroupIds((prev) => [...prev, group.id]);
-                                                    } else {
-                                                        setSelectedGroupIds((prev) => prev.filter((id) => id !== group.id));
-                                                    }
-                                                }}
-                                            />
-                                            <div className="min-w-0">
-                                                <div className="flex items-center gap-2">
-                                                    <code className="text-xs bg-teal-100 text-teal-800 px-1.5 py-0.5 rounded font-mono font-bold">
-                                                        {group.code}
-                                                    </code>
-                                                    <span className="text-sm font-semibold text-slate-900">{group.name}</span>
-                                                    {group.isSystem && (
-                                                        <Tag color="gold" className="text-[10px] m-0">
-                                                            Hệ thống
-                                                        </Tag>
-                                                    )}
+                        <div className="space-y-3">
+                            {lockedExistingGroups.length > 0 && (
+                                <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
+                                    <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-600">
+                                        <LockOutlined className="text-slate-500" />
+                                        <span>Nhóm quyền hiện có (ngoài thẩm quyền chỉnh sửa)</span>
+                                    </div>
+                                    <div className="flex flex-wrap gap-1.5">
+                                        {lockedExistingGroups.map((group) => (
+                                            <Tag key={group.id} color="default" className="text-xs font-semibold m-0">
+                                                {group.name} ({group.code})
+                                            </Tag>
+                                        ))}
+                                    </div>
+                                </div>
+                            )}
+
+                            {actionableGroups.length === 0 ? (
+                                <Alert
+                                    type="info"
+                                    showIcon
+                                    message="Không có nhóm quyền nào trong thẩm quyền thao tác của bạn cho tài khoản này."
+                                />
+                            ) : (
+                                <div className="space-y-2 max-h-[320px] overflow-y-auto">
+                                    {actionableGroups.map((group) => {
+                                        const checked = selectedGroupIds.includes(group.id);
+                                        const isRevokeOnly = !group.canAssign && group.canRemove;
+                                        const isBootstrapVienTruong = group.code === 'VIEN_TRUONG' && !hasAcademicAuthority && group.canAssign;
+                                        return (
+                                            <label
+                                                key={group.id}
+                                                className={`flex items-start gap-3 p-3 rounded-xl border cursor-pointer transition-all ${
+                                                    checked
+                                                        ? 'border-teal-300 bg-teal-50/70 shadow-xs'
+                                                        : 'border-slate-200 bg-white hover:border-slate-300'
+                                                }`}
+                                            >
+                                                <input
+                                                    type="checkbox"
+                                                    className="mt-1 accent-teal-600"
+                                                    checked={checked}
+                                                    onChange={(e) => {
+                                                        if (e.target.checked) {
+                                                            setSelectedGroupIds((prev) => [...new Set([...prev, group.id])]);
+                                                        } else {
+                                                            setSelectedGroupIds((prev) => prev.filter((id) => id !== group.id));
+                                                        }
+                                                    }}
+                                                />
+                                                <div className="min-w-0">
+                                                    <div className="flex items-center gap-2 flex-wrap">
+                                                        <code className="text-xs bg-teal-100 text-teal-800 px-1.5 py-0.5 rounded font-mono font-bold">
+                                                            {group.code}
+                                                        </code>
+                                                        <span className="text-sm font-semibold text-slate-900">{group.name}</span>
+                                                        {group.isSystem && (
+                                                            <Tag color="gold" className="text-[10px] m-0">
+                                                                Hệ thống
+                                                            </Tag>
+                                                        )}
+                                                        {isRevokeOnly && (
+                                                            <Tag color="orange" className="text-[10px] m-0">
+                                                                Chỉ được gỡ
+                                                            </Tag>
+                                                        )}
+                                                        {isBootstrapVienTruong && (
+                                                            <Tag color="purple" className="text-[10px] m-0">
+                                                                Khởi tạo Viện trưởng
+                                                            </Tag>
+                                                        )}
+                                                    </div>
+                                                    <p className="text-xs text-slate-500 mt-1">
+                                                        {group.description || `${group.permissions?.length || 0} quyền hạn chi tiết`}
+                                                    </p>
                                                 </div>
-                                                <p className="text-xs text-slate-500 mt-1">
-                                                    {group.description || `${group.permissions?.length || 0} quyền hạn chi tiết`}
-                                                </p>
-                                            </div>
-                                        </label>
-                                    );
-                                })}
+                                            </label>
+                                        );
+                                    })}
+                                </div>
+                            )}
                         </div>
                         )}
                         </QueryPanel>

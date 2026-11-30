@@ -341,14 +341,21 @@ describe('Task 3: 6-Document Defense Dossier, Multi-Version Uploads, 00:00 Defen
         // Upload v1 for all 4 types
         const types = ['REPORT_WORD', 'REPORT_PDF', 'DEMO_VIDEO', 'SLIDE_PPTX'];
         for (const docType of types) {
-            const res = await request(app)
-                .post('/api/archives/registration/100/files')
-                .set('Authorization', 'Bearer student-token')
-                .send({
+            const payload = docType === 'DEMO_VIDEO'
+                ? {
+                    documentType: docType,
+                    demoVideoExternalUrl: 'https://storage.example.com/files/demo_video_v1.bin',
+                    fileName: 'demo_video_v1.bin',
+                }
+                : {
                     documentType: docType,
                     fileUrl: `https://storage.example.com/files/${docType.toLowerCase()}_v1.bin`,
                     fileName: `${docType.toLowerCase()}_v1.bin`,
-                });
+                };
+            const res = await request(app)
+                .post('/api/archives/registration/100/files')
+                .set('Authorization', 'Bearer student-token')
+                .send(payload);
             expect(res.status).toBe(200);
             expect(res.body.success).toBe(true);
             expect(res.body.data.version.versionNumber).toBe(1);
@@ -532,7 +539,7 @@ describe('Task 3: 6-Document Defense Dossier, Multi-Version Uploads, 00:00 Defen
             .set('Authorization', 'Bearer student-token')
             .send({
                 documentType: 'DEMO_VIDEO',
-                fileUrl: 'https://storage.example.com/demo_video_too_late.mp4',
+                demoVideoExternalUrl: 'https://storage.example.com/demo_video_too_late.mp4',
                 fileName: 'demo_video_too_late.mp4',
                 now: windowClosedTime.toISOString(),
             });

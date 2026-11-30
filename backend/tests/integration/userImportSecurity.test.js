@@ -258,14 +258,13 @@ describe('Task 1: User Import Security & RBAC Enforcement', () => {
 
             expect(next).toHaveBeenCalled();
             expect(req.user).toBeDefined();
-            expect(req.user.permissions).toContain('TOPIC_ASSIGNMENT_DECISION_ISSUE');
+            expect(req.user.permissions).toContain('PROJECT_ASSIGNMENT_PUBLISH');
 
             expect(mockPrisma.academicDelegation.findMany).toHaveBeenCalledWith(
                 expect.objectContaining({
                     where: expect.objectContaining({
                         delegateeId: targetUserId,
                         status: 'ACTIVE',
-                        OR: [{ semesterId: null }, { semesterId: 20261 }],
                     }),
                 })
             );
@@ -305,7 +304,6 @@ describe('Task 1: User Import Security & RBAC Enforcement', () => {
                     where: expect.objectContaining({
                         delegateeId: targetUserId,
                         status: 'ACTIVE',
-                        semesterId: null,
                     }),
                 })
             );

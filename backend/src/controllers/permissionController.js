@@ -21,8 +21,11 @@ const listAllPermissions = async (req, res, next) => {
 
 const listAllGroups = async (req, res, next) => {
   try {
-    const groups = await listGroups();
-    res.json({ success: true, data: groups });
+    const result = await listGroups(req.user);
+    if (Array.isArray(result)) {
+      return res.json({ success: true, data: result });
+    }
+    res.json({ success: true, data: result.groups, meta: result.meta });
   } catch (error) {
     next(error);
   }

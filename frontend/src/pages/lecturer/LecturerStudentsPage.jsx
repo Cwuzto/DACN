@@ -19,6 +19,7 @@ import { useBm02aQueue } from '../../queries/bm02aQueries';
 import { canViewFeature, getEffectivePermissions } from '../../auth/policyEvaluator';
 import SupervisedStudentList from '../../components/lecturer/SupervisedStudentList';
 import ContentSkeleton from '../../components/common/ContentSkeleton';
+import { formatSemesterLabel } from '../../utils/semesterDisplay';
 
 const getAcademicStep = (status) => {
     switch (status) {
@@ -84,7 +85,7 @@ export default function LecturerStudentsPage() {
     );
 
     const semesterOptions = useMemo(
-        () => semesters.map((sem) => ({ value: sem.id, label: sem.name })),
+        () => semesters.map((sem) => ({ value: sem.id, label: formatSemesterLabel(sem) })),
         [semesters]
     );
 

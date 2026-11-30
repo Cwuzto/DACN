@@ -399,7 +399,7 @@ function DashboardPage() {
                             <div className="flex items-center gap-2 flex-wrap shrink-0">
                                 <Button
                                     icon={<CalendarOutlined aria-hidden="true" />}
-                                    onClick={() => handleNavigateTarget(selectedSemesterId ? `/admin/project-enrollments?semesterId=${selectedSemesterId}` : '/admin/project-enrollments')}
+                                    onClick={() => handleNavigateTarget(selectedSemesterId ? `/admin/project-periods/${selectedSemesterId}?tab=coordination` : '/admin/project-periods')}
                                     className="text-xs font-semibold"
                                 >
                                     Điều phối SV &amp; GV

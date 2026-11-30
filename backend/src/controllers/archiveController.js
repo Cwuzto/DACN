@@ -28,8 +28,11 @@ const getLetterGrade = (score) => {
 const hasPermission = (user, permissionCode) => (user.permissions || []).includes(permissionCode);
 
 const hasInstituteArchiveScope = (user) => (
-    hasPermission(user, PERMISSIONS.FINAL_DOCUMENT_REVIEW)
-    && hasPermission(user, PERMISSIONS.PROJECT_ASSIGNMENT_PUBLISH)
+    hasPermission(user, PERMISSIONS.ARCHIVE_ACADEMIC_AFFAIRS_REVIEW)
+    || (
+        hasPermission(user, PERMISSIONS.FINAL_DOCUMENT_REVIEW)
+        && hasPermission(user, PERMISSIONS.PROJECT_ASSIGNMENT_PUBLISH)
+    )
 );
 
 const canAccessRegistrationArchive = (user, registration) => {
@@ -563,6 +566,7 @@ const getClearanceCertificate = async (req, res, next) => {
                 archive: {
                     include: {
                         reviewer: { select: { fullName: true, code: true, academicTitle: true, role: true } },
+                        certificateSignedBy: { select: { fullName: true, code: true, academicTitle: true, role: true } },
                     },
                 },
             },
@@ -590,9 +594,9 @@ const getClearanceCertificate = async (req, res, next) => {
         const finalScore = registration.defenseResult?.finalScore ?? null;
         const gradeInfo = getLetterGrade(finalScore);
         const year = new Date().getFullYear();
-        const certCode = `TDMU-DA-CERT-${year}-${String(registration.id).padStart(5, '0')}`;
-        const issueDate = archive?.reviewedAt || new Date();
-        const verificationHash = generateCertificateVerificationHash({
+        const certCode = archive?.certificateNumber || `TDMU-DA-CERT-${year}-${String(registration.id).padStart(5, '0')}`;
+        const issueDate = archive?.certificateSignedAt || archive?.reviewedAt || new Date();
+        const verificationHash = archive?.certificatePayloadHash || generateCertificateVerificationHash({
             certificateNumber: certCode,
             studentCode: registration.student?.code,
             topicTitle: registration.topic?.title,
@@ -606,6 +610,11 @@ const getClearanceCertificate = async (req, res, next) => {
                 certificateNumber: certCode,
                 verificationHash,
                 issueDate,
+                pdfUrl: archive?.certificatePdfUrl || null,
+                certificatePdfUrl: archive?.certificatePdfUrl || null,
+                certificatePdfAssetId: archive?.certificatePdfAssetId || null,
+                instituteDirectorName: archive?.certificateSignedBy?.fullName || 'Viện trưởng Viện Công nghệ số',
+                instituteSignedAt: archive?.certificateSignedAt || null,
                 student: {
                     fullName: registration.student?.fullName,
                     code: registration.student?.code,

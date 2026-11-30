@@ -2,6 +2,7 @@ const prisma = require('../config/database');
 const { computeCanonicalPayloadHash, recordSignatureEvent } = require('./electronicSignatureService');
 const { generateImmutableAcademicPdf } = require('./academicPdfService');
 const { validateAcademicScope } = require('./academicScopeService');
+const { safeNotify } = require('./notificationService');
 
 class BM02AWorkflowError extends Error {
     constructor(message, code, statusCode = 400) {
@@ -249,7 +250,7 @@ async function studentSignAndSubmitBM02A({
             signatureImageId,
             ipAddress,
             userAgent,
-        }, { tx });
+        }, { tx, uploadService: options.uploadService });
 
         await tx.bM02AFormVersion.update({
             where: { id: currentVersion.id },
@@ -265,10 +266,20 @@ async function studentSignAndSubmitBM02A({
         return updated;
     };
 
-    if (options.tx) {
-        return executeSign(options.tx);
+    const result = options.tx ? await executeSign(options.tx) : await prisma.$transaction(executeSign);
+
+    const mentorId = request.registration?.topic?.mentorId;
+    if (mentorId) {
+        await safeNotify({
+            userId: mentorId,
+            title: 'Sinh viên đã gửi đơn điều chỉnh tên đề tài (BM02-A)',
+            content: `Sinh viên đã ký và gửi đơn điều chỉnh tên đề tài BM02-A sang "${currentVersion.proposedTitle}". Vui lòng xem xét và ký xác nhận.`,
+            type: 'SUBMISSION',
+            referenceUrl: '/lecturer/approvals',
+        }, 'studentSignAndSubmitBM02A');
     }
-    return prisma.$transaction(executeSign);
+
+    return result;
 }
 
 /**
@@ -341,7 +352,7 @@ async function advisorSignBM02A({
             signatureImageId,
             ipAddress,
             userAgent,
-        }, { tx });
+        }, { tx, uploadService: options.uploadService });
 
         await tx.bM02AFormVersion.update({
             where: { id: currentVersion.id },
@@ -357,10 +368,20 @@ async function advisorSignBM02A({
         return updated;
     };
 
-    if (options.tx) {
-        return executeSign(options.tx);
+    const result = options.tx ? await executeSign(options.tx) : await prisma.$transaction(executeSign);
+
+    const studentId = request.registration?.studentId || request.createdById;
+    if (studentId) {
+        await safeNotify({
+            userId: studentId,
+            title: 'GVHD đã ký duyệt đơn điều chỉnh tên đề tài (BM02-A)',
+            content: `GVHD đã ký xác nhận đơn điều chỉnh tên đề tài BM02-A ("${currentVersion.proposedTitle}"). Hồ sơ đã được chuyển đến Phụ trách bộ môn xem xét phê duyệt.`,
+            type: 'APPROVAL',
+            referenceUrl: '/student/submissions?work=BM02A',
+        }, 'advisorSignBM02A');
     }
-    return prisma.$transaction(executeSign);
+
+    return result;
 }
 
 /**
@@ -437,7 +458,7 @@ async function departmentSignBM02A({
             signatureImageId,
             ipAddress,
             userAgent,
-        }, { tx });
+        }, { tx, uploadService: options.uploadService });
 
         const pdfResult = await generateImmutableAcademicPdf({
             docType: 'BM02A',
@@ -485,7 +506,7 @@ async function departmentSignBM02A({
                     payloadHash: currentVersion.payloadHash,
                 },
             ],
-        }, { tx });
+        }, { tx, uploadService: options.uploadService });
 
         await tx.bM02AFormVersion.update({
             where: { id: currentVersion.id },
@@ -509,10 +530,20 @@ async function departmentSignBM02A({
         return { ...updated, pdfResult };
     };
 
-    if (options.tx) {
-        return executeSign(options.tx);
+    const result = options.tx ? await executeSign(options.tx) : await prisma.$transaction(executeSign);
+
+    const studentId = request.registration?.studentId || request.createdById;
+    if (studentId) {
+        await safeNotify({
+            userId: studentId,
+            title: 'Đơn điều chỉnh tên đề tài (BM02-A) đã được phê duyệt',
+            content: `Phụ trách bộ môn đã ký phê duyệt đơn điều chỉnh tên đề tài BM02-A sang "${currentVersion.proposedTitle}". Hồ sơ đang chờ ban hành phụ lục quyết định.`,
+            type: 'APPROVAL',
+            referenceUrl: '/student/submissions?work=BM02A',
+        }, 'departmentSignBM02A');
     }
-    return prisma.$transaction(executeSign);
+
+    return result;
 }
 
 /**
@@ -595,7 +626,7 @@ async function returnBM02A({
             action: targetStatus === 'RETURNED_FOR_CORRECTION' ? 'RETURN' : 'REJECT',
             expectedPayloadHash: currentVersion.payloadHash,
             rejectionOrReturnReason: reason,
-        }, { tx });
+        }, { tx, uploadService: options.uploadService });
 
         await tx.bM02AFormVersion.update({
             where: { id: currentVersion.id },
@@ -615,10 +646,26 @@ async function returnBM02A({
         return updated;
     };
 
-    if (options.tx) {
-        return executeReturn(options.tx);
+    const result = options.tx ? await executeReturn(options.tx) : await prisma.$transaction(executeReturn);
+
+    const studentId = request.registration?.studentId || request.createdById;
+    if (studentId) {
+        const isReturned = targetStatus === 'RETURNED_FOR_CORRECTION';
+        const actorLabel = actorRole === 'ADVISOR' ? 'GVHD' : 'Phụ trách bộ môn';
+        await safeNotify({
+            userId: studentId,
+            title: isReturned
+                ? 'Đơn điều chỉnh tên đề tài (BM02-A) cần chỉnh sửa'
+                : 'Đơn điều chỉnh tên đề tài (BM02-A) bị từ chối',
+            content: isReturned
+                ? `${actorLabel} đã trả lại đơn điều chỉnh tên đề tài BM02-A để bạn chỉnh sửa. Lý do: ${reason || 'Không nêu rõ'}.`
+                : `${actorLabel} đã từ chối đơn điều chỉnh tên đề tài BM02-A. Lý do: ${reason || 'Không nêu rõ'}.`,
+            type: 'APPROVAL',
+            referenceUrl: '/student/submissions?work=BM02A',
+        }, `returnBM02A:${targetStatus}`);
     }
-    return prisma.$transaction(executeReturn);
+
+    return result;
 }
 
 /**

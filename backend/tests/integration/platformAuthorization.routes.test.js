@@ -36,6 +36,7 @@ jest.mock('../../src/controllers/semesterController', () => {
     const ok = jest.fn((_req, res) => res.json({ success: true }));
     return {
         getAllSemesters: ok,
+        getSemesterReadiness: ok,
         getSemesterById: ok,
         createSemester: ok,
         updateSemester: ok,

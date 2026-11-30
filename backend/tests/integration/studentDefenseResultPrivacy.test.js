@@ -141,7 +141,14 @@ describe('Integration - Student Defense Result Privacy & BM02-A IDOR Protection'
                     role: 'ADMIN',
                     department: 'CNTT',
                     isActive: true,
-                    permissionGroups: [],
+                    permissionGroups: [
+                        {
+                            permissionGroup: {
+                                code: 'QUAN_TRI_VIEN',
+                                permissions: [{ permission: { code: 'VIEW_PROJECT_OVERSIGHT' } }],
+                            },
+                        },
+                    ],
                 };
             }
             return null;

@@ -1,4 +1,4 @@
-import React, { useRef } from 'react';
+import React, { useRef, useState } from 'react';
 import {
     Modal,
     Button,
@@ -7,6 +7,7 @@ import {
     Typography,
     Divider,
     Space,
+    message,
 } from 'antd';
 import {
     PrinterOutlined,
@@ -15,6 +16,7 @@ import {
     DownloadOutlined,
     QrcodeOutlined,
 } from '@ant-design/icons';
+import { getAssetDownloadUrl } from '../../services/resumableUploadService';
 
 const { Text, Title } = Typography;
 
@@ -27,6 +29,7 @@ export default function ClearanceCertificateModal({
     certificate,
 }) {
     const printRef = useRef(null);
+    const [downloadingPdf, setDownloadingPdf] = useState(false);
     const isOpen = openProp !== undefined ? openProp : visible;
     const handleClose = onClose || onCancel;
     const effectiveData = certificate || certificateData;
@@ -38,6 +41,8 @@ export default function ClearanceCertificateModal({
         verificationHash = '',
         issueDate = new Date(),
         pdfUrl = '',
+        certificatePdfUrl = '',
+        certificatePdfAssetId = null,
         effectiveTopicTitle = '',
         student = {},
         topic = {},
@@ -48,6 +53,31 @@ export default function ClearanceCertificateModal({
         instituteDirectorName = 'Viện trưởng Viện Công nghệ số',
         instituteSignedAt = null,
     } = effectiveData;
+
+    const resolvedPdfUrl = pdfUrl || certificatePdfUrl || '';
+    const extractedAssetId = certificatePdfAssetId || (resolvedPdfUrl.match(/\/api\/assets\/([^/]+)\/download/i)?.[1] ?? null);
+
+    const handleDownloadPdf = async () => {
+        if (extractedAssetId) {
+            try {
+                setDownloadingPdf(true);
+                const dl = await getAssetDownloadUrl(extractedAssetId);
+                const targetUrl = dl?.downloadUrl || dl?.url || dl?.data?.downloadUrl || dl?.data?.url;
+                if (targetUrl) {
+                    window.open(targetUrl, '_blank', 'noopener,noreferrer');
+                    return;
+                }
+            } catch (err) {
+                message.error(err?.message || 'Không thể lấy liên kết tải Giấy xác nhận PDF.');
+                return;
+            } finally {
+                setDownloadingPdf(false);
+            }
+        }
+        if (resolvedPdfUrl) {
+            window.open(resolvedPdfUrl, '_blank', 'noopener,noreferrer');
+        }
+    };
 
     const finalTopicTitle = effectiveTopicTitle || topic.effectiveTopicTitle || topic.title || 'Đề tài tốt nghiệp';
     const displayFinalScore = evaluation.roundedFinalScore !== null && evaluation.roundedFinalScore !== undefined
@@ -78,10 +108,11 @@ export default function ClearanceCertificateModal({
                     </span>
                     <Space>
                         <Button onClick={handleClose}>Đóng</Button>
-                        {pdfUrl && (
+                        {(resolvedPdfUrl || extractedAssetId) && (
                             <Button
                                 icon={<DownloadOutlined />}
-                                onClick={() => window.open(pdfUrl, '_blank')}
+                                loading={downloadingPdf}
+                                onClick={handleDownloadPdf}
                             >
                                 Tải Giấy xác nhận PDF
                             </Button>

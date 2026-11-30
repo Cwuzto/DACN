@@ -33,6 +33,7 @@ import {
 } from '@ant-design/icons';
 import { reportService } from '../../services/reportService';
 import { useSemesters } from '../../queries/semesterQueries';
+import { formatSemesterLabel } from '../../utils/semesterDisplay';
 import { useReportOverview, useLecturerWorkload } from '../../queries/reportQueries';
 import useAuthStore from '../../stores/authStore';
 import { queryKeys } from '../../query/queryKeys';
@@ -469,7 +470,7 @@ export default function AcademicReportsPage() {
                         className="w-60"
                         options={semesters.map((s) => ({
                             value: s.id,
-                            label: `${s.name}${['ONGOING', 'REGISTRATION', 'DEFENSE'].includes(s.status) ? ' (Hiện tại)' : ''}`,
+                            label: `${formatSemesterLabel(s)}${['ONGOING', 'REGISTRATION', 'DEFENSE'].includes(s.status) ? ' (Hiện tại)' : ''}`,
                         }))}
                     />
 

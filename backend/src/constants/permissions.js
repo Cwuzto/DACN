@@ -319,8 +319,8 @@ const PERMISSION_CATALOG = Object.freeze([
     label: 'Xem tổng hợp điểm hội đồng bảo vệ',
     module: 'DEFENSE',
     kind: 'VIEW',
-    protectedDomain: 'ACADEMIC',
-    eligibleRoles: ["LECTURER"],
+    protectedDomain: 'TECHNICAL',
+    eligibleRoles: ["ADMIN","LECTURER"],
     scopeTypes: ["SEMESTER","RESOURCE"],
   },
   {
@@ -760,8 +760,8 @@ const PERMISSION_CATALOG = Object.freeze([
     label: 'Xem trung tâm chấm & khóa sổ điểm',
     module: 'DEFENSE',
     kind: 'VIEW',
-    protectedDomain: 'ACADEMIC',
-    eligibleRoles: ["LECTURER"],
+    protectedDomain: 'TECHNICAL',
+    eligibleRoles: ["ADMIN","LECTURER"],
     scopeTypes: ["SEMESTER","DEPARTMENT"],
   },
   {
@@ -778,8 +778,8 @@ const PERMISSION_CATALOG = Object.freeze([
     label: 'Xem công bố kết quả bảo vệ',
     module: 'DEFENSE',
     kind: 'VIEW',
-    protectedDomain: 'ACADEMIC',
-    eligibleRoles: ["LECTURER"],
+    protectedDomain: 'TECHNICAL',
+    eligibleRoles: ["ADMIN","LECTURER"],
     scopeTypes: ["SEMESTER","DEPARTMENT"],
   },
   {
@@ -1001,6 +1001,9 @@ const TECHNICAL_PERMISSIONS = Object.freeze([
   'DEFENSE_MEMBER_REPLACE',
   'VIEW_COUNCIL_ASSIGNMENTS',
   'VIEW_DEFENSE_ASSIGNMENTS',
+  'DEFENSE_SCORE_VIEW',
+  'VIEW_RESULT_LOCKS',
+  'VIEW_RESULT_PUBLICATIONS',
 ]);
 
 const academicProtectedPermissions = [
@@ -1050,7 +1053,6 @@ const academicProtectedPermissions = [
   'VIEW_BM04_EVALUATIONS',
   // Hội đồng bảo vệ & Điểm số
   'DEFENSE_SCORE_SUBMIT',
-  'DEFENSE_SCORE_VIEW',
   'RESULT_LOCK',
   'DEFENSE_RESULT_APPROVE',
   'RESULT_PUBLISH',
@@ -1058,11 +1060,9 @@ const academicProtectedPermissions = [
   'RUBRIC_LOCK',
   'DEFENSE_SCOREBOOK_RETURN',
   'VIEW_DEFENSE_GRADING',
-  'VIEW_RESULT_LOCKS',
   'VIEW_DEFENSE_LOCK_LEDGER',
   'VIEW_DEFENSE_RESULTS_APPROVAL',
   'VIEW_DEFENSE_RESULT_APPROVALS',
-  'VIEW_RESULT_PUBLICATIONS',
   // Lưu chiểu số & Ủy quyền
   'FINAL_DOCUMENT_REVIEW',
   'ARCHIVE_MENTOR_REVIEW',
@@ -1210,6 +1210,7 @@ const DEFAULT_GROUPS = [
       'VIEW_CLEARANCE_CERTIFICATES',
       'VIEW_PROJECT_PERIODS',
       'VIEW_SEMESTERS',
+      'VIEW_USERS',
     ],
   },
   {

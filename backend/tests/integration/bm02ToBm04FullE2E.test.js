@@ -1849,6 +1849,7 @@ describe('BM02 to BM04 Academic Lifecycle Full End-to-End Integration Test', () 
         test('sweep job auto-terminates overdue review with SYSTEM_TIMEOUT and reviewedById: null', async () => {
             const sweepTime = new Date('2026-11-20T12:00:00Z');
 
+            mockUser.findFirst.mockResolvedValue({ id: 1, role: 'ADMIN', isActive: true });
             mockTopicAssignmentDecision.findMany.mockResolvedValue([]);
             mockBM02AAdjustmentRequest.findMany.mockResolvedValue([]);
             mockBM03ProgressRecord.findMany.mockResolvedValue([]);
@@ -1893,6 +1894,7 @@ describe('BM02 to BM04 Academic Lifecycle Full End-to-End Integration Test', () 
         test('sweep job auto-completes overdue 48h BM03 ack and opens Task(BM04)', async () => {
             const sweepTime = new Date('2026-11-20T12:00:00Z');
 
+            mockUser.findFirst.mockResolvedValue({ id: 1, role: 'ADMIN', isActive: true });
             mockTopicAssignmentDecision.findMany.mockResolvedValue([]);
             mockBM02AAdjustmentRequest.findMany.mockResolvedValue([]);
             mockInstituteStopReview.findMany.mockResolvedValue([]);
@@ -2142,6 +2144,7 @@ describe('BM02 to BM04 Academic Lifecycle Full End-to-End Integration Test', () 
         test('sweep job auto-finalizes overdue InstituteDefenseReview to AUTO_NOT_ELIGIBLE with 0 fake signatures', async () => {
             const sweepTime = new Date('2026-11-20T12:00:00Z');
 
+            mockUser.findFirst.mockResolvedValue({ id: 1, role: 'ADMIN', isActive: true });
             mockTopicAssignmentDecision.findMany.mockResolvedValue([]);
             mockBM02AAdjustmentRequest.findMany.mockResolvedValue([]);
             mockInstituteStopReview.findMany.mockResolvedValue([]);
@@ -2270,7 +2273,7 @@ describe('BM02 to BM04 Academic Lifecycle Full End-to-End Integration Test', () 
                 .send({ registrationIds: [registrationId] });
 
             expect(res.status).toBe(400);
-            expect(res.body.message).toContain('chưa có kết luận ĐỒNG Ý cho ra bảo vệ');
+            expect(res.body.message).toContain('chưa có kết luận BM04 hợp lệ');
         });
 
         test('rejects council assignment if advisor (mentorId) is a member of the defense council (Conflict of Interest)', async () => {
