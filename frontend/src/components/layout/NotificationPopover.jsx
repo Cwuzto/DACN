@@ -176,7 +176,7 @@ function NotificationPopover({ basePath }) {
                     </div>
                 ) : (
                     visibleItems.map((item, index) => {
-                        const meta = getNotificationTypeMeta(item.type);
+                        const meta = getNotificationTypeMeta(item.type, item);
                         const isUnread = !item.isRead;
                         return (
                             <div

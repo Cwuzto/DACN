@@ -273,7 +273,7 @@ function NotificationsPage() {
 
                             <div className="space-y-3">
                                 {group.items.map((notification, index) => {
-                                    const meta = getNotificationTypeMeta(notification.type);
+                                    const meta = getNotificationTypeMeta(notification.type, notification);
                                     const isUnread = !notification.isRead;
                                     const exactTime = dayjs(notification.createdAt).format('HH:mm DD/MM/YYYY');
 

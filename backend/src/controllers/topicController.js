@@ -670,7 +670,7 @@ const changeTopicStatus = async (req, res, next) => {
             ? `Đề tài "${topicTitle}" đã được phê duyệt.`
             : `Đề tài "${topicTitle}" đã bị từ chối. Lý do: ${rejectReason}`;
 
-        if (existing.proposedById) {
+        if (existing.proposedById && existing.proposedById !== req.user.id) {
             const proposerIsLecturer = existing.proposedBy?.role === 'LECTURER' || topic?.proposedBy?.role === 'LECTURER' || existing.proposedById === existing.mentorId;
             notifTargets.push({
                 userId: existing.proposedById,
@@ -683,7 +683,7 @@ const changeTopicStatus = async (req, res, next) => {
             });
         }
 
-        if (existing.mentorId && existing.mentorId !== existing.proposedById) {
+        if (existing.mentorId && existing.mentorId !== existing.proposedById && existing.mentorId !== req.user.id) {
             notifTargets.push({
                 userId: existing.mentorId,
                 title: notifTitle,

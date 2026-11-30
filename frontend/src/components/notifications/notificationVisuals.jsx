@@ -3,6 +3,7 @@ import {
     CalendarOutlined,
     CheckCircleOutlined,
     ClockCircleOutlined,
+    CloseCircleOutlined,
     FileTextOutlined,
     SoundOutlined,
     TrophyOutlined,
@@ -175,7 +176,44 @@ export const NOTIFICATION_FILTER_GROUPS = [
     },
 ];
 
-export const getNotificationTypeMeta = (type) => {
+const REJECTED_APPROVAL_META = {
+    key: 'APPROVAL_REJECTED',
+    label: 'Từ chối',
+    icon: <CloseCircleOutlined />,
+    gradient: 'from-[#E11D48] to-[#DC2626]',
+    pillClass: 'bg-rose-50 text-rose-700 border-rose-200/80',
+    activeChipClass: 'bg-rose-600 text-white border-rose-600 shadow-sm',
+    borderAccent: 'border-l-[#E11D48]',
+    bgTint: 'bg-rose-50/45',
+    dotColor: '#E11D48',
+    hexColor: '#E11D48',
+    tagColor: 'error',
+};
+
+const REVISION_APPROVAL_META = {
+    key: 'APPROVAL_REVISION',
+    label: 'Cần chỉnh sửa',
+    icon: <ClockCircleOutlined />,
+    gradient: 'from-[#D97706] to-[#EA580C]',
+    pillClass: 'bg-amber-50 text-amber-800 border-amber-200/80',
+    activeChipClass: 'bg-amber-600 text-white border-amber-600 shadow-sm',
+    borderAccent: 'border-l-[#D97706]',
+    bgTint: 'bg-amber-50/45',
+    dotColor: '#D97706',
+    hexColor: '#D97706',
+    tagColor: 'warning',
+};
+
+export const getNotificationTypeMeta = (type, notification = null) => {
+    if (type === 'APPROVAL' && notification) {
+        const text = `${notification.title || ''} ${notification.content || ''}`.toLowerCase();
+        if (text.includes('từ chối') || text.includes('không đạt') || text.includes('bị hủy')) {
+            return REJECTED_APPROVAL_META;
+        }
+        if (text.includes('trả sửa') || text.includes('cần chỉnh sửa') || text.includes('yêu cầu sửa')) {
+            return REVISION_APPROVAL_META;
+        }
+    }
     return NOTIFICATION_TYPE_META[type] || NOTIFICATION_TYPE_META.SYSTEM;
 };
 
