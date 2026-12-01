@@ -452,7 +452,6 @@ class StoredAssetService {
                         scanStatus: 'PASSED',
                         verifiedAt: new Date(),
                         status: 'ACTIVE',
-                        uploadSessionId: session.id,
                     },
                 });
 

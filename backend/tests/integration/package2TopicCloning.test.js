@@ -168,11 +168,11 @@ describe('Package 2 Task 2: Topic Cloning API Integration Tests', () => {
                 expect.objectContaining({
                     where: expect.objectContaining({
                         semesterId: { not: 99 },
-                        status: { in: ['APPROVED', 'COMPLETED', 'DEFENDED'] },
+                        status: 'APPROVED',
                         mentorId: 2,
                     }),
                     include: {
-                        semester: { select: { id: true, name: true, academicYear: true } },
+                        semester: { select: { id: true, name: true } },
                         projectCatalog: { select: { id: true, name: true } },
                     },
                 })
@@ -192,7 +192,7 @@ describe('Package 2 Task 2: Topic Cloning API Integration Tests', () => {
                 expect.objectContaining({
                     where: expect.objectContaining({
                         semesterId: { not: 99 },
-                        status: { in: ['APPROVED', 'COMPLETED', 'DEFENDED'] },
+                        status: 'APPROVED',
                     }),
                 })
             );
@@ -206,7 +206,7 @@ describe('Package 2 Task 2: Topic Cloning API Integration Tests', () => {
                 expect.objectContaining({
                     where: expect.objectContaining({
                         semesterId: { not: 99 },
-                        status: { in: ['APPROVED', 'COMPLETED', 'DEFENDED'] },
+                        status: 'APPROVED',
                         mentorId: 2,
                     }),
                 })

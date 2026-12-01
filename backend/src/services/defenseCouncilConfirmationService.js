@@ -160,7 +160,7 @@ async function confirmDefenseCouncilPlan(
                         id: true,
                         title: true,
                         mentorId: true,
-                        acceptedExpertise: true,
+                        expertiseAssessment: { select: { acceptedAreas: true } },
                     },
                 },
             },
@@ -270,7 +270,7 @@ async function confirmDefenseCouncilPlan(
                 }
 
                 const acceptedAreas = normalizeExpertiseAreas(
-                    reg?.topic?.acceptedExpertise || s.acceptedExpertise
+                    reg?.topic?.expertiseAssessment?.acceptedAreas || s.acceptedExpertise
                 );
                 if (acceptedAreas.length > 0) {
                     const hasMatch = members.some((m) =>

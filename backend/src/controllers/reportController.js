@@ -64,7 +64,7 @@ const getBm04QualitativeLabel = (reg) => {
     if (!bm04) return 'Chưa đánh giá';
     if (bm04.conclusion === 'AGREED_FOR_DEFENSE') return 'Đồng ý cho bảo vệ';
     if (bm04.conclusion === 'NOT_AGREED_FOR_DEFENSE') return 'Không đồng ý bảo vệ';
-    if (bm04.status === 'SIGNED') return 'Đã ký nhận xét';
+    if (bm04.status === 'SIGNED_APPROVED') return 'Đã ký nhận xét';
     return 'Đã lập nhận xét';
 };
 

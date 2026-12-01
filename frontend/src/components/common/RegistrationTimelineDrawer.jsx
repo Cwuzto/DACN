@@ -55,7 +55,13 @@ const getDotColor = (status) => {
     if (status.includes('PASSED') || status === 'COMPLETED' || status === 'ARCHIVED' || status === 'OFFICIALLY_REGISTERED') {
         return 'green';
     }
-    if (status.includes('REJECTED') || status === 'DEFENSE_FAILED' || status === 'CANCELLED' || status === 'TERMINATED') {
+    if (
+        status.includes('REJECTED') ||
+        status === 'DEFENSE_FAILED' ||
+        status.includes('TERMINATED') ||
+        status === 'DROPPED' ||
+        status === 'WITHDRAWN'
+    ) {
         return 'red';
     }
     if (status.includes('IN_PROGRESS') || status.includes('SUBMITTED') || status === 'DEFENSE_READY') {

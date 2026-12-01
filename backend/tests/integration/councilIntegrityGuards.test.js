@@ -153,7 +153,7 @@ describe('Council Integrity Guards (Completed Semester & Student Removal Lock)',
                 student: { fullName: 'Nguyễn Văn A', code: '2200001' },
                 topic: { title: 'Đề tài 1' },
                 defenseResult: { id: 50, finalGrade: 8.5 },
-                defenseMemberScores: [{ id: 1, score: 8.5 }],
+                memberScores: [{ id: 1, score: 8.5 }],
             });
 
             const res = await request(app)
@@ -185,7 +185,7 @@ describe('Council Integrity Guards (Completed Semester & Student Removal Lock)',
                 student: { fullName: 'Trần Văn B', code: '2200002' },
                 topic: { title: 'Đề tài 2' },
                 defenseResult: null,
-                defenseMemberScores: [],
+                memberScores: [],
             });
 
             const res = await request(app)
@@ -214,8 +214,8 @@ describe('Council Integrity Guards (Completed Semester & Student Removal Lock)',
                 status: 'IN_PROGRESS',
                 student: { fullName: 'Lê Thị C', code: '2200003' },
                 topic: { title: 'Đề tài 3' },
-                bM01Evaluations: [
-                    { id: 99, outlineCouncilId: 30, status: 'PASSED' },
+                bm01Evaluations: [
+                    { id: 99, councilId: 30, status: 'PASSED' },
                 ],
             });
 
@@ -248,7 +248,7 @@ describe('Council Integrity Guards (Completed Semester & Student Removal Lock)',
                 student: { fullName: 'Phạm Văn D', code: '2200004' },
                 topic: { title: 'Đề tài 4' },
                 defenseResult: null,
-                defenseMemberScores: [],
+                memberScores: [],
             });
 
             prisma.topicRegistration.updateMany.mockResolvedValue({ count: 1 });

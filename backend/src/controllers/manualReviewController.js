@@ -83,12 +83,12 @@ const getManualReviewCaseDetail = async (req, res, next) => {
                         },
                         semester: true,
                         tasks: {
-                            select: { id: true, title: true, type: true, status: true, isBypassed: true, bypassReason: true },
+                            select: { id: true, title: true, taskType: true, status: true, isBypassed: true, bypassReason: true },
                         },
                         defenseResult: true,
                         memberScores: {
                             include: {
-                                lecturer: { select: { id: true, fullName: true } },
+                                evaluator: { select: { id: true, fullName: true } },
                             },
                         },
                         archive: true,

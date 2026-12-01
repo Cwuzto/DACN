@@ -1026,8 +1026,8 @@ const removeRegistrationFromCouncil = async (req, res, next) => {
                 student: { select: { fullName: true, code: true } },
                 topic: { select: { title: true } },
                 defenseResult: { select: { id: true } },
-                defenseMemberScores: { select: { id: true } },
-                bM01Evaluations: { select: { id: true, outlineCouncilId: true } },
+                memberScores: { select: { id: true } },
+                bm01Evaluations: { select: { id: true, councilId: true } },
             },
         });
 
@@ -1036,7 +1036,7 @@ const removeRegistrationFromCouncil = async (req, res, next) => {
         }
 
         if (council.councilType === 'DEFENSE_COUNCIL') {
-            const hasDefenseScore = Boolean(targetReg.defenseResult || (targetReg.defenseMemberScores && targetReg.defenseMemberScores.length > 0));
+            const hasDefenseScore = Boolean(targetReg.defenseResult || (targetReg.memberScores && targetReg.memberScores.length > 0));
             const isDefendedStatus = ['DEFENDED', 'DEFENSE_PASSED', 'DEFENSE_FAILED', 'COMPLETED'].includes(targetReg.status);
             if (hasDefenseScore || isDefendedStatus) {
                 return res.status(400).json({
@@ -1053,8 +1053,8 @@ const removeRegistrationFromCouncil = async (req, res, next) => {
                 });
             }
         } else if (council.councilType === 'OUTLINE_REVIEW') {
-            const hasOutlineEvaluation = (targetReg.bM01Evaluations || []).some(
-                (ev) => ev.outlineCouncilId === councilId
+            const hasOutlineEvaluation = (targetReg.bm01Evaluations || []).some(
+                (ev) => ev.councilId === councilId
             );
             if (hasOutlineEvaluation) {
                 return res.status(400).json({
@@ -1167,8 +1167,17 @@ const deleteCouncil = async (req, res, next) => {
         }
 
         const [hasDefenseResult, hasOutlineEval] = await Promise.all([
-            prisma.defenseResult.findFirst({ where: { councilId: parsedId } }),
-            prisma.bM01Evaluation.findFirst({ where: { outlineCouncilId: parsedId } }),
+            prisma.defenseResult.findFirst({
+                where: {
+                    registration: {
+                        OR: [
+                            { defenseCouncilId: parsedId },
+                            { councilId: parsedId },
+                        ],
+                    },
+                },
+            }),
+            prisma.bM01Evaluation.findFirst({ where: { councilId: parsedId } }),
         ]);
 
         if (hasDefenseResult || hasOutlineEval) {
@@ -1786,7 +1795,7 @@ const adjustStudentDefenseSchedule = async (req, res, next) => {
             include: {
                 members: {
                     where: { isActive: true },
-                    select: { id: true, lecturerId: true, userId: true, isActive: true },
+                    select: { id: true, lecturerId: true, isActive: true },
                 },
             },
         });

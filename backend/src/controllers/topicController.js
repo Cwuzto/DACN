@@ -1029,7 +1029,7 @@ const getCloneableTopics = async (req, res, next) => {
         });
 
         const where = {
-            status: { in: ['APPROVED', 'COMPLETED', 'DEFENDED'] },
+            status: 'APPROVED',
         };
 
         if (activeSemester?.id) {
@@ -1049,7 +1049,7 @@ const getCloneableTopics = async (req, res, next) => {
             where,
             include: {
                 semester: {
-                    select: { id: true, name: true, academicYear: true },
+                    select: { id: true, name: true },
                 },
                 projectCatalog: {
                     select: { id: true, name: true },
