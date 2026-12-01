@@ -85,11 +85,12 @@ export default function ArchiveSubmissionModal({
 
     const user = useAuthStore(state => state.user);
     const scope = queryKeys.scope(user);
-    const dossierQuery = useDefenseDossier(scope, regId, { enabled: Boolean(isOpen) });
+    const canFetchDossier = Boolean(isOpen && regId);
+    const dossierQuery = useDefenseDossier(scope, regId, { enabled: canFetchDossier });
     const uploadMutation = useUploadDefenseDocument(scope, regId);
     const dossier = dossierQuery.data?.data;
     const loading = dossierQuery.isFetching;
-    const fetchDossier = () => dossierQuery.refetch();
+    const fetchDossier = () => (canFetchDossier ? dossierQuery.refetch() : Promise.resolve());
     const [uploadingType, setUploadingType] = useState(null);
     const [demoVideoUrlInput, setDemoVideoUrlInput] = useState('');
 
@@ -252,7 +253,7 @@ export default function ArchiveSubmissionModal({
                     icon={<ReloadOutlined />}
                     onClick={fetchDossier}
                     loading={loading}
-                    disabled={!regId}
+                    disabled={!canFetchDossier}
                 >
                     Làm mới hồ sơ
                 </Button>,

@@ -327,17 +327,20 @@ export default function SubmissionPage() {
     };
 
     const fetchData = async () => {
-        await Promise.all([
-            registrationQuery.refetch(),
-            archiveQuery.refetch(),
-            dossierQuery.refetch(),
-            tasksQuery.refetch(),
-            meetingLogsQuery.refetch(),
-            checkpointsQuery.refetch(),
-            outlineQuery.refetch(),
-            bm03Query.refetch(),
-            bm04Query.refetch(),
-        ]);
+        const requests = [registrationQuery.refetch()];
+        if (registration?.id) {
+            requests.push(
+                archiveQuery.refetch(),
+                dossierQuery.refetch(),
+                tasksQuery.refetch(),
+                meetingLogsQuery.refetch(),
+                checkpointsQuery.refetch(),
+                outlineQuery.refetch(),
+                bm03Query.refetch(),
+                bm04Query.refetch(),
+            );
+        }
+        await Promise.all(requests);
     };
 
     const taskByType = useMemo(() => {

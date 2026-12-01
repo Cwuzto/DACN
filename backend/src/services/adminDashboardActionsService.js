@@ -138,12 +138,12 @@ const buildItem = ({
 async function buildAdminDashboardActions({ actor, semesterId, db = prisma, now = new Date(), scope: providedScope = null } = {}) {
     const parsedSemesterId = semesterId !== null && semesterId !== undefined ? Number(semesterId) : null;
     if (!actor || !parsedSemesterId || !Number.isInteger(parsedSemesterId) || parsedSemesterId <= 0) {
-        return { semesterId: parsedSemesterId || null, items: [] };
+        return { semesterId: parsedSemesterId || null, items: [], roadmap: [], checklist: [] };
     }
 
     const scope = providedScope || await resolveReportReadScope({ actor, db });
     if (!scope) {
-        return { semesterId: parsedSemesterId, items: [] };
+        return { semesterId: parsedSemesterId, items: [], roadmap: [], checklist: [] };
     }
 
     const items = [];
@@ -438,139 +438,307 @@ async function buildAdminDashboardActions({ actor, semesterId, db = prisma, now 
         return orderA - orderB;
     });
 
-    const buildAdminSemesterRoadmap = async ({ semesterId: semId, scope: readScope, db: database, now: currentTime }) => {
-        const refNow = currentTime instanceof Date ? currentTime : new Date(currentTime || Date.now());
-        const deptFilter = readScope && !readScope.global && Array.isArray(readScope.departments)
-            ? buildRegistrationDepartmentWhere(readScope.departments)
-            : {};
+    const refNow = now instanceof Date ? now : new Date(now || Date.now());
+    const deptFilter = scope && !scope.global && Array.isArray(scope.departments)
+        ? buildRegistrationDepartmentWhere(scope.departments)
+        : {};
 
-        const semester = typeof database.semester?.findUnique === 'function'
-            ? await database.semester.findUnique({
-                where: { id: semId },
-                select: {
-                    id: true,
-                    status: true,
-                    startDate: true,
-                    endDate: true,
-                    registrationDeadline: true,
-                    outlineSubmissionOpenAt: true,
-                    outlineSubmissionDeadline: true,
-                    midtermReportDate: true,
-                    bm03MidtermEvaluationOpenAt: true,
-                    bm03FinalizationOpenAt: true,
-                    defenseDate: true,
-                },
-            })
-            : null;
-
-        let statusCounts = new Map();
-        if (typeof database.topicRegistration?.groupBy === 'function') {
-            const grouped = await database.topicRegistration.groupBy({
-                by: ['status'],
-                where: {
-                    semesterId: semId,
-                    status: { notIn: ['REJECTED', 'DROPPED', 'WITHDRAWN'] },
-                    ...deptFilter,
-                },
-                _count: { id: true },
-            });
-            statusCounts = new Map((grouped || []).map((row) => [row.status, row._count?.id || 0]));
-        }
-
-        const sumStatuses = (statuses) => statuses.reduce((acc, st) => acc + (statusCounts.get(st) || 0), 0);
-
-        const stage1Count = sumStatuses(['PENDING', 'APPROVED', 'REGISTERED']);
-        const stage2Count = sumStatuses(['BM01_SUBMITTED', 'BM01_NEEDS_REVISION', 'BM01_RESUBMITTED', 'BM01_PASSED']);
-        const stage3Count = sumStatuses(['BM02_OPEN', 'BM02_SUBMITTED', 'BM02_NEEDS_REVISION', 'BM02_REVISION_REQUIRED', 'BM02_RESUBMITTED', 'BM02_APPROVED', 'BM02_EXCEPTION_REVIEW', 'DECISION_ISSUED']);
-        const stage4Count = sumStatuses(['IN_PROGRESS', 'IN_PROGRESS_BM03', 'BM03_SIGNATURE_PENDING', 'CHECKPOINT_SIGNATURE_APPEAL_OPEN', 'CHECKPOINT_SIGNATURE_APPEAL_SUBMITTED', 'CHECKPOINT_SIGNATURE_APPEAL_REVIEW', 'SIGNATURE_APPEAL_RESOLVED', 'BM03_PASSED']);
-        const stage5Count = sumStatuses(['BM04_REVIEW', 'DEFENSE_READY', 'DEFENSE_ELIGIBLE', 'ELIGIBLE_BY_INSTITUTE']);
-        const stage6Count = sumStatuses(['AWAITING_SCORES', 'AWAITING_FINAL_APPROVAL', 'DEFENDED', 'DEFENSE_PASSED', 'PENDING_INSTITUTE_SIGNATURE', 'ARCHIVE_INCOMPLETE', 'ARCHIVE_REJECTED', 'COMPLETED']);
-
-        const deriveStageState = (count, downstreamCount, dateVal) => {
-            if (downstreamCount > 0 && count === 0) return 'COMPLETED';
-            if (count > 0) return 'ACTIVE';
-            if (dateVal && new Date(dateVal).getTime() <= refNow.getTime()) return 'COMPLETED';
-            return 'UPCOMING';
-        };
-
-        return [
-            {
-                step: 1,
-                key: 'REGISTRATION',
-                title: '1. Đăng ký đề tài',
-                date: semester?.registrationDeadline || semester?.startDate || null,
-                datePrefix: semester?.registrationDeadline ? 'Hạn ĐK' : 'Bắt đầu',
-                count: stage1Count,
-                state: deriveStageState(stage1Count, stage2Count + stage3Count + stage4Count + stage5Count + stage6Count, semester?.registrationDeadline),
-                target: `/admin/project-enrollments?semesterId=${semId}`,
+    const semester = typeof db.semester?.findUnique === 'function'
+        ? await db.semester.findUnique({
+            where: { id: parsedSemesterId },
+            select: {
+                id: true,
+                status: true,
+                registrationOpen: true,
+                startDate: true,
+                endDate: true,
+                registrationDeadline: true,
+                outlineSubmissionOpenAt: true,
+                outlineSubmissionDeadline: true,
+                midtermReportDate: true,
+                bm03MidtermEvaluationOpenAt: true,
+                bm03FinalizationOpenAt: true,
+                defenseDate: true,
             },
-            {
-                step: 2,
-                key: 'BM01',
-                title: '2. Đề cương BM01',
-                date: semester?.outlineSubmissionDeadline || semester?.outlineSubmissionOpenAt || null,
-                datePrefix: semester?.outlineSubmissionDeadline ? 'Hạn nộp' : 'Mở nộp',
-                count: stage2Count,
-                state: deriveStageState(stage2Count, stage3Count + stage4Count + stage5Count + stage6Count, semester?.outlineSubmissionDeadline),
-                target: `/admin/outline-councils?semesterId=${semId}`,
-            },
-            {
-                step: 3,
-                key: 'BM02',
-                title: '3. Đơn BM02 & QĐ',
-                date: null,
-                datePrefix: 'Mốc',
-                count: stage3Count,
-                state: deriveStageState(stage3Count, stage4Count + stage5Count + stage6Count, null),
-                target: `/admin/project-enrollments?semesterId=${semId}`,
-            },
-            {
-                step: 4,
-                key: 'BM03',
-                title: '4. Tiến độ BM03',
-                date: semester?.bm03MidtermEvaluationOpenAt || semester?.midtermReportDate || null,
-                datePrefix: 'Giữa kỳ',
-                count: stage4Count,
-                state: deriveStageState(stage4Count, stage5Count + stage6Count, semester?.bm03FinalizationOpenAt),
-                target: `/admin/oversight?semesterId=${semId}`,
-            },
-            {
-                step: 5,
-                key: 'BM04',
-                title: '5. Nhận xét BM04',
-                date: semester?.bm03FinalizationOpenAt || null,
-                datePrefix: 'Mở từ',
-                count: stage5Count,
-                state: deriveStageState(stage5Count, stage6Count, null),
-                target: `/admin/defense-councils?semesterId=${semId}`,
-            },
-            {
-                step: 6,
-                key: 'BM05',
-                title: '6. Bảo vệ & Lưu chiểu',
-                date: semester?.defenseDate || semester?.endDate || null,
-                datePrefix: semester?.defenseDate ? 'Dự kiến' : 'Kết thúc',
-                count: stage6Count,
-                state: stage6Count > 0 ? (semester?.status === 'COMPLETED' || semester?.status === 'FINISHED' ? 'COMPLETED' : 'ACTIVE') : 'UPCOMING',
-                target: `/admin/grading?semesterId=${semId}`,
-            },
-        ];
-    };
+        })
+        : null;
 
-    const roadmap = await buildAdminSemesterRoadmap({
+    let statusCounts = new Map();
+    if (typeof db.topicRegistration?.groupBy === 'function') {
+        const grouped = await db.topicRegistration.groupBy({
+            by: ['status'],
+            where: {
+                semesterId: parsedSemesterId,
+                status: { notIn: ['REJECTED', 'DROPPED', 'WITHDRAWN'] },
+                ...deptFilter,
+            },
+            _count: { id: true },
+        });
+        statusCounts = new Map((grouped || []).map((row) => [row.status, row._count?.id || 0]));
+    }
+
+    const roadmap = buildAdminSemesterRoadmap({
+        semester,
         semesterId: parsedSemesterId,
-        scope,
+        statusCounts,
+        now: refNow,
+    });
+
+    const checklist = await buildAdminSemesterChecklist({
+        semester,
+        semesterId: parsedSemesterId,
         db,
-        now,
+        statusCounts,
+        now: refNow,
     });
 
     return {
         semesterId: parsedSemesterId,
         items,
         roadmap,
+        checklist,
     };
+}
+
+function buildAdminSemesterRoadmap({ semester, semesterId: semId, statusCounts = new Map(), now = new Date() } = {}) {
+    const refNow = now instanceof Date ? now : new Date(now || Date.now());
+    const nowMs = refNow.getTime();
+    const isPast = (d) => Boolean(d && !Number.isNaN(new Date(d).getTime()) && nowMs >= new Date(d).getTime());
+
+    const sumStatuses = (statuses) => statuses.reduce((acc, st) => acc + (statusCounts.get(st) || 0), 0);
+
+    const stage1Count = sumStatuses(['PENDING', 'APPROVED', 'REGISTERED']);
+    const stage2Count = sumStatuses(['BM01_SUBMITTED', 'BM01_NEEDS_REVISION', 'BM01_RESUBMITTED', 'BM01_PASSED']);
+    const stage3Count = sumStatuses(['BM02_OPEN', 'BM02_SUBMITTED', 'BM02_NEEDS_REVISION', 'BM02_REVISION_REQUIRED', 'BM02_RESUBMITTED', 'BM02_APPROVED', 'BM02_EXCEPTION_REVIEW', 'DECISION_ISSUED']);
+    const stage4Count = sumStatuses(['IN_PROGRESS', 'IN_PROGRESS_BM03', 'BM03_SIGNATURE_PENDING', 'CHECKPOINT_SIGNATURE_APPEAL_OPEN', 'CHECKPOINT_SIGNATURE_APPEAL_SUBMITTED', 'CHECKPOINT_SIGNATURE_APPEAL_REVIEW', 'SIGNATURE_APPEAL_RESOLVED', 'BM03_PASSED']);
+    const stage5Count = sumStatuses(['BM04_REVIEW', 'DEFENSE_READY', 'DEFENSE_ELIGIBLE', 'ELIGIBLE_BY_INSTITUTE']);
+    const stage6Count = sumStatuses(['AWAITING_SCORES', 'AWAITING_FINAL_APPROVAL', 'DEFENDED', 'DEFENSE_PASSED', 'PENDING_INSTITUTE_SIGNATURE', 'ARCHIVE_INCOMPLETE', 'ARCHIVE_REJECTED', 'COMPLETED']);
+
+    let activeStep = 1;
+    if (semester?.status === 'COMPLETED' || isPast(semester?.endDate)) {
+        activeStep = 7;
+    } else if (semester?.status === 'DEFENSE' || isPast(semester?.defenseDate) || stage6Count > 0) {
+        activeStep = 6;
+    } else if (isPast(semester?.bm03FinalizationOpenAt) || stage5Count > 0) {
+        activeStep = 5;
+    } else if (isPast(semester?.bm03MidtermEvaluationOpenAt) || isPast(semester?.midtermReportDate) || stage4Count > 0) {
+        activeStep = 4;
+    } else if (stage3Count > 0) {
+        activeStep = 3;
+    } else if (
+        isPast(semester?.registrationDeadline)
+        || isPast(semester?.outlineSubmissionOpenAt)
+        || (semester && semester.registrationOpen === false && semester.status !== 'UPCOMING' && semester.status !== 'DRAFT')
+        || stage2Count > 0
+    ) {
+        activeStep = 2;
+    } else {
+        activeStep = 1;
+    }
+
+    const deriveState = (step) => (step < activeStep ? 'COMPLETED' : step === activeStep ? 'ACTIVE' : 'UPCOMING');
+
+    return [
+        {
+            step: 1,
+            key: 'REGISTRATION',
+            title: '1. Đăng ký đề tài',
+            date: semester?.registrationDeadline || semester?.startDate || null,
+            datePrefix: semester?.registrationDeadline ? 'Hạn ĐK' : 'Bắt đầu',
+            count: stage1Count,
+            state: deriveState(1),
+            target: `/admin/project-enrollments?semesterId=${semId}`,
+        },
+        {
+            step: 2,
+            key: 'OUTLINE',
+            title: '2. Báo cáo đề cương',
+            date: semester?.outlineSubmissionDeadline || semester?.outlineSubmissionOpenAt || null,
+            datePrefix: semester?.outlineSubmissionDeadline ? 'Hạn nộp' : 'Mở nộp',
+            count: stage2Count,
+            state: deriveState(2),
+            target: `/admin/outline-councils?semesterId=${semId}`,
+        },
+        {
+            step: 3,
+            key: 'BM02_DECISION',
+            title: '3. Giao đề tài & Quyết định',
+            date: null,
+            datePrefix: 'Mốc',
+            count: stage3Count,
+            state: deriveState(3),
+            target: `/admin/project-enrollments?semesterId=${semId}`,
+        },
+        {
+            step: 4,
+            key: 'PROGRESS',
+            title: '4. Thực hiện & Tiến độ',
+            date: semester?.bm03MidtermEvaluationOpenAt || semester?.midtermReportDate || null,
+            datePrefix: 'Giữa kỳ',
+            count: stage4Count,
+            state: deriveState(4),
+            target: `/admin/oversight?semesterId=${semId}`,
+        },
+        {
+            step: 5,
+            key: 'PRE_DEFENSE',
+            title: '5. Đánh giá trước bảo vệ',
+            date: semester?.bm03FinalizationOpenAt || null,
+            datePrefix: 'Mở từ',
+            count: stage5Count,
+            state: deriveState(5),
+            target: `/admin/defense-councils?semesterId=${semId}`,
+        },
+        {
+            step: 6,
+            key: 'DEFENSE_ARCHIVE',
+            title: '6. Bảo vệ & Lưu chiểu',
+            date: semester?.defenseDate || semester?.endDate || null,
+            datePrefix: semester?.defenseDate ? 'Bảo vệ' : 'Kết thúc',
+            count: stage6Count,
+            state: deriveState(6),
+            target: `/admin/grading?semesterId=${semId}`,
+        },
+    ];
+}
+
+async function buildAdminSemesterChecklist({ semester, semesterId: semId, db = prisma, statusCounts = new Map(), now = new Date() } = {}) {
+    const refNow = now instanceof Date ? now : new Date(now || Date.now());
+    const nowMs = refNow.getTime();
+    const isPast = (d) => Boolean(d && !Number.isNaN(new Date(d).getTime()) && nowMs >= new Date(d).getTime());
+
+    const enrollmentDelegate = db?.studentProjectEnrollment || db?.projectEnrollment;
+    const lecturerAssignDelegate = db?.lecturerProjectAssignment || db?.lecturerAssignment;
+
+    const safeCount = async (delegate, where) => {
+        if (typeof delegate?.count !== 'function') return 0;
+        const result = await delegate.count({ where });
+        return Number(result) || 0;
+    };
+
+    const [
+        enrollmentCount,
+        lecturerAssignCount,
+        outlineCouncilCount,
+        publishedOutlineCouncilCount,
+        decisionCount,
+        defenseCouncilCount,
+        publishedDefenseCouncilCount,
+        publishedResultCount,
+    ] = await Promise.all([
+        safeCount(enrollmentDelegate, { semesterId: semId, status: 'ACTIVE' }),
+        safeCount(lecturerAssignDelegate, { semesterId: semId, status: { not: 'DRAFT' } }),
+        safeCount(db?.council, { semesterId: semId, councilType: 'OUTLINE_REVIEW', isActive: true, deletedAt: null }),
+        safeCount(db?.council, {
+            semesterId: semId,
+            councilType: 'OUTLINE_REVIEW',
+            isActive: true,
+            deletedAt: null,
+            schedulePublishedAt: { not: null },
+        }),
+        safeCount(db?.topicAssignmentDecision, { semesterId: semId }),
+        safeCount(db?.council, { semesterId: semId, councilType: 'DEFENSE_COUNCIL', isActive: true, deletedAt: null }),
+        safeCount(db?.council, {
+            semesterId: semId,
+            councilType: 'DEFENSE_COUNCIL',
+            isActive: true,
+            deletedAt: null,
+            schedulePublishedAt: { not: null },
+        }),
+        safeCount(db?.resultPublication, { semesterId: semId }),
+    ]);
+
+    return [
+        {
+            key: 'configure_period',
+            step: 1,
+            stageLabel: '1. Đăng ký đề tài',
+            title: 'Thiết lập đợt đồ án & mốc thời gian',
+            description: 'Cấu hình đầy đủ ngày bắt đầu, hạn đăng ký đề tài, hạn nộp đề cương và ngày kết thúc đợt.',
+            autoCompleted: Boolean(
+                semester?.startDate
+                && semester?.registrationDeadline
+                && semester?.outlineSubmissionDeadline
+                && semester?.endDate
+            ),
+            metric: null,
+            target: `/admin/project-periods/${semId}`,
+        },
+        {
+            key: 'enroll_and_assign',
+            step: 1,
+            stageLabel: '1. Đăng ký đề tài',
+            title: 'Điều phối sinh viên & giảng viên hướng dẫn',
+            description: 'Nhập danh sách sinh viên tham gia đợt và phân công chỉ tiêu giảng viên hướng dẫn.',
+            autoCompleted: enrollmentCount > 0 && lecturerAssignCount > 0,
+            metric: `${enrollmentCount} SV · ${lecturerAssignCount} GV`,
+            target: `/admin/project-periods/${semId}?tab=enrollment`,
+        },
+        {
+            key: 'close_registration',
+            step: 1,
+            stageLabel: '1. Đăng ký đề tài',
+            title: 'Hoàn tất đăng ký đề tài',
+            description: 'Đóng cổng đăng ký đề tài sau hạn và rà soát danh sách sinh viên đã có đề tài.',
+            autoCompleted: Boolean(semester?.registrationOpen === false && isPast(semester?.registrationDeadline)),
+            metric: null,
+            target: '/admin/topics',
+        },
+        {
+            key: 'setup_outline_councils',
+            step: 2,
+            stageLabel: '2. Báo cáo đề cương',
+            title: 'Lập Hội đồng xét duyệt đề cương',
+            description: 'Tạo các hội đồng xét duyệt đề cương và phân công sinh viên theo chuyên môn.',
+            autoCompleted: outlineCouncilCount > 0,
+            metric: `${outlineCouncilCount} HĐ`,
+            target: `/admin/outline-councils?semesterId=${semId}`,
+        },
+        {
+            key: 'publish_outline_schedule',
+            step: 2,
+            stageLabel: '2. Báo cáo đề cương',
+            title: 'Công bố lịch báo cáo đề cương',
+            description: 'Xác nhận và công bố lịch báo cáo đề cương cho sinh viên và thành viên hội đồng.',
+            autoCompleted: publishedOutlineCouncilCount > 0,
+            metric: `${publishedOutlineCouncilCount}/${outlineCouncilCount} HĐ đã công bố`,
+            target: `/admin/outline-councils?semesterId=${semId}`,
+        },
+        {
+            key: 'issue_assignment_decisions',
+            step: 3,
+            stageLabel: '3. Giao đề tài & Quyết định',
+            title: 'Ban hành Quyết định giao đề tài',
+            description: 'Thẩm định hồ sơ BM02 và ban hành Quyết định giao đề tài chính thức cho đợt.',
+            autoCompleted: decisionCount > 0,
+            metric: `${decisionCount} QĐ`,
+            target: `/admin/project-periods/${semId}?tab=decisions`,
+        },
+        {
+            key: 'setup_defense_councils',
+            step: 5,
+            stageLabel: '5. Đánh giá trước bảo vệ',
+            title: 'Lập & công bố Hội đồng bảo vệ',
+            description: 'Thành lập hội đồng bảo vệ khóa luận, phân bổ sinh viên và công bố lịch bảo vệ.',
+            autoCompleted: publishedDefenseCouncilCount > 0,
+            metric: `${defenseCouncilCount} HĐ`,
+            target: `/admin/defense-councils?semesterId=${semId}`,
+        },
+        {
+            key: 'publish_results_and_archive',
+            step: 6,
+            stageLabel: '6. Bảo vệ & Lưu chiểu',
+            title: 'Công bố điểm & hoàn tất lưu chiểu',
+            description: 'Khóa sổ điểm, phê duyệt kết quả bảo vệ, công bố điểm chính thức và hoàn tất lưu chiểu.',
+            autoCompleted: publishedResultCount > 0,
+            metric: null,
+            target: '/admin/grading',
+        },
+    ];
 }
 
 module.exports = {
     buildAdminDashboardActions,
+    buildAdminSemesterRoadmap,
+    buildAdminSemesterChecklist,
 };

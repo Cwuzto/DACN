@@ -37,10 +37,10 @@ const PRIORITY_CONFIG = {
 const SOURCE_LABELS = {
     MENTOR: { label: 'GVHD', color: 'teal', isNonMentor: false },
     GVHD: { label: 'GVHD', color: 'teal', isNonMentor: false },
-    INSTITUTE_DIRECTOR: { label: 'Viện trưởng (Chức vụ)', color: 'gold', isNonMentor: true },
-    VIEN_TRUONG: { label: 'Viện trưởng (Chức vụ)', color: 'gold', isNonMentor: true },
-    DEAN: { label: 'Trưởng khoa (Chức vụ)', color: 'purple', isNonMentor: true },
-    ADMIN: { label: 'Quản trị (Chức vụ)', color: 'geekblue', isNonMentor: true },
+    INSTITUTE_DIRECTOR: { label: 'Viện trưởng', color: 'gold', isNonMentor: true },
+    VIEN_TRUONG: { label: 'Viện trưởng', color: 'gold', isNonMentor: true },
+    DEAN: { label: 'Trưởng khoa', color: 'purple', isNonMentor: true },
+    ADMIN: { label: 'Quản trị', color: 'geekblue', isNonMentor: true },
     DEPARTMENT_HEAD: { label: 'Phụ trách bộ môn', color: 'cyan', isNonMentor: true },
 };
 

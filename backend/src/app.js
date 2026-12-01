@@ -1,5 +1,6 @@
 require('dotenv').config();
 
+const http = require('http');
 const express = require('express');
 const cors = require('cors');
 const routes = require('./routes');
@@ -12,6 +13,7 @@ const bm04Routes = require('./routes/bm04Routes');
 const aiRoutes = require('./routes/aiRoutes');
 const errorHandler = require('./middlewares/errorHandler');
 const { startScheduledJobs } = require('./jobs');
+const { attachRealtimeNotificationServer } = require('./services/realtimeNotificationHub');
 
 const app = express();
 const PORT = process.env.PORT || 5000;
@@ -94,9 +96,13 @@ if (require.main === module) {
         }
     });
 
-    app.listen(PORT, () => {
+    const server = http.createServer(app);
+    attachRealtimeNotificationServer(server);
+
+    server.listen(PORT, () => {
         console.log(`\n🚀 Server is running on http://localhost:${PORT}`);
         console.log(`📋 API Health: http://localhost:${PORT}/api/health`);
+        console.log(`🔔 Realtime Notifications WS: ws://localhost:${PORT}/ws/notifications`);
         console.log(`🌍 Environment: ${process.env.NODE_ENV || 'development'}\n`);
     });
     startScheduledJobs();

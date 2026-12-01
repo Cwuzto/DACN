@@ -191,11 +191,20 @@ function NotificationCenterPage() {
     const watchedContent = Form.useWatch('content', form) || '';
     const watchedReferenceUrl = Form.useWatch('referenceUrl', form) || '';
 
+    const userPermissions = useMemo(() => user?.permissions || [], [user?.permissions]);
+    const canViewUsersOrNotify = useMemo(
+        () =>
+            ['VIEW_USERS', 'USER_MANAGE', 'LECTURER_DIRECTORY_VIEW', 'NOTIFICATION_MANAGE'].some((perm) =>
+                userPermissions.includes(perm)
+            ),
+        [userPermissions]
+    );
+
     const councilsQuery = useCouncils(scope, {}, watchedAudience === 'SPECIFIC_COUNCIL');
     const usersQuery = useUsers(
         scope,
         { search: userSearch.trim() || undefined, limit: 50 },
-        watchedAudience === 'SPECIFIC_USERS'
+        watchedAudience === 'SPECIFIC_USERS' && canViewUsersOrNotify
     );
 
     const history = useMemo(() => historyQuery.data || [], [historyQuery.data]);

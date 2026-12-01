@@ -35,13 +35,6 @@ const checkRegistrationScope = async (db, { actor, registrationId, capabilityCod
     }
 };
 
-const sanitizeNotificationTarget = (referenceUrl) => {
-    if (typeof referenceUrl === 'string' && referenceUrl.startsWith('/') && !referenceUrl.startsWith('//')) {
-        return referenceUrl;
-    }
-    return '/lecturer/notifications';
-};
-
 /**
  * Sắp xếp và khử trùng lặp hàng đợi theo kind + resourceId + allowedAction.
  */
@@ -71,7 +64,7 @@ function sortAndDedupeAttentionItems(items = []) {
 }
 
 /**
- * Tổng hợp việc thuộc thẩm quyền Viện trưởng (có kiểm tra capability + scope) và thông báo cá nhân.
+ * Tổng hợp các đầu việc cần xử lý thuộc thẩm quyền Viện trưởng (có kiểm tra capability + scope).
  */
 async function buildInstituteAttention({ actor, semesterId, now = new Date(), db = prisma }) {
     if (!actor || !actor.id) return [];
@@ -80,7 +73,6 @@ async function buildInstituteAttention({ actor, semesterId, now = new Date(), db
     const canBm02 = Boolean(semesterId) && hasAnyCap(actor, INSTITUTE_BM02_CAPS);
     const canCouncil = Boolean(semesterId) && hasAnyCap(actor, INSTITUTE_COUNCIL_CAPS);
     const canPublish = Boolean(semesterId) && hasAnyCap(actor, INSTITUTE_PUBLICATION_CAPS);
-    const isInstituteActor = canBm02 || canCouncil || canPublish;
 
     // 1. BM02 chờ thẩm định / ban hành quyết định
     if (canBm02 && typeof db.topicRegistration?.findMany === 'function') {
@@ -205,32 +197,6 @@ async function buildInstituteAttention({ actor, semesterId, now = new Date(), db
                 isActionable: true,
                 target: '/admin/grading',
                 allowedAction: 'APPROVE_DEFENSE_RESULT',
-            });
-        }
-    }
-
-    // 4. Thông báo cá nhân của actor (chỉ đọc, không deadline, không biến isRead thành trạng thái hoàn thành)
-    if (typeof db.notification?.findMany === 'function') {
-        const notifications = await db.notification.findMany({
-            where: { userId: actor.id },
-            orderBy: { createdAt: 'desc' },
-            take: 10,
-        });
-
-        for (const notif of notifications || []) {
-            items.push({
-                id: `notification-${notif.id}`,
-                source: isInstituteActor ? 'INSTITUTE_DIRECTOR' : 'MENTOR',
-                kind: 'NOTIFICATION',
-                resourceId: notif.id,
-                title: notif.title,
-                description: notif.content,
-                semesterId: null,
-                dueAt: null,
-                priority: 'INFO',
-                isActionable: false,
-                isRead: Boolean(notif.isRead),
-                target: sanitizeNotificationTarget(notif.referenceUrl),
             });
         }
     }

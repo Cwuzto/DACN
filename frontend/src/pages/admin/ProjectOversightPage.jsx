@@ -129,10 +129,14 @@ function ProjectOversightPage() {
     const user = useAuthStore((state) => state.user);
     const scope = queryKeys.scope(user);
     const userPermissions = user?.permissions || [];
+    const canViewUsers = userPermissions.includes('VIEW_USERS')
+        || userPermissions.includes('USER_MANAGE')
+        || userPermissions.includes('LECTURER_DIRECTORY_VIEW');
     const canReviewArchive = userPermissions.includes('FINAL_DOCUMENT_REVIEW') || userPermissions.includes('ARCHIVE_ACADEMIC_AFFAIRS_REVIEW');
     const canReviewAcademicAffairs = userPermissions.includes('ARCHIVE_ACADEMIC_AFFAIRS_REVIEW');
     const canSignClearance = userPermissions.includes('CLEARANCE_CERTIFICATE_SIGN');
     const canManageManualReview = userPermissions.includes('PROJECT_OVERSIGHT_MANAGE');
+    const canReviewAppeals = userPermissions.includes('SIGNATURE_APPEAL_REVIEW') || userPermissions.includes('PROJECT_OVERSIGHT_MANAGE');
     const canReviewBm03Stop = userPermissions.includes('BM03_STOP_REVIEW');
     const canReviewBm04Defense = userPermissions.includes('BM04_REVIEW') || userPermissions.includes('BM04_REJECTION_REVIEW');
 
@@ -144,7 +148,7 @@ function ProjectOversightPage() {
     // Queries: Overview
     const topicsQuery = useTopics(scope);
     const registrationsQuery = usePeriodRegistrations(scope, { limit: 5000 });
-    const lecturersQuery = useUsers(scope, { role: 'LECTURER', status: 'active', limit: 1000 });
+    const lecturersQuery = useUsers(scope, { role: 'LECTURER', status: 'active', limit: 1000 }, canViewUsers);
     const semestersQuery = useSemesters(scope);
     const catalogsQuery = useProjectCatalogs(scope);
 
@@ -234,10 +238,25 @@ function ProjectOversightPage() {
     const appealsQuery = useCheckpointAppeals(scope, {
         status: appealStatusFilter !== 'ALL' ? appealStatusFilter : undefined,
         semesterId: semesterFilter || undefined,
-    });
+    }, canReviewAppeals);
     const bm03StopQuery = useBm03StopReviews(scope, canReviewBm03Stop);
     const bm04DefenseQuery = useBm04DefenseReviews(scope, canReviewBm04Defense);
     const manualReviewMutation = useManualReviewMutation(scope);
+
+    const fetchData = () => {
+        topicsQuery.refetch();
+        registrationsQuery.refetch();
+        if (canViewUsers) lecturersQuery.refetch();
+        semestersQuery.refetch();
+        if (canReviewArchive) {
+            healthRadarQuery.refetch();
+            archivesQuery.refetch();
+        }
+        if (canManageManualReview) manualReviewQuery.refetch();
+        if (canReviewAppeals) appealsQuery.refetch();
+        if (canReviewBm03Stop) bm03StopQuery.refetch();
+        if (canReviewBm04Defense) bm04DefenseQuery.refetch();
+    };
 
     const manualReviewCases = manualReviewQuery.data?.cases || (Array.isArray(manualReviewQuery.data) ? manualReviewQuery.data : []);
     const manualReviewTotal = manualReviewQuery.data?.pagination?.total || manualReviewCases.length;
@@ -814,7 +833,7 @@ function ProjectOversightPage() {
             },
         },
         {
-            title: 'Sinh viên thực hiện',
+            title: 'SV thực hiện',
             dataIndex: 'students',
             key: 'students',
             width: 200,
@@ -1798,18 +1817,7 @@ function ProjectOversightPage() {
                 actions={
                     <Button
                         icon={<ReloadOutlined />}
-                        onClick={() => {
-                            topicsQuery.refetch();
-                            registrationsQuery.refetch();
-                            lecturersQuery.refetch();
-                            semestersQuery.refetch();
-                            healthRadarQuery.refetch();
-                            archivesQuery.refetch();
-                            manualReviewQuery.refetch();
-                            appealsQuery.refetch();
-                            bm03StopQuery.refetch();
-                            bm04DefenseQuery.refetch();
-                        }}
+                        onClick={fetchData}
                     >
                         Làm mới
                     </Button>

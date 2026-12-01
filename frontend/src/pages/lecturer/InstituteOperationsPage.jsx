@@ -276,6 +276,10 @@ export default function InstituteOperationsPage() {
     const selectedKind = searchParams.get('kind') || null;
     const selectedResourceId = searchParams.get('resourceId') || searchParams.get('registrationId') || null;
 
+    const canFetchOperations =
+        Boolean(activeTab) &&
+        (Boolean(selectedSemesterId) || (semestersQuery.isFetched && semesters.length === 0));
+
     const operationsQuery = useInstituteOperations(
         scope,
         {
@@ -286,9 +290,7 @@ export default function InstituteOperationsPage() {
             pageSize: 20,
         },
         {
-            enabled:
-                Boolean(activeTab) &&
-                (Boolean(selectedSemesterId) || (semestersQuery.isFetched && semesters.length === 0)),
+            enabled: canFetchOperations,
         }
     );
 
@@ -509,7 +511,10 @@ export default function InstituteOperationsPage() {
                         <Button
                             icon={<ReloadOutlined />}
                             loading={operationsQuery.isFetching}
-                            onClick={() => operationsQuery.refetch()}
+                            disabled={!canFetchOperations}
+                            onClick={() => {
+                                if (canFetchOperations) operationsQuery.refetch();
+                            }}
                         >
                             Làm mới
                         </Button>

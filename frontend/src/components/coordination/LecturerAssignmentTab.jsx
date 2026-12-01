@@ -1,5 +1,4 @@
 import { useLecturerAssignments, useAvailableLecturers, useLecturerAssignmentMutation } from '../../queries/lecturerAssignmentQueries';
-import { useUsers } from '../../queries/userQueries';
 import { queryKeys } from '../../query/queryKeys';
 import QueryPanel from '../common/QueryPanel';
 import AuthorizedAction from '../common/AuthorizedAction';
@@ -103,8 +102,6 @@ export function LecturerAssignmentTab({
     const assignmentsQuery = useLecturerAssignments(scope, { semesterId, projectCatalogId: projectCatalogId || undefined });
     const assignments = assignmentsQuery.data || EMPTY_LIST;
     const loading = assignmentsQuery.isFetching;
-    const lecturersQuery = useUsers(scope, { role: 'LECTURER', status: 'active', limit: 1000 });
-    const lecturers = lecturersQuery.data?.data || EMPTY_LIST;
     const [availableFilters, setAvailableFilters] = useState({ semesterId, projectCatalogId: projectCatalogId || undefined });
     useEffect(() => {
         setAvailableFilters({ semesterId, projectCatalogId: projectCatalogId || undefined });
@@ -115,7 +112,10 @@ export function LecturerAssignmentTab({
     const fetchAvailableLecturers = (semId, catId) => setAvailableFilters({ semesterId: semId, projectCatalogId: catId || undefined });
     const sourceQuery = useLecturerAssignments(scope, { semesterId: sourceSemesterId }, copyModalOpen && Boolean(sourceSemesterId));
     const assignmentMutation = useLecturerAssignmentMutation(scope, semesterId);
-    const fetchAssignments = () => assignmentsQuery.refetch();
+    const fetchAssignments = () => {
+        if (!semesterId) return;
+        return assignmentsQuery.refetch();
+    };
 
     // Filter assignments by keyword & status
     const filteredAssignments = useMemo(() => {

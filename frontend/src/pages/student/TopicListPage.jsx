@@ -8,7 +8,7 @@ import {
     Tabs,
     message,
 } from 'antd';
-import { PlusOutlined, DeleteOutlined, AppstoreOutlined, BulbOutlined, ReloadOutlined } from '@ant-design/icons';
+import { PlusOutlined, DeleteOutlined, AppstoreOutlined, BulbOutlined, ReloadOutlined, LockOutlined, ArrowLeftOutlined, FileTextOutlined } from '@ant-design/icons';
 import dayjs from 'dayjs';
 import { topicService } from '../../services/topicService';
 import registrationService from '../../services/registrationService';
@@ -262,6 +262,7 @@ export default function TopicListPage() {
     }, [topics, user?.id]);
     const registrationWindow = getRegistrationWindowState();
     const isRegistrationBlocked = !registrationWindow.canRegister;
+    const isPageLocked = !semestersQuery.isPending && isRegistrationBlocked;
 
     const handleCancelProposal = (proposalId) => {
         Modal.confirm({
@@ -276,6 +277,8 @@ export default function TopicListPage() {
                     message.success('Đã hủy đề xuất đề tài thành công.');
                 } catch (err) {
                     message.error(err?.message || 'Không thể hủy đề xuất đề tài.');
+                    if (effectiveSemesterId) topicsQuery.refetch();
+                    registrationQuery.refetch();
                 }
             },
         });
@@ -289,6 +292,8 @@ export default function TopicListPage() {
             message.success('Đã hủy đăng ký đề tài thành công.');
         } catch (err) {
             message.error(err?.message || 'Không thể hủy đăng ký đề tài.');
+            if (effectiveSemesterId) topicsQuery.refetch();
+            registrationQuery.refetch();
         } finally {
             setWithdrawing(false);
         }
@@ -374,6 +379,42 @@ export default function TopicListPage() {
             setSubmittingPropose(false);
         }
     };
+
+    if (isPageLocked) {
+        return (
+            <div style={{ padding: '48px 24px' }} data-od-id="view-topics-locked" className="sub-view flex items-center justify-center min-h-[65vh]">
+                <div className="max-w-lg w-full bg-white rounded-2xl border border-slate-200 shadow-sm p-8 text-center">
+                    <div className="w-16 h-16 rounded-2xl bg-amber-50 border border-amber-200 text-amber-600 flex items-center justify-center mx-auto mb-5 text-2xl">
+                        <LockOutlined />
+                    </div>
+                    <h2 className="text-lg font-bold text-slate-900 m-0">
+                        Đang không phải giai đoạn đăng ký đề tài, vui lòng quay lại sau
+                    </h2>
+                    <p className="text-sm text-slate-500 mt-2.5 mb-6 leading-relaxed">
+                        {registrationWindow.reason || 'Cổng tìm kiếm và đăng ký đề tài hiện đang tạm khóa ngoài thời gian quy định.'}
+                        {currentSemester?.name ? ` (${formatSemesterLabel(currentSemester)})` : ''}
+                    </p>
+                    <div className="flex flex-wrap items-center justify-center gap-3">
+                        <Button
+                            type="primary"
+                            icon={<ArrowLeftOutlined />}
+                            onClick={() => navigate('/student/dashboard')}
+                        >
+                            Quay lại Tổng quan
+                        </Button>
+                        {hasExistingRegistration && (
+                            <Button
+                                icon={<FileTextOutlined />}
+                                onClick={() => navigate('/student/work-hub')}
+                            >
+                                Không gian đồ án
+                            </Button>
+                        )}
+                    </div>
+                </div>
+            </div>
+        );
+    }
 
     return (
         <div style={{ padding: '24px 32px' }} data-od-id="view-topics" className="sub-view">
@@ -543,9 +584,11 @@ export default function TopicListPage() {
                         size="small"
                         icon={<ReloadOutlined />}
                         loading={topicsQuery.isFetching}
+                        disabled={!effectiveSemesterId}
                         onClick={() => {
+                            if (!effectiveSemesterId) return;
                             topicsQuery.refetch();
-                            regQuery.refetch();
+                            registrationQuery.refetch();
                         }}
                     >
                         Làm mới

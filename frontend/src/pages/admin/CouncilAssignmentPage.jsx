@@ -61,9 +61,44 @@ import CouncilAuditLogModal from '../../components/admin/CouncilAuditLogModal';
 import DefenseAssignmentPreview from '../../components/admin/DefenseAssignmentPreview';
 import councilService from '../../services/councilService';
 import { PROJECT_NAME, formatSemesterLabel } from '../../utils/semesterDisplay';
+import { getStudentMissingRequirements } from '../../utils/studentMissingRequirements';
 import useAuthStore from '../../stores/authStore';
 
 const EMPTY_LIST = [];
+
+const DEFENSE_PASSED_OR_BEYOND = new Set([
+    'AWAITING_SCORES', 'AWAITING_FINAL_APPROVAL', 'DEFENDED', 'DEFENSE_PASSED', 'DEFENSE_FAILED',
+    'PENDING_INSTITUTE_SIGNATURE', 'ARCHIVE_INCOMPLETE', 'ARCHIVE_REJECTED', 'COMPLETED',
+]);
+
+const REGISTRATION_STATUS_LABELS = {
+    PENDING: 'Chờ GVHD duyệt',
+    REGISTERED: 'Đã đăng ký',
+    APPROVED: 'Đã duyệt đề tài',
+    BM01_SUBMITTED: 'Đã nộp đề cương',
+    BM01_RESUBMITTED: 'Đã nộp lại đề cương',
+    BM01_NEEDS_REVISION: 'Cần sửa đề cương',
+    BM01_REVISION: 'Chỉnh sửa đề cương',
+    BM01_APPROVED: 'Đã duyệt đề cương',
+    BM01_PASSED: 'Đạt đề cương',
+    BM02_OPEN: 'Chờ nộp BM02',
+    BM02_SUBMITTED: 'Đã nộp BM02',
+    BM02_NEEDS_REVISION: 'Cần sửa BM02',
+    BM02_REVISION_REQUIRED: 'Cần sửa BM02',
+    BM02_RESUBMITTED: 'Đã nộp lại BM02',
+    BM02_APPROVED: 'Đã duyệt BM02',
+    IN_PROGRESS: 'Đang thực hiện',
+    IN_PROGRESS_BM03: 'Đang đánh giá BM03',
+    BM03_SIGNATURE_PENDING: 'Chờ ký BM03',
+    BM03_PASSED: 'Đạt tiến độ BM03',
+    BM04_REVIEW: 'Chờ nhận xét BM04',
+    DEFENSE_READY: 'Đủ ĐK bảo vệ',
+    DEFENSE_ELIGIBLE: 'Đủ ĐK bảo vệ',
+    ELIGIBLE_BY_INSTITUTE: 'Đủ ĐK bảo vệ',
+    DEFENSE_PASSED: 'Bảo vệ đạt',
+    DEFENSE_FAILED: 'Bảo vệ không đạt',
+    COMPLETED: 'Hoàn thành',
+};
 
 const getConflictingMentors = (council) => {
     const memberIds = new Set((council?.members || []).map((m) => m.lecturerId));
@@ -119,6 +154,7 @@ function CouncilAssignmentPage({ forcedCouncilType }) {
     const [isAssignModalVisible, setIsAssignModalVisible] = useState(false);
     const [isDetailModalVisible, setIsDetailModalVisible] = useState(false);
     const [isLogModalVisible, setIsLogModalVisible] = useState(false);
+    const [missingModalOpen, setMissingModalOpen] = useState(false);
 
     const [editingCouncil, setEditingCouncil] = useState(null);
     const [memberCouncil, setMemberCouncil] = useState(null);
@@ -631,13 +667,37 @@ function CouncilAssignmentPage({ forcedCouncilType }) {
     // Candidate list for current phase
     const candidatesForPhase = useMemo(() => {
         return allRegistrations.filter((r) => {
-            if (r.status === 'DROPPED' || r.status === 'WITHDRAWN') return false;
-            if (councilTypeFilter === 'DEFENSE_COUNCIL') return r.status === 'DEFENSE_READY' || Boolean(r.defenseCouncilId || r.councilId);
+            if (['DROPPED', 'WITHDRAWN', 'REJECTED'].includes(r.status)) return false;
             if (councilTypeFilter === 'OUTLINE_REVIEW') {
-                return ['REGISTERED', 'APPROVED', 'BM01_SUBMITTED', 'BM01_NEEDS_REVISION', 'BM01_APPROVED', 'BM01_PASSED'].includes(r.status) || !!r.outlineCouncilId;
+                return getStudentMissingRequirements(r, { phase: 'OUTLINE_REVIEW' }).isEligibleForOutlineCouncil === true;
+            }
+            if (councilTypeFilter === 'DEFENSE_COUNCIL') {
+                return getStudentMissingRequirements(r, { phase: 'DEFENSE_COUNCIL' }).isEligibleForDefenseCouncil === true;
             }
             return true;
         });
+    }, [allRegistrations, councilTypeFilter]);
+
+    // Students not yet eligible for current phase with missing requirement details
+    const ineligibleCandidates = useMemo(() => {
+        if (councilTypeFilter === 'ALL') return EMPTY_LIST;
+        return allRegistrations
+            .filter((r) => {
+                if (['DROPPED', 'WITHDRAWN', 'REJECTED'].includes(r.status)) return false;
+                const missingInfo = getStudentMissingRequirements(r, { phase: councilTypeFilter });
+                if (councilTypeFilter === 'OUTLINE_REVIEW') {
+                    return !missingInfo.isEligibleForOutlineCouncil && !missingInfo.isAlreadyPassedOutline;
+                }
+                if (councilTypeFilter === 'DEFENSE_COUNCIL') {
+                    return !missingInfo.isEligibleForDefenseCouncil
+                        && !DEFENSE_PASSED_OR_BEYOND.has(String(r.status || '').toUpperCase());
+                }
+                return false;
+            })
+            .map((r) => ({
+                ...r,
+                missingInfo: getStudentMissingRequirements(r, { phase: councilTypeFilter }),
+            }));
     }, [allRegistrations, councilTypeFilter]);
 
     // Candidate filtering
@@ -683,7 +743,8 @@ function CouncilAssignmentPage({ forcedCouncilType }) {
         () => unassignedRegistrations
             .filter((registration) => {
                 if (assigningCouncil?.councilType === 'OUTLINE_REVIEW') {
-                    return !registration?.outlineCouncilId;
+                    return !registration?.outlineCouncilId
+                        && getStudentMissingRequirements(registration, { phase: 'OUTLINE_REVIEW' }).isEligibleForOutlineCouncil;
                 }
                 return !registration?.defenseCouncilId && !registration?.councilId;
             })
@@ -1217,9 +1278,20 @@ function CouncilAssignmentPage({ forcedCouncilType }) {
                         <div className="text-2xl font-bold text-sky-700 mt-1 tabular-nums">{candidateStats.total} <span className="text-xs text-slate-500 font-normal">SV</span></div>
                         <div className="text-xs text-slate-500 mt-1">Đủ điều kiện xét</div>
                     </div>
-                    <span className="text-xs px-2.5 py-1 rounded-full bg-sky-50 text-sky-700 font-semibold border border-sky-200/80 shrink-0">
-                        Hợp lệ
-                    </span>
+                    <div className="flex flex-col items-end gap-1.5 shrink-0">
+                        <span className="text-xs px-2.5 py-1 rounded-full bg-sky-50 text-sky-700 font-semibold border border-sky-200/80">
+                            Hợp lệ
+                        </span>
+                        {ineligibleCandidates.length > 0 && (
+                            <Button
+                                size="small"
+                                icon={<ExclamationCircleOutlined />}
+                                onClick={() => setMissingModalOpen(true)}
+                            >
+                                Chưa đủ ĐK ({ineligibleCandidates.length})
+                            </Button>
+                        )}
+                    </div>
                 </div>
                 <div className="bg-white p-4 rounded-2xl border border-emerald-200/80 shadow-sm hover:shadow-md transition-shadow flex items-start justify-between gap-2">
                     <div>
@@ -1355,17 +1427,7 @@ function CouncilAssignmentPage({ forcedCouncilType }) {
                                                     {reg.student?.code || 'SV-N/A'}
                                                 </span>
                                                 <span className="text-[10px] px-2 py-0.5 rounded bg-slate-100 text-slate-800 font-bold border border-slate-200">
-                                                    {{
-                                                        DEFENSE_READY: 'Sẵn sàng bảo vệ',
-                                                        DEFENSE_ELIGIBLE: 'Đủ ĐK bảo vệ',
-                                                        ELIGIBLE_BY_INSTITUTE: 'Đủ ĐK bảo vệ',
-                                                        DEFENSE_PASSED: 'Bảo vệ đạt',
-                                                        DEFENSE_FAILED: 'Bảo vệ không đạt',
-                                                        COMPLETED: 'Hoàn thành',
-                                                        BM01_SUBMITTED: 'Đã nộp đề cương',
-                                                        BM01_REVISION: 'Chỉnh sửa đề cương',
-                                                        BM01_PASSED: 'Đạt đề cương',
-                                                    }[reg.status] || reg.status}
+                                                    {REGISTRATION_STATUS_LABELS[reg.status] || reg.status}
                                                 </span>
                                             </div>
                                             <div className="font-bold text-slate-900 text-xs">
@@ -2340,6 +2402,95 @@ function CouncilAssignmentPage({ forcedCouncilType }) {
                         />
                     )}
                 </div>
+            </Modal>
+
+            {/* Modal: Sinh viên chưa đủ điều kiện & hồ sơ còn thiếu */}
+            <Modal
+                title="Sinh viên chưa đủ điều kiện & hồ sơ còn thiếu"
+                open={missingModalOpen}
+                onCancel={() => setMissingModalOpen(false)}
+                width={960}
+                footer={[
+                    <Button key="close" onClick={() => setMissingModalOpen(false)}>
+                        Đóng
+                    </Button>,
+                ]}
+            >
+                <Table
+                    dataSource={ineligibleCandidates}
+                    rowKey="id"
+                    size="small"
+                    pagination={{ pageSize: 10, showSizeChanger: false }}
+                    columns={[
+                        {
+                            title: 'MSSV & Họ tên',
+                            key: 'student',
+                            width: 200,
+                            render: (_, record) => (
+                                <div>
+                                    <div className="font-semibold text-slate-900 text-xs">
+                                        {record.student?.fullName || 'N/A'}
+                                    </div>
+                                    <div className="font-mono text-[11px] text-slate-500">
+                                        {record.student?.code || 'N/A'}
+                                    </div>
+                                </div>
+                            ),
+                        },
+                        {
+                            title: 'Đề tài',
+                            key: 'topic',
+                            render: (_, record) => (
+                                <span className="text-xs text-slate-700 line-clamp-2">
+                                    {record.adjustedTitle || record.topic?.title || 'Chưa có tên đề tài'}
+                                </span>
+                            ),
+                        },
+                        {
+                            title: 'GVHD',
+                            key: 'mentor',
+                            width: 160,
+                            render: (_, record) => (
+                                <span className="text-xs text-slate-700">
+                                    {record.topic?.mentor?.fullName || record.topic?.lecturer?.fullName || 'Chưa phân công'}
+                                </span>
+                            ),
+                        },
+                        {
+                            title: 'Trạng thái hiện tại',
+                            key: 'status',
+                            width: 150,
+                            render: (_, record) => (
+                                <Tag className="m-0 text-xs">
+                                    {REGISTRATION_STATUS_LABELS[record.status] || record.status}
+                                </Tag>
+                            ),
+                        },
+                        {
+                            title: 'Đang thiếu gì',
+                            key: 'missing',
+                            width: 260,
+                            render: (_, record) => {
+                                const primary = record.missingInfo?.primaryMissing;
+                                if (!primary) {
+                                    return <span className="text-xs text-slate-400">Chưa rõ</span>;
+                                }
+                                return (
+                                    <div className="space-y-1">
+                                        <Tag color={primary.severity === 'error' ? 'error' : 'warning'} className="m-0 text-xs font-medium">
+                                            {primary.label}
+                                        </Tag>
+                                        {primary.detail && (
+                                            <div className="text-[11px] text-slate-500 leading-snug">
+                                                {primary.detail}
+                                            </div>
+                                        )}
+                                    </div>
+                                );
+                            },
+                        },
+                    ]}
+                />
             </Modal>
         </div>
     );

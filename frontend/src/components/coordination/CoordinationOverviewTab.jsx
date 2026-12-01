@@ -30,7 +30,7 @@ export function CoordinationOverviewTab({
     const overviewQuery = useCoordinationOverview(queryKeys.scope(user), { semesterId, projectCatalogId: projectCatalogId || undefined });
     const overviewData = overviewQuery.data;
     const loading = overviewQuery.isFetching;
-    const fetchOverview = () => overviewQuery.refetch();
+    const fetchOverview = () => (semesterId ? overviewQuery.refetch() : Promise.resolve());
 
     const activeSemester = semesters.find((s) => s.id === Number(semesterId)) || overviewData?.semester;
     const activeCatalog = catalogs.find((c) => c.id === Number(projectCatalogId));

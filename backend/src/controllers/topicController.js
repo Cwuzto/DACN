@@ -499,23 +499,48 @@ const deleteTopic = async (req, res, next) => {
             return res.status(404).json({ success: false, message: 'Không tìm thấy đề tài.' });
         }
 
-        if (existing._count.registrations > 0) {
-            return res.status(400).json({ success: false, message: 'Không thể xóa đề tài đã có sinh viên đăng ký.' });
-        }
-
         if (role !== 'ADMIN' && existing.proposedById !== userId) {
             return res.status(403).json({ success: false, message: 'Bạn chỉ có thể xóa đề tài do mình tạo.' });
         }
 
         if (role === 'STUDENT') {
+            if (existing.status === 'APPROVED') {
+                return res.status(400).json({
+                    success: false,
+                    code: 'TOPIC_ALREADY_APPROVED',
+                    message: 'Đề tài đề xuất đã được giảng viên phê duyệt, không thể hủy.',
+                });
+            }
+            if (existing.status === 'REJECTED') {
+                return res.status(400).json({
+                    success: false,
+                    code: 'TOPIC_ALREADY_REJECTED',
+                    message: 'Đề tài đề xuất đã bị từ chối, không thể hủy.',
+                });
+            }
             if (existing.status !== 'PENDING') {
-                return res.status(400).json({ success: false, message: 'Sinh viên chỉ có thể hủy đề tài khi đang ở trạng thái chờ duyệt.' });
+                return res.status(400).json({
+                    success: false,
+                    code: 'TOPIC_NOT_PENDING',
+                    message: 'Sinh viên chỉ có thể hủy đề tài khi đang ở trạng thái chờ duyệt.',
+                });
+            }
+            if (existing._count.registrations > 0) {
+                return res.status(400).json({
+                    success: false,
+                    code: 'TOPIC_ALREADY_REGISTERED',
+                    message: 'Đề tài đề xuất đã được ghi nhận đăng ký, không thể hủy.',
+                });
             }
             const cancelled = await prisma.topic.update({
                 where: { id: parseInt(id, 10) },
                 data: { status: 'CANCELLED' },
             });
             return res.json({ success: true, message: 'Đã hủy đề xuất đề tài.', data: cancelled });
+        }
+
+        if (existing._count.registrations > 0) {
+            return res.status(400).json({ success: false, message: 'Không thể xóa đề tài đã có sinh viên đăng ký.' });
         }
 
         await prisma.topic.delete({ where: { id: parseInt(id, 10) } });

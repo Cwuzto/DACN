@@ -126,10 +126,11 @@ export default function CouncilAuditLogModal({
     council,
 }) {
     const user = useAuthStore(state => state.user);
-    const logsQuery = useCouncilLogs(queryKeys.scope(user), council?.id, open);
+    const canFetchLogs = Boolean(open && council?.id);
+    const logsQuery = useCouncilLogs(queryKeys.scope(user), council?.id, canFetchLogs);
     const logs = logsQuery.data || EMPTY_LIST;
     const loading = logsQuery.isFetching;
-    const fetchLogs = () => logsQuery.refetch();
+    const fetchLogs = () => (canFetchLogs ? logsQuery.refetch() : Promise.resolve());
     const handleClose = onCancel || onClose;
 
     const renderLogDetails = (item) => {
@@ -360,6 +361,7 @@ export default function CouncilAuditLogModal({
                     icon={<ReloadOutlined />}
                     onClick={fetchLogs}
                     loading={loading}
+                    disabled={!canFetchLogs}
                 >
                     Làm mới
                 </Button>,

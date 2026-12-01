@@ -1835,7 +1835,7 @@ const adjustStudentDefenseSchedule = async (req, res, next) => {
         });
 
         if (reg.studentId) {
-            await prisma.notification.create({
+            const createdNotif = await prisma.notification.create({
                 data: {
                     userId: reg.studentId,
                     title: 'Lịch bảo vệ của bạn đã được điều chỉnh',
@@ -1843,6 +1843,8 @@ const adjustStudentDefenseSchedule = async (req, res, next) => {
                     type: 'DEFENSE_SCHEDULE_ADJUSTED',
                 },
             });
+            const { emitNotificationToUser } = require('../services/realtimeNotificationHub');
+            emitNotificationToUser(reg.studentId, createdNotif);
         }
 
         const memberUserIds = (council.members || [])

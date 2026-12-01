@@ -134,7 +134,13 @@ function NavContent({
         <div className="flex flex-col h-full bg-gradient-to-b from-slate-50/90 via-white to-teal-50/25 select-none">
             {/* Brand Header: Logo */}
             <div className="brand-header flex items-center justify-between px-4 py-3">
-                <div className="flex items-center overflow-hidden">
+                <button
+                    type="button"
+                    onClick={() => handleNavigate('/')}
+                    className="flex items-center overflow-hidden bg-transparent border-0 p-0 cursor-pointer hover:opacity-85 transition-opacity focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-500 rounded-md"
+                    title="Về trang chủ"
+                    aria-label="Về trang chủ"
+                >
                     <img
                         src="/assets/tdmu-logo.svg"
                         alt="Đại học Thủ Dầu Một"
@@ -143,7 +149,7 @@ function NavContent({
                             e.currentTarget.src = '/assets/tdmu-logo.svg';
                         }}
                     />
-                </div>
+                </button>
                 <button
                     className="sidebar-toggle"
                     type="button"

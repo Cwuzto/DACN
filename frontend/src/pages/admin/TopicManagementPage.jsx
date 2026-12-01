@@ -21,7 +21,7 @@ import useAuthStore from '../../stores/authStore';
 import { queryKeys } from '../../query/queryKeys';
 import { useTopics, useTopicMutation, useProjectCatalogs } from '../../queries/topicQueries';
 import { useSemesters } from '../../queries/semesterQueries';
-import { useUsers } from '../../queries/userQueries';
+import { usePublicLecturers } from '../../queries/userQueries';
 import QueryPanel from '../../components/common/QueryPanel';
 
 const { TextArea } = Input;
@@ -67,7 +67,7 @@ function TopicManagementPage() {
     const topicMutation = useTopicMutation(scope);
     const semestersQuery = useSemesters(scope);
     const catalogsQuery = useProjectCatalogs(scope);
-    const mentorsQuery = useUsers(scope, { role: 'LECTURER', status: 'active', page: 1, limit: 200 });
+    const mentorsQuery = usePublicLecturers(scope);
 
     const rawTopics = topicsQuery.data || [];
     const topics = useMemo(() => rawTopics.map((t, i) => ({ ...t, key: t.id, stt: i + 1 })), [rawTopics]);

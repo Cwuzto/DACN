@@ -257,12 +257,12 @@ describe('topicController.deleteTopic', () => {
         expect(prisma.topic.delete).not.toHaveBeenCalled();
     });
 
-    test('rejects student deleting non-PENDING topic', async () => {
+    test('rejects student deleting approved proposal even when registration exists with clear message', async () => {
         prisma.topic.findUnique.mockResolvedValueOnce({
             id: 55,
             proposedById: 20,
             status: 'APPROVED',
-            _count: { registrations: 0 },
+            _count: { registrations: 1 },
         });
 
         const req = createMockReq({
@@ -278,6 +278,35 @@ describe('topicController.deleteTopic', () => {
         expect(res.json).toHaveBeenCalledWith(
             expect.objectContaining({
                 success: false,
+                code: 'TOPIC_ALREADY_APPROVED',
+                message: expect.stringContaining('Đề tài đề xuất đã được giảng viên phê duyệt'),
+            })
+        );
+        expect(prisma.topic.delete).not.toHaveBeenCalled();
+    });
+
+    test('rejects student deleting non-PENDING topic', async () => {
+        prisma.topic.findUnique.mockResolvedValueOnce({
+            id: 56,
+            proposedById: 20,
+            status: 'CANCELLED',
+            _count: { registrations: 0 },
+        });
+
+        const req = createMockReq({
+            user: { id: 20, role: 'STUDENT' },
+            params: { id: '56' },
+        });
+        const res = createMockRes();
+        const next = createNext();
+
+        await topicController.deleteTopic(req, res, next);
+
+        expect(res.status).toHaveBeenCalledWith(400);
+        expect(res.json).toHaveBeenCalledWith(
+            expect.objectContaining({
+                success: false,
+                code: 'TOPIC_NOT_PENDING',
                 message: expect.stringContaining('Sinh viên chỉ có thể hủy đề tài khi đang ở trạng thái chờ duyệt'),
             })
         );

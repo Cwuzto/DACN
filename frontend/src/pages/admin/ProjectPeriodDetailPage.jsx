@@ -41,12 +41,15 @@ import {
     ExclamationCircleOutlined,
     FileDoneOutlined,
     FilePdfOutlined,
+    FileProtectOutlined,
     FileTextOutlined,
     MoreOutlined,
     PlusOutlined,
     ReloadOutlined,
     SafetyCertificateOutlined,
+    ScheduleOutlined,
     SearchOutlined,
+    SolutionOutlined,
     TeamOutlined,
     TrophyOutlined,
     UnlockOutlined,
@@ -75,7 +78,16 @@ import {
 import { useDelegationMutation, useDelegations } from '../../queries/delegationQueries';
 import { getAssetDownloadUrl } from '../../services/resumableUploadService';
 import QueryPanel from '../../components/common/QueryPanel';
+import AcademicRoadmapStepper from '../../components/common/AcademicRoadmapStepper';
 import { getStatusTagConfig } from '../../components/common/statusMap';
+import {
+    UNIFIED_ROADMAP_STAGES,
+    STAGE_STATUS_BUCKETS,
+    countRegistrationsByStage,
+    resolveSemesterActiveStep,
+    getStageDateText,
+    computeRoadmapProgressPercent,
+} from '../../utils/academicRoadmap';
 import {
     buildSemesterCode,
     extractSemesterMeta,
@@ -85,7 +97,6 @@ import {
     GRANTABLE_CAPABILITIES,
     buildDetailedPeriodMilestones,
     computePeriodPipelineStats,
-    getStageForStatus,
     getToggleWindowWarning,
     statusConfig,
 } from '../../components/periods/periodUtils';
@@ -96,55 +107,13 @@ const EMPTY_LIST = [];
 const VALID_TABS = new Set(['overview', 'coordination', 'decisions', 'people', 'delegations']);
 const MAX_MENTOR_LOAD = 10;
 
-const STAGE_ACCENT_STYLES = {
-    sky: {
-        idle: 'border-sky-200/80 bg-sky-50/35 hover:bg-sky-50/80 hover:border-sky-400 hover:shadow-xs',
-        active: 'border-sky-500 bg-sky-50/90 ring-2 ring-sky-500/25 shadow-xs',
-        badge: 'bg-sky-600 text-white shadow-2xs',
-        count: 'text-sky-700',
-        track: 'bg-sky-100',
-        bar: 'bg-sky-500',
-    },
-    blue: {
-        idle: 'border-blue-200/80 bg-blue-50/35 hover:bg-blue-50/80 hover:border-blue-400 hover:shadow-xs',
-        active: 'border-blue-500 bg-blue-50/90 ring-2 ring-blue-500/25 shadow-xs',
-        badge: 'bg-blue-600 text-white shadow-2xs',
-        count: 'text-blue-700',
-        track: 'bg-blue-100',
-        bar: 'bg-blue-500',
-    },
-    violet: {
-        idle: 'border-violet-200/80 bg-violet-50/35 hover:bg-violet-50/80 hover:border-violet-400 hover:shadow-xs',
-        active: 'border-violet-500 bg-violet-50/90 ring-2 ring-violet-500/25 shadow-xs',
-        badge: 'bg-violet-600 text-white shadow-2xs',
-        count: 'text-violet-700',
-        track: 'bg-violet-100',
-        bar: 'bg-violet-500',
-    },
-    teal: {
-        idle: 'border-teal-200/80 bg-teal-50/35 hover:bg-teal-50/80 hover:border-[#0F766E] hover:shadow-xs',
-        active: 'border-[#0F766E] bg-teal-50/90 ring-2 ring-teal-500/25 shadow-xs',
-        badge: 'bg-[#0F766E] text-white shadow-2xs',
-        count: 'text-[#0F766E]',
-        track: 'bg-teal-100',
-        bar: 'bg-[#0F766E]',
-    },
-    amber: {
-        idle: 'border-amber-200/80 bg-amber-50/35 hover:bg-amber-50/80 hover:border-amber-400 hover:shadow-xs',
-        active: 'border-amber-500 bg-amber-50/90 ring-2 ring-amber-500/25 shadow-xs',
-        badge: 'bg-amber-500 text-white shadow-2xs',
-        count: 'text-amber-700',
-        track: 'bg-amber-100',
-        bar: 'bg-amber-500',
-    },
-    emerald: {
-        idle: 'border-emerald-200/80 bg-emerald-50/35 hover:bg-emerald-50/80 hover:border-emerald-400 hover:shadow-xs',
-        active: 'border-emerald-500 bg-emerald-50/90 ring-2 ring-emerald-500/25 shadow-xs',
-        badge: 'bg-emerald-600 text-white shadow-2xs',
-        count: 'text-emerald-700',
-        track: 'bg-emerald-100',
-        bar: 'bg-emerald-500',
-    },
+const ROADMAP_STAGE_ICONS = {
+    'file-text': <FileTextOutlined />,
+    solution: <SolutionOutlined />,
+    audit: <AuditOutlined />,
+    schedule: <ScheduleOutlined />,
+    'file-protect': <FileProtectOutlined />,
+    trophy: <TrophyOutlined />,
 };
 
 export default function ProjectPeriodDetailPage() {
@@ -178,6 +147,28 @@ export default function ProjectPeriodDetailPage() {
             userPermissions.includes('PROJECT_ASSIGNMENT_PUBLISH') ||
             userPermissions.includes('SEMESTER_MANAGE'),
         [isAdmin, userPermissions]
+    );
+    const canViewEnrollments = useMemo(
+        () =>
+            [
+                'ENROLLMENT_MANAGE',
+                'VIEW_PROJECT_ENROLLMENTS',
+                'PERMISSION_ASSIGN_ACADEMIC',
+                'MENTOR_ASSIGN',
+            ].some((perm) => userPermissions.includes(perm)),
+        [userPermissions]
+    );
+    const canViewLecturerAssignments = useMemo(
+        () =>
+            [
+                'VIEW_PROJECT_ENROLLMENTS',
+                'PERMISSION_ASSIGN_ACADEMIC',
+                'MENTOR_ASSIGN',
+                'LECTURER_DIRECTORY_VIEW',
+                'SEMESTER_MANAGE',
+                'ENROLLMENT_MANAGE',
+            ].some((perm) => userPermissions.includes(perm)),
+        [userPermissions]
     );
     const canCoordinate = useMemo(
         () =>
@@ -244,11 +235,15 @@ export default function ProjectPeriodDetailPage() {
         isValidSemesterId
     );
     const topicsQuery = usePeriodTopics(scope, { semesterId: numericSemesterId }, isValidSemesterId);
-    const enrollmentsQuery = useEnrollments(scope, { semesterId: numericSemesterId }, isValidSemesterId);
+    const enrollmentsQuery = useEnrollments(
+        scope,
+        { semesterId: numericSemesterId },
+        isValidSemesterId && canViewEnrollments
+    );
     const lecturerAssignmentsQuery = useLecturerAssignments(
         scope,
         { semesterId: numericSemesterId },
-        isValidSemesterId
+        isValidSemesterId && canViewLecturerAssignments
     );
     const delegationsQuery = useDelegations(scope, canViewDelegations);
     const lecturersQuery = usePublicLecturers(
@@ -438,12 +433,13 @@ export default function ProjectPeriodDetailPage() {
 
     // Handlers
     const handleRefreshAll = () => {
+        if (!isValidSemesterId) return;
         Promise.all([
             semesterQuery.refetch(),
             registrationsQuery.refetch(),
             topicsQuery.refetch(),
-            enrollmentsQuery.refetch(),
-            lecturerAssignmentsQuery.refetch(),
+            canViewEnrollments ? enrollmentsQuery.refetch() : Promise.resolve(),
+            canViewLecturerAssignments ? lecturerAssignmentsQuery.refetch() : Promise.resolve(),
             bm02aQueueQuery.refetch(),
             resolvedDecisionId ? appendicesQuery.refetch() : Promise.resolve(),
             canViewDelegations ? delegationsQuery.refetch() : Promise.resolve(),
@@ -792,8 +788,11 @@ export default function ProjectPeriodDetailPage() {
         const q = studentSearch.trim().toLowerCase();
         return registrations.filter((reg) => {
             if (stageFilter) {
-                const regStage = getStageForStatus(reg.status || reg.workflowState);
-                if (regStage !== stageFilter) return false;
+                const allowedStatuses = STAGE_STATUS_BUCKETS[stageFilter];
+                if (allowedStatuses) {
+                    const regStatus = String(reg.status || reg.workflowState || '').toUpperCase();
+                    if (!allowedStatuses.includes(regStatus)) return false;
+                }
             }
             if (studentStatusFilter !== 'ALL' && reg.status !== studentStatusFilter) {
                 return false;
@@ -816,14 +815,49 @@ export default function ProjectPeriodDetailPage() {
         });
     }, [registrations, stageFilter, studentStatusFilter, studentSearch]);
 
-    const handleStageClick = (stageKey) => {
+    const handleStageClick = useCallback((stageKey) => {
         const nextStage = stageFilter === stageKey ? null : stageKey;
         setStageFilter(nextStage);
         setPeopleView('students');
         if (nextStage) {
             handleTabChange('people');
         }
-    };
+    }, [stageFilter, handleTabChange]);
+
+    const stageCounts = useMemo(() => countRegistrationsByStage(registrations), [registrations]);
+    const activeRoadmapStep = useMemo(
+        () => resolveSemesterActiveStep(semester, stageCounts),
+        [semester, stageCounts]
+    );
+    const roadmapMilestones = useMemo(
+        () =>
+            UNIFIED_ROADMAP_STAGES.map((stage) => {
+                const count = stageCounts[stage.key] || 0;
+                const state =
+                    stage.step < activeRoadmapStep
+                        ? 'completed'
+                        : stage.step === activeRoadmapStep
+                          ? 'active'
+                          : 'pending';
+                return {
+                    key: stage.key,
+                    stepNumber: stage.step,
+                    title: stage.title,
+                    count,
+                    subText: `${count} Sinh viên`,
+                    dateText: getStageDateText(stage.key, semester) || stage.duration,
+                    state,
+                    icon: ROADMAP_STAGE_ICONS[stage.iconName] || <FileTextOutlined />,
+                    styleVars: stage.styleVars,
+                    onClick: () => handleStageClick(stage.key),
+                };
+            }),
+        [stageCounts, activeRoadmapStep, semester, handleStageClick]
+    );
+    const roadmapProgressPercent = useMemo(
+        () => computeRoadmapProgressPercent(roadmapMilestones),
+        [roadmapMilestones]
+    );
 
     // Dropdown menu items for "Thao tác khác"
     const moreActionItems = useMemo(() => {
@@ -877,7 +911,7 @@ export default function ProjectPeriodDetailPage() {
         semester?.outlineTemplateAssetId || semester?.outlineTemplateFileUrl
     );
 
-    const activeStageMeta = pipelineStats.stages.find((s) => s.key === stageFilter) || null;
+    const activeStageMeta = UNIFIED_ROADMAP_STAGES.find((s) => s.key === stageFilter) || null;
     const enrollmentProgressPct =
         activeEnrollments.length > 0
             ? Math.min(100, Math.round((activeRegistrations.length / activeEnrollments.length) * 100))
@@ -1214,23 +1248,10 @@ export default function ProjectPeriodDetailPage() {
                     </div>
                 </div>
 
-                {/* C. Thanh Lộ trình & Điểm nghẽn quy trình (6 chặng) */}
-                <div className="bg-white rounded-2xl border border-slate-200/90 shadow-xs overflow-hidden">
-                    <div className="flex flex-wrap items-center justify-between gap-2 px-5 py-3.5 bg-gradient-to-r from-teal-50/75 via-slate-50/40 to-white border-b border-slate-100">
-                        <div className="flex items-center gap-2.5">
-                            <div className="w-8 h-8 rounded-lg bg-teal-100 text-[#0F766E] flex items-center justify-center text-sm shrink-0">
-                                <AuditOutlined aria-hidden="true" />
-                            </div>
-                            <div>
-                                <h2 className="text-sm font-bold text-slate-900 m-0">
-                                    Lộ trình &amp; Phân bổ sinh viên theo 6 chặng quy trình
-                                </h2>
-                                <p className="text-xs text-slate-500 m-0 mt-0.5">
-                                    Nhấp vào một chặng để lọc nhanh danh sách sinh viên tương ứng ở tab Đề tài &amp; Tiến độ SV.
-                                </p>
-                            </div>
-                        </div>
-                        {activeStageMeta && (
+                {/* C. Thanh Lộ trình 6 chặng thống nhất */}
+                <div className="space-y-2">
+                    {activeStageMeta && (
+                        <div className="flex justify-end">
                             <Button
                                 size="small"
                                 icon={<CloseOutlined />}
@@ -1238,62 +1259,20 @@ export default function ProjectPeriodDetailPage() {
                             >
                                 Bỏ lọc chặng: {activeStageMeta.title}
                             </Button>
-                        )}
-                    </div>
-
-                    <div className="p-4 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
-                        {pipelineStats.stages.map((stage, idx) => {
-                            const accent = STAGE_ACCENT_STYLES[stage.accent] || STAGE_ACCENT_STYLES.teal;
-                            const isSelected = stageFilter === stage.key;
-                            const pct =
-                                pipelineStats.total > 0
-                                    ? Math.round((stage.count / pipelineStats.total) * 100)
-                                    : 0;
-
-                            return (
-                                <div
-                                    key={stage.key}
-                                    role="button"
-                                    tabIndex={0}
-                                    onClick={() => handleStageClick(stage.key)}
-                                    onKeyDown={(e) => {
-                                        if (e.key === 'Enter' || e.key === ' ') {
-                                            e.preventDefault();
-                                            handleStageClick(stage.key);
-                                        }
-                                    }}
-                                    className={`cursor-pointer rounded-xl border p-3 transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0F766E] focus-visible:ring-offset-1 ${
-                                        isSelected ? accent.active : accent.idle
-                                    }`}
-                                >
-                                    <div className="flex items-center justify-between gap-1">
-                                        <span
-                                            className={`text-[10px] font-mono font-bold px-2 py-0.5 rounded-md ${accent.badge}`}
-                                        >
-                                            {idx + 1}. {stage.shortCode}
-                                        </span>
-                                        <span className="text-[11px] font-mono font-semibold text-slate-500 tabular-nums">
-                                            {pct}%
-                                        </span>
-                                    </div>
-                                    <div
-                                        className={`text-2xl font-extrabold font-mono mt-2 tabular-nums ${accent.count}`}
-                                    >
-                                        {stage.count}
-                                    </div>
-                                    <div className="text-xs font-semibold text-slate-800 mt-0.5 leading-snug">
-                                        {stage.title}
-                                    </div>
-                                    <div className={`mt-2.5 h-1.5 w-full rounded-full overflow-hidden ${accent.track}`}>
-                                        <div
-                                            className={`h-full rounded-full transition-all duration-300 ${accent.bar}`}
-                                            style={{ width: `${pct}%` }}
-                                        />
-                                    </div>
-                                </div>
-                            );
-                        })}
-                    </div>
+                        </div>
+                    )}
+                    <AcademicRoadmapStepper
+                        role="ADMIN"
+                        title="Lộ trình 6 chặng của Đợt đồ án"
+                        subtitle="Nhấp vào một chặng để lọc nhanh danh sách sinh viên tương ứng ở tab Đề tài & Tiến độ SV."
+                        badgeLabel={
+                            activeRoadmapStep > 6
+                                ? 'Đã hoàn tất 6/6'
+                                : `Đang ở chặng ${Math.min(activeRoadmapStep, 6)}/6`
+                        }
+                        progressPercent={roadmapProgressPercent}
+                        milestones={roadmapMilestones}
+                    />
                 </div>
 
                 {/* D. 4 Tab chi tiết */}

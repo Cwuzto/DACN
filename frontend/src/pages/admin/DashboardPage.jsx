@@ -7,7 +7,6 @@ import {
     BookOutlined,
     CalendarOutlined,
     CheckCircleOutlined,
-    CloudUploadOutlined,
     CommentOutlined,
     FileTextOutlined,
     FormOutlined,
@@ -15,7 +14,6 @@ import {
     PlusOutlined,
     SafetyCertificateOutlined,
     ScheduleOutlined,
-    SettingOutlined,
     TrophyOutlined,
 } from '@ant-design/icons';
 import dayjs from 'dayjs';
@@ -40,6 +38,7 @@ import QueryErrorState from '../../components/common/QueryErrorState';
 import EmptyState from '../../components/common/EmptyState';
 import ContentSkeleton from '../../components/common/ContentSkeleton';
 import AcademicRoadmapStepper from '../../components/common/AcademicRoadmapStepper';
+import AdminSemesterChecklist from '../../components/admin/AdminSemesterChecklist';
 import { formatSemesterLabel } from '../../utils/semesterDisplay';
 
 const STAGE_STYLE_VARS = {
@@ -87,6 +86,18 @@ const STAGE_STYLE_VARS = {
     },
 };
 
+STAGE_STYLE_VARS.REGISTRATION = STAGE_STYLE_VARS[1];
+STAGE_STYLE_VARS.OUTLINE = STAGE_STYLE_VARS[2];
+STAGE_STYLE_VARS.BM02_DECISION = STAGE_STYLE_VARS[3];
+STAGE_STYLE_VARS.PROGRESS = STAGE_STYLE_VARS[4];
+STAGE_STYLE_VARS.PRE_DEFENSE = STAGE_STYLE_VARS[5];
+STAGE_STYLE_VARS.DEFENSE_ARCHIVE = STAGE_STYLE_VARS[6];
+STAGE_STYLE_VARS.BM01 = STAGE_STYLE_VARS[2];
+STAGE_STYLE_VARS.BM02 = STAGE_STYLE_VARS[3];
+STAGE_STYLE_VARS.BM03 = STAGE_STYLE_VARS[4];
+STAGE_STYLE_VARS.BM04 = STAGE_STYLE_VARS[5];
+STAGE_STYLE_VARS.BM05 = STAGE_STYLE_VARS[6];
+
 const ROADMAP_ICON_MAP = {
     1: <FormOutlined />,
     2: <FileTextOutlined />,
@@ -95,6 +106,11 @@ const ROADMAP_ICON_MAP = {
     5: <SafetyCertificateOutlined />,
     6: <TrophyOutlined />,
     REGISTRATION: <FormOutlined />,
+    OUTLINE: <FileTextOutlined />,
+    BM02_DECISION: <AuditOutlined />,
+    PROGRESS: <ScheduleOutlined />,
+    PRE_DEFENSE: <SafetyCertificateOutlined />,
+    DEFENSE_ARCHIVE: <TrophyOutlined />,
     BM01: <FileTextOutlined />,
     BM02: <AuditOutlined />,
     BM03: <ScheduleOutlined />,
@@ -234,7 +250,7 @@ function DashboardPage() {
     const adminMilestones = useMemo(() => {
         return roadmapStages.map((stage, idx) => {
             const stepNum = stage.step || idx + 1;
-            const styleVars = STAGE_STYLE_VARS[stepNum] || STAGE_STYLE_VARS[idx + 1] || STAGE_STYLE_VARS[1];
+            const styleVars = STAGE_STYLE_VARS[stage.key] || STAGE_STYLE_VARS[stepNum] || STAGE_STYLE_VARS[idx + 1] || STAGE_STYLE_VARS[1];
             const icon = ROADMAP_ICON_MAP[stage.key] || ROADMAP_ICON_MAP[stepNum] || <FormOutlined />;
 
             return {
@@ -543,8 +559,8 @@ function DashboardPage() {
                 />
             )}
 
-            {/* Secondary Grid: Semester Overview + Scores + Shortcuts + Activity */}
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+            {/* Secondary Grid: Semester Overview + Scores + Checklist + Activity */}
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
                 <div className="lg:col-span-8 space-y-6">
                     {/* Semester Overview */}
                     <section aria-labelledby="semester-overview-heading" className="bg-white border border-slate-200 rounded-xl p-5 shadow-xs space-y-4">
@@ -672,39 +688,15 @@ function DashboardPage() {
                     </section>
                 </div>
 
-                {/* Right 4 Cols: Neutral Admin Shortcuts & Activity Stream */}
-                <div className="lg:col-span-4 space-y-6">
-                    <section aria-labelledby="admin-shortcuts-heading" className="bg-white border border-slate-200 rounded-xl p-5 shadow-xs space-y-3">
-                        <h2 id="admin-shortcuts-heading" className="text-xs font-bold font-display uppercase tracking-wider text-slate-900">
-                            Điều Hướng Quản Trị
-                        </h2>
-                        <div className="space-y-2">
-                            <Button
-                                block
-                                icon={<BookOutlined className="text-[#0F766E]" aria-hidden="true" />}
-                                onClick={() => handleNavigateTarget(selectedSemesterId ? `/admin/topics?semesterId=${selectedSemesterId}` : '/admin/topics')}
-                                className="text-left flex items-center justify-start text-xs font-medium"
-                            >
-                                Quản lý Đề tài
-                            </Button>
-                            <Button
-                                block
-                                icon={<CloudUploadOutlined className="text-teal-700" aria-hidden="true" />}
-                                onClick={() => handleNavigateTarget('/admin/users')}
-                                className="text-left flex items-center justify-start text-xs font-medium"
-                            >
-                                Quản lý Người dùng & Import
-                            </Button>
-                            <Button
-                                block
-                                icon={<SettingOutlined className="text-purple-700" aria-hidden="true" />}
-                                onClick={() => handleNavigateTarget('/admin/permissions')}
-                                className="text-left flex items-center justify-start text-xs font-medium"
-                            >
-                                Cấu hình Phân quyền Người dùng
-                            </Button>
-                        </div>
-                    </section>
+                {/* Right 4 Cols: Semester Checklist & Activity Stream */}
+                <div className="lg:col-span-4 flex flex-col gap-6">
+                    <AdminSemesterChecklist
+                        semesterId={selectedSemesterId}
+                        semesterName={activeSemester?.name || ''}
+                        items={adminActionsQuery.data?.checklist || []}
+                        loading={adminActionsQuery.isPending}
+                        onNavigate={(path) => handleNavigateTarget(path)}
+                    />
 
                     <section aria-labelledby="recent-activities-heading" className="bg-white border border-slate-200 rounded-xl p-5 shadow-xs space-y-3">
                         <div className="flex items-center justify-between pb-2 border-b border-slate-100">

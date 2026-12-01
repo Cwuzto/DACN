@@ -575,6 +575,12 @@ const sendLecturerBroadcast = async (req, res, next) => {
         await prisma.notification.createMany({
             data: notifications,
         });
+        const { emitNotificationToUsers } = require('../services/realtimeNotificationHub');
+        emitNotificationToUsers(studentIds, {
+            title,
+            content: trimmedContent,
+            type: 'SYSTEM',
+        });
 
         return res.status(200).json({
             success: true,

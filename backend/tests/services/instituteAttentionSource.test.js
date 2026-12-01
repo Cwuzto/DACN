@@ -25,7 +25,7 @@ describe('instituteAttentionSource', () => {
         },
     });
 
-    it('returns zero INSTITUTE_DIRECTOR items for a plain GVHD without institutional capabilities', async () => {
+    it('returns zero items for a plain GVHD without institutional capabilities and does not pull personal notifications', async () => {
         const db = makeMockDb();
         db.notification.findMany.mockResolvedValue([
             {
@@ -46,15 +46,8 @@ describe('instituteAttentionSource', () => {
             db,
         });
 
-        expect(items.filter((i) => i.source === 'INSTITUTE_DIRECTOR')).toHaveLength(0);
-        expect(items).toHaveLength(1);
-        expect(items[0]).toMatchObject({
-            source: 'MENTOR',
-            priority: 'INFO',
-            isActionable: false,
-            target: '/lecturer/notifications',
-        });
-        expect(items[0].allowedAction).toBeUndefined();
+        expect(items).toHaveLength(0);
+        expect(db.notification.findMany).not.toHaveBeenCalled();
     });
 
     it('filters BM02, councils, and defense approvals by capability + department scope and never leaks unpublished BM05 scores', async () => {
@@ -158,7 +151,7 @@ describe('instituteAttentionSource', () => {
         expect(approvalItem.description).not.toContain('Secret unpublished comment');
     });
 
-    it('treats notifications as read-only INFO without deadline/completion mutation and sorts + dedupes stably', async () => {
+    it('excludes personal notifications from attention queue and sorts + dedupes stably', async () => {
         const db = makeMockDb();
         db.notification.findMany.mockResolvedValue([
             {
@@ -179,14 +172,8 @@ describe('instituteAttentionSource', () => {
             db,
         });
 
-        expect(notifItems).toHaveLength(1);
-        expect(notifItems[0]).toMatchObject({
-            priority: 'INFO',
-            isActionable: false,
-            semesterId: null,
-            dueAt: null,
-        });
-        expect(notifItems[0].allowedAction).toBeUndefined();
+        expect(notifItems).toHaveLength(0);
+        expect(db.notification.findMany).not.toHaveBeenCalled();
 
         const sorted = sortAndDedupeAttentionItems([
             { id: 'n1', kind: 'NOTIFICATION', resourceId: 1, allowedAction: null, priority: 'INFO', dueAt: null },

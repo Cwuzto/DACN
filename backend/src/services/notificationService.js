@@ -1,4 +1,5 @@
 const prisma = require('../config/database');
+const { emitNotificationToUser, emitNotificationToUsers } = require('./realtimeNotificationHub');
 
 const isStudentRecipient = async (userId) => {
     if (!userId || !prisma.user?.findUnique) return false;
@@ -70,6 +71,7 @@ const safeNotify = async (data, context = 'unknown') => {
 
         const sanitized = sanitizeNotificationData(data);
         const created = await prisma.notification.create({ data: sanitized });
+        emitNotificationToUser(created?.userId || sanitized.userId, created || sanitized);
         return { ok: true, created };
     } catch (error) {
         if (error?.code === 'P2002') {
@@ -109,6 +111,17 @@ const safeNotifyMany = async (rows, context = 'unknown') => {
             data: validRows,
             ...(hasDedupeKey ? { skipDuplicates: true } : {}),
         });
+        if ((result?.count ?? validRows.length) > 0) {
+            emitNotificationToUsers(
+                validRows.map((row) => row.userId),
+                {
+                    title: validRows[0]?.title,
+                    content: validRows[0]?.content,
+                    type: validRows[0]?.type,
+                    referenceUrl: validRows[0]?.referenceUrl || null,
+                }
+            );
+        }
         return { ok: true, count: result?.count || 0 };
     } catch (error) {
         console.error(`[notify] safeNotifyMany failed (${context}):`, error?.message || error);

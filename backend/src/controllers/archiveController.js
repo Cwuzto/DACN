@@ -322,15 +322,13 @@ const submitArchive = async (req, res, next) => {
 
         // Tao thong bao cho GVHD
         if (registration.topic?.mentorId) {
-            await prisma.notification.create({
-                data: {
-                    userId: registration.topic.mentorId,
-                    type: 'SUBMISSION',
-                    title: 'Sinh viên đã nộp hồ sơ lưu chiểu',
-                    message: `Sinh viên đã nộp hồ sơ lưu chiểu cho đề tài "${registration.topic.title}". Vui lòng kiểm tra và nghiệm thu.`,
-                    link: `/lecturer/progress-tracking`,
-                },
-            }).catch(() => {});
+            await safeNotify({
+                userId: registration.topic.mentorId,
+                type: 'SUBMISSION',
+                title: 'Sinh viên đã nộp hồ sơ lưu chiểu',
+                content: `Sinh viên đã nộp hồ sơ lưu chiểu cho đề tài "${registration.topic.title}". Vui lòng kiểm tra và nghiệm thu.`,
+                referenceUrl: '/lecturer/progress',
+            }, 'archive_submit_mentor');
         }
 
         res.json({
@@ -430,17 +428,15 @@ const reviewArchive = async (req, res, next) => {
         });
 
         // Gui thong bao cho sinh vien
-        await prisma.notification.create({
-            data: {
-                userId: registration.studentId,
-                type: 'APPROVAL',
-                title: isApproved ? 'Hồ sơ lưu chiểu đã được GVHD nghiệm thu' : 'Yêu cầu chỉnh sửa hồ sơ lưu chiểu',
-                message: isApproved
-                    ? `Chúc mừng! Hồ sơ lưu chiểu đề tài "${registration.topic.title}" đã được GVHD nghiệm thu chuyên môn và chuyển tiếp sang bước thẩm định lưu chiểu Giáo vụ & ký Viện trưởng để hoàn tất (COMPLETED).`
-                    : `Hồ sơ lưu chiểu đề tài "${registration.topic.title}" cần chỉnh sửa: ${reviewerNotes || 'Vui lòng cập nhật lại tài liệu theo dặn dò của GVHD.'}`,
-                link: `/student/grades`,
-            },
-        }).catch(() => {});
+        await safeNotify({
+            userId: registration.studentId,
+            type: 'APPROVAL',
+            title: isApproved ? 'Hồ sơ lưu chiểu đã được GVHD nghiệm thu' : 'Yêu cầu chỉnh sửa hồ sơ lưu chiểu',
+            content: isApproved
+                ? `Chúc mừng! Hồ sơ lưu chiểu đề tài "${registration.topic.title}" đã được GVHD nghiệm thu chuyên môn và chuyển tiếp sang bước thẩm định lưu chiểu Giáo vụ & ký Viện trưởng để hoàn tất (COMPLETED).`
+                : `Hồ sơ lưu chiểu đề tài "${registration.topic.title}" cần chỉnh sửa: ${reviewerNotes || 'Vui lòng cập nhật lại tài liệu theo dặn dò của GVHD.'}`,
+            referenceUrl: '/student/grades',
+        }, 'archive_mentor_review_student');
 
         res.json({
             success: true,

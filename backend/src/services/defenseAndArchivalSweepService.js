@@ -89,7 +89,7 @@ async function runDefenseAndArchivalSweep(input = {}, options = {}) {
                 });
 
                 if (!existingNotif) {
-                    await db.notification.create({
+                    const createdNotif = await db.notification.create({
                         data: {
                             userId: reg.studentId,
                             type: 'TASK_REMINDER',
@@ -98,6 +98,8 @@ async function runDefenseAndArchivalSweep(input = {}, options = {}) {
                             referenceUrl: milestoneRef,
                         },
                     });
+                    const { emitNotificationToUser } = require('./realtimeNotificationHub');
+                    emitNotificationToUser(reg.studentId, createdNotif);
                     softRemindersSent++;
                 }
             }
@@ -162,7 +164,7 @@ async function runDefenseAndArchivalSweep(input = {}, options = {}) {
                             ? 'Người duyệt yêu cầu chỉnh sửa tài liệu lưu chiểu.'
                             : `Hồ sơ còn thiếu các tài liệu: ${missingTypes.join(', ')}.`;
 
-                        await db.notification.create({
+                        const createdNotif = await db.notification.create({
                             data: {
                                 userId: reg.studentId,
                                 type: 'TASK_REMINDER',
@@ -171,6 +173,8 @@ async function runDefenseAndArchivalSweep(input = {}, options = {}) {
                                 referenceUrl: milestoneRef,
                             },
                         });
+                        const { emitNotificationToUser } = require('./realtimeNotificationHub');
+                        emitNotificationToUser(reg.studentId, createdNotif);
                         windowRemindersSent++;
                     }
                 }

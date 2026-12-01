@@ -5,7 +5,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import registrationService from '../../services/registrationService';
 import useAuthStore from '../../stores/authStore';
 import { queryKeys } from '../../query/queryKeys';
-import { useUsers } from '../../queries/userQueries';
+import { usePublicLecturers } from '../../queries/userQueries';
 
 const { TextArea } = Input;
 
@@ -21,7 +21,7 @@ export default function MentorTransferModal({
     const scope = queryKeys.scope(user);
     const queryClient = useQueryClient();
 
-    const lecturersQuery = useUsers(scope, { role: 'LECTURER', limit: 100 }, Boolean(open));
+    const lecturersQuery = usePublicLecturers(scope, Boolean(open));
     const loadingLecturers = lecturersQuery.isPending && lecturersQuery.fetchStatus !== 'idle';
 
     const lecturers = useMemo(() => {

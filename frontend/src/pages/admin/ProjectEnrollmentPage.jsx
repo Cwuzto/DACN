@@ -161,13 +161,14 @@ export function ProjectEnrollmentPage({ embeddedSemesterId = null } = {}) {
     const catalogs = catalogsQuery.data || EMPTY_LIST;
     const enrollmentFilters = { semesterId: filterSemesterId };
     if (filterCatalogId) enrollmentFilters.projectCatalogId = filterCatalogId;
-    const rowsQuery = useEnrollments(scope, enrollmentFilters, canAccessStudents);
+    const canFetchStudentData = canAccessStudents && Boolean(filterSemesterId);
+    const rowsQuery = useEnrollments(scope, enrollmentFilters, canFetchStudentData);
     const rows = rowsQuery.data || EMPTY_LIST;
     const loading = rowsQuery.isFetching;
-    const auditQuery = useEnrollmentAudit(scope, filterSemesterId, canAccessStudents);
+    const auditQuery = useEnrollmentAudit(scope, filterSemesterId, canFetchStudentData);
     const audit = auditQuery.data || { enrolledWithoutTopicRegistration: [], topicsMissingProjectCatalog: [], registrationsRuleMismatch: [] };
     const auditLoading = auditQuery.isFetching;
-    const fetchAudit = () => auditQuery.refetch();
+    const fetchAudit = () => (canFetchStudentData ? auditQuery.refetch() : Promise.resolve());
     const enrollmentMutation = useEnrollmentMutation(scope, filterSemesterId);
     const lecturerAssignmentsQuery = useLecturerAssignments(
         scope,
@@ -467,7 +468,9 @@ export function ProjectEnrollmentPage({ embeddedSemesterId = null } = {}) {
                             <Button
                                 icon={<ReloadOutlined />}
                                 loading={rowsQuery.isFetching}
+                                disabled={!canFetchStudentData}
                                 onClick={() => {
+                                    if (!canFetchStudentData) return;
                                     rowsQuery.refetch();
                                     auditQuery.refetch();
                                 }}
@@ -643,7 +646,7 @@ export function ProjectEnrollmentPage({ embeddedSemesterId = null } = {}) {
                                     Tự động phát hiện sinh viên chưa đăng ký đề tài hoặc lệch thông tin học kỳ
                                 </p>
                             </div>
-                            <Button size="small" onClick={fetchAudit} loading={auditLoading}>
+                            <Button size="small" onClick={fetchAudit} loading={auditLoading} disabled={!canFetchStudentData}>
                                 Quét lại
                             </Button>
                         </div>

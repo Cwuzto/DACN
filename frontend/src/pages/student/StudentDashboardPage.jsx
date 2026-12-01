@@ -56,6 +56,13 @@ import TitleAdjustmentModal from '../../components/student/TitleAdjustmentModal'
 import RegistrationTimelineDrawer from '../../components/common/RegistrationTimelineDrawer';
 import AcademicRoadmapStepper from '../../components/common/AcademicRoadmapStepper';
 import ArchiveDeadlineBanner from '../../components/forms/ArchiveDeadlineBanner';
+import {
+    UNIFIED_ROADMAP_STAGES,
+    resolveRegistrationStep,
+    resolveSemesterActiveStep,
+    getStageDateText,
+    computeRoadmapProgressPercent,
+} from '../../utils/academicRoadmap';
 
 const ACTIVE_FLOW_STATUSES = [
     'APPROVED',
@@ -109,37 +116,6 @@ const formatNextActionDueAt = (dueAt) => {
     if (!dueAt) return null;
     const parsed = dayjs(dueAt);
     return parsed.isValid() ? parsed.format('DD/MM/YYYY HH:mm') : null;
-};
-
-const getProgressPercentByStatus = (status) => {
-    switch (status) {
-        case 'APPROVED':
-        case 'BM01_SUBMITTED':
-        case 'BM01_NEEDS_REVISION':
-        case 'BM01_RESUBMITTED':
-            return 16;
-        case 'BM01_PASSED':
-            return 33;
-        case 'BM02_SUBMITTED':
-        case 'DECISION_ISSUED':
-        case 'IN_PROGRESS_BM03':
-        case 'BM03_SIGNATURE_PENDING':
-        case 'CHECKPOINT_SIGNATURE_APPEAL_OPEN':
-        case 'CHECKPOINT_SIGNATURE_APPEAL_SUBMITTED':
-        case 'CHECKPOINT_SIGNATURE_APPEAL_REVIEW':
-        case 'SIGNATURE_APPEAL_RESOLVED':
-            return 50;
-        case 'BM03_PASSED':
-        case 'BM04_REVIEW':
-            return 66;
-        case 'DEFENSE_READY':
-            return 83;
-        case 'DEFENDED':
-        case 'COMPLETED':
-            return 100;
-        default:
-            return 0;
-    }
 };
 
 export default function StudentDashboardPage() {
@@ -197,9 +173,6 @@ export default function StudentDashboardPage() {
         : 0;
     const titleAdjustmentOpen = Boolean(titleAdjustmentDeadline && !dayjs().isAfter(titleAdjustmentDeadline));
 
-    const progressPercent = typeof taskStatus?.progressPercent === 'number' && taskStatus.progressPercent > 0
-        ? taskStatus.progressPercent
-        : getProgressPercentByStatus(currentRegistration?.status);
     const mentorDisplayName = dashboardData?.mentorFullName || currentRegistration?.topic?.mentor?.user?.fullName || currentRegistration?.topic?.mentorName || 'Chưa phân công';
     const mentorEmail = dashboardData?.registration?.topic?.mentor?.email || currentRegistration?.topic?.mentor?.email || 'Chưa cập nhật';
     const mentorDepartment = dashboardData?.registration?.topic?.mentor?.department || currentRegistration?.topic?.mentor?.department || 'Chưa cập nhật';
@@ -207,159 +180,149 @@ export default function StudentDashboardPage() {
 
     const milestones = useMemo(() => {
         const status = currentRegistration?.status;
+        const currentStep = currentRegistration
+            ? resolveRegistrationStep(status, activeSemester)
+            : activeSemester
+              ? resolveSemesterActiveStep(activeSemester)
+              : 1;
+
         const fmt = (dateValue, prefix) => {
             if (!dateValue) return null;
             const parsed = dayjs(dateValue);
             return parsed.isValid() ? `${prefix ? `${prefix}: ` : ''}${parsed.format('DD/MM/YYYY')}` : null;
         };
 
-        const isStep2Completed = ['BM01_PASSED', 'BM02_SUBMITTED', 'DECISION_ISSUED', 'IN_PROGRESS_BM03', 'BM03_PASSED', 'BM04_REVIEW', 'DEFENSE_READY', 'DEFENDED', 'DEFENSE_PASSED', 'PENDING_INSTITUTE_SIGNATURE', 'ARCHIVE_INCOMPLETE', 'ARCHIVE_REJECTED', 'COMPLETED'].includes(status) || progressPercent >= 33;
-        const isStep2Active = !isStep2Completed && ['APPROVED', 'BM01_SUBMITTED', 'BM01_NEEDS_REVISION', 'BM01_RESUBMITTED'].includes(status);
-        let step2Sub = 'Xét duyệt đạt';
-        if (status === 'BM01_SUBMITTED') step2Sub = 'Chờ duyệt đề cương';
-        else if (status === 'BM01_NEEDS_REVISION') step2Sub = 'Cần chỉnh sửa';
-        else if (status === 'BM01_RESUBMITTED') step2Sub = 'Đã nộp bản sửa';
-        else if (status === 'TERMINATED_BM01') step2Sub = 'Dừng thực hiện';
-        else if (status === 'APPROVED') step2Sub = 'Chờ nộp đề cương';
-        else if (!isStep2Completed) step2Sub = 'Chưa nộp';
+        const stageIcons = {
+            REGISTRATION: <FormOutlined />,
+            OUTLINE: <FileTextOutlined />,
+            BM02_DECISION: <AuditOutlined />,
+            PROGRESS: <ScheduleOutlined />,
+            PRE_DEFENSE: <CommentOutlined />,
+            DEFENSE_ARCHIVE: <TrophyOutlined />,
+        };
 
-        const step1State = progressPercent >= 16 ? 'completed' : 'active';
-        const step2State = isStep2Completed ? 'completed' : isStep2Active ? 'active' : 'pending';
-        const step3State = progressPercent >= 50 ? 'completed' : progressPercent >= 33 ? 'active' : 'pending';
-        const step4State = progressPercent >= 66 ? 'completed' : progressPercent >= 50 ? 'active' : 'pending';
-        const step5State = progressPercent >= 83 ? 'completed' : progressPercent >= 66 ? 'active' : 'pending';
-        const step6State = progressPercent >= 100 ? 'completed' : progressPercent >= 83 ? 'active' : 'pending';
+        const getStageSubText = (stageKey, state) => {
+            switch (stageKey) {
+                case 'REGISTRATION':
+                    if (hasAnyRegistration) return 'Đã đăng ký';
+                    return state === 'completed' ? 'Đã qua hạn ĐK' : 'Chưa đăng ký';
+                case 'OUTLINE':
+                    if (status === 'BM01_SUBMITTED') return 'Chờ Hội đồng xét duyệt';
+                    if (status === 'BM01_NEEDS_REVISION') return 'Cần chỉnh sửa đề cương';
+                    if (status === 'BM01_RESUBMITTED') return 'Đã nộp bản chỉnh sửa';
+                    if (status === 'TERMINATED_BM01') return 'Dừng thực hiện';
+                    if (['APPROVED', 'REGISTERED'].includes(status)) return 'Cần nộp đề cương chi tiết';
+                    if (state === 'completed') return 'Đạt xét duyệt';
+                    return 'Chờ thực hiện';
+                case 'BM02_DECISION':
+                    if (currentRegistration?.decisionNumber) return currentRegistration.decisionNumber;
+                    if (state === 'completed') return 'Đã ban hành QĐ';
+                    if (state === 'active') return 'Hoàn thiện đơn BM02';
+                    return 'Chờ ban hành';
+                case 'PROGRESS':
+                    if (state === 'completed') return 'Đạt tiến độ';
+                    if (state === 'active') return 'Đang thực hiện (2 mốc)';
+                    return 'Trong học kỳ';
+                case 'PRE_DEFENSE':
+                    if (state === 'completed') return 'Đủ điều kiện BV';
+                    if (state === 'active') return 'Đánh giá BM04';
+                    return 'Trước bảo vệ';
+                case 'DEFENSE_ARCHIVE':
+                    if (status === 'COMPLETED') return 'Hoàn tất lưu chiểu';
+                    if (state === 'active') return 'Bảo vệ & Lưu chiểu';
+                    return 'Theo lịch Viện';
+                default:
+                    return '';
+            }
+        };
 
-        return [
-            {
-                key: 'step-1',
-                stepNumber: 1,
-                title: '1. Đăng ký đề tài',
-                subText: hasAnyRegistration ? 'Đã duyệt' : 'Chưa đăng ký',
-                dateText:
-                    fmt(currentRegistration?.registeredAt, 'Đã ĐK') ||
-                    fmt(activeSemester?.registrationDeadline, 'Hạn ĐK') ||
-                    fmt(activeSemester?.startDate, 'Bắt đầu') ||
-                    'Theo lịch đợt',
-                state: step1State,
-                icon: <FormOutlined />,
-                onClick: () => navigate('/student/topics'),
-                styleVars: {
-                    '--step-color': '#0F766E',
-                    '--step-soft': '#F0FDFA',
-                    '--step-border': '#99F6E4',
-                    '--step-glow': 'rgba(15, 118, 110, 0.35)',
-                    '--step-gradient': 'linear-gradient(135deg, #0F766E, #14B8A6)',
-                },
-            },
-            {
-                key: 'step-2',
-                stepNumber: 2,
-                title: '2. Đề cương chi tiết',
-                subText: step2Sub,
-                dateText:
-                    fmt(outlineCouncil?.defenseDate, 'HĐ') ||
-                    fmt(activeSemester?.outlineSubmissionDeadline, 'Hạn nộp') ||
-                    fmt(activeSemester?.outlineSubmissionOpenAt, 'Mở nộp') ||
-                    'Theo lịch Viện',
-                state: step2State,
-                icon: <FileTextOutlined />,
-                onClick: () => navigate('/student/submissions?work=BM01_INITIAL'),
-                styleVars: {
-                    '--step-color': '#0284C7',
-                    '--step-soft': '#F0F9FF',
-                    '--step-border': '#BAE6FD',
-                    '--step-glow': 'rgba(2, 132, 199, 0.35)',
-                    '--step-gradient': 'linear-gradient(135deg, #0284C7, #38BDF8)',
-                },
-            },
-            {
-                key: 'step-3',
-                stepNumber: 3,
-                title: '3. Đơn ĐK chính thức',
-                subText: currentRegistration?.decisionNumber || 'Ban hành QĐ',
-                dateText:
-                    fmt(currentRegistration?.decisionDate, 'QĐ') ||
-                    fmt(activeSemester?.outlineSubmissionDeadline, 'Sau BM01') ||
-                    'Chờ ban hành',
-                state: step3State,
-                icon: <AuditOutlined />,
-                onClick: () => setBm02ModalOpen(true),
-                styleVars: {
-                    '--step-color': '#4F46E5',
-                    '--step-soft': '#EEF2FF',
-                    '--step-border': '#C7D2FE',
-                    '--step-glow': 'rgba(79, 70, 229, 0.35)',
-                    '--step-gradient': 'linear-gradient(135deg, #4F46E5, #818CF8)',
-                },
-            },
-            {
-                key: 'step-4',
-                stepNumber: 4,
-                title: '4. Nhật ký tiến độ',
-                subText: '2 Checkpoint',
-                dateText:
-                    fmt(bm03Record?.advisorSignedAt, 'Ký') ||
-                    fmt(activeSemester?.bm03MidtermEvaluationOpenAt, 'Giữa kỳ') ||
-                    fmt(activeSemester?.midtermReportDate, 'Mốc') ||
-                    'Trong học kỳ',
-                state: step4State,
-                icon: <ScheduleOutlined />,
-                onClick: () => navigate(
-                    currentRegistration?.status === 'BM03_SIGNATURE_PENDING' || bm03Record?.studentAckStatus === 'PENDING'
-                        ? '/student/submissions?work=BM03_ACK'
-                        : '/student/submissions?work=BM03'
-                ),
-                styleVars: {
-                    '--step-color': '#7C3AED',
-                    '--step-soft': '#F5F3FF',
-                    '--step-border': '#DDD6FE',
-                    '--step-glow': 'rgba(124, 58, 237, 0.35)',
-                    '--step-gradient': 'linear-gradient(135deg, #7C3AED, #A78BFA)',
-                },
-            },
-            {
-                key: 'step-5',
-                stepNumber: 5,
-                title: '5. Nhận xét GVHD',
-                subText: 'Đánh giá BM04',
-                dateText:
-                    fmt(currentRegistration?.bm04SignedAt || bm04Record?.signedAt || bm04Record?.createdAt, 'Ký') ||
-                    fmt(activeSemester?.bm03FinalizationOpenAt, 'Mở từ') ||
-                    'Trước bảo vệ',
-                state: step5State,
-                icon: <CommentOutlined />,
-                onClick: () => navigate('/student/submissions?work=BM04'),
-                styleVars: {
-                    '--step-color': '#D97706',
-                    '--step-soft': '#FFFBEB',
-                    '--step-border': '#FDE68A',
-                    '--step-glow': 'rgba(217, 119, 6, 0.35)',
-                    '--step-gradient': 'linear-gradient(135deg, #D97706, #F59E0B)',
-                },
-            },
-            {
-                key: 'step-6',
-                stepNumber: 6,
-                title: '6. Hội đồng bảo vệ',
-                subText: 'Điểm tổng hợp',
-                dateText:
-                    fmt(defenseDossier?.timeWindows?.defenseDateYmd || defenseDossier?.timeWindows?.defenseSnapshotAt, 'BV') ||
-                    fmt(activeSemester?.defenseDate, 'Dự kiến') ||
-                    fmt(activeSemester?.endDate, 'Kết thúc') ||
-                    'Theo lịch Viện',
-                state: step6State,
-                icon: <TrophyOutlined />,
-                onClick: () => navigate('/student/grades'),
-                styleVars: {
-                    '--step-color': '#059669',
-                    '--step-soft': '#ECFDF5',
-                    '--step-border': '#A7F3D0',
-                    '--step-glow': 'rgba(5, 150, 105, 0.35)',
-                    '--step-gradient': 'linear-gradient(135deg, #059669, #10B981)',
-                },
-            },
-        ];
+        const getStageDate = (stageKey) => {
+            switch (stageKey) {
+                case 'REGISTRATION':
+                    return (
+                        fmt(currentRegistration?.registeredAt, 'Đã ĐK') ||
+                        getStageDateText('REGISTRATION', activeSemester) ||
+                        'Theo lịch đợt'
+                    );
+                case 'OUTLINE':
+                    return (
+                        fmt(outlineCouncil?.defenseDate, 'HĐ') ||
+                        getStageDateText('OUTLINE', activeSemester) ||
+                        'Theo lịch Viện'
+                    );
+                case 'BM02_DECISION':
+                    return (
+                        fmt(currentRegistration?.decisionDate, 'QĐ') ||
+                        getStageDateText('BM02_DECISION', activeSemester) ||
+                        'Chờ ban hành'
+                    );
+                case 'PROGRESS':
+                    return (
+                        fmt(bm03Record?.advisorSignedAt, 'Ký') ||
+                        getStageDateText('PROGRESS', activeSemester) ||
+                        'Trong học kỳ'
+                    );
+                case 'PRE_DEFENSE':
+                    return (
+                        fmt(currentRegistration?.bm04SignedAt || bm04Record?.signedAt || bm04Record?.createdAt, 'Ký') ||
+                        getStageDateText('PRE_DEFENSE', activeSemester) ||
+                        'Trước bảo vệ'
+                    );
+                case 'DEFENSE_ARCHIVE':
+                    return (
+                        fmt(defenseDossier?.timeWindows?.defenseDateYmd || defenseDossier?.timeWindows?.defenseSnapshotAt, 'BV') ||
+                        getStageDateText('DEFENSE_ARCHIVE', activeSemester) ||
+                        'Theo lịch Viện'
+                    );
+                default:
+                    return '';
+            }
+        };
+
+        const getStageOnClick = (stageKey) => {
+            switch (stageKey) {
+                case 'REGISTRATION':
+                    return () => navigate('/student/topics');
+                case 'OUTLINE':
+                    return () => navigate('/student/submissions?work=BM01_INITIAL');
+                case 'BM02_DECISION':
+                    return () => setBm02ModalOpen(true);
+                case 'PROGRESS':
+                    return () =>
+                        navigate(
+                            currentRegistration?.status === 'BM03_SIGNATURE_PENDING' ||
+                                bm03Record?.studentAckStatus === 'PENDING'
+                                ? '/student/submissions?work=BM03_ACK'
+                                : '/student/submissions?work=BM03'
+                        );
+                case 'PRE_DEFENSE':
+                    return () => navigate('/student/submissions?work=BM04');
+                case 'DEFENSE_ARCHIVE':
+                    return () => navigate('/student/grades');
+                default:
+                    return undefined;
+            }
+        };
+
+        return UNIFIED_ROADMAP_STAGES.map((stage) => {
+            const state =
+                stage.step < currentStep
+                    ? 'completed'
+                    : stage.step === currentStep
+                      ? 'active'
+                      : 'pending';
+            return {
+                key: stage.key,
+                stepNumber: stage.step,
+                title: stage.title,
+                subText: getStageSubText(stage.key, state),
+                dateText: getStageDate(stage.key),
+                state,
+                icon: stageIcons[stage.key] || <FileTextOutlined />,
+                onClick: getStageOnClick(stage.key),
+                styleVars: stage.styleVars,
+            };
+        });
     }, [
         activeSemester,
         bm03Record,
@@ -369,8 +332,12 @@ export default function StudentDashboardPage() {
         hasAnyRegistration,
         navigate,
         outlineCouncil,
-        progressPercent,
     ]);
+
+    const progressPercent =
+        typeof taskStatus?.progressPercent === 'number' && taskStatus.progressPercent > 0
+            ? taskStatus.progressPercent
+            : computeRoadmapProgressPercent(milestones);
 
     const handleDownloadCertificate = async () => {
         if (!regId) return;

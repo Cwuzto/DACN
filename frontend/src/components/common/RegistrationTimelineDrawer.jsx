@@ -74,7 +74,8 @@ export default function RegistrationTimelineDrawer({
 }) {
     const user = useAuthStore((state) => state.user);
     const scope = queryKeys.scope(user);
-    const historyQuery = useRegistrationHistory(scope, registrationId, Boolean(open && registrationId));
+    const canFetchHistory = Boolean(open && registrationId);
+    const historyQuery = useRegistrationHistory(scope, registrationId, canFetchHistory);
 
     const history = historyQuery.data || [];
     const loading = historyQuery.isPending && historyQuery.fetchStatus !== 'idle';
@@ -127,8 +128,11 @@ export default function RegistrationTimelineDrawer({
                 <Button
                     size="small"
                     icon={<ReloadOutlined />}
-                    onClick={() => historyQuery.refetch()}
+                    onClick={() => {
+                        if (canFetchHistory) historyQuery.refetch();
+                    }}
                     loading={loading}
+                    disabled={!canFetchHistory}
                 >
                     Làm mới
                 </Button>

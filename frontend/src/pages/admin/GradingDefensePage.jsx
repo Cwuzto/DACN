@@ -340,9 +340,9 @@ export default function GradingDefensePage() {
     const returnLogs = returnLogsQuery.data || [];
     const loadingReturnLogs = returnLogsQuery.isPending && returnLogsQuery.fetchStatus !== 'idle';
     const fetchReturnLogs = useCallback(async (councilId) => {
-        if (!councilId) return;
+        if (!councilId || !canLockResult) return;
         await returnLogsQuery.refetch();
-    }, [returnLogsQuery]);
+    }, [returnLogsQuery, canLockResult]);
 
     const returnHistoryColumns = [
         {

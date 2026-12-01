@@ -37,7 +37,7 @@ export default function PublicationHistoryModal({
 }) {
     const user = useAuthStore((state) => state.user);
     const canRead = user?.permissions?.some((permission) => ['VIEW_RESULT_PUBLICATIONS', 'RESULT_PUBLICATION_PUBLISH'].includes(permission));
-    const historyQuery = usePublicationHistory(queryKeys.scope(user), semesterId, { enabled: open && canRead });
+    const historyQuery = usePublicationHistory(queryKeys.scope(user), semesterId, { enabled: Boolean(open && canRead && semesterId) });
     const history = historyQuery.data?.data || [];
     const [selectedPublicationId, setSelectedPublicationId] = useState(null);
     const selectedPublication = history.find((publication) => publication.id === selectedPublicationId) || history[0] || null;
@@ -142,7 +142,12 @@ export default function PublicationHistoryModal({
                     <Button
                         size="small"
                         icon={<ReloadOutlined aria-hidden="true" />}
-                        onClick={() => historyQuery.refetch()}
+                        onClick={() => {
+                            if (open && canRead && semesterId) {
+                                historyQuery.refetch();
+                            }
+                        }}
+                        disabled={!canRead || !semesterId}
                         loading={historyQuery.isFetching}
                     >
                         Làm mới
@@ -154,7 +159,11 @@ export default function PublicationHistoryModal({
             {historyQuery.isError && (
                 <QueryErrorState
                     error={historyQuery.error}
-                    onRetry={() => historyQuery.refetch()}
+                    onRetry={() => {
+                        if (open && canRead && semesterId) {
+                            historyQuery.refetch();
+                        }
+                    }}
                     retrying={historyQuery.isFetching}
                 />
             )}

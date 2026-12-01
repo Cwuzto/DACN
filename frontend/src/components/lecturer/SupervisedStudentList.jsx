@@ -23,6 +23,13 @@ import {
 } from '@ant-design/icons';
 import dayjs from 'dayjs';
 import { getStatusTagConfig } from '../common/statusMap';
+import { getStudentMissingRequirements } from '../../utils/studentMissingRequirements';
+
+const getSupervisedMissingInfo = (student) =>
+    getStudentMissingRequirements({
+        ...student,
+        mentorId: student?.mentorId ?? student?.topic?.mentorId ?? true,
+    });
 
 const ACADEMIC_STEPS = [
     { step: 1, label: 'BM01 Đề cương' },
@@ -108,6 +115,9 @@ export default function SupervisedStudentList({
         }
         if (statusFilter !== 'ALL') {
             list = list.filter((s) => {
+                if (statusFilter === 'MISSING') {
+                    return getSupervisedMissingInfo(s).missingItems.length > 0;
+                }
                 const step = getAcademicStep(s.status);
                 if (statusFilter === 'OUTLINE') return step === 1;
                 if (statusFilter === 'PROGRESS') return step === 2 || step === 3;
@@ -160,6 +170,7 @@ export default function SupervisedStudentList({
             render: (_, student) => {
                 const statusCfg = getStatusTagConfig(student.status);
                 const step = getAcademicStep(student.status);
+                const missingInfo = getSupervisedMissingInfo(student);
                 const bm02aRequestId =
                     student.bm02aRequestId ??
                     (bm02aByRegistrationId instanceof Map
@@ -172,6 +183,13 @@ export default function SupervisedStudentList({
                             <Tag color={statusCfg.color} className="m-0 font-medium text-xs">
                                 {statusCfg.label}
                             </Tag>
+                            {missingInfo.primaryMissing && (
+                                <Tooltip title={missingInfo.primaryMissing.detail}>
+                                    <Tag color="warning" className="m-0 text-[11px] font-medium">
+                                        Thiếu: {missingInfo.primaryMissing.label}
+                                    </Tag>
+                                </Tooltip>
+                            )}
                             {bm02aRequestId && (
                                 <Tooltip title="Sinh viên có yêu cầu điều chỉnh tên đề tài BM02-A đang chờ duyệt">
                                     <Tag
@@ -283,6 +301,7 @@ export default function SupervisedStudentList({
                             onChange={setStatusFilter}
                             options={[
                                 { value: 'ALL', label: `Tất cả (${students.length})` },
+                                { value: 'MISSING', label: 'Đang thiếu hồ sơ' },
                                 { value: 'OUTLINE', label: 'Đề cương' },
                                 { value: 'PROGRESS', label: 'Tiến độ' },
                                 { value: 'EVALUATION', label: 'Đánh giá' },
@@ -373,6 +392,7 @@ export default function SupervisedStudentList({
                     {filteredStudents.map((student, idx) => {
                         const statusCfg = getStatusTagConfig(student.status);
                         const step = getAcademicStep(student.status);
+                        const missingInfo = getSupervisedMissingInfo(student);
                         const bm02aRequestId =
                             student.bm02aRequestId ??
                             (bm02aByRegistrationId instanceof Map
@@ -425,6 +445,13 @@ export default function SupervisedStudentList({
                                                     <Tag color={statusCfg.color} className="m-0 font-medium text-xs">
                                                         {statusCfg.label}
                                                     </Tag>
+                                                    {missingInfo.primaryMissing && (
+                                                        <Tooltip title={missingInfo.primaryMissing.detail}>
+                                                            <Tag color="warning" className="m-0 text-[11px] font-medium">
+                                                                Thiếu: {missingInfo.primaryMissing.label}
+                                                            </Tag>
+                                                        </Tooltip>
+                                                    )}
                                                     {bm02aRequestId && (
                                                         <Tooltip title="Sinh viên có yêu cầu điều chỉnh tên đề tài BM02-A đang chờ duyệt">
                                                             <Tag

@@ -11,6 +11,7 @@ import { usePublicSemesters } from '../../queries/semesterQueries';
 import { usePublicLecturers } from '../../queries/userQueries';
 import { usePublicPortalContent } from '../../queries/portalQueries';
 import { LECTURER_DEPARTMENTS } from '../../constants/academicUnits';
+import { UNIFIED_ROADMAP_STAGES } from '../../utils/academicRoadmap';
 import {
     LoginOutlined,
     ArrowRightOutlined,
@@ -22,69 +23,25 @@ import {
     NotificationOutlined,
 } from '@ant-design/icons';
 
-// 6 Guided Academic Stages (Exact OpenDesign Prototype)
-const ROADMAP_STAGES = [
-    {
-        step: '01',
-        title: 'Chuẩn bị & Đăng ký Đề tài',
-        duration: 'TUẦN 01-02',
-        tag: 'Đang diễn ra',
-        tagType: 'badge-primary',
-        desc: 'SV liên hệ GVHD, gửi nguyện vọng đề tài theo danh bạ. GVHD duyệt chấp thuận trên hệ thống.',
-        deliverables: 'Đơn đăng ký đề tài trực tuyến (tối đa 10 sinh viên / GVHD)',
-        rules: 'Mỗi đề tài tối đa 1 sinh viên. GVHD chịu trách nhiệm hướng dẫn xuyên suốt.',
-    },
-    {
-        step: '02',
-        title: 'Đề cương & Xét duyệt',
-        duration: 'TUẦN 03-04',
-        tag: 'Sắp tới',
-        tagType: 'badge-neutral',
-        desc: 'Nộp đề cương nghiên cứu, Hội đồng thẩm định góp ý. Nộp đơn đăng ký chính thức trình Hiệu trưởng ký quyết định.',
-        deliverables: 'Đề cương chi tiết, Đơn phê duyệt, Quyết định giao đề tài',
-        rules: 'Đề tài đạt thẩm định chuyển sang trạng thái đang thực hiện. Sinh viên được quyền xin điều chỉnh tên đề tài trong 7 ngày.',
-    },
-    {
-        step: '03',
-        title: 'Thực hiện & Theo dõi',
-        duration: 'TUẦN 05-11',
-        tag: 'Tuần 05 - 11',
-        tagType: 'badge-neutral',
-        desc: 'Nghiên cứu, code thực nghiệm. Gặp GVHD định kỳ và vượt qua 2 buổi đánh giá tiến độ giữa kỳ.',
-        deliverables: 'Nhật ký hướng dẫn, Báo cáo tiến độ đợt 1 & 2',
-        rules: 'Quá 21 ngày không có buổi gặp GVHD, hệ thống tự động phát cảnh báo nguy cơ trên Radar học vụ.',
-    },
-    {
-        step: '04',
-        title: 'Thẩm định Bảo vệ',
-        duration: 'TUẦN 12',
-        tag: 'Cửa ải bắt buộc',
-        tagType: 'badge-warning',
-        desc: 'GVHD đánh giá toàn diện, lập phiếu nhận xét xác nhận ĐỒNG Ý cho sinh viên ra bảo vệ.',
-        deliverables: 'Phiếu nhận xét đánh giá hoàn tất',
-        rules: 'Chốt chặn bắt buộc: Chỉ sinh viên có phiếu nhận xét ĐỒNG Ý mới được phân công vào Hội đồng bảo vệ chính thức.',
-    },
-    {
-        step: '05',
-        title: 'Hội đồng Chấm Bảo vệ',
-        duration: 'TUẦN 13',
-        tag: 'Bảo vệ chính thức',
-        tagType: 'badge-neutral',
-        desc: 'Hội đồng 3 thành viên (Chủ tịch, Thư ký, Phản biện) chấm điểm độc lập theo thang điểm chuẩn. Xuất biên bản BM05.',
-        deliverables: 'Phiếu chấm điểm 3 thành viên, Khóa sổ điểm bảo vệ, Biên bản BM05',
-        rules: 'Bảo vệ đạt yêu cầu (Điểm TB >= 5.0) chuyển trạng thái sang DEFENDED.',
-    },
-    {
-        step: '06',
-        title: 'Lưu chiểu & Cấp Chứng nhận',
-        duration: 'TUẦN 14',
-        tag: 'Hoàn thành',
-        tagType: 'badge-success',
-        desc: 'Nộp quyển PDF hoàn chỉnh, video demo và link GitHub codebase. Nhận Giấy chứng nhận hoàn thành có mã QR.',
-        deliverables: 'Quyển khóa luận bản cứng & bản PDF, Mã QR Giấy chứng nhận hoàn thành',
-        rules: 'Tất cả tài liệu được lưu trữ vĩnh viễn vào Thư viện số và cấp mã định danh học thuật.',
-    },
-];
+const ROADMAP_TAG_CLASS = {
+    teal: 'badge-primary',
+    blue: 'badge-neutral',
+    purple: 'badge-neutral',
+    amber: 'badge-warning',
+    emerald: 'badge-success',
+};
+
+// 6 Guided Academic Stages (Single Source of Truth from academicRoadmap)
+const ROADMAP_STAGES = UNIFIED_ROADMAP_STAGES.map((s) => ({
+    step: s.stepCode,
+    title: s.shortTitle,
+    duration: s.duration,
+    tag: s.tag,
+    tagType: ROADMAP_TAG_CLASS[s.tagType] || 'badge-neutral',
+    desc: s.description,
+    deliverables: Array.isArray(s.deliverables) ? s.deliverables.join(' · ') : s.deliverables,
+    rules: Array.isArray(s.rules) ? s.rules.join(' ') : s.rules,
+}));
 
 // Standard Academic Templates (Exact OpenDesign Prototype)
 const DOWNLOAD_TEMPLATES = [

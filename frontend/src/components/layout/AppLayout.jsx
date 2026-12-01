@@ -1,7 +1,7 @@
 import { Suspense, useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { useNavigate, useLocation, Outlet } from 'react-router-dom';
 import { Button } from 'antd';
-import { MenuOutlined, HomeOutlined } from '@ant-design/icons';
+import { MenuOutlined } from '@ant-design/icons';
 import useAuthStore from '../../stores/authStore';
 import authService from '../../services/authService';
 import { semesterService } from '../../services/semesterService';
@@ -20,6 +20,7 @@ import { queryKeys } from '../../query/queryKeys';
 import { useSemesters, usePublicSemesters, useAssignedSemesters } from '../../queries/semesterQueries';
 import { useRegistrations } from '../../queries/registrationQueries';
 import { useLecturerOverview } from '../../queries/dashboardQueries';
+import useRealtimeNotifications from '../../hooks/useRealtimeNotifications';
 
 function getPeriodBadgeConfig(semester) {
     if (!semester?.name) {
@@ -135,6 +136,7 @@ function AppLayout({ role }) {
     });
 
     const scope = queryKeys.scope(user);
+    useRealtimeNotifications(user, scope);
 
     const toggleCollapse = () => {
         setCollapsed((prev) => {
@@ -400,17 +402,6 @@ function AppLayout({ role }) {
                     </div>
 
                     <div className="topbar-right">
-                        {/* Portal Home Quick Link */}
-                        <button
-                            type="button"
-                            className="btn btn-secondary btn-sm"
-                            onClick={() => navigate('/')}
-                            title="Về cổng thông tin công khai"
-                        >
-                            <HomeOutlined aria-hidden="true" />
-                            <span className="hidden md:inline">Trang chủ</span>
-                        </button>
-
                         {/* Notifications Quick Popover */}
                         <NotificationPopover basePath={basePath} />
 

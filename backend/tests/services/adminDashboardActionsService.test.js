@@ -253,4 +253,139 @@ describe('adminDashboardActionsService - buildAdminDashboardActions', () => {
             }
         }
     });
+
+    test('returns empty items, roadmap, and checklist on missing actor or invalid semesterId', async () => {
+        const resNoActor = await buildAdminDashboardActions({ actor: null, semesterId: 1 });
+        expect(resNoActor).toEqual({ semesterId: 1, items: [], roadmap: [], checklist: [] });
+
+        const resNoSem = await buildAdminDashboardActions({ actor: fullAdminActor, semesterId: null });
+        expect(resNoSem).toEqual({ semesterId: null, items: [], roadmap: [], checklist: [] });
+    });
+
+    test('builds standardized 6-stage roadmap with accurate activeStep based on dates, registrationOpen, and statusCounts', async () => {
+        const db = createMockDb();
+        db.semester.findUnique.mockResolvedValue({
+            id: 5,
+            status: 'ONGOING',
+            registrationOpen: false,
+            startDate: new Date('2026-01-01T00:00:00Z'),
+            registrationDeadline: new Date('2026-01-20T00:00:00Z'),
+            outlineSubmissionOpenAt: new Date('2026-01-21T00:00:00Z'),
+            outlineSubmissionDeadline: new Date('2026-02-10T00:00:00Z'),
+            midtermReportDate: new Date('2026-03-15T00:00:00Z'),
+            bm03MidtermEvaluationOpenAt: new Date('2026-03-10T00:00:00Z'),
+            bm03FinalizationOpenAt: new Date('2026-04-20T00:00:00Z'),
+            defenseDate: new Date('2026-05-15T00:00:00Z'),
+            endDate: new Date('2026-05-30T00:00:00Z'),
+        });
+        db.topicRegistration.groupBy = jest.fn().mockResolvedValue([
+            { status: 'APPROVED', _count: { id: 10 } },
+        ]);
+
+        // Now is 2026-02-01 -> past registrationDeadline & outlineSubmissionOpenAt -> activeStep = 2
+        const resStep2 = await buildAdminDashboardActions({
+            actor: fullAdminActor,
+            semesterId: 5,
+            db,
+            now: new Date('2026-02-01T00:00:00Z'),
+        });
+
+        expect(resStep2.roadmap).toHaveLength(6);
+        expect(resStep2.roadmap.map((s) => s.key)).toEqual([
+            'REGISTRATION',
+            'OUTLINE',
+            'BM02_DECISION',
+            'PROGRESS',
+            'PRE_DEFENSE',
+            'DEFENSE_ARCHIVE',
+        ]);
+        expect(resStep2.roadmap.map((s) => s.title)).toEqual([
+            '1. Đăng ký đề tài',
+            '2. Báo cáo đề cương',
+            '3. Giao đề tài & Quyết định',
+            '4. Thực hiện & Tiến độ',
+            '5. Đánh giá trước bảo vệ',
+            '6. Bảo vệ & Lưu chiểu',
+        ]);
+        expect(resStep2.roadmap.map((s) => s.state)).toEqual([
+            'COMPLETED',
+            'ACTIVE',
+            'UPCOMING',
+            'UPCOMING',
+            'UPCOMING',
+            'UPCOMING',
+        ]);
+
+        // Now is past endDate -> all 6 stages COMPLETED
+        const resCompleted = await buildAdminDashboardActions({
+            actor: fullAdminActor,
+            semesterId: 5,
+            db,
+            now: new Date('2026-06-05T00:00:00Z'),
+        });
+        expect(resCompleted.roadmap.every((s) => s.state === 'COMPLETED')).toBe(true);
+    });
+
+    test('builds 8-item semester checklist with autoCompleted flags and metrics from DB counts', async () => {
+        const db = createMockDb();
+        db.semester.findUnique.mockResolvedValue({
+            id: 7,
+            status: 'ONGOING',
+            registrationOpen: false,
+            startDate: new Date('2026-01-01T00:00:00Z'),
+            registrationDeadline: new Date('2026-01-20T00:00:00Z'),
+            outlineSubmissionDeadline: new Date('2026-02-10T00:00:00Z'),
+            endDate: new Date('2026-05-30T00:00:00Z'),
+        });
+        db.studentProjectEnrollment = { count: jest.fn().mockResolvedValue(42) };
+        db.lecturerProjectAssignment = { count: jest.fn().mockResolvedValue(8) };
+        db.council = {
+            count: jest.fn().mockImplementation(async ({ where }) => {
+                if (where.councilType === 'OUTLINE_REVIEW') {
+                    return where.schedulePublishedAt ? 2 : 3;
+                }
+                if (where.councilType === 'DEFENSE_COUNCIL') {
+                    return where.schedulePublishedAt ? 0 : 1;
+                }
+                return 0;
+            }),
+        };
+        db.topicAssignmentDecision = { count: jest.fn().mockResolvedValue(1) };
+        db.resultPublication = { count: jest.fn().mockResolvedValue(0) };
+
+        const result = await buildAdminDashboardActions({
+            actor: fullAdminActor,
+            semesterId: 7,
+            db,
+            now: new Date('2026-02-05T00:00:00Z'),
+        });
+
+        expect(result.checklist).toHaveLength(8);
+        const byKey = Object.fromEntries(result.checklist.map((item) => [item.key, item]));
+
+        expect(byKey.configure_period.autoCompleted).toBe(true);
+        expect(byKey.configure_period.target).toBe('/admin/project-periods/7');
+
+        expect(byKey.enroll_and_assign.autoCompleted).toBe(true);
+        expect(byKey.enroll_and_assign.metric).toBe('42 SV · 8 GV');
+        expect(byKey.enroll_and_assign.target).toBe('/admin/project-periods/7?tab=enrollment');
+
+        expect(byKey.close_registration.autoCompleted).toBe(true);
+        expect(byKey.close_registration.target).toBe('/admin/topics');
+
+        expect(byKey.setup_outline_councils.autoCompleted).toBe(true);
+        expect(byKey.setup_outline_councils.metric).toBe('3 HĐ');
+
+        expect(byKey.publish_outline_schedule.autoCompleted).toBe(true);
+        expect(byKey.publish_outline_schedule.metric).toBe('2/3 HĐ đã công bố');
+
+        expect(byKey.issue_assignment_decisions.autoCompleted).toBe(true);
+        expect(byKey.issue_assignment_decisions.metric).toBe('1 QĐ');
+
+        expect(byKey.setup_defense_councils.autoCompleted).toBe(false);
+        expect(byKey.setup_defense_councils.metric).toBe('1 HĐ');
+
+        expect(byKey.publish_results_and_archive.autoCompleted).toBe(false);
+        expect(byKey.publish_results_and_archive.target).toBe('/admin/grading');
+    });
 });

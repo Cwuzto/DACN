@@ -17,7 +17,7 @@ export const useMyNotifications = (scope, filters = {}, enabled = true) => useQu
         return Array.isArray(res.data) ? res.data : (res.data?.notifications || []);
     },
     enabled,
-    refetchInterval: 30000,
+    refetchInterval: 120000,
 });
 
 export const useNotificationHistory = (scope, enabled = true) => useQuery({
