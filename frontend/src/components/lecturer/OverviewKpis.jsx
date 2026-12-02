@@ -50,7 +50,7 @@ export default function OverviewKpis({ summary, watchCount = 0 }) {
         {
             key: 'bm01Watch',
             count: effectiveWatchCount,
-            label: 'Chưa nộp BM01',
+            label: 'Chưa nộp Đề cương đề tài ĐATN',
             value: String(effectiveWatchCount),
             hint: 'Sinh viên đã duyệt đề tài cần theo dõi',
             icon: <FileExclamationOutlined className="text-orange-600 text-lg" />,

@@ -24,18 +24,95 @@ import { useNavigate } from 'react-router-dom';
 import { useSemesters } from '../../queries/semesterQueries';
 import { useTopics } from '../../queries/topicQueries';
 
+const EXCLUDED_TOPIC_STATUSES = new Set(['REJECTED', 'CANCELLED', 'ARCHIVED', 'CLOSED']);
+const EXCLUDED_REGISTRATION_STATUSES = new Set(['REJECTED', 'DROPPED', 'WITHDRAWN', 'CANCELLED']);
+
+function getActiveRegistration(topic) {
+    const regs = Array.isArray(topic?.registrations) ? topic.registrations : [];
+    return regs.find((r) => !EXCLUDED_REGISTRATION_STATUSES.has(r?.status)) || null;
+}
+
 function getProgressBadge(status) {
+    if (!status) {
+        return {
+            color: 'default',
+            icon: <ClockCircleOutlined />,
+            text: 'Chưa có sinh viên',
+        };
+    }
     switch (status) {
+        case 'PENDING':
+            return {
+                color: 'gold',
+                icon: <ClockCircleOutlined />,
+                text: 'Chờ duyệt đăng ký',
+            };
+        case 'APPROVED':
+        case 'MENTOR_APPROVED':
+            return {
+                color: 'processing',
+                icon: <CheckCircleOutlined />,
+                text: 'Đã nhận hướng dẫn',
+            };
+        case 'BM01_SUBMITTED':
+            return {
+                color: 'blue',
+                icon: <ClockCircleOutlined />,
+                text: 'Đã nộp đề cương',
+            };
+        case 'BM01_RESUBMITTED':
+            return {
+                color: 'blue',
+                icon: <ClockCircleOutlined />,
+                text: 'Đã nộp lại đề cương',
+            };
+        case 'BM01_NEEDS_REVISION':
+            return {
+                color: 'warning',
+                icon: <ExclamationCircleOutlined />,
+                text: 'Đề cương cần chỉnh sửa',
+            };
+        case 'BM01_PASSED':
+            return {
+                color: 'cyan',
+                icon: <CheckCircleOutlined />,
+                text: 'Đề cương đã đạt',
+            };
+        case 'BM02_OPEN':
+        case 'BM02_SUBMITTED':
+        case 'BM02_RESUBMITTED':
+        case 'BM02_REVISION':
+        case 'BM02_NEEDS_REVISION':
+            return {
+                color: 'blue',
+                icon: <ClockCircleOutlined />,
+                text: 'Đang làm đơn đăng ký',
+            };
+        case 'BM02_APPROVED':
+        case 'DECISION_ISSUED':
+            return {
+                color: 'geekblue',
+                icon: <CheckCircleOutlined />,
+                text: 'Đã giao đề tài',
+            };
         case 'IN_PROGRESS_BM03':
         case 'IN_PROGRESS':
             return {
                 color: 'blue',
                 icon: <ClockCircleOutlined />,
-                text: 'Đang làm đồ án (BM03)',
+                text: 'Đang làm đồ án',
+            };
+        case 'BM03_PASSED':
+        case 'BM04_REVIEW':
+            return {
+                color: 'cyan',
+                icon: <ClockCircleOutlined />,
+                text: 'Chờ đánh giá trước bảo vệ',
             };
         case 'STOP_REVIEW_PENDING':
         case 'AUTO_NOT_ELIGIBLE':
         case 'TERMINATED_FAILED_PROGRESS':
+        case 'TERMINATED_BM01':
             return {
                 color: 'error',
                 icon: <ExclamationCircleOutlined />,
@@ -43,6 +120,7 @@ function getProgressBadge(status) {
             };
         case 'DEFENSE_READY':
         case 'DEFENSE_ELIGIBLE':
+        case 'ELIGIBLE_BY_INSTITUTE':
             return {
                 color: 'cyan',
                 icon: <CheckCircleOutlined />,
@@ -60,7 +138,7 @@ function getProgressBadge(status) {
             return {
                 color: 'default',
                 icon: <ClockCircleOutlined />,
-                text: status || 'Đang xử lý',
+                text: 'Đang thực hiện',
             };
     }
 }
@@ -95,9 +173,21 @@ function LecturerTopicList({ user, scope }) {
         }
     }, [ongoingSemester, selectedSemesterId]);
 
-    // 2. Fetch all topics for this lecturer
+    // 2. Fetch all topics for this lecturer and exclude rejected/cancelled topics & registrations
     const topicsQuery = useTopics(scope, { mentorId: user?.id }, Boolean(user?.id));
-    const allTopics = topicsQuery.data || [];
+    const allTopics = useMemo(() => {
+        const raw = topicsQuery.data || [];
+        return raw.filter((topic) => {
+            if (EXCLUDED_TOPIC_STATUSES.has(topic?.status)) return false;
+            if (topic?.approvalStatus === 'REJECTED') return false;
+            const regs = Array.isArray(topic?.registrations) ? topic.registrations : [];
+            // Nếu đề tài đã có đăng ký nhưng toàn bộ đều bị từ chối/rút/hủy thì loại bỏ
+            if (regs.length > 0 && !getActiveRegistration(topic)) {
+                return false;
+            }
+            return true;
+        });
+    }, [topicsQuery.data]);
 
     // 3. Filter & Sort Logic
     const filteredTopics = useMemo(() => {
@@ -120,15 +210,34 @@ function LecturerTopicList({ user, scope }) {
         // Status filter
         if (statusFilter !== 'ALL') {
             result = result.filter((t) => {
-                const regStatus = t.registrations?.[0]?.status;
+                const regStatus = getActiveRegistration(t)?.status;
                 if (statusFilter === 'IN_PROGRESS') {
-                    return regStatus === 'IN_PROGRESS_BM03' || regStatus === 'IN_PROGRESS';
+                    return [
+                        'APPROVED',
+                        'MENTOR_APPROVED',
+                        'BM01_SUBMITTED',
+                        'BM01_RESUBMITTED',
+                        'BM01_PASSED',
+                        'BM02_OPEN',
+                        'BM02_SUBMITTED',
+                        'BM02_RESUBMITTED',
+                        'BM02_APPROVED',
+                        'DECISION_ISSUED',
+                        'IN_PROGRESS_BM03',
+                        'IN_PROGRESS',
+                        'BM03_PASSED',
+                        'BM04_REVIEW',
+                        'DEFENSE_READY',
+                        'DEFENSE_ELIGIBLE',
+                    ].includes(regStatus);
                 }
                 if (statusFilter === 'WARNING') {
                     return (
+                        regStatus === 'BM01_NEEDS_REVISION' ||
                         regStatus === 'STOP_REVIEW_PENDING' ||
                         regStatus === 'AUTO_NOT_ELIGIBLE' ||
-                        regStatus === 'TERMINATED_FAILED_PROGRESS'
+                        regStatus === 'TERMINATED_FAILED_PROGRESS' ||
+                        regStatus === 'TERMINATED_BM01'
                     );
                 }
                 if (statusFilter === 'COMPLETED') {
@@ -146,11 +255,12 @@ function LecturerTopicList({ user, scope }) {
         if (searchQuery.trim()) {
             const query = searchQuery.trim().toLowerCase();
             result = result.filter((t) => {
+                const activeReg = getActiveRegistration(t);
                 const titleMatch = t.title?.toLowerCase().includes(query);
-                const studentNameMatch = t.registrations?.[0]?.student?.fullName
+                const studentNameMatch = activeReg?.student?.fullName
                     ?.toLowerCase()
                     .includes(query);
-                const studentCodeMatch = t.registrations?.[0]?.student?.code
+                const studentCodeMatch = activeReg?.student?.code
                     ?.toLowerCase()
                     .includes(query);
                 return titleMatch || studentNameMatch || studentCodeMatch;
@@ -159,8 +269,8 @@ function LecturerTopicList({ user, scope }) {
 
         // Sắp xếp
         result.sort((a, b) => {
-            const regA = a.registrations?.[0];
-            const regB = b.registrations?.[0];
+            const regA = getActiveRegistration(a);
+            const regB = getActiveRegistration(b);
             const studentNameA = regA?.student?.fullName || '';
             const studentNameB = regB?.student?.fullName || '';
 
@@ -198,15 +308,15 @@ function LecturerTopicList({ user, scope }) {
                 ? allTopics
                 : allTopics.filter((t) => t.semesterId === Number(selectedSemesterId));
 
-        const activeCount = periodTopics.length;
+        const activeCount = periodTopics.filter((t) => Boolean(getActiveRegistration(t))).length;
         const maxSlots = 10;
         const percent = Math.min(100, Math.round((activeCount / maxSlots) * 100));
 
         const warningCount = periodTopics.filter(
-            (t) => t.registrations?.[0]?.status === 'STOP_REVIEW_PENDING'
+            (t) => getActiveRegistration(t)?.status === 'STOP_REVIEW_PENDING'
         ).length;
         const completedCount = periodTopics.filter(
-            (t) => t.registrations?.[0]?.status === 'COMPLETED'
+            (t) => getActiveRegistration(t)?.status === 'COMPLETED'
         ).length;
         const onTrackCount = activeCount - warningCount - completedCount;
 
@@ -384,7 +494,7 @@ function LecturerTopicList({ user, scope }) {
             ) : (
                 <div className="grid grid-cols-1 gap-3.5">
                     {filteredTopics.map((topic) => {
-                        const registration = topic.registrations?.[0];
+                        const registration = getActiveRegistration(topic);
                         const student = registration?.student;
                         const badge = getProgressBadge(registration?.status);
 
@@ -429,7 +539,7 @@ function LecturerTopicList({ user, scope }) {
                                 </div>
 
                                 <div className="flex items-center gap-2 flex-shrink-0 self-end md:self-center">
-                                    <Tooltip title="Xem sổ theo dõi tiến độ BM03">
+                                    <Tooltip title="Xem Phiếu theo dõi tiến độ">
                                         <Button
                                             type="default"
                                             size="middle"

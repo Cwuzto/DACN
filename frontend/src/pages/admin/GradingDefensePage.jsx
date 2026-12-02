@@ -49,7 +49,6 @@ import useAuthStore from '../../stores/authStore';
 import DefenseResultPublicationModal from '../../components/admin/DefenseResultPublicationModal';
 import PublicationHistoryModal from '../../components/admin/PublicationHistoryModal';
 import DefenseSummaryRecordModal from '../../components/admin/DefenseSummaryRecordModal';
-import AcademicDossierDrawer from '../../components/prints/AcademicDossierDrawer';
 import RubricQuickScore from '../../components/grading/RubricQuickScore';
 import {
     DEFAULT_RUBRIC_LEVEL_POLICY,
@@ -188,8 +187,6 @@ export default function GradingDefensePage() {
     const [returnHistoryModalVisible, setReturnHistoryModalVisible] = useState(false);
     const [summaryModalOpen, setSummaryModalOpen] = useState(false);
     const [selectedRegForSummary, setSelectedRegForSummary] = useState(null);
-    const [dossierDrawerOpen, setDossierDrawerOpen] = useState(false);
-    const [selectedRegForDossier, setSelectedRegForDossier] = useState(null);
     // Rubric Drawer state
     const [drawerOpen, setDrawerOpen] = useState(false);
     const [drawerLoading, setDrawerLoading] = useState(false);
@@ -1991,16 +1988,6 @@ export default function GradingDefensePage() {
                     setSelectedRegForSummary(null);
                 }}
                 registration={selectedRegForSummary}
-            />
-
-            {/* Ngăn kéo Hồ sơ Biểu mẫu Học vụ Toàn trình */}
-            <AcademicDossierDrawer
-                open={dossierDrawerOpen}
-                onClose={() => {
-                    setDossierDrawerOpen(false);
-                    setSelectedRegForDossier(null);
-                }}
-                registration={selectedRegForDossier}
             />
         </div>
     );

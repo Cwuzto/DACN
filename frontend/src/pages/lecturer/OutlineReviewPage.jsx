@@ -266,7 +266,7 @@ export default function OutlineReviewPage() {
             width: 280,
             render: (_, record) => (
                 <Space size="small" wrap>
-                    <Tooltip title="Xem toàn văn bản in đề cương học thuật (BM01)">
+                    <Tooltip title="Xem toàn văn bản in Đề cương đề tài ĐATN">
                         <Button
                             size="small"
                             icon={<PrinterOutlined />}
@@ -425,7 +425,7 @@ export default function OutlineReviewPage() {
                 <div className="kpi-card kpi-card-pending">
                     <span className="kpi-card-label">Chờ thẩm định</span>
                     <div className="kpi-card-value">{kpiStats.pending}</div>
-                    <span className="kpi-card-hint">Đề cương BM01 đang chờ xem xét</span>
+                    <span className="kpi-card-hint">Đề cương đề tài ĐATN đang chờ xem xét</span>
                 </div>
 
                 <div className="kpi-card kpi-card-passed">
@@ -524,7 +524,7 @@ export default function OutlineReviewPage() {
                         setPrintModalOpen(false);
                         setSelectedRecordForPrint(null);
                     }}
-                    title="Bản In Đề Cương Đề Tài Nghiên Cứu Chi Tiết (BM01)"
+                    title="Bản In Đề Cương Đề Tài ĐATN"
                     documentCode="BM01"
                 >
                     <BM01PrintSheet

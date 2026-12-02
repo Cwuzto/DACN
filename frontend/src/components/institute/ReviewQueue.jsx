@@ -30,9 +30,9 @@ const { Text } = Typography;
 const { TextArea } = Input;
 
 const KIND_LABELS = {
-    BM02_REVIEW: { text: 'Thẩm định BM02', color: 'cyan' },
-    BM03_STOP_REVIEW: { text: 'Dừng đề tài BM03', color: 'orange' },
-    BM04_REJECTION_REVIEW: { text: 'Đề nghị không bảo vệ BM04', color: 'red' },
+    BM02_REVIEW: { text: 'Thẩm định Đơn đăng ký đề tài ĐATN', color: 'cyan' },
+    BM03_STOP_REVIEW: { text: 'Dừng đề tài (Phiếu theo dõi tiến độ)', color: 'orange' },
+    BM04_REJECTION_REVIEW: { text: 'Đề nghị không bảo vệ (Phiếu nhận xét)', color: 'red' },
     SIGNATURE_APPEAL_REVIEW: { text: 'Khiếu nại chữ ký', color: 'purple' },
 };
 
@@ -276,7 +276,7 @@ export default function ReviewQueue({
                                     loading={loadingBm02Id === record.id}
                                     onClick={() => handleOpenBm02(record)}
                                 >
-                                    Thẩm định BM02
+                                    Thẩm định Đơn đăng ký đề tài ĐATN
                                 </Button>
                             )}
 
@@ -408,8 +408,8 @@ export default function ReviewQueue({
                 open={decisionModal.open}
                 title={
                     decisionModal.mode === 'BM03'
-                        ? 'Quyết định thẩm định dừng đề tài (BM03)'
-                        : 'Quyết định thẩm định điều kiện bảo vệ (BM04)'
+                        ? 'Quyết định thẩm định dừng đề tài (Phiếu theo dõi tiến độ)'
+                        : 'Quyết định thẩm định điều kiện bảo vệ (Phiếu nhận xét)'
                 }
                 onCancel={() => setDecisionModal({ open: false, item: null, mode: null })}
                 onOk={handleSubmitDecision}

@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import {
     Alert,
     Button,
@@ -11,10 +11,10 @@ import {
     Space,
     Tabs,
     Tag,
-    Typography,
     message,
 } from 'antd';
 import {
+    ExportOutlined,
     EyeOutlined,
     FileAddOutlined,
     SaveOutlined,
@@ -24,12 +24,12 @@ import {
     LinkOutlined,
     GlobalOutlined,
 } from '@ant-design/icons';
-import portalContentService from '../../services/portalContentService';
 import ConfigurationForm from './portal/ConfigurationForm';
 import LinkManager from './portal/LinkManager';
 import TemplateManager from './portal/TemplateManager';
 import PdfPreviewModal from '../../components/common/PdfPreviewModal';
 import { getPortalEmptyState, selectEditableRevision } from './portal/portalContentUtils';
+import { DEFAULT_CONFIGURATION, mergePortalConfiguration } from '../../utils/portalContent';
 import useAuthStore from '../../stores/authStore';
 import { queryKeys } from '../../query/queryKeys';
 import { usePortalResources, usePortalMutation } from '../../queries/portalQueries';
@@ -38,21 +38,13 @@ import PageHeader from '../../components/common/PageHeader';
 
 const RESOURCE_TABS = [
     { key: 'CONFIGURATION', label: 'Nhận diện & Hero' },
-    { key: 'TEMPLATE', label: 'Biểu mẫu BM01–BM05' },
+    { key: 'TEMPLATE', label: 'Các biểu mẫu ĐATN' },
     { key: 'LINK', label: 'Liên kết & Footer' },
 ];
 
 const initialPayload = (type) => {
     if (type === 'CONFIGURATION') {
-        return {
-            siteTitle: 'Hệ thống Quản lý Đồ án',
-            institutionName: 'Viện Công nghệ Số',
-            heroTitle: 'Khởi đầu Đồ án Tốt nghiệp với Quy chuẩn Học thuật Số',
-            heroDescription: 'Cổng thông tin chính thức dành cho sinh viên thực hiện Đồ án tốt nghiệp.',
-            primaryCtaLabel: 'Tra cứu Giảng viên & Hướng NC',
-            primaryCtaHref: '#faculty',
-            copyrightText: '© 2026 Hệ thống Quản lý Đồ án',
-        };
+        return mergePortalConfiguration(DEFAULT_CONFIGURATION);
     }
     if (type === 'TEMPLATE') {
         return { version: '1.0', sortOrder: 0 };
@@ -64,6 +56,7 @@ const initialPayload = (type) => {
 };
 
 export default function PortalContentManagementPage() {
+    const navigate = useNavigate();
     const user = useAuthStore((state) => state.user);
     const scope = queryKeys.scope(user);
 
@@ -91,12 +84,18 @@ export default function PortalContentManagementPage() {
     const [editing, setEditing] = useState(null);
     const [previewUrl, setPreviewUrl] = useState(null);
     const [form] = Form.useForm();
+    const watchedFileUrl = Form.useWatch('fileUrl', form);
 
     const openEditor = (resource) => {
         const revision = selectEditableRevision(resource);
-        const payload = revision?.payload || initialPayload(activeType);
+        const payload = revision?.payload || {};
         setEditing({ resource, revision });
-        form.setFieldsValue({ ...initialPayload(activeType), ...payload });
+        form.resetFields();
+        const formValues =
+            activeType === 'CONFIGURATION'
+                ? mergePortalConfiguration(payload)
+                : { ...initialPayload(activeType), ...payload };
+        form.setFieldsValue(formValues);
         setEditorOpen(true);
     };
 
@@ -116,10 +115,21 @@ export default function PortalContentManagementPage() {
     const saveDraft = async () => {
         try {
             const values = await form.validateFields();
+            const normalizedValues =
+                activeType === 'CONFIGURATION' && Array.isArray(values.roadmapStages)
+                    ? {
+                          ...values,
+                          roadmapStages: values.roadmapStages.map((stage, index) => ({
+                              ...stage,
+                              stepNumber: index + 1,
+                              stepCode: stage?.stepCode || String(index + 1).padStart(2, '0'),
+                          })),
+                      }
+                    : values;
             setSaving(true);
             const response = await portalMutation.mutateAsync({
                 action: 'createDraft',
-                args: [activeType, editing.resource.id, values],
+                args: [activeType, editing.resource.id, normalizedValues],
             });
             setEditing((current) => ({ ...current, revision: response.data }));
             message.success('Đã lưu bản nháp. Bạn có thể xem trước hoặc công bố khi sẵn sàng.');
@@ -171,7 +181,7 @@ export default function PortalContentManagementPage() {
 
     const getEditorTitle = () => {
         if (activeType === 'CONFIGURATION') return 'Biên tập Nhận diện & Hero Portal';
-        if (activeType === 'TEMPLATE') return 'Biên tập Biểu mẫu BM01–BM05';
+        if (activeType === 'TEMPLATE') return 'Biên tập các biểu mẫu ĐATN';
         return 'Biên tập Liên kết Ngoài & Footer';
     };
 
@@ -181,13 +191,34 @@ export default function PortalContentManagementPage() {
                 icon={<GlobalOutlined />}
                 accent="rose"
                 title="Cấu hình Giao diện & Tài nguyên Portal"
-                subtitle="Cấu hình banner trang chủ, biểu mẫu chuẩn BM01–BM05 và liên kết ngoài của Cổng thông tin."
+                subtitle="Cấu hình banner trang chủ, các biểu mẫu ĐATN chuẩn và liên kết ngoài của Cổng thông tin."
                 actions={
-                    activeType !== 'CONFIGURATION' || resources.length === 0 ? (
-                        <Button type="primary" icon={<FileAddOutlined />} onClick={createAndEdit}>
-                            Tạo {activeType === 'TEMPLATE' ? 'biểu mẫu mới' : 'liên kết mới'}
+                    <Space wrap>
+                        <Button
+                            icon={<NotificationOutlined />}
+                            onClick={() => navigate('/admin/announcements')}
+                        >
+                            Quản lý bản tin
                         </Button>
-                    ) : null
+                        <Button
+                            icon={<ExportOutlined />}
+                            href="/"
+                            target="_blank"
+                            rel="noreferrer"
+                        >
+                            Xem trang Portal
+                        </Button>
+                        {activeType !== 'CONFIGURATION' || resources.length === 0 ? (
+                            <Button type="primary" icon={<FileAddOutlined />} onClick={createAndEdit}>
+                                Tạo{' '}
+                                {activeType === 'CONFIGURATION'
+                                    ? 'cấu hình Portal'
+                                    : activeType === 'TEMPLATE'
+                                      ? 'biểu mẫu mới'
+                                      : 'liên kết mới'}
+                            </Button>
+                        ) : null}
+                    </Space>
                 }
             />
 
@@ -210,7 +241,7 @@ export default function PortalContentManagementPage() {
                         >
                             Bản tin &amp; Quyết định Portal
                         </Link>
-                        . Trang CMS này chỉ dành riêng cho cấu hình Giao diện, Biểu mẫu chuẩn BM01–BM05 và Liên kết chân trang.
+                        . Trang CMS này chỉ dành riêng cho cấu hình Giao diện, các biểu mẫu ĐATN chuẩn và Liên kết chân trang.
                     </div>
                 }
                 className="border-blue-200/80 bg-blue-50/70 rounded-2xl"
@@ -323,24 +354,19 @@ export default function PortalContentManagementPage() {
                 open={editorOpen}
                 onCancel={() => setEditorOpen(false)}
                 title={getEditorTitle()}
-                width={820}
+                width={activeType === 'CONFIGURATION' ? 960 : 820}
                 destroyOnHidden
                 footer={
                     <Space>
                         <Button onClick={() => setEditorOpen(false)}>Đóng</Button>
-                        <Button
-                            icon={<EyeOutlined />}
-                            onClick={() => {
-                                const url = form.getFieldValue('fileUrl');
-                                if (url) {
-                                    setPreviewUrl(url);
-                                } else {
-                                    message.info('Vui lòng tải lên tệp đính kèm để xem trước.');
-                                }
-                            }}
-                        >
-                            Xem trước tệp
-                        </Button>
+                        {activeType === 'TEMPLATE' && Boolean(watchedFileUrl) ? (
+                            <Button
+                                icon={<EyeOutlined />}
+                                onClick={() => setPreviewUrl(watchedFileUrl)}
+                            >
+                                Xem trước tệp
+                            </Button>
+                        ) : null}
                         <Button
                             icon={<SaveOutlined />}
                             loading={saving}

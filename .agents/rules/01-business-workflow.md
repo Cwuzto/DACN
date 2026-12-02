@@ -19,7 +19,7 @@ Tài liệu này mô tả chi tiết quy trình nghiệp vụ thực tế và m�
 │ Giai đoạn 2: Đề cương & Xét duyệt (BM01 & BM02)                             │
 │  - SV nộp Đề cương nghiên cứu (BM01) trước buổi xét duyệt                    │
 │  - Hội đồng xét duyệt đề cương họp: ĐẠT hoặc CẦN CHỈNH SỬA / VẮNG            │
-│  - Nếu Cần sửa: SV sửa nộp lại -> GVHD thẩm định lại ĐẠT mới được nộp BM02   │
+│  - Nếu Cần sửa: SV nộp lại v2 (1 lần) -> Chủ tịch HĐ phê duyệt ĐẠT mới mở BM02│
 │  - SV & GVHD thống nhất tên chính thức -> Nộp BM02                          │
 │  - Trưởng Viện ký & ban hành "Quyết định giao đề tài kèm danh sách"         │
 │  - CỬA SỔ 7 NGÀY: SV được nộp đơn xin đổi tên đề tài -> GVHD duyệt trực tiếp│
@@ -86,9 +86,9 @@ Tài liệu này mô tả chi tiết quy trình nghiệp vụ thực tế và m�
    - Chủ tịch Hội đồng xét duyệt trực tiếp cho kết quả:
      - **ĐẠT (`PASSED`)**: Sinh viên đủ điều kiện tiến hành BM02.
      - **CẦN CHỈNH SỬA (`NEEDS_REVISION`)** hoặc **VẮNG/KHÔNG ĐẠT (`FAILED`)**: Sinh viên chỉnh sửa lại đề cương và nộp lại trên hệ thống.
-3. **Thẩm định lại đề cương nộp lại**:
-   - Đề cương BM01 nộp lại được chuyển cho **GVHD thẩm định lại**.
-   - Khi GVHD xác nhận **ĐẠT**, sinh viên mới được mở khóa nộp BM02.
+3. **Thẩm định lại đề cương nộp lại (v2)**:
+   - Sinh viên chỉ được chỉnh sửa và nộp lại đề cương **01 lần duy nhất (v2)**; bản nộp lại được chuyển trực tiếp cho **Chủ tịch Hội đồng xét duyệt đề cương** thẩm định và phê duyệt.
+   - Khi Chủ tịch Hội đồng xác nhận **ĐẠT (`PASSED`)**, sinh viên mới được mở khóa nộp BM02; nếu **KHÔNG ĐẠT (`FAILED`)**, đề tài bị dừng thực hiện.
 4. **Nộp đơn đăng ký đề tài chính thức (BM02)**:
    - SV và GVHD thảo luận hoàn thiện tên đề tài chính thức và nộp BM02 (`BM02_SUBMITTED`).
    - Cấm nộp BM02 nếu BM01 chưa có kết quả Đạt.

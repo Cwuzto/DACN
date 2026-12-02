@@ -1185,7 +1185,7 @@ export default function ProjectPeriodDetailPage() {
                                         )}
                                     </div>
                                     <div className="text-xs text-slate-600 mt-1.5 tabular-nums">
-                                        Đơn BM02-A chờ xử lý:{' '}
+                                        Phiếu đề nghị điều chỉnh tên đề tài ĐATN chờ xử lý:{' '}
                                         <strong className="text-violet-900">{pendingBm02aForSemesterCount}</strong>
                                     </div>
                                 </div>
@@ -1224,7 +1224,7 @@ export default function ProjectPeriodDetailPage() {
                                         </span>
                                     </div>
                                     <div className="text-xs text-slate-600 mt-1 tabular-nums">
-                                        BM03 đạt: <strong className="text-emerald-900">{pipelineStats.defenseEligibleCount}</strong> · Đã chấm:{' '}
+                                        Phiếu theo dõi tiến độ đạt: <strong className="text-emerald-900">{pipelineStats.defenseEligibleCount}</strong> · Đã chấm:{' '}
                                         <strong className="text-emerald-900">{pipelineStats.scoredCount}</strong>
                                     </div>
                                 </div>
@@ -1406,7 +1406,7 @@ export default function ProjectPeriodDetailPage() {
                                                     </span>
                                                 </div>
                                                 <div className="flex items-center justify-between py-2 border-b border-slate-100">
-                                                    <span className="text-slate-600">Định dạng nộp đề cương BM01</span>
+                                                    <span className="text-slate-600">Định dạng nộp Đề cương đề tài ĐATN</span>
                                                     <Tag color="teal" className="!mr-0 font-mono font-semibold">
                                                         .pdf (Bắt buộc)
                                                     </Tag>
@@ -1414,13 +1414,13 @@ export default function ProjectPeriodDetailPage() {
                                                 <div className="pt-1 space-y-2">
                                                     <div className="text-slate-600 font-medium flex items-center gap-1.5">
                                                         <FilePdfOutlined className="text-[#0F766E]" />
-                                                        <span>Mẫu đề cương BM01</span>
+                                                        <span>Mẫu Đề cương đề tài ĐATN</span>
                                                     </div>
                                                     {hasOutlineTemplate ? (
                                                         <div className="flex items-center justify-between gap-2 rounded-xl bg-teal-50/70 border border-teal-200/80 px-3 py-2">
                                                             <span className="text-teal-900 font-medium truncate">
                                                                 {semester?.outlineTemplateAsset?.originalName ||
-                                                                    'Mẫu đề cương BM01 đã cấu hình'}
+                                                                    'Mẫu Đề cương đề tài ĐATN đã cấu hình'}
                                                             </span>
                                                             <Button
                                                                 size="small"
@@ -1434,7 +1434,7 @@ export default function ProjectPeriodDetailPage() {
                                                         </div>
                                                     ) : (
                                                         <div className="rounded-xl bg-slate-50 border border-dashed border-slate-200 px-3 py-2 text-slate-500">
-                                                            Chưa tải lên tệp mẫu đề cương BM01.
+                                                            Chưa tải lên tệp mẫu Đề cương đề tài ĐATN.
                                                         </div>
                                                     )}
                                                 </div>
@@ -1602,7 +1602,7 @@ export default function ProjectPeriodDetailPage() {
                                                     </p>
                                                 </div>
                                                 <Tag color="green" className="!mr-0">
-                                                    Cửa sổ 7 ngày điều chỉnh tên đề tài (BM02-A)
+                                                    Cửa sổ 7 ngày nộp Phiếu đề nghị điều chỉnh tên đề tài ĐATN
                                                 </Tag>
                                             </div>
                                         ) : (
@@ -1745,7 +1745,7 @@ export default function ProjectPeriodDetailPage() {
                                         </div>
                                     </div>
 
-                                    {/* Khu vực 2: Phụ lục điều chỉnh tên đề tài (BM02-A) */}
+                                    {/* Khu vực 2: Phụ lục Phiếu đề nghị điều chỉnh tên đề tài ĐATN */}
                                     <div className="bg-white rounded-2xl border border-slate-200/90 shadow-xs overflow-hidden">
                                         <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-3.5 bg-gradient-to-r from-teal-50/80 via-white to-white border-b border-slate-100">
                                             <div className="flex items-center gap-2.5">
@@ -1754,10 +1754,10 @@ export default function ProjectPeriodDetailPage() {
                                                 </div>
                                                 <div>
                                                     <h3 className="text-base font-bold text-slate-900 m-0">
-                                                        Phụ lục điều chỉnh tên đề tài (BM02-A)
+                                                        Phụ lục Phiếu đề nghị điều chỉnh tên đề tài ĐATN
                                                     </h3>
                                                     <p className="text-xs text-slate-500 m-0 mt-0.5">
-                                                        Tổng hợp các phiếu đổi tên BM02-A đã được duyệt thành phụ lục điều chỉnh chính thức.
+                                                        Tổng hợp các Phiếu đề nghị điều chỉnh tên đề tài ĐATN đã được duyệt thành phụ lục điều chỉnh chính thức.
                                                     </p>
                                                 </div>
                                             </div>
@@ -2398,7 +2398,7 @@ export default function ProjectPeriodDetailPage() {
 
                             <Form.Item
                                 name="decisionPublishedAt"
-                                label="Thời điểm công bố Quyết định (Kích hoạt cửa sổ 168h BM02-A)"
+                                label="Thời điểm công bố Quyết định (Kích hoạt cửa sổ 168h Phiếu đề nghị điều chỉnh tên đề tài ĐATN)"
                                 rules={[{ required: true, message: 'Vui lòng chọn thời điểm công bố' }]}
                             >
                                 <DatePicker showTime format="DD/MM/YYYY HH:mm" style={{ width: '100%' }} />
@@ -2620,11 +2620,11 @@ export default function ProjectPeriodDetailPage() {
 
                             <div className="mb-4">
                                 <label className="text-xs font-semibold text-slate-700 block mb-2">
-                                    Chọn các hồ sơ BM02-A đưa vào phụ lục ({selectedBm02aIds.length} đã chọn):
+                                    Chọn các Phiếu đề nghị điều chỉnh tên đề tài ĐATN đưa vào phụ lục ({selectedBm02aIds.length} đã chọn):
                                 </label>
                                 {eligibleBm02aRequests.length === 0 ? (
                                     <p className="text-xs text-slate-500 italic">
-                                        Không có yêu cầu BM02-A nào đang chờ đưa vào phụ lục.
+                                        Không có Phiếu đề nghị điều chỉnh tên đề tài ĐATN nào đang chờ đưa vào phụ lục.
                                     </p>
                                 ) : (
                                     <div className="max-h-48 overflow-y-auto space-y-1.5 border border-slate-200 rounded p-2">

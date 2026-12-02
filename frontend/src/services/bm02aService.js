@@ -22,7 +22,7 @@ const bm02aService = {
         try {
             return await api.post('/bm02a/requests', data);
         } catch (error) {
-            throw wrapServiceError(error, 'Đã xảy ra lỗi khi tạo đơn điều chỉnh tên đề tài BM02-A');
+            throw wrapServiceError(error, 'Đã xảy ra lỗi khi tạo Phiếu đề nghị điều chỉnh tên đề tài ĐATN');
         }
     },
 
@@ -34,7 +34,7 @@ const bm02aService = {
         try {
             return await api.post(`/bm02a/requests/${id}/student-sign-submit`, data, idempotencyConfig());
         } catch (error) {
-            throw wrapServiceError(error, 'Đã xảy ra lỗi khi sinh viên ký nộp BM02-A');
+            throw wrapServiceError(error, 'Đã xảy ra lỗi khi sinh viên ký nộp Phiếu đề nghị điều chỉnh tên đề tài ĐATN');
         }
     },
 
@@ -46,7 +46,7 @@ const bm02aService = {
         try {
             return await api.post(`/bm02a/requests/${id}/advisor-sign`, data, idempotencyConfig());
         } catch (error) {
-            throw wrapServiceError(error, 'Đã xảy ra lỗi khi GVHD ký duyệt BM02-A');
+            throw wrapServiceError(error, 'Đã xảy ra lỗi khi GVHD ký duyệt Phiếu đề nghị điều chỉnh tên đề tài ĐATN');
         }
     },
 
@@ -58,7 +58,7 @@ const bm02aService = {
         try {
             return await api.post(`/bm02a/requests/${id}/department-sign`, data, idempotencyConfig());
         } catch (error) {
-            throw wrapServiceError(error, 'Đã xảy ra lỗi khi Phụ trách bộ môn ký duyệt BM02-A');
+            throw wrapServiceError(error, 'Đã xảy ra lỗi khi Phụ trách bộ môn ký duyệt Phiếu đề nghị điều chỉnh tên đề tài ĐATN');
         }
     },
 
@@ -70,7 +70,7 @@ const bm02aService = {
         try {
             return await api.post(`/bm02a/requests/${id}/return`, data, idempotencyConfig());
         } catch (error) {
-            throw wrapServiceError(error, 'Đã xảy ra lỗi khi trả lại yêu cầu BM02-A');
+            throw wrapServiceError(error, 'Đã xảy ra lỗi khi trả lại Phiếu đề nghị điều chỉnh tên đề tài ĐATN');
         }
     },
 
@@ -82,7 +82,7 @@ const bm02aService = {
         try {
             return await api.post(`/bm02a/requests/${id}/revise`, data, idempotencyConfig());
         } catch (error) {
-            throw wrapServiceError(error, 'Đã xảy ra lỗi khi nộp lại bản sửa đổi v2 BM02-A');
+            throw wrapServiceError(error, 'Đã xảy ra lỗi khi nộp lại bản sửa đổi v2 Phiếu đề nghị điều chỉnh tên đề tài ĐATN');
         }
     },
 
@@ -93,7 +93,7 @@ const bm02aService = {
         try {
             return await api.get(`/bm02a/requests/${id}`);
         } catch (error) {
-            throw wrapServiceError(error, 'Đã xảy ra lỗi khi tải chi tiết yêu cầu BM02-A');
+            throw wrapServiceError(error, 'Đã xảy ra lỗi khi tải chi tiết Phiếu đề nghị điều chỉnh tên đề tài ĐATN');
         }
     },
 
@@ -104,7 +104,7 @@ const bm02aService = {
         try {
             return await api.get(`/bm02a/registrations/${registrationId}`);
         } catch (error) {
-            throw wrapServiceError(error, 'Đã xảy ra lỗi khi tải danh sách yêu cầu BM02-A');
+            throw wrapServiceError(error, 'Đã xảy ra lỗi khi tải danh sách Phiếu đề nghị điều chỉnh tên đề tài ĐATN');
         }
     },
 
@@ -115,7 +115,7 @@ const bm02aService = {
         try {
             return await api.get('/bm02a/pending', { params });
         } catch (error) {
-            throw wrapServiceError(error, 'Đã xảy ra lỗi khi tải hàng đợi duyệt BM02-A');
+            throw wrapServiceError(error, 'Đã xảy ra lỗi khi tải hàng đợi duyệt Phiếu đề nghị điều chỉnh tên đề tài ĐATN');
         }
     },
 

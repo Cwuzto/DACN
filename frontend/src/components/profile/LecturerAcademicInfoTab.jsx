@@ -10,28 +10,50 @@ import {
     InfoCircleOutlined,
 } from '@ant-design/icons';
 
+const ACADEMIC_TITLE_LABELS = {
+    GIAO_SU: 'Giáo sư',
+    PHO_GIAO_SU: 'Phó Giáo sư',
+    TIEN_SI: 'Tiến sĩ',
+    THAC_SI: 'Thạc sĩ',
+    KY_SU: 'Kỹ sư',
+    CU_NHAN: 'Cử nhân',
+};
+
+function formatAcademicTitle(title) {
+    if (!title) return 'Chưa cập nhật';
+    const key = String(title).trim().toUpperCase();
+    return ACADEMIC_TITLE_LABELS[key] || title;
+}
+
+function stripEnglishParenthetical(label) {
+    if (typeof label !== 'string') return '';
+    return label.replace(/\s*\([A-Za-z0-9\s,&/+.-]+\)\s*$/u, '').trim() || label.trim();
+}
+
 const SUGGESTED_INTERESTS = [
-    'Trí tuệ nhân tạo (AI)',
+    'Trí tuệ nhân tạo',
     'Học máy & Học sâu',
-    'Xử lý ngôn ngữ tự nhiên (NLP)',
-    'Thị giác máy tính (Computer Vision)',
-    'Kỹ thuật phần mềm (Software Engineering)',
-    'Kiến trúc Microservices & Cloud',
+    'Xử lý ngôn ngữ tự nhiên',
+    'Thị giác máy tính',
+    'Kỹ thuật phần mềm',
+    'Kiến trúc hệ thống phân tán & Điện toán đám mây',
     'An toàn thông tin & Mạng máy tính',
     'Hệ thống thông tin quản lý',
-    'Blockchain & Web3',
-    'Internet of Things (IoT)',
-    'Khoa học dữ liệu & Big Data',
+    'Công nghệ chuỗi khối',
+    'Internet vạn vật',
+    'Khoa học dữ liệu & Dữ liệu lớn',
 ];
 
 function LecturerAcademicInfoTab({ user, editing, tempProfile, onFieldChange }) {
     const [customTagInput, setCustomTagInput] = useState('');
 
-    const currentInterests = tempProfile.researchInterests || [
-        'Kỹ thuật phần mềm (Software Engineering)',
-        'Kiến trúc Microservices & Cloud',
-        'Trí tuệ nhân tạo (AI)',
-    ];
+    const currentInterests = (
+        tempProfile.researchInterests || [
+            'Kỹ thuật phần mềm',
+            'Kiến trúc hệ thống phân tán & Điện toán đám mây',
+            'Trí tuệ nhân tạo',
+        ]
+    ).map(stripEnglishParenthetical);
 
     const handleAddInterest = (interest) => {
         if (!currentInterests.includes(interest)) {
@@ -115,7 +137,7 @@ function LecturerAcademicInfoTab({ user, editing, tempProfile, onFieldChange }) 
                             </label>
                             <div className="text-sm font-semibold text-slate-900 bg-white p-2.5 rounded-lg border border-slate-200">
                                 <Tag color="cyan" className="m-0 font-semibold">
-                                    {user?.academicTitle || 'TIEN_SI'}
+                                    {formatAcademicTitle(user?.academicTitle)}
                                 </Tag>
                             </div>
                         </div>
@@ -133,7 +155,7 @@ function LecturerAcademicInfoTab({ user, editing, tempProfile, onFieldChange }) 
                         <div className="p-3 bg-slate-50 rounded-lg border border-slate-200 flex items-center justify-between">
                             <div>
                                 <div className="text-xs font-bold text-slate-800">
-                                    Hội đồng Xét duyệt Đề cương (BM01)
+                                    Hội đồng Xét duyệt Đề cương đề tài ĐATN
                                 </div>
                                 <div className="text-[11px] text-slate-500 mt-0.5">
                                     Thẩm định và xét duyệt đề cương nghiên cứu đầu đợt
@@ -147,7 +169,7 @@ function LecturerAcademicInfoTab({ user, editing, tempProfile, onFieldChange }) 
                         <div className="p-3 bg-slate-50 rounded-lg border border-slate-200 flex items-center justify-between">
                             <div>
                                 <div className="text-xs font-bold text-slate-800">
-                                    Hội đồng Chấm Bảo vệ Khóa luận (BM05)
+                                    Hội đồng Chấm Bảo vệ Khóa luận
                                 </div>
                                 <div className="text-[11px] text-slate-500 mt-0.5">
                                     Chủ tịch, Thư ký, Ủy viên phản biện đánh giá bảo vệ

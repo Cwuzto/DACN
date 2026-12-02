@@ -66,7 +66,7 @@ export default function BM01PrintSheet({
                 <h1 className="font-bold text-[14pt] uppercase tracking-normal mb-1">
                     ĐỀ CƯƠNG ĐỀ TÀI BÁO CÁO TỐT NGHIỆP
                 </h1>
-                <p className="text-[10.5pt] italic text-slate-700">(Mã biểu mẫu: BM01)</p>
+                <p className="text-[10.5pt] italic text-slate-700">(Đề cương đề tài ĐATN)</p>
             </div>
 
             {/* Section 1: Thông tin sinh viên */}

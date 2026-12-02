@@ -14,8 +14,8 @@ const { safeNotify, safeNotifyMany } = require('./notificationService');
 const BM01_MAX_FILE_BYTES = 20 * 1024 * 1024; // 20 MB
 
 const BM01_REQUIRED_FIELDS = Object.freeze({
-    BM01_INITIAL_SUBMISSION: ['topicTitle', 'objectives', 'technologies', 'deliverables'],
-    BM01_RESUBMISSION: ['topicTitle', 'revisionSummary'],
+    BM01_INITIAL_SUBMISSION: ['topicTitle'],
+    BM01_RESUBMISSION: ['topicTitle'],
 });
 
 function normalizeOutlineSubmissionArgs(registrationIdOrInput, fileDataArg, userIdArg, optionsArg = {}) {

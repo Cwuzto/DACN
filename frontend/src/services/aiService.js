@@ -8,11 +8,11 @@ const wrapServiceError = (error, fallbackMessage) => {
 const aiService = {
     /**
      * 1. BM01 Copilot: Đánh giá đề cương 5 chiều logic và đưa ra gợi ý hoàn thiện
-     * @param {{ registrationId?: number, outlineContent: object }} payload
+     * @param {{ registrationId?: number, outlineContent?: object, assetId?: number|string, fileUrl?: string }} payload
      */
     analyzeBM01: async (payload) => {
         try {
-            return await api.post('/ai/bm01-copilot', payload);
+            return await api.post('/ai/bm01-copilot', payload, { timeout: 120000 });
         } catch (error) {
             throw wrapServiceError(error, 'Không thể đánh giá đề cương với AI');
         }
@@ -86,7 +86,7 @@ const aiService = {
         try {
             return await api.post('/ai/bm04-suggestion', payload);
         } catch (error) {
-            throw wrapServiceError(error, 'Không thể tạo gợi ý nhận xét BM04 từ AI');
+            throw wrapServiceError(error, 'Không thể tạo gợi ý Phiếu nhận xét từ AI');
         }
     },
 };

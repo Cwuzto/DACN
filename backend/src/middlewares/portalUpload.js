@@ -1,12 +1,43 @@
 const multer = require('multer');
 const { validateFileMagicBytes } = require('./upload');
 
-const PORTAL_IMAGE_MIME_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
+const PORTAL_IMAGE_MIME_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/svg+xml'];
 const PORTAL_DOCUMENT_MIME_TYPES = [
   'application/pdf',
   'application/msword',
   'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
 ];
+
+const DANGEROUS_SVG_PATTERNS = [
+  { pattern: /<\s*script\b/i, reason: 'thẻ <script>' },
+  { pattern: /<\s*foreignObject\b/i, reason: 'thẻ <foreignObject>' },
+  { pattern: /<\s*iframe\b/i, reason: 'thẻ <iframe>' },
+  { pattern: /<\s*object\b/i, reason: 'thẻ <object>' },
+  { pattern: /<\s*embed\b/i, reason: 'thẻ <embed>' },
+  { pattern: /javascript\s*:/i, reason: 'giao thức javascript:' },
+  { pattern: /vbscript\s*:/i, reason: 'giao thức vbscript:' },
+  { pattern: /data\s*:\s*text\/html/i, reason: 'dữ liệu data:text/html' },
+  { pattern: /\bon[a-z]+\s*=/i, reason: 'thuộc tính sự kiện (event handler)' },
+];
+
+const validateSafeSvgBuffer = (buffer) => {
+  if (!Buffer.isBuffer(buffer) || buffer.length === 0) {
+    return { valid: false, error: 'Tệp SVG rỗng hoặc không hợp lệ.' };
+  }
+
+  const content = buffer.toString('utf8');
+  if (!/<svg\b/i.test(content) || !/<\/svg\s*>/i.test(content)) {
+    return { valid: false, error: 'Nội dung tệp không phải là định dạng SVG hợp lệ (thiếu thẻ <svg> hoặc </svg>).' };
+  }
+
+  for (const { pattern, reason } of DANGEROUS_SVG_PATTERNS) {
+    if (pattern.test(content)) {
+      return { valid: false, error: `Tệp SVG không an toàn: chứa ${reason} bị cấm.` };
+    }
+  }
+
+  return { valid: true };
+};
 
 const isAllowedPortalMime = (kind, mimeType) => {
   const allowed = kind === 'image' ? PORTAL_IMAGE_MIME_TYPES : PORTAL_DOCUMENT_MIME_TYPES;
@@ -35,7 +66,10 @@ const createPortalUpload = (kind) => {
         });
       }
       for (const file of filesToValidate) {
-        const check = validateFileMagicBytes(file.buffer, file.mimetype);
+        const normalizedMime = (file.mimetype || '').toLowerCase().trim();
+        const check = normalizedMime === 'image/svg+xml'
+          ? validateSafeSvgBuffer(file.buffer)
+          : validateFileMagicBytes(file.buffer, file.mimetype);
         if (!check.valid) {
           const error = new Error(check.error || 'Nội dung tệp không khớp với định dạng khai báo.');
           error.statusCode = 400;
@@ -59,5 +93,6 @@ module.exports = {
   PORTAL_IMAGE_MIME_TYPES,
   PORTAL_DOCUMENT_MIME_TYPES,
   isAllowedPortalMime,
+  validateSafeSvgBuffer,
   createPortalUpload,
 };

@@ -118,7 +118,7 @@ export default function BM03PrintSheet({
                 <h2 className="font-bold text-[13pt] uppercase tracking-normal mb-0.5">
                     THỰC HIỆN BÁO CÁO TỐT NGHIỆP
                 </h2>
-                <p className="text-[10pt] italic text-slate-700">(Mã biểu mẫu: BM03 - Sổ theo dõi tiến độ &amp; Checkpoint)</p>
+                <p className="text-[10pt] italic text-slate-700">(Phiếu theo dõi tiến độ &amp; Checkpoint)</p>
             </div>
 
             {/* Thông tin sinh viên & đề tài */}
@@ -223,7 +223,7 @@ export default function BM03PrintSheet({
                 <div className="grid grid-cols-2 gap-8 text-center mt-6 px-4">
                     <div>
                         <p className="font-bold uppercase">SINH VIÊN THỰC HIỆN</p>
-                        <p className="text-[10pt] italic">(Xác nhận toàn phiếu BM03)</p>
+                        <p className="text-[10pt] italic">(Xác nhận toàn Phiếu theo dõi tiến độ)</p>
                         <div className="min-h-16 flex flex-col justify-center">
                             {studentAckLabel ? (
                                 <div className="mt-2 text-[9.5pt] text-emerald-800">

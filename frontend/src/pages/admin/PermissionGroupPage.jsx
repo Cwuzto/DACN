@@ -706,7 +706,7 @@ function PermissionGroupPage() {
                     <div className="text-[11px] font-bold uppercase tracking-wider text-slate-500">Chức năng học vụ chuyên môn</div>
                     <div className="text-2xl font-extrabold text-indigo-700 mt-1 tabular-nums">{matrixStats.protectedPerms}</div>
                     <div className="text-xs text-slate-500 mt-1.5">
-                        Đề tài, xét duyệt đề cương, tiến độ BM03, chấm bảo vệ
+                        Đề tài, xét duyệt đề cương, Phiếu theo dõi tiến độ, chấm bảo vệ
                     </div>
                 </div>
                 <div className="bg-white rounded-2xl border border-sky-200/80 p-4 shadow-sm hover:shadow-md transition-shadow">

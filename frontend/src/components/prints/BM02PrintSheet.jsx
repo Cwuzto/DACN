@@ -136,7 +136,7 @@ export default function BM02PrintSheet({
                     PHIẾU ĐĂNG KÝ ĐỀ TÀI
                 </h1>
                 <p className="text-[10.5pt] italic text-slate-700">
-                    (Mã biểu mẫu: BM02 - Giao nhiệm vụ đồ án tốt nghiệp{versionNo ? ` · Phiên bản v${versionNo}` : ''})
+                    (Đơn đăng ký đề tài ĐATN - Giao nhiệm vụ đồ án tốt nghiệp{versionNo ? ` · Phiên bản v${versionNo}` : ''})
                 </p>
                 {isDraft && (
                     <p className="text-[9.5pt] font-semibold text-amber-700 mt-1">

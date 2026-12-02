@@ -19,8 +19,8 @@ const FIELD_LABELS = {
     technologies: 'Công nghệ & Phương pháp',
     deliverables: 'Sản phẩm dự kiến & Kế hoạch',
     revisionSummary: 'Tóm tắt nội dung chỉnh sửa',
-    bm01ApprovedTitle: 'Tên đề tài đã duyệt (BM01)',
-    bm02ProposedTitle: 'Tên đề tài đề xuất (BM02)',
+    bm01ApprovedTitle: 'Tên đề tài đã duyệt',
+    bm02ProposedTitle: 'Tên đề tài đề xuất',
     titleChangeReason: 'Lý do điều chỉnh tên đề tài',
     mainTasks: 'Tóm tắt nhiệm vụ chính',
     timelineMilestones: 'Các mốc thời gian',
@@ -312,7 +312,7 @@ export default function BMSubmissionViewer({
                     {pdfLoading && (
                         <div className="flex items-center justify-center gap-2 p-6 bg-slate-50 border border-slate-200 rounded-xl text-sm text-slate-600">
                             <Spin size="small" />
-                            <span>Đang tải tệp đề cương BM01...</span>
+                            <span>Đang tải tệp đề cương đề tài ĐATN...</span>
                         </div>
                     )}
 
@@ -344,7 +344,7 @@ export default function BMSubmissionViewer({
                         <Alert
                             type="error"
                             showIcon
-                            title="Không thể mở tệp PDF đề cương BM01"
+                            title="Không thể mở tệp PDF đề cương"
                             description={pdfError}
                             action={
                                 activeSubmission.fileUrl && !String(pdfError).includes('quyền') ? (
@@ -366,7 +366,7 @@ export default function BMSubmissionViewer({
                         <Alert
                             type="warning"
                             showIcon
-                            title="Không tìm thấy tệp PDF đính kèm cho phiên bản BM01 này."
+                            title="Không tìm thấy tệp PDF đính kèm cho bản đề cương này."
                         />
                     )}
 
@@ -380,7 +380,7 @@ export default function BMSubmissionViewer({
                                     <div className="truncate">
                                         <div className="text-xs text-slate-500 font-medium">Tệp PDF đề cương đã nộp</div>
                                         <div className="text-sm font-semibold text-slate-800 truncate">
-                                            {fileName || 'De_cuong_BM01.pdf'}
+                                            {fileName || 'De_cuong_de_tai_DATN.pdf'}
                                         </div>
                                     </div>
                                 </div>
@@ -417,7 +417,7 @@ export default function BMSubmissionViewer({
                                 />
                             ) : (
                                 <iframe
-                                    title={`PDF đề cương BM01 - ${fileName || activeSubmission.id || 'preview'}`}
+                                    title={`PDF đề cương đề tài ĐATN - ${fileName || activeSubmission.id || 'preview'}`}
                                     src={resolvedUrl}
                                     onError={() => setIframeError(true)}
                                     className="w-full h-[500px] rounded-lg border border-slate-200 bg-white"

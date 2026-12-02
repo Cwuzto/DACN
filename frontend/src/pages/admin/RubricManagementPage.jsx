@@ -622,7 +622,7 @@ export default function RubricManagementPage() {
                         id: 'cri_4_1',
                         code: 'FORMAT_CITATIONS',
                         label: 'Quy cách văn bản & Định dạng chuẩn Viện',
-                        description: 'Tuân thủ BM01 - BM05, mục lục, bảng biểu rõ ràng.',
+                        description: 'Tuân thủ các biểu mẫu ĐATN, mục lục, bảng biểu rõ ràng.',
                         levelGoodDesc: 'Định dạng chuẩn mực, trích dẫn chuẩn xác, trình bày đẹp mắt.',
                         levelFairDesc: 'Định dạng tốt, trích dẫn tương đối đầy đủ.',
                         levelAverageDesc: 'Còn một số lỗi định dạng và trích dẫn nhỏ.',

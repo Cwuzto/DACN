@@ -58,7 +58,7 @@ export const meetingLogService = {
             }
             return await api.get(`/bm03/${registrationId}`);
         } catch (error) {
-            throw wrapServiceError(error, 'Đã xảy ra lỗi khi tải phiếu BM03');
+            throw wrapServiceError(error, 'Đã xảy ra lỗi khi tải Phiếu theo dõi tiến độ');
         }
     },
 
@@ -91,7 +91,7 @@ export const meetingLogService = {
         try {
             return await api.post(`/bm03/${bm03RecordId}/advisor-sign`, data);
         } catch (error) {
-            throw wrapServiceError(error, 'Đã xảy ra lỗi khi GVHD ký toàn phiếu BM03');
+            throw wrapServiceError(error, 'Đã xảy ra lỗi khi GVHD ký toàn Phiếu theo dõi tiến độ');
         }
     },
 
@@ -100,7 +100,7 @@ export const meetingLogService = {
             const endpoint = data?.action === 'DECLINED_TO_ACKNOWLEDGE' ? 'student-decline' : 'student-acknowledge';
             return await api.post(`/bm03/${bm03RecordId}/${endpoint}`, data);
         } catch (error) {
-            throw wrapServiceError(error, 'Đã xảy ra lỗi khi sinh viên xác nhận BM03');
+            throw wrapServiceError(error, 'Đã xảy ra lỗi khi sinh viên xác nhận Phiếu theo dõi tiến độ');
         }
     },
 
@@ -116,7 +116,7 @@ export const meetingLogService = {
         try {
             return await api.post(`/bm03/stop-reviews/${stopReviewId}/decision`, data);
         } catch (error) {
-            throw wrapServiceError(error, 'Đã xảy ra lỗi khi thẩm định đề nghị dừng BM03');
+            throw wrapServiceError(error, 'Đã xảy ra lỗi khi thẩm định đề nghị dừng đề tài theo Phiếu theo dõi tiến độ');
         }
     },
 };

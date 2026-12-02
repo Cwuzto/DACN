@@ -4,6 +4,8 @@
  * using native fetch with zero external npm dependencies.
  */
 
+const { normalizeBM01Input } = require('./bm01Normalizer');
+
 const GEMINI_API_BASE_URL = 'https://generativelanguage.googleapis.com/v1beta/models';
 const DEFAULT_MODEL = process.env.GEMINI_MODEL || 'gemini-3.8-flash';
 const DEFAULT_TIMEOUT_MS = parseInt(process.env.GEMINI_TIMEOUT_MS, 10) || 15000;
@@ -47,7 +49,12 @@ function formatBM01Prompt(outlineContent = {}) {
     scope = '',
     methodology = '',
     expectedDeliverables = '',
-  } = outlineContent;
+    pdfText = '',
+  } = normalizeBM01Input(outlineContent);
+
+  const pdfBlock = pdfText
+    ? `\nNội dung trích xuất từ tệp PDF BM01:\n"""\n${pdfText}\n"""\n`
+    : '';
 
   return `Bạn là Chuyên gia Học vụ và Thẩm định Khoa học của Viện Công nghệ Số.
 Hãy phân tích đề cương đồ án tốt nghiệp BM01 dưới đây trên 5 chiều logic:
@@ -63,12 +70,13 @@ Dữ liệu đề cương BM01:
 - Mục tiêu nghiên cứu: ${objectives}
 - Phạm vi đề tài: ${scope}
 - Phương pháp nghiên cứu: ${methodology}
-- Sản phẩm dự kiến: ${expectedDeliverables}
+- Sản phẩm dự kiến: ${expectedDeliverables}${pdfBlock}
 
 Yêu cầu định dạng đầu ra bắt buộc là JSON thuần túy (không kèm giải thích bên ngoài):
 {
   "overallScore": number (thang điểm 10, từ 0.0 đến 10.0),
   "status": "GOOD" | "NEEDS_IMPROVEMENT" | "CRITICAL_GAPS",
+  "readinessLevel": "READY" | "NEEDS_REVISION" | "NOT_READY",
   "summary": "Nhận xét tổng quan súc tích về đề cương bằng tiếng Việt",
   "dimensions": [
     { "name": "Tính logic Tên - Mục tiêu", "status": "PASS" | "WARNING" | "NEEDS_IMPROVEMENT", "feedback": "Nhận xét cụ thể" },
@@ -77,6 +85,9 @@ Yêu cầu định dạng đầu ra bắt buộc là JSON thuần túy (không k
     { "name": "Sản phẩm dự kiến", "status": "PASS" | "WARNING" | "NEEDS_IMPROVEMENT", "feedback": "Nhận xét cụ thể" },
     { "name": "Tính hoàn thiện học thuật", "status": "PASS" | "WARNING" | "NEEDS_IMPROVEMENT", "feedback": "Nhận xét cụ thể" }
   ],
+  "strengths": ["Ưu điểm 1"],
+  "improvements": ["Điểm cần cải thiện 1"],
+  "missingItems": ["Hạng mục còn thiếu nếu có"],
   "actionableSuggestions": [
     "Gợi ý hành động cụ thể 1",
     "Gợi ý hành động cụ thể 2"

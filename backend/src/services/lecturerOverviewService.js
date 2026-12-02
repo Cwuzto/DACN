@@ -57,13 +57,13 @@ const resolveNextMilestoneByStatus = (reg, semester = null) => {
         case 'BM01_REVISION':
         case 'BM01_NEEDS_REVISION':
             return {
-                nextMilestone: 'BM01 - Nộp & thẩm định đề cương',
+                nextMilestone: 'Nộp & thẩm định Đề cương đề tài ĐATN',
                 nextMilestoneAt: bm01Task?.dueDate || semester?.outlineSubmissionDeadline || null,
             };
         case 'BM01_SUBMITTED':
         case 'BM01_RESUBMITTED':
             return {
-                nextMilestone: 'Thẩm định đề cương BM01',
+                nextMilestone: 'Chờ Hội đồng thẩm định Đề cương đề tài ĐATN',
                 nextMilestoneAt: bm01Task?.dueDate || null,
             };
         case 'BM01_PASSED':
@@ -398,21 +398,9 @@ async function buildMentorOverview({ actorId, semesterId, semester = null, now =
                 allowedAction: 'REVIEW_REGISTRATION',
             });
         } else if (BM01_PENDING_STATUSES.has(reg.status)) {
+            // Đề cương đề tài ĐATN (v1 & v2) do Hội đồng xét duyệt đề cương thẩm định,
+            // không đưa vào danh sách việc cần làm của GVHD.
             bm01PendingCount++;
-            attentionItems.push({
-                id: `mentor-bm01-${reg.id}`,
-                source: 'MENTOR',
-                kind: 'BM01_REVIEW_PENDING',
-                title: `Xét duyệt đề cương BM01: ${studentLabel}`,
-                description: topicTitle,
-                semesterId,
-                registrationId: reg.id,
-                dueAt: null,
-                priority: 'NORMAL',
-                isActionable: true,
-                target: '/lecturer/progress',
-                allowedAction: 'REVIEW_BM01',
-            });
         }
     }
 

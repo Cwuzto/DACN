@@ -6,6 +6,7 @@ import {
 import {
     BankOutlined,
     BookOutlined,
+    FolderOpenOutlined,
     LockOutlined,
     SafetyCertificateOutlined,
 } from '@ant-design/icons';
@@ -20,6 +21,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import ProfileIdentityCard from '../../components/profile/ProfileIdentityCard';
 import LecturerTopicList from '../../components/profile/LecturerTopicList';
 import StudentThesisProgressCard from '../../components/profile/StudentThesisProgressCard';
+import SubmittedFormsManager from '../../components/student/SubmittedFormsManager';
 import LecturerAcademicInfoTab from '../../components/profile/LecturerAcademicInfoTab';
 import PasswordSecurityTab from '../../components/profile/PasswordSecurityTab';
 
@@ -202,6 +204,16 @@ function ProfilePage() {
                       </span>
                   ),
                   children: <StudentThesisProgressCard user={user} scope={scope} />,
+              },
+              {
+                  key: 'student_submitted_forms',
+                  label: (
+                      <span className="flex items-center gap-2 font-medium">
+                          <FolderOpenOutlined />
+                          Biểu mẫu đã nộp
+                      </span>
+                  ),
+                  children: <SubmittedFormsManager user={user} scope={scope} />,
               },
               {
                   key: 'security_password',

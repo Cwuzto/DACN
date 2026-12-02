@@ -362,8 +362,8 @@ describe('lecturerOverviewService', () => {
                 target: '/lecturer/students/102',
             });
 
-            // BM01_SUBMITTED moves to attentionItems once, and BM01_NOT_SUBMITTED is never in attentionItems
-            expect(result.attentionItems.filter((x) => x.registrationId === 103 && x.kind === 'BM01_REVIEW_PENDING')).toHaveLength(1);
+            // BM01_SUBMITTED is reviewed by the Outline Council (not mentor todo), and BM01_NOT_SUBMITTED is never in attentionItems
+            expect(result.attentionItems.filter((x) => x.registrationId === 103 && x.kind === 'BM01_REVIEW_PENDING')).toHaveLength(0);
             expect(result.attentionItems.filter((x) => x.kind === 'BM01_NOT_SUBMITTED')).toHaveLength(0);
 
             // Batch query only once for all watchItems (no N+1)
@@ -447,11 +447,11 @@ describe('lecturerOverviewService', () => {
                 nextMilestoneAt: null,
             });
             expect(resolveNextMilestoneByStatus({ status: 'MENTOR_APPROVED', tasks: [staleBm01Task] }, sem)).toEqual({
-                nextMilestone: 'BM01 - Nộp & thẩm định đề cương',
+                nextMilestone: 'Nộp & thẩm định Đề cương đề tài ĐATN',
                 nextMilestoneAt: staleBm01Task.dueDate,
             });
             expect(resolveNextMilestoneByStatus({ status: 'BM01_SUBMITTED', tasks: [staleBm01Task] }, sem)).toEqual({
-                nextMilestone: 'Thẩm định đề cương BM01',
+                nextMilestone: 'Chờ Hội đồng thẩm định Đề cương đề tài ĐATN',
                 nextMilestoneAt: staleBm01Task.dueDate,
             });
             expect(resolveNextMilestoneByStatus({ status: 'BM01_PASSED', tasks: [staleBm01Task] }, sem)).toEqual({

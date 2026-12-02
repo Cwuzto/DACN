@@ -44,7 +44,7 @@ export function getStudentMissingRequirements(reg, options = {}) {
         missingItems.push({
             code: 'BM01_NOT_SUBMITTED',
             label: 'Chưa nộp đề cương',
-            detail: 'Sinh viên chưa nộp file Đề cương nghiên cứu chi tiết (BM01) lên hệ thống.',
+            detail: 'Sinh viên chưa nộp tệp Đề cương đề tài ĐATN lên hệ thống.',
             severity: 'warning',
         });
     } else if (status === 'BM01_NEEDS_REVISION') {
@@ -57,28 +57,28 @@ export function getStudentMissingRequirements(reg, options = {}) {
     } else if (status === 'BM01_PASSED' || status === 'BM02_OPEN') {
         missingItems.push({
             code: 'BM02_NOT_SUBMITTED',
-            label: 'Chưa nộp đơn BM02',
-            detail: 'Sinh viên cần hoàn thiện và nộp Đơn đăng ký đề tài chính thức (BM02).',
+            label: 'Chưa nộp Đơn đăng ký đề tài ĐATN',
+            detail: 'Sinh viên cần hoàn thiện và nộp Đơn đăng ký đề tài ĐATN.',
             severity: 'warning',
         });
     } else if (status === 'BM02_NEEDS_REVISION' || status === 'BM02_REVISION_REQUIRED') {
         missingItems.push({
             code: 'BM02_REVISION_PENDING',
-            label: 'Cần sửa đơn BM02',
-            detail: 'Đơn đăng ký đề tài chính thức cần chỉnh sửa theo yêu cầu của Viện.',
+            label: 'Cần sửa Đơn đăng ký đề tài ĐATN',
+            detail: 'Đơn đăng ký đề tài ĐATN cần chỉnh sửa theo yêu cầu của Viện.',
             severity: 'warning',
         });
     } else if (status === 'BM03_SIGNATURE_PENDING') {
         missingItems.push({
             code: 'BM03_SIGNATURE_PENDING',
             label: 'Chưa ký xác nhận tiến độ',
-            detail: 'Sinh viên chưa ký xác nhận biên bản đánh giá tiến độ BM03.',
+            detail: 'Sinh viên chưa ký xác nhận Phiếu theo dõi tiến độ.',
             severity: 'warning',
         });
     } else if (status === 'BM03_PASSED' || status === 'BM04_REVIEW') {
         missingItems.push({
             code: 'BM04_NOT_APPROVED',
-            label: 'Chưa có nhận xét bảo vệ (BM04)',
+            label: 'Chưa có Phiếu nhận xét',
             detail: 'GVHD chưa hoàn tất phiếu nhận xét đồng ý cho sinh viên ra bảo vệ.',
             severity: 'warning',
         });

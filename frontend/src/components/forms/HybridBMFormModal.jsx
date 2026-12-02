@@ -12,49 +12,42 @@ const { Text, Title } = Typography;
 const FORM_CONFIGS = {
     BM01: {
         code: 'BM01',
-        title: 'Đề cương chi tiết Đồ án',
-        subtitle: 'Khai báo thông tin đề cương chi tiết và đính kèm bản ký xác nhận',
+        title: 'Đề cương đề tài ĐATN',
+        subtitle: 'Nhập tên đề tài và tải lên tệp PDF đề cương chính thức',
         fields: [
             { name: 'topicTitle', label: 'Tên đề tài', type: 'input', required: true, placeholder: 'Nhập tên đề tài chính xác' },
-            { name: 'objectives', label: 'Mục tiêu & Phạm vi nghiên cứu', type: 'textarea', required: true, rows: 3, placeholder: 'Nêu rõ mục tiêu đề tài, giới hạn phạm vi nghiên cứu và ứng dụng' },
-            { name: 'technologies', label: 'Công nghệ & Phương pháp thực hiện', type: 'input', required: true, placeholder: 'VD: React, Node.js, PostgreSQL, Docker...' },
-            { name: 'deliverables', label: 'Sản phẩm dự kiến & Kế hoạch', type: 'textarea', required: true, rows: 3, placeholder: 'Sản phẩm phần mềm, báo cáo, tài liệu hướng dẫn...' },
         ],
         fileRequired: true,
         fileHint: 'Chỉ chấp nhận tệp PDF (.pdf, tối đa 20MB). Bản nộp đầu tiên là bản chính thức và không thể thay thế.',
     },
     BM01_INITIAL_SUBMISSION: {
         code: 'BM01',
-        title: 'Đề cương chi tiết Đồ án (v1)',
-        subtitle: 'Khai báo thông tin đề cương chi tiết và đính kèm tệp đề cương chính thức',
+        title: 'Đề cương đề tài ĐATN',
+        subtitle: 'Nhập tên đề tài và tải lên tệp PDF đề cương chính thức',
         fields: [
             { name: 'topicTitle', label: 'Tên đề tài', type: 'input', required: true, placeholder: 'Nhập tên đề tài chính xác' },
-            { name: 'objectives', label: 'Mục tiêu & Phạm vi nghiên cứu', type: 'textarea', required: true, rows: 3, placeholder: 'Nêu rõ mục tiêu đề tài, giới hạn phạm vi nghiên cứu và ứng dụng' },
-            { name: 'technologies', label: 'Công nghệ & Phương pháp thực hiện', type: 'input', required: true, placeholder: 'VD: React, Node.js, PostgreSQL, Docker...' },
-            { name: 'deliverables', label: 'Sản phẩm dự kiến & Kế hoạch', type: 'textarea', required: true, rows: 3, placeholder: 'Sản phẩm phần mềm, báo cáo, tài liệu hướng dẫn...' },
         ],
         fileRequired: true,
         fileHint: 'Chỉ chấp nhận tệp PDF (.pdf, tối đa 20MB). Bản nộp đầu tiên là bản chính thức và không thể thay thế.',
     },
     BM01_RESUBMISSION: {
         code: 'BM01',
-        title: 'Nộp lại Đề cương chi tiết Đồ án (v2)',
-        subtitle: 'Đính kèm bản đề cương đã tiếp thu, chỉnh sửa theo yêu cầu của Hội đồng (chỉ nộp 1 lần)',
+        title: 'Nộp lại Đề cương đề tài ĐATN (v2)',
+        subtitle: 'Nhập tên đề tài và đính kèm bản đề cương đã tiếp thu, chỉnh sửa theo yêu cầu của Hội đồng (chỉ nộp 1 lần)',
         fields: [
             { name: 'topicTitle', label: 'Tên đề tài', type: 'input', required: true, placeholder: 'Nhập tên đề tài chính xác' },
-            { name: 'revisionSummary', label: 'Tóm tắt nội dung đã tiếp thu & chỉnh sửa', type: 'textarea', required: true, rows: 3, placeholder: 'Mô tả chi tiết các điểm đã sửa đổi theo góp ý của Hội đồng' },
         ],
         fileRequired: true,
         fileHint: 'Chỉ chấp nhận tệp PDF đề cương đã chỉnh sửa v2 (.pdf, tối đa 20MB, chỉ nộp 1 lần duy nhất).',
     },
     BM02: {
         code: 'BM02',
-        title: 'Đơn đăng ký đề tài & Phiếu giao nhiệm vụ',
-        subtitle: 'Xác nhận các mốc nhiệm vụ trọng tâm và nội dung thực hiện trực tuyến (BM02)',
+        title: 'Đơn đăng ký đề tài ĐATN',
+        subtitle: 'Xác nhận các mốc nhiệm vụ trọng tâm và nội dung thực hiện trực tuyến',
         fields: [
-            { name: 'bm01ApprovedTitle', label: 'Tên đề tài đã duyệt tại đề cương (BM01)', type: 'readonly', required: false },
-            { name: 'bm02ProposedTitle', label: 'Tên đề tài chính thức đề xuất (BM02)', type: 'input', required: true, placeholder: 'Cập nhật cách diễn đạt tên đề tài theo góp ý của Hội đồng' },
-            { name: 'titleChangeReason', label: 'Lý do điều chỉnh cách diễn đạt tên đề tài', type: 'textarea', required: false, rows: 2, placeholder: 'Bắt buộc khi tên đề xuất khác với đề tài BM01 đã duyệt' },
+            { name: 'bm01ApprovedTitle', label: 'Tên đề tài đã duyệt tại Đề cương đề tài ĐATN', type: 'readonly', required: false },
+            { name: 'bm02ProposedTitle', label: 'Tên đề tài chính thức đề xuất', type: 'input', required: true, placeholder: 'Cập nhật cách diễn đạt tên đề tài theo góp ý của Hội đồng' },
+            { name: 'titleChangeReason', label: 'Lý do điều chỉnh cách diễn đạt tên đề tài', type: 'textarea', required: false, rows: 2, placeholder: 'Bắt buộc khi tên đề xuất khác với Đề cương đề tài ĐATN đã duyệt' },
             { name: 'mainTasks', label: 'Tóm tắt các nhiệm vụ chính', type: 'textarea', required: true, rows: 3, placeholder: 'Liệt kê các nhiệm vụ nghiên cứu và phát triển cốt lõi' },
             { name: 'timelineMilestones', label: 'Các mốc thời gian & tiến độ', type: 'textarea', required: true, rows: 2, placeholder: 'Giai đoạn 1: Thiết kế, Giai đoạn 2: Lập trình, Giai đoạn 3: Đánh giá...' },
             { name: 'specialRequirements', label: 'Yêu cầu kỹ thuật đặc thù', type: 'textarea', required: false, rows: 2, placeholder: 'Yêu cầu về kiểm thử, bảo mật, tài liệu kỹ thuật...' },
@@ -90,7 +83,7 @@ const FORM_CONFIGS = {
     },
     BM03_CHECKPOINT: {
         code: 'BM03',
-        title: 'BM03 - Báo cáo tiến độ thực hiện',
+        title: 'Phiếu theo dõi tiến độ - Báo cáo tiến độ thực hiện',
         subtitle: 'Báo cáo khối lượng công việc hoàn thành và kế hoạch giai đoạn kế tiếp',
         fields: [
             { name: 'progressPercent', label: 'Khối lượng hoàn thành (%)', type: 'number', min: 0, max: 100, required: true, placeholder: 'Nhập % (0 - 100)' },
@@ -170,16 +163,19 @@ export default function HybridBMFormModal({
     const handleRunCopilot = async () => {
         try {
             const values = form.getFieldsValue();
-            if (!values.topicTitle) {
-                message.warning('Vui lòng nhập tên đề tài trước khi đánh giá đề cương.');
+            const hasUploadedPdf = Boolean(uploadedFile?.assetId || uploadedFile?.url);
+            if (!values.topicTitle && !hasUploadedPdf) {
+                message.warning('Vui lòng nhập tên đề tài hoặc tải lên tệp PDF Đề cương đề tài ĐATN trước khi đánh giá đề cương.');
                 return;
             }
             setCopilotLoading(true);
             setCopilotOpen(true);
             const payload = {
                 registrationId: registration?.id || null,
+                assetId: uploadedFile?.assetId || undefined,
+                fileUrl: uploadedFile?.url || undefined,
                 outlineContent: {
-                    topicTitle: values.topicTitle || '',
+                    topicTitle: values.topicTitle || registration?.topic?.title || '',
                     objectives: values.objectives || '',
                     technologies: values.technologies || '',
                     deliverables: values.deliverables || '',
@@ -236,9 +232,10 @@ export default function HybridBMFormModal({
                         initialValues.summary = lastSub.content;
                     }
                 }
-                if (lastSub.fileUrl) {
+                if (lastSub.fileUrl || lastSub.assetId) {
                     setUploadedFile({
-                        url: lastSub.fileUrl,
+                        assetId: lastSub.assetId || null,
+                        url: lastSub.fileUrl || null,
                         name: lastSub.fileName || 'Tài liệu đã nộp trước đó',
                     });
                 }
@@ -256,11 +253,11 @@ export default function HybridBMFormModal({
         const fileName = String(file?.name || '').toLowerCase();
         const mimeType = String(file?.type || '').toLowerCase();
         if (!fileName.endsWith('.pdf') || (mimeType && mimeType !== 'application/pdf')) {
-            message.error('Đề cương BM01 chỉ chấp nhận tệp định dạng PDF (.pdf).');
+            message.error('Đề cương đề tài ĐATN chỉ chấp nhận tệp định dạng PDF (.pdf).');
             return false;
         }
         if (file?.size != null && Number(file.size) > BM01_MAX_SIZE_BYTES) {
-            message.error('Dung lượng tệp PDF BM01 không được vượt quá 20MB.');
+            message.error('Dung lượng tệp PDF Đề cương đề tài ĐATN không được vượt quá 20MB.');
             return false;
         }
         return true;
@@ -348,7 +345,7 @@ export default function HybridBMFormModal({
                 form.setFields([
                     {
                         name: 'titleChangeReason',
-                        errors: ['Lý do điều chỉnh tên đề tài là bắt buộc khi tên đề xuất khác với đề cương BM01 đã duyệt!'],
+                        errors: ['Lý do điều chỉnh tên đề tài là bắt buộc khi tên đề xuất khác với Đề cương đề tài ĐATN đã duyệt!'],
                     },
                 ]);
                 return;
@@ -414,7 +411,7 @@ export default function HybridBMFormModal({
                         type="info"
                         showIcon
                         className="mb-4 rounded-lg border-blue-200 bg-blue-50/70"
-                        title="Lưu ý quy định nộp đề cương v1"
+                        title="Lưu ý quy định nộp đề cương"
                         description="Bản nộp đầu tiên là bản chính thức và không thể thay thế sau khi nộp. Vui lòng rà soát kỹ tệp đề cương trước khi nhấn nộp."
                     />
                 )}
@@ -423,7 +420,7 @@ export default function HybridBMFormModal({
                         type="warning"
                         showIcon
                         className="mb-4 rounded-lg border-amber-200 bg-amber-50/70"
-                        title="Cảnh báo: Nộp lại đề cương v2 duy nhất"
+                        title="Cảnh báo: Nộp lại đề cương lần duy nhất"
                         description="Sinh viên chỉ được nộp lại đúng 01 lần duy nhất. Sau khi nộp, hệ thống sẽ khóa cổng nộp và chuyển cho Chủ tịch Hội đồng phê duyệt."
                     />
                 )}
@@ -467,7 +464,8 @@ export default function HybridBMFormModal({
                                 <TextArea
                                     rows={f.rows || 3}
                                     placeholder={f.placeholder}
-                                    className="rounded-lg text-sm border-slate-200 hover:border-blue-400 focus:border-blue-500"
+                                    style={{ resize: 'none' }}
+                                    className="rounded-lg text-sm border-slate-200 hover:border-blue-400 focus:border-blue-500 !resize-none"
                                 />
                             ) : f.type === 'number' ? (
                                 <InputNumber
@@ -495,8 +493,8 @@ export default function HybridBMFormModal({
                             showIcon
                             icon={<CheckCircleOutlined />}
                             className="mb-6 rounded-lg border-blue-200 bg-blue-50/70"
-                            title="Xác nhận trực tuyến theo quy trình BM02"
-                            description="Đơn BM02 được xác nhận trực tuyến theo chuỗi Sinh viên, Giảng viên hướng dẫn và Phụ trách bộ môn. Không cần tải lên bản scan có chữ ký tay."
+                            title="Xác nhận trực tuyến Đơn đăng ký đề tài ĐATN"
+                            description="Đơn đăng ký đề tài ĐATN được xác nhận trực tuyến theo chuỗi Sinh viên, Giảng viên hướng dẫn và Phụ trách bộ môn. Không cần tải lên bản scan có chữ ký tay."
                         />
                     ) : (
                         <div className="mb-6">
@@ -559,10 +557,10 @@ export default function HybridBMFormModal({
                                     {isBM01Form && previewVisible && (previewObjectUrl || uploadedFile.url) && (
                                         <div className="rounded-lg border border-slate-200 overflow-hidden bg-slate-50">
                                             <div className="px-3 py-1.5 text-xs font-medium text-slate-600 bg-slate-100 border-b border-slate-200">
-                                                Xem trước tệp PDF BM01 trước khi nộp
+                                                Xem trước tệp PDF Đề cương đề tài ĐATN trước khi nộp
                                             </div>
                                             <iframe
-                                                title="Xem trước PDF BM01"
+                                                title="Xem trước PDF Đề cương đề tài ĐATN"
                                                 src={previewObjectUrl || uploadedFile.url}
                                                 className="w-full h-72 bg-white"
                                             />
@@ -594,7 +592,7 @@ export default function HybridBMFormModal({
                     {/* Footer Actions */}
                     <div className="flex items-center justify-between pt-3 border-t border-slate-100 flex-wrap gap-2">
                         <div>
-                            {isBM01Form && (
+                            {isBM01Form && uploadedFile && (
                                 <Button
                                     type="dashed"
                                     icon={<RobotOutlined />}
@@ -616,7 +614,7 @@ export default function HybridBMFormModal({
                                 loading={submitting || uploading}
                                 className="bg-[#0052a3] hover:bg-[#004080] rounded-lg px-6 font-medium shadow-sm"
                             >
-                                {isBM01Form ? 'Xác nhận và nộp BM01' : isBM02Form ? 'Xác nhận và nộp BM02' : 'Nộp biểu mẫu'}
+                                {isBM01Form ? 'Xác nhận và nộp' : isBM02Form ? 'Xác nhận và nộp Đơn đăng ký đề tài ĐATN' : 'Nộp biểu mẫu'}
                             </Button>
                         </div>
                     </div>

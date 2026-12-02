@@ -22,63 +22,63 @@ const WAIT_ACTION_BY_STATUS = {
     },
     BM01_SUBMITTED: {
         kind: 'WAIT_BM01_REVIEW',
-        title: 'Chờ thẩm định đề cương BM01',
+        title: 'Chờ thẩm định Đề cương đề tài ĐATN',
         description:
-            'Đề cương BM01 của bạn đã được nộp và đang chờ giảng viên hướng dẫn / hội đồng đề cương xem xét.',
+            'Đề cương đề tài ĐATN của bạn đã được nộp và đang chờ giảng viên hướng dẫn / hội đồng đề cương xem xét.',
     },
     BM01_RESUBMITTED: {
         kind: 'WAIT_BM01_REVIEW',
-        title: 'Chờ thẩm định đề cương BM01',
+        title: 'Chờ thẩm định Đề cương đề tài ĐATN',
         description:
-            'Đề cương BM01 chỉnh sửa của bạn đã được nộp lại và đang chờ hội đồng / giảng viên hướng dẫn xem xét.',
+            'Đề cương đề tài ĐATN chỉnh sửa của bạn đã được nộp lại và đang chờ hội đồng / giảng viên hướng dẫn xem xét.',
     },
     BM02_SUBMITTED: {
         kind: 'WAIT_BM02_APPROVAL',
-        title: 'Chờ xác nhận hồ sơ BM02 và ban hành quyết định',
+        title: 'Chờ xác nhận Đơn đăng ký đề tài ĐATN và ban hành quyết định',
         description:
-            'Hồ sơ BM02 của bạn đang chờ giảng viên hướng dẫn, bộ môn và Viện xác nhận để ban hành quyết định giao đề tài.',
+            'Đơn đăng ký đề tài ĐATN của bạn đang chờ giảng viên hướng dẫn, bộ môn và Viện xác nhận để ban hành quyết định giao đề tài.',
     },
     BM02_RESUBMITTED: {
         kind: 'WAIT_BM02_APPROVAL',
-        title: 'Chờ xác nhận hồ sơ BM02 và ban hành quyết định',
+        title: 'Chờ xác nhận Đơn đăng ký đề tài ĐATN và ban hành quyết định',
         description:
-            'Hồ sơ BM02 chỉnh sửa của bạn đang chờ giảng viên hướng dẫn, bộ môn và Viện xác nhận.',
+            'Đơn đăng ký đề tài ĐATN chỉnh sửa của bạn đang chờ giảng viên hướng dẫn, bộ môn và Viện xác nhận.',
     },
     BM02_APPROVED: {
         kind: 'WAIT_BM02_APPROVAL',
         title: 'Chờ ban hành quyết định giao đề tài',
         description:
-            'Hồ sơ BM02 đã được xác nhận và đang chờ Viện ban hành quyết định giao đề tài chính thức.',
+            'Đơn đăng ký đề tài ĐATN đã được xác nhận và đang chờ Viện ban hành quyết định giao đề tài chính thức.',
     },
     BM02_EXCEPTION_REVIEW: {
         kind: 'WAIT_BM02_APPROVAL',
-        title: 'Chờ xem xét ngoại lệ hồ sơ BM02',
+        title: 'Chờ xem xét ngoại lệ Đơn đăng ký đề tài ĐATN',
         description:
-            'Hồ sơ BM02 của bạn đang được Viện/Khoa xem xét xử lý ngoại lệ.',
+            'Đơn đăng ký đề tài ĐATN của bạn đang được Viện/Khoa xem xét xử lý ngoại lệ.',
     },
     CHECKPOINT_SIGNATURE_APPEAL_SUBMITTED: {
         kind: 'WAIT_CHECKPOINT_APPEAL_REVIEW',
-        title: 'Chờ thẩm định giải trình BM03',
+        title: 'Chờ thẩm định giải trình Phiếu theo dõi tiến độ',
         description:
             'Đơn giải trình chữ ký checkpoint của bạn đang chờ Viện/Khoa xem xét.',
     },
     CHECKPOINT_SIGNATURE_APPEAL_REVIEW: {
         kind: 'WAIT_CHECKPOINT_APPEAL_REVIEW',
-        title: 'Chờ thẩm định giải trình BM03',
+        title: 'Chờ thẩm định giải trình Phiếu theo dõi tiến độ',
         description:
             'Đơn giải trình chữ ký checkpoint của bạn đang được Viện/Khoa thẩm định.',
     },
     BM03_PASSED: {
         kind: 'WAIT_BM04_EVALUATION',
-        title: 'Chờ đánh giá điều kiện bảo vệ BM04',
+        title: 'Chờ lập Phiếu nhận xét và đánh giá điều kiện bảo vệ',
         description:
-            'Bạn đã hoàn thành các mốc tiến độ BM03. Hồ sơ đang chờ giảng viên hướng dẫn nhận xét và đánh giá điều kiện bảo vệ (BM04).',
+            'Bạn đã hoàn thành các mốc trên Phiếu theo dõi tiến độ. Hồ sơ đang chờ giảng viên hướng dẫn lập Phiếu nhận xét và đánh giá điều kiện bảo vệ.',
     },
     BM04_REVIEW: {
         kind: 'WAIT_BM04_EVALUATION',
-        title: 'Chờ xét duyệt điều kiện bảo vệ BM04',
+        title: 'Chờ xét duyệt Phiếu nhận xét và điều kiện bảo vệ',
         description:
-            'Hồ sơ BM04 của bạn đang được giảng viên hướng dẫn / Viện xem xét điều kiện bảo vệ.',
+            'Phiếu nhận xét của bạn đang được giảng viên hướng dẫn / Viện xem xét điều kiện bảo vệ.',
     },
     AWAITING_SCORES: {
         kind: 'WAIT_DEFENSE_RESULT',
@@ -112,8 +112,8 @@ const CLOSED_ACTION_BY_STATUS = {
         description: 'Nguyện vọng đăng ký đề tài này đã bị từ chối.',
     },
     BM02_REJECTED: {
-        title: 'Hồ sơ BM02 không được duyệt',
-        description: 'Hồ sơ đăng ký thực hiện đề tài BM02 không được phê duyệt.',
+        title: 'Đơn đăng ký đề tài ĐATN không được duyệt',
+        description: 'Đơn đăng ký đề tài ĐATN không được phê duyệt.',
     },
     NOT_ELIGIBLE_FOR_DEFENSE: {
         title: 'Chưa đủ điều kiện bảo vệ',
@@ -145,19 +145,19 @@ const CLOSED_ACTION_BY_STATUS = {
     },
     TERMINATED_FAILED_PROGRESS: {
         title: 'Hồ sơ đã bị chấm dứt do không đạt tiến độ',
-        description: 'Hồ sơ đã chấm dứt thực hiện do không đạt mốc tiến độ BM03.',
+        description: 'Hồ sơ đã chấm dứt thực hiện do không đạt mốc trên Phiếu theo dõi tiến độ.',
     },
     TERMINATED_BM01: {
-        title: 'Hồ sơ đã bị chấm dứt ở giai đoạn BM01',
-        description: 'Hồ sơ đã chấm dứt thực hiện do không đạt yêu cầu đề cương BM01.',
+        title: 'Hồ sơ đã bị chấm dứt ở giai đoạn Đề cương đề tài ĐATN',
+        description: 'Hồ sơ đã chấm dứt thực hiện do không đạt yêu cầu Đề cương đề tài ĐATN.',
     },
     TERMINATED_BM02: {
-        title: 'Hồ sơ đã bị chấm dứt ở giai đoạn BM02',
-        description: 'Hồ sơ đã chấm dứt thực hiện ở bước xác nhận BM02.',
+        title: 'Hồ sơ đã bị chấm dứt ở giai đoạn Đơn đăng ký đề tài ĐATN',
+        description: 'Hồ sơ đã chấm dứt thực hiện ở bước xác nhận Đơn đăng ký đề tài ĐATN.',
     },
     TERMINATED_BM04: {
-        title: 'Hồ sơ đã bị chấm dứt ở giai đoạn BM04',
-        description: 'Hồ sơ đã chấm dứt thực hiện ở bước đánh giá điều kiện bảo vệ BM04.',
+        title: 'Hồ sơ đã bị chấm dứt ở giai đoạn Phiếu nhận xét',
+        description: 'Hồ sơ đã chấm dứt thực hiện ở bước Phiếu nhận xét và đánh giá điều kiện bảo vệ.',
     },
 };
 
@@ -354,9 +354,9 @@ function buildStudentWorkState({
                 readyItems.push({
                     id: 'work-bm01-initial',
                     kind: 'BM01_INITIAL',
-                    title: 'Nộp đề cương BM01',
+                    title: 'Nộp Đề cương đề tài ĐATN',
                     description:
-                        'Đề tài đã được giảng viên hướng dẫn duyệt. Hãy chuẩn bị và nộp đề cương BM01 đúng hạn.',
+                        'Đề tài đã được giảng viên hướng dẫn duyệt. Hãy chuẩn bị và nộp Đề cương đề tài ĐATN đúng hạn.',
                     bucket: 'READY',
                     openAt: semester?.outlineSubmissionOpenAt || null,
                     dueAt: semester?.outlineSubmissionDeadline || null,
@@ -366,13 +366,13 @@ function buildStudentWorkState({
                     completedAt: null,
                 });
             } else {
-                let description = 'Đề tài đã được duyệt, hiện chưa thể thực hiện nộp đề cương BM01.';
+                let description = 'Đề tài đã được duyệt, hiện chưa thể thực hiện nộp Đề cương đề tài ĐATN.';
                 if (isExpired) {
                     description =
-                        'Đã quá hạn nộp đề cương BM01 trong đợt này. Vui lòng liên hệ giảng viên hướng dẫn hoặc giáo vụ nếu cần hỗ trợ.';
+                        'Đã quá hạn nộp Đề cương đề tài ĐATN trong đợt này. Vui lòng liên hệ giảng viên hướng dẫn hoặc giáo vụ nếu cần hỗ trợ.';
                 }
                 waitingStatus = {
-                    title: 'Nộp đề cương BM01',
+                    title: 'Nộp Đề cương đề tài ĐATN',
                     description,
                     sourceStatus: status,
                 };
@@ -383,8 +383,8 @@ function buildStudentWorkState({
                 upcomingItems.push({
                     id: 'upcoming-bm01-initial',
                     kind: 'BM01_INITIAL',
-                    title: 'Nộp đề cương BM01',
-                    description: 'Đề tài đã được duyệt. Cổng nộp đề cương BM01 chưa mở.',
+                    title: 'Nộp Đề cương đề tài ĐATN',
+                    description: 'Đề tài đã được duyệt. Cổng nộp Đề cương đề tài ĐATN chưa mở.',
                     bucket: 'UPCOMING',
                     openAt: semester?.outlineSubmissionOpenAt || null,
                     dueAt: semester?.outlineSubmissionDeadline || null,
@@ -395,8 +395,8 @@ function buildStudentWorkState({
                 });
             }
             waitingStatus = {
-                title: 'Nộp đề cương BM01',
-                description: 'Đề tài đã được duyệt. Cổng nộp đề cương BM01 chưa mở.',
+                title: 'Nộp Đề cương đề tài ĐATN',
+                description: 'Đề tài đã được duyệt. Cổng nộp Đề cương đề tài ĐATN chưa mở.',
                 sourceStatus: status,
             };
         }
@@ -407,8 +407,8 @@ function buildStudentWorkState({
         doneItems.push({
             id: 'done-bm01-initial',
             kind: 'BM01_INITIAL',
-            title: 'Đề cương nghiên cứu chi tiết (BM01)',
-            description: 'Đã nộp đề cương BM01',
+            title: 'Đề cương đề tài ĐATN',
+            description: 'Đã nộp Đề cương đề tài ĐATN',
             bucket: 'DONE',
             openAt: semester?.outlineSubmissionOpenAt || null,
             dueAt: semester?.outlineSubmissionDeadline || null,
@@ -430,7 +430,7 @@ function buildStudentWorkState({
         doneItems.push({
             id: 'done-bm01-initial',
             kind: 'BM01_INITIAL',
-            title: 'Đề cương nghiên cứu chi tiết (BM01)',
+            title: 'Đề cương đề tài ĐATN',
             description: 'Bản nộp đợt 1 cần chỉnh sửa theo góp ý',
             bucket: 'DONE',
             openAt: semester?.outlineSubmissionOpenAt || null,
@@ -447,9 +447,9 @@ function buildStudentWorkState({
             readyItems.push({
                 id: 'work-bm01-resubmit',
                 kind: 'BM01_RESUBMIT',
-                title: 'Chỉnh sửa và nộp lại đề cương BM01',
+                title: 'Chỉnh sửa và nộp lại Đề cương đề tài ĐATN',
                 description:
-                    'Đề cương BM01 cần chỉnh sửa theo góp ý. Hãy cập nhật và nộp lại để tiếp tục xét duyệt.',
+                    'Đề cương đề tài ĐATN cần chỉnh sửa theo góp ý. Hãy cập nhật và nộp lại để tiếp tục xét duyệt.',
                 bucket: 'READY',
                 openAt: null,
                 dueAt,
@@ -460,8 +460,8 @@ function buildStudentWorkState({
             });
         } else {
             waitingStatus = {
-                title: 'Chỉnh sửa và nộp lại đề cương BM01',
-                description: 'Đề cương BM01 cần chỉnh sửa, hiện chưa thể nộp lại trên hệ thống.',
+                title: 'Chỉnh sửa và nộp lại Đề cương đề tài ĐATN',
+                description: 'Đề cương đề tài ĐATN cần chỉnh sửa, hiện chưa thể nộp lại trên hệ thống.',
                 sourceStatus: status,
             };
         }
@@ -472,8 +472,8 @@ function buildStudentWorkState({
         doneItems.push({
             id: 'done-bm01',
             kind: 'BM01_INITIAL',
-            title: 'Đề cương nghiên cứu chi tiết (BM01)',
-            description: 'Đề cương BM01 đã được duyệt đạt',
+            title: 'Đề cương đề tài ĐATN',
+            description: 'Đề cương đề tài ĐATN đã được duyệt đạt',
             bucket: 'DONE',
             openAt: semester?.outlineSubmissionOpenAt || null,
             dueAt: semester?.outlineSubmissionDeadline || null,
@@ -489,9 +489,9 @@ function buildStudentWorkState({
             readyItems.push({
                 id: 'work-bm02',
                 kind: 'BM02',
-                title: 'Nộp đơn đăng ký thực hiện đề tài BM02',
+                title: 'Nộp Đơn đăng ký đề tài ĐATN',
                 description:
-                    'Đề cương BM01 đã đạt. Hãy hoàn thiện và nộp hồ sơ BM02 để làm thủ tục giao đề tài.',
+                    'Đề cương đề tài ĐATN đã đạt. Hãy hoàn thiện và nộp Đơn đăng ký đề tài ĐATN để làm thủ tục giao đề tài.',
                 bucket: 'READY',
                 openAt: null,
                 dueAt,
@@ -502,8 +502,8 @@ function buildStudentWorkState({
             });
         } else {
             waitingStatus = {
-                title: 'Nộp đơn đăng ký thực hiện đề tài BM02',
-                description: 'Đề cương BM01 đã đạt, hiện chưa thể nộp hồ sơ BM02.',
+                title: 'Nộp Đơn đăng ký đề tài ĐATN',
+                description: 'Đề cương đề tài ĐATN đã đạt, hiện chưa thể nộp Đơn đăng ký đề tài ĐATN.',
                 sourceStatus: status,
             };
         }
@@ -514,8 +514,8 @@ function buildStudentWorkState({
         doneItems.push({
             id: 'done-bm01',
             kind: 'BM01_INITIAL',
-            title: 'Đề cương nghiên cứu chi tiết (BM01)',
-            description: 'Đề cương BM01 đã được duyệt đạt',
+            title: 'Đề cương đề tài ĐATN',
+            description: 'Đề cương đề tài ĐATN đã được duyệt đạt',
             bucket: 'DONE',
             openAt: semester?.outlineSubmissionOpenAt || null,
             dueAt: semester?.outlineSubmissionDeadline || null,
@@ -528,8 +528,8 @@ function buildStudentWorkState({
         doneItems.push({
             id: 'done-bm02',
             kind: 'BM02',
-            title: 'Đơn đăng ký thực hiện đề tài (BM02)',
-            description: 'Đã nộp hồ sơ BM02',
+            title: 'Đơn đăng ký đề tài ĐATN',
+            description: 'Đã nộp Đơn đăng ký đề tài ĐATN',
             bucket: 'DONE',
             openAt: null,
             dueAt: null,
@@ -561,8 +561,8 @@ function buildStudentWorkState({
         doneItems.push({
             id: 'done-bm01',
             kind: 'BM01_INITIAL',
-            title: 'Đề cương nghiên cứu chi tiết (BM01)',
-            description: 'Đề cương BM01 đã được duyệt đạt',
+            title: 'Đề cương đề tài ĐATN',
+            description: 'Đề cương đề tài ĐATN đã được duyệt đạt',
             bucket: 'DONE',
             openAt: semester?.outlineSubmissionOpenAt || null,
             dueAt: semester?.outlineSubmissionDeadline || null,
@@ -575,7 +575,7 @@ function buildStudentWorkState({
         doneItems.push({
             id: 'done-bm02',
             kind: 'BM02',
-            title: 'Đơn đăng ký thực hiện đề tài (BM02)',
+            title: 'Đơn đăng ký đề tài ĐATN',
             description: 'Đã ban hành quyết định giao đề tài',
             bucket: 'DONE',
             openAt: null,
@@ -649,7 +649,7 @@ function buildStudentWorkState({
             readyItems.push({
                 id: 'work-bm03-ack',
                 kind: 'BM03_ACK',
-                title: 'Ký xác nhận tiến độ BM03',
+                title: 'Ký xác nhận Phiếu theo dõi tiến độ',
                 description:
                     'Giảng viên hướng dẫn đã ghi nhận kết quả kiểm tra tiến độ. Vui lòng kiểm tra và ký xác nhận trên hệ thống.',
                 bucket: 'READY',
@@ -667,7 +667,7 @@ function buildStudentWorkState({
             readyItems.push({
                 id: 'work-bm03-appeal',
                 kind: 'BM03_APPEAL',
-                title: 'Gửi giải trình / khiếu nại chữ ký BM03',
+                title: 'Gửi giải trình / khiếu nại chữ ký Phiếu theo dõi tiến độ',
                 description:
                     'Đã quá thời hạn ký xác nhận checkpoint. Bạn có thể gửi đơn giải trình để được xem xét.',
                 bucket: 'READY',
@@ -695,7 +695,7 @@ function buildStudentWorkState({
             waitingStatus = {
                 title: 'Đang thực hiện đề tài',
                 description:
-                    'Quyết định giao đề tài đã được ban hành. Hãy thực hiện đề tài, hoàn thành các mốc nhiệm vụ và theo dõi đánh giá tiến độ BM03.',
+                    'Quyết định giao đề tài đã được ban hành. Hãy thực hiện đề tài, hoàn thành các mốc nhiệm vụ và theo dõi Phiếu theo dõi tiến độ.',
                 sourceStatus: status,
             };
         }
@@ -707,8 +707,8 @@ function buildStudentWorkState({
             {
                 id: 'done-bm01',
                 kind: 'BM01_INITIAL',
-                title: 'Đề cương nghiên cứu chi tiết (BM01)',
-                description: 'Đề cương BM01 đã được duyệt đạt',
+                title: 'Đề cương đề tài ĐATN',
+                description: 'Đề cương đề tài ĐATN đã được duyệt đạt',
                 bucket: 'DONE',
                 openAt: semester?.outlineSubmissionOpenAt || null,
                 dueAt: semester?.outlineSubmissionDeadline || null,
@@ -720,7 +720,7 @@ function buildStudentWorkState({
             {
                 id: 'done-bm02',
                 kind: 'BM02',
-                title: 'Đơn đăng ký thực hiện đề tài (BM02)',
+                title: 'Đơn đăng ký đề tài ĐATN',
                 description: 'Đã ban hành quyết định giao đề tài',
                 bucket: 'DONE',
                 openAt: null,
@@ -733,8 +733,8 @@ function buildStudentWorkState({
             {
                 id: 'done-bm03',
                 kind: 'BM03',
-                title: 'Nhật ký & Đánh giá tiến độ (BM03)',
-                description: 'Đã hoàn thành các mốc tiến độ BM03',
+                title: 'Phiếu theo dõi tiến độ',
+                description: 'Đã hoàn thành các mốc trên Phiếu theo dõi tiến độ',
                 bucket: 'DONE',
                 openAt: null,
                 dueAt: null,
@@ -755,7 +755,7 @@ function buildStudentWorkState({
             doneItems.push({
                 id: 'done-bm04',
                 kind: 'BM04',
-                title: 'Phiếu nhận xét của người hướng dẫn (BM04)',
+                title: 'Phiếu nhận xét',
                 description: 'Giảng viên hướng dẫn đã đánh giá điều kiện bảo vệ',
                 bucket: 'DONE',
                 openAt: null,
@@ -780,8 +780,8 @@ function buildStudentWorkState({
             {
                 id: 'done-bm01',
                 kind: 'BM01_INITIAL',
-                title: 'Đề cương nghiên cứu chi tiết (BM01)',
-                description: 'Đề cương BM01 đã được duyệt đạt',
+                title: 'Đề cương đề tài ĐATN',
+                description: 'Đề cương đề tài ĐATN đã được duyệt đạt',
                 bucket: 'DONE',
                 openAt: semester?.outlineSubmissionOpenAt || null,
                 dueAt: semester?.outlineSubmissionDeadline || null,
@@ -793,7 +793,7 @@ function buildStudentWorkState({
             {
                 id: 'done-bm02',
                 kind: 'BM02',
-                title: 'Đơn đăng ký thực hiện đề tài (BM02)',
+                title: 'Đơn đăng ký đề tài ĐATN',
                 description: 'Đã ban hành quyết định giao đề tài',
                 bucket: 'DONE',
                 openAt: null,
@@ -806,8 +806,8 @@ function buildStudentWorkState({
             {
                 id: 'done-bm03',
                 kind: 'BM03',
-                title: 'Nhật ký & Đánh giá tiến độ (BM03)',
-                description: 'Đã hoàn thành các mốc tiến độ BM03',
+                title: 'Phiếu theo dõi tiến độ',
+                description: 'Đã hoàn thành các mốc trên Phiếu theo dõi tiến độ',
                 bucket: 'DONE',
                 openAt: null,
                 dueAt: null,
@@ -827,7 +827,7 @@ function buildStudentWorkState({
             doneItems.push({
                 id: 'done-bm04',
                 kind: 'BM04',
-                title: 'Phiếu nhận xét của người hướng dẫn (BM04)',
+                title: 'Phiếu nhận xét',
                 description: 'Giảng viên hướng dẫn đã đánh giá điều kiện bảo vệ',
                 bucket: 'DONE',
                 openAt: null,
@@ -861,8 +861,8 @@ function buildStudentWorkState({
             {
                 id: 'done-bm01',
                 kind: 'BM01_INITIAL',
-                title: 'Đề cương nghiên cứu chi tiết (BM01)',
-                description: 'Đề cương BM01 đã được duyệt đạt',
+                title: 'Đề cương đề tài ĐATN',
+                description: 'Đề cương đề tài ĐATN đã được duyệt đạt',
                 bucket: 'DONE',
                 openAt: semester?.outlineSubmissionOpenAt || null,
                 dueAt: semester?.outlineSubmissionDeadline || null,
@@ -874,7 +874,7 @@ function buildStudentWorkState({
             {
                 id: 'done-bm02',
                 kind: 'BM02',
-                title: 'Đơn đăng ký thực hiện đề tài (BM02)',
+                title: 'Đơn đăng ký đề tài ĐATN',
                 description: 'Đã ban hành quyết định giao đề tài',
                 bucket: 'DONE',
                 openAt: null,
@@ -898,8 +898,8 @@ function buildStudentWorkState({
             {
                 id: 'done-bm01',
                 kind: 'BM01_INITIAL',
-                title: 'Đề cương nghiên cứu chi tiết (BM01)',
-                description: 'Đề cương BM01 đã được duyệt đạt',
+                title: 'Đề cương đề tài ĐATN',
+                description: 'Đề cương đề tài ĐATN đã được duyệt đạt',
                 bucket: 'DONE',
                 openAt: semester?.outlineSubmissionOpenAt || null,
                 dueAt: semester?.outlineSubmissionDeadline || null,
@@ -911,7 +911,7 @@ function buildStudentWorkState({
             {
                 id: 'done-bm02',
                 kind: 'BM02',
-                title: 'Đơn đăng ký thực hiện đề tài (BM02)',
+                title: 'Đơn đăng ký đề tài ĐATN',
                 description: 'Đã ban hành quyết định giao đề tài',
                 bucket: 'DONE',
                 openAt: null,
@@ -924,8 +924,8 @@ function buildStudentWorkState({
             {
                 id: 'done-bm03',
                 kind: 'BM03',
-                title: 'Nhật ký & Đánh giá tiến độ (BM03)',
-                description: 'Đã hoàn thành các mốc tiến độ BM03',
+                title: 'Phiếu theo dõi tiến độ',
+                description: 'Đã hoàn thành các mốc trên Phiếu theo dõi tiến độ',
                 bucket: 'DONE',
                 openAt: null,
                 dueAt: null,
@@ -944,7 +944,7 @@ function buildStudentWorkState({
             doneItems.push({
                 id: 'done-bm04',
                 kind: 'BM04',
-                title: 'Phiếu nhận xét của người hướng dẫn (BM04)',
+                title: 'Phiếu nhận xét',
                 description: 'Giảng viên hướng dẫn đã đánh giá điều kiện bảo vệ',
                 bucket: 'DONE',
                 openAt: null,

@@ -375,7 +375,7 @@ function AnnouncementManagementPage() {
                 title={
                     <div className="flex flex-wrap items-center justify-between gap-3">
                         <div className="text-xs sm:text-sm text-slate-700">
-                            <b>Đang ở: Quản lý Bản tin &amp; Quyết định Portal.</b> Nếu bạn cần tạo, tải lên file Word/PDF hoặc công bố <b>Biểu mẫu BM01–BM05</b> để sinh viên tải về ở chân trang, hãy chuyển sang khu vực Biểu mẫu Portal.
+                            <b>Đang ở: Quản lý Bản tin &amp; Quyết định Portal.</b> Nếu bạn cần tạo, tải lên file Word/PDF hoặc công bố <b>các biểu mẫu ĐATN</b> để sinh viên tải về ở chân trang, hãy chuyển sang khu vực Biểu mẫu Portal.
                         </div>
                         <Button
                             type="primary"
@@ -383,7 +383,7 @@ function AnnouncementManagementPage() {
                             onClick={() => navigate('/admin/portal?tab=TEMPLATE')}
                             className="shrink-0"
                         >
-                            Quản lý Biểu mẫu BM01–BM05
+                            Quản lý các biểu mẫu ĐATN
                         </Button>
                     </div>
                 }
@@ -497,7 +497,7 @@ function AnnouncementManagementPage() {
                         label="Tiêu đề bài đăng Portal"
                         rules={[{ required: true, message: 'Vui lòng nhập tiêu đề bài đăng.' }]}
                     >
-                        <Input placeholder="VD: Thông báo gia hạn nộp đơn đề cương nghiên cứu BM01 đợt 1" maxLength={255} showCount />
+                        <Input placeholder="VD: Thông báo gia hạn nộp Đề cương đề tài ĐATN đợt 1" maxLength={255} showCount />
                     </Form.Item>
 
                     <Form.Item name="content" label="Nội dung bài viết chi tiết">

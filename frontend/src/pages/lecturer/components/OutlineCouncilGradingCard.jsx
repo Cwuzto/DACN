@@ -409,7 +409,7 @@ export default function OutlineCouncilGradingCard({ council, onRefreshParent }) 
                             {effectiveCouncil?.name || 'Hội đồng Thẩm định Đề cương'}
                         </span>
                         <Tag color="purple" className="font-semibold">
-                            Giai đoạn 2: Đề cương (BM01)
+                            Giai đoạn 2: Đề cương đề tài ĐATN
                         </Tag>
                         <Tag color={batchStatusInfo.color} className="font-semibold font-mono">
                             {batchStatusInfo.label}

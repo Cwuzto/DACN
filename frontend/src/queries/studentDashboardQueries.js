@@ -51,7 +51,7 @@ export const useStudentAckBM03Mutation = (scope, registrationId) => {
     return useMutation({
         mutationFn: async ({ bm03RecordId, data }) => requireSuccess(await evaluationService.studentAcknowledgeBM03(bm03RecordId, data)),
         onSuccess: async () => {
-            message.success('Đã xác nhận sổ theo dõi tiến độ BM03 thành công!');
+            message.success('Đã xác nhận Phiếu theo dõi tiến độ thành công!');
             const keys = [
                 dashboardKeys.studentDashboard(scope),
                 studentDashboardKeys.stats(scope),

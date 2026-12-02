@@ -782,7 +782,7 @@ export default function TopicManagementPage() {
                                                 ) : isCompleted ? (
                                                     <span className="tag purple">Đã bảo vệ & Lưu chiểu</span>
                                                 ) : isInProgress ? (
-                                                    <span className="tag green font-semibold">Đang làm đồ án (BM03)</span>
+                                                    <span className="tag green font-semibold">Đang làm đồ án (Phiếu theo dõi tiến độ)</span>
                                                 ) : hasStudent ? (
                                                     <span className="tag green">Đã tiếp nhận</span>
                                                 ) : isApproved ? (

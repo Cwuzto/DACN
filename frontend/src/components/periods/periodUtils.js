@@ -70,14 +70,14 @@ export const validatePeriodTimeline = ({
     if (bm03MidMs !== null && finalOpenMs !== null && bm03MidMs >= finalOpenMs) {
         return {
             passed: false,
-            message: 'Ngày mở đánh giá giữa kỳ (BM03) phải trước ngày bắt đầu chốt BM03 cuối kỳ.',
+            message: 'Ngày mở đánh giá giữa kỳ (Phiếu theo dõi tiến độ) phải trước ngày bắt đầu chốt Phiếu theo dõi tiến độ cuối kỳ.',
         };
     }
 
     if (outlineOpenMs !== null && outlineDeadlineMs !== null && outlineOpenMs > outlineDeadlineMs) {
         return {
             passed: false,
-            message: 'Ngày mở nộp đề cương BM01 phải trước hoặc bằng hạn nộp đề cương.',
+            message: 'Ngày mở nộp Đề cương đề tài ĐATN phải trước hoặc bằng hạn nộp đề cương.',
         };
     }
 
@@ -235,21 +235,21 @@ export const buildDetailedPeriodMilestones = (semester) => {
         },
         {
             key: 'outlineSubmissionOpenAt',
-            label: 'Mở nộp đề cương (BM01)',
+            label: 'Mở nộp Đề cương đề tài ĐATN',
             description: 'Bắt đầu mở cổng nộp đề cương chi tiết định dạng PDF.',
             rawDate: semester.outlineSubmissionOpenAt,
             state: resolveMilestoneState(semester.outlineSubmissionOpenAt, semester.outlineSubmissionDeadline),
         },
         {
             key: 'outlineSubmissionDeadline',
-            label: 'Hạn nộp đề cương (BM01)',
+            label: 'Hạn nộp Đề cương đề tài ĐATN',
             description: 'Hạn cuối sinh viên nộp đề cương chi tiết để thẩm định.',
             rawDate: semester.outlineSubmissionDeadline,
             state: resolveMilestoneState(semester.outlineSubmissionDeadline),
         },
         {
             key: 'bm03MidtermEvaluationOpenAt',
-            label: 'Mở đánh giá BM03 giữa kỳ',
+            label: 'Mở đánh giá Phiếu theo dõi tiến độ giữa kỳ',
             description: 'GVHD thực hiện đánh giá tiến độ giai đoạn giữa kỳ.',
             rawDate: semester.bm03MidtermEvaluationOpenAt,
             state: resolveMilestoneState(semester.bm03MidtermEvaluationOpenAt, semester.bm03FinalizationOpenAt),
@@ -263,7 +263,7 @@ export const buildDetailedPeriodMilestones = (semester) => {
         },
         {
             key: 'bm03FinalizationOpenAt',
-            label: 'Mở chốt BM03 cuối kỳ',
+            label: 'Mở chốt Phiếu theo dõi tiến độ cuối kỳ',
             description: 'Mốc GVHD đánh giá cuối kỳ và xác nhận đủ điều kiện bảo vệ.',
             rawDate: semester.bm03FinalizationOpenAt,
             state: resolveMilestoneState(semester.bm03FinalizationOpenAt, semester.defenseDate),
@@ -355,10 +355,10 @@ const STAGE_STATUS_MAP = {
 
 export const PIPELINE_STAGE_META = [
     { key: 'registration', title: 'Đăng ký đề tài', shortCode: 'B1', accent: 'sky' },
-    { key: 'bm01', title: 'Đề cương (BM01)', shortCode: 'BM01', accent: 'blue' },
-    { key: 'bm02', title: 'Đơn ĐK & QĐ (BM02)', shortCode: 'BM02', accent: 'violet' },
-    { key: 'bm03', title: 'Đánh giá (BM03)', shortCode: 'BM03', accent: 'teal' },
-    { key: 'bm04', title: 'Hội đồng & Điểm (BM04)', shortCode: 'BM04', accent: 'amber' },
+    { key: 'bm01', title: 'Đề cương đề tài ĐATN', shortCode: 'B2', accent: 'blue' },
+    { key: 'bm02', title: 'Đơn đăng ký đề tài ĐATN', shortCode: 'B3', accent: 'violet' },
+    { key: 'bm03', title: 'Phiếu theo dõi tiến độ', shortCode: 'B4', accent: 'teal' },
+    { key: 'bm04', title: 'Phiếu nhận xét & Hội đồng', shortCode: 'B5', accent: 'amber' },
     { key: 'archive', title: 'Lưu chiểu & Hoàn tất', shortCode: 'B6', accent: 'emerald' },
 ];
 

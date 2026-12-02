@@ -42,10 +42,10 @@ import BM05PrintSheet from '../../components/prints/BM05PrintSheet';
 const FALLBACK_TEXT = 'Chưa cập nhật';
 
 const MILESTONE_ORDER = [
-    { key: 'BM01', label: 'BM01 · Đề cương' },
-    { key: 'BM02', label: 'BM02 · Giao nhiệm vụ' },
-    { key: 'BM03', label: 'BM03 · Tiến độ hướng dẫn' },
-    { key: 'BM04', label: 'BM04 · Nhận xét GVHD' },
+    { key: 'BM01', label: 'Đề cương đề tài ĐATN' },
+    { key: 'BM02', label: 'Đơn đăng ký đề tài ĐATN' },
+    { key: 'BM03', label: 'Phiếu theo dõi tiến độ' },
+    { key: 'BM04', label: 'Phiếu nhận xét' },
     { key: 'BM05', label: 'Bảo vệ / Kết quả' },
 ];
 
@@ -225,9 +225,18 @@ export default function LecturerStudentGuidancePage({ mode: modeProp }) {
 
     const canReviewOutline = useMemo(() => {
         if (isAdminMode) return false;
-        if (canViewFeature(user, 'outline-reviews')) return true;
-        const members = registration?.outlineCouncil?.members || [];
-        return members.some((m) => m.lecturerId === user?.id || m.lecturer?.id === user?.id);
+        const hasOutlineCouncil = Boolean(registration?.outlineCouncilId || registration?.outlineCouncil?.id);
+        if (!hasOutlineCouncil) return false;
+        if (user?.role === 'ADMIN') return true;
+        const members = Array.isArray(registration?.outlineCouncil?.members)
+            ? registration.outlineCouncil.members
+            : null;
+        if (members) {
+            return members.some(
+                (m) => Number(m?.lecturerId ?? m?.lecturer?.id) === Number(user?.id)
+            );
+        }
+        return canViewFeature(user, 'outline-reviews');
     }, [user, registration, isAdminMode]);
 
     const workspace = registration?.guidanceWorkspace || null;
@@ -321,8 +330,26 @@ export default function LecturerStudentGuidancePage({ mode: modeProp }) {
     }, [formMap, registration, isBm05Published]);
 
     const handleOpenBm01Pdf = async (action) => {
-        const assetId = action?.params?.assetId || registration?.bm01AssetId || null;
-        const directUrl = action?.params?.fileUrl || registration?.bm01PdfUrl || null;
+        const submissions = Array.isArray(registration?.submissions) ? registration.submissions : [];
+        const bm01Submissions = submissions.filter(
+            (s) =>
+                (typeof s?.task?.taskType === 'string' && s.task.taskType.startsWith('BM01')) ||
+                Boolean(s?.assetId || s?.fileUrl)
+        );
+        const latestBm01Sub =
+            bm01Submissions
+                .slice()
+                .sort((a, b) => {
+                    const aIsBm01 = typeof a?.task?.taskType === 'string' && a.task.taskType.startsWith('BM01') ? 1 : 0;
+                    const bIsBm01 = typeof b?.task?.taskType === 'string' && b.task.taskType.startsWith('BM01') ? 1 : 0;
+                    if (bIsBm01 !== aIsBm01) return bIsBm01 - aIsBm01;
+                    const aTime = a?.submittedAt ? new Date(a.submittedAt).getTime() : 0;
+                    const bTime = b?.submittedAt ? new Date(b.submittedAt).getTime() : 0;
+                    return bTime - aTime;
+                })[0] || null;
+
+        const assetId = action?.params?.assetId || registration?.bm01AssetId || latestBm01Sub?.assetId || null;
+        const directUrl = action?.params?.fileUrl || registration?.bm01PdfUrl || latestBm01Sub?.fileUrl || null;
         let targetUrl = directUrl;
         if (assetId) {
             try {
@@ -335,7 +362,7 @@ export default function LecturerStudentGuidancePage({ mode: modeProp }) {
         if (targetUrl) {
             window.open(targetUrl, '_blank', 'noopener,noreferrer');
         } else {
-            message.warning('Chưa có tệp PDF BM01 để hiển thị.');
+            message.warning('Chưa có tệp PDF Đề cương đề tài ĐATN để hiển thị.');
         }
     };
 
@@ -345,17 +372,12 @@ export default function LecturerStudentGuidancePage({ mode: modeProp }) {
         const requestId = action.params?.requestId;
         const formCode = form?.code || action.params?.formCode || '';
 
+        if (formCode === 'BM01' && (action.code === 'VIEW' || action.code === 'VIEW_PRINT')) {
+            await handleOpenBm01Pdf(action);
+            return;
+        }
+
         if (action.code === 'VIEW_PRINT' || (isAdminMode && action.code === 'VIEW')) {
-            if (formCode === 'BM01') {
-                const hasBm01 = hasPrintableData('BM01', registration, isBm05Published)
-                    || Boolean(action?.params?.assetId || action?.params?.fileUrl);
-                if (!hasBm01) {
-                    message.warning('Chưa có tệp PDF BM01 để hiển thị.');
-                    return;
-                }
-                await handleOpenBm01Pdf(action);
-                return;
-            }
             if (!hasPrintableData(formCode, registration, isBm05Published)) {
                 message.warning(
                     formCode === 'BM05'
@@ -383,14 +405,14 @@ export default function LecturerStudentGuidancePage({ mode: modeProp }) {
                 return;
             }
             if (!hasPrintableData('BM02', registration, isBm05Published)) {
-                message.warning('Chưa có dữ liệu BM02 để xem.');
+                message.warning('Chưa có dữ liệu Đơn đăng ký đề tài ĐATN để xem.');
                 return;
             }
             setPrintModal({
                 open: true,
                 mode: 'single',
                 formCode: 'BM02',
-                title: form?.title ? `BM02 · ${form.title}` : 'Biểu mẫu BM02',
+                title: form?.title || 'Đơn đăng ký đề tài ĐATN',
             });
             return;
         }

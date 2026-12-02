@@ -98,7 +98,7 @@ const STATUS_FILTER_OPTIONS = {
         { value: 'ALL', label: 'Tất cả trạng thái' },
         { value: 'BM02_APPROVED', label: 'Chờ lập QĐ' },
         { value: 'DRAFT', label: 'Dự thảo' },
-        { value: 'PENDING_DEPARTMENT_APPROVAL', label: 'Chờ duyệt BM02-A' },
+        { value: 'PENDING_DEPARTMENT_APPROVAL', label: 'Chờ duyệt Phiếu đề nghị điều chỉnh tên đề tài ĐATN' },
         { value: 'APPROVED_PENDING_APPENDIX', label: 'Chờ lập phụ lục' },
         { value: 'AWAITING_FINAL_APPROVAL', label: 'Chờ phê duyệt kết quả' },
     ],
@@ -127,7 +127,7 @@ function Bm02DepartmentSignRow({ item, scope, departmentSignMutation }) {
                 submissionId: item.resourceId,
                 expectedPayloadHash: verification?.payloadHash || null,
             });
-            message.success('Phụ trách bộ môn đã ký xác nhận đơn BM02.');
+            message.success('Phụ trách bộ môn đã ký xác nhận Đơn đăng ký đề tài ĐATN.');
         } catch (error) {
             message.error(error?.message || 'Không thể ký xác nhận bộ môn.');
         }
@@ -536,7 +536,7 @@ export default function InstituteOperationsPage() {
                     <div className="flex items-center justify-between gap-2 mb-3">
                         <div>
                             <Title level={5} style={{ margin: 0 }}>
-                                Xác nhận BM02 cấp Bộ môn
+                                Xác nhận Đơn đăng ký đề tài ĐATN cấp Bộ môn
                             </Title>
                             <Text type="secondary" className="text-xs">
                                 Chuỗi xác nhận 3 bước: Sinh viên → GVHD → Phụ trách bộ môn

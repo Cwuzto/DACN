@@ -429,27 +429,27 @@ export default function ArchiveSubmissionModal({
                     <div className={`grid grid-cols-1 ${bm05PdfUrl || bm05Record || registration?.defenseResult ? 'md:grid-cols-3' : 'md:grid-cols-2'} gap-3`}>
                         <div className="p-3 bg-emerald-50/70 border border-emerald-200 rounded-xl text-xs space-y-1">
                             <div className="flex items-center justify-between">
-                                <span className="font-bold text-emerald-900">BM03: Nhật ký hướng dẫn &amp; Tiến độ</span>
+                                <span className="font-bold text-emerald-900">Phiếu theo dõi tiến độ</span>
                                 <Tag color={bm03Record?.advisorSignedAt ? 'success' : 'warning'}>{!bm03Record ? 'Chưa có bản ghi' : bm03Record.advisorSignedAt ? 'Đã ký số' : 'Chưa ký số'}</Tag>
                             </div>
                             <p className="text-slate-600 text-[11px]">
-                                Nhật ký hướng dẫn và tiến độ được liên kết từ hồ sơ BM03 trên hệ thống.
+                                Nhật ký hướng dẫn và tiến độ được liên kết từ Phiếu theo dõi tiến độ trên hệ thống.
                             </p>
                             <div className="pt-1 font-semibold text-emerald-800">
-                                {bm03Record?.finalPdfFileUrl ? <Button type="link" href={bm03Record.finalPdfFileUrl} target="_blank" rel="noopener noreferrer" icon={<DownloadOutlined aria-hidden="true" />}>Tải BM03</Button> : 'Chưa có bản PDF BM03'}
+                                {bm03Record?.finalPdfFileUrl ? <Button type="link" href={bm03Record.finalPdfFileUrl} target="_blank" rel="noopener noreferrer" icon={<DownloadOutlined aria-hidden="true" />}>Tải Phiếu theo dõi tiến độ</Button> : 'Chưa có bản PDF Phiếu theo dõi tiến độ'}
                             </div>
                         </div>
 
                         <div className="p-3 bg-teal-50/70 border border-teal-200 rounded-xl text-xs space-y-1">
                             <div className="flex items-center justify-between">
-                                <span className="font-bold text-teal-900">BM04: Phiếu nhận xét của GVHD</span>
+                                <span className="font-bold text-teal-900">Phiếu nhận xét của GVHD</span>
                                 <Tag color={bm04Record?.signedAt ? 'success' : 'warning'}>{!bm04Record ? 'Chưa có bản ghi' : bm04Record.signedAt ? 'Đã ký số' : 'Chưa ký số'}</Tag>
                             </div>
                             <p className="text-slate-600 text-[11px]">
-                                Phiếu nhận xét của GVHD được liên kết từ hồ sơ BM04 trên hệ thống.
+                                Phiếu nhận xét của GVHD được liên kết từ Phiếu nhận xét trên hệ thống.
                             </p>
                             <div className="pt-1 font-semibold text-teal-800">
-                                {bm04Record?.finalPdfFileUrl ? <Button type="link" href={bm04Record.finalPdfFileUrl} target="_blank" rel="noopener noreferrer" icon={<DownloadOutlined aria-hidden="true" />}>Tải BM04</Button> : 'Chưa có bản PDF BM04'}
+                                {bm04Record?.finalPdfFileUrl ? <Button type="link" href={bm04Record.finalPdfFileUrl} target="_blank" rel="noopener noreferrer" icon={<DownloadOutlined aria-hidden="true" />}>Tải Phiếu nhận xét</Button> : 'Chưa có bản PDF Phiếu nhận xét'}
                             </div>
                         </div>
 

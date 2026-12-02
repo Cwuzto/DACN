@@ -110,7 +110,7 @@ export default function BM04EvaluationModal({
             });
 
             if (res.success) {
-                message.success('Đã lưu nháp phiếu nhận xét BM04 thành công!');
+                message.success('Đã lưu nháp Phiếu nhận xét thành công!');
                 await queryClient.invalidateQueries({ queryKey: queryKeys.grading.all(scope) });
                 await queryClient.invalidateQueries({ queryKey: queryKeys.registrations.all(scope) });
                 onSuccess?.();
@@ -153,7 +153,7 @@ export default function BM04EvaluationModal({
             });
 
             if (res.success) {
-                message.success('Đã ký và nộp phiếu nhận xét BM04 thành công!');
+                message.success('Đã ký và nộp Phiếu nhận xét thành công!');
                 form.resetFields();
                 await queryClient.invalidateQueries({ queryKey: queryKeys.grading.all(scope) });
                 await queryClient.invalidateQueries({ queryKey: queryKeys.registrations.all(scope) });
@@ -183,12 +183,12 @@ export default function BM04EvaluationModal({
             if (res.success && res.data) {
                 setAiSuggestion(res.data);
                 setAiDrawerOpen(true);
-                message.success('Đã phân tích tiến độ BM03 và sinh gợi ý nhận xét BM04 thành công!');
+                message.success('Đã phân tích Phiếu theo dõi tiến độ và sinh gợi ý Phiếu nhận xét thành công!');
             } else {
-                message.error(res.message || 'Không thể tạo gợi ý nhận xét từ BM03.');
+                message.error(res.message || 'Không thể tạo gợi ý nhận xét từ Phiếu theo dõi tiến độ.');
             }
         } catch (err) {
-            message.error(err.message || 'Lỗi khi gọi AI gợi ý nhận xét BM04.');
+            message.error(err.message || 'Lỗi khi gọi AI gợi ý Phiếu nhận xét.');
         } finally {
             setLoadingAi(false);
         }
@@ -206,7 +206,7 @@ export default function BM04EvaluationModal({
             generalNotes: aiSuggestion.generalNotes || '',
         });
         setAiDrawerOpen(false);
-        message.success('Đã áp dụng toàn bộ nhận xét gợi ý từ BM03 vào biểu mẫu!');
+        message.success('Đã áp dụng toàn bộ nhận xét gợi ý từ Phiếu theo dõi tiến độ vào biểu mẫu!');
     };
 
     const handleApplyAiField = (fieldName, value) => {
@@ -221,7 +221,7 @@ export default function BM04EvaluationModal({
             title={
                 <div className="flex items-center gap-2 text-base font-semibold text-slate-800">
                     <SafetyCertificateOutlined className="text-emerald-600 text-lg" />
-                    <span>Lập Phiếu Nhận Xét & Đánh Giá Của Người Hướng Dẫn (BM04)</span>
+                    <span>Lập Phiếu Nhận Xét & Đánh Giá Của Người Hướng Dẫn</span>
                 </div>
             }
             open={open}
@@ -235,7 +235,7 @@ export default function BM04EvaluationModal({
                     <Alert
                         type="info"
                         showIcon
-                        title="Phiếu nhận xét BM04 đã được ký và khóa vĩnh viễn"
+                        title="Phiếu nhận xét đã được ký và khóa vĩnh viễn"
                         description="Biểu mẫu này đã hoàn tất thẩm định và xuất bản chính thức. Tất cả các trường thông tin đang ở chế độ chỉ đọc."
                     />
                 ) : (
@@ -283,7 +283,7 @@ export default function BM04EvaluationModal({
                             <RobotOutlined className="text-teal-700 text-lg" />
                             <div>
                                 <div className="text-xs font-semibold text-teal-900">
-                                    Trợ Lý AI: Sinh Gợi Ý Nhận Xét Từ Minh Chứng Tiến Độ BM03
+                                    Trợ Lý AI: Sinh Gợi Ý Nhận Xét Từ Minh Chứng Phiếu Theo Dõi Tiến Độ
                                 </div>
                                 <div className="text-[11px] text-teal-700">
                                     Tự động rà soát nhật ký các buổi gặp định kỳ và 2 mốc Checkpoint để gợi ý nhận xét 4 tiêu chí CĐR.
@@ -298,7 +298,7 @@ export default function BM04EvaluationModal({
                             disabled={isLocked}
                             className="bg-teal-700 hover:bg-teal-800 text-white border-teal-700 text-xs font-medium shadow-sm hover:!text-white hover:!bg-teal-800"
                         >
-                            AI Gợi ý từ BM03
+                            AI Gợi ý từ Phiếu theo dõi tiến độ
                         </Button>
                     </div>
 
@@ -482,7 +482,7 @@ export default function BM04EvaluationModal({
                             icon={<PrinterOutlined />}
                             onClick={() => setPrintModalOpen(true)}
                         >
-                            Xem & In Phiếu BM04
+                            Xem & In Phiếu nhận xét
                         </Button>
                         <Button
                             icon={<SaveOutlined />}
@@ -525,7 +525,7 @@ export default function BM04EvaluationModal({
                 title="PHIẾU NHẬN XÉT KHÓA LUẬN TỐT NGHIỆP CỦA NGƯỜI HƯỚNG DẪN"
                 documentCode="BM04"
                 canPrint={Boolean(bm04Query.data || form.getFieldValue('conclusion'))}
-                printBlockedReason="Vui lòng nhập hoặc lưu kết luận đánh giá BM04 trước khi in."
+                printBlockedReason="Vui lòng nhập hoặc lưu kết luận Phiếu nhận xét trước khi in."
             >
                 <BM04PrintSheet
                     evaluation={{

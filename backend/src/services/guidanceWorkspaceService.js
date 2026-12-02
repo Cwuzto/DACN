@@ -93,6 +93,7 @@ const createContext = (registration, actor, options = {}) => {
         && Number(registration.topic.mentorId) === Number(actor?.id);
 
     return {
+        actorId: actor?.id ?? null,
         registrationId: registration?.id ?? null,
         regStatus: registration?.status || null,
         isAdmin,
@@ -143,6 +144,17 @@ const buildBM01Summary = (registration, ctx) => {
         latestEval?.createdAt
     );
 
+    const hasOutlineCouncil = Boolean(registration?.outlineCouncilId || registration?.outlineCouncil?.id);
+    const outlineCouncilMembers = Array.isArray(registration?.outlineCouncil?.members)
+        ? registration.outlineCouncil.members
+        : null;
+    const isOutlineCouncilMember = ctx.isAdmin
+        || (outlineCouncilMembers
+            ? outlineCouncilMembers.some(
+                (m) => Number(m?.lecturerId ?? m?.lecturer?.id) === Number(ctx.actorId)
+            )
+            : true);
+
     const outlineStatus = registration?.outlineReviewStatus;
     let status = 'NOT_STARTED';
     let statusLabel = 'Chưa nộp';
@@ -164,8 +176,8 @@ const buildBM01Summary = (registration, ctx) => {
         statusLabel = 'Không đạt';
     } else if (ctx.regStatus === 'BM01_RESUBMITTED' || latestEval?.revisionApprovalStatus === 'PENDING') {
         status = 'SUBMITTED';
-        statusLabel = 'Đã nộp lại';
-        nextActor = 'Giảng viên hướng dẫn';
+        statusLabel = hasOutlineCouncil ? 'Đã nộp lại' : 'Đã nộp — Chờ phân công Hội đồng thẩm định';
+        nextActor = hasOutlineCouncil ? 'Hội đồng thẩm định' : 'Khoa / Bộ môn';
     } else if (
         latestEval?.outcome === 'NEEDS_REVISION'
         || ctx.regStatus === 'BM01_NEEDS_REVISION'
@@ -176,8 +188,8 @@ const buildBM01Summary = (registration, ctx) => {
         nextActor = 'Sinh viên';
     } else if (latestSub || ctx.regStatus === 'BM01_SUBMITTED') {
         status = 'SUBMITTED';
-        statusLabel = 'Đã nộp';
-        nextActor = 'Hội đồng / Giảng viên hướng dẫn';
+        statusLabel = hasOutlineCouncil ? 'Đã nộp' : 'Đã nộp — Chờ phân công Hội đồng thẩm định';
+        nextActor = hasOutlineCouncil ? 'Hội đồng / Giảng viên hướng dẫn' : 'Khoa / Bộ môn';
     }
 
     const actions = [];
@@ -185,17 +197,28 @@ const buildBM01Summary = (registration, ctx) => {
         actions.push({
             code: 'VIEW',
             label: 'Xem PDF đã nộp',
-            params: { registrationId: ctx.registrationId, submissionId: latestSub.id ?? null },
+            params: {
+                registrationId: ctx.registrationId,
+                submissionId: latestSub.id ?? null,
+                assetId: latestSub.assetId ?? null,
+                fileUrl: latestSub.fileUrl ?? null,
+            },
         });
     }
 
-    const canReviewBM01 = ctx.hasAction('APPROVE_BM01_REVISION')
-        || ((ctx.isMentor || ctx.isAdmin) && (ctx.hasPerm('OUTLINE_APPROVE') || ctx.hasPerm('OUTLINE_REVIEW')));
+    const hasOutlineReviewPerm = ctx.hasPerm('OUTLINE_APPROVE') || ctx.hasPerm('OUTLINE_REVIEW');
+    const canReviewBM01 = hasOutlineCouncil
+        && isOutlineCouncilMember
+        && (
+            ctx.hasAction('APPROVE_BM01_REVISION')
+            || ((ctx.isMentor || ctx.isAdmin) && hasOutlineReviewPerm)
+            || (outlineCouncilMembers !== null && isOutlineCouncilMember && hasOutlineReviewPerm)
+        );
     if (canReviewBM01 && (status === 'SUBMITTED' || status === 'NEEDS_REVISION' || ctx.hasAction('APPROVE_BM01_REVISION'))) {
         actions.push({
             code: 'REVIEW',
             label: 'Duyệt đề cương',
-            params: { registrationId: ctx.registrationId },
+            params: { registrationId: ctx.registrationId, formCode: 'BM01' },
         });
     }
 

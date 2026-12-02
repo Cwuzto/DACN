@@ -24,14 +24,14 @@ export const BOT_NAME = 'Trợ lý Học vụ VCN';
 
 export const ROLE_QUICK_QUESTIONS = {
     STUDENT: [
-        'Hạn nộp BM01 khi nào?',
+        'Hạn nộp Đề cương đề tài ĐATN khi nào?',
         'Điều kiện để được ra bảo vệ đồ án?',
         'Khi nào bị dừng đề tài?',
         'Quy định đổi tên đề tài?'
     ],
     LECTURER: [
-        'Tiêu chí chấm 4 nhóm chuẩn đầu ra BM04?',
-        'Quy trình thẩm định dừng đề tài BM03?',
+        'Tiêu chí chấm 4 nhóm chuẩn đầu ra Phiếu nhận xét?',
+        'Quy trình thẩm định dừng đề tài theo Phiếu theo dõi tiến độ?',
         'Cơ cấu điểm Hội đồng bảo vệ?',
         'Gợi ý câu hỏi phản biện kỹ thuật'
     ],
@@ -109,7 +109,7 @@ export function sanitizeChatbotResponse(rawText = '') {
 const INITIAL_MESSAGE = {
     id: 'welcome',
     sender: 'bot',
-    text: 'Xin chào! Tôi là Trợ lý Học vụ của Viện Công nghệ Số.\n\nTôi sẵn sàng giải đáp và hướng dẫn chi tiết về các quy định thực hiện đồ án tốt nghiệp:\n• Đề cương BM01 & Hội đồng xét duyệt đề cương\n• Đơn đăng ký BM02 & Cửa sổ 168h xin đổi tên đề tài (BM02-A)\n• Tiến độ thực hiện BM03 & 2 Checkpoint bắt buộc\n• Đánh giá trước bảo vệ BM04 & Tiêu chí xét bảo vệ\n• Quy chế bảo vệ trước Hội đồng & Nộp hồ sơ lưu chiểu',
+    text: 'Xin chào! Tôi là Trợ lý Học vụ của Viện Công nghệ Số.\n\nTôi sẵn sàng giải đáp và hướng dẫn chi tiết về các quy định thực hiện đồ án tốt nghiệp:\n• Đề cương đề tài ĐATN & Hội đồng xét duyệt đề cương\n• Đơn đăng ký đề tài ĐATN & Cửa sổ 168h nộp Phiếu đề nghị điều chỉnh tên đề tài ĐATN\n• Phiếu theo dõi tiến độ & 2 Checkpoint bắt buộc\n• Phiếu nhận xét trước bảo vệ & Tiêu chí xét bảo vệ\n• Quy chế bảo vệ trước Hội đồng & Nộp hồ sơ lưu chiểu',
     provider: 'academic_assistant',
     relatedRegulations: [
         'Sổ tay Đồ án Tốt nghiệp',
@@ -493,7 +493,7 @@ export default function AcademicChatWidget() {
                         <div className="flex gap-2 items-center">
                             <Input
                                 ref={inputRef}
-                                placeholder="Hỏi về quy chế, hạn nộp, BM01, BM04..."
+                                placeholder="Hỏi về quy chế, hạn nộp, Đề cương đề tài ĐATN, Phiếu nhận xét..."
                                 value={inputValue}
                                 onChange={(e) => setInputValue(e.target.value)}
                                 onPressEnter={() => handleSend(inputValue)}

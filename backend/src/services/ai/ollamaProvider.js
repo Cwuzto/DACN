@@ -4,10 +4,22 @@
  * using native fetch with zero external npm dependencies.
  */
 
+const { normalizeBM01Input } = require('./bm01Normalizer');
+
 const DEFAULT_BASE_URL = process.env.OLLAMA_BASE_URL || 'http://localhost:11434';
 const DEFAULT_CHAT_MODEL = process.env.OLLAMA_CHAT_MODEL || 'qwen3:4b';
+const DEFAULT_BM01_MODEL = process.env.OLLAMA_CHAT_MODEL || 'qwen2.5:3b';
 const DEFAULT_EMBED_MODEL = process.env.OLLAMA_EMBED_MODEL || 'embeddinggemma-2:270m';
 const DEFAULT_TIMEOUT_MS = parseInt(process.env.OLLAMA_TIMEOUT_MS, 10) || 30000;
+const DEFAULT_BM01_TIMEOUT_MS = parseInt(process.env.OLLAMA_TIMEOUT_MS, 10) || 120000;
+
+const BM01_CANONICAL_DIMENSIONS = [
+  'Tính logic Tên - Mục tiêu',
+  'Tính khả thi Phương pháp',
+  'Phạm vi & Dữ liệu',
+  'Sản phẩm dự kiến',
+  'Tính hoàn thiện học thuật',
+];
 
 /**
  * Canonical dictionary mapping raw database status keywords to natural Vietnamese phrases
@@ -188,6 +200,7 @@ async function chatWithOllama(options = {}) {
     model,
     messages: formattedMessages,
     stream: false,
+    ...(options.format ? { format: options.format } : {}),
     options: {
       temperature,
       ...(options.numCtx ? { num_ctx: options.numCtx } : {}),
@@ -227,7 +240,9 @@ async function chatWithOllama(options = {}) {
   if (rawReply === undefined || rawReply === null) {
     throw new Error('Ollama response did not contain message content');
   }
-  const reply = stripThinking(rawReply) || rawReply;
+  const reply = options.format === 'json'
+    ? String(rawReply).replace(/<think>[\s\S]*?<\/think>/gi, '').trim()
+    : (stripThinking(rawReply) || rawReply);
 
   return {
     reply,
@@ -336,6 +351,251 @@ async function generateEmbedding(options = {}) {
   throw new Error('Ollama embed response did not contain valid embeddings array');
 }
 
+/**
+ * Safely parse JSON returned by an LLM (handles markdown fences and stray prose).
+ * @param {string} rawText
+ * @returns {object}
+ */
+function parseJsonSafe(rawText) {
+  if (!rawText || typeof rawText !== 'string') {
+    throw new Error('Invalid JSON: empty Ollama response');
+  }
+
+  let cleaned = rawText
+    .replace(/<think>[\s\S]*?<\/think>/gi, '')
+    .trim();
+
+  if (cleaned.startsWith('```')) {
+    cleaned = cleaned
+      .replace(/^```(?:json)?\s*/i, '')
+      .replace(/\s*```$/, '')
+      .trim();
+  }
+
+  try {
+    return JSON.parse(cleaned);
+  } catch {
+    // Attempt extracting outermost JSON object
+    const firstBrace = cleaned.indexOf('{');
+    const lastBrace = cleaned.lastIndexOf('}');
+    if (firstBrace !== -1 && lastBrace > firstBrace) {
+      const candidate = cleaned.slice(firstBrace, lastBrace + 1);
+      try {
+        return JSON.parse(candidate);
+      } catch (err2) {
+        throw new Error(`Invalid JSON response from Ollama: ${err2.message}`);
+      }
+    }
+    throw new Error('Invalid JSON response from Ollama: unable to locate JSON object');
+  }
+}
+
+/**
+ * Build Vietnamese evaluation prompt for BM01 Outline 5-dimensional review.
+ * @param {object} normalizedInput
+ * @returns {string}
+ */
+function formatBM01Prompt(normalizedInput = {}) {
+  const {
+    topicTitle = '',
+    researchContext = '',
+    objectives = '',
+    scope = '',
+    methodology = '',
+    expectedDeliverables = '',
+    pdfText = '',
+    pdfPageCount = 0,
+    pdfIsScannedOrEmpty = false,
+  } = normalizedInput;
+
+  const pdfSection = pdfText
+    ? `\nNỘI DUNG TRÍCH XUẤT TỪ FILE PDF BM01 (${pdfPageCount || '?'} trang):\n"""\n${pdfText}\n"""\n`
+    : pdfIsScannedOrEmpty
+    ? '\n(LƯU Ý: File PDF BM01 là bản scan hình ảnh không có lớp văn bản, chỉ đánh giá dựa trên thông tin biểu mẫu bên trên.)\n'
+    : '\n(Không có file PDF đính kèm; đánh giá dựa trên thông tin biểu mẫu bên trên.)\n';
+
+  return `Bạn là Chuyên gia Học vụ và Hội đồng Thẩm định Đề cương Đồ án Tốt nghiệp (BM01) tại Viện Công nghệ Số.
+Hãy đánh giá đề cương BM01 dưới đây dựa trên CẢ thông tin biểu mẫu lẫn nội dung trích xuất từ file PDF (nếu có).
+Nếu một trường trên biểu mẫu ngắn hoặc trống nhưng trong file PDF đã trình bày rõ ràng, hãy ghi nhận đầy đủ nội dung trong file PDF khi chấm điểm.
+
+THÔNG TIN BIỂU MẪU BM01:
+- Tên đề tài: ${topicTitle || '(Chưa cung cấp)'}
+- Bối cảnh / Tóm tắt chỉnh sửa: ${researchContext || '(Chưa cung cấp)'}
+- Mục tiêu nghiên cứu: ${objectives || '(Chưa cung cấp)'}
+- Phạm vi & Dữ liệu: ${scope || '(Chưa cung cấp)'}
+- Phương pháp / Công nghệ sử dụng: ${methodology || '(Chưa cung cấp)'}
+- Sản phẩm dự kiến: ${expectedDeliverables || '(Chưa cung cấp)'}
+${pdfSection}
+HÃY ĐÁNH GIÁ TRÊN ĐÚNG 5 CHIỀU LOGIC SAU:
+1. "Tính logic Tên - Mục tiêu": Tên đề tài có khớp và bao quát mục tiêu cụ thể không?
+2. "Tính khả thi Phương pháp": Công nghệ, thuật toán, kiến trúc đề xuất có khả thi với đồ án tốt nghiệp không?
+3. "Phạm vi & Dữ liệu": Phạm vi có vừa sức, dữ liệu / môi trường thực nghiệm có rõ ràng không?
+4. "Sản phẩm dự kiến": Sản phẩm bàn giao có đo lường và nghiệm thu được không?
+5. "Tính hoàn thiện học thuật": Bố cục, tính rõ ràng, đầy đủ của đề cương BM01.
+
+TRẢ VỀ ĐÚNG ĐỊNH DẠNG JSON THUẦN TÚY (chỉ tiếng Việt, không bọc markdown):
+{
+  "overallScore": 8.0,
+  "status": "GOOD" | "NEEDS_IMPROVEMENT" | "CRITICAL_GAPS",
+  "readinessLevel": "READY" | "NEEDS_REVISION" | "NOT_READY",
+  "summary": "Nhận xét tổng quan 2-3 câu bằng tiếng Việt, nêu rõ đã phân tích file PDF hay biểu mẫu.",
+  "dimensions": [
+    { "name": "Tính logic Tên - Mục tiêu", "status": "PASS" | "WARNING" | "NEEDS_IMPROVEMENT", "feedback": "Nhận xét cụ thể" },
+    { "name": "Tính khả thi Phương pháp", "status": "PASS" | "WARNING" | "NEEDS_IMPROVEMENT", "feedback": "Nhận xét cụ thể" },
+    { "name": "Phạm vi & Dữ liệu", "status": "PASS" | "WARNING" | "NEEDS_IMPROVEMENT", "feedback": "Nhận xét cụ thể" },
+    { "name": "Sản phẩm dự kiến", "status": "PASS" | "WARNING" | "NEEDS_IMPROVEMENT", "feedback": "Nhận xét cụ thể" },
+    { "name": "Tính hoàn thiện học thuật", "status": "PASS" | "WARNING" | "NEEDS_IMPROVEMENT", "feedback": "Nhận xét cụ thể" }
+  ],
+  "strengths": ["Điểm mạnh 1", "Điểm mạnh 2"],
+  "improvements": ["Gợi ý cải thiện cụ thể 1", "Gợi ý cải thiện cụ thể 2"],
+  "missingItems": ["Hạng mục còn thiếu nếu có"],
+  "actionableSuggestions": ["Hành động cụ thể sinh viên cần làm trước khi nộp 1", "Hành động cụ thể 2"]
+}`;
+}
+
+/**
+ * Normalize a string array field from LLM JSON output.
+ * @param {any} value
+ * @returns {Array<string>}
+ */
+function normalizeStringList(value) {
+  if (!Array.isArray(value)) return [];
+  return value
+    .map((item) => (typeof item === 'string' ? item.trim() : String(item || '').trim()))
+    .filter(Boolean);
+}
+
+/**
+ * Normalize raw parsed Ollama JSON into the canonical BM01 Copilot response contract.
+ * @param {object} parsed
+ * @param {object} meta
+ * @returns {object}
+ */
+function normalizeBM01Evaluation(parsed = {}, meta = {}) {
+  const rawScore = Number(parsed.overallScore);
+  const clampedScore = Number.isFinite(rawScore)
+    ? Math.max(0, Math.min(10, Math.round(rawScore * 10) / 10))
+    : 6.5;
+
+  let status = typeof parsed.status === 'string' ? parsed.status.trim().toUpperCase() : '';
+  if (!['GOOD', 'NEEDS_IMPROVEMENT', 'CRITICAL_GAPS'].includes(status)) {
+    if (clampedScore >= 7.5) status = 'GOOD';
+    else if (clampedScore >= 5.0) status = 'NEEDS_IMPROVEMENT';
+    else status = 'CRITICAL_GAPS';
+  }
+
+  let readinessLevel =
+    typeof parsed.readinessLevel === 'string' ? parsed.readinessLevel.trim().toUpperCase() : '';
+  if (!['READY', 'NEEDS_REVISION', 'NOT_READY'].includes(readinessLevel)) {
+    if (status === 'GOOD') readinessLevel = 'READY';
+    else if (status === 'NEEDS_IMPROVEMENT') readinessLevel = 'NEEDS_REVISION';
+    else readinessLevel = 'NOT_READY';
+  }
+
+  const rawDims = Array.isArray(parsed.dimensions) ? parsed.dimensions : [];
+  const dimensions = BM01_CANONICAL_DIMENSIONS.map((canonicalName, idx) => {
+    const match =
+      rawDims.find(
+        (d) =>
+          d &&
+          typeof d.name === 'string' &&
+          d.name.trim().toLowerCase() === canonicalName.toLowerCase()
+      ) || rawDims[idx];
+
+    let dimStatus =
+      match && typeof match.status === 'string' ? match.status.trim().toUpperCase() : '';
+    if (!['PASS', 'WARNING', 'NEEDS_IMPROVEMENT'].includes(dimStatus)) {
+      if (dimStatus === 'FAIL' || dimStatus === 'FAILED') {
+        dimStatus = 'NEEDS_IMPROVEMENT';
+      } else {
+        dimStatus = clampedScore >= 7.5 ? 'PASS' : clampedScore >= 5.0 ? 'WARNING' : 'NEEDS_IMPROVEMENT';
+      }
+    }
+
+    const feedback =
+      match && typeof match.feedback === 'string' && match.feedback.trim()
+        ? match.feedback.trim()
+        : 'Cần rà soát bổ sung chi tiết cho tiêu chí này trước khi nộp chính thức.';
+
+    return {
+      name: canonicalName,
+      status: dimStatus,
+      feedback,
+    };
+  });
+
+  const strengths = normalizeStringList(parsed.strengths);
+  const improvements = normalizeStringList(parsed.improvements);
+  const missingItems = normalizeStringList(parsed.missingItems);
+  const actionableSuggestionsRaw = normalizeStringList(parsed.actionableSuggestions);
+  const actionableSuggestions =
+    actionableSuggestionsRaw.length > 0
+      ? actionableSuggestionsRaw
+      : improvements.length > 0
+      ? improvements
+      : missingItems;
+
+  const finalImprovements = improvements.length > 0 ? improvements : actionableSuggestions;
+
+  const summary =
+    typeof parsed.summary === 'string' && parsed.summary.trim()
+      ? parsed.summary.trim()
+      : 'Đề cương BM01 đã được phân tích tổng thể trên 5 tiêu chí học thuật.';
+
+  return {
+    overallScore: clampedScore,
+    status,
+    readinessLevel,
+    summary,
+    dimensions,
+    strengths,
+    improvements: finalImprovements,
+    missingItems,
+    actionableSuggestions,
+    provider: 'ollama',
+    model: meta.model || process.env.OLLAMA_CHAT_MODEL || DEFAULT_CHAT_MODEL,
+    pdfAnalyzed: Boolean(meta.pdfAnalyzed),
+    pdfWarning: meta.pdfWarning || null,
+  };
+}
+
+/**
+ * Analyze BM01 outline using local Ollama chat model (JSON mode).
+ * @param {object} input Raw or normalized BM01 outline input
+ * @param {object} [options]
+ * @returns {Promise<object>}
+ */
+async function analyzeBM01Outline(input = {}, options = {}) {
+  const normalized = normalizeBM01Input(input, options.extractedPdf || null);
+  const chatModel = options.model || process.env.OLLAMA_CHAT_MODEL || DEFAULT_BM01_MODEL;
+  const timeoutMs =
+    options.timeoutMs !== undefined
+      ? options.timeoutMs
+      : Number(process.env.OLLAMA_TIMEOUT_MS) || DEFAULT_BM01_TIMEOUT_MS;
+
+  const prompt = formatBM01Prompt(normalized);
+
+  const response = await chatWithOllama({
+    messages: [{ role: 'user', content: prompt }],
+    systemInstruction:
+      'Bạn là Hội đồng Thẩm định Đề cương BM01. Luôn trả về một đối tượng JSON hợp lệ duy nhất bằng tiếng Việt, không kèm văn bản giải thích bên ngoài.',
+    model: chatModel,
+    temperature: options.temperature !== undefined ? options.temperature : 0.2,
+    format: 'json',
+    timeoutMs,
+    numCtx: options.numCtx || 8192,
+    baseUrl: options.baseUrl,
+    fetchFn: options.fetchFn,
+  });
+
+  const parsed = parseJsonSafe(response.reply);
+  return normalizeBM01Evaluation(parsed, {
+    model: response.model || chatModel,
+    pdfAnalyzed: normalized.pdfAnalyzed,
+    pdfWarning: normalized.pdfWarning,
+  });
+}
+
 module.exports = {
   DEFAULT_BASE_URL,
   DEFAULT_CHAT_MODEL,
@@ -346,4 +606,8 @@ module.exports = {
   isOllamaAvailable,
   chatWithOllama,
   generateEmbedding,
+  parseJsonSafe,
+  formatBM01Prompt,
+  normalizeBM01Evaluation,
+  analyzeBM01Outline,
 };

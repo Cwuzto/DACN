@@ -53,7 +53,6 @@ import userService from '../../services/userService';
 import taskService from '../../services/taskService';
 import archiveService from '../../services/archiveService';
 import aiService from '../../services/aiService';
-import AcademicDossierDrawer from '../../components/prints/AcademicDossierDrawer';
 import manualReviewService from '../../services/manualReviewService';
 import useAuthStore from '../../stores/authStore';
 import { formatSemesterLabel } from '../../utils/semesterDisplay';
@@ -161,8 +160,6 @@ function ProjectOversightPage() {
 
     const [isAuditModalOpen, setIsAuditModalOpen] = useState(false);
     const [auditTopic, setAuditTopic] = useState(null);
-    const [dossierDrawerOpen, setDossierDrawerOpen] = useState(false);
-    const [selectedRegForDossier, setSelectedRegForDossier] = useState(null);
 
     const [isTransferModalOpen, setIsTransferModalOpen] = useState(false);
     const [transferTopic, setTransferTopic] = useState(null);
@@ -423,7 +420,7 @@ function ProjectOversightPage() {
             setIsBm04DecisionModalOpen(false);
             setBm04DecisionReason('');
         } catch (error) {
-            message.error(error?.message || 'Không thể cập nhật thẩm định BM04');
+            message.error(error?.message || 'Không thể cập nhật thẩm định Phiếu nhận xét');
         }
     };
 
@@ -957,35 +954,8 @@ function ProjectOversightPage() {
                     }
                 };
 
-                const topicRegs = record.registrationEvents || [];
-                const firstReg = topicRegs[0] || null;
-                const hasRegistration = Boolean(firstReg);
-
-                const enrichedReg = firstReg ? {
-                    ...firstReg,
-                    topic: {
-                        ...record,
-                        ...(firstReg.topic || {}),
-                        code: record.code || `DT-${String(record.id).padStart(3, '0')}`,
-                    },
-                } : null;
-
                 return (
                     <div className="flex items-center justify-end gap-1">
-                        <Tooltip title={!hasRegistration ? 'Đề tài chưa có sinh viên đăng ký để mở hồ sơ BM' : undefined}>
-                            <Button
-                                size="small"
-                                icon={<FolderOpenOutlined />}
-                                disabled={!hasRegistration}
-                                onClick={() => {
-                                    if (!enrichedReg) return;
-                                    setSelectedRegForDossier(enrichedReg);
-                                    setDossierDrawerOpen(true);
-                                }}
-                            >
-                                Hồ sơ BM
-                            </Button>
-                        </Tooltip>
                         <Dropdown menu={{ items: menuItems, onClick: onAction }} trigger={['click']} placement="bottomRight">
                             <Button size="small" className="text-xs font-semibold text-slate-700 hover:text-primary">
                                 Thao tác <MoreOutlined />
@@ -2229,7 +2199,7 @@ function ProjectOversightPage() {
                                             key: 'BM03_STOP_REVIEW_QUEUE',
                                             label: (
                                                 <span className="font-semibold text-sm">
-                                                    Đề nghị dừng BM03 ({bm03StopReviews.length})
+                                                    Đề nghị dừng theo Phiếu theo dõi tiến độ ({bm03StopReviews.length})
                                                 </span>
                                             ),
                                             children: (
@@ -2244,7 +2214,7 @@ function ProjectOversightPage() {
                                                             </Button>
                                                         </div>
                                                         <div className="text-xs text-slate-500">
-                                                            Danh sách đề xuất dừng đề tài BM03 chờ Viện thẩm định (SLA 168h, gia hạn tối đa 1 lần +72h).
+                                                            Danh sách đề xuất dừng đề tài theo Phiếu theo dõi tiến độ chờ Viện thẩm định (SLA 168h, gia hạn tối đa 1 lần +72h).
                                                         </div>
                                                     </div>
 
@@ -2255,7 +2225,7 @@ function ProjectOversightPage() {
                                                                 rowKey="id"
                                                                 columns={bm03StopReviewColumns}
                                                                 scroll={{ x: 1200 }}
-                                                                pagination={{ pageSize: 10, showSizeChanger: true, showTotal: (t) => `Tổng cộng ${t} hồ sơ đề nghị dừng BM03` }}
+                                                                pagination={{ pageSize: 10, showSizeChanger: true, showTotal: (t) => `Tổng cộng ${t} hồ sơ đề nghị dừng theo Phiếu theo dõi tiến độ` }}
                                                                 size="middle"
                                                             />
                                                         </QueryPanel>
@@ -2267,7 +2237,7 @@ function ProjectOversightPage() {
                                             key: 'BM04_DEFENSE_REVIEW_QUEUE',
                                             label: (
                                                 <span className="font-semibold text-sm">
-                                                    Đề nghị không cho bảo vệ BM04 ({bm04DefenseReviews.length})
+                                                    Đề nghị không cho bảo vệ theo Phiếu nhận xét ({bm04DefenseReviews.length})
                                                 </span>
                                             ),
                                             children: (
@@ -2282,7 +2252,7 @@ function ProjectOversightPage() {
                                                             </Button>
                                                         </div>
                                                         <div className="text-xs text-slate-500">
-                                                            Danh sách đề xuất không cho bảo vệ BM04 chờ Viện thẩm định (SLA 168h, gia hạn tối đa 1 lần +72h).
+                                                            Danh sách đề xuất không cho bảo vệ theo Phiếu nhận xét chờ Viện thẩm định (SLA 168h, gia hạn tối đa 1 lần +72h).
                                                         </div>
                                                     </div>
 
@@ -2293,7 +2263,7 @@ function ProjectOversightPage() {
                                                                 rowKey="id"
                                                                 columns={bm04DefenseReviewColumns}
                                                                 scroll={{ x: 1250 }}
-                                                                pagination={{ pageSize: 10, showSizeChanger: true, showTotal: (t) => `Tổng cộng ${t} hồ sơ từ chối bảo vệ BM04` }}
+                                                                pagination={{ pageSize: 10, showSizeChanger: true, showTotal: (t) => `Tổng cộng ${t} hồ sơ từ chối bảo vệ theo Phiếu nhận xét` }}
                                                                 size="middle"
                                                             />
                                                         </QueryPanel>
@@ -2668,7 +2638,7 @@ function ProjectOversightPage() {
                 title={
                     <div className="flex items-center gap-2 text-base font-bold text-slate-900">
                         <ClockCircleOutlined className="text-amber-500" />
-                        Yêu cầu bổ sung thông tin đề nghị dừng BM03
+                        Yêu cầu bổ sung thông tin đề nghị dừng (Phiếu theo dõi tiến độ)
                     </div>
                 }
                 open={isBm03MoreInfoModalOpen}
@@ -2724,7 +2694,7 @@ function ProjectOversightPage() {
                         ) : (
                             <CheckCircleOutlined className="text-emerald-500" />
                         )}
-                        Thẩm định dừng BM03: {bm03DecisionType === 'APPROVE_STOP' ? 'Chấp thuận dừng' : 'Bác bỏ đề xuất'}
+                        Thẩm định dừng (Phiếu theo dõi tiến độ): {bm03DecisionType === 'APPROVE_STOP' ? 'Chấp thuận dừng' : 'Bác bỏ đề xuất'}
                     </div>
                 }
                 open={isBm03DecisionModalOpen}
@@ -2783,7 +2753,7 @@ function ProjectOversightPage() {
                 title={
                     <div className="flex items-center gap-2 text-base font-bold text-slate-900">
                         <ClockCircleOutlined className="text-amber-500" />
-                        Yêu cầu bổ sung thông tin thẩm định BM04
+                        Yêu cầu bổ sung thông tin thẩm định Phiếu nhận xét
                     </div>
                 }
                 open={isBm04MoreInfoModalOpen}
@@ -2839,7 +2809,7 @@ function ProjectOversightPage() {
                         ) : (
                             <CheckCircleOutlined className="text-emerald-500" />
                         )}
-                        Thẩm định không cho bảo vệ BM04: {bm04DecisionType === 'APPROVE_NOT_ELIGIBLE' ? 'Đồng ý không cho bảo vệ' : 'Cho phép ra bảo vệ'}
+                        Thẩm định không cho bảo vệ (Phiếu nhận xét): {bm04DecisionType === 'APPROVE_NOT_ELIGIBLE' ? 'Đồng ý không cho bảo vệ' : 'Cho phép ra bảo vệ'}
                     </div>
                 }
                 open={isBm04DecisionModalOpen}
@@ -2899,16 +2869,6 @@ function ProjectOversightPage() {
                 onClose={() => setCrossCheckModalOpen(false)}
                 data={crossCheckData}
                 loading={crossCheckLoading}
-            />
-
-            {/* Ngăn kéo Hồ sơ Biểu mẫu Học vụ Toàn trình */}
-            <AcademicDossierDrawer
-                open={dossierDrawerOpen}
-                onClose={() => {
-                    setDossierDrawerOpen(false);
-                    setSelectedRegForDossier(null);
-                }}
-                registration={selectedRegForDossier}
             />
         </div>
     );

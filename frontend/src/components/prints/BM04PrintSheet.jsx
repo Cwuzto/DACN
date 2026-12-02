@@ -82,7 +82,7 @@ export default function BM04PrintSheet({
                     PHIẾU NHẬN XÉT
                 </h1>
                 <p className="text-[11pt] italic font-medium">({roleSubtitle})</p>
-                <p className="text-[10pt] italic text-slate-700 mt-0.5">(Mã biểu mẫu: BM04 - Đánh giá trước bảo vệ)</p>
+                <p className="text-[10pt] italic text-slate-700 mt-0.5">(Phiếu nhận xét - Đánh giá trước bảo vệ)</p>
             </div>
 
             {/* I. Thông tin chung */}

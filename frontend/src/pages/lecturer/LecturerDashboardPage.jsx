@@ -60,9 +60,9 @@ function Bm02AdvisorRow({ registration, scope, advisorSignMutation }) {
                 submissionId: submission.id,
                 expectedPayloadHash: verification?.payloadHash || submission.payloadHash || null,
             });
-            message.success('GVHD đã ký xác nhận đơn BM02.');
+            message.success('GVHD đã ký xác nhận Đơn đăng ký đề tài ĐATN.');
         } catch (error) {
-            message.error(error?.message || 'Không thể ký xác nhận BM02.');
+            message.error(error?.message || 'Không thể ký xác nhận Đơn đăng ký đề tài ĐATN.');
         }
     };
 
@@ -97,11 +97,11 @@ function Bm02AdvisorRow({ registration, scope, advisorSignMutation }) {
                         </span>
                     )}
                     <Tag color="blue" className="m-0 text-xs">
-                        BM02 v{submission?.versionNo || 1}
+                        Đơn đăng ký đề tài ĐATN v{submission?.versionNo || 1}
                     </Tag>
                 </div>
                 <p className="text-xs text-slate-700 m-0 break-words">
-                    {submission?.bm02ProposedTitle || registration.topic?.title || 'Đơn đăng ký đề tài BM02'}
+                    {submission?.bm02ProposedTitle || registration.topic?.title || 'Đơn đăng ký đề tài ĐATN'}
                 </p>
                 {verificationQuery.isPending ? (
                     <Spin size="small" />
@@ -504,7 +504,7 @@ export default function LecturerDashboardPage() {
                             <div className="flex items-center justify-between gap-2 mb-3">
                                 <div>
                                     <h2 className="text-base font-bold text-slate-900 m-0">
-                                        Xác nhận đơn BM02 (Giảng viên hướng dẫn)
+                                        Xác nhận Đơn đăng ký đề tài ĐATN (Giảng viên hướng dẫn)
                                     </h2>
                                     <p className="text-xs text-slate-500 m-0 mt-0.5">
                                         Chuỗi xác nhận 3 bước: Sinh viên → GVHD → Phụ trách bộ môn
@@ -576,7 +576,7 @@ export default function LecturerDashboardPage() {
                             }}
                         >
                             <div style={{ color: '#FFFFFF', fontWeight: 700, fontSize: 16 }}>
-                                Ghi nhận buổi gặp hướng dẫn (BM03)
+                                Ghi nhận buổi gặp hướng dẫn (Phiếu theo dõi tiến độ)
                             </div>
                             <Button
                                 type="text"
@@ -608,7 +608,7 @@ export default function LecturerDashboardPage() {
                                             <BookOutlined className="text-teal-600" />
                                             {selectedStudent.topicTitle || 'Chưa cập nhật đề tài'}
                                         </span>
-                                        <Tag color="purple" className="m-0">BM03</Tag>
+                                        <Tag color="purple" className="m-0">Phiếu theo dõi tiến độ</Tag>
                                     </div>
                                 )}
                             </div>

@@ -122,7 +122,7 @@ const registrationService = {
             }
             return await api.post('/registrations/bm02-submit', data, idempotencyConfig());
         } catch (error) {
-            throw wrapServiceError(error, 'Đã xảy ra lỗi khi nộp BM02');
+            throw wrapServiceError(error, 'Đã xảy ra lỗi khi nộp Đơn đăng ký đề tài ĐATN');
         }
     },
 
@@ -130,7 +130,7 @@ const registrationService = {
         try {
             return await api.post(`/bm02/applications/${registrationId}/submit`, data, idempotencyConfig());
         } catch (error) {
-            throw wrapServiceError(error, 'Đã xảy ra lỗi khi nộp đơn BM02');
+            throw wrapServiceError(error, 'Đã xảy ra lỗi khi nộp Đơn đăng ký đề tài ĐATN');
         }
     },
 
@@ -138,7 +138,7 @@ const registrationService = {
         try {
             return await api.post(`/bm02/applications/${id}/resubmit`, data, idempotencyConfig());
         } catch (error) {
-            throw wrapServiceError(error, 'Đã xảy ra lỗi khi nộp lại đơn BM02');
+            throw wrapServiceError(error, 'Đã xảy ra lỗi khi nộp lại Đơn đăng ký đề tài ĐATN');
         }
     },
 
@@ -146,7 +146,7 @@ const registrationService = {
         try {
             return await api.post(`/bm02/applications/${id}/request-revision`, data, idempotencyConfig());
         } catch (error) {
-            throw wrapServiceError(error, 'Đã xảy ra lỗi khi yêu cầu chỉnh sửa BM02');
+            throw wrapServiceError(error, 'Đã xảy ra lỗi khi yêu cầu chỉnh sửa Đơn đăng ký đề tài ĐATN');
         }
     },
 
@@ -154,7 +154,7 @@ const registrationService = {
         try {
             return await api.post(`/bm02/applications/${id}/approve`, {}, idempotencyConfig());
         } catch (error) {
-            throw wrapServiceError(error, 'Đã xảy ra lỗi khi phê duyệt đơn BM02');
+            throw wrapServiceError(error, 'Đã xảy ra lỗi khi phê duyệt Đơn đăng ký đề tài ĐATN');
         }
     },
 
@@ -184,7 +184,7 @@ const registrationService = {
 
             return response?.data ? { ...response, data: normalized } : normalized;
         } catch (error) {
-            throw wrapServiceError(error, 'Đã xảy ra lỗi khi tải trạng thái xác thực BM02');
+            throw wrapServiceError(error, 'Đã xảy ra lỗi khi tải trạng thái xác thực Đơn đăng ký đề tài ĐATN');
         }
     },
 
@@ -208,7 +208,7 @@ const registrationService = {
         try {
             return await api.post(`/registrations/bm02/${registrationId}/review`, data, idempotencyConfig());
         } catch (error) {
-            throw wrapServiceError(error, 'Đã xảy ra lỗi khi thẩm định BM02');
+            throw wrapServiceError(error, 'Đã xảy ra lỗi khi thẩm định Đơn đăng ký đề tài ĐATN');
         }
     },
 
@@ -216,7 +216,7 @@ const registrationService = {
         try {
             return await api.post(`/registrations/bm02/${registrationId}/review`, data, idempotencyConfig());
         } catch (error) {
-            throw wrapServiceError(error, 'Đã xảy ra lỗi khi thẩm định BM02');
+            throw wrapServiceError(error, 'Đã xảy ra lỗi khi thẩm định Đơn đăng ký đề tài ĐATN');
         }
     },
 

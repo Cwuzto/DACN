@@ -210,7 +210,7 @@ export default function OutlineReviewModal({
                     </div>
                     <div>
                         <span className="text-slate-500 font-medium">Hội đồng thẩm định:</span>{' '}
-                        <Tag color="blue">{registration?.outlineCouncil?.name || 'Hội đồng đề cương BM01'}</Tag>
+                        <Tag color="blue">{registration?.outlineCouncil?.name || 'Hội đồng Đề cương đề tài ĐATN'}</Tag>
                     </div>
                 </div>
 
@@ -232,7 +232,7 @@ export default function OutlineReviewModal({
                         />
                     ) : (
                         <span className="text-xs text-amber-600 italic">
-                            Chưa có tệp đề cương BM01 được nộp.
+                            Chưa có tệp Đề cương đề tài ĐATN được nộp.
                         </span>
                     )}
                 </div>
@@ -318,7 +318,7 @@ export default function OutlineReviewModal({
                                             <CloseCircleOutlined /> KHÔNG ĐẠT — Dừng đề tài
                                         </div>
                                         <div className="text-xs text-slate-500 mt-0.5">
-                                            Đề cương không đáp ứng yêu cầu nghiên cứu khoa học. Đề tài sẽ bị dừng (TERMINATED_BM01).
+                                            Đề cương không đáp ứng yêu cầu nghiên cứu khoa học. Đề tài sẽ bị dừng.
                                         </div>
                                     </div>
                                 </Radio>

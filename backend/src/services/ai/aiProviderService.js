@@ -9,6 +9,7 @@ const geminiProvider = require('./geminiProvider');
 const localFallbackProvider = require('./localFallbackProvider');
 const localEmbeddingService = require('./localEmbeddingService');
 const ollamaProvider = require('./ollamaProvider');
+const { normalizeBM01Input } = require('./bm01Normalizer');
 const ragService = require('./ragService');
 const { buildAcademicSystemInstruction, wrapUserMessage } = require('./academicPromptBuilder');
 const liveContextService = require('./liveContextService');
@@ -156,12 +157,51 @@ async function executeWithFallback(methodName, args, options = {}) {
 
 /**
  * Analyze BM01 outline (5-dimensional logic check)
+ * Routes to Ollama local first when AI_PROVIDER=ollama (or Ollama configured),
+ * falling back cleanly to localFallbackProvider on failure.
  * @param {object} outlineContent
  * @param {object} options
  * @returns {Promise<object>}
  */
 async function analyzeBM01Outline(outlineContent, options = {}) {
-  return executeWithFallback('analyzeBM01Outline', [outlineContent], options);
+  const normalizedInput = normalizeBM01Input(outlineContent, options.extractedPdf || null);
+  const configuredProvider = (process.env.AI_PROVIDER || '').trim().toLowerCase();
+  const hasOllamaConfig = Boolean(process.env.OLLAMA_BASE_URL || process.env.OLLAMA_CHAT_MODEL);
+  const aiProviderMode = configuredProvider || (hasOllamaConfig ? 'ollama' : 'gemini');
+
+  const isTestEnvironment = process.env.NODE_ENV === 'test';
+  const isOllamaMockedInTest = Boolean(
+    ollamaProvider.analyzeBM01Outline && ollamaProvider.analyzeBM01Outline._isMockFunction
+  );
+  const allowOllama = !isTestEnvironment || isOllamaMockedInTest || Boolean(options.allowOllamaInTest);
+
+  const attachPdfMeta = (res) => ({
+    ...res,
+    pdfAnalyzed: res.pdfAnalyzed !== undefined ? Boolean(res.pdfAnalyzed) : normalizedInput.pdfAnalyzed,
+    pdfWarning: res.pdfWarning !== undefined ? res.pdfWarning : normalizedInput.pdfWarning,
+  });
+
+  // 1. Ollama-first flow (default when AI_PROVIDER=ollama or Ollama is configured)
+  if ((aiProviderMode === 'ollama' || aiProviderMode === 'hybrid') && allowOllama && !options.forceGemini) {
+    try {
+      const ollamaResult = await ollamaProvider.analyzeBM01Outline(normalizedInput, options);
+      return attachPdfMeta(ollamaResult);
+    } catch (err) {
+      console.warn(
+        `[AIProviderService] Ollama analyzeBM01Outline failed (${err.message}). Engaging Zero-Crash Local Fallback.`
+      );
+      return attachPdfMeta(localFallbackProvider.analyzeBM01Outline(normalizedInput));
+    }
+  }
+
+  // 2. Gemini flow (when AI_PROVIDER=gemini, forceGemini, or unmocked test env with GEMINI_API_KEY)
+  if (aiProviderMode === 'gemini' || options.forceGemini || (!allowOllama && isGeminiConfigured())) {
+    const result = await executeWithFallback('analyzeBM01Outline', [normalizedInput], options);
+    return attachPdfMeta(result);
+  }
+
+  // 3. Local heuristic fallback
+  return attachPdfMeta(localFallbackProvider.analyzeBM01Outline(normalizedInput));
 }
 
 /**
@@ -625,6 +665,7 @@ async function chatWithGemini(options = {}) {
 module.exports = {
   isGeminiConfigured,
   getProviderMode,
+  normalizeBM01Input,
   analyzeBM01Outline,
   checkTopicSimilarity,
   computeTopicSimilarity,

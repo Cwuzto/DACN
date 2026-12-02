@@ -21,12 +21,12 @@ import { usePublicLecturers } from '../../queries/periodQueries';
 import { LECTURER_DEPARTMENT_OPTIONS } from '../../constants/academicUnits';
 
 const DELEGATABLE_CAPABILITIES = [
-    { value: 'BM02_REVIEW', label: 'Thẩm định BM02' },
-    { value: 'BM03_STOP_REVIEW', label: 'Thẩm định dừng đề tài BM03' },
-    { value: 'BM04_REJECTION_REVIEW', label: 'Thẩm định không bảo vệ BM04' },
+    { value: 'BM02_REVIEW', label: 'Thẩm định Đơn đăng ký đề tài ĐATN' },
+    { value: 'BM03_STOP_REVIEW', label: 'Thẩm định dừng đề tài (Phiếu theo dõi tiến độ)' },
+    { value: 'BM04_REJECTION_REVIEW', label: 'Thẩm định không bảo vệ (Phiếu nhận xét)' },
     { value: 'SIGNATURE_APPEAL_REVIEW', label: 'Thẩm định khiếu nại chữ ký' },
     { value: 'TOPIC_ASSIGNMENT_DECISION_ISSUE', label: 'Ban hành QĐ giao đề tài' },
-    { value: 'TITLE_ADJUSTMENT_APPENDIX_ISSUE', label: 'Ban hành phụ lục BM02-A' },
+    { value: 'TITLE_ADJUSTMENT_APPENDIX_ISSUE', label: 'Ban hành phụ lục Phiếu đề nghị điều chỉnh tên đề tài ĐATN' },
     { value: 'CLEARANCE_CERTIFICATE_SIGN', label: 'Ký giấy xác nhận hoàn thành' },
     { value: 'DEFENSE_RESULT_APPROVE', label: 'Phê duyệt kết quả bảo vệ' },
     { value: 'RESULT_PUBLICATION_PUBLISH', label: 'Công bố kết quả bảo vệ' },

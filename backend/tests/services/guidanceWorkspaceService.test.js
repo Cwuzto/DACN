@@ -156,7 +156,17 @@ describe('guidanceWorkspaceService.buildGuidanceWorkspace', () => {
         expect(bm01.statusLabel).toBe('Đã duyệt');
         expect(bm01.updatedAt).toEqual(bm01Date);
         expect(bm01.actions).toEqual(
-            expect.arrayContaining([expect.objectContaining({ code: 'VIEW', params: { registrationId: 42, submissionId: 101 } })])
+            expect.arrayContaining([
+                expect.objectContaining({
+                    code: 'VIEW',
+                    params: {
+                        registrationId: 42,
+                        submissionId: 101,
+                        assetId: null,
+                        fileUrl: '/uploads/bm01.pdf',
+                    },
+                }),
+            ])
         );
 
         const bm02 = ws.forms.find((f) => f.code === 'BM02');
@@ -263,6 +273,92 @@ describe('guidanceWorkspaceService.buildGuidanceWorkspace', () => {
             expect.objectContaining({
                 code: 'OPEN_PROGRESS',
                 params: { registrationId: 42 },
+            })
+        );
+    });
+
+    test('BM01 submitted without outlineCouncil does not emit REVIEW or nextAction and includes assetId/fileUrl in VIEW', () => {
+        const mentorWithOutlinePerm = {
+            ...mentorActor,
+            permissions: [...mentorActor.permissions, 'OUTLINE_REVIEW', 'OUTLINE_APPROVE'],
+        };
+        const subDate = new Date('2026-09-12T08:00:00.000Z');
+        const reg = baseRegistration({
+            status: 'BM01_SUBMITTED',
+            outlineCouncilId: null,
+            outlineCouncil: null,
+            submissions: [
+                {
+                    id: 105,
+                    assetId: 'asset-bm01-uuid',
+                    fileUrl: '/uploads/bm01-latest.pdf',
+                    submittedAt: subDate,
+                    task: { taskType: 'BM01_INITIAL_SUBMISSION' },
+                },
+            ],
+        });
+
+        const ws = buildGuidanceWorkspace(reg, mentorWithOutlinePerm, { allowedActions: [] });
+        const bm01 = ws.forms.find((f) => f.code === 'BM01');
+
+        expect(bm01.status).toBe('SUBMITTED');
+        expect(bm01.statusLabel).toBe('Đã nộp — Chờ phân công Hội đồng thẩm định');
+        expect(bm01.actions).toEqual([
+            expect.objectContaining({
+                code: 'VIEW',
+                label: 'Xem PDF đã nộp',
+                params: {
+                    registrationId: 42,
+                    submissionId: 105,
+                    assetId: 'asset-bm01-uuid',
+                    fileUrl: '/uploads/bm01-latest.pdf',
+                },
+            }),
+        ]);
+        expect(ws.nextAction).toBeNull();
+    });
+
+    test('BM01 submitted with outlineCouncil emits REVIEW only for assigned council members or Admin', () => {
+        const mentorWithOutlinePerm = {
+            ...mentorActor,
+            permissions: [...mentorActor.permissions, 'OUTLINE_REVIEW'],
+        };
+        const subDate = new Date('2026-09-12T08:00:00.000Z');
+        const regNotMember = baseRegistration({
+            status: 'BM01_SUBMITTED',
+            outlineCouncilId: 9,
+            outlineCouncil: {
+                id: 9,
+                members: [{ lecturerId: 999 }],
+            },
+            submissions: [
+                {
+                    id: 106,
+                    assetId: 'asset-bm01-2',
+                    fileUrl: '/uploads/bm01-2.pdf',
+                    submittedAt: subDate,
+                    task: { taskType: 'BM01_INITIAL_SUBMISSION' },
+                },
+            ],
+        });
+
+        const wsNotMember = buildGuidanceWorkspace(regNotMember, mentorWithOutlinePerm, { allowedActions: [] });
+        expect(wsNotMember.forms.find((f) => f.code === 'BM01').actions.map((a) => a.code)).toEqual(['VIEW']);
+        expect(wsNotMember.nextAction).toBeNull();
+
+        const regIsMember = baseRegistration({
+            ...regNotMember,
+            outlineCouncil: {
+                id: 9,
+                members: [{ lecturerId: 77 }],
+            },
+        });
+        const wsIsMember = buildGuidanceWorkspace(regIsMember, mentorWithOutlinePerm, { allowedActions: [] });
+        expect(wsIsMember.forms.find((f) => f.code === 'BM01').actions.map((a) => a.code)).toEqual(['VIEW', 'REVIEW']);
+        expect(wsIsMember.nextAction).toEqual(
+            expect.objectContaining({
+                code: 'REVIEW',
+                params: expect.objectContaining({ registrationId: 42, formCode: 'BM01' }),
             })
         );
     });

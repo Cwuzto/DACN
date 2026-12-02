@@ -1069,7 +1069,7 @@ describe('outlineReviewService & outlineSweepService', () => {
             });
             mockTx.semester.findUnique.mockResolvedValue({ id: 1 });
 
-            // Missing objectives
+            // Missing required topicTitle
             await expect(
                 submitInitialOutline(
                     101,
@@ -1081,7 +1081,7 @@ describe('outlineReviewService & outlineSweepService', () => {
                         content: JSON.stringify({
                             formCode: 'BM01',
                             taskType: 'BM01_INITIAL_SUBMISSION',
-                            fields: { topicTitle: 'A' },
+                            fields: { topicTitle: '   ' },
                         }),
                     }
                 )

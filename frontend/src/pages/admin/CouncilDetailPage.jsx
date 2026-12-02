@@ -459,7 +459,7 @@ export default function CouncilDetailPage({ forcedCouncilType }) {
     const handleReopenFail = (err) => {
         if (err?.blockingRegistrations) {
             setReopenBlockingList(err.blockingRegistrations);
-            setReopenError(err.message || 'Không thể mở khóa do sinh viên đã có đơn BM02 / tiến độ kế tiếp gây chặn.');
+            setReopenError(err.message || 'Không thể mở khóa do sinh viên đã có Đơn đăng ký đề tài ĐATN / tiến độ kế tiếp gây chặn.');
         } else {
             setReopenError(err?.message || 'Lỗi khi mở khóa kết quả hội đồng.');
         }
@@ -1217,7 +1217,7 @@ export default function CouncilDetailPage({ forcedCouncilType }) {
                                     {reopenBlockingList && reopenBlockingList.length > 0 && (
                                         <div>
                                             <div className="font-semibold text-xs text-rose-800 mb-1">
-                                                Danh sách sinh viên gây chặn (đã phát sinh đơn BM02 / tiến độ kế tiếp):
+                                                Danh sách sinh viên gây chặn (đã phát sinh Đơn đăng ký đề tài ĐATN / tiến độ kế tiếp):
                                             </div>
                                             <ul className="list-disc pl-5 text-xs text-rose-700 space-y-1">
                                                 {reopenBlockingList.map((item, idx) => (

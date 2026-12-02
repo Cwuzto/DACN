@@ -50,7 +50,7 @@ const ACTION_LABELS = {
     REVIEW_BM01: 'Duyệt đề cương',
     REVIEW_TITLE_ADJUSTMENT: 'Xử lý đổi tên',
     PROVIDE_FEEDBACK: 'Phản hồi bài nộp',
-    REVIEW_BM02: 'Thẩm định BM02',
+    REVIEW_BM02: 'Thẩm định Đơn đăng ký đề tài ĐATN',
     ISSUE_DECISION: 'Ban hành QĐ',
     PUBLISH_SCHEDULE: 'Công bố lịch HĐ',
     APPROVE_DEFENSE_RESULT: 'Phê duyệt kết quả',

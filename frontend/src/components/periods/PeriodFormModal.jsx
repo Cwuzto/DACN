@@ -368,7 +368,7 @@ export default function PeriodFormModal({
                 outlineTemplateFileUrl: fileUrl,
             });
             setUploadedTemplateName(asset?.originalName || file.name);
-            message.success('Đã tải lên mẫu đề cương BM01 thành công.');
+            message.success('Đã tải lên mẫu Đề cương đề tài ĐATN thành công.');
             uploadOk?.(asset);
         } catch (error) {
             message.error(error?.message || 'Không thể tải lên mẫu đề cương.');
@@ -972,7 +972,7 @@ export default function PeriodFormModal({
                         <div className="space-y-0.5">
                             <div className="text-xs font-bold text-slate-800 flex items-center gap-1.5">
                                 <FilePdfOutlined className="text-[#0F766E]" />
-                                <span>Mẫu đề cương chi tiết (BM01)</span>
+                                <span>Mẫu Đề cương đề tài ĐATN</span>
                             </div>
                             <p className="text-[11px] text-slate-500 m-0">
                                 Tệp mẫu sinh viên tải về khi lập đề cương. Định dạng nộp bắt buộc của sinh viên: <strong className="font-mono">.pdf</strong>.
@@ -986,7 +986,7 @@ export default function PeriodFormModal({
                                 disabled={templateUploading}
                             >
                                 <Button size="small" icon={<UploadOutlined />} loading={templateUploading}>
-                                    {hasConfiguredTemplate ? 'Thay mẫu khác' : 'Tải mẫu BM01'}
+                                    {hasConfiguredTemplate ? 'Thay mẫu khác' : 'Tải mẫu đề cương'}
                                 </Button>
                             </Upload>
                             {hasConfiguredTemplate && (
@@ -1006,7 +1006,7 @@ export default function PeriodFormModal({
                         <div className="mt-2.5 flex items-center gap-2 rounded-lg bg-white border border-teal-200/80 px-3 py-1.5 text-xs text-teal-800">
                             <CheckCircleOutlined className="text-emerald-600 shrink-0" />
                             <span className="truncate font-medium">
-                                {uploadedTemplateName || 'Đã cấu hình mẫu đề cương BM01'}
+                                {uploadedTemplateName || 'Đã cấu hình mẫu Đề cương đề tài ĐATN'}
                             </span>
                         </div>
                     )}

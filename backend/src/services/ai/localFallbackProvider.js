@@ -4,6 +4,8 @@
  * Uses rule-based heuristics, Jaccard n-gram similarity, and metadata cross-checking.
  */
 
+const { normalizeBM01Input } = require('./bm01Normalizer');
+
 const VIETNAMESE_STOP_WORDS = new Set([
   'và', 'của', 'các', 'cho', 'trong', 'với', 'về', 'những', 'để', 'một',
   'khi', 'tại', 'theo', 'là', 'được', 'có', 'ở', 'từ', 'trên', 'sử', 'dụng'
@@ -50,105 +52,161 @@ function calculateJaccardSimilarity(tokensA, tokensB) {
 /**
  * 1. Analyze BM01 Outline (Local Fallback Heuristics)
  * @param {object} outlineContent
+ * @param {object|null} [extractedPdf]
  * @returns {object}
  */
-function analyzeBM01Outline(outlineContent = {}) {
-  const topicTitle = (outlineContent.topicTitle || '').trim();
-  const researchContext = (outlineContent.researchContext || '').trim();
-  const objectives = (outlineContent.objectives || '').trim();
-  const scope = (outlineContent.scope || '').trim();
-  const methodology = (outlineContent.methodology || '').trim();
-  const expectedDeliverables = (outlineContent.expectedDeliverables || '').trim();
+function analyzeBM01Outline(outlineContent = {}, extractedPdf = null) {
+  const normalized = normalizeBM01Input(outlineContent, extractedPdf);
+  const {
+    topicTitle,
+    researchContext,
+    objectives,
+    scope,
+    methodology,
+    expectedDeliverables,
+    pdfText,
+    pdfAnalyzed,
+    pdfWarning,
+  } = normalized;
+
+  const pdfTokens = tokenize(pdfText);
+  const hasRichPdf = pdfAnalyzed && pdfTokens.length >= 40;
+  const pdfLower = pdfText.toLowerCase();
 
   const dimensions = [];
   const actionableSuggestions = [];
+  const strengths = [];
+  const missingItems = [];
   let score = 10.0;
 
   // Dimension 1: Tính logic Tên - Mục tiêu
-  const titleTokens = tokenize(topicTitle);
   const objTokens = tokenize(objectives);
-  const titleObjSimilarity = calculateJaccardSimilarity(titleTokens, objTokens);
+  const pdfHasObjectives = hasRichPdf && /(mục tiêu|nhiệm vụ|giải quyết|xây dựng|nghiên cứu)/i.test(pdfLower);
 
-  if (!topicTitle) {
+  if (!topicTitle && !hasRichPdf) {
     dimensions.push({
       name: 'Tính logic Tên - Mục tiêu',
       status: 'NEEDS_IMPROVEMENT',
       feedback: 'Chưa có tên đề tài hoặc tên đề tài bị để trống.',
     });
     score -= 2.0;
-  } else if (!objectives || objTokens.length < 5) {
+    missingItems.push('Tên đề tài');
+  } else if ((!objectives || objTokens.length < 5) && !pdfHasObjectives) {
     dimensions.push({
       name: 'Tính logic Tên - Mục tiêu',
       status: 'NEEDS_IMPROVEMENT',
       feedback: 'Mục tiêu nghiên cứu quá ngắn hoặc chưa rõ ràng so với định hướng tên đề tài.',
     });
     score -= 1.5;
+    missingItems.push('Mục tiêu nghiên cứu chi tiết');
     actionableSuggestions.push('Làm rõ các mục tiêu định lượng và định tính cụ thể của đề tài.');
   } else {
     dimensions.push({
       name: 'Tính logic Tên - Mục tiêu',
       status: 'PASS',
-      feedback: 'Mục tiêu nghiên cứu thể hiện tương thích và bao quát được định hướng đã nêu ở tên đề tài.',
+      feedback: pdfHasObjectives && objTokens.length < 5
+        ? 'Nội dung tệp PDF BM01 đã trình bày mục tiêu nghiên cứu phù hợp với tên đề tài.'
+        : 'Mục tiêu nghiên cứu thể hiện tương thích và bao quát được định hướng đã nêu ở tên đề tài.',
     });
+    strengths.push('Mục tiêu nghiên cứu bám sát định hướng của tên đề tài.');
   }
 
   // Dimension 2: Tính khả thi Phương pháp
   const methodTokens = tokenize(methodology);
-  if (!methodology || methodTokens.length < 5) {
+  const pdfHasMethod = hasRichPdf && /(phương pháp|công nghệ|kiến trúc|thuật toán|framework|react|node|python|ai|model|cơ sở dữ liệu|database)/i.test(pdfLower);
+
+  if ((!methodology || methodTokens.length < 4) && !pdfHasMethod) {
     dimensions.push({
       name: 'Tính khả thi Phương pháp',
       status: 'NEEDS_IMPROVEMENT',
-      feedback: 'Thiếu phần mô tả phương pháp thực hiện hoặc phương pháp chưa cụ thể.',
+      feedback: 'Thiếu phần mô tả phương pháp thực hiện hoặc công nghệ dự kiến sử dụng chưa cụ thể.',
     });
     score -= 2.5;
+    missingItems.push('Phương pháp / Công nghệ sử dụng');
     actionableSuggestions.push('Cần bổ sung chi tiết Phương pháp thực hiện (thuật toán, mô hình, kiến trúc hoặc công nghệ dự kiến sử dụng).');
   } else {
     dimensions.push({
       name: 'Tính khả thi Phương pháp',
       status: 'PASS',
-      feedback: 'Phương pháp đề xuất khả thi và phù hợp với năng lực thực hiện trong thời gian đồ án tốt nghiệp.',
+      feedback: pdfHasMethod && methodTokens.length < 4
+        ? 'Phương pháp và công nghệ triển khai đã được mô tả trong tệp PDF BM01.'
+        : 'Phương pháp và công nghệ đề xuất khả thi, phù hợp với năng lực thực hiện trong thời gian đồ án tốt nghiệp.',
     });
+    strengths.push('Phương pháp và công nghệ đề xuất có tính khả thi.');
   }
 
   // Dimension 3: Phạm vi & Dữ liệu
   const scopeTokens = tokenize(scope);
-  if (!scope || scopeTokens.length < 4) {
-    dimensions.push({
-      name: 'Phạm vi & Dữ liệu',
-      status: 'NEEDS_IMPROVEMENT',
-      feedback: 'Phạm vi nghiên cứu chưa được xác định rõ ràng hoặc thiếu thông tin tập dữ liệu/môi trường kiểm thử.',
-    });
-    score -= 2.0;
-    actionableSuggestions.push('Cần xác định rõ Phạm vi đề tài (tập dữ liệu thực nghiệm, môi trường triển khai hoặc giới hạn bài toán).');
+  const pdfHasScope = hasRichPdf && /(phạm vi|dữ liệu|đối tượng|giới hạn|chức năng|triển khai|kiểm thử|tập dữ liệu|môi trường)/i.test(pdfLower);
+
+  if ((!scope || scopeTokens.length < 4) && !pdfHasScope) {
+    // If student filled the new FE form (objectives + technologies + deliverables) without a separate scope field,
+    // deduct gently as WARNING instead of harsh -2.0 when other fields are strong.
+    const hasModernFormCore = objTokens.length >= 5 && methodTokens.length >= 4 && tokenize(expectedDeliverables).length >= 3;
+    if (hasModernFormCore) {
+      dimensions.push({
+        name: 'Phạm vi & Dữ liệu',
+        status: 'WARNING',
+        feedback: 'Chưa nêu rõ phạm vi giới hạn bài toán hoặc tập dữ liệu/môi trường kiểm thử trên biểu mẫu.',
+      });
+      score -= 0.8;
+      actionableSuggestions.push('Nên nêu rõ Phạm vi giới hạn bài toán, tập dữ liệu hoặc môi trường kiểm thử trong đề cương.');
+    } else {
+      dimensions.push({
+        name: 'Phạm vi & Dữ liệu',
+        status: 'NEEDS_IMPROVEMENT',
+        feedback: 'Phạm vi nghiên cứu chưa được xác định rõ ràng hoặc thiếu thông tin tập dữ liệu/môi trường kiểm thử.',
+      });
+      score -= 2.0;
+      missingItems.push('Phạm vi & Dữ liệu thực nghiệm');
+      actionableSuggestions.push('Cần xác định rõ Phạm vi đề tài (tập dữ liệu thực nghiệm, môi trường triển khai hoặc giới hạn bài toán).');
+    }
   } else {
     dimensions.push({
       name: 'Phạm vi & Dữ liệu',
       status: 'PASS',
-      feedback: 'Phạm vi đề tài được khoanh vùng rõ ràng, vừa sức với quy mô đồ án tốt nghiệp.',
+      feedback: pdfHasScope && scopeTokens.length < 4
+        ? 'Phạm vi và đối tượng nghiên cứu được trình bày trong nội dung tệp PDF BM01.'
+        : 'Phạm vi đề tài được khoanh vùng rõ ràng, vừa sức với quy mô đồ án tốt nghiệp.',
     });
+    strengths.push('Phạm vi đề tài được xác định rõ ràng.');
   }
 
   // Dimension 4: Sản phẩm dự kiến
   const deliverableTokens = tokenize(expectedDeliverables);
-  if (!expectedDeliverables || deliverableTokens.length < 3) {
+  const pdfHasDeliverables = hasRichPdf && /(sản phẩm|kết quả|bàn giao|ứng dụng|website|hệ thống|báo cáo|mã nguồn)/i.test(pdfLower);
+
+  if ((!expectedDeliverables || deliverableTokens.length < 3) && !pdfHasDeliverables) {
     dimensions.push({
       name: 'Sản phẩm dự kiến',
       status: 'NEEDS_IMPROVEMENT',
       feedback: 'Chưa nêu cụ thể các sản phẩm bàn giao cuối cùng của đồ án.',
     });
     score -= 1.5;
+    missingItems.push('Sản phẩm dự kiến');
     actionableSuggestions.push('Cần liệt kê cụ thể Sản phẩm dự kiến (mã nguồn, mô hình đã huấn luyện, tài liệu kỹ thuật, báo cáo hoàn chỉnh).');
   } else {
     dimensions.push({
       name: 'Sản phẩm dự kiến',
       status: 'PASS',
-      feedback: 'Sản phẩm bàn giao rõ ràng, có khả năng đo lường và nghiệm thu thực tế.',
+      feedback: pdfHasDeliverables && deliverableTokens.length < 3
+        ? 'Sản phẩm dự kiến đã được liệt kê trong tệp PDF BM01.'
+        : 'Sản phẩm bàn giao rõ ràng, có khả năng đo lường và nghiệm thu thực tế.',
     });
+    strengths.push('Sản phẩm dự kiến rõ ràng, có khả năng nghiệm thu.');
   }
 
   // Dimension 5: Tính hoàn thiện học thuật
-  const totalLength = topicTitle.length + researchContext.length + objectives.length + scope.length + methodology.length + expectedDeliverables.length;
-  if (!researchContext || researchContext.length < 20 || totalLength < 150) {
+  const totalLength =
+    topicTitle.length +
+    researchContext.length +
+    objectives.length +
+    scope.length +
+    methodology.length +
+    expectedDeliverables.length +
+    (pdfAnalyzed ? pdfText.length : 0);
+
+  if ((!researchContext && !hasRichPdf && totalLength < 150) || (totalLength < 150)) {
     dimensions.push({
       name: 'Tính hoàn thiện học thuật',
       status: 'WARNING',
@@ -156,25 +214,42 @@ function analyzeBM01Outline(outlineContent = {}) {
     });
     score -= 1.0;
     actionableSuggestions.push('Bổ sung thêm bối cảnh nghiên cứu và tài liệu tham khảo để tăng tính thuyết phục học thuật.');
+  } else if (!researchContext && !hasRichPdf && researchContext.length < 20 && scopeTokens.length >= 4) {
+    // Legacy callers with scope but missing researchContext
+    dimensions.push({
+      name: 'Tính hoàn thiện học thuật',
+      status: 'WARNING',
+      feedback: 'Đề cương còn thiếu phần bối cảnh nghiên cứu và tính cấp thiết.',
+    });
+    score -= 0.5;
+    actionableSuggestions.push('Bổ sung thêm bối cảnh nghiên cứu và tài liệu tham khảo để tăng tính thuyết phục học thuật.');
   } else {
     dimensions.push({
       name: 'Tính hoàn thiện học thuật',
       status: 'PASS',
-      feedback: 'Bố cục đề cương đầy đủ, trình bày mạch lạc và đúng quy chuẩn học vụ BM01.',
+      feedback: pdfAnalyzed
+        ? 'Bố cục đề cương và nội dung tệp PDF BM01 đầy đủ, trình bày mạch lạc và đúng quy chuẩn học vụ.'
+        : 'Bố cục đề cương đầy đủ, trình bày mạch lạc và đúng quy chuẩn học vụ BM01.',
     });
+    strengths.push('Bố cục đề cương mạch lạc, đủ thông tin nền tảng.');
   }
 
   // Clamp score
   const overallScore = Math.max(1.0, Math.min(10.0, Math.round(score * 10) / 10));
 
   let status = 'GOOD';
+  let readinessLevel = 'READY';
   if (overallScore < 5.0) {
     status = 'CRITICAL_GAPS';
+    readinessLevel = 'NOT_READY';
   } else if (overallScore < 7.5) {
     status = 'NEEDS_IMPROVEMENT';
+    readinessLevel = 'NEEDS_REVISION';
   }
 
-  let summary = 'Đề cương có cấu trúc tốt, logic khoa học rõ ràng giữa mục tiêu, phương pháp và sản phẩm dự kiến.';
+  let summary = pdfAnalyzed
+    ? 'Đề cương (bao gồm nội dung tệp PDF BM01) có cấu trúc tốt, logic khoa học rõ ràng giữa mục tiêu, phương pháp và sản phẩm dự kiến.'
+    : 'Đề cương có cấu trúc tốt, logic khoa học rõ ràng giữa mục tiêu, phương pháp và sản phẩm dự kiến.';
   if (status === 'NEEDS_IMPROVEMENT') {
     summary = 'Đề cương còn thiếu sót một số phần quan trọng hoặc nội dung còn sơ sài. Cần bổ sung trước khi nộp chính thức.';
   } else if (status === 'CRITICAL_GAPS') {
@@ -189,10 +264,17 @@ function analyzeBM01Outline(outlineContent = {}) {
   return {
     overallScore,
     status,
+    readinessLevel,
     summary,
     dimensions,
+    strengths,
+    improvements: [...actionableSuggestions],
+    missingItems,
     actionableSuggestions,
     provider: 'local_fallback',
+    model: 'local_fallback',
+    pdfAnalyzed,
+    pdfWarning,
   };
 }
 

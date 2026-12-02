@@ -50,6 +50,171 @@ describe('portal revision payload validation', () => {
       richContentHtml: '<p>Nội dung không được phép đi kèm PDF</p>',
     })).toThrow('PDF announcement cannot include rich text');
   });
+
+  test('accepts legacy CONFIGURATION payload with minimal fields and preserves unknown fields', () => {
+    const legacy = {
+      siteTitle: 'Cổng Đồ án Chuyên ngành',
+      heroSubtitle: 'Viện Công nghệ Thông tin',
+      legacyFlag: true,
+    };
+
+    const result = validatePortalPayload('CONFIGURATION', legacy);
+    expect(result).toEqual(legacy);
+  });
+
+  test('accepts and normalizes extended CONFIGURATION payload with URLs, roadmapStages, and sections', () => {
+    const payload = {
+      siteTitle: 'Cổng thông tin ĐACN',
+      logoUrl: '  https://cdn.example.edu/logo.svg  ',
+      heroImageUrl: '/uploads/hero.webp',
+      primaryCtaHref: '#roadmap',
+      secondaryCtaHref: 'http://portal.example.edu/guide',
+      roadmapStages: [
+        {
+          id: ' stage-1 ',
+          stepNumber: 1,
+          stepCode: ' BM01 ',
+          title: '  Đăng ký đề tài  ',
+          shortTitle: ' Đăng ký ',
+          timeframe: ' Tuần 1 - 2 ',
+          summary: ' Chọn đề tài và GVHD ',
+          formCode: ' BM01 ',
+          deliverables: ['  Phiếu đăng ký  ', '  ', 'Đề cương sơ bộ'],
+          rules: '  Mỗi sinh viên 1 đề tài  ',
+        },
+      ],
+      sections: {
+        roadmap: { title: '  Lộ trình thực hiện  ', description: ' 4 giai đoạn chính ' },
+        lecturers: { title: 'Đội ngũ giảng viên' },
+        templates: { title: 'Biểu mẫu' },
+        announcements: { title: 'Thông báo' },
+        cta: { title: 'Bắt đầu ngay' },
+      },
+      extraSetting: 'preserved',
+    };
+
+    const result = validatePortalPayload('CONFIGURATION', payload);
+    expect(result).toEqual({
+      siteTitle: 'Cổng thông tin ĐACN',
+      logoUrl: 'https://cdn.example.edu/logo.svg',
+      heroImageUrl: '/uploads/hero.webp',
+      primaryCtaHref: '#roadmap',
+      secondaryCtaHref: 'http://portal.example.edu/guide',
+      roadmapStages: [
+        {
+          id: 'stage-1',
+          stepNumber: 1,
+          stepCode: 'BM01',
+          title: 'Đăng ký đề tài',
+          shortTitle: 'Đăng ký',
+          timeframe: 'Tuần 1 - 2',
+          summary: 'Chọn đề tài và GVHD',
+          formCode: 'BM01',
+          deliverables: ['Phiếu đăng ký', 'Đề cương sơ bộ'],
+          rules: 'Mỗi sinh viên 1 đề tài',
+        },
+      ],
+      sections: {
+        roadmap: { title: 'Lộ trình thực hiện', description: '4 giai đoạn chính' },
+        lecturers: { title: 'Đội ngũ giảng viên' },
+        templates: { title: 'Biểu mẫu' },
+        announcements: { title: 'Thông báo' },
+        cta: { title: 'Bắt đầu ngay' },
+      },
+      extraSetting: 'preserved',
+    });
+  });
+
+  test('accepts and normalizes social URLs, mapEmbedUrl, mapQuery, and contact fields in CONFIGURATION payload', () => {
+    const payload = {
+      email: '  viencongngheso@tdmu.edu.vn  ',
+      phone: '  (0274) 3822 518  ',
+      address: '  Số 06 Trần Văn Ơn, Thủ Dầu Một, Bình Dương  ',
+      mapQuery: '  Trường Đại học Thủ Dầu Một, Bình Dương  ',
+      mapEmbedUrl: '  https://www.google.com/maps/embed?pb=tdmu  ',
+      facebookUrl: '  https://www.facebook.com/dhtdm2009  ',
+      youtubeUrl: '  https://www.youtube.com/@tdmu  ',
+      zaloUrl: '  https://zalo.me/tdmu  ',
+    };
+
+    const result = validatePortalPayload('CONFIGURATION', payload);
+    expect(result).toEqual({
+      email: 'viencongngheso@tdmu.edu.vn',
+      phone: '(0274) 3822 518',
+      address: 'Số 06 Trần Văn Ơn, Thủ Dầu Một, Bình Dương',
+      mapQuery: 'Trường Đại học Thủ Dầu Một, Bình Dương',
+      mapEmbedUrl: 'https://www.google.com/maps/embed?pb=tdmu',
+      facebookUrl: 'https://www.facebook.com/dhtdm2009',
+      youtubeUrl: 'https://www.youtube.com/@tdmu',
+      zaloUrl: 'https://zalo.me/tdmu',
+    });
+
+    expect(validatePortalPayload('CONFIGURATION', {
+      mapEmbedUrl: '   ',
+      facebookUrl: '',
+      youtubeUrl: '',
+      zaloUrl: '',
+    })).toEqual({
+      mapEmbedUrl: '',
+      facebookUrl: '',
+      youtubeUrl: '',
+      zaloUrl: '',
+    });
+  });
+
+  test('rejects CONFIGURATION payload when logoUrl or social/map URLs use javascript: or data: protocol', () => {
+    expect(() => validatePortalPayload('CONFIGURATION', {
+      logoUrl: 'javascript:alert(1)',
+    })).toThrow(/logoUrl/i);
+
+    expect(() => validatePortalPayload('CONFIGURATION', {
+      heroImageUrl: 'data:text/html,<script>alert(1)</script>',
+    })).toThrow(/heroImageUrl/i);
+
+    expect(() => validatePortalPayload('CONFIGURATION', {
+      primaryCtaHref: 'javascript:void(0)',
+    })).toThrow(/primaryCtaHref/i);
+
+    expect(() => validatePortalPayload('CONFIGURATION', {
+      mapEmbedUrl: 'javascript:alert(1)',
+    })).toThrow(/mapEmbedUrl/i);
+
+    expect(() => validatePortalPayload('CONFIGURATION', {
+      facebookUrl: 'javascript:alert(1)',
+    })).toThrow(/facebookUrl/i);
+
+    expect(() => validatePortalPayload('CONFIGURATION', {
+      youtubeUrl: 'data:text/html,xss',
+    })).toThrow(/youtubeUrl/i);
+
+    expect(() => validatePortalPayload('CONFIGURATION', {
+      zaloUrl: 'javascript:void(0)',
+    })).toThrow(/zaloUrl/i);
+  });
+
+  test('rejects CONFIGURATION payload when roadmapStages has invalid structure or missing title', () => {
+    expect(() => validatePortalPayload('CONFIGURATION', {
+      roadmapStages: [{ stepCode: 'BM01' }],
+    })).toThrow(/title is required/i);
+
+    expect(() => validatePortalPayload('CONFIGURATION', {
+      roadmapStages: [{ title: '   ' }],
+    })).toThrow(/title is required/i);
+
+    expect(() => validatePortalPayload('CONFIGURATION', {
+      roadmapStages: 'not-an-array',
+    })).toThrow(/roadmapStages must be an array/i);
+
+    expect(() => validatePortalPayload('CONFIGURATION', {
+      roadmapStages: Array.from({ length: 13 }, (_, i) => ({ title: `Stage ${i + 1}` })),
+    })).toThrow(/cannot exceed 12/i);
+  });
+
+  test('rejects CONFIGURATION payload when sections is not a plain object', () => {
+    expect(() => validatePortalPayload('CONFIGURATION', {
+      sections: ['roadmap'],
+    })).toThrow(/sections must be a plain object/i);
+  });
 });
 
 describe('portal revision drafts', () => {

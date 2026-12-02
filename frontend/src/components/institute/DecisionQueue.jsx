@@ -37,7 +37,7 @@ const { Text } = Typography;
 
 const KIND_LABELS = {
     ASSIGNMENT_DECISION: { text: 'Quyết định giao đề tài', color: 'blue' },
-    TITLE_ADJUSTMENT_APPENDIX: { text: 'Phụ lục điều chỉnh BM02-A', color: 'cyan' },
+    TITLE_ADJUSTMENT_APPENDIX: { text: 'Phụ lục Phiếu đề nghị điều chỉnh tên đề tài ĐATN', color: 'cyan' },
     CLEARANCE_CERTIFICATE: { text: 'Giấy xác nhận lưu chiểu', color: 'purple' },
     DEFENSE_RESULT_APPROVAL: { text: 'Phê duyệt kết quả bảo vệ', color: 'green' },
 };
@@ -45,7 +45,7 @@ const KIND_LABELS = {
 const STATUS_LABELS = {
     BM02_APPROVED: { text: 'Chờ lập QĐ', color: 'gold' },
     DRAFT: { text: 'Dự thảo', color: 'default' },
-    PENDING_DEPARTMENT_APPROVAL: { text: 'Chờ duyệt BM02-A', color: 'orange' },
+    PENDING_DEPARTMENT_APPROVAL: { text: 'Chờ duyệt Phiếu đề nghị điều chỉnh tên đề tài ĐATN', color: 'orange' },
     APPROVED_PENDING_APPENDIX: { text: 'Chờ lập phụ lục', color: 'blue' },
     AWAITING_FINAL_APPROVAL: { text: 'Chờ phê duyệt kết quả', color: 'gold' },
 };
@@ -267,14 +267,14 @@ export default function DecisionQueue({
 
                         {actions.includes('APPROVE_BM02A_DEPARTMENT') && (
                             <Popconfirm
-                                title="Phê duyệt đơn điều chỉnh tên đề tài BM02-A?"
+                                title="Phê duyệt Phiếu đề nghị điều chỉnh tên đề tài ĐATN?"
                                 okText="Phê duyệt"
                                 cancelText="Hủy"
                                 onConfirm={() =>
                                     runAction(
                                         record.id,
                                         () => bm02aService.departmentSign(record.resourceId, { decision: 'APPROVED' }),
-                                        'Đã phê duyệt BM02-A'
+                                        'Đã phê duyệt Phiếu đề nghị điều chỉnh tên đề tài ĐATN'
                                     )
                                 }
                             >
@@ -284,7 +284,7 @@ export default function DecisionQueue({
                                     icon={<CheckCircleOutlined />}
                                     loading={isBusy}
                                 >
-                                    Duyệt BM02-A
+                                    Duyệt Phiếu đề nghị điều chỉnh tên đề tài ĐATN
                                 </Button>
                             </Popconfirm>
                         )}

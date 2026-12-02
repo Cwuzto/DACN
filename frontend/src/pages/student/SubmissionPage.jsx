@@ -29,7 +29,6 @@ import {
     CalendarOutlined,
     CloudUploadOutlined,
     UploadOutlined,
-    RobotOutlined,
     PrinterOutlined,
 } from '@ant-design/icons';
 import dayjs from 'dayjs';
@@ -39,10 +38,8 @@ import evaluationService from '../../services/evaluationService';
 import archiveService from '../../services/archiveService';
 import meetingLogService from '../../services/meetingLogService';
 import outlineService from '../../services/outlineService';
-import aiService from '../../services/aiService';
 import HybridBMFormModal from '../../components/forms/HybridBMFormModal';
 import BMSubmissionViewer from '../../components/forms/BMSubmissionViewer';
-import BM01CopilotDrawer from '../../components/student/BM01CopilotDrawer';
 import CheckpointSignModal from '../../components/student/CheckpointSignModal';
 import TitleAdjustmentModal from '../../components/student/TitleAdjustmentModal';
 import ArchiveSubmissionModal from '../../components/forms/ArchiveSubmissionModal';
@@ -66,12 +63,12 @@ import ContentSkeleton from '../../components/common/ContentSkeleton';
 const formatTaskTitle = (title) => {
     if (!title) return '';
     return title
-        .replace(/BM01_INITIAL_SUBMISSION\b/g, 'Đề cương nghiên cứu chi tiết (v1)')
-        .replace(/BM01_RESUBMISSION\b/g, 'Nộp lại đề cương nghiên cứu (v2)')
-        .replace(/BM01\b/g, 'Đề cương nghiên cứu chi tiết')
-        .replace(/BM02\b/g, 'Đơn đăng ký đề tài chính thức')
-        .replace(/BM03\b/g, 'Nhật ký & Đánh giá tiến độ')
-        .replace(/BM04\b/g, 'Phiếu nhận xét của người hướng dẫn');
+        .replace(/BM01_INITIAL_SUBMISSION\b/g, 'Đề cương đề tài ĐATN')
+        .replace(/BM01_RESUBMISSION\b/g, 'Nộp lại Đề cương đề tài ĐATN')
+        .replace(/BM01\b/g, 'Đề cương đề tài ĐATN')
+        .replace(/BM02\b/g, 'Đơn đăng ký đề tài ĐATN')
+        .replace(/BM03\b/g, 'Phiếu theo dõi tiến độ')
+        .replace(/BM04\b/g, 'Phiếu nhận xét');
 };
 
 export default function SubmissionPage() {
@@ -103,7 +100,7 @@ export default function SubmissionPage() {
                 setPrintConfig({
                     open: true,
                     type: 'BM01',
-                    title: 'ĐỀ CƯƠNG CHI TIẾT KHÓA LUẬN TỐT NGHIỆP',
+                    title: 'ĐỀ CƯƠNG ĐỀ TÀI ĐATN',
                     documentCode: 'BM01',
                 });
                 break;
@@ -240,52 +237,6 @@ export default function SubmissionPage() {
         setNotes(preDefenseArchive.summary || preDefenseArchive.notes || '');
     }, [preDefenseArchive]);
 
-    // BM01 Copilot AI state
-    const [copilotOpen, setCopilotOpen] = useState(false);
-    const [copilotLoading, setCopilotLoading] = useState(false);
-    const [copilotData, setCopilotData] = useState(null);
-
-    const handleOpenCopilot = async (task) => {
-        setCopilotOpen(true);
-        setCopilotLoading(true);
-        try {
-            let draftContent = {};
-            const lastSub = task?.submissions?.[0];
-            if (lastSub?.content) {
-                try {
-                    const parsed = JSON.parse(lastSub.content);
-                    if (parsed && typeof parsed === 'object') {
-                        draftContent = parsed.fields || parsed;
-                    }
-                } catch {
-                    draftContent = { summary: lastSub.content };
-                }
-            }
-
-            const payload = {
-                registrationId: registration?.id || null,
-                outlineContent: {
-                    topicTitle: draftContent.topicTitle || registration?.topic?.title || registration?.customTopicTitle || '',
-                    objectives: draftContent.objectives || registration?.topic?.description || '',
-                    technologies: draftContent.technologies || '',
-                    deliverables: draftContent.deliverables || '',
-                    revisionSummary: draftContent.revisionSummary || '',
-                },
-            };
-
-            const res = await aiService.analyzeBM01(payload);
-            if (res?.success) {
-                setCopilotData(res.data);
-            } else {
-                message.error(res?.message || 'Không thể đánh giá đề cương với AI');
-            }
-        } catch (err) {
-            message.error(err?.message || 'Lỗi khi gọi AI đánh giá đề cương');
-        } finally {
-            setCopilotLoading(false);
-        }
-    };
-
     const handleViewBM04 = async () => {
         try {
             const res = await evaluationService.getBM04Record(registration.id);
@@ -312,7 +263,7 @@ export default function SubmissionPage() {
                 comment: bm03AckComment.trim() || undefined,
             });
             if (res.success) {
-                message.success('Đã gửi phản hồi xác nhận BM03 thành công!');
+                message.success('Đã gửi phản hồi xác nhận Phiếu theo dõi tiến độ thành công!');
                 setBm03AckModalOpen(false);
                 setBm03AckComment('');
                 fetchData();
@@ -447,9 +398,9 @@ export default function SubmissionPage() {
         } catch (error) {
             const errStr = error?.error || error?.message || '';
             if (errStr.includes('INITIAL_SUBMISSION_ALREADY_USED')) {
-                message.error('Bạn đã nộp đề cương v1 trước đó. Hệ thống chỉ cho phép nộp một lần duy nhất.');
+                message.error('Bạn đã nộp đề cương trước đó. Hệ thống chỉ cho phép nộp một lần duy nhất.');
             } else if (errStr.includes('RESUBMISSION_ALREADY_USED')) {
-                message.error('Bạn đã nộp lại đề cương v2 trước đó. Hệ thống không cho phép nộp lại lần thứ hai.');
+                message.error('Bạn đã nộp lại đề cương trước đó. Hệ thống không cho phép nộp lại lần thứ hai.');
             } else {
                 message.error(error?.message || 'Có lỗi xảy ra khi nộp bài.');
             }
@@ -580,18 +531,18 @@ export default function SubmissionPage() {
                 <Alert
                     type="warning"
                     showIcon
-                    title={<span style={{ fontWeight: 700, fontSize: 14 }}>Xác nhận đã biết Phiếu theo dõi tiến độ BM03 (Thời hạn 48 giờ)</span>}
+                    title={<span style={{ fontWeight: 700, fontSize: 14 }}>Xác nhận đã biết Phiếu theo dõi tiến độ (Thời hạn 48 giờ)</span>}
                     description={
                         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mt-1.5">
                             <div>
-                                Giảng viên hướng dẫn đã hoàn tất và ký xác nhận toàn phiếu BM03. Vui lòng phản hồi xác nhận đã biết trong thời hạn quy định (Hạn chót: {bm03Record.studentAckDeadlineAt ? dayjs(bm03Record.studentAckDeadlineAt).format('DD/MM/YYYY HH:mm') : '48 giờ'}).
+                                Giảng viên hướng dẫn đã hoàn tất và ký xác nhận toàn Phiếu theo dõi tiến độ. Vui lòng phản hồi xác nhận đã biết trong thời hạn quy định (Hạn chót: {bm03Record.studentAckDeadlineAt ? dayjs(bm03Record.studentAckDeadlineAt).format('DD/MM/YYYY HH:mm') : '48 giờ'}).
                             </div>
                             <Button
                                 type="primary"
                                 icon={<FileDoneOutlined />}
                                 onClick={() => setBm03AckModalOpen(true)}
                             >
-                                Phản hồi phiếu BM03
+                                Phản hồi phiếu theo dõi tiến độ
                             </Button>
                         </div>
                     }
@@ -669,10 +620,10 @@ export default function SubmissionPage() {
                 >
                     <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
                         <span className="tag blue" style={{ fontWeight: 700 }}>
-                            Đã nộp đề cương v1 (Đang chờ Hội đồng xét duyệt)
+                            Đã nộp đề cương (Đang chờ Hội đồng xét duyệt)
                         </span>
                         <span style={{ fontSize: 13, color: '#1E40AF' }}>
-                            Bản nộp đầu tiên là bản chính thức và đã được ghi nhận. Cổng nộp đề cương v1 đã được khóa để Hội đồng tiến hành xét duyệt.
+                            Bản nộp đầu tiên là bản chính thức và đã được ghi nhận. Cổng nộp đề cương đã được khóa để Hội đồng tiến hành xét duyệt.
                         </span>
                     </div>
                 </div>
@@ -694,7 +645,7 @@ export default function SubmissionPage() {
                         <div style={{ maxWidth: 840 }}>
                             <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
                                 <span style={{ fontWeight: 700, fontSize: 15, color: '#92400E' }}>
-                                    ⚠️ ĐỀ CƯƠNG CẦN CHỈNH SỬA &amp; NỘP LẠI (V2)
+                                    ⚠️ ĐỀ CƯƠNG CẦN CHỈNH SỬA &amp; NỘP LẠI
                                 </span>
                                 <span className="tag orange" style={{ fontWeight: 700 }}>
                                     Kết quả ban đầu: {
@@ -735,30 +686,18 @@ export default function SubmissionPage() {
                         </div>
 
                         <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
-                            <Button
-                                icon={<RobotOutlined />}
-                                onClick={() => {
-                                    const resubTask = tasks.find((t) => t.taskType === 'BM01_RESUBMISSION') ||
-                                        tasks.find((t) => t.taskType === 'BM01' || t.taskType === 'BM01_INITIAL_SUBMISSION') ||
-                                        { id: 'bm01-resubmit', taskType: 'BM01_RESUBMISSION', title: 'Nộp lại đề cương đồ án tốt nghiệp (BM01)' };
-                                    handleOpenCopilot(resubTask);
-                                }}
-                                className="border-amber-500 text-amber-800 bg-amber-50 hover:bg-amber-100"
-                            >
-                                AI Hướng dẫn hoàn thiện
-                            </Button>
                             <button
                                 type="button"
                                 className="btn btn-primary"
                                 onClick={() => {
                                     const resubTask = tasks.find((t) => t.taskType === 'BM01_RESUBMISSION') ||
                                         tasks.find((t) => t.taskType === 'BM01' || t.taskType === 'BM01_INITIAL_SUBMISSION') ||
-                                        { id: 'bm01-resubmit', taskType: 'BM01_RESUBMISSION', title: 'Nộp lại đề cương đồ án tốt nghiệp (BM01)' };
+                                        { id: 'bm01-resubmit', taskType: 'BM01_RESUBMISSION', title: 'Nộp lại Đề cương đề tài ĐATN' };
                                     handleOpenSubmitModal(resubTask);
                                 }}
                             >
                                 <UploadOutlined style={{ marginRight: 6 }} />
-                                <span>Nộp lại đề cương v2 (Duy nhất 1 lần)</span>
+                                <span>Nộp lại đề cương (Duy nhất 1 lần)</span>
                             </button>
                         </div>
                     </div>
@@ -782,7 +721,7 @@ export default function SubmissionPage() {
                             Đã nộp bản chỉnh sửa (Đang chờ Chủ tịch Hội đồng phê duyệt)
                         </span>
                         <span style={{ fontSize: 13, color: '#0E7490' }}>
-                            Đề cương hiệu chỉnh (v2) đã được ghi nhận thành công. Nút nộp đã được khóa và hệ thống đang chờ Chủ tịch Hội đồng ra kết luận cuối cùng.
+                            Đề cương hiệu chỉnh đã được ghi nhận thành công. Nút nộp đã được khóa và hệ thống đang chờ Chủ tịch Hội đồng ra kết luận cuối cùng.
                         </span>
                     </div>
                 </div>
@@ -829,7 +768,7 @@ export default function SubmissionPage() {
                             {registration?.decisionPublishedAt && (
                                 <span> · Công bố lúc: {dayjs(registration.decisionPublishedAt).format('DD/MM/YYYY HH:mm')}</span>
                             )}
-                            <span> · Cửa sổ nộp phiếu điều chỉnh tên BM02-A (168 giờ)</span>
+                            <span> · Cửa sổ nộp phiếu điều chỉnh tên đề tài</span>
                         </div>
                     </div>
                     <Button
@@ -838,7 +777,7 @@ export default function SubmissionPage() {
                         className="!bg-purple-600 hover:!bg-purple-700"
                         onClick={() => setTitleAdjustmentOpen(true)}
                     >
-                        Đề nghị điều chỉnh tên đề tài (BM02-A)
+                        Đề nghị điều chỉnh tên đề tài
                     </Button>
                 </div>
             )}
@@ -940,7 +879,7 @@ export default function SubmissionPage() {
                         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: 16 }}>
                             <div>
                                 <label style={{ display: 'block', fontSize: 13, fontWeight: 600, color: '#374151', marginBottom: 4 }}>
-                                    1. Bản thảo báo cáo khóa luận (URL / Cloud file):
+                                    1. Bản thảo báo cáo khóa luận:
                                 </label>
                                 <Input
                                     placeholder="https://drive.google.com/... hoặc link PDF báo cáo"
@@ -961,7 +900,7 @@ export default function SubmissionPage() {
 
                             <div>
                                 <label style={{ display: 'block', fontSize: 13, fontWeight: 600, color: '#374151', marginBottom: 4 }}>
-                                    2. Slide thuyết trình bảo vệ (URL):
+                                    2. Slide thuyết trình bảo vệ:
                                 </label>
                                 <Input
                                     placeholder="https://canva.com/... hoặc link Slide PDF / PPT"
@@ -982,7 +921,7 @@ export default function SubmissionPage() {
 
                             <div>
                                 <label style={{ display: 'block', fontSize: 13, fontWeight: 600, color: '#374151', marginBottom: 4 }}>
-                                    3. Kho lưu trữ mã nguồn (Git Repository URL):
+                                    3. Kho lưu trữ mã nguồn:
                                 </label>
                                 <Input
                                     placeholder="https://github.com/username/repository"
@@ -1095,7 +1034,7 @@ export default function SubmissionPage() {
                                 </Tag>
                             </div>
                             <div style={{ fontSize: 13, marginTop: 6, color: '#581C87' }}>
-                                Quy chế: Nộp đủ 4 file gồm Báo cáo Word (<code>REPORT_WORD</code>), Báo cáo PDF (<code>REPORT_PDF</code>), Video demo (<code>DEMO_VIDEO</code>) và Slide PPTX (<code>SLIDE_PPTX</code>). Biểu mẫu BM03 và BM04 được hệ thống tự động liên kết trích xuất từ dữ liệu ký số của GVHD.
+                                Quy chế: Nộp đủ 4 file gồm Báo cáo Word (<code>REPORT_WORD</code>), Báo cáo PDF (<code>REPORT_PDF</code>), Video demo (<code>DEMO_VIDEO</code>) và Slide PPTX (<code>SLIDE_PPTX</code>). Phiếu theo dõi tiến độ và Phiếu nhận xét được hệ thống tự động liên kết trích xuất từ dữ liệu ký số của GVHD.
                             </div>
                         </div>
                         <Button
@@ -1180,7 +1119,7 @@ export default function SubmissionPage() {
                                     <p>{task.description || 'Thực hiện và nộp biểu mẫu theo đúng biểu mẫu chuẩn của Viện.'}</p>
                                     <div className="sub-meta-pill">
                                         {isBM01Initial && registration.status === 'BM01_SUBMITTED' ? (
-                                            <span className="tag blue">Đã nộp đề cương v1 (Đang chờ Hội đồng xét duyệt)</span>
+                                            <span className="tag blue">Đã nộp đề cương (Đang chờ Hội đồng xét duyệt)</span>
                                         ) : (isBM01Initial || isBM01Resub) && registration.status === 'BM01_RESUBMITTED' ? (
                                             <span className="tag cyan">Đã nộp bản chỉnh sửa (Đang chờ Chủ tịch Hội đồng phê duyệt)</span>
                                         ) : (isBM01Initial || isBM01Resub) && registration.status === 'TERMINATED_BM01' ? (
@@ -1188,9 +1127,9 @@ export default function SubmissionPage() {
                                         ) : (isBM01Initial || isBM01Resub) && ['BM01_PASSED', 'BM02_SUBMITTED', 'DECISION_ISSUED', 'IN_PROGRESS_BM03', 'BM03_PASSED', 'DEFENSE_READY', 'DEFENDED', 'COMPLETED'].includes(registration.status) ? (
                                             <span className="tag green">ĐÃ DUYỆT ĐẠT</span>
                                         ) : isBM01Resub && registration.status === 'BM01_NEEDS_REVISION' ? (
-                                            <span className="tag red">CẦN NỘP LẠI (V2 DUY NHẤT)</span>
+                                            <span className="tag red">CẦN NỘP LẠI</span>
                                         ) : isBM01Initial && registration.status === 'APPROVED' ? (
-                                            <span className="tag teal">ĐANG MỞ NỘP (V1)</span>
+                                            <span className="tag teal">ĐANG MỞ NỘP</span>
                                         ) : isCompleted ? (
                                             <span className="tag green">ĐÃ DUYỆT ĐẠT</span>
                                         ) : task.status === 'REVISION' ? (
@@ -1236,15 +1175,7 @@ export default function SubmissionPage() {
                                             icon={<PrinterOutlined />}
                                             onClick={() => handleOpenPrint('BM01')}
                                         >
-                                            In Đề cương BM01
-                                        </Button>
-                                        <Button
-                                            size="small"
-                                            icon={<RobotOutlined />}
-                                            onClick={() => handleOpenCopilot(task)}
-                                            className="text-teal-700 border-teal-400 hover:border-teal-600"
-                                        >
-                                            AI Chấm đề cương
+                                            In Đề cương đề tài ĐATN
                                         </Button>
                                     </>
                                 )}
@@ -1254,7 +1185,7 @@ export default function SubmissionPage() {
                                         icon={<PrinterOutlined />}
                                         onClick={() => handleOpenPrint('BM02')}
                                     >
-                                        In Nhiệm vụ BM02
+                                        In Đơn đăng ký đề tài ĐATN
                                     </Button>
                                 )}
                                 {lastSubmission && (
@@ -1282,7 +1213,7 @@ export default function SubmissionPage() {
                                                 onClick={() => handleOpenSubmitModal(task)}
                                             >
                                                 <UploadOutlined style={{ marginRight: 4 }} />
-                                                <span>Nộp đề cương v1</span>
+                                                <span>Nộp đề cương</span>
                                             </button>
                                         </Tooltip>
                                     ) : isBM01Resub || (isBM01Initial && registration.status === 'BM01_NEEDS_REVISION') ? (
@@ -1292,7 +1223,7 @@ export default function SubmissionPage() {
                                                 onClick={() => handleOpenSubmitModal(task)}
                                             >
                                                 <UploadOutlined style={{ marginRight: 4 }} />
-                                                <span>Nộp lại đề cương v2</span>
+                                                <span>Nộp lại đề cương</span>
                                             </button>
                                         </Tooltip>
                                     ) : (
@@ -1333,7 +1264,7 @@ export default function SubmissionPage() {
                             icon={<PrinterOutlined />}
                             onClick={() => handleOpenPrint('BM04')}
                         >
-                            In Phiếu BM04
+                            In Phiếu nhận xét
                         </Button>
                         {['DEFENSE_READY', 'TERMINATED_BM04', 'DEFENDED', 'COMPLETED', 'BM04_REVIEW'].includes(registration.status) && (
                             <Button icon={<FileDoneOutlined />} onClick={handleViewBM04}>Xem Phiếu nhận xét đã ký</Button>
@@ -1345,7 +1276,7 @@ export default function SubmissionPage() {
                                 href={bm04Record?.finalPdfFileUrl || bm04Evaluation?.finalPdfFileUrl}
                                 target="_blank"
                             >
-                                Tải PDF BM04 đã ký
+                                Tải PDF Phiếu nhận xét đã ký
                             </Button>
                         )}
                     </div>
@@ -1357,9 +1288,9 @@ export default function SubmissionPage() {
                 <div className="card" style={{ marginTop: 24, padding: 20 }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14, flexWrap: 'wrap', gap: 8 }}>
                         <div>
-                            <h3 className="h3 m-0">Nhật Ký Làm Việc &amp; Theo Dõi Tiến Độ BM03 ({activeMeetingLogs.length} buổi hiện hành)</h3>
+                            <h3 className="h3 m-0">Nhật Ký Làm Việc &amp; Phiếu Theo Dõi Tiến Độ ({activeMeetingLogs.length} buổi hiện hành)</h3>
                             <div style={{ fontSize: 12, color: 'var(--muted)', marginTop: 2 }}>
-                                Chế độ chỉ đọc — Sinh viên theo dõi nhật ký liên tục và phản hồi xác nhận toàn phiếu BM03 khi GVHD hoàn tất ký cuối kỳ.
+                                Chế độ chỉ đọc — Sinh viên theo dõi nhật ký liên tục và phản hồi xác nhận toàn Phiếu theo dõi tiến độ khi GVHD hoàn tất ký cuối kỳ.
                             </div>
                         </div>
                         <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
@@ -1368,7 +1299,7 @@ export default function SubmissionPage() {
                                     icon={<PrinterOutlined />}
                                     onClick={() => handleOpenPrint('BM03')}
                                 >
-                                    In Sổ tiến độ BM03
+                                    In Phiếu theo dõi tiến độ
                                 </Button>
                             )}
                             {isBm03Finalized && bm03Record?.finalPdfFileUrl && (
@@ -1377,7 +1308,7 @@ export default function SubmissionPage() {
                                     href={bm03Record.finalPdfFileUrl}
                                     target="_blank"
                                 >
-                                    Tải PDF BM03 đã ký
+                                    Tải PDF Phiếu theo dõi tiến độ đã ký
                                 </Button>
                             )}
                         </div>
@@ -1388,7 +1319,7 @@ export default function SubmissionPage() {
                             type="warning"
                             showIcon
                             title="Đang có đề nghị dừng đề tài chờ Viện thẩm định (STOP_REVIEW_PENDING)"
-                            description="Nhật ký BM03 đang ở chế độ chỉ đọc trong thời gian Hội đồng/Viện xem xét đề nghị dừng."
+                            description="Phiếu theo dõi tiến độ đang ở chế độ chỉ đọc trong thời gian Hội đồng/Viện xem xét đề nghị dừng."
                             style={{ marginBottom: 16 }}
                         />
                     )}
@@ -1396,7 +1327,7 @@ export default function SubmissionPage() {
                         <Alert
                             type="error"
                             showIcon
-                            title="Hồ sơ BM03 đã đóng sớm"
+                            title="Hồ sơ Phiếu theo dõi tiến độ đã đóng sớm"
                             description="Đề tài đã dừng theo quyết định thẩm định của Viện."
                             style={{ marginBottom: 16 }}
                         />
@@ -1425,7 +1356,7 @@ export default function SubmissionPage() {
                                 <strong style={{ fontSize: 13 }}>Đánh giá cuối kỳ (FINAL)</strong>
                                 {bm03FinalEval ? (
                                     <Tag color={['CONTINUE', 'CONTINUE_TO_BM04'].includes(bm03FinalEval.decision) ? 'success' : 'error'}>
-                                        {['CONTINUE', 'CONTINUE_TO_BM04'].includes(bm03FinalEval.decision) ? 'Đạt - Chuyển sang BM04' : 'Đề nghị dừng'}
+                                        {['CONTINUE', 'CONTINUE_TO_BM04'].includes(bm03FinalEval.decision) ? 'Đạt - Chuyển sang Phiếu nhận xét' : 'Đề nghị dừng'}
                                     </Tag>
                                 ) : (
                                     <Tag color="default">Chưa đánh giá</Tag>
@@ -1443,7 +1374,7 @@ export default function SubmissionPage() {
                             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
                                 <div>
                                     <strong style={{ color: '#581C87' }}>
-                                        GVHD đã ký toàn phiếu BM03 lúc {dayjs(bm03Record.advisorSignedAt).format('DD/MM/YYYY HH:mm')}
+                                        GVHD đã ký toàn Phiếu theo dõi tiến độ lúc {dayjs(bm03Record.advisorSignedAt).format('DD/MM/YYYY HH:mm')}
                                     </strong>
                                     <div style={{ marginTop: 4, display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
                                         <span>Trạng thái xác nhận toàn phiếu:</span>
@@ -1467,7 +1398,7 @@ export default function SubmissionPage() {
                                         icon={<FileDoneOutlined />}
                                         onClick={() => setBm03AckModalOpen(true)}
                                     >
-                                        Phản hồi phiếu BM03
+                                        Phản hồi Phiếu theo dõi tiến độ
                                     </Button>
                                 )}
                             </div>
@@ -1535,7 +1466,7 @@ export default function SubmissionPage() {
                 title={
                     <div className="flex items-center gap-2 font-semibold">
                         <FileDoneOutlined className="text-teal-600" />
-                        <span>Xác Nhận Đã Biết Phiếu Theo Dõi Tiến Độ (BM03)</span>
+                        <span>Xác Nhận Đã Biết Phiếu Theo Dõi Tiến Độ</span>
                     </div>
                 }
                 open={bm03AckModalOpen}
@@ -1548,7 +1479,7 @@ export default function SubmissionPage() {
                         type="info"
                         showIcon
                         title="Thời hạn phản hồi: 48 giờ"
-                        description={`Biểu mẫu BM03 đã được GVHD hoàn tất và ký số lúc ${bm03Record?.advisorSignedAt ? dayjs(bm03Record.advisorSignedAt).format('DD/MM/YYYY HH:mm') : '---'}. Sinh viên đọc kỹ nội dung và chọn 1 trong 3 hình thức phản hồi dưới đây.`}
+                        description={`Phiếu theo dõi tiến độ đã được GVHD hoàn tất và ký số lúc ${bm03Record?.advisorSignedAt ? dayjs(bm03Record.advisorSignedAt).format('DD/MM/YYYY HH:mm') : '---'}. Sinh viên đọc kỹ nội dung và chọn 1 trong 3 hình thức phản hồi dưới đây.`}
                     />
 
                     {bm03Record?.finalPdfFileUrl && (
@@ -1560,7 +1491,7 @@ export default function SubmissionPage() {
                                 target="_blank"
                                 className="p-0 text-teal-700"
                             >
-                                Tải PDF BM03 để kiểm tra trước khi xác nhận
+                                Tải PDF Phiếu theo dõi tiến độ để kiểm tra trước khi xác nhận
                             </Button>
                         </div>
                     )}
@@ -1576,7 +1507,7 @@ export default function SubmissionPage() {
                                 <Radio value="ACKNOWLEDGED" />
                                 <div>
                                     <div className="font-bold text-slate-800">Ký xác nhận đã biết</div>
-                                    <div className="text-xs text-slate-500">Đồng thuận và xác nhận đã biết đầy đủ kết quả theo dõi tiến độ BM03 của GVHD.</div>
+                                    <div className="text-xs text-slate-500">Đồng thuận và xác nhận đã biết đầy đủ kết quả Phiếu theo dõi tiến độ của GVHD.</div>
                                 </div>
                             </div>
                             <div className="p-3 border rounded-lg hover:bg-slate-50 cursor-pointer flex items-start gap-2.5">
@@ -1737,14 +1668,6 @@ export default function SubmissionPage() {
                 registrationId={registration?.id}
             />
 
-            {/* BM01 Copilot Drawer */}
-            <BM01CopilotDrawer
-                open={copilotOpen}
-                onClose={() => setCopilotOpen(false)}
-                data={copilotData}
-                loading={copilotLoading}
-            />
-
             {/* Academic Form Print Modal */}
             {(() => {
                 const bm02Submission = activeBm02Submission;
@@ -1755,13 +1678,13 @@ export default function SubmissionPage() {
                 let printBlockedReason = '';
                 if (printConfig.type === 'BM02' && !bm02Submission) {
                     canPrint = false;
-                    printBlockedReason = 'Chưa có dữ liệu nộp BM02 để in.';
+                    printBlockedReason = 'Chưa có dữ liệu nộp Đơn đăng ký đề tài ĐATN để in.';
                 } else if (printConfig.type === 'BM03' && !isBm03Finalized) {
                     canPrint = false;
-                    printBlockedReason = 'BM03 chưa chốt cuối kỳ và hoàn tất xác nhận toàn phiếu; chỉ xem nhật ký trên màn hình.';
+                    printBlockedReason = 'Phiếu theo dõi tiến độ chưa chốt cuối kỳ và hoàn tất xác nhận toàn phiếu; chỉ xem nhật ký trên màn hình.';
                 } else if (printConfig.type === 'BM04' && !resolvedBm04) {
                     canPrint = false;
-                    printBlockedReason = 'Chưa có phiếu nhận xét BM04.';
+                    printBlockedReason = 'Chưa có Phiếu nhận xét.';
                 }
 
                 return (

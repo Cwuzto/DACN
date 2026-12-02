@@ -1,0 +1,329 @@
+/* ==========================================================================
+   PORTAL LANDING PAGE — SCOPED STYLES (.portal-landing)
+   Editorial Surface + TDMU Hero + Pine Teal (#0D9488)
+   Zero global Ant Design overrides.
+   ========================================================================== */
+
+.portal-landing {
+    --portal-teal: #0D9488;
+    --portal-teal-hover: #0F766E;
+    --portal-teal-light: #14B8A6;
+    --portal-teal-soft: #F0FDFA;
+    --portal-teal-border: #99F6E4;
+    --portal-surface: #FFFFFF;
+    --portal-surface-alt: #F8FAF9;
+    --portal-ink: #0F172A;
+    --portal-muted: #475569;
+    --portal-border: #E2E8F0;
+
+    min-height: 100vh;
+    background-color: var(--portal-surface);
+    color: var(--portal-ink);
+    font-family: var(--font-sans, 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif);
+    overflow-x: clip;
+}
+
+/* Subtle architectural grid overlay for dark TDMU Hero */
+.portal-landing .portal-hero-grid {
+    background-image:
+        linear-gradient(to right, rgba(255, 255, 255, 0.045) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(255, 255, 255, 0.045) 1px, transparent 1px);
+    background-size: 44px 44px;
+}
+
+/* Subtle dot pattern for tinted alternate sections */
+.portal-landing .portal-dot-bg {
+    background-image: radial-gradient(rgba(13, 148, 136, 0.12) 1px, transparent 1px);
+    background-size: 22px 22px;
+}
+
+/* Slow, smooth full-bleed TDMU campus drift */
+@keyframes portalCampusDrift {
+    0%, 100% {
+        transform: scale(1.04) translate3d(0, 0, 0);
+    }
+    50% {
+        transform: scale(1.09) translate3d(-1.5%, -0.9%, 0);
+    }
+}
+
+.portal-landing .portal-campus-drift {
+    animation: portalCampusDrift 24s cubic-bezier(0.45, 0.05, 0.55, 0.95) infinite;
+    will-change: transform;
+}
+
+/* One-shot hero staggered entrance animation */
+@keyframes portalEnter {
+    from {
+        opacity: 0;
+        transform: translateY(16px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+.portal-landing .portal-enter {
+    animation: portalEnter 560ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.portal-landing .portal-enter-d1 {
+    animation-delay: 70ms;
+}
+
+.portal-landing .portal-enter-d2 {
+    animation-delay: 140ms;
+}
+
+.portal-landing .portal-enter-d3 {
+    animation-delay: 210ms;
+}
+
+.portal-landing .portal-enter-d4 {
+    animation-delay: 280ms;
+}
+
+.portal-landing .portal-enter-frame {
+    animation-delay: 180ms;
+}
+
+/* Subtle 3s pulse for live indicator */
+@keyframes portalPulse {
+    0%, 100% {
+        opacity: 0.5;
+        transform: scale(1);
+    }
+    50% {
+        opacity: 1;
+        transform: scale(1.08);
+    }
+}
+
+.portal-landing .portal-pulse {
+    animation: portalPulse 2.8s ease-in-out infinite;
+}
+
+/* Ping ring for active roadmap stage */
+@keyframes portalPing {
+    0% {
+        transform: scale(1);
+        opacity: 0.75;
+    }
+    75%, 100% {
+        transform: scale(2.2);
+        opacity: 0;
+    }
+}
+
+.portal-landing .portal-ping {
+    animation: portalPing 2s cubic-bezier(0, 0, 0.2, 1) infinite;
+}
+
+/* Flowing highlight sweep along roadmap progress line */
+@keyframes portalLineFlow {
+    0% {
+        transform: translateX(-100%);
+    }
+    100% {
+        transform: translateX(260%);
+    }
+}
+
+.portal-landing .portal-line-flow {
+    position: relative;
+    overflow: hidden;
+}
+
+.portal-landing .portal-line-flow::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    width: 42%;
+    background: linear-gradient(
+        90deg,
+        transparent 0%,
+        rgba(255, 255, 255, 0.65) 50%,
+        transparent 100%
+    );
+    animation: portalLineFlow 2.6s ease-in-out infinite;
+}
+
+/* Hero scroll indicator gentle bounce */
+@keyframes portalScrollBounce {
+    0%, 100% {
+        transform: translateY(0);
+    }
+    50% {
+        transform: translateY(5px);
+    }
+}
+
+.portal-landing .portal-scroll-bounce {
+    animation: portalScrollBounce 2s ease-in-out infinite;
+}
+
+/* Interactive card hover lift (3px) with Teal border transition */
+.portal-landing .portal-card-interactive {
+    transition:
+        transform 220ms cubic-bezier(0.22, 1, 0.36, 1),
+        border-color 220ms ease,
+        box-shadow 220ms ease,
+        background-color 220ms ease;
+}
+
+.portal-landing .portal-card-interactive:hover {
+    transform: translateY(-3px);
+    border-color: rgba(13, 148, 136, 0.55);
+    box-shadow: 0 12px 28px -12px rgba(15, 23, 42, 0.12), 0 4px 10px -6px rgba(13, 148, 136, 0.14);
+}
+
+/* Template row subtle lift & highlight */
+.portal-landing .portal-row-interactive {
+    transition:
+        transform 180ms cubic-bezier(0.22, 1, 0.36, 1),
+        background-color 180ms ease,
+        border-color 180ms ease,
+        box-shadow 180ms ease;
+}
+
+.portal-landing .portal-row-interactive:hover {
+    transform: translateY(-2px);
+    background-color: #F8FAF9;
+}
+
+/* Social brand button hover lift (2px) */
+.portal-landing .portal-social-btn {
+    transition:
+        transform 180ms cubic-bezier(0.22, 1, 0.36, 1),
+        box-shadow 180ms ease,
+        filter 180ms ease;
+}
+
+.portal-landing .portal-social-btn:hover {
+    transform: translateY(-2px);
+    filter: brightness(1.08);
+    box-shadow: 0 8px 18px -6px rgba(0, 0, 0, 0.45);
+}
+
+/* Tactile button micro-interaction */
+.portal-landing .portal-btn {
+    transition:
+        background-color 180ms ease,
+        border-color 180ms ease,
+        color 180ms ease,
+        transform 140ms ease,
+        box-shadow 180ms ease;
+}
+
+.portal-landing .portal-btn:active {
+    transform: translateY(1px);
+}
+
+/* Tabular numbers for stats, quotas, dates */
+.portal-landing .portal-nums {
+    font-variant-numeric: tabular-nums;
+}
+
+/* Editorial rich text typography inside Announcement Modal */
+.portal-prose {
+    color: #334155;
+    font-size: 15px;
+    line-height: 1.75;
+    word-break: break-word;
+}
+
+.portal-prose p {
+    margin-bottom: 1em;
+}
+
+.portal-prose h1,
+.portal-prose h2,
+.portal-prose h3,
+.portal-prose h4 {
+    color: #0F172A;
+    font-weight: 700;
+    margin-top: 1.35em;
+    margin-bottom: 0.6em;
+    line-height: 1.35;
+}
+
+.portal-prose ul,
+.portal-prose ol {
+    padding-left: 1.4em;
+    margin-bottom: 1em;
+}
+
+.portal-prose li {
+    margin-bottom: 0.4em;
+}
+
+.portal-prose a {
+    color: #0D9488;
+    text-decoration: underline;
+    text-underline-offset: 2px;
+}
+
+.portal-prose table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 1.2em 0;
+    font-size: 13.5px;
+}
+
+.portal-prose th,
+.portal-prose td {
+    border: 1px solid #E2E8F0;
+    padding: 8px 12px;
+    text-align: left;
+}
+
+.portal-prose th {
+    background-color: #F8FAF9;
+    font-weight: 600;
+    color: #0F172A;
+}
+
+.portal-prose img {
+    max-width: 100%;
+    height: auto;
+    border-radius: 8px;
+    margin: 1em 0;
+}
+
+/* Reduced motion preference */
+@media (prefers-reduced-motion: reduce) {
+    .portal-landing .portal-enter,
+    .portal-landing .portal-enter-d1,
+    .portal-landing .portal-enter-d2,
+    .portal-landing .portal-enter-d3,
+    .portal-landing .portal-enter-d4,
+    .portal-landing .portal-enter-frame,
+    .portal-landing .portal-pulse,
+    .portal-landing .portal-ping,
+    .portal-landing .portal-scroll-bounce,
+    .portal-landing .portal-campus-drift {
+        animation: none !important;
+        opacity: 1 !important;
+        transform: none !important;
+    }
+
+    .portal-landing .portal-line-flow::after {
+        animation: none !important;
+        display: none;
+    }
+
+    .portal-landing .portal-card-interactive,
+    .portal-landing .portal-row-interactive,
+    .portal-landing .portal-social-btn,
+    .portal-landing .portal-btn {
+        transition: none !important;
+    }
+
+    .portal-landing .portal-card-interactive:hover,
+    .portal-landing .portal-row-interactive:hover,
+    .portal-landing .portal-social-btn:hover,
+    .portal-landing .portal-btn:active {
+        transform: none !important;
+    }
+}

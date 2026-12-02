@@ -143,7 +143,7 @@ export default function TitleAdjustmentModal({
                     signatureImageId: null,
                 });
 
-                message.success('Đã nộp phiếu đề nghị điều chỉnh tên đề tài BM02-A thành công!');
+                message.success('Đã nộp Phiếu đề nghị điều chỉnh tên đề tài ĐATN thành công!');
                 form.resetFields();
                 await Promise.all([
                     queryClient.invalidateQueries({ queryKey: bm02aKeys.byRegistration(scope, regId) }),
@@ -154,7 +154,7 @@ export default function TitleAdjustmentModal({
                 message.error(createRes.message || 'Không thể tạo đơn điều chỉnh.');
             }
         } catch (error) {
-            message.error(error.message || 'Đã có lỗi xảy ra khi nộp đơn BM02-A.');
+            message.error(error.message || 'Đã có lỗi xảy ra khi nộp Phiếu đề nghị điều chỉnh tên đề tài ĐATN.');
         } finally {
             setSubmitting(false);
         }
@@ -183,7 +183,7 @@ export default function TitleAdjustmentModal({
                     signatureImageId: null,
                 });
 
-                message.success('Đã nộp lại phiếu BM02-A phiên bản v2 thành công!');
+                message.success('Đã nộp lại Phiếu đề nghị điều chỉnh tên đề tài ĐATN phiên bản v2 thành công!');
                 revisionForm.resetFields();
                 await Promise.all([
                     queryClient.invalidateQueries({ queryKey: bm02aKeys.byRegistration(scope, regId) }),
@@ -194,7 +194,7 @@ export default function TitleAdjustmentModal({
                 message.error(revRes.message || 'Không thể nộp lại bản sửa.');
             }
         } catch (error) {
-            message.error(error.message || 'Lỗi khi nộp lại bản sửa BM02-A.');
+            message.error(error.message || 'Lỗi khi nộp lại bản sửa Phiếu đề nghị điều chỉnh tên đề tài ĐATN.');
         } finally {
             setSubmitting(false);
         }
@@ -208,7 +208,7 @@ export default function TitleAdjustmentModal({
             title={(
                 <div className="flex items-center gap-2 text-base font-semibold text-slate-800">
                     <AuditOutlined className="text-[#0052a3]" />
-                    <span>Phiếu đề nghị điều chỉnh tên đề tài (BM02-A)</span>
+                    <span>Phiếu đề nghị điều chỉnh tên đề tài ĐATN</span>
                 </div>
             )}
             open={open}
@@ -231,7 +231,7 @@ export default function TitleAdjustmentModal({
                         }
                         description={
                             adjustmentDeadline
-                                ? `Thời hạn nộp BM02-A: đến hết ${adjustmentDeadline.format('DD/MM/YYYY HH:mm')}. Phiếu gồm chuỗi 3 chữ ký điện tử nội bộ (Sinh viên -> GVHD -> Phụ trách bộ môn).`
+                                ? `Thời hạn nộp Phiếu đề nghị điều chỉnh tên đề tài ĐATN: đến hết ${adjustmentDeadline.format('DD/MM/YYYY HH:mm')}. Phiếu gồm chuỗi 3 chữ ký điện tử nội bộ (Sinh viên -> GVHD -> Phụ trách bộ môn).`
                                 : 'Chưa xác định thời điểm công bố Quyết định giao đề tài.'
                         }
                     />
@@ -292,7 +292,7 @@ export default function TitleAdjustmentModal({
                             <Alert
                                 type="warning"
                                 showIcon
-                                title="Yêu cầu chỉnh sửa phiếu BM02-A"
+                                title="Yêu cầu chỉnh sửa Phiếu đề nghị điều chỉnh tên đề tài ĐATN"
                                 description={
                                     <div>
                                         <div><strong>Người trả:</strong> {currentVersion?.returnedByRole || 'GVHD'}</div>
@@ -335,7 +335,7 @@ export default function TitleAdjustmentModal({
                                             icon={<PrinterOutlined />}
                                             onClick={() => setPrintModalOpen(true)}
                                         >
-                                            In Đơn BM02-A
+                                            In Phiếu đề nghị điều chỉnh tên đề tài ĐATN
                                         </Button>
                                         <Button icon={<CloseCircleOutlined />} onClick={onClose}>
                                             Đóng
@@ -355,7 +355,7 @@ export default function TitleAdjustmentModal({
                                 <Alert
                                     type="error"
                                     showIcon
-                                    title="Không thể gửi lại phiếu BM02-A"
+                                    title="Không thể gửi lại Phiếu đề nghị điều chỉnh tên đề tài ĐATN"
                                     description={
                                         isExpired
                                             ? 'Cửa sổ 168 giờ đã kết thúc. Bạn không thể gửi lại bản sửa đổi.'
@@ -368,7 +368,7 @@ export default function TitleAdjustmentModal({
                         /* Case 2: Request already exists and in workflow */
                         <div className="p-4 bg-slate-50 rounded-xl border border-slate-200 space-y-3">
                             <div className="flex items-center justify-between">
-                                <span className="font-semibold text-slate-800">Thông tin phiếu BM02-A hiện hành:</span>
+                                <span className="font-semibold text-slate-800">Thông tin Phiếu đề nghị điều chỉnh tên đề tài ĐATN hiện hành:</span>
                                 <Tag color="blue">Phiên bản v{latestRequest.currentVersionNumber || 1}</Tag>
                             </div>
                             <div className="text-sm">
@@ -383,7 +383,7 @@ export default function TitleAdjustmentModal({
                                         rel="noopener noreferrer"
                                         className="text-blue-600 hover:underline text-xs"
                                     >
-                                        Xem tệp PDF BM02-A đã hoàn tất 3 chữ ký
+                                        Xem tệp PDF Phiếu đề nghị điều chỉnh tên đề tài ĐATN đã hoàn tất 3 chữ ký
                                     </a>
                                 </div>
                             )}
@@ -392,7 +392,7 @@ export default function TitleAdjustmentModal({
                                     icon={<PrinterOutlined />}
                                     onClick={() => setPrintModalOpen(true)}
                                 >
-                                    In Đơn BM02-A
+                                    In Phiếu đề nghị điều chỉnh tên đề tài ĐATN
                                 </Button>
                                 <Button icon={<CloseCircleOutlined />} onClick={onClose}>
                                     Đóng

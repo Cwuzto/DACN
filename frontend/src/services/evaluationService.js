@@ -138,7 +138,7 @@ const evaluationService = {
         try {
             return await api.post(`/evaluations/bm01-submit/${registrationId}`, data, idempotencyConfig());
         } catch (error) {
-            throw wrapServiceError(error, 'Đã xảy ra lỗi khi nộp đề cương BM01');
+            throw wrapServiceError(error, 'Đã xảy ra lỗi khi nộp Đề cương đề tài ĐATN');
         }
     },
 
@@ -146,7 +146,7 @@ const evaluationService = {
         try {
             return await api.post(`/evaluations/bm01-resubmit/${registrationId}`, data, idempotencyConfig());
         } catch (error) {
-            throw wrapServiceError(error, 'Đã xảy ra lỗi khi nộp lại đề cương BM01');
+            throw wrapServiceError(error, 'Đã xảy ra lỗi khi nộp lại Đề cương đề tài ĐATN');
         }
     },
 
@@ -154,7 +154,7 @@ const evaluationService = {
         try {
             return await api.post(`/evaluations/bm01-gvhd-approve/${registrationId}`, data, idempotencyConfig());
         } catch (error) {
-            throw wrapServiceError(error, 'Đã xảy ra lỗi khi thẩm định đề cương BM01');
+            throw wrapServiceError(error, 'Đã xảy ra lỗi khi thẩm định Đề cương đề tài ĐATN');
         }
     },
 
@@ -162,7 +162,7 @@ const evaluationService = {
         try {
             return await api.post('/evaluations/bm04-submit', data);
         } catch (error) {
-            throw wrapServiceError(error, 'Đã xảy ra lỗi khi nộp phiếu BM04');
+            throw wrapServiceError(error, 'Đã xảy ra lỗi khi nộp Phiếu nhận xét');
         }
     },
 
@@ -170,7 +170,7 @@ const evaluationService = {
         try {
             return await api.get(`/evaluations/bm04/${registrationId}`);
         } catch (error) {
-            throw wrapServiceError(error, 'Đã xảy ra lỗi khi lấy phiếu đánh giá BM04');
+            throw wrapServiceError(error, 'Đã xảy ra lỗi khi lấy Phiếu nhận xét');
         }
     },
 
@@ -178,7 +178,7 @@ const evaluationService = {
         try {
             return await api.post('/evaluations/checkpoint-issue', data, idempotencyConfig());
         } catch (error) {
-            throw wrapServiceError(error, 'Đã xảy ra lỗi khi phát hành biên bản BM03 Checkpoint');
+            throw wrapServiceError(error, 'Đã xảy ra lỗi khi phát hành biên bản Checkpoint Phiếu theo dõi tiến độ');
         }
     },
 
@@ -186,7 +186,7 @@ const evaluationService = {
         try {
             return await api.post('/evaluations/checkpoint-sign', data, idempotencyConfig());
         } catch (error) {
-            throw wrapServiceError(error, 'Đã xảy ra lỗi khi ký xác nhận biên bản BM03 Checkpoint');
+            throw wrapServiceError(error, 'Đã xảy ra lỗi khi ký xác nhận biên bản Checkpoint Phiếu theo dõi tiến độ');
         }
     },
 
@@ -237,7 +237,7 @@ const evaluationService = {
         try {
             return await api.get(`/bm03/${registrationId}`);
         } catch (error) {
-            throw wrapServiceError(error, 'Đã xảy ra lỗi khi tải phiếu BM03');
+            throw wrapServiceError(error, 'Đã xảy ra lỗi khi tải Phiếu theo dõi tiến độ');
         }
     },
 
@@ -270,7 +270,7 @@ const evaluationService = {
         try {
             return await api.post(`/bm03/${bm03RecordId}/advisor-sign`, data, idempotencyConfig(data.idempotencyKey));
         } catch (error) {
-            throw wrapServiceError(error, 'Đã xảy ra lỗi khi GVHD ký toàn phiếu BM03');
+            throw wrapServiceError(error, 'Đã xảy ra lỗi khi GVHD ký toàn Phiếu theo dõi tiến độ');
         }
     },
 
@@ -286,7 +286,7 @@ const evaluationService = {
             const endpoint = payload.action === 'DECLINED_TO_ACKNOWLEDGE' ? 'student-decline' : 'student-acknowledge';
             return await api.post(`/bm03/${bm03RecordId}/${endpoint}`, payload, idempotencyConfig(payload.idempotencyKey));
         } catch (error) {
-            throw wrapServiceError(error, 'Đã xảy ra lỗi khi sinh viên xác nhận BM03');
+            throw wrapServiceError(error, 'Đã xảy ra lỗi khi sinh viên xác nhận Phiếu theo dõi tiến độ');
         }
     },
 
@@ -302,7 +302,7 @@ const evaluationService = {
         try {
             return await api.post(`/bm03/stop-reviews/${stopReviewId}/decision`, data, idempotencyConfig(data.idempotencyKey));
         } catch (error) {
-            throw wrapServiceError(error, 'Đã xảy ra lỗi khi thẩm định đề nghị dừng BM03');
+            throw wrapServiceError(error, 'Đã xảy ra lỗi khi thẩm định đề nghị dừng đề tài theo Phiếu theo dõi tiến độ');
         }
     },
 
@@ -310,7 +310,7 @@ const evaluationService = {
         try {
             return await api.get('/bm03/stop-reviews', { params });
         } catch (error) {
-            throw wrapServiceError(error, 'Đã xảy ra lỗi khi tải danh sách đề nghị dừng BM03');
+            throw wrapServiceError(error, 'Đã xảy ra lỗi khi tải danh sách đề nghị dừng đề tài theo Phiếu theo dõi tiến độ');
         }
     },
 
@@ -321,7 +321,7 @@ const evaluationService = {
         try {
             return await api.get(`/bm04/${registrationId}`);
         } catch (error) {
-            throw wrapServiceError(error, 'Đã xảy ra lỗi khi tải phiếu BM04');
+            throw wrapServiceError(error, 'Đã xảy ra lỗi khi tải Phiếu nhận xét');
         }
     },
 
@@ -329,7 +329,7 @@ const evaluationService = {
         try {
             return await api.post(`/bm04/${registrationId}/save-draft`, data);
         } catch (error) {
-            throw wrapServiceError(error, 'Đã xảy ra lỗi khi lưu nháp phiếu BM04');
+            throw wrapServiceError(error, 'Đã xảy ra lỗi khi lưu nháp Phiếu nhận xét');
         }
     },
 
@@ -337,7 +337,7 @@ const evaluationService = {
         try {
             return await api.post(`/bm04/${registrationId}/sign-submit`, data, idempotencyConfig(data.idempotencyKey));
         } catch (error) {
-            throw wrapServiceError(error, 'Đã xảy ra lỗi khi ký và nộp phiếu BM04');
+            throw wrapServiceError(error, 'Đã xảy ra lỗi khi ký và nộp Phiếu nhận xét');
         }
     },
 
@@ -345,7 +345,7 @@ const evaluationService = {
         try {
             return await api.post(`/bm04/defense-reviews/${reviewId}/request-more-info`, data, idempotencyConfig(data.idempotencyKey));
         } catch (error) {
-            throw wrapServiceError(error, 'Đã xảy ra lỗi khi yêu cầu bổ sung thông tin BM04');
+            throw wrapServiceError(error, 'Đã xảy ra lỗi khi yêu cầu bổ sung thông tin Phiếu nhận xét');
         }
     },
 
@@ -353,7 +353,7 @@ const evaluationService = {
         try {
             return await api.post(`/bm04/defense-reviews/${reviewId}/decision`, data, idempotencyConfig(data.idempotencyKey));
         } catch (error) {
-            throw wrapServiceError(error, 'Đã xảy ra lỗi khi thẩm định đề nghị không cho bảo vệ BM04');
+            throw wrapServiceError(error, 'Đã xảy ra lỗi khi thẩm định đề nghị không cho bảo vệ (Phiếu nhận xét)');
         }
     },
 
@@ -361,7 +361,7 @@ const evaluationService = {
         try {
             return await api.get('/bm04/defense-reviews', { params });
         } catch (error) {
-            throw wrapServiceError(error, 'Đã xảy ra lỗi khi tải danh sách thẩm định BM04');
+            throw wrapServiceError(error, 'Đã xảy ra lỗi khi tải danh sách thẩm định Phiếu nhận xét');
         }
     },
 

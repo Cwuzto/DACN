@@ -54,10 +54,10 @@ export default function BM01WatchList({ items = [], onOpenStudent }) {
             <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-3">
                 <div>
                     <h2 className="text-base font-bold text-slate-900 m-0">
-                        Sinh viên chưa nộp BM01
+                        Sinh viên chưa nộp Đề cương đề tài ĐATN
                     </h2>
                     <p className="text-xs text-slate-500 m-0 mt-0.5">
-                        Theo dõi tiến độ nộp đề cương BM01 của sinh viên hướng dẫn; hệ thống tự động gửi nhắc theo hạn đợt.
+                        Theo dõi tiến độ nộp Đề cương đề tài ĐATN của sinh viên hướng dẫn; hệ thống tự động gửi nhắc theo hạn đợt.
                     </p>
                 </div>
                 <Tag color={items.length > 0 ? 'orange' : 'default'} className="m-0 font-semibold self-start sm:self-center">
@@ -69,7 +69,7 @@ export default function BM01WatchList({ items = [], onOpenStudent }) {
                 <div className="py-6">
                     <Empty
                         image={Empty.PRESENTED_IMAGE_SIMPLE}
-                        description="Không có sinh viên chưa nộp BM01"
+                        description="Không có sinh viên chưa nộp Đề cương đề tài ĐATN"
                     />
                 </div>
             ) : (
@@ -112,7 +112,7 @@ export default function BM01WatchList({ items = [], onOpenStudent }) {
                                         <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-1 sm:gap-3 text-xs text-slate-500 pt-0.5">
                                             <span className="inline-flex items-center gap-1">
                                                 <ClockCircleOutlined />
-                                                Hạn nộp BM01: {deadline.dueText}
+                                                Hạn nộp Đề cương đề tài ĐATN: {deadline.dueText}
                                             </span>
                                             <span className="inline-flex items-center gap-1">
                                                 <BellOutlined />

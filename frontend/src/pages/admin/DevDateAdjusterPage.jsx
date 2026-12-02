@@ -47,19 +47,19 @@ const MILESTONE_FIELDS = [
     },
     {
         name: 'outlineSubmissionOpenAt',
-        label: '3. Mở nộp đề cương (BM01)',
+        label: '3. Mở nộp Đề cương đề tài ĐATN',
         hint: 'Thời điểm mở cổng nộp đề cương chi tiết PDF.',
         required: false,
     },
     {
         name: 'outlineSubmissionDeadline',
-        label: '4. Hạn nộp đề cương (BM01)',
+        label: '4. Hạn nộp Đề cương đề tài ĐATN',
         hint: 'Hạn cuối sinh viên nộp đề cương chi tiết.',
         required: false,
     },
     {
         name: 'bm03MidtermEvaluationOpenAt',
-        label: '5. Mở đánh giá BM03 giữa kỳ',
+        label: '5. Mở đánh giá giữa kỳ (Phiếu theo dõi tiến độ)',
         hint: 'GVHD thực hiện đánh giá tiến độ giữa kỳ.',
         required: false,
     },
@@ -71,14 +71,14 @@ const MILESTONE_FIELDS = [
     },
     {
         name: 'bm03FinalizationOpenAt',
-        label: '7. Mở chốt BM03 cuối kỳ',
+        label: '7. Mở chốt cuối kỳ (Phiếu theo dõi tiến độ)',
         hint: 'Mốc GVHD đánh giá cuối kỳ và xác nhận đủ điều kiện bảo vệ.',
         required: false,
     },
     {
         name: 'defenseDate',
         label: '8. Ngày dự kiến bảo vệ',
-        hint: 'Thời điểm tổ chức các hội đồng bảo vệ đồ án (BM04).',
+        hint: 'Thời điểm tổ chức các hội đồng bảo vệ đồ án (Phiếu nhận xét).',
         required: false,
     },
     {
@@ -130,8 +130,8 @@ const STAGE_PRESETS = [
     },
     {
         key: 'bm01',
-        label: 'Nộp Đề cương (BM01)',
-        description: 'Đã đóng đăng ký, đang mở cổng nộp đề cương BM01.',
+        label: 'Nộp Đề cương đề tài ĐATN',
+        description: 'Đã đóng đăng ký, đang mở cổng nộp Đề cương đề tài ĐATN.',
         tagColor: 'cyan',
         status: 'ONGOING',
         registrationOpen: false,
@@ -149,8 +149,8 @@ const STAGE_PRESETS = [
     },
     {
         key: 'bm03-midterm',
-        label: 'Đánh giá Giữa kỳ (BM03)',
-        description: 'Đang trong giai đoạn GVHD đánh giá giữa kỳ BM03.',
+        label: 'Đánh giá Giữa kỳ (Phiếu theo dõi tiến độ)',
+        description: 'Đang trong giai đoạn GVHD đánh giá giữa kỳ Phiếu theo dõi tiến độ.',
         tagColor: 'green',
         status: 'ONGOING',
         registrationOpen: false,
@@ -168,7 +168,7 @@ const STAGE_PRESETS = [
     },
     {
         key: 'bm03-final',
-        label: 'Chốt BM03 Cuối kỳ',
+        label: 'Chốt Phiếu theo dõi tiến độ Cuối kỳ',
         description: 'Mở chốt đánh giá cuối kỳ trước khi vào bảo vệ.',
         tagColor: 'teal',
         status: 'ONGOING',
@@ -187,8 +187,8 @@ const STAGE_PRESETS = [
     },
     {
         key: 'defense',
-        label: 'Đang Bảo vệ (BM04)',
-        description: 'Đang tổ chức hội đồng chấm điểm bảo vệ BM04.',
+        label: 'Đang Bảo vệ (Phiếu nhận xét)',
+        description: 'Đang tổ chức hội đồng chấm điểm bảo vệ (Phiếu nhận xét).',
         tagColor: 'purple',
         status: 'DEFENSE',
         registrationOpen: false,

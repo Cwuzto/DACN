@@ -46,7 +46,7 @@ export default function ArchivalCrossCheckModal({
             render: (field) => <span className="font-semibold text-xs text-slate-800">{field}</span>,
         },
         {
-            title: 'Dữ liệu pháp lý (Hệ thống / BM02 / BM02-A)',
+            title: 'Dữ liệu pháp lý (Hệ thống / Đơn đăng ký đề tài ĐATN / Phiếu đề nghị điều chỉnh tên đề tài ĐATN)',
             dataIndex: 'expected',
             key: 'expected',
             render: (val) => <span className="text-xs text-teal-800 font-medium">{val || '—'}</span>,
@@ -133,7 +133,7 @@ export default function ArchivalCrossCheckModal({
                         {effectiveTitle && (
                             <div className="p-3 bg-slate-50 rounded-lg border border-slate-200">
                                 <div className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
-                                    Tên đề tài pháp lý có hiệu lực (BM02 / Phụ lục BM02-A)
+                                    Tên đề tài pháp lý có hiệu lực (Đơn đăng ký đề tài ĐATN / Phụ lục Phiếu đề nghị điều chỉnh tên đề tài ĐATN)
                                 </div>
                                 <div className="text-xs font-bold text-slate-900 mt-1">
                                     {effectiveTitle}

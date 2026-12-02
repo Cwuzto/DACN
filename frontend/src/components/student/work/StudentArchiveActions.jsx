@@ -373,7 +373,7 @@ export default function StudentArchiveActions({
                         type="info"
                         showIcon
                         title="Yêu cầu nộp tài liệu trước bảo vệ"
-                        description="Bắt buộc nộp bản thảo báo cáo, slide hoặc mã nguồn trước khi GVHD có thể đánh giá và ký duyệt Phiếu nhận xét (BM04)."
+                        description="Bắt buộc nộp bản thảo báo cáo, slide hoặc mã nguồn trước khi GVHD có thể đánh giá và ký duyệt Phiếu nhận xét."
                     />
 
                     <div className="space-y-3">

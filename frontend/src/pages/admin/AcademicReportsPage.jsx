@@ -370,7 +370,7 @@ export default function AcademicReportsPage() {
             ),
         },
         {
-            title: 'Đã nhận xét BM04',
+            title: 'Đã lập Phiếu nhận xét',
             dataIndex: 'bm04ReviewedCount',
             key: 'bm04ReviewedCount',
             width: 140,
@@ -382,7 +382,7 @@ export default function AcademicReportsPage() {
             ),
         },
         {
-            title: 'Đồng ý BV (BM04)',
+            title: 'Đồng ý BV (Phiếu nhận xét)',
             dataIndex: 'bm04AgreedCount',
             key: 'bm04AgreedCount',
             width: 140,
@@ -769,7 +769,7 @@ export default function AcademicReportsPage() {
                                 <div className="space-y-4 pt-2">
                                     <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-3">
                                         <p className="text-slate-500 text-sm">
-                                            Theo dõi khối lượng hướng dẫn, trạng thái nhận xét định tính BM04 và điểm Hội đồng bảo vệ BM05 đã công bố
+                                            Theo dõi khối lượng hướng dẫn, trạng thái Phiếu nhận xét định tính và điểm Hội đồng bảo vệ BM05 đã công bố
                                         </p>
                                         <div className="w-72">
                                             <Input

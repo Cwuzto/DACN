@@ -95,12 +95,12 @@ const WITHDRAWABLE_STATUSES = ['APPROVED', 'BM01_SUBMITTED', 'BM01_PASSED', 'BM0
 
 const NEXT_ACTION_CTA_LABELS = {
     REGISTER_TOPIC: 'Đăng ký đề tài',
-    SUBMIT_BM01: 'Nộp BM01',
-    REVISE_BM01: 'Sửa & nộp lại BM01',
-    SUBMIT_BM02: 'Nộp hồ sơ BM02',
-    SIGN_BM03: 'Ký biên bản BM03',
-    APPEAL_BM03: 'Gửi giải trình BM03',
-    SUBMIT_PROGRESS_BM03: 'Cập nhật tiến độ BM03',
+    SUBMIT_BM01: 'Nộp Đề cương đề tài ĐATN',
+    REVISE_BM01: 'Sửa & nộp lại Đề cương đề tài ĐATN',
+    SUBMIT_BM02: 'Nộp Đơn đăng ký đề tài ĐATN',
+    SIGN_BM03: 'Ký Phiếu theo dõi tiến độ',
+    APPEAL_BM03: 'Gửi giải trình Phiếu theo dõi tiến độ',
+    SUBMIT_PROGRESS_BM03: 'Cập nhật Phiếu theo dõi tiến độ',
     PREPARE_DEFENSE: 'Chuẩn bị bảo vệ',
     SUBMIT_ARCHIVE: 'Nộp lưu chiểu',
     VIEW_GRADES_CERTIFICATE: 'Xem kết quả',
@@ -217,7 +217,7 @@ export default function StudentDashboardPage() {
                 case 'BM02_DECISION':
                     if (currentRegistration?.decisionNumber) return currentRegistration.decisionNumber;
                     if (state === 'completed') return 'Đã ban hành QĐ';
-                    if (state === 'active') return 'Hoàn thiện đơn BM02';
+                    if (state === 'active') return 'Hoàn thiện Đơn đăng ký đề tài ĐATN';
                     return 'Chờ ban hành';
                 case 'PROGRESS':
                     if (state === 'completed') return 'Đạt tiến độ';
@@ -225,7 +225,7 @@ export default function StudentDashboardPage() {
                     return 'Trong học kỳ';
                 case 'PRE_DEFENSE':
                     if (state === 'completed') return 'Đủ điều kiện BV';
-                    if (state === 'active') return 'Đánh giá BM04';
+                    if (state === 'active') return 'Đánh giá Phiếu nhận xét';
                     return 'Trước bảo vệ';
                 case 'DEFENSE_ARCHIVE':
                     if (status === 'COMPLETED') return 'Hoàn tất lưu chiểu';
@@ -371,7 +371,7 @@ export default function StudentDashboardPage() {
                     comment: bm03AckComment.trim() || undefined,
                 },
             });
-            message.success('Đã gửi phản hồi xác nhận BM03 thành công!');
+            message.success('Đã gửi phản hồi xác nhận Phiếu theo dõi tiến độ thành công!');
             setBm03AckModalOpen(false);
             setBm03AckComment('');
         } catch (error) {
@@ -476,18 +476,18 @@ export default function StudentDashboardPage() {
                     showIcon
                     className="sd-animate-in"
                     style={{ '--sd-delay': 0, marginBottom: 20, borderRadius: 12 }}
-                    title={<span style={{ fontWeight: 700, fontSize: 14 }}>Xác nhận đã biết Phiếu theo dõi tiến độ BM03 (Thời hạn 48 giờ)</span>}
+                    title={<span style={{ fontWeight: 700, fontSize: 14 }}>Xác nhận đã biết Phiếu theo dõi tiến độ (Thời hạn 48 giờ)</span>}
                     description={
                         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mt-1.5">
                             <div>
-                                GVHD đã ký xác nhận toàn phiếu BM03. Bạn có 48 giờ để xác nhận đã biết (Hạn chót: {bm03Record.studentAckDeadlineAt ? dayjs(bm03Record.studentAckDeadlineAt).format('DD/MM/YYYY HH:mm') : '48 giờ'}).
+                                GVHD đã ký xác nhận toàn Phiếu theo dõi tiến độ. Bạn có 48 giờ để xác nhận đã biết (Hạn chót: {bm03Record.studentAckDeadlineAt ? dayjs(bm03Record.studentAckDeadlineAt).format('DD/MM/YYYY HH:mm') : '48 giờ'}).
                             </div>
                             <Button
                                 type="primary"
                                 icon={<FileDoneOutlined />}
                                 onClick={() => setBm03AckModalOpen(true)}
                             >
-                                Ký xác nhận đã biết BM03
+                                Ký xác nhận đã biết Phiếu theo dõi tiến độ
                             </Button>
                         </div>
                     }
@@ -619,7 +619,7 @@ export default function StudentDashboardPage() {
                                         href={bm03Record.finalPdfFileUrl}
                                         target="_blank"
                                     >
-                                        Tải PDF BM03
+                                        Tải PDF Phiếu theo dõi tiến độ
                                     </Button>
                                 )}
                                 {bm04Record?.finalPdfFileUrl && (
@@ -629,7 +629,7 @@ export default function StudentDashboardPage() {
                                         href={bm04Record.finalPdfFileUrl}
                                         target="_blank"
                                     >
-                                        Tải PDF BM04
+                                        Tải PDF Phiếu nhận xét
                                     </Button>
                                 )}
                                 <Button
@@ -952,7 +952,7 @@ export default function StudentDashboardPage() {
                     <div>
                         <div className="sd-kpi-label">Số buổi trao đổi GVHD</div>
                         <div className="sd-kpi-value">{dashboardData?.meetingLogsCount ?? 0} buổi</div>
-                        <div className="sd-kpi-hint">Nhật ký hướng dẫn BM03</div>
+                        <div className="sd-kpi-hint">Phiếu theo dõi tiến độ</div>
                     </div>
                 </div>
 
@@ -986,7 +986,7 @@ export default function StudentDashboardPage() {
                                 </div>
                             );
                         })()}
-                        <div className="sd-kpi-hint">Phiếu nhận xét BM04</div>
+                        <div className="sd-kpi-hint">Phiếu nhận xét</div>
                     </div>
                 </div>
             </div>
@@ -1028,13 +1028,13 @@ export default function StudentDashboardPage() {
                                     <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                                         <ScheduleOutlined style={{ color: '#0F766E', fontSize: 16 }} />
                                         <span style={{ fontWeight: 700, fontSize: 13, color: '#0F766E' }}>
-                                            Kênh trao đổi học vụ định kỳ (BM03)
+                                            Kênh trao đổi học vụ định kỳ (Phiếu theo dõi tiến độ)
                                         </span>
                                     </div>
                                     <span className="tag teal">{dashboardData?.meetingLogsCount ?? 0} buổi đã ghi nhận</span>
                                 </div>
                                 <p style={{ fontSize: 12, color: '#115E59', marginTop: 6, marginBottom: 10, lineHeight: 1.5 }}>
-                                    Tiến độ đồ án được theo dõi trực tiếp thông qua Sổ theo dõi tiến độ BM03. Sinh viên làm việc định kỳ với GVHD để cập nhật nhật ký trao đổi, khối lượng thực hiện và đánh giá các mốc Checkpoint.
+                                    Tiến độ đồ án được theo dõi trực tiếp thông qua Phiếu theo dõi tiến độ. Sinh viên làm việc định kỳ với GVHD để cập nhật nhật ký trao đổi, khối lượng thực hiện và đánh giá các mốc Checkpoint.
                                 </p>
                                 <Button
                                     size="small"
@@ -1045,7 +1045,7 @@ export default function StudentDashboardPage() {
                                             : '/student/submissions?work=BM03'
                                     )}
                                 >
-                                    Xem sổ theo dõi tiến độ BM03
+                                    Xem Phiếu theo dõi tiến độ
                                 </Button>
                             </div>
 
@@ -1080,7 +1080,7 @@ export default function StudentDashboardPage() {
                         <div style={{ padding: '16px 18px', display: 'flex', flexDirection: 'column', gap: 12 }}>
                             <div className="sd-notice-item is-highlight">
                                 <div style={{ fontWeight: 700, fontSize: 12.5, color: '#0F766E' }}>
-                                    Lưu ý mốc thời gian nộp biểu mẫu BM01–BM04
+                                    Lưu ý mốc thời gian nộp các biểu mẫu ĐATN
                                 </div>
                                 <div style={{ fontSize: 11.5, color: '#115E59', marginTop: 3 }}>
                                     Theo dõi sát ngày đến hạn ngay bên dưới từng mốc trên thanh Lộ trình để nộp hồ sơ đúng quy định.
@@ -1118,13 +1118,13 @@ export default function StudentDashboardPage() {
                         <div style={{ padding: '16px 18px' }}>
                             <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
                                 <div className="sd-template-item">
-                                    <span>Đề cương nghiên cứu chi tiết (BM01)</span>
+                                    <span>Đề cương đề tài ĐATN</span>
                                     <Tooltip title="Biểu mẫu chuẩn sẽ được công bố theo thông báo của Nhà trường">
                                         <Button size="small" disabled icon={<DownloadOutlined />}>Tải về</Button>
                                     </Tooltip>
                                 </div>
                                 <div className="sd-template-item">
-                                    <span>Nhật ký &amp; Đánh giá tiến độ (BM03)</span>
+                                    <span>Phiếu theo dõi tiến độ</span>
                                     <Tooltip title="Biểu mẫu chuẩn sẽ được công bố theo thông báo của Nhà trường">
                                         <Button size="small" disabled icon={<DownloadOutlined />}>Tải về</Button>
                                     </Tooltip>
@@ -1218,7 +1218,7 @@ export default function StudentDashboardPage() {
                 title={
                     <div className="flex items-center gap-2 font-semibold">
                         <FileDoneOutlined className="text-teal-600" />
-                        <span>Xác Nhận Đã Biết Phiếu Theo Dõi Tiến Độ (BM03)</span>
+                        <span>Xác Nhận Đã Biết Phiếu Theo Dõi Tiến Độ</span>
                     </div>
                 }
                 open={bm03AckModalOpen}
@@ -1231,7 +1231,7 @@ export default function StudentDashboardPage() {
                         type="info"
                         showIcon
                         title="Thời hạn phản hồi: 48 giờ"
-                        description={`Biểu mẫu BM03 đã được GVHD hoàn tất và ký số lúc ${bm03Record?.advisorSignedAt ? dayjs(bm03Record.advisorSignedAt).format('DD/MM/YYYY HH:mm') : '---'}. Sinh viên vui lòng đọc kỹ nội dung và chọn 1 trong 3 hình thức phản hồi.`}
+                        description={`Phiếu theo dõi tiến độ đã được GVHD hoàn tất và ký số lúc ${bm03Record?.advisorSignedAt ? dayjs(bm03Record.advisorSignedAt).format('DD/MM/YYYY HH:mm') : '---'}. Sinh viên vui lòng đọc kỹ nội dung và chọn 1 trong 3 hình thức phản hồi.`}
                     />
 
                     {bm03Record?.finalPdfFileUrl && (
@@ -1243,7 +1243,7 @@ export default function StudentDashboardPage() {
                                 target="_blank"
                                 className="p-0 text-teal-700"
                             >
-                                Tải PDF BM03 để kiểm tra trước khi xác nhận
+                                Tải PDF Phiếu theo dõi tiến độ để kiểm tra trước khi xác nhận
                             </Button>
                         </div>
                     )}
@@ -1259,7 +1259,7 @@ export default function StudentDashboardPage() {
                                 <Radio value="ACKNOWLEDGED" />
                                 <div>
                                     <div className="font-bold text-slate-800">Ký xác nhận đã biết</div>
-                                    <div className="text-xs text-slate-500">Đồng thuận và xác nhận đã biết đầy đủ kết quả theo dõi tiến độ BM03 của GVHD.</div>
+                                    <div className="text-xs text-slate-500">Đồng thuận và xác nhận đã biết đầy đủ kết quả Phiếu theo dõi tiến độ của GVHD.</div>
                                 </div>
                             </div>
                             <div className="p-3 border rounded-lg hover:bg-slate-50 cursor-pointer flex items-start gap-2.5">

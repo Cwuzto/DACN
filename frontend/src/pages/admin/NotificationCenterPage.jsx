@@ -98,12 +98,12 @@ const AUDIENCE_LABEL_MAP = {
 
 const QUICK_ROUTE_OPTIONS = [
     { value: '/student/topics', label: '/student/topics — Đăng ký & Chọn đề tài (SV)' },
-    { value: '/student/submissions?work=BM01_INITIAL', label: '/student/submissions?work=BM01_INITIAL — Nộp đề cương BM01 (SV)' },
-    { value: '/student/submissions?work=BM02', label: '/student/submissions?work=BM02 — Nộp đơn đăng ký BM02 (SV)' },
+    { value: '/student/submissions?work=BM01_INITIAL', label: 'Nộp Đề cương đề tài ĐATN (SV)' },
+    { value: '/student/submissions?work=BM02', label: 'Nộp Đơn đăng ký đề tài ĐATN (SV)' },
     { value: '/student/submissions?work=SUBMIT_ARCHIVE', label: '/student/submissions?work=SUBMIT_ARCHIVE — Nộp hồ sơ lưu chiểu (SV)' },
     { value: '/student/grades', label: '/student/grades — Lịch bảo vệ & Điểm (SV)' },
     { value: '/lecturer/approvals', label: '/lecturer/approvals — Duyệt đăng ký đề tài (GV)' },
-    { value: '/lecturer/progress', label: '/lecturer/progress — Quản lý tiến độ BM03/BM04 (GV)' },
+    { value: '/lecturer/progress', label: '/lecturer/progress — Quản lý Phiếu theo dõi tiến độ / Phiếu nhận xét (GV)' },
     { value: '/lecturer/grading', label: '/lecturer/grading — Lịch chấm hội đồng (GV)' },
     { value: '/admin/defense-councils', label: '/admin/defense-councils — Hội đồng bảo vệ (Admin)' },
 ];
@@ -120,11 +120,11 @@ const QUICK_TEMPLATES = [
     },
     {
         id: 'bm01-deadline',
-        label: 'Nhắc nộp đề cương BM01',
+        label: 'Nhắc nộp Đề cương đề tài ĐATN',
         type: 'TASK_REMINDER',
         audience: 'ALL_STUDENTS',
-        title: 'Nhắc việc: Hoàn thành và nộp đề cương chi tiết (BM01)',
-        content: 'Sinh viên vui lòng kiểm tra lại cấu trúc đề cương BM01, xin ý kiến góp ý của Giảng viên hướng dẫn và tải bản chính thức lên hệ thống đúng hạn quy định.',
+        title: 'Nhắc việc: Hoàn thành và nộp Đề cương đề tài ĐATN',
+        content: 'Sinh viên vui lòng kiểm tra lại cấu trúc Đề cương đề tài ĐATN, xin ý kiến góp ý của Giảng viên hướng dẫn và tải bản chính thức lên hệ thống đúng hạn quy định.',
         referenceUrl: '/student/submissions?work=BM01_INITIAL',
     },
     {
@@ -738,7 +738,7 @@ function NotificationCenterPage() {
                                                         size="large"
                                                         maxLength={255}
                                                         showCount
-                                                        placeholder="VD: Thông báo gia hạn thời gian nộp đề cương chi tiết BM01"
+                                                        placeholder="VD: Thông báo gia hạn thời gian nộp Đề cương đề tài ĐATN"
                                                     />
                                                 </Form.Item>
 

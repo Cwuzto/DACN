@@ -81,17 +81,17 @@ const REGISTRATION_STATUS_LABELS = {
     BM01_REVISION: 'Chỉnh sửa đề cương',
     BM01_APPROVED: 'Đã duyệt đề cương',
     BM01_PASSED: 'Đạt đề cương',
-    BM02_OPEN: 'Chờ nộp BM02',
-    BM02_SUBMITTED: 'Đã nộp BM02',
-    BM02_NEEDS_REVISION: 'Cần sửa BM02',
-    BM02_REVISION_REQUIRED: 'Cần sửa BM02',
-    BM02_RESUBMITTED: 'Đã nộp lại BM02',
-    BM02_APPROVED: 'Đã duyệt BM02',
+    BM02_OPEN: 'Chờ nộp Đơn đăng ký đề tài ĐATN',
+    BM02_SUBMITTED: 'Đã nộp Đơn đăng ký đề tài ĐATN',
+    BM02_NEEDS_REVISION: 'Cần sửa Đơn đăng ký đề tài ĐATN',
+    BM02_REVISION_REQUIRED: 'Cần sửa Đơn đăng ký đề tài ĐATN',
+    BM02_RESUBMITTED: 'Đã nộp lại Đơn đăng ký đề tài ĐATN',
+    BM02_APPROVED: 'Đã duyệt Đơn đăng ký đề tài ĐATN',
     IN_PROGRESS: 'Đang thực hiện',
-    IN_PROGRESS_BM03: 'Đang đánh giá BM03',
-    BM03_SIGNATURE_PENDING: 'Chờ ký BM03',
-    BM03_PASSED: 'Đạt tiến độ BM03',
-    BM04_REVIEW: 'Chờ nhận xét BM04',
+    IN_PROGRESS_BM03: 'Đang đánh giá Phiếu theo dõi tiến độ',
+    BM03_SIGNATURE_PENDING: 'Chờ ký Phiếu theo dõi tiến độ',
+    BM03_PASSED: 'Đạt Phiếu theo dõi tiến độ',
+    BM04_REVIEW: 'Chờ Phiếu nhận xét',
     DEFENSE_READY: 'Đủ ĐK bảo vệ',
     DEFENSE_ELIGIBLE: 'Đủ ĐK bảo vệ',
     ELIGIBLE_BY_INSTITUTE: 'Đủ ĐK bảo vệ',
@@ -457,7 +457,7 @@ function CouncilAssignmentPage({ forcedCouncilType }) {
         } catch (err) {
             if (err?.blockingRegistrations || err?.error === 'BM02_DEPENDENCY_EXISTS') {
                 setReopenBlockingList(err.blockingRegistrations || []);
-                setReopenError(err.message || 'Không thể mở khóa do sinh viên đã có đơn BM02 / tiến độ kế tiếp gây chặn.');
+                setReopenError(err.message || 'Không thể mở khóa do sinh viên đã có Đơn đăng ký đề tài ĐATN / tiến độ kế tiếp gây chặn.');
             } else {
                 setReopenError(err?.message || 'Lỗi khi mở khóa kết quả hội đồng.');
                 message.error(err?.message || 'Lỗi khi mở khóa kết quả');
@@ -954,7 +954,7 @@ function CouncilAssignmentPage({ forcedCouncilType }) {
             : 'Phân công Hội đồng & Điều phối Ca thi';
 
     const pageSubtitle = forcedCouncilType === 'OUTLINE_REVIEW' || councilTypeFilter === 'OUTLINE_REVIEW'
-        ? 'Quản lý thành lập hội đồng thẩm định BM01, tự động phân bổ sinh viên và xét duyệt đề cương'
+        ? 'Quản lý thành lập hội đồng thẩm định Đề cương đề tài ĐATN, tự động phân bổ sinh viên và xét duyệt đề cương'
         : forcedCouncilType === 'DEFENSE_COUNCIL' || councilTypeFilter === 'DEFENSE_COUNCIL'
             ? 'Quản lý thành lập hội đồng chấm bảo vệ tốt nghiệp, điều phối ca thi và phân công sinh viên'
             : 'Quản lý thành lập hội đồng xét duyệt đề cương và hội đồng chấm bảo vệ khóa luận';
@@ -2001,7 +2001,7 @@ function CouncilAssignmentPage({ forcedCouncilType }) {
                                     {reopenBlockingList && reopenBlockingList.length > 0 && (
                                         <div>
                                             <div className="font-semibold text-xs text-rose-800 mb-1">
-                                                Danh sách sinh viên gây chặn (đã phát sinh đơn BM02 / tiến độ kế tiếp):
+                                                Danh sách sinh viên gây chặn (đã phát sinh Đơn đăng ký đề tài ĐATN / tiến độ kế tiếp):
                                             </div>
                                             <ul className="list-disc pl-5 text-xs text-rose-700 space-y-1">
                                                 {reopenBlockingList.map((item, idx) => (
@@ -2038,7 +2038,7 @@ function CouncilAssignmentPage({ forcedCouncilType }) {
                 title={
                     <div className="flex items-center gap-2">
                         <RobotOutlined className="text-teal-700 text-lg" />
-                        <span className="font-bold text-slate-800 text-base">Xem trước Phân công Tự động HĐ Đề cương (BM01)</span>
+                        <span className="font-bold text-slate-800 text-base">Xem trước Phân công Tự động HĐ Đề cương đề tài ĐATN</span>
                     </div>
                 }
                 open={isPreviewModalVisible}

@@ -7,6 +7,7 @@
 const prisma = require('../config/database');
 const aiProviderService = require('../services/ai/aiProviderService');
 const aiCache = require('../services/ai/aiCache');
+const bm01PdfExtractor = require('../services/ai/bm01PdfExtractor');
 const { resolveEffectiveTopicTitle } = require('../services/topicTitleResolverService');
 
 /**
@@ -38,17 +39,17 @@ function isAdminOrAcademicAffairs(user) {
 /**
  * 1. BM01 Outline Evaluation Copilot
  * POST /api/ai/bm01-copilot
- * Body: { registrationId: number, outlineContent: object }
+ * Body: { registrationId: number, outlineContent?: object, assetId?: string, fileUrl?: string }
  */
 async function bm01Copilot(req, res, next) {
   try {
-    const { registrationId, outlineContent } = req.body;
+    const { registrationId, outlineContent, assetId, fileUrl } = req.body || {};
 
-    if (!registrationId || !outlineContent) {
+    if (!registrationId || (!outlineContent && !assetId && !fileUrl)) {
       return res.status(400).json({
         success: false,
         error: 'BAD_REQUEST',
-        message: 'registrationId và outlineContent là bắt buộc.',
+        message: 'registrationId và outlineContent (hoặc assetId/fileUrl) là bắt buộc.',
       });
     }
 
@@ -105,8 +106,46 @@ async function bm01Copilot(req, res, next) {
       });
     }
 
-    // Check in-memory cache
-    const cacheKeyPayload = { registrationId: regId, outlineContent };
+    // Resolve PDF source: explicit assetId/fileUrl from request, or fallback to latest BM01 submission on registration
+    let resolvedAssetId = typeof assetId === 'string' && assetId.trim() ? assetId.trim() : null;
+    let resolvedFileUrl = typeof fileUrl === 'string' && fileUrl.trim() ? fileUrl.trim() : null;
+
+    if (!resolvedAssetId && !resolvedFileUrl) {
+      if (registration.outlineAssetId) {
+        resolvedAssetId = registration.outlineAssetId;
+      } else if (prisma.submission && typeof prisma.submission.findFirst === 'function') {
+        try {
+          const latestBm01Sub = await prisma.submission.findFirst({
+            where: {
+              registrationId: regId,
+              task: {
+                taskType: { in: ['BM01', 'BM01_INITIAL_SUBMISSION', 'BM01_RESUBMISSION'] },
+              },
+            },
+            orderBy: { submittedAt: 'desc' },
+            select: { assetId: true, fileUrl: true },
+          });
+          if (latestBm01Sub?.assetId) {
+            resolvedAssetId = latestBm01Sub.assetId;
+          } else if (latestBm01Sub?.fileUrl) {
+            resolvedFileUrl = latestBm01Sub.fileUrl;
+          }
+        } catch (_lookupErr) {
+          // Non-fatal: continue with form outlineContent only
+        }
+      }
+    }
+
+    const safeOutlineContent =
+      outlineContent && typeof outlineContent === 'object' ? outlineContent : {};
+
+    // Check in-memory cache (include assetId & fileUrl so uploading a new PDF busts old cache)
+    const cacheKeyPayload = {
+      registrationId: regId,
+      outlineContent: safeOutlineContent,
+      assetId: resolvedAssetId,
+      fileUrl: resolvedFileUrl,
+    };
     const cachedResult = aiCache.get('bm01_copilot', cacheKeyPayload);
     if (cachedResult) {
       return res.json({
@@ -116,8 +155,32 @@ async function bm01Copilot(req, res, next) {
       });
     }
 
+    // Extract PDF text if available
+    let extractedPdf = null;
+    if (resolvedAssetId || resolvedFileUrl) {
+      try {
+        extractedPdf = await bm01PdfExtractor.extractBM01Pdf({
+          assetId: resolvedAssetId,
+          fileUrl: resolvedFileUrl,
+          actor: req.user,
+          registration,
+        });
+      } catch (pdfErr) {
+        if (pdfErr?.statusCode === 403) {
+          return res.status(403).json({
+            success: false,
+            error: 'FORBIDDEN',
+            message: pdfErr.message || 'Bạn không có quyền truy cập tệp PDF BM01 này.',
+          });
+        }
+        console.warn(`[AIController] BM01 PDF extraction warning: ${pdfErr.message}`);
+      }
+    }
+
     // Execute evaluation
-    const result = await aiProviderService.analyzeBM01Outline(outlineContent);
+    const result = await aiProviderService.analyzeBM01Outline(safeOutlineContent, {
+      extractedPdf,
+    });
 
     // Save to cache (default TTL 5 min)
     aiCache.set('bm01_copilot', cacheKeyPayload, result);

@@ -3,7 +3,6 @@ import { Button, Tooltip, Modal, Alert, message, Tag } from 'antd';
 import {
     UploadOutlined,
     PrinterOutlined,
-    RobotOutlined,
     EyeOutlined,
     FilePdfOutlined,
     CloseOutlined,
@@ -16,10 +15,8 @@ import { useQueryClient } from '@tanstack/react-query';
 import outlineService from '../../../services/outlineService';
 import registrationService from '../../../services/registrationService';
 import taskService from '../../../services/taskService';
-import aiService from '../../../services/aiService';
 import HybridBMFormModal from '../../forms/HybridBMFormModal';
 import BMSubmissionViewer from '../../forms/BMSubmissionViewer';
-import BM01CopilotDrawer from '../BM01CopilotDrawer';
 import TitleAdjustmentModal from '../TitleAdjustmentModal';
 import AcademicFormPrintModal from '../../prints/AcademicFormPrintModal';
 import BM01PrintSheet from '../../prints/BM01PrintSheet';
@@ -46,9 +43,6 @@ export default function StudentSubmissionActions({ item, registration, sources =
     const [viewerOpen, setViewerOpen] = useState(false);
     const [viewerSubmission, setViewerSubmission] = useState(null);
     const [viewerSubmissions, setViewerSubmissions] = useState([]);
-    const [copilotOpen, setCopilotOpen] = useState(false);
-    const [copilotLoading, setCopilotLoading] = useState(false);
-    const [copilotData, setCopilotData] = useState(null);
     const [titleAdjustmentOpen, setTitleAdjustmentOpen] = useState(false);
 
     // Print state
@@ -186,48 +180,6 @@ export default function StudentSubmissionActions({ item, registration, sources =
         }
     };
 
-    // AI Copilot trigger
-    const handleOpenCopilot = async (targetTask) => {
-        setCopilotOpen(true);
-        setCopilotLoading(true);
-        try {
-            let draftContent = {};
-            const lastSub = targetTask?.submissions?.[0] || activeBm01Submission;
-            if (lastSub?.content) {
-                try {
-                    const parsed = JSON.parse(lastSub.content);
-                    if (parsed && typeof parsed === 'object') {
-                        draftContent = parsed.fields || parsed;
-                    }
-                } catch {
-                    draftContent = { summary: lastSub.content };
-                }
-            }
-
-            const payload = {
-                registrationId: registration?.id || null,
-                outlineContent: {
-                    topicTitle: draftContent.topicTitle || registration?.topic?.title || registration?.customTopicTitle || '',
-                    objectives: draftContent.objectives || registration?.topic?.description || '',
-                    technologies: draftContent.technologies || '',
-                    deliverables: draftContent.deliverables || '',
-                    revisionSummary: draftContent.revisionSummary || '',
-                },
-            };
-
-            const res = await aiService.analyzeBM01(payload);
-            if (res?.success) {
-                setCopilotData(res.data);
-            } else {
-                message.error(res?.message || 'Không thể đánh giá đề cương với AI');
-            }
-        } catch (err) {
-            message.error(err?.message || 'Lỗi khi gọi AI đánh giá đề cương');
-        } finally {
-            setCopilotLoading(false);
-        }
-    };
-
     // Viewer trigger
     const handleOpenViewer = (sub, allSubs = []) => {
         setViewerSubmission(sub);
@@ -324,7 +276,7 @@ export default function StudentSubmissionActions({ item, registration, sources =
                 bm01ResubTask || {
                     id: 'bm01-resubmission',
                     taskType: 'BM01_RESUBMISSION',
-                    title: 'Nộp lại đề cương đồ án tốt nghiệp (BM01)',
+                    title: 'Nộp lại Đề cương đề tài ĐATN',
                 }
             );
         }
@@ -333,7 +285,7 @@ export default function StudentSubmissionActions({ item, registration, sources =
                 bm01Task || {
                     id: 'bm01-initial',
                     taskType: 'BM01_INITIAL_SUBMISSION',
-                    title: 'Đề cương nghiên cứu chi tiết (v1)',
+                    title: 'Đề cương đề tài ĐATN (v1)',
                 }
             );
         }
@@ -342,7 +294,7 @@ export default function StudentSubmissionActions({ item, registration, sources =
                 bm02Task || {
                     id: 'bm02-task',
                     taskType: 'BM02',
-                    title: 'Đơn đăng ký đề tài chính thức (BM02)',
+                    title: 'Đơn đăng ký đề tài ĐATN',
                 }
             );
         }
@@ -403,7 +355,7 @@ export default function StudentSubmissionActions({ item, registration, sources =
                     </div>
                     <div className="text-xs text-purple-700">
                         {publishedAt && `Công bố lúc: ${dayjs(publishedAt).format('DD/MM/YYYY HH:mm')} · `}
-                        Cửa sổ nộp đơn điều chỉnh tên BM02-A trong vòng 7 ngày (168 giờ).
+                        Cửa sổ nộp Phiếu đề nghị điều chỉnh tên đề tài ĐATN trong vòng 7 ngày (168 giờ).
                         {isAdjustmentExpired ? (
                             <span className="text-rose-600 font-semibold ml-1">(Đã hết thời hạn 7 ngày)</span>
                         ) : adjustmentDeadline ? (
@@ -446,20 +398,12 @@ export default function StudentSubmissionActions({ item, registration, sources =
                             </Tooltip>
                         )}
 
-                        {/* AI Copilot Button */}
-                        <Button
-                            icon={<RobotOutlined />}
-                            onClick={() => handleOpenCopilot(activeFormTask)}
-                        >
-                            {isBM01Resub ? 'AI Hướng dẫn hoàn thiện' : 'Đánh giá đề cương với AI'}
-                        </Button>
-
                         {/* Print BM01 Button */}
                         <Button
                             icon={<PrinterOutlined />}
                             onClick={() => handleOpenPrint('BM01')}
                         >
-                            In đề cương BM01
+                            In Đề cương đề tài ĐATN
                         </Button>
 
                         {/* View BM01 submission */}
@@ -501,7 +445,7 @@ export default function StudentSubmissionActions({ item, registration, sources =
                                 icon={<UploadOutlined />}
                                 onClick={() => setSubmitModalOpen(true)}
                             >
-                                {registration?.status === 'BM02_NEEDS_REVISION' ? 'Nộp lại đơn BM02' : 'Nộp đơn BM02'}
+                                {registration?.status === 'BM02_NEEDS_REVISION' ? 'Nộp lại Đơn đăng ký đề tài ĐATN' : 'Nộp Đơn đăng ký đề tài ĐATN'}
                             </Button>
                         )}
 
@@ -510,7 +454,7 @@ export default function StudentSubmissionActions({ item, registration, sources =
                                 icon={<EyeOutlined />}
                                 onClick={() => handleOpenViewer(activeBm02Submission, [activeBm02Submission])}
                             >
-                                Xem đơn BM02
+                                Xem Đơn đăng ký đề tài ĐATN
                             </Button>
                         )}
 
@@ -518,7 +462,7 @@ export default function StudentSubmissionActions({ item, registration, sources =
                             icon={<PrinterOutlined />}
                             onClick={() => handleOpenPrint('BM02')}
                         >
-                            In nhiệm vụ BM02
+                            In Đơn đăng ký đề tài ĐATN
                         </Button>
 
                         {activeBm02Submission?.fileUrl && (
@@ -527,7 +471,7 @@ export default function StudentSubmissionActions({ item, registration, sources =
                                 href={activeBm02Submission.fileUrl}
                                 target="_blank"
                             >
-                                Tải PDF BM02
+                                Tải PDF Đơn đăng ký đề tài ĐATN
                             </Button>
                         )}
                     </>
@@ -541,7 +485,7 @@ export default function StudentSubmissionActions({ item, registration, sources =
                             icon={<AuditOutlined />}
                             onClick={() => setTitleAdjustmentOpen(true)}
                         >
-                            Đề nghị điều chỉnh tên đề tài (BM02-A)
+                            Phiếu đề nghị điều chỉnh tên đề tài ĐATN
                         </Button>
                     </>
                 )}
@@ -581,15 +525,6 @@ export default function StudentSubmissionActions({ item, registration, sources =
                 </Modal>
             )}
 
-            {copilotOpen && (
-                <BM01CopilotDrawer
-                    open={copilotOpen}
-                    onClose={() => setCopilotOpen(false)}
-                    data={copilotData}
-                    loading={copilotLoading}
-                />
-            )}
-
             {titleAdjustmentOpen && (
                 <TitleAdjustmentModal
                     open={titleAdjustmentOpen}
@@ -611,10 +546,10 @@ export default function StudentSubmissionActions({ item, registration, sources =
                 let printBlockedReason = '';
                 if (printConfig.type === 'BM02' && !activeBm02Submission) {
                     canPrint = false;
-                    printBlockedReason = 'Chưa có dữ liệu nộp BM02 để in.';
+                    printBlockedReason = 'Chưa có dữ liệu nộp Đơn đăng ký đề tài ĐATN để in.';
                 } else if (printConfig.type === 'BM01' && !resolvedOutlineData && !activeBm01Submission) {
                     canPrint = false;
-                    printBlockedReason = 'Chưa có dữ liệu đề cương BM01 để in.';
+                    printBlockedReason = 'Chưa có dữ liệu Đề cương đề tài ĐATN để in.';
                 }
 
                 return (

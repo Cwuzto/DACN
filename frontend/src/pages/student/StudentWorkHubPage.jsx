@@ -7,7 +7,6 @@ import {
     CheckCircleOutlined,
     CheckCircleFilled,
     ExclamationCircleOutlined,
-    FileSearchOutlined,
     HistoryOutlined,
     HourglassOutlined,
     InfoCircleOutlined,
@@ -30,7 +29,7 @@ import { useStudentArchive, useDefenseDossier } from '../../queries/archiveQueri
 import { useMyOutline } from '../../queries/outlineQueries';
 import { useQueryClient } from '@tanstack/react-query';
 import StudentWorkActions from '../../components/student/work/StudentWorkActions';
-import AcademicDossierDrawer from '../../components/prints/AcademicDossierDrawer';
+import SubmittedFormsManager from '../../components/student/SubmittedFormsManager';
 import { getStatusTagConfig } from '../../components/common/statusMap';
 import dayjs from 'dayjs';
 import './student-work-hub.css';
@@ -118,10 +117,6 @@ export default function StudentWorkHubPage() {
     const scope = queryKeys.scope(user);
     const queryClient = useQueryClient();
     const [searchParams, setSearchParams] = useSearchParams();
-
-    // Drawer hồ sơ học thuật
-    const [dossierDrawerOpen, setDossierDrawerOpen] = useState(false);
-    const [dossierInitialTab, setDossierInitialTab] = useState('BM01');
 
     // Việc READY đang được chọn để xử lý trong hero card
     const [selectedReadyItem, setSelectedReadyItem] = useState(null);
@@ -302,10 +297,11 @@ export default function StudentWorkHubPage() {
                 }
                 return;
             }
-            // Mở thẳng Drawer Hồ sơ học thuật tại tab BM03 thay vì báo lỗi hết hiệu lực
-            setDossierInitialTab('BM03');
-            setDossierDrawerOpen(true);
-            setDeeplinkNotice(null);
+            // Thông báo xem lại ở mục Biểu mẫu đã nộp bên dưới
+            setDeeplinkNotice({
+                type: 'info',
+                message: 'Phiếu theo dõi tiến độ hiện không còn ở trạng thái chờ xác nhận. Bạn có thể xem lại chi tiết ở mục Biểu mẫu đã nộp bên dưới.',
+            });
             if (readyItems.length > 0 && !selectedReadyItem) {
                 setSelectedReadyItem(readyItems[0]);
             }
@@ -455,12 +451,6 @@ export default function StudentWorkHubPage() {
                 </div>
 
                 <div className="work-hub-header-actions">
-                    <Button
-                        icon={<FileSearchOutlined />}
-                        onClick={() => setDossierDrawerOpen(true)}
-                    >
-                        Hồ sơ học thuật
-                    </Button>
                     <Button
                         icon={<ReloadOutlined />}
                         onClick={handleRefetch}
@@ -650,13 +640,6 @@ export default function StudentWorkHubPage() {
                                                     ? `Thời điểm: ${formatDateTime(item.completedAt)}`
                                                     : 'Đã hoàn tất'}
                                             </span>
-                                            <Button
-                                                size="small"
-                                                icon={<FileSearchOutlined />}
-                                                onClick={() => setDossierDrawerOpen(true)}
-                                            >
-                                                Xem hồ sơ học thuật
-                                            </Button>
                                         </div>
                                     </div>
                                 );
@@ -670,16 +653,16 @@ export default function StudentWorkHubPage() {
                 </section>
             </div>
 
-            {/* Academic Dossier Drawer để xem lại toàn bộ hồ sơ BM01-BM05 & bản in PDF */}
-            <AcademicDossierDrawer
-                open={dossierDrawerOpen}
-                onClose={() => {
-                    setDossierDrawerOpen(false);
-                    setDossierInitialTab('BM01');
-                }}
-                registration={effectiveRegistration}
-                initialTab={dossierInitialTab}
-            />
+            {/* KHU VỰC QUẢN LÝ BIỂU MẪU ĐÃ NỘP */}
+            <section
+                id="region-submitted-forms"
+                className="mt-6 bg-white rounded-2xl border border-slate-200 p-5 shadow-sm"
+            >
+                <SubmittedFormsManager
+                    registration={effectiveRegistration}
+                    scope={scope}
+                />
+            </section>
         </div>
     );
 }

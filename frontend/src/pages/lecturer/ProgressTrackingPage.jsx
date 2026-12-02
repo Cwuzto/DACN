@@ -409,7 +409,7 @@ export default function ProgressTrackingPage() {
                     supersedesEntryId: editingMeetingId || undefined,
                 }],
             });
-            message.success(editingMeetingId ? 'Đã lưu phiên bản nhật ký mới (giữ lịch sử bản cũ)!' : 'Đã ghi nhận nhật ký buổi hướng dẫn BM03 thành công!');
+            message.success(editingMeetingId ? 'Đã lưu phiên bản nhật ký mới (giữ lịch sử bản cũ)!' : 'Đã ghi nhận nhật ký buổi hướng dẫn (Phiếu theo dõi tiến độ) thành công!');
             setMeetingModalOpen(false);
             setEditingMeetingId(null);
             setMeetingContent('');
@@ -489,7 +489,7 @@ export default function ProgressTrackingPage() {
 
     const handleAdvisorSignWholeBM03 = async () => {
         if (!bm03Record?.id) {
-            message.warning('Chưa có hồ sơ BM03 để ký');
+            message.warning('Chưa có Phiếu theo dõi tiến độ để ký');
             return;
         }
         try {
@@ -500,9 +500,9 @@ export default function ProgressTrackingPage() {
                     signatureImageId: currentUser?.signatureImageId || null,
                 }],
             });
-            message.success('Đã ký xác nhận toàn phiếu BM03 thành công! Sinh viên có 48 giờ để xác nhận.');
+            message.success('Đã ký xác nhận toàn bộ Phiếu theo dõi tiến độ thành công! Sinh viên có 48 giờ để xác nhận.');
         } catch (error) {
-            message.error(error?.message || 'Lỗi khi ký toàn phiếu BM03');
+            message.error(error?.message || 'Lỗi khi ký toàn bộ Phiếu theo dõi tiến độ');
         } finally {
             setSigningWholeBm03(false);
         }
@@ -575,7 +575,7 @@ export default function ProgressTrackingPage() {
                         Theo Dõi Tiến Độ & Biểu Mẫu Hướng Dẫn
                     </h1>
                     <p style={{ color: 'var(--muted)', fontSize: 13, marginTop: 2 }}>
-                        Lưu nhật ký gặp hướng dẫn BM03, đánh giá tiến độ định kỳ và hoàn thiện phiếu nhận xét BM04.
+                        Lưu nhật ký gặp hướng dẫn (Phiếu theo dõi tiến độ), đánh giá tiến độ định kỳ và hoàn thiện Phiếu nhận xét.
                     </p>
                 </div>
                 <div style={{ display: 'flex', gap: 8 }} className="flex-wrap items-center">
@@ -667,7 +667,7 @@ export default function ProgressTrackingPage() {
                                                         {s.topic?.projectCatalog?.code || 'DATN'}
                                                     </span>
                                                     <span className={`tag ${sPassed ? 'green' : sRisk ? 'red' : sBm03Done ? 'blue' : 'yellow'}`}>
-                                                        {sPassed ? 'Đủ điều kiện BV' : sRisk ? 'Nguy cơ trễ' : sBm03Done ? 'Chờ duyệt BM04' : 'Đang làm'}
+                                                        {sPassed ? 'Đủ điều kiện BV' : sRisk ? 'Nguy cơ trễ' : sBm03Done ? 'Chờ duyệt Phiếu nhận xét' : 'Đang làm'}
                                                     </span>
                                                 </div>
                                             </div>
@@ -702,7 +702,7 @@ export default function ProgressTrackingPage() {
                                     {bm04Status
                                         ? 'Đã duyệt phiếu nhận xét — Đủ điều kiện bảo vệ'
                                         : regWaitingBM04
-                                            ? 'Đã hoàn thành BM03 — Chờ lập phiếu BM04'
+                                            ? 'Đã hoàn thành Phiếu theo dõi tiến độ — Chờ lập Phiếu nhận xét'
                                             : 'Đang thực hiện'}
                                 </span>
                             </div>
@@ -716,7 +716,7 @@ export default function ProgressTrackingPage() {
                                     icon={<PrinterOutlined />}
                                     onClick={() => setBm03PrintOpen(true)}
                                 >
-                                    In Sổ tiến độ BM03
+                                    In Phiếu theo dõi tiến độ
                                 </Button>
                             )}
                             <Button
@@ -724,7 +724,7 @@ export default function ProgressTrackingPage() {
                                 onClick={() => setBm04PrintOpen(true)}
                                 disabled={!bm04Status && !reg?.bm04Evaluation}
                             >
-                                In Phiếu BM04
+                                In Phiếu nhận xét
                             </Button>
                             <Button
                                 icon={<HistoryOutlined />}
@@ -738,7 +738,7 @@ export default function ProgressTrackingPage() {
                             >
                                 Xem Báo cáo PDF
                             </Button>
-                            <Tooltip title={!canOpenBM04 ? 'Cần hoàn tất chốt cuối kỳ BM03 và xác nhận của sinh viên trước khi lập phiếu BM04.' : ''}>
+                            <Tooltip title={!canOpenBM04 ? 'Cần hoàn tất chốt cuối kỳ Phiếu theo dõi tiến độ và xác nhận của sinh viên trước khi lập Phiếu nhận xét.' : ''}>
                                 <Button
                                     type="primary"
                                     icon={<FileDoneOutlined />}
@@ -793,13 +793,13 @@ export default function ProgressTrackingPage() {
                             className={`d-tab ${activeTab === 'meeting-logs' ? 'active' : ''}`}
                             onClick={() => handleTabChange('meeting-logs')}
                         >
-                            1. Nhật ký trao đổi (BM03)
+                            1. Nhật ký trao đổi (Phiếu theo dõi tiến độ)
                         </div>
                         <div
                             className={`d-tab ${activeTab === 'archive' ? 'active' : ''}`}
                             onClick={() => handleTabChange('archive')}
                         >
-                            2. Phiếu nhận xét & Lưu chiểu (BM04)
+                            2. Phiếu nhận xét & Lưu chiểu
                         </div>
                     </div>
 
@@ -811,7 +811,7 @@ export default function ProgressTrackingPage() {
                                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }} className="flex-wrap gap-2">
                                     <div>
                                         <span style={{ fontSize: '13.5px', fontWeight: 700 }}>
-                                            Dòng thời gian nhật ký &amp; đánh giá tiến độ (BM03):
+                                            Dòng thời gian nhật ký &amp; đánh giá tiến độ (Phiếu theo dõi tiến độ):
                                         </span>
                                         <span className="mono" style={{ color: 'var(--primary)', fontWeight: 700, marginLeft: 6 }}>
                                             {meetingLogs.length} buổi hiện hành
@@ -823,7 +823,7 @@ export default function ProgressTrackingPage() {
                                                 icon={<PrinterOutlined />}
                                                 onClick={() => setBm03PrintOpen(true)}
                                             >
-                                                In Sổ tiến độ BM03
+                                                In Phiếu theo dõi tiến độ
                                             </Button>
                                         )}
                                         <Button
@@ -843,7 +843,7 @@ export default function ProgressTrackingPage() {
                                             <Alert
                                                 type="warning"
                                                 showIcon
-                                                title="Nhật ký BM03 đang ở trạng thái chỉ đọc"
+                                                title="Phiếu theo dõi tiến độ đang ở trạng thái chỉ đọc"
                                                 description="Hồ sơ đang chờ Viện thẩm định đề nghị dừng đề tài. Không thể thêm, sửa hoặc ký buổi hướng dẫn trong thời gian này."
                                             />
                                         )}
@@ -851,7 +851,7 @@ export default function ProgressTrackingPage() {
                                             <Alert
                                                 type="error"
                                                 showIcon
-                                                title="Hồ sơ BM03 đã đóng sớm"
+                                                title="Phiếu theo dõi tiến độ đã đóng sớm"
                                                 description="Đề tài đã dừng theo quyết định thẩm định của Viện. Nhật ký được lưu ở chế độ chỉ đọc."
                                             />
                                         )}
@@ -1021,7 +1021,7 @@ export default function ProgressTrackingPage() {
                                                                 title={
                                                                     !isMidtermConfigured
                                                                         ? 'Đợt đồ án chưa cấu hình ngày mở đánh giá giữa kỳ. Vui lòng liên hệ học vụ.'
-                                                                        : `Chưa đến ngày mở đánh giá giữa kỳ BM03 (Mở từ ${dayjs(midtermOpenAt).format('DD/MM/YYYY')}).`
+                                                                        : `Chưa đến ngày mở đánh giá giữa kỳ Phiếu theo dõi tiến độ (Mở từ ${dayjs(midtermOpenAt).format('DD/MM/YYYY')}).`
                                                                 }
                                                             />
                                                         )}
@@ -1039,12 +1039,12 @@ export default function ProgressTrackingPage() {
                                                             <div style={{ fontSize: 12, color: 'var(--muted)' }}>
                                                                 {isFinalConfigured
                                                                     ? `Mở từ ${dayjs(finalOpenAt).format('DD/MM/YYYY')}`
-                                                                    : 'Chưa cấu hình ngày bắt đầu chốt BM03 cuối kỳ'}
+                                                                    : 'Chưa cấu hình ngày bắt đầu chốt Phiếu theo dõi tiến độ cuối kỳ'}
                                                             </div>
                                                         </div>
                                                         {finalEval ? (
                                                             <Tag color={finalEval.decision === 'CONTINUE_TO_BM04' ? 'success' : 'error'}>
-                                                                {finalEval.decision === 'CONTINUE_TO_BM04' ? 'Đạt - Chuyển sang BM04' : 'Đề nghị dừng'}
+                                                                {finalEval.decision === 'CONTINUE_TO_BM04' ? 'Đạt - Chuyển sang Phiếu nhận xét' : 'Đề nghị dừng'}
                                                             </Tag>
                                                         ) : canOpenFinal ? (
                                                             <Tag color="processing">Đang mở chốt cuối kỳ</Tag>
@@ -1056,7 +1056,7 @@ export default function ProgressTrackingPage() {
                                                     <div style={{ fontSize: 13, marginTop: 10 }} className="space-y-3">
                                                         {finalEval ? (
                                                             <div className="p-3 bg-slate-50 rounded border border-slate-200 text-xs space-y-1">
-                                                                <div><strong>Kết luận đã lưu:</strong> {finalEval.decision === 'CONTINUE_TO_BM04' ? 'Đạt yêu cầu - Chuyển sang BM04' : 'Đề nghị dừng đề tài'}</div>
+                                                                <div><strong>Kết luận đã lưu:</strong> {finalEval.decision === 'CONTINUE_TO_BM04' ? 'Đạt yêu cầu - Chuyển sang Phiếu nhận xét' : 'Đề nghị dừng đề tài'}</div>
                                                                 <div><strong>Nhận xét:</strong> {finalEval.comments}</div>
                                                                 <div className="text-slate-500 font-mono text-[11px]">
                                                                     Đã đánh giá lúc: {dayjs(finalEval.evaluatedAt).format('DD/MM/YYYY HH:mm')}
@@ -1067,7 +1067,7 @@ export default function ProgressTrackingPage() {
                                                                 <div className="space-y-2">
                                                                     <label className="font-semibold block text-slate-700">Kết luận đánh giá cuối kỳ:</label>
                                                                     <Radio.Group value={finalDecision} onChange={(e) => setFinalDecision(e.target.value)}>
-                                                                        <Radio value="CONTINUE_TO_BM04">Đạt yêu cầu - Chuyển sang BM04</Radio>
+                                                                        <Radio value="CONTINUE_TO_BM04">Đạt yêu cầu - Chuyển sang Phiếu nhận xét</Radio>
                                                                         <Radio value="PROPOSE_STOP">Đề nghị dừng</Radio>
                                                                     </Radio.Group>
                                                                 </div>
@@ -1109,8 +1109,8 @@ export default function ProgressTrackingPage() {
                                                                             : midtermEval.decision !== 'CONTINUE'
                                                                                 ? 'Đánh giá giữa kỳ không ở trạng thái Cho làm tiếp.'
                                                                                 : !isFinalConfigured
-                                                                                    ? 'Đợt đồ án chưa cấu hình ngày bắt đầu chốt BM03 cuối kỳ. Vui lòng liên hệ học vụ.'
-                                                                                    : `Chưa đến ngày bắt đầu chốt BM03 cuối kỳ (Mở từ ${dayjs(finalOpenAt).format('DD/MM/YYYY')}).`
+                                                                                    ? 'Đợt đồ án chưa cấu hình ngày bắt đầu chốt Phiếu theo dõi tiến độ cuối kỳ. Vui lòng liên hệ học vụ.'
+                                                                                    : `Chưa đến ngày bắt đầu chốt Phiếu theo dõi tiến độ cuối kỳ (Mở từ ${dayjs(finalOpenAt).format('DD/MM/YYYY')}).`
                                                                 }
                                                             />
                                                         )}
@@ -1119,7 +1119,7 @@ export default function ProgressTrackingPage() {
                                                         {isAdvisorSigned ? (
                                                             <div className="p-3 bg-purple-50/50 rounded border border-purple-200 text-xs space-y-2">
                                                                 <div className="font-semibold text-purple-900">
-                                                                    GVHD đã ký xác nhận toàn phiếu BM03 lúc {dayjs(bm03Record.advisorSignedAt).format('DD/MM/YYYY HH:mm')}
+                                                                    GVHD đã ký xác nhận toàn bộ Phiếu theo dõi tiến độ lúc {dayjs(bm03Record.advisorSignedAt).format('DD/MM/YYYY HH:mm')}
                                                                 </div>
                                                                 <div className="flex items-center gap-2 flex-wrap">
                                                                     <span className="text-slate-600">Trạng thái phản hồi của sinh viên:</span>
@@ -1147,7 +1147,7 @@ export default function ProgressTrackingPage() {
                                                                             icon={<PrinterOutlined />}
                                                                             onClick={() => setBm03PrintOpen(true)}
                                                                         >
-                                                                            In Sổ tiến độ BM03
+                                                                            In Phiếu theo dõi tiến độ
                                                                         </Button>
                                                                         {bm03Record.finalPdfFileUrl && (
                                                                             <Button
@@ -1157,7 +1157,7 @@ export default function ProgressTrackingPage() {
                                                                                 href={bm03Record.finalPdfFileUrl}
                                                                                 target="_blank"
                                                                             >
-                                                                                Tải PDF BM03 đã ký
+                                                                                Tải PDF Phiếu theo dõi tiến độ đã ký
                                                                             </Button>
                                                                         )}
                                                                     </div>
@@ -1166,7 +1166,7 @@ export default function ProgressTrackingPage() {
                                                         ) : (finalEval && !isStopReviewPending && !isClosedEarly && isFinalWindowOpen) ? (
                                                             <div className="p-3 bg-slate-50 rounded border border-slate-200 space-y-2">
                                                                 <p className="text-xs text-slate-600 m-0">
-                                                                    Sau khi hoàn tất đánh giá cuối kỳ, GVHD ký xác nhận toàn phiếu BM03 để mở cửa sổ 48 giờ cho sinh viên xác nhận.
+                                                                    Sau khi hoàn tất đánh giá cuối kỳ, GVHD ký xác nhận toàn bộ Phiếu theo dõi tiến độ để mở cửa sổ 48 giờ cho sinh viên xác nhận.
                                                                 </p>
                                                                 <Button
                                                                     type="primary"
@@ -1174,7 +1174,7 @@ export default function ProgressTrackingPage() {
                                                                     loading={signingWholeBm03}
                                                                     onClick={handleAdvisorSignWholeBM03}
                                                                 >
-                                                                    Ký toàn phiếu BM03
+                                                                    Ký toàn bộ Phiếu theo dõi tiến độ
                                                                 </Button>
                                                             </div>
                                                         ) : null}
@@ -1222,7 +1222,7 @@ export default function ProgressTrackingPage() {
                                     <div className="card" style={{ marginBottom: 0, borderLeft: '4px solid var(--success)' }}>
                                         <div className="card-head flex-wrap gap-2">
                                             <div>
-                                                <div className="card-title">Phiếu Nhận Xét Của Giảng Viên Hướng Dẫn (BM04)</div>
+                                                <div className="card-title">Phiếu Nhận Xét Của Giảng Viên Hướng Dẫn</div>
                                                 <div className="card-subtitle">
                                                     Văn bản pháp lý quyết định sinh viên có được phép ra bảo vệ trước Hội đồng
                                                 </div>
@@ -1233,9 +1233,9 @@ export default function ProgressTrackingPage() {
                                                     onClick={() => setBm04PrintOpen(true)}
                                                     disabled={!bm04Status && !reg?.bm04Evaluation}
                                                 >
-                                                    In Phiếu BM04
+                                                    In Phiếu nhận xét
                                                 </Button>
-                                                <Tooltip title={!canOpenBM04 ? 'Cần hoàn tất chốt cuối kỳ BM03 và xác nhận của sinh viên trước khi lập phiếu BM04.' : ''}>
+                                                <Tooltip title={!canOpenBM04 ? 'Cần hoàn tất chốt cuối kỳ Phiếu theo dõi tiến độ và xác nhận của sinh viên trước khi lập Phiếu nhận xét.' : ''}>
                                                     <Button
                                                         type="primary"
                                                         icon={<FileDoneOutlined />}
@@ -1250,7 +1250,7 @@ export default function ProgressTrackingPage() {
                                         <div style={{ padding: '16px 20px', fontSize: 13 }}>
                                             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 14, marginBottom: 12 }}>
                                                 <div>
-                                                    <span style={{ color: 'var(--muted)', fontSize: 12 }}>Tổng số buổi gặp BM03:</span>
+                                                    <span style={{ color: 'var(--muted)', fontSize: 12 }}>Tổng số buổi gặp (Phiếu theo dõi tiến độ):</span>
                                                     <div style={{ fontWeight: 700, fontSize: 15, color: 'var(--primary)' }}>
                                                         {meetingLogs.length || reg?.totalMeetings || reg?._count?.bm03MeetingEntries || reg?._count?.meetingLogs || 0} buổi làm việc
                                                     </div>
@@ -1272,7 +1272,7 @@ export default function ProgressTrackingPage() {
                                                 <strong>Ý kiến nhận xét của GVHD:</strong>{' '}
                                                 {reg?.bm04Evaluation?.generalNotes ||
                                                  reg?.bm04Evaluation?.attitudeScore ||
-                                                 'Chưa có nhận xét tổng quát. Nhấp "Xem / Sửa Phiếu nhận xét" để nhập nội dung đánh giá và xuất BM04.'}
+                                                 'Chưa có nhận xét tổng quát. Nhấp "Xem / Sửa Phiếu nhận xét" để nhập nội dung đánh giá và xuất Phiếu nhận xét.'}
                                             </div>
                                         </div>
                                     </div>
@@ -1407,11 +1407,11 @@ export default function ProgressTrackingPage() {
                                         <div style={{ padding: '12px 16px', background: '#F8FAFC', borderTop: '1px solid var(--border)', display: 'flex', gap: 16, flexWrap: 'wrap', fontSize: 12 }}>
                                             <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
                                                 <FileDoneOutlined style={{ color: '#0F766E' }} />
-                                                <span>BM03 Nhật ký: <strong>Tự động trích xuất liên kết</strong></span>
+                                                <span>Phiếu theo dõi tiến độ: <strong>Tự động trích xuất liên kết</strong></span>
                                             </div>
                                             <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
                                                 <FileDoneOutlined style={{ color: '#0F766E' }} />
-                                                <span>BM04 Phiếu nhận xét: <strong>Tự động trích xuất liên kết</strong></span>
+                                                <span>Phiếu nhận xét: <strong>Tự động trích xuất liên kết</strong></span>
                                             </div>
                                         </div>
 
@@ -1514,7 +1514,7 @@ export default function ProgressTrackingPage() {
                                 </div>
                                 <div>
                                     <div style={{ fontSize: 17, fontWeight: 700, color: '#FFFFFF', lineHeight: 1.3 }}>
-                                        {editingMeetingId ? 'Cập Nhật Nhật Ký Buổi Hướng Dẫn (Tạo Phiên Bản Mới)' : 'Ghi Nhận Buổi Hướng Dẫn Mới (BM03)'}
+                                        {editingMeetingId ? 'Cập Nhật Nhật Ký Buổi Hướng Dẫn (Tạo Phiên Bản Mới)' : 'Ghi Nhận Buổi Hướng Dẫn Mới (Phiếu theo dõi tiến độ)'}
                                     </div>
                                     <div style={{ fontSize: 12, color: 'rgba(255, 255, 255, 0.85)', marginTop: 2 }}>
                                         Nhật ký gặp mặt định kỳ & đánh giá kết quả thực hiện
@@ -1893,7 +1893,7 @@ export default function ProgressTrackingPage() {
                             }}
                         >
                             <div style={{ fontSize: 12, color: '#64748B' }}>
-                                BM03 Meeting Entry • Biên bản lưu trữ phục vụ bảo vệ đồ án
+                                Phiếu theo dõi tiến độ • Biên bản lưu trữ phục vụ bảo vệ đồ án
                             </div>
                             <div style={{ display: 'flex', gap: 8 }}>
                                 <Button onClick={() => setMeetingModalOpen(false)}>Hủy</Button>
@@ -1947,10 +1947,10 @@ export default function ProgressTrackingPage() {
                 open={bm03PrintOpen}
                 onClose={() => setBm03PrintOpen(false)}
                 onCancel={() => setBm03PrintOpen(false)}
-                title={`In Sổ Theo Dõi Tiến Độ & Hướng Dẫn BM03 - ${reg?.student?.fullName || ''}`}
+                title={`In Phiếu Theo Dõi Tiến Độ - ${reg?.student?.fullName || ''}`}
                 documentCode="BM03"
                 canPrint={isBM03Finalized}
-                printBlockedReason="BM03 chưa hoàn tất chốt cuối kỳ và xác nhận của sinh viên; chỉ xem nhật ký trên màn hình."
+                printBlockedReason="Phiếu theo dõi tiến độ chưa hoàn tất chốt cuối kỳ và xác nhận của sinh viên; chỉ xem nhật ký trên màn hình."
             >
                 <BM03PrintSheet
                     meetingLogs={meetingLogs}
@@ -1964,10 +1964,10 @@ export default function ProgressTrackingPage() {
                 open={bm04PrintOpen}
                 onClose={() => setBm04PrintOpen(false)}
                 onCancel={() => setBm04PrintOpen(false)}
-                title={`In Phiếu Nhận Xét BM04 - ${reg?.student?.fullName || ''}`}
+                title={`In Phiếu Nhận Xét - ${reg?.student?.fullName || ''}`}
                 documentCode="BM04"
                 canPrint={Boolean(reg?.bm04Evaluation)}
-                printBlockedReason="Chưa có phiếu nhận xét BM04 để in."
+                printBlockedReason="Chưa có Phiếu nhận xét để in."
             >
                 <BM04PrintSheet
                     evaluation={reg?.bm04Evaluation || {}}

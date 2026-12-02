@@ -278,7 +278,7 @@ export default function LecturerStudentsPage() {
                     <div className="flex items-start justify-between gap-2">
                         <div>
                             <div className="text-xs font-semibold uppercase tracking-wide text-slate-500">
-                                Đề cương BM01
+                                Đề cương đề tài ĐATN
                             </div>
                             <div className="text-2xl font-bold text-slate-900 mt-1 tabular-nums">
                                 {stats.outlineCount}
@@ -297,7 +297,7 @@ export default function LecturerStudentsPage() {
                     <div className="flex items-start justify-between gap-2">
                         <div>
                             <div className="text-xs font-semibold uppercase tracking-wide text-slate-500">
-                                Tiến độ BM03
+                                Phiếu theo dõi tiến độ
                             </div>
                             <div className="text-2xl font-bold text-slate-900 mt-1 tabular-nums">
                                 {stats.progressCount}
@@ -322,7 +322,7 @@ export default function LecturerStudentsPage() {
                                 {stats.evaluationCount + stats.completedCount}
                             </div>
                             <div className="text-xs text-emerald-700 font-medium mt-1">Sẵn sàng / Đã đạt bảo vệ</div>
-                            <div className="text-xs text-slate-500 mt-0.5">BM04 và Hội đồng bảo vệ</div>
+                            <div className="text-xs text-slate-500 mt-0.5">Phiếu nhận xét và Hội đồng bảo vệ</div>
                         </div>
                         <div className="w-9 h-9 rounded-lg bg-white border border-slate-200 flex items-center justify-center shrink-0">
                             <TrophyOutlined className="text-emerald-600 text-lg" />
@@ -336,7 +336,7 @@ export default function LecturerStudentsPage() {
                 <div className="flex items-center justify-between p-3.5 rounded-2xl bg-gradient-to-r from-amber-50 to-orange-50 border border-amber-200 text-amber-900 shadow-xs">
                     <div className="flex items-center gap-2.5 text-xs sm:text-sm font-semibold">
                         <ExclamationCircleOutlined className="text-amber-600 text-base animate-pulse" />
-                        <span>Có <strong>{stats.pendingBm02aCount}</strong> sinh viên đang có yêu cầu điều chỉnh tên đề tài BM02-A chờ bạn ký duyệt.</span>
+                        <span>Có <strong>{stats.pendingBm02aCount}</strong> sinh viên đang có Phiếu đề nghị điều chỉnh tên đề tài ĐATN chờ bạn ký duyệt.</span>
                     </div>
                     <Button
                         size="small"
@@ -344,7 +344,7 @@ export default function LecturerStudentsPage() {
                         onClick={() => navigate('/lecturer/title-adjustments')}
                         className="border-amber-400 text-amber-900 bg-white hover:bg-amber-100 font-medium text-xs"
                     >
-                        Xem phiếu BM02-A
+                        Xem Phiếu đề nghị điều chỉnh tên đề tài ĐATN
                     </Button>
                 </div>
             )}

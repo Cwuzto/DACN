@@ -20,6 +20,7 @@ import {
     CloseCircleOutlined,
     BulbOutlined,
     SafetyCertificateOutlined,
+    FilePdfOutlined,
 } from '@ant-design/icons';
 
 const { Title, Text, Paragraph } = Typography;
@@ -34,8 +35,6 @@ export default function BM01CopilotDrawer({
     const status = data?.status || 'ACCEPTABLE';
     const dimensions = Array.isArray(data?.dimensions) ? data.dimensions : [];
     const suggestions = Array.isArray(data?.actionableSuggestions) ? data.actionableSuggestions : [];
-    const provider = data?.provider || 'gemini-2.0-flash';
-    const isFallback = provider === 'local_fallback';
 
     const getScoreColor = (score) => {
         if (score >= 8.0) return '#10B981';
@@ -70,24 +69,19 @@ export default function BM01CopilotDrawer({
             onClose={onClose}
             size={580}
             title={(
-                <Flex align="center" justify="space-between" wrap="wrap" gap={8}>
-                    <Space size="middle">
-                        <div className="w-8 h-8 rounded-lg bg-teal-50 flex items-center justify-center text-teal-700">
-                            <RobotOutlined style={{ fontSize: 18 }} />
+                <Space size="middle">
+                    <div className="w-8 h-8 rounded-lg bg-teal-50 flex items-center justify-center text-teal-700">
+                        <RobotOutlined style={{ fontSize: 18 }} />
+                    </div>
+                    <div>
+                        <div className="font-bold text-slate-800 text-sm">
+                            Trợ Lý Đề Cương
                         </div>
-                        <div>
-                            <div className="font-bold text-slate-800 text-sm">
-                                BM01 Copilot — Trợ Lý Đề Cương
-                            </div>
-                            <div className="text-xs text-slate-500">
-                                Đánh giá logic &amp; tính khả thi đề cương đồ án
-                            </div>
+                        <div className="text-xs text-slate-500">
+                            Đánh giá logic &amp; tính khả thi đề cương đồ án
                         </div>
-                    </Space>
-                    <Tag color={isFallback ? 'default' : 'cyan'} className="font-mono text-[11px]">
-                        {isFallback ? 'Quy tắc nội bộ (Offline)' : 'Gemini 2.0 Flash'}
-                    </Tag>
-                </Flex>
+                    </div>
+                </Space>
             )}
             footer={(
                 <Flex justify="flex-end" gap={8}>
@@ -97,9 +91,20 @@ export default function BM01CopilotDrawer({
                 </Flex>
             )}
         >
-            <Spin spinning={loading} description="AI đang phân tích tính logic đề cương...">
+            <Spin
+                spinning={loading}
+                description="Đang phân tích đề cương..."
+            >
                 {data ? (
                     <div className="space-y-4">
+                        {data.pdfWarning && (
+                            <Alert
+                                type="warning"
+                                showIcon
+                                title={data.pdfWarning}
+                            />
+                        )}
+
                         {/* Overall Score & Status */}
                         <Card size="small" className="border-teal-100 bg-teal-50/30">
                             <Flex align="center" gap={16}>
@@ -115,8 +120,15 @@ export default function BM01CopilotDrawer({
                                         Điểm hoàn thiện
                                     </div>
                                 </div>
-                                <div className="flex-1 space-y-1">
-                                    <div>{getStatusTag()}</div>
+                                <div className="flex-1 space-y-1.5">
+                                    <Flex wrap="wrap" gap={6} align="center">
+                                        {getStatusTag()}
+                                        {data.pdfAnalyzed === true && (
+                                            <Tag color="cyan" icon={<FilePdfOutlined />}>
+                                                Đã phân tích nội dung PDF
+                                            </Tag>
+                                        )}
+                                    </Flex>
                                     <Paragraph className="text-xs text-slate-700 m-0 leading-relaxed">
                                         {data.summary || 'Đề cương đã được rà soát cấu trúc tổng thể.'}
                                     </Paragraph>
@@ -183,6 +195,15 @@ export default function BM01CopilotDrawer({
                                 />
                             </div>
                         )}
+                    </div>
+                ) : loading ? (
+                    <div className="py-16 text-center space-y-1.5">
+                        <div className="text-sm font-medium text-slate-700">
+                            Đang phân tích đề cương...
+                        </div>
+                        <div className="text-xs text-slate-500">
+                            Vui lòng đợi trong giây lát.
+                        </div>
                     </div>
                 ) : (
                     <div className="py-12 text-center text-slate-400 text-sm">

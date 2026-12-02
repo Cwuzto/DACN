@@ -177,7 +177,7 @@ export default function StudentProgressActions({
 
         const recordId = bm03Record?.id || item?.bm03RecordId || item?.sourceId || registration?.id;
         if (!recordId) {
-            message.error('Không tìm thấy mã hồ sơ BM03 để xác nhận.');
+            message.error('Không tìm thấy mã hồ sơ Phiếu theo dõi tiến độ để xác nhận.');
             return;
         }
 
@@ -191,15 +191,15 @@ export default function StudentProgressActions({
 
             const res = await evaluationService.studentAcknowledgeBM03(recordId, payload);
             if (res.success) {
-                message.success('Đã gửi phản hồi xác nhận BM03 thành công!');
+                message.success('Đã gửi phản hồi xác nhận Phiếu theo dõi tiến độ thành công!');
                 setBm03AckModalOpen(false);
                 setBm03AckComment('');
                 await handleSuccessCallback();
             } else {
-                message.error(res.message || 'Không thể gửi phản hồi xác nhận BM03.');
+                message.error(res.message || 'Không thể gửi phản hồi xác nhận Phiếu theo dõi tiến độ.');
             }
         } catch (error) {
-            message.error(error?.message || 'Có lỗi xảy ra khi gửi phản hồi xác nhận BM03.');
+            message.error(error?.message || 'Có lỗi xảy ra khi gửi phản hồi xác nhận Phiếu theo dõi tiến độ.');
         } finally {
             setAckSubmitting(false);
         }
@@ -208,7 +208,7 @@ export default function StudentProgressActions({
     // Handler: Open BM04 viewer safely
     const handleViewBM04 = async () => {
         if (!isBm04Signed) {
-            message.warning('Phiếu nhận xét BM04 chưa được giảng viên hướng dẫn ký duyệt hoàn tất.');
+            message.warning('Phiếu nhận xét chưa được giảng viên hướng dẫn ký duyệt hoàn tất.');
             return;
         }
 
@@ -222,7 +222,7 @@ export default function StudentProgressActions({
             }
             setBm04ViewerOpen(true);
         } catch (error) {
-            message.error(error?.message || 'Không thể tải Phiếu nhận xét BM04.');
+            message.error(error?.message || 'Không thể tải Phiếu nhận xét.');
         } finally {
             setBm04Loading(false);
         }
@@ -231,11 +231,11 @@ export default function StudentProgressActions({
     // Handler: Open BM04 print sheet safely
     const handleOpenBM04Print = () => {
         if (!isBm04Signed) {
-            message.warning('Phiếu nhận xét BM04 chưa được giảng viên hướng dẫn ký duyệt hoàn tất.');
+            message.warning('Phiếu nhận xét chưa được giảng viên hướng dẫn ký duyệt hoàn tất.');
             return;
         }
         if (!activeBm04) {
-            message.warning('Chưa có dữ liệu BM04 để in.');
+            message.warning('Chưa có dữ liệu Phiếu nhận xét để in.');
             return;
         }
         setPrintConfig({
@@ -249,7 +249,7 @@ export default function StudentProgressActions({
     // Handler: Open BM03 print sheet safely
     const handleOpenBM03Print = () => {
         if (activeMeetingLogs.length === 0 && !bm03Record) {
-            message.warning('Chưa có dữ liệu nhật ký tiến độ BM03 để in.');
+            message.warning('Chưa có dữ liệu Phiếu theo dõi tiến độ để in.');
             return;
         }
         setPrintConfig({
@@ -279,7 +279,7 @@ export default function StudentProgressActions({
                         onClick={() => setBm03AckModalOpen(true)}
                         className="bg-teal-700 hover:bg-teal-800"
                     >
-                        Ký xác nhận BM03
+                        Ký xác nhận Phiếu theo dõi tiến độ
                     </Button>
                 )}
 
@@ -296,7 +296,7 @@ export default function StudentProgressActions({
                     onClick={handleOpenBM03Print}
                     disabled={activeMeetingLogs.length === 0 && !bm03Record}
                 >
-                    In biểu mẫu BM03
+                    In Phiếu theo dõi tiến độ
                 </Button>
 
                 {/* Checkpoint Signing or Appeal Button */}
@@ -313,7 +313,7 @@ export default function StudentProgressActions({
                 <Tooltip
                     title={
                         !isBm04Signed
-                            ? 'Phiếu nhận xét BM04 chưa được giảng viên hướng dẫn ký duyệt hoàn tất.'
+                            ? 'Phiếu nhận xét chưa được giảng viên hướng dẫn ký duyệt hoàn tất.'
                             : undefined
                     }
                 >
@@ -323,14 +323,14 @@ export default function StudentProgressActions({
                         disabled={!isBm04Signed}
                         loading={bm04Loading}
                     >
-                        Xem nhận xét BM04
+                        Xem Phiếu nhận xét
                     </Button>
                 </Tooltip>
 
                 <Tooltip
                     title={
                         !isBm04Signed
-                            ? 'Phiếu nhận xét BM04 chưa được giảng viên hướng dẫn ký duyệt hoàn tất.'
+                            ? 'Phiếu nhận xét chưa được giảng viên hướng dẫn ký duyệt hoàn tất.'
                             : undefined
                     }
                 >
@@ -339,7 +339,7 @@ export default function StudentProgressActions({
                         onClick={handleOpenBM04Print}
                         disabled={!isBm04Signed}
                     >
-                        In biểu mẫu BM04
+                        In Phiếu nhận xét
                     </Button>
                 </Tooltip>
             </Space>
@@ -349,7 +349,7 @@ export default function StudentProgressActions({
                 title={
                     <div className="flex items-center gap-2 font-semibold text-slate-800">
                         <FileDoneOutlined className="text-teal-700" />
-                        <span>Xác Nhận Đã Biết Phiếu Theo Dõi Tiến Độ (BM03)</span>
+                        <span>Xác Nhận Đã Biết Phiếu Theo Dõi Tiến Độ</span>
                     </div>
                 }
                 open={bm03AckModalOpen}
@@ -363,7 +363,7 @@ export default function StudentProgressActions({
                         type="info"
                         showIcon
                         title="Thời hạn phản hồi: 48 giờ"
-                        description={`Biểu mẫu BM03 đã được GVHD hoàn tất và ký số lúc ${
+                        description={`Phiếu theo dõi tiến độ đã được GVHD hoàn tất và ký số lúc ${
                             bm03Record?.advisorSignedAt
                                 ? dayjs(bm03Record.advisorSignedAt).format('DD/MM/YYYY HH:mm')
                                 : '---'
@@ -380,7 +380,7 @@ export default function StudentProgressActions({
                                 rel="noopener noreferrer"
                                 className="p-0 text-teal-700"
                             >
-                                Tải PDF BM03 để kiểm tra trước khi xác nhận
+                                Tải PDF Phiếu theo dõi tiến độ để kiểm tra trước khi xác nhận
                             </Button>
                         </div>
                     )}
@@ -399,7 +399,7 @@ export default function StudentProgressActions({
                                 <div>
                                     <div className="font-bold text-slate-800">Ký xác nhận đã biết</div>
                                     <div className="text-xs text-slate-500">
-                                        Đồng thuận và xác nhận đã biết đầy đủ kết quả theo dõi tiến độ BM03 của GVHD.
+                                        Đồng thuận và xác nhận đã biết đầy đủ kết quả Phiếu theo dõi tiến độ của GVHD.
                                     </div>
                                 </div>
                             </div>
@@ -486,7 +486,7 @@ export default function StudentProgressActions({
 
             {/* Drawer Xem Nhật Ký Các Buổi Gặp BM03 */}
             <Drawer
-                title="Nhật Ký Các Buổi Gặp Hướng Dẫn (BM03)"
+                title="Nhật Ký Các Buổi Gặp Hướng Dẫn"
                 open={meetingDrawerOpen}
                 onClose={() => setMeetingDrawerOpen(false)}
                 size={720}
@@ -576,7 +576,7 @@ export default function StudentProgressActions({
                 title={
                     <div className="flex items-center gap-2 font-bold text-slate-800">
                         <SafetyCertificateOutlined className="text-teal-700" />
-                        <span>Phiếu Nhận Xét Của Người Hướng Dẫn (BM04)</span>
+                        <span>Phiếu Nhận Xét Của Người Hướng Dẫn</span>
                     </div>
                 }
                 open={bm04ViewerOpen}
@@ -588,7 +588,7 @@ export default function StudentProgressActions({
                             onClick={handleOpenBM04Print}
                             disabled={!isBm04Signed}
                         >
-                            In biểu mẫu BM04
+                            In Phiếu nhận xét
                         </Button>
                         <Button icon={<CloseOutlined />} onClick={() => setBm04ViewerOpen(false)}>
                             Đóng
@@ -669,8 +669,8 @@ export default function StudentProgressActions({
                     <Alert
                         type="warning"
                         showIcon
-                        title="Chưa có dữ liệu BM04 đã ký"
-                        description="Phiếu nhận xét BM04 chưa được giảng viên hướng dẫn ký duyệt hoàn tất."
+                        title="Chưa có dữ liệu Phiếu nhận xét đã ký"
+                        description="Phiếu nhận xét chưa được giảng viên hướng dẫn ký duyệt hoàn tất."
                     />
                 )}
             </Modal>

@@ -3,7 +3,6 @@ import {
     Tag,
     Steps,
     Button,
-    Card,
     Avatar,
     Alert,
     Tooltip,
@@ -13,13 +12,7 @@ import {
     UserOutlined,
     MailOutlined,
     PhoneOutlined,
-    ScheduleOutlined,
-    CloudUploadOutlined,
-    CheckCircleOutlined,
     ClockCircleOutlined,
-    ExclamationCircleOutlined,
-    FileProtectOutlined,
-    SafetyCertificateOutlined,
 } from '@ant-design/icons';
 import { useNavigate } from 'react-router-dom';
 import { useStudentRegistration } from '../../queries/registrationQueries';
@@ -244,7 +237,7 @@ function StudentThesisProgressCard({ user, scope }) {
                         </div>
                     </div>
 
-                    {/* Quick Action Navigation Buttons */}
+                    {/* Status Footer */}
                     <div className="pt-4 border-t border-slate-100 flex flex-wrap items-center justify-between gap-3">
                         {(() => {
                             const statusConfig = getStatusTagConfig(registration?.status);
@@ -257,25 +250,6 @@ function StudentThesisProgressCard({ user, scope }) {
                                 </div>
                             );
                         })()}
-
-                        <div className="flex items-center gap-2">
-                            <Button
-                                icon={<ScheduleOutlined />}
-                                onClick={() => navigate('/student/progress')}
-                                className="rounded-lg text-xs font-medium"
-                            >
-                                Sổ theo dõi tiến độ
-                            </Button>
-
-                            <Button
-                                type="primary"
-                                icon={<CloudUploadOutlined />}
-                                onClick={() => navigate('/student/submission')}
-                                className="rounded-lg text-xs font-medium shadow-sm"
-                            >
-                                Nộp báo cáo học vụ
-                            </Button>
-                        </div>
                     </div>
                 </div>
             </div>

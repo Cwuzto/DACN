@@ -137,7 +137,7 @@ export const PERMISSION_DEFINITIONS = Object.freeze([
     },
     {
         "code": "OUTLINE_REVIEW",
-        "label": "Xem & góp ý đề cương BM01",
+        "label": "Xem & góp ý Đề cương đề tài ĐATN",
         "module": "OUTLINE",
         "kind": "ACTION",
         "protectedDomain": "ACADEMIC",
@@ -152,7 +152,7 @@ export const PERMISSION_DEFINITIONS = Object.freeze([
     },
     {
         "code": "OUTLINE_APPROVE",
-        "label": "Phê duyệt đề cương BM01",
+        "label": "Phê duyệt Đề cương đề tài ĐATN",
         "module": "OUTLINE",
         "kind": "ACTION",
         "protectedDomain": "ACADEMIC",
@@ -167,7 +167,7 @@ export const PERMISSION_DEFINITIONS = Object.freeze([
     },
     {
         "code": "OUTLINE_COUNCIL_MANAGE",
-        "label": "Thành lập Hội đồng thẩm định BM01",
+        "label": "Thành lập Hội đồng thẩm định Đề cương đề tài ĐATN",
         "module": "OUTLINE",
         "kind": "ACTION",
         "protectedDomain": "TECHNICAL",
@@ -183,7 +183,7 @@ export const PERMISSION_DEFINITIONS = Object.freeze([
     },
     {
         "code": "BM02_REVIEW",
-        "label": "Thẩm định đơn đăng ký đề tài BM02",
+        "label": "Thẩm định Đơn đăng ký đề tài ĐATN",
         "module": "REGISTRATION",
         "kind": "ACTION",
         "protectedDomain": "ACADEMIC",
@@ -212,7 +212,7 @@ export const PERMISSION_DEFINITIONS = Object.freeze([
     },
     {
         "code": "BM02A_ADVISOR_SIGN",
-        "label": "Ký xác nhận đơn điều chỉnh tên đề tài BM02-A (GVHD)",
+        "label": "Ký xác nhận Phiếu đề nghị điều chỉnh tên đề tài ĐATN (GVHD)",
         "module": "REGISTRATION",
         "kind": "ACTION",
         "protectedDomain": "ACADEMIC",
@@ -225,7 +225,7 @@ export const PERMISSION_DEFINITIONS = Object.freeze([
     },
     {
         "code": "BM02A_FINAL_APPROVE",
-        "label": "Phê duyệt đơn điều chỉnh tên đề tài BM02-A (Bộ môn)",
+        "label": "Phê duyệt Phiếu đề nghị điều chỉnh tên đề tài ĐATN (Bộ môn)",
         "module": "REGISTRATION",
         "kind": "ACTION",
         "protectedDomain": "ACADEMIC",
@@ -268,7 +268,7 @@ export const PERMISSION_DEFINITIONS = Object.freeze([
     },
     {
         "code": "BM03_SUBMIT",
-        "label": "Ghi nhật ký trao đổi & nhiệm vụ BM03",
+        "label": "Ghi nhật ký trao đổi & nhiệm vụ (Phiếu theo dõi tiến độ)",
         "module": "PROGRESS",
         "kind": "ACTION",
         "protectedDomain": "ACADEMIC",
@@ -281,7 +281,7 @@ export const PERMISSION_DEFINITIONS = Object.freeze([
     },
     {
         "code": "BM03_REVIEW",
-        "label": "Theo dõi & giám sát tiến độ BM03",
+        "label": "Theo dõi & giám sát Phiếu theo dõi tiến độ",
         "module": "PROGRESS",
         "kind": "ACTION",
         "protectedDomain": "ACADEMIC",
@@ -295,7 +295,7 @@ export const PERMISSION_DEFINITIONS = Object.freeze([
     },
     {
         "code": "BM03_MEETING_RECORD",
-        "label": "Ghi & ký nhật ký hướng dẫn BM03",
+        "label": "Ghi & ký nhật ký hướng dẫn (Phiếu theo dõi tiến độ)",
         "module": "PROGRESS",
         "kind": "ACTION",
         "protectedDomain": "ACADEMIC",
@@ -308,7 +308,7 @@ export const PERMISSION_DEFINITIONS = Object.freeze([
     },
     {
         "code": "BM03_STAGE_EVALUATE",
-        "label": "Đánh giá giai đoạn BM03",
+        "label": "Đánh giá giai đoạn (Phiếu theo dõi tiến độ)",
         "module": "PROGRESS",
         "kind": "ACTION",
         "protectedDomain": "ACADEMIC",
@@ -321,7 +321,7 @@ export const PERMISSION_DEFINITIONS = Object.freeze([
     },
     {
         "code": "BM03_STOP_REVIEW",
-        "label": "Thẩm định đề nghị dừng đề tài BM03",
+        "label": "Thẩm định đề nghị dừng đề tài (Phiếu theo dõi tiến độ)",
         "module": "PROGRESS",
         "kind": "ACTION",
         "protectedDomain": "ACADEMIC",
@@ -379,7 +379,7 @@ export const PERMISSION_DEFINITIONS = Object.freeze([
     },
     {
         "code": "BM04_SUBMIT",
-        "label": "Lập phiếu nhận xét BM04 (GVHD)",
+        "label": "Lập Phiếu nhận xét (GVHD)",
         "module": "PROGRESS",
         "kind": "ACTION",
         "protectedDomain": "ACADEMIC",
@@ -392,7 +392,7 @@ export const PERMISSION_DEFINITIONS = Object.freeze([
     },
     {
         "code": "BM04_CREATE_AND_SIGN",
-        "label": "Lập & ký phiếu nhận xét BM04",
+        "label": "Lập & ký Phiếu nhận xét",
         "module": "PROGRESS",
         "kind": "ACTION",
         "protectedDomain": "ACADEMIC",
@@ -405,7 +405,7 @@ export const PERMISSION_DEFINITIONS = Object.freeze([
     },
     {
         "code": "BM04_REVIEW",
-        "label": "Xem phiếu nhận xét BM04",
+        "label": "Xem Phiếu nhận xét",
         "module": "PROGRESS",
         "kind": "ACTION",
         "protectedDomain": "ACADEMIC",
@@ -420,7 +420,7 @@ export const PERMISSION_DEFINITIONS = Object.freeze([
     },
     {
         "code": "BM04_REJECTION_REVIEW",
-        "label": "Thẩm định đề nghị không cho bảo vệ BM04",
+        "label": "Thẩm định đề nghị không cho bảo vệ (Phiếu nhận xét)",
         "module": "PROGRESS",
         "kind": "ACTION",
         "protectedDomain": "ACADEMIC",
@@ -851,7 +851,7 @@ export const PERMISSION_DEFINITIONS = Object.freeze([
     },
     {
         "code": "SUBMIT_BM01",
-        "label": "Nộp đề cương BM01",
+        "label": "Nộp Đề cương đề tài ĐATN",
         "module": "OUTLINE",
         "kind": "ACTION",
         "protectedDomain": "STUDENT_BASE",
@@ -865,7 +865,7 @@ export const PERMISSION_DEFINITIONS = Object.freeze([
     },
     {
         "code": "SUBMIT_BM02",
-        "label": "Nộp đơn đăng ký BM02",
+        "label": "Nộp Đơn đăng ký đề tài ĐATN",
         "module": "REGISTRATION",
         "kind": "ACTION",
         "protectedDomain": "STUDENT_BASE",
@@ -1047,7 +1047,7 @@ export const PERMISSION_DEFINITIONS = Object.freeze([
     },
     {
         "code": "VIEW_BM04_EVALUATIONS",
-        "label": "Xem đánh giá BM04",
+        "label": "Xem đánh giá Phiếu nhận xét",
         "module": "PROGRESS",
         "kind": "VIEW",
         "protectedDomain": "ACADEMIC",
@@ -1076,7 +1076,7 @@ export const PERMISSION_DEFINITIONS = Object.freeze([
     },
     {
         "code": "VIEW_OUTLINE_REVIEWS",
-        "label": "Xem thẩm định đề cương BM01",
+        "label": "Xem thẩm định Đề cương đề tài ĐATN",
         "module": "OUTLINE",
         "kind": "VIEW",
         "protectedDomain": "ACADEMIC",
@@ -1091,7 +1091,7 @@ export const PERMISSION_DEFINITIONS = Object.freeze([
     },
     {
         "code": "VIEW_BM02_REVIEWS",
-        "label": "Xem duyệt đơn đăng ký BM02",
+        "label": "Xem duyệt Đơn đăng ký đề tài ĐATN",
         "module": "REGISTRATION",
         "kind": "VIEW",
         "protectedDomain": "ACADEMIC",

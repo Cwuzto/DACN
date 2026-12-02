@@ -74,7 +74,7 @@ export const UNIFIED_ROADMAP_STAGES = [
         iconName: 'audit',
         description: 'Sinh viên và GVHD thống nhất tên đề tài chính thức, nộp đơn đăng ký chính thức để Viện thẩm định và ban hành Quyết định giao đề tài.',
         deliverables: [
-            'Hoàn thiện Đơn đăng ký đề tài chính thức (BM02)',
+            'Hoàn thiện Đơn đăng ký đề tài ĐATN',
             'Ban hành Quyết định giao đề tài của Viện',
             'Cửa sổ 7 ngày điều chỉnh tên đề tài sau Quyết định (nếu cần)',
         ],

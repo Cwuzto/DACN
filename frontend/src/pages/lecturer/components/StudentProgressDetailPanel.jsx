@@ -352,7 +352,7 @@ function StudentProgressDetailPanel({
                                         <div className="flex items-center justify-between pb-3 border-b border-slate-100">
                                             <div>
                                                 <h4 className="font-bold text-slate-800 text-xs">Lịch sử làm việc & gặp gỡ sinh viên</h4>
-                                                <p className="text-[11px] text-slate-500">Minh chứng cho điều kiện thẩm định BM04 trước khi xét duyệt bảo vệ</p>
+                                                <p className="text-[11px] text-slate-500">Minh chứng cho điều kiện thẩm định Phiếu nhận xét trước khi xét duyệt bảo vệ</p>
                                             </div>
                                             {openMeetingModal && (
                                                 <Button

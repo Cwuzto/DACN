@@ -92,9 +92,142 @@ const validateAnnouncementPayload = (payload) => {
   throw new Error('Announcement type must be PDF or RICH_TEXT');
 };
 
+const CONFIG_URL_FIELDS = [
+  'logoUrl',
+  'heroImageUrl',
+  'primaryCtaHref',
+  'secondaryCtaHref',
+  'facebookUrl',
+  'youtubeUrl',
+  'zaloUrl',
+  'mapEmbedUrl',
+];
+const CONFIG_TRIMMED_STRING_FIELDS = ['mapQuery', 'email', 'phone', 'address'];
+const ALLOWED_URL_PREFIX_REGEX = /^(https?:\/\/|\/|#)/i;
+const MAX_ROADMAP_STAGES = 12;
+
+const isPlainObject = (value) => (
+  Boolean(value) && typeof value === 'object' && !Array.isArray(value)
+);
+
+const normalizeOptionalStringList = (value, fieldLabel) => {
+  if (value === undefined || value === null) return value;
+  if (typeof value === 'string') {
+    return value.trim();
+  }
+  if (Array.isArray(value)) {
+    const cleaned = [];
+    for (const item of value) {
+      if (typeof item !== 'string') {
+        throw new Error(`${fieldLabel} must contain only strings`);
+      }
+      const trimmed = item.trim();
+      if (trimmed) cleaned.push(trimmed);
+    }
+    return cleaned;
+  }
+  throw new Error(`${fieldLabel} must be a string or an array of strings`);
+};
+
+const validateConfigurationPayload = (payload) => {
+  const normalized = { ...payload };
+
+  for (const field of CONFIG_URL_FIELDS) {
+    if (normalized[field] === undefined || normalized[field] === null) continue;
+    if (typeof normalized[field] !== 'string') {
+      throw new Error(`Configuration ${field} must be a string`);
+    }
+    const trimmed = normalized[field].trim();
+    if (trimmed && !ALLOWED_URL_PREFIX_REGEX.test(trimmed)) {
+      throw new Error(`Configuration ${field} must start with https://, http://, /, or #`);
+    }
+    normalized[field] = trimmed;
+  }
+
+  for (const field of CONFIG_TRIMMED_STRING_FIELDS) {
+    if (normalized[field] === undefined || normalized[field] === null) continue;
+    if (typeof normalized[field] === 'string') {
+      normalized[field] = normalized[field].trim();
+    }
+  }
+
+  if (normalized.roadmapStages !== undefined && normalized.roadmapStages !== null) {
+    if (!Array.isArray(normalized.roadmapStages)) {
+      throw new Error('Configuration roadmapStages must be an array');
+    }
+    if (normalized.roadmapStages.length > MAX_ROADMAP_STAGES) {
+      throw new Error(`Configuration roadmapStages cannot exceed ${MAX_ROADMAP_STAGES} items`);
+    }
+
+    normalized.roadmapStages = normalized.roadmapStages.map((stage, index) => {
+      if (!isPlainObject(stage)) {
+        throw new Error(`Configuration roadmapStages[${index}] must be an object`);
+      }
+      requireNonEmptyString(stage.title, `roadmapStages[${index}].title`);
+
+      const cleanedStage = {
+        ...stage,
+        title: stage.title.trim(),
+      };
+
+      const optionalStringFields = ['id', 'stepCode', 'shortTitle', 'timeframe', 'summary', 'formCode'];
+      for (const key of optionalStringFields) {
+        if (typeof cleanedStage[key] === 'string') {
+          cleanedStage[key] = cleanedStage[key].trim();
+        }
+      }
+
+      if (typeof cleanedStage.stepNumber === 'string') {
+        cleanedStage.stepNumber = cleanedStage.stepNumber.trim();
+      }
+
+      if (cleanedStage.deliverables !== undefined && cleanedStage.deliverables !== null) {
+        cleanedStage.deliverables = normalizeOptionalStringList(
+          cleanedStage.deliverables,
+          `roadmapStages[${index}].deliverables`,
+        );
+      }
+
+      if (cleanedStage.rules !== undefined && cleanedStage.rules !== null) {
+        cleanedStage.rules = normalizeOptionalStringList(
+          cleanedStage.rules,
+          `roadmapStages[${index}].rules`,
+        );
+      }
+
+      return cleanedStage;
+    });
+  }
+
+  if (normalized.sections !== undefined && normalized.sections !== null) {
+    if (!isPlainObject(normalized.sections)) {
+      throw new Error('Configuration sections must be a plain object');
+    }
+    const cleanedSections = {};
+    for (const [sectionKey, sectionValue] of Object.entries(normalized.sections)) {
+      if (isPlainObject(sectionValue)) {
+        const cleanedSection = { ...sectionValue };
+        for (const [k, v] of Object.entries(cleanedSection)) {
+          if (typeof v === 'string') cleanedSection[k] = v.trim();
+        }
+        cleanedSections[sectionKey] = cleanedSection;
+      } else {
+        cleanedSections[sectionKey] = sectionValue;
+      }
+    }
+    normalized.sections = cleanedSections;
+  }
+
+  return normalized;
+};
+
 const validatePortalPayload = (resourceType, payload) => {
   assertResourceType(resourceType);
   if (!payload || typeof payload !== 'object' || Array.isArray(payload)) throw new Error('Portal payload must be an object');
+
+  if (resourceType === 'CONFIGURATION') {
+    return validateConfigurationPayload(payload);
+  }
 
   if (resourceType === 'ANNOUNCEMENT') {
     validateAnnouncementPayload(payload);
@@ -107,7 +240,7 @@ const validatePortalPayload = (resourceType, payload) => {
 
 const createDraftRevision = async ({ resourceType, resourceId, payload, actorId }) => {
   if (!Number.isInteger(resourceId) || resourceId <= 0) throw new Error('Portal resource id must be a positive integer');
-  validatePortalPayload(resourceType, payload);
+  const validatedPayload = validatePortalPayload(resourceType, payload);
 
   const draft = await prisma.$transaction(async (tx) => {
     const latest = await tx.portalContentRevision.aggregate({
@@ -121,15 +254,15 @@ const createDraftRevision = async ({ resourceType, resourceId, payload, actorId 
         resourceId,
         version: (latest._max.version || 0) + 1,
         status: 'DRAFT',
-        payload,
+        payload: validatedPayload,
         createdById: actorId || null,
-        ...(payload?.assetId
+        ...(validatedPayload?.assetId
           ? {
               revisionAssets: {
                 create: [
                   {
-                    assetId: payload.assetId,
-                    slotKey: payload.slotKey || 'primary',
+                    assetId: validatedPayload.assetId,
+                    slotKey: validatedPayload.slotKey || 'primary',
                   },
                 ],
               },

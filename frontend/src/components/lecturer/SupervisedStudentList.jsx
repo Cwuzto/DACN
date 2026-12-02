@@ -32,10 +32,10 @@ const getSupervisedMissingInfo = (student) =>
     });
 
 const ACADEMIC_STEPS = [
-    { step: 1, label: 'BM01 Đề cương' },
-    { step: 2, label: 'BM02 Giao đề tài' },
-    { step: 3, label: 'BM03 Tiến độ' },
-    { step: 4, label: 'BM04 Đánh giá' },
+    { step: 1, label: 'Đề cương đề tài ĐATN' },
+    { step: 2, label: 'Đơn đăng ký đề tài ĐATN' },
+    { step: 3, label: 'Phiếu theo dõi tiến độ' },
+    { step: 4, label: 'Phiếu nhận xét' },
     { step: 5, label: 'BM05 Bảo vệ' },
 ];
 
@@ -191,7 +191,7 @@ export default function SupervisedStudentList({
                                 </Tooltip>
                             )}
                             {bm02aRequestId && (
-                                <Tooltip title="Sinh viên có yêu cầu điều chỉnh tên đề tài BM02-A đang chờ duyệt">
+                                <Tooltip title="Sinh viên có Phiếu đề nghị điều chỉnh tên đề tài ĐATN đang chờ duyệt">
                                     <Tag
                                         color="warning"
                                         className="m-0 text-[11px] font-medium border-amber-300 text-amber-800 bg-amber-50 cursor-pointer"
@@ -206,7 +206,7 @@ export default function SupervisedStudentList({
                                         }}
                                     >
                                         <EditOutlined className="mr-1 text-amber-600" />
-                                        BM02-A
+                                        Phiếu đề nghị điều chỉnh tên đề tài ĐATN
                                     </Tag>
                                 </Tooltip>
                             )}
@@ -453,7 +453,7 @@ export default function SupervisedStudentList({
                                                         </Tooltip>
                                                     )}
                                                     {bm02aRequestId && (
-                                                        <Tooltip title="Sinh viên có yêu cầu điều chỉnh tên đề tài BM02-A đang chờ duyệt">
+                                                        <Tooltip title="Sinh viên có Phiếu đề nghị điều chỉnh tên đề tài ĐATN đang chờ duyệt">
                                                             <Tag
                                                                 color="warning"
                                                                 className="m-0 text-[11px] font-medium border-amber-300 text-amber-800 bg-amber-50"
@@ -468,7 +468,7 @@ export default function SupervisedStudentList({
                                                                 }}
                                                             >
                                                                 <ExclamationCircleOutlined className="mr-1 text-amber-600" />
-                                                                Chờ duyệt BM02-A
+                                                                Chờ duyệt Phiếu đề nghị điều chỉnh tên đề tài ĐATN
                                                             </Tag>
                                                         </Tooltip>
                                                     )}

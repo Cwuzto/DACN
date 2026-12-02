@@ -213,11 +213,11 @@ export default function TemplateManager({ form }) {
                     name="code"
                     label="Mã biểu mẫu"
                     rules={[
-                        { required: true, message: 'Vui lòng nhập mã biểu mẫu (ví dụ: BM01).' },
+                        { required: true, message: 'Vui lòng nhập mã biểu mẫu.' },
                         { max: 20, message: 'Mã biểu mẫu không quá 20 ký tự.' },
                     ]}
                 >
-                    <Input placeholder="Ví dụ: BM01, BM02..." className="font-semibold" />
+                    <Input placeholder="Nhập mã biểu mẫu ĐATN..." className="font-semibold" />
                 </Form.Item>
 
                 <Form.Item

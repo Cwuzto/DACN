@@ -40,8 +40,8 @@ const { TextArea } = Input;
 const { Text } = Typography;
 
 const BM02_NOTE_FIELD_LABELS = {
-    bm01ApprovedTitle: 'Tên đề tài BM01 đã duyệt',
-    bm02ProposedTitle: 'Tên đề tài đề xuất (BM02)',
+    bm01ApprovedTitle: 'Tên đề tài đã duyệt (Đề cương đề tài ĐATN)',
+    bm02ProposedTitle: 'Tên đề tài đề xuất (Đơn đăng ký đề tài ĐATN)',
     titleChangeReason: 'Lý do điều chỉnh tên đề tài',
     mainTasks: 'Nhiệm vụ chính',
     timelineMilestones: 'Các mốc thời gian & tiến độ',
@@ -177,7 +177,7 @@ export default function BM02ReviewDrawer({
                 submissionId,
                 expectedPayloadHash: verification?.payloadHash || submission?.payloadHash || null,
             });
-            message.success('GVHD đã ký xác nhận đơn BM02.');
+            message.success('GVHD đã ký xác nhận Đơn đăng ký đề tài ĐATN.');
             await Promise.all([
                 queryClient.invalidateQueries({ queryKey: queryKeys.registrations.all(scope) }),
                 onSuccess ? Promise.resolve(onSuccess()) : Promise.resolve(),
@@ -194,7 +194,7 @@ export default function BM02ReviewDrawer({
                 submissionId,
                 expectedPayloadHash: verification?.payloadHash || submission?.payloadHash || null,
             });
-            message.success('Phụ trách bộ môn đã ký xác nhận đơn BM02.');
+            message.success('Phụ trách bộ môn đã ký xác nhận Đơn đăng ký đề tài ĐATN.');
             await Promise.all([
                 queryClient.invalidateQueries({ queryKey: queryKeys.registrations.all(scope) }),
                 onSuccess ? Promise.resolve(onSuccess()) : Promise.resolve(),
@@ -207,7 +207,7 @@ export default function BM02ReviewDrawer({
     const handleSubmit = async (values) => {
         if (!registration?.id) return;
         if (isSignatureChainIncomplete) {
-            message.warning('Hồ sơ BM02 chưa đủ 3 xác nhận hợp lệ để thẩm định học vụ.');
+            message.warning('Đơn đăng ký đề tài ĐATN chưa đủ 3 xác nhận hợp lệ để thẩm định học vụ.');
             return;
         }
 
@@ -334,13 +334,13 @@ export default function BM02ReviewDrawer({
                             )}
                         </div>
                     </Descriptions.Item>
-                    <Descriptions.Item label={<Text strong>Tên đề tài BM01</Text>}>
+                    <Descriptions.Item label={<Text strong>Tên Đề cương đề tài ĐATN</Text>}>
                         <span className="font-medium text-slate-800">
                             {submission?.bm01ApprovedTitle || registration?.bm01ApprovedTitleSnapshot || registration?.topic?.title || 'Chưa cập nhật'}
                         </span>
                     </Descriptions.Item>
                     {submission?.bm02ProposedTitle && (
-                        <Descriptions.Item label={<Text strong>Tên đề tài đề xuất (BM02)</Text>}>
+                        <Descriptions.Item label={<Text strong>Tên đề tài đề xuất (Đơn đăng ký đề tài ĐATN)</Text>}>
                             <span className="font-semibold text-blue-700">
                                 {submission.bm02ProposedTitle}
                             </span>
@@ -389,7 +389,7 @@ export default function BM02ReviewDrawer({
                 </Descriptions>
 
                 <Divider titlePlacement="left" className="!my-2 text-xs font-bold text-slate-500">
-                    CHUỖI XÁC NHẬN BM02 (3 BƯỚC)
+                    CHUỖI XÁC NHẬN ĐƠN ĐĂNG KÝ ĐỀ TÀI ĐATN (3 BƯỚC)
                 </Divider>
 
                 {submissionId ? (
@@ -401,7 +401,7 @@ export default function BM02ReviewDrawer({
                         <Alert
                             type="error"
                             showIcon
-                            title="Không thể tải trạng thái xác thực BM02"
+                            title="Không thể tải trạng thái xác thực Đơn đăng ký đề tài ĐATN"
                             description={verificationQuery.error?.message || 'Vui lòng thử lại.'}
                         />
                     ) : (
@@ -460,7 +460,7 @@ export default function BM02ReviewDrawer({
                         type="warning"
                         showIcon
                         title="Chưa thể thẩm định học vụ"
-                        description="Hồ sơ BM02 mới chưa đủ 3 xác nhận hợp lệ (Sinh viên → GVHD → Phụ trách bộ môn). Vui lòng hoàn tất các bước xác nhận trước khi thẩm định."
+                        description="Đơn đăng ký đề tài ĐATN mới chưa đủ 3 xác nhận hợp lệ (Sinh viên → GVHD → Phụ trách bộ môn). Vui lòng hoàn tất các bước xác nhận trước khi thẩm định."
                         className="text-xs"
                     />
                 )}

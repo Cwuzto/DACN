@@ -140,9 +140,9 @@ export default function TitleAdjustmentPage() {
                 }],
             });
             await refreshBm02aData(request.id);
-            message.success('GVHD đã ký duyệt xác nhận đơn điều chỉnh tên BM02-A thành công!');
+            message.success('GVHD đã ký duyệt xác nhận Phiếu đề nghị điều chỉnh tên đề tài ĐATN thành công!');
         } catch (error) {
-            message.error(error?.message || 'Lỗi khi GVHD ký duyệt đơn BM02-A');
+            message.error(error?.message || 'Lỗi khi GVHD ký duyệt Phiếu đề nghị điều chỉnh tên đề tài ĐATN');
         } finally {
             setSubmittingBm02a(false);
         }
@@ -163,9 +163,9 @@ export default function TitleAdjustmentPage() {
                 }],
             });
             await refreshBm02aData(request.id);
-            message.success('Phụ trách bộ môn đã phê duyệt và ký số hoàn tất đơn BM02-A!');
+            message.success('Phụ trách bộ môn đã phê duyệt và ký số hoàn tất Phiếu đề nghị điều chỉnh tên đề tài ĐATN!');
         } catch (error) {
-            message.error(error?.message || 'Lỗi khi Phụ trách bộ môn ký duyệt đơn BM02-A');
+            message.error(error?.message || 'Lỗi khi Phụ trách bộ môn ký duyệt Phiếu đề nghị điều chỉnh tên đề tài ĐATN');
         } finally {
             setSubmittingBm02a(false);
         }
@@ -217,12 +217,12 @@ export default function TitleAdjustmentPage() {
                 }],
             });
             await refreshBm02aData(returningRequest.id);
-            message.success('Đã trả lại yêu cầu điều chỉnh tên đề tài BM02-A.');
+            message.success('Đã trả lại Phiếu đề nghị điều chỉnh tên đề tài ĐATN.');
             setReturnModalOpen(false);
             setReturningRequest(null);
             setReturnReason('');
         } catch (error) {
-            message.error(error?.message || 'Lỗi khi trả lại yêu cầu BM02-A');
+            message.error(error?.message || 'Lỗi khi trả lại Phiếu đề nghị điều chỉnh tên đề tài ĐATN');
         } finally {
             setSubmittingBm02a(false);
         }
@@ -248,7 +248,7 @@ export default function TitleAdjustmentPage() {
 
     const renderRequestDetail = (req) => {
         if (!req) {
-            return <EmptyState description="Không tìm thấy thông tin phiếu điều chỉnh tên đề tài BM02-A." />;
+            return <EmptyState description="Không tìm thấy thông tin Phiếu đề nghị điều chỉnh tên đề tài ĐATN." />;
         }
 
         const reg = req.registration;
@@ -271,7 +271,7 @@ export default function TitleAdjustmentPage() {
                     >
                         <div>
                             <div style={{ fontSize: 16, fontWeight: 700, color: 'var(--fg)' }}>
-                                Phiếu BM02-A #{req.id} — {student?.fullName || 'Sinh viên'}
+                                Phiếu đề nghị điều chỉnh tên đề tài ĐATN #{req.id} — {student?.fullName || 'Sinh viên'}
                             </div>
                             <div style={{ fontSize: 13, color: 'var(--muted)', marginTop: 4 }}>
                                 MSSV: <span className="mono">{student?.code || '-'}</span>
@@ -448,7 +448,7 @@ export default function TitleAdjustmentPage() {
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }} className="flex-wrap gap-3">
                 <div>
                     <h1 style={{ fontSize: 22, fontWeight: 700 }} className="font-display text-slate-900">
-                        Xử lý điều chỉnh tên đề tài (BM02-A)
+                        Xử lý Phiếu đề nghị điều chỉnh tên đề tài ĐATN
                     </h1>
                     <p style={{ color: 'var(--muted)', fontSize: 13, marginTop: 2 }}>
                         Xem xét, ký xác nhận và phê duyệt các phiếu đề nghị điều chỉnh tên đề tài theo quy trình 3 chữ ký.
@@ -462,7 +462,7 @@ export default function TitleAdjustmentPage() {
             <div
                 style={{ padding: '12px 16px', background: '#F0FDF4', borderRadius: 'var(--radius)', border: '1px solid #BBF7D0', fontSize: 13, color: '#166534', marginBottom: 18 }}
             >
-                <strong>Quy trình ký duyệt BM02-A:</strong> Sau khi sinh viên ký nộp, GVHD ký xác nhận, tiếp đó Phụ trách bộ môn phê duyệt và ký số để hoàn tất hồ sơ đưa vào Phụ lục điều chỉnh.
+                <strong>Quy trình ký duyệt Phiếu đề nghị điều chỉnh tên đề tài ĐATN:</strong> Sau khi sinh viên ký nộp, GVHD ký xác nhận, tiếp đó Phụ trách bộ môn phê duyệt và ký số để hoàn tất hồ sơ đưa vào Phụ lục điều chỉnh.
             </div>
 
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
@@ -471,7 +471,7 @@ export default function TitleAdjustmentPage() {
                     <QueryPanel
                         query={bm02aQueueQuery}
                         empty={bm02aRequests.length === 0}
-                        emptyDescription="Hiện không có phiếu điều chỉnh tên đề tài BM02-A nào trong hàng đợi."
+                        emptyDescription="Hiện không có Phiếu đề nghị điều chỉnh tên đề tài ĐATN nào trong hàng đợi."
                         variant="list"
                     >
                         <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
@@ -529,7 +529,7 @@ export default function TitleAdjustmentPage() {
                         <QueryPanel
                             query={detailQuery}
                             empty={!detailQuery.data}
-                            emptyDescription="Không tìm thấy phiếu điều chỉnh tên đề tài BM02-A."
+                            emptyDescription="Không tìm thấy Phiếu đề nghị điều chỉnh tên đề tài ĐATN."
                         >
                             {renderRequestDetail(detailQuery.data)}
                         </QueryPanel>
@@ -538,8 +538,8 @@ export default function TitleAdjustmentPage() {
                             <EmptyState
                                 description={
                                     bm02aRequests.length > 0
-                                        ? 'Chọn một phiếu BM02-A từ danh sách bên trái để xem chi tiết và thực hiện ký duyệt.'
-                                        : 'Không có phiếu BM02-A nào cần xử lý.'
+                                        ? 'Chọn một Phiếu đề nghị điều chỉnh tên đề tài ĐATN từ danh sách bên trái để xem chi tiết và thực hiện ký duyệt.'
+                                        : 'Không có Phiếu đề nghị điều chỉnh tên đề tài ĐATN nào cần xử lý.'
                                 }
                             />
                         </div>
@@ -549,7 +549,7 @@ export default function TitleAdjustmentPage() {
 
             {/* MODAL: TRẢ LẠI / TỪ CHỐI PHIẾU BM02-A */}
             <Modal
-                title={returningRole === 'DEPARTMENT_HEAD' ? 'Từ chối phê duyệt phiếu BM02-A' : 'Trả lại yêu cầu chỉnh sửa BM02-A'}
+                title={returningRole === 'DEPARTMENT_HEAD' ? 'Từ chối phê duyệt Phiếu đề nghị điều chỉnh tên đề tài ĐATN' : 'Trả lại yêu cầu chỉnh sửa Phiếu đề nghị điều chỉnh tên đề tài ĐATN'}
                 open={returnModalOpen}
                 onCancel={() => setReturnModalOpen(false)}
                 footer={[
@@ -572,7 +572,7 @@ export default function TitleAdjustmentPage() {
                     <Alert
                         type="warning"
                         showIcon
-                        title="Lưu ý quy định trả lại BM02-A"
+                        title="Lưu ý quy định trả lại Phiếu đề nghị điều chỉnh tên đề tài ĐATN"
                         description={
                             returningRole === 'ADVISOR'
                                 ? 'Nếu đây là phiên bản v1 và còn trong hạn 168 giờ, sinh viên sẽ được nộp lại bản sửa v2 duy nhất 01 lần.'
@@ -607,7 +607,7 @@ export default function TitleAdjustmentPage() {
 
             {/* MODAL: XEM PHIẾU IN BM02-A */}
             <Modal
-                title="Bản in Phiếu Đề Nghị Điều Chỉnh Tên Đề Tài (BM02-A)"
+                title="Bản in Phiếu Đề Nghị Điều Chỉnh Tên Đề Tài ĐATN"
                 open={Boolean(printSheetRequest)}
                 onCancel={() => setPrintSheetRequest(null)}
                 width={850}

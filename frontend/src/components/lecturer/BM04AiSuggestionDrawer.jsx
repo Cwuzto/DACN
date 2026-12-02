@@ -38,7 +38,7 @@ export default function BM04AiSuggestionDrawer({
                 <div className="flex items-center justify-between pr-4">
                     <div className="flex items-center gap-2 text-slate-800 font-semibold">
                         <RobotOutlined className="text-teal-700 text-lg" />
-                        <span>AI Gợi Ý Nhận Xét BM04 Từ Minh Chứng BM03</span>
+                        <span>AI Gợi Ý Phiếu Nhận Xét Từ Minh Chứng Phiếu Theo Dõi Tiến Độ</span>
                     </div>
                     <Tag color="cyan" className="font-medium m-0 text-xs">
                         {suggestion.provider?.includes('gemini') ? 'Gemini 2.0 Flash' : 'Hệ Thống Phân Tích Nội Bộ'}
@@ -70,7 +70,7 @@ export default function BM04AiSuggestionDrawer({
                 <div className="p-3.5 bg-gradient-to-r from-teal-50 to-emerald-50 rounded-xl border border-teal-200 space-y-2">
                     <div className="flex items-center gap-1.5 font-semibold text-teal-900 text-xs uppercase tracking-wide">
                         <AuditOutlined className="text-teal-700" />
-                        <span>Căn Cứ Dữ Liệu Thực Tế Từ BM03</span>
+                        <span>Căn Cứ Dữ Liệu Thực Tế Từ Phiếu Theo Dõi Tiến Độ</span>
                     </div>
                     <div className="flex flex-wrap items-center gap-2">
                         <Tag color="blue" icon={<CalendarOutlined />}>
