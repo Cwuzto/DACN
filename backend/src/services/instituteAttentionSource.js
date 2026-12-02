@@ -3,7 +3,9 @@ const { validateAcademicScope } = require('./academicScopeService');
 const { computePriority } = require('./lecturerOverviewService');
 
 const PRIORITY_RANK = {
+    URGENT: 0,
     OVERDUE: 0,
+    HIGH: 1,
     DUE_SOON: 1,
     NORMAL: 2,
     INFO: 3,

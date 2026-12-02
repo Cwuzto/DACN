@@ -27,6 +27,7 @@ import {
     CloseCircleOutlined,
     CloudUploadOutlined,
     ExclamationCircleOutlined,
+    EyeOutlined,
     FileDoneOutlined,
     FilePdfOutlined,
     FilePptOutlined,
@@ -124,6 +125,59 @@ const computeSemesterClosestToNow = (list = []) => {
     return scored[0]?.semester?.id || null;
 };
 
+const INACTIVE_TOPIC_STATUSES = new Set([
+    'REJECTED',
+    'DROPPED',
+    'WITHDRAWN',
+    'CANCELLED',
+]);
+
+const PENDING_TOPIC_STATUSES = new Set([
+    'PENDING',
+    'DRAFT',
+]);
+
+const isInactiveTopic = (record) => INACTIVE_TOPIC_STATUSES.has(record?.status);
+const isPendingTopic = (record) => PENDING_TOPIC_STATUSES.has(record?.status);
+const isActiveTopic = (record) => !isInactiveTopic(record) && !isPendingTopic(record);
+
+const getTopicRejectReason = (record) => (
+    record?.rejectReason
+    || record?.rejectionReason
+    || record?.registrationEvents?.[0]?.rejectReason
+    || record?.registrationEvents?.[0]?.rejectionReason
+    || ''
+);
+
+const LIFECYCLE_STATUS_OPTIONS = {
+    ACTIVE: [
+        'APPROVED',
+        'IN_PROGRESS',
+        'DEFENSE_PASSED',
+        'DEFENSE_FAILED',
+        'ARCHIVE_INCOMPLETE',
+        'ARCHIVE_REJECTED',
+        'PENDING_INSTITUTE_SIGNATURE',
+        'COMPLETED',
+    ],
+    PENDING: ['PENDING', 'DRAFT'],
+    INACTIVE: ['REJECTED', 'DROPPED', 'WITHDRAWN', 'CANCELLED'],
+    ALL: [
+        'APPROVED',
+        'PENDING',
+        'REJECTED',
+        'DRAFT',
+        'DROPPED',
+        'WITHDRAWN',
+        'DEFENSE_PASSED',
+        'DEFENSE_FAILED',
+        'ARCHIVE_INCOMPLETE',
+        'ARCHIVE_REJECTED',
+        'PENDING_INSTITUTE_SIGNATURE',
+        'COMPLETED',
+    ],
+};
+
 function ProjectOversightPage() {
     const user = useAuthStore((state) => state.user);
     const scope = queryKeys.scope(user);
@@ -139,7 +193,9 @@ function ProjectOversightPage() {
     const canReviewBm03Stop = userPermissions.includes('BM03_STOP_REVIEW');
     const canReviewBm04Defense = userPermissions.includes('BM04_REVIEW') || userPermissions.includes('BM04_REJECTION_REVIEW');
 
+    const [lifecycleTab, setLifecycleTab] = useState('ACTIVE');
     const [searchText, setSearchText] = useState('');
+    const [mentorFilter, setMentorFilter] = useState(null);
     const [statusFilter, setStatusFilter] = useState(null);
     const [semesterFilter, setSemesterFilter] = useState(null);
     const [projectNameFilter, setProjectNameFilter] = useState(null);
@@ -526,9 +582,24 @@ function ProjectOversightPage() {
         [topics, registrationMap]
     );
 
-    const filteredTopics = useMemo(() => {
+    const mentorFilterOptions = useMemo(() => {
+        const seen = new Map();
+        tableData.forEach((item) => {
+            if (item.mentor?.id && !seen.has(item.mentor.id)) {
+                seen.set(item.mentor.id, {
+                    value: item.mentor.id,
+                    label: item.mentor.code
+                        ? `${item.mentor.fullName} (${item.mentor.code})`
+                        : item.mentor.fullName,
+                });
+            }
+        });
+        return Array.from(seen.values()).sort((a, b) => a.label.localeCompare(b.label, 'vi'));
+    }, [tableData]);
+
+    const scopedBaseTopics = useMemo(() => {
+        const keyword = searchText.trim().toLowerCase();
         return tableData.filter((item) => {
-            const keyword = searchText.trim().toLowerCase();
             const proposerName = item.proposedBy?.role === 'STUDENT' ? item.proposedBy?.fullName?.toLowerCase() : '';
             const proposerCode = item.proposedBy?.role === 'STUDENT' ? item.proposedBy?.code?.toLowerCase() : '';
             const matchSearch =
@@ -539,14 +610,51 @@ function ProjectOversightPage() {
                 item.students?.some((s) => s?.toLowerCase().includes(keyword)) ||
                 (proposerName && proposerName.includes(keyword)) ||
                 (proposerCode && proposerCode.includes(keyword));
-            const matchStatus = statusFilter ? item.status === statusFilter : true;
             const matchSemester = semesterFilter ? item.semesterId === semesterFilter : true;
             const matchProjectName = projectNameFilter
                 ? (item.projectCatalog?.code === projectNameFilter || item.projectCatalog?.name === projectNameFilter)
                 : true;
-            return matchSearch && matchStatus && matchSemester && matchProjectName;
+            const matchMentor = mentorFilter ? item.mentorId === mentorFilter || item.mentor?.id === mentorFilter : true;
+            return matchSearch && matchSemester && matchProjectName && matchMentor;
         });
-    }, [tableData, searchText, statusFilter, semesterFilter, projectNameFilter]);
+    }, [tableData, searchText, semesterFilter, projectNameFilter, mentorFilter]);
+
+    const lifecycleCounts = useMemo(() => {
+        let active = 0;
+        let pending = 0;
+        let inactive = 0;
+        scopedBaseTopics.forEach((item) => {
+            if (isInactiveTopic(item)) inactive += 1;
+            else if (isPendingTopic(item)) pending += 1;
+            else active += 1;
+        });
+        return {
+            ACTIVE: active,
+            PENDING: pending,
+            INACTIVE: inactive,
+            ALL: scopedBaseTopics.length,
+        };
+    }, [scopedBaseTopics]);
+
+    const filteredTopics = useMemo(() => {
+        return scopedBaseTopics.filter((item) => {
+            const matchLifecycle =
+                lifecycleTab === 'ALL'
+                    ? true
+                    : lifecycleTab === 'ACTIVE'
+                        ? isActiveTopic(item)
+                        : lifecycleTab === 'PENDING'
+                            ? isPendingTopic(item)
+                            : isInactiveTopic(item);
+            const matchStatus = statusFilter ? item.status === statusFilter : true;
+            return matchLifecycle && matchStatus;
+        });
+    }, [scopedBaseTopics, lifecycleTab, statusFilter]);
+
+    const handleLifecycleTabChange = (nextTab) => {
+        setLifecycleTab(nextTab);
+        setStatusFilter(null);
+    };
 
     const scopedRegistrations = useMemo(
         () => (semesterFilter ? registrations.filter((item) => item.semesterId === semesterFilter) : registrations),
@@ -556,9 +664,11 @@ function ProjectOversightPage() {
     const warningStats = useMemo(() => {
         const pendingRegistrations = scopedRegistrations.filter((item) => item.status === 'PENDING').length;
         const unassignedCouncil = scopedRegistrations.filter(
-            (item) => !['PENDING', 'REJECTED'].includes(item.status) && !item.councilId
+            (item) => !['PENDING', 'REJECTED', 'DROPPED', 'WITHDRAWN', 'CANCELLED'].includes(item.status) && !item.councilId
         ).length;
-        const overdueTaskRegistrations = scopedRegistrations.filter((item) => item.hasOverdueTask).length;
+        const overdueTaskRegistrations = scopedRegistrations.filter(
+            (item) => !['REJECTED', 'DROPPED', 'WITHDRAWN', 'CANCELLED'].includes(item.status) && item.hasOverdueTask
+        ).length;
 
         const now = dayjs();
         const closingSoonSemesters = semesters.filter((semester) => {
@@ -707,6 +817,9 @@ function ProjectOversightPage() {
 
     // BM01 - BM04 Milestone helper
     const renderBmMilestones = (record) => {
+        if (isInactiveTopic(record)) {
+            return <span className="text-xs text-slate-400 italic font-medium">Không triển khai</span>;
+        }
         if (record.status !== 'APPROVED') {
             return <span className="text-xs text-slate-500 italic font-medium">Chưa có</span>;
         }
@@ -783,13 +896,21 @@ function ProjectOversightPage() {
             key: 'title',
             width: 380,
             render: (text, record) => {
+                const inactive = isInactiveTopic(record);
+                const rejectReasonText = getTopicRejectReason(record);
                 return (
                     <div className="space-y-1">
                         <Tooltip title={text}>
-                            <div className="font-bold text-slate-900 leading-snug line-clamp-2 text-sm">{text}</div>
+                            <div
+                                className={`font-bold leading-snug line-clamp-2 text-sm ${
+                                    inactive ? 'text-slate-600' : 'text-slate-900'
+                                }`}
+                            >
+                                {text}
+                            </div>
                         </Tooltip>
                         <div className="flex items-center gap-2 flex-wrap">
-                            <code className="text-[11px] font-mono bg-slate-100 text-primary font-bold px-1.5 py-0.5 rounded">
+                            <code className="text-[11px] font-mono bg-slate-100 text-teal-700 font-bold px-1.5 py-0.5 rounded">
                                 {record.code}
                             </code>
                             <Tag color={record.projectCatalog?.code === 'DATN' ? 'purple' : 'cyan'} className="m-0 text-xs font-semibold">
@@ -798,6 +919,14 @@ function ProjectOversightPage() {
                                     : (record.projectCatalog?.name || 'DATN · Đồ án tốt nghiệp')}
                             </Tag>
                         </div>
+                        {inactive && rejectReasonText && (
+                            <div className="mt-1 flex items-start gap-1.5 text-xs text-rose-700 bg-rose-50/70 border border-rose-200/80 rounded-md px-2 py-1">
+                                <CloseCircleOutlined className="mt-0.5 shrink-0 text-rose-500" />
+                                <span className="line-clamp-2" title={rejectReasonText}>
+                                    <span className="font-semibold">Lý do:</span> {rejectReasonText}
+                                </span>
+                            </div>
+                        )}
                     </div>
                 );
             },
@@ -891,9 +1020,27 @@ function ProjectOversightPage() {
         {
             title: 'Thao tác',
             key: 'actions',
-            width: 130,
+            width: 140,
             align: 'right',
             render: (_, record) => {
+                if (isInactiveTopic(record)) {
+                    return (
+                        <div className="flex items-center justify-end">
+                            <Button
+                                size="small"
+                                icon={<EyeOutlined />}
+                                className="text-xs font-medium text-slate-600 hover:text-teal-700 hover:border-teal-600"
+                                onClick={() => {
+                                    setAuditTopic(record);
+                                    setIsAuditModalOpen(true);
+                                }}
+                            >
+                                Xem chi tiết
+                            </Button>
+                        </div>
+                    );
+                }
+
                 const menuItems = [];
                 const isStudentProposalForOtherMentor =
                     record.status === 'PENDING' &&
@@ -908,20 +1055,12 @@ function ProjectOversightPage() {
                     });
                 }
 
-                if (record.status !== 'REJECTED' && !isStudentProposalForOtherMentor) {
+                if (!isStudentProposalForOtherMentor) {
                     menuItems.push({
                         key: 'REJECT',
                         danger: true,
                         icon: <StopOutlined />,
                         label: 'Từ chối đề tài',
-                    });
-                }
-
-                if (record.status === 'REJECTED') {
-                    menuItems.push({
-                        key: 'ACTIVATE',
-                        icon: <CheckCircleOutlined className="text-emerald-600" />,
-                        label: 'Mở lại đề tài',
                     });
                 }
 
@@ -939,13 +1078,13 @@ function ProjectOversightPage() {
                 });
                 menuItems.push({
                     key: 'AUDIT',
-                    icon: <HistoryOutlined className="text-blue-600" />,
+                    icon: <HistoryOutlined className="text-teal-600" />,
                     label: 'Lịch sử thay đổi',
                 });
 
                 const onAction = ({ key }) => {
                     if (key === 'REJECT') handleReject(record);
-                    if (key === 'APPROVE' || key === 'ACTIVATE') handleApprove(record);
+                    if (key === 'APPROVE') handleApprove(record);
                     if (key === 'TRANSFER') openTransferModal(record);
                     if (key === 'PROGRESS') openProgressModal(record);
                     if (key === 'AUDIT') {
@@ -957,8 +1096,12 @@ function ProjectOversightPage() {
                 return (
                     <div className="flex items-center justify-end gap-1">
                         <Dropdown menu={{ items: menuItems, onClick: onAction }} trigger={['click']} placement="bottomRight">
-                            <Button size="small" className="text-xs font-semibold text-slate-700 hover:text-primary">
-                                Thao tác <MoreOutlined />
+                            <Button
+                                size="small"
+                                icon={<MoreOutlined />}
+                                className="text-xs font-semibold text-slate-700 hover:text-teal-700"
+                            >
+                                Thao tác
                             </Button>
                         </Dropdown>
                     </div>
@@ -1166,9 +1309,10 @@ function ProjectOversightPage() {
                 width: 220,
                 align: 'right',
                 render: (_, record) => {
+                    const isInactiveReg = INACTIVE_TOPIC_STATUSES.has(record.registration?.status);
                     const isApproved = record.status === 'APPROVED' || record.status === 'COMPLETED';
                     const isAcademicApproved = record.academicAffairsReviewStatus === 'APPROVED';
-                    const canSign = canSignClearance && !isApproved && record.status === 'PENDING_INSTITUTE_SIGNATURE';
+                    const canSign = !isInactiveReg && canSignClearance && !isApproved && record.status === 'PENDING_INSTITUTE_SIGNATURE';
                     return (
                         <Space size="small" wrap>
                             <Button
@@ -1179,7 +1323,7 @@ function ProjectOversightPage() {
                             >
                                 AI Đối soát
                             </Button>
-                            {canReviewAcademicAffairs && !isApproved && !isAcademicApproved && (
+                            {!isInactiveReg && canReviewAcademicAffairs && !isApproved && !isAcademicApproved && (
                                 <>
                                     <Button
                                         size="small"
@@ -1733,6 +1877,9 @@ function ProjectOversightPage() {
     const auditItems = useMemo(() => {
         if (!auditTopic) return [];
 
+        const statusLabel = STATUS_MAP[auditTopic.status]?.label || auditTopic.status;
+        const rejectReasonText = getTopicRejectReason(auditTopic);
+
         const items = [
             {
                 color: 'gray',
@@ -1744,24 +1891,28 @@ function ProjectOversightPage() {
                 ),
             },
             {
-                color: 'blue',
+                color: isInactiveTopic(auditTopic) ? 'red' : 'blue',
                 children: (
                     <>
                         <p className="text-xs text-slate-500 font-mono font-medium">{dayjs(auditTopic.updatedAt).format('DD/MM/YYYY HH:mm')}</p>
-                        <p className="text-sm font-semibold text-slate-800">Cập nhật trạng thái: {auditTopic.status}</p>
+                        <p className="text-sm font-semibold text-slate-800">Cập nhật trạng thái: {statusLabel}</p>
+                        {rejectReasonText && (
+                            <p className="text-xs text-rose-700 mt-0.5">Lý do: {rejectReasonText}</p>
+                        )}
                     </>
                 ),
             },
         ];
 
         (auditTopic.registrationEvents || []).slice(0, 3).forEach((event) => {
+            const eventStatusLabel = STATUS_MAP[event.status]?.label || event.status;
             items.push({
-                color: 'green',
+                color: INACTIVE_TOPIC_STATUSES.has(event.status) ? 'red' : 'green',
                 children: (
                     <>
                         <p className="text-xs text-slate-500 font-mono font-medium">{dayjs(event.createdAt).format('DD/MM/YYYY HH:mm')}</p>
                         <p className="text-sm font-medium text-emerald-700">
-                            {event.student?.fullName || 'Sinh viên'} đăng ký ({event.status})
+                            {event.student?.fullName || 'Sinh viên'} đăng ký ({eventStatusLabel})
                         </p>
                     </>
                 ),
@@ -1955,10 +2106,86 @@ function ProjectOversightPage() {
 
                                 {/* Filter Toolbar Card */}
                                 <div className="bg-white rounded-xl border border-slate-200/80 shadow-sm p-4 lg:p-6 space-y-4">
+                                    {/* Lifecycle Segmented Tabs */}
+                                    <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 pb-3 border-b border-slate-100">
+                                        <div
+                                            role="tablist"
+                                            aria-label="Phân loại vòng đời đề tài"
+                                            className="inline-flex flex-wrap items-center gap-1 p-1 bg-slate-100/90 border border-slate-200/80 rounded-xl w-fit"
+                                        >
+                                            {[
+                                                {
+                                                    key: 'ACTIVE',
+                                                    label: 'Đang triển khai',
+                                                    icon: <CheckCircleOutlined />,
+                                                    count: lifecycleCounts.ACTIVE,
+                                                    badgeTone: 'bg-teal-50 text-teal-700',
+                                                },
+                                                {
+                                                    key: 'PENDING',
+                                                    label: 'Chờ duyệt',
+                                                    icon: <ClockCircleOutlined />,
+                                                    count: lifecycleCounts.PENDING,
+                                                    badgeTone: lifecycleCounts.PENDING > 0
+                                                        ? 'bg-amber-100 text-amber-800'
+                                                        : 'bg-slate-200/80 text-slate-600',
+                                                },
+                                                {
+                                                    key: 'INACTIVE',
+                                                    label: 'Đã từ chối / Rút đề tài',
+                                                    icon: <StopOutlined />,
+                                                    count: lifecycleCounts.INACTIVE,
+                                                    badgeTone: lifecycleCounts.INACTIVE > 0
+                                                        ? 'bg-rose-100 text-rose-700'
+                                                        : 'bg-slate-200/80 text-slate-600',
+                                                },
+                                                {
+                                                    key: 'ALL',
+                                                    label: 'Tất cả',
+                                                    icon: <FolderOpenOutlined />,
+                                                    count: lifecycleCounts.ALL,
+                                                    badgeTone: 'bg-slate-200/80 text-slate-700',
+                                                },
+                                            ].map((tab) => {
+                                                const isSelected = lifecycleTab === tab.key;
+                                                return (
+                                                    <button
+                                                        key={tab.key}
+                                                        type="button"
+                                                        role="tab"
+                                                        aria-selected={isSelected}
+                                                        onClick={() => handleLifecycleTabChange(tab.key)}
+                                                        className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
+                                                            isSelected
+                                                                ? 'bg-teal-600 text-white shadow-xs'
+                                                                : 'text-slate-600 hover:text-slate-900 hover:bg-white/70'
+                                                        }`}
+                                                    >
+                                                        {tab.icon}
+                                                        <span>{tab.label}</span>
+                                                        <span
+                                                            className={`px-1.5 py-0.5 rounded-md text-[11px] font-bold tabular-nums leading-none ${
+                                                                isSelected ? 'bg-white/20 text-white' : tab.badgeTone
+                                                            }`}
+                                                        >
+                                                            {tab.count}
+                                                        </span>
+                                                    </button>
+                                                );
+                                            })}
+                                        </div>
+
+                                        {lifecycleTab === 'INACTIVE' && (
+                                            <span className="text-xs text-slate-500">
+                                                Chế độ chỉ đọc: các đề tài đã từ chối hoặc rút khỏi đợt không cho phép điều chuyển hay thao tác nghiệp vụ.
+                                            </span>
+                                        )}
+                                    </div>
+
                                     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-3">
                                         <div className="lg:col-span-4">
                                             <Input
-                                                placeholder="Tìm mã, tên đề tài, giảng viên..."
+                                                placeholder="Tìm mã, tên đề tài, sinh viên, GVHD..."
                                                 prefix={<SearchOutlined className="text-slate-400" />}
                                                 className="w-full"
                                                 value={searchText}
@@ -1966,25 +2193,32 @@ function ProjectOversightPage() {
                                                 allowClear
                                             />
                                         </div>
-                                        <div className="lg:col-span-3">
+                                        <div className="lg:col-span-2">
                                             <Select
-                                                placeholder="Trạng thái đề tài"
+                                                placeholder="Giảng viên HD"
+                                                className="w-full"
+                                                allowClear
+                                                showSearch
+                                                optionFilterProp="label"
+                                                value={mentorFilter}
+                                                onChange={(value) => setMentorFilter(value || null)}
+                                                options={mentorFilterOptions}
+                                            />
+                                        </div>
+                                        <div className="lg:col-span-2">
+                                            <Select
+                                                placeholder="Trạng thái chi tiết"
                                                 className="w-full"
                                                 allowClear
                                                 value={statusFilter}
                                                 onChange={(value) => setStatusFilter(value || null)}
-                                                options={[
-                                                    'APPROVED', 'PENDING', 'REJECTED', 'DRAFT',
-                                                    'DEFENSE_PASSED', 'DEFENSE_FAILED',
-                                                    'ARCHIVE_INCOMPLETE', 'ARCHIVE_REJECTED',
-                                                    'PENDING_INSTITUTE_SIGNATURE', 'COMPLETED',
-                                                ].map((key) => ({
+                                                options={(LIFECYCLE_STATUS_OPTIONS[lifecycleTab] || LIFECYCLE_STATUS_OPTIONS.ALL).map((key) => ({
                                                     label: STATUS_MAP[key]?.label || STATUS_MAP[key]?.text || key,
                                                     value: key,
                                                 }))}
                                             />
                                         </div>
-                                        <div className="lg:col-span-3">
+                                        <div className="lg:col-span-2">
                                             <Select
                                                 placeholder="Đợt đồ án (Học kỳ)"
                                                 className="w-full"
@@ -1996,7 +2230,7 @@ function ProjectOversightPage() {
                                         </div>
                                         <div className="lg:col-span-2">
                                             <Select
-                                                placeholder="Loại đồ án: DATN"
+                                                placeholder="Loại đồ án"
                                                 className="w-full"
                                                 allowClear
                                                 showSearch
@@ -2008,9 +2242,10 @@ function ProjectOversightPage() {
                                         </div>
                                     </div>
 
-                                    <div className="flex items-center justify-between text-xs text-slate-500 pt-1 border-t border-slate-100">
-                                        <div>
-                                            Hiển thị: <b className="text-slate-800">{filteredTopics.length}</b> / {tableData.length} đề tài
+                                    <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500 pt-1 border-t border-slate-100">
+                                        <div className="tabular-nums">
+                                            Hiển thị: <b className="text-slate-800">{filteredTopics.length}</b> / {lifecycleCounts[lifecycleTab]} đề tài trong mục này
+                                            <span className="text-slate-400"> · Tổng theo bộ lọc: {scopedBaseTopics.length}</span>
                                         </div>
                                         <div className="flex items-center gap-3">
                                             <span className="flex items-center gap-1">
@@ -2032,6 +2267,7 @@ function ProjectOversightPage() {
                                                 dataSource={filteredTopics}
                                                 rowKey="id"
                                                 columns={columns}
+                                                rowClassName={(record) => (isInactiveTopic(record) ? 'bg-slate-50/80 text-slate-500' : '')}
                                                 scroll={{ x: 1280 }}
                                                 pagination={{ pageSize: 12, showSizeChanger: true, showTotal: (t) => `Tổng số ${t} đề tài` }}
                                                 size="middle"
@@ -2372,23 +2608,79 @@ function ProjectOversightPage() {
                 )}
             </Modal>
 
-            {/* Audit History Modal */}
+            {/* Audit History & Read-only Detail Modal */}
             <Modal
                 title={
                     <div className="flex items-center gap-2 text-base font-bold text-slate-900">
-                        <HistoryOutlined className="text-primary" />
-                        Lịch sử Thay đổi Đề tài: {auditTopic?.code || ''}
+                        <HistoryOutlined className="text-teal-600" />
+                        Chi tiết &amp; Lịch sử Đề tài: {auditTopic?.code || ''}
                     </div>
                 }
                 open={isAuditModalOpen}
                 onCancel={() => setIsAuditModalOpen(false)}
-                footer={null}
-                width={540}
+                footer={[
+                    <Button key="close" onClick={() => setIsAuditModalOpen(false)}>
+                        Đóng
+                    </Button>,
+                ]}
+                width={600}
                 centered
             >
-                <div className="pt-3">
-                    <Timeline items={auditItems} />
-                </div>
+                {auditTopic && (
+                    <div className="space-y-4 pt-2">
+                        <div className="bg-slate-50 border border-slate-200/80 rounded-xl p-3.5 space-y-2.5 text-xs">
+                            <div className="flex items-start justify-between gap-3">
+                                <div className="font-bold text-slate-900 text-sm leading-snug">
+                                    {auditTopic.title}
+                                </div>
+                                <div className="shrink-0">
+                                    <StatusBadge status={auditTopic.status} />
+                                </div>
+                            </div>
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-2 border-t border-slate-200/70">
+                                <div>
+                                    <span className="text-slate-500">GV hướng dẫn: </span>
+                                    <span className="font-semibold text-slate-800">
+                                        {auditTopic.mentor?.fullName || 'Chưa phân công'}
+                                    </span>
+                                </div>
+                                <div>
+                                    <span className="text-slate-500">Đợt đồ án: </span>
+                                    <span className="font-semibold text-slate-800">
+                                        {auditTopic.semester ? formatSemesterLabel(auditTopic.semester) : '—'}
+                                    </span>
+                                </div>
+                                <div className="sm:col-span-2">
+                                    <span className="text-slate-500">Sinh viên: </span>
+                                    <span className="font-semibold text-slate-800">
+                                        {auditTopic.students?.length > 0
+                                            ? auditTopic.students.join(', ')
+                                            : auditTopic.proposedBy?.role === 'STUDENT'
+                                                ? `${auditTopic.proposedBy.fullName || 'Sinh viên'} (SV đề xuất)`
+                                                : 'Chưa có sinh viên đăng ký'}
+                                    </span>
+                                </div>
+                            </div>
+                        </div>
+
+                        {isInactiveTopic(auditTopic) && getTopicRejectReason(auditTopic) && (
+                            <Alert
+                                type="error"
+                                showIcon
+                                title="Lý do từ chối / dừng đề tài"
+                                description={getTopicRejectReason(auditTopic)}
+                                className="rounded-xl"
+                            />
+                        )}
+
+                        <div className="pt-1">
+                            <div className="text-xs font-bold uppercase tracking-wider text-slate-500 mb-3">
+                                Mốc thời gian &amp; Lịch sử thay đổi
+                            </div>
+                            <Timeline items={auditItems} />
+                        </div>
+                    </div>
+                )}
             </Modal>
 
             {/* Detailed Progress Modal */}

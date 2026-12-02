@@ -235,6 +235,105 @@ describe('BM01 AI Copilot Backend (PDF Extraction + Normalizer + Ollama)', () =>
         })
       ).rejects.toMatchObject({ statusCode: 403, code: 'FORBIDDEN' });
     });
+
+    it('allows active outlineCouncil member (non-mentor) to extract PDF from StoredAsset and rejects inactive member', async () => {
+      const extractor = require('../../src/services/ai/bm01PdfExtractor');
+      const pdfBuf = await buildPdfBuffer('BM01 council stub');
+      const mockPdfParseV1 = jest.fn().mockResolvedValue({
+        numpages: 3,
+        text: 'BM01 Council Review Content: Detailed architecture and database design for graduation thesis management.',
+      });
+
+      const mockPrisma = {
+        storedAsset: {
+          findUnique: jest.fn().mockResolvedValue({
+            id: 'asset-council-1',
+            bucket: 'HOC_VU',
+            objectKey: 'hoc-vu/bm01/council-test.pdf',
+            ownerUserId: 10,
+            uploadedById: 10,
+            registrationId: 101,
+            status: 'ACTIVE',
+          }),
+        },
+        topicRegistration: {
+          findUnique: jest.fn().mockResolvedValue({
+            id: 101,
+            studentId: 10,
+            outlineCouncil: {
+              id: 50,
+              members: [
+                { lecturerId: 305, roleInCouncil: 'CHAIRMAN', isActive: true },
+                { lecturerId: 306, roleInCouncil: 'MEMBER', isActive: false },
+              ],
+            },
+            defenseCouncil: null,
+            council: null,
+          }),
+        },
+      };
+
+      const mockStorageAdapter = {
+        download: jest.fn().mockResolvedValue(pdfBuf),
+      };
+
+      // 1. Authorized active outlineCouncil member via passed registration
+      const councilRes = await extractor.extractBM01Pdf({
+        assetId: 'asset-council-1',
+        actor: { id: 305, role: 'LECTURER' },
+        registration: {
+          id: 101,
+          studentId: 10,
+          topic: { mentorId: 201 },
+          outlineCouncil: {
+            id: 50,
+            members: [{ lecturerId: 305, roleInCouncil: 'CHAIRMAN', isActive: true }],
+          },
+        },
+        prisma: mockPrisma,
+        storageAdapter: mockStorageAdapter,
+        pdfParseModule: mockPdfParseV1,
+      });
+
+      expect(councilRes.source).toBe('asset');
+      expect(councilRes.isScannedOrEmpty).toBe(false);
+      expect(councilRes.text).toContain('BM01 Council Review Content');
+
+      // 2. Authorized active outlineCouncil member via Prisma fallback when registration lacks council members
+      const fallbackRes = await extractor.extractBM01Pdf({
+        assetId: 'asset-council-1',
+        actor: { id: 305, role: 'LECTURER' },
+        registration: { id: 101, studentId: 10, topic: { mentorId: 201 } },
+        prisma: mockPrisma,
+        storageAdapter: mockStorageAdapter,
+        pdfParseModule: mockPdfParseV1,
+      });
+
+      expect(fallbackRes.source).toBe('asset');
+      expect(mockPrisma.topicRegistration.findUnique).toHaveBeenCalledWith(
+        expect.objectContaining({ where: { id: 101 } })
+      );
+
+      // 3. Inactive outlineCouncil member is rejected with 403
+      await expect(
+        extractor.extractBM01Pdf({
+          assetId: 'asset-council-1',
+          actor: { id: 306, role: 'LECTURER' },
+          registration: {
+            id: 101,
+            studentId: 10,
+            topic: { mentorId: 201 },
+            outlineCouncil: {
+              id: 50,
+              members: [{ lecturerId: 306, roleInCouncil: 'MEMBER', isActive: false }],
+            },
+          },
+          prisma: mockPrisma,
+          storageAdapter: mockStorageAdapter,
+          pdfParseModule: mockPdfParseV1,
+        })
+      ).rejects.toMatchObject({ statusCode: 403, code: 'FORBIDDEN' });
+    });
   });
 
   describe('3. ollamaProvider.analyzeBM01Outline', () => {
@@ -392,6 +491,113 @@ describe('BM01 AI Copilot Backend (PDF Extraction + Normalizer + Ollama)', () =>
       expect(result.overallScore).toBeGreaterThanOrEqual(8.0);
       expect(result.status).toBe('GOOD');
       expect(result.pdfAnalyzed).toBe(true);
+
+      ollamaSpy.mockRestore();
+      fallbackSpy.mockRestore();
+    });
+  });
+
+  describe('5. ollamaProvider.generateAcademicFeedback & aiProviderService.generateFeedback', () => {
+    it('calls Ollama /api/chat for BM01 feedback with PDF text and strips think/markdown tags', async () => {
+      const ollamaProvider = require('../../src/services/ai/ollamaProvider');
+
+      const mockFetch = jest.fn().mockResolvedValue({
+        ok: true,
+        json: async () => ({
+          model: 'qwen2.5:3b',
+          message: {
+            content:
+              '<think>Phân tích nhanh đề cương</think>\n### Nhận xét\n**Sinh viên Nguyễn Văn A** đã trình bày đề cương rõ ràng, bám sát mục tiêu và kiến trúc đề xuất trong PDF. Đề nghị bổ sung thêm tiêu chí đo lường thực nghiệm cụ thể.',
+          },
+        }),
+      });
+
+      const result = await ollamaProvider.generateAcademicFeedback(
+        {
+          contextType: 'BM01',
+          topicTitle: 'Hệ thống quản lý đồ án tốt nghiệp',
+          studentName: 'Nguyễn Văn A',
+          scores: { decision: 'PASSED' },
+          notes: 'Bố cục rõ ràng',
+          pdfText: 'Mục tiêu: Xây dựng hệ thống quản lý đồ án tốt nghiệp 6 giai đoạn bằng React và Node.js.',
+        },
+        { fetchFn: mockFetch }
+      );
+
+      expect(mockFetch).toHaveBeenCalledTimes(1);
+      const [url, reqOpts] = mockFetch.mock.calls[0];
+      expect(url).toContain('/api/chat');
+      const body = JSON.parse(reqOpts.body);
+      expect(body.model).toBe('qwen2.5:3b');
+      expect(body.options.temperature).toBe(0.3);
+      expect(body.messages[1].content).toContain('NỘI DUNG TRÍCH XUẤT TỪ FILE PDF ĐỀ CƯƠNG BM01');
+      expect(body.messages[1].content).toContain('ĐẠT (Thông qua đề cương)');
+
+      expect(result.provider).toBe('ollama');
+      expect(result.model).toBe('qwen2.5:3b');
+      expect(result.feedback).not.toContain('<think>');
+      expect(result.feedback).not.toContain('*');
+      expect(result.feedback).not.toContain('###');
+      expect(result.feedback).toContain('Sinh viên Nguyễn Văn A');
+    });
+
+    it('routes aiProviderService.generateFeedback to Ollama first when AI_PROVIDER=ollama and sanitizes reply', async () => {
+      const aiProviderService = require('../../src/services/ai/aiProviderService');
+      const ollamaProvider = require('../../src/services/ai/ollamaProvider');
+      const localFallbackProvider = require('../../src/services/ai/localFallbackProvider');
+
+      const ollamaSpy = jest.spyOn(ollamaProvider, 'generateAcademicFeedback').mockResolvedValue({
+        feedback: '<think>reasoning</think>**Đề cương tốt**, kết quả PASSED và khả thi.',
+        provider: 'ollama',
+        model: 'qwen2.5:3b',
+      });
+      const fallbackSpy = jest.spyOn(localFallbackProvider, 'generateAcademicFeedback');
+
+      const result = await aiProviderService.generateFeedback({
+        contextType: 'BM01',
+        topicTitle: 'Hệ thống quản lý đồ án',
+        studentName: 'Trần Thị B',
+        scores: { decision: 'PASSED' },
+        notes: '',
+        pdfText: 'Nội dung PDF BM01...',
+      });
+
+      expect(ollamaSpy).toHaveBeenCalledTimes(1);
+      expect(fallbackSpy).not.toHaveBeenCalled();
+      expect(result.provider).toBe('ollama');
+      expect(result.model).toBe('qwen2.5:3b');
+      expect(result.feedback).not.toContain('<think>');
+      expect(result.feedback).not.toContain('*');
+      expect(result.feedback).not.toContain('PASSED');
+
+      ollamaSpy.mockRestore();
+      fallbackSpy.mockRestore();
+    });
+
+    it('falls back cleanly to localFallbackProvider when Ollama generateAcademicFeedback fails', async () => {
+      const aiProviderService = require('../../src/services/ai/aiProviderService');
+      const ollamaProvider = require('../../src/services/ai/ollamaProvider');
+      const localFallbackProvider = require('../../src/services/ai/localFallbackProvider');
+
+      const ollamaSpy = jest
+        .spyOn(ollamaProvider, 'generateAcademicFeedback')
+        .mockRejectedValue(new Error('Ollama timeout'));
+      const fallbackSpy = jest.spyOn(localFallbackProvider, 'generateAcademicFeedback');
+
+      const result = await aiProviderService.generateFeedback({
+        contextType: 'BM01',
+        topicTitle: 'Hệ thống phân tích dữ liệu học vụ',
+        studentName: 'Lê Văn C',
+        scores: { decision: 'REVISION_REQUIRED' },
+        notes: 'Cần bổ sung tập dữ liệu kiểm thử',
+      });
+
+      expect(ollamaSpy).toHaveBeenCalledTimes(1);
+      expect(fallbackSpy).toHaveBeenCalledTimes(1);
+      expect(result.provider).toBe('local_fallback');
+      expect(typeof result.feedback).toBe('string');
+      expect(result.feedback.length).toBeGreaterThan(20);
+      expect(result.feedback).toContain('Cần bổ sung tập dữ liệu kiểm thử');
 
       ollamaSpy.mockRestore();
       fallbackSpy.mockRestore();

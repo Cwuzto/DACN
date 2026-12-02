@@ -45,6 +45,9 @@ describe('Task 5: StoredAssetService Unit and Service Tests', () => {
             storedAssetCleanupJob: {
                 create: jest.fn().mockResolvedValue({ id: 'job-1' }),
             },
+            topicRegistration: {
+                findUnique: jest.fn(),
+            },
             $transaction: jest.fn().mockImplementation((fn) => {
                 if (typeof fn === 'function') {
                     return fn(mockPrisma);
@@ -171,6 +174,38 @@ describe('Task 5: StoredAssetService Unit and Service Tests', () => {
 
             // Cleanup job must be enqueued
             expect(mockPrisma.storedAssetCleanupJob.create).toHaveBeenCalled();
+        });
+
+        test('builds standardized academic storage path from topicRegistration metadata', async () => {
+            const filePath = createTempPdf();
+            const tempFile = {
+                path: filePath,
+                originalname: 'Đề cương Đặng Minh Quân.pdf',
+                mimetype: 'application/pdf',
+                size: 1024,
+            };
+
+            mockPrisma.topicRegistration.findUnique.mockResolvedValueOnce({
+                id: 505,
+                student: { id: 101, code: '2224802010001', fullName: 'Đặng Minh Quân' },
+                semester: { id: 10, code: 'HK1-2026-2027', name: 'Học kỳ 1 năm học 2026-2027', startDate: new Date('2026-09-01T00:00:00Z') },
+                topic: { projectCatalog: { code: 'DATN' } },
+            });
+
+            const result = await service.ingestAsset({
+                tempFile,
+                documentType: STORED_DOCUMENT_TYPES.BM01,
+                resourceContext: { registrationId: 505 },
+                actor: { id: 101, role: 'STUDENT' },
+            });
+
+            expect(result.objectKey).toMatch(
+                /^vien-cong-nghe-so\/2026-2027\/hk1\/datn\/2224802010001-dang-minh-quan\/de-cuong-de-tai-datn\/2224802010001_dang-minh-quan_de-cuong-de-tai-datn_\d{8}-\d{6}_[a-f0-9]{6}\.pdf$/
+            );
+            expect(result.originalName).toBe('Đề cương Đặng Minh Quân.pdf');
+            expect(result.normalizedName).toMatch(
+                /^2224802010001_dang-minh-quan_de-cuong-de-tai-datn_\d{8}-\d{6}_[a-f0-9]{6}\.pdf$/
+            );
         });
     });
 
@@ -393,6 +428,85 @@ describe('Task 5: StoredAssetService Unit and Service Tests', () => {
                     actor: { id: 101, role: 'ADMIN' },
                 })
             ).rejects.toThrow(/not active|deleted/i);
+        });
+
+        test('allows active outlineCouncil member (non-mentor) to download private registration asset', async () => {
+            mockPrisma.storedAsset.findUnique.mockResolvedValueOnce({
+                id: 'asset-bm01-council-1',
+                bucket: 'HOC_VU',
+                objectKey: 'bm01/student-outline.pdf',
+                status: 'ACTIVE',
+                visibility: 'PRIVATE',
+                originalName: 'DeCuongBM01.pdf',
+                ownerUserId: 101,
+                uploadedById: 101,
+                registrationId: 501,
+            });
+            mockPrisma.topicRegistration.findUnique.mockResolvedValueOnce({
+                id: 501,
+                studentId: 101,
+                topic: { id: 10, mentorId: 201 },
+                council: null,
+                outlineCouncil: {
+                    id: 30,
+                    members: [
+                        { lecturerId: 305, roleInCouncil: 'CHAIRMAN', isActive: true },
+                    ],
+                },
+                defenseCouncil: null,
+            });
+
+            const result = await service.getAssetDownload({
+                assetId: 'asset-bm01-council-1',
+                actor: { id: 305, role: 'LECTURER' },
+            });
+
+            expect(result.url).toBe('https://example.com/signed-download-url');
+            expect(result.visibility).toBe('PRIVATE');
+            expect(mockPrisma.topicRegistration.findUnique).toHaveBeenCalledWith(
+                expect.objectContaining({
+                    where: { id: 501 },
+                    include: expect.objectContaining({
+                        outlineCouncil: { include: { members: true } },
+                        defenseCouncil: { include: { members: true } },
+                        council: { include: { members: true } },
+                    }),
+                })
+            );
+        });
+
+        test('rejects inactive outlineCouncil member from downloading private registration asset', async () => {
+            mockPrisma.storedAsset.findUnique.mockResolvedValueOnce({
+                id: 'asset-bm01-council-2',
+                bucket: 'HOC_VU',
+                objectKey: 'bm01/student-outline.pdf',
+                status: 'ACTIVE',
+                visibility: 'PRIVATE',
+                originalName: 'DeCuongBM01.pdf',
+                ownerUserId: 101,
+                uploadedById: 101,
+                registrationId: 501,
+            });
+            mockPrisma.topicRegistration.findUnique.mockResolvedValueOnce({
+                id: 501,
+                studentId: 101,
+                topic: { id: 10, mentorId: 201 },
+                council: null,
+                outlineCouncil: {
+                    id: 30,
+                    members: [
+                        { lecturerId: 306, roleInCouncil: 'MEMBER', isActive: false },
+                    ],
+                },
+                defenseCouncil: null,
+            });
+
+            await expect(
+                service.getAssetDownload({
+                    assetId: 'asset-bm01-council-2',
+                    actor: { id: 306, role: 'LECTURER' },
+                })
+            ).rejects.toMatchObject({ code: 'FORBIDDEN', statusCode: 403 });
         });
     });
 });

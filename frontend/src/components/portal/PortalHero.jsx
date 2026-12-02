@@ -323,7 +323,7 @@ export default function PortalHero({
     return (
         <section
             id="top"
-            className="relative overflow-hidden bg-[#0b3f3c] text-white"
+            className="relative overflow-hidden bg-[#0b3f3c] text-white min-h-[calc(100svh-72px)] flex flex-col justify-between"
         >
             {/* Full-bleed TDMU Campus Background using div (never clipped by img max-width: 100%) */}
             <div
@@ -356,8 +356,8 @@ export default function PortalHero({
             />
 
             {/* Main Hero Content */}
-            <div className="relative z-10">
-                <div className="w-full max-w-[1440px] mx-auto px-5 sm:px-8 lg:px-12 pt-9 pb-6 lg:pt-12 lg:pb-8">
+            <div className="relative z-10 flex-1 flex items-center">
+                <div className="w-full max-w-[1440px] mx-auto px-5 sm:px-8 lg:px-12 py-10 lg:py-12">
                     <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
                         {/* Left Column */}
                         <div className="lg:col-span-6 min-w-0">

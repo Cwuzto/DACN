@@ -217,7 +217,7 @@ describe('outlineReviewService & outlineSweepService', () => {
     });
 
     describe('2. publishCouncilSchedule', () => {
-        it('throws ForbiddenError if actor is not CHAIRMAN', async () => {
+        it('throws ForbiddenError if actor is not CHAIRMAN or SECRETARY (blocks REVIEWER/MEMBER)', async () => {
             mockTx.councilMember.findFirst.mockResolvedValue(null);
 
             await expect(
@@ -227,9 +227,41 @@ describe('outlineReviewService & outlineSweepService', () => {
                 where: {
                     councilId: 1,
                     lecturerId: 99,
-                    roleInCouncil: 'CHAIRMAN',
+                    roleInCouncil: { in: ['CHAIRMAN', 'SECRETARY'] },
                 },
             });
+        });
+
+        it('allows SECRETARY to publish council schedule', async () => {
+            mockTx.councilMember.findFirst.mockResolvedValue({ roleInCouncil: 'SECRETARY' });
+            mockTx.council.findUnique.mockResolvedValue({
+                id: 1,
+                semester: { outlineSubmissionDeadline: new Date('2026-11-20T00:00:00Z') },
+            });
+            mockTx.council.update.mockResolvedValue({
+                id: 1,
+                defenseDate: new Date('2026-11-26T00:00:00Z'),
+                meetingMode: 'IN_PERSON',
+                location: 'P.301 Tòa C',
+                schedulePublishedAt: new Date(),
+            });
+
+            const result = await publishCouncilSchedule(
+                1,
+                { defenseDate: new Date('2026-11-26T00:00:00Z'), meetingMode: 'IN_PERSON', location: 'P.301 Tòa C' },
+                6,
+                { db: mockDb }
+            );
+
+            expect(result.schedulePublishedAt).toBeDefined();
+            expect(mockTx.councilMember.findFirst).toHaveBeenCalledWith({
+                where: {
+                    councilId: 1,
+                    lecturerId: 6,
+                    roleInCouncil: { in: ['CHAIRMAN', 'SECRETARY'] },
+                },
+            });
+            expect(mockTx.council.update).toHaveBeenCalled();
         });
 
         it('throws BadRequestError if defenseDate is before outlineSubmissionDeadline', async () => {

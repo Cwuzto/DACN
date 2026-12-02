@@ -5,8 +5,8 @@ import A4PageContainer from './A4PageContainer';
 const ROLE_LABELS = {
     CHAIRMAN: 'Chủ tịch Hội đồng',
     SECRETARY: 'Thư ký Hội đồng',
-    REVIEWER: 'Ủy viên Phản biện',
-    MEMBER: 'Ủy viên Hội đồng',
+    REVIEWER: 'Phản biện viên',
+    MEMBER: 'Phản biện viên',
 };
 
 const GRADE_CLASSIFICATION = [

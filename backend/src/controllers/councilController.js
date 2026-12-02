@@ -16,6 +16,10 @@ const {
 } = require('../services/outlineAutoSetupService');
 const { resolveEffectiveTopicTitle } = require('../services/topicTitleResolverService');
 const { safeNotifyMany } = require('../services/notificationService');
+const {
+    notifyCouncilMembersAssigned,
+    notifyCouncilMemberRemoved,
+} = require('../services/councilNotificationHelper');
 
 const splitConfirmedStudentsIntoShifts = (registrationIds = []) => {
     if (!Array.isArray(registrationIds)) return [];
@@ -569,6 +573,13 @@ const createCouncil = async (req, res, next) => {
             getRequestIp(req),
         );
 
+        if (normalizedMembers.length > 0) {
+            await notifyCouncilMembersAssigned({
+                council: result.council,
+                members: normalizedMembers,
+            });
+        }
+
         res.status(201).json({
             success: true,
             message: 'Tạo hội đồng thành công',
@@ -587,7 +598,17 @@ const updateCouncil = async (req, res, next) => {
     try {
         const { id } = req.params;
         const councilId = parseInt(id, 10);
-        const { name, councilType, location, defenseDate, members, allowFourthScoringMember } = req.body;
+        const {
+            name,
+            councilType,
+            location,
+            defenseDate,
+            meetingMode,
+            meetingUrl,
+            meetingLink,
+            members,
+            allowFourthScoringMember,
+        } = req.body;
 
         const existing = await prisma.council.findUnique({
             where: { id: councilId },
@@ -626,6 +647,23 @@ const updateCouncil = async (req, res, next) => {
             ? (defenseDate ? new Date(defenseDate) : null)
             : existing.defenseDate;
 
+        const rawMeetingLink = meetingLink !== undefined ? meetingLink : meetingUrl;
+        const normalizedMeetingLink = rawMeetingLink !== undefined
+            ? (rawMeetingLink ? String(rawMeetingLink).trim() : null)
+            : existing.meetingUrl;
+
+        const normalizeCouncilMeetingMode = (mode) => {
+            if (!mode) return null;
+            if (mode === 'ONLINE' || mode === 'MICROSOFT_TEAMS') return 'MICROSOFT_TEAMS';
+            if (mode === 'OFFLINE' || mode === 'IN_PERSON') return 'IN_PERSON';
+            return mode;
+        };
+        const requestedMeetingMode = meetingMode !== undefined ? normalizeCouncilMeetingMode(meetingMode) : existing.meetingMode;
+        const dbMeetingMode = meetingMode !== undefined && ['IN_PERSON', 'MICROSOFT_TEAMS'].includes(requestedMeetingMode)
+            ? requestedMeetingMode
+            : undefined;
+        const nextLocation = location !== undefined ? (location || null) : (existing.location || null);
+
         const changes = [];
         if (name !== undefined && name !== existing.name) {
             changes.push({
@@ -655,6 +693,41 @@ const updateCouncil = async (req, res, next) => {
                 });
             }
         }
+        if (meetingMode !== undefined && requestedMeetingMode !== existing.meetingMode) {
+            changes.push({
+                field: 'meetingMode',
+                label: 'Hình thức họp',
+                from: existing.meetingMode || null,
+                to: requestedMeetingMode || null,
+            });
+        }
+        if (rawMeetingLink !== undefined && normalizedMeetingLink !== (existing.meetingUrl || null)) {
+            changes.push({
+                field: 'meetingLink',
+                label: 'Link họp trực tuyến',
+                from: existing.meetingUrl || null,
+                to: normalizedMeetingLink || null,
+            });
+        }
+
+        const previousSchedule = {
+            defenseDate: existing.defenseDate ? new Date(existing.defenseDate).toISOString() : null,
+            meetingMode: existing.meetingMode || null,
+            location: existing.location || null,
+            meetingLink: existing.meetingUrl || null,
+        };
+        const currentSchedule = {
+            defenseDate: defenseDateValue ? new Date(defenseDateValue).toISOString() : null,
+            meetingMode: requestedMeetingMode || null,
+            location: nextLocation,
+            meetingLink: normalizedMeetingLink || null,
+        };
+        const hasScheduleChange = (
+            previousSchedule.defenseDate !== currentSchedule.defenseDate
+            || previousSchedule.meetingMode !== currentSchedule.meetingMode
+            || previousSchedule.location !== currentSchedule.location
+            || previousSchedule.meetingLink !== currentSchedule.meetingLink
+        );
 
         let updatedMemberDetails = undefined;
         let normalizedMembers = [];
@@ -683,8 +756,8 @@ const updateCouncil = async (req, res, next) => {
             const ROLE_NAMES = {
                 CHAIRMAN: 'Chủ tịch HĐ',
                 SECRETARY: 'Thư ký HĐ',
-                REVIEWER: 'UV Phản biện',
-                MEMBER: 'Ủy viên HĐ',
+                REVIEWER: 'Phản biện viên',
+                MEMBER: 'Phản biện viên',
             };
             const formatMemberDisplay = (m) => (m ? (m.code ? `${m.fullName} (${m.code})` : m.fullName) : 'Chưa phân công');
             const rolesToCheck = ['CHAIRMAN', 'SECRETARY', 'REVIEWER', 'MEMBER'];
@@ -714,6 +787,8 @@ const updateCouncil = async (req, res, next) => {
                     ...(councilType !== undefined && { councilType }),
                     location,
                     defenseDate: defenseDateValue,
+                    ...(dbMeetingMode !== undefined && { meetingMode: dbMeetingMode }),
+                    ...(rawMeetingLink !== undefined && { meetingUrl: normalizedMeetingLink }),
                     ...(allowFourthScoringMember !== undefined && { allowFourthScoringMember: Boolean(allowFourthScoringMember) }),
                 },
             });
@@ -766,9 +841,32 @@ const updateCouncil = async (req, res, next) => {
                 hasMembersPayload: members !== undefined,
                 changes,
                 members: updatedMemberDetails,
+                ...(hasScheduleChange ? { previous: previousSchedule, current: currentSchedule } : {}),
             },
             getRequestIp(req),
         );
+
+        if (members !== undefined && normalizedMembers.length > 0) {
+            const oldRoleByLecturer = new Map(
+                (existing.members || []).map((m) => [m.lecturerId, m.roleInCouncil])
+            );
+            const addedOrRoleChangedMembers = normalizedMembers.filter(
+                (m) => !oldRoleByLecturer.has(m.lecturerId) || oldRoleByLecturer.get(m.lecturerId) !== m.roleInCouncil
+            );
+            if (addedOrRoleChangedMembers.length > 0) {
+                await notifyCouncilMembersAssigned({
+                    council: {
+                        id: councilId,
+                        name: name !== undefined ? name : existing.name,
+                        councilType: councilType !== undefined ? councilType : existing.councilType,
+                        location: location !== undefined ? location : existing.location,
+                        defenseDate: defenseDateValue,
+                    },
+                    members: addedOrRoleChangedMembers,
+                    actionText: 'Phân công thành viên hội đồng đã được cập nhật.',
+                });
+            }
+        }
 
         res.json({
             success: true,
@@ -1290,22 +1388,9 @@ const publishCouncilSchedule = async (req, res, next) => {
     try {
         const councilId = parseInt(req.params.id, 10);
         const scheduleData = req.body;
+        // AuditLog chi tiết (gồm previous/current: defenseDate, meetingMode, location, meetingLink)
+        // đã được ghi nguyên tử ngay trong outlineReviewService.publishCouncilSchedule.
         const result = await outlineReviewService.publishCouncilSchedule(councilId, scheduleData, req.user.id);
-
-        await auditLog(
-            req.user.id,
-            'PUBLISH_COUNCIL_SCHEDULE',
-            'Council',
-            councilId,
-            {
-                summary: 'Công bố lịch họp hội đồng',
-                defenseDate: scheduleData?.defenseDate,
-                location: scheduleData?.location,
-                meetingMode: scheduleData?.meetingMode,
-                meetingLink: scheduleData?.meetingLink,
-            },
-            getRequestIp(req),
-        );
 
         res.status(200).json({
             success: true,
@@ -2056,6 +2141,19 @@ const replaceDefenseCouncilMember = async (req, res, next) => {
             },
             getRequestIp(req),
         );
+
+        await notifyCouncilMembersAssigned({
+            council,
+            members: [{ lecturerId: newLecId, roleInCouncil: oldMember.roleInCouncil }],
+            actionText: 'Bạn được phân công thay thế thành viên trong hội đồng.',
+        });
+
+        await notifyCouncilMemberRemoved({
+            council,
+            lecturerId: oldMember.lecturerId,
+            roleInCouncil: oldMember.roleInCouncil,
+            reason: cleanReason,
+        });
 
         return res.json({
             success: true,

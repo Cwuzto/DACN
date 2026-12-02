@@ -13,8 +13,8 @@ import dayjs from 'dayjs';
 const ROLE_LABELS = {
     CHAIRMAN: 'Chủ tịch',
     SECRETARY: 'Thư ký',
-    REVIEWER: 'Ủy viên phản biện',
-    MEMBER: 'Ủy viên',
+    REVIEWER: 'Phản biện viên',
+    MEMBER: 'Phản biện viên',
 };
 
 const getGradeLabel = (score) => {
@@ -191,7 +191,7 @@ export default function DefenseSummaryRecordModal({
                                     <>
                                         <li><strong>Chủ tịch:</strong> {chairName}</li>
                                         <li><strong>Thư ký:</strong> {secretaryName}</li>
-                                        <li><strong>Ủy viên phản biện:</strong> {reviewerMember?.lecturer?.fullName || 'Ủy viên phản biện'}</li>
+                                        <li><strong>Phản biện viên:</strong> {reviewerMember?.lecturer?.fullName || 'Phản biện viên'}</li>
                                     </>
                                 )}
                             </ul>
@@ -253,7 +253,7 @@ export default function DefenseSummaryRecordModal({
                                                         {row.evaluator?.fullName || `Giám khảo ${idx + 1}`}
                                                     </td>
                                                     <td className="border border-slate-400 p-2 text-center">
-                                                        {ROLE_LABELS[row.roleInCouncilSnapshot] || row.roleInCouncilSnapshot || (idx === 0 ? 'Chủ tịch' : idx === 1 ? 'Thư ký' : 'Ủy viên')}
+                                                        {ROLE_LABELS[row.roleInCouncilSnapshot] || row.roleInCouncilSnapshot || (idx === 0 ? 'Chủ tịch' : idx === 1 ? 'Thư ký' : 'Phản biện viên')}
                                                     </td>
                                                     <td className="border border-slate-400 p-2 text-center font-bold font-mono">
                                                         {row.finalScore !== null && row.finalScore !== undefined ? Number(row.finalScore).toFixed(2) : '—'}

@@ -80,6 +80,9 @@ export default function OutlineReviewModal({
                 studentName: registration?.student?.fullName,
                 scores: { decision: selectedDecision },
                 notes: reviewComment,
+                registrationId: registration?.id,
+                assetId: latestSubmission?.assetId || registration?.outlineAssetId || undefined,
+                fileUrl: latestSubmission?.fileUrl || registration?.outlineFileUrl || undefined,
             });
 
             const feedbackText = res?.data?.feedback || res?.feedback || (typeof res?.data === 'string' ? res?.data : '');
@@ -155,13 +158,13 @@ export default function OutlineReviewModal({
             : 'Hội Đồng Thẩm Định Đề Cương — Quyết Định Thẩm Định (Chủ Tịch)');
 
     const alertMessage = isMember
-        ? 'Vai trò Ủy viên Hội đồng Thẩm định'
+        ? 'Vai trò Phản biện viên Hội đồng Thẩm định'
         : (isSecretary
             ? 'Thẩm quyền Thư ký Hội đồng Thẩm định Đề cương'
             : 'Thẩm quyền Chủ tịch Hội đồng Thẩm định Đề cương');
 
     const alertDescription = isMember
-        ? 'Với vai trò Ủy viên Hội đồng, bạn có quyền tra cứu toàn văn đề cương và hồ sơ để chuẩn bị đóng góp ý kiến chuyên môn. Quyết định thẩm định chính thức sẽ do Chủ tịch hoặc Thư ký đại diện Hội đồng ban hành.'
+        ? 'Với vai trò Phản biện viên, bạn có quyền tra cứu toàn văn đề cương và hồ sơ để chuẩn bị đóng góp ý kiến chuyên môn. Quyết định thẩm định chính thức sẽ do Chủ tịch hoặc Thư ký đại diện Hội đồng ban hành.'
         : (isSecretary
             ? 'Với vai trò Thư ký Hội đồng, bạn có quyền đại diện Hội đồng ghi nhận nội dung cuộc họp thẩm định và bấm ban hành kết luận chính thức cho đề cương.'
             : 'Với vai trò Chủ tịch Hội đồng, quyết định của bạn sẽ trực tiếp chốt kết quả đề cương chi tiết. Nếu ĐẠT, đề cương được thông qua và sinh viên được phép nộp đơn đăng ký đề tài chính thức. Nếu CẦN CHỈNH SỬA, sinh viên sẽ được thông báo để chỉnh sửa và nộp lại cho GVHD.');
@@ -198,7 +201,9 @@ export default function OutlineReviewModal({
                     </div>
                     <div>
                         <span className="text-slate-500 font-medium">Lớp sinh viên:</span>{' '}
-                        <b className="text-slate-900">{registration?.student?.class || '-'}</b>
+                        <b className="text-slate-900">
+                            {registration?.student?.studentProfile?.className || registration?.student?.className || registration?.student?.class || '-'}
+                        </b>
                     </div>
                     <div className="md:col-span-2">
                         <span className="text-slate-500 font-medium">Tên đề tài:</span>{' '}
@@ -242,10 +247,10 @@ export default function OutlineReviewModal({
                     <div className="space-y-4 pt-2 border-t border-slate-200">
                         <div className="bg-slate-50 p-3.5 rounded-lg border border-slate-200">
                             <h4 className="text-xs font-bold uppercase tracking-wider text-slate-700 mb-2">
-                                Góp Ý Chuyên Môn Của Ủy Viên Hội Đồng
+                                Góp Ý Chuyên Môn Của Phản Biện Viên
                             </h4>
                             <p className="text-xs text-slate-600 leading-relaxed mb-3">
-                                Ủy viên Hội đồng tham gia xem xét toàn bộ tài liệu đề cương và đóng góp ý kiến trong các phiên họp thẩm định.
+                                Phản biện viên tham gia xem xét toàn bộ tài liệu đề cương và đóng góp ý kiến trong các phiên họp thẩm định.
                                 Ý kiến của bạn sẽ được Thư ký Hội đồng tổng hợp vào biên bản thẩm định chính thức.
                             </p>
                             {registration?.reviewComment || registration?.feedback ? (

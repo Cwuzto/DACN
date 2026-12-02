@@ -24,8 +24,8 @@ import OutlineCouncilGradingCard from './components/OutlineCouncilGradingCard';
 const COUNCIL_ROLE_LABELS = {
     CHAIRMAN: 'Chủ tịch Hội đồng',
     SECRETARY: 'Thư ký Hội đồng',
-    REVIEWER: 'Ủy viên phản biện',
-    MEMBER: 'Ủy viên Hội đồng',
+    REVIEWER: 'Phản biện viên',
+    MEMBER: 'Phản biện viên',
 };
 
 const FINISHED_DEFENSE_REG_STATUSES = new Set([
@@ -278,7 +278,7 @@ export default function GradingPage() {
                                 </div>
 
                                 <div style={{ padding: '14px 20px', background: '#F8FAFC', borderBottom: '1px solid var(--border)', fontSize: '12.5px' }}>
-                                    <strong>Cơ cấu Hội đồng 3 thành viên:</strong> Chủ tịch: <strong>{chairman}</strong> · Thư ký: <strong>{secretary}</strong> · UV Phản biện: <strong>{reviewer}</strong>
+                                    <strong>Cơ cấu Hội đồng 3 thành viên:</strong> Chủ tịch: <strong>{chairman}</strong> · Thư ký: <strong>{secretary}</strong> · Phản biện viên: <strong>{reviewer}</strong>
                                 </div>
 
                                 <div className="table-wrap">

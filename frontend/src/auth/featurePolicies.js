@@ -78,7 +78,7 @@ export const FEATURE_POLICIES = Object.freeze({
         workspace: 'lecturer',
         route: '/lecturer/outline-evaluations',
         menu: {
-            label: 'Thẩm định đề cương',
+            label: 'Hội đồng xét duyệt đề cương',
             icon: 'rate_review',
             group: 'Đăng ký & đề cương',
             order: 4,

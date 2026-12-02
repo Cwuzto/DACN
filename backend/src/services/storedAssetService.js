@@ -5,6 +5,7 @@ const prismaClient = require('../config/database');
 const { storageAdapter: defaultStorageAdapter } = require('../storage/supabaseStorageAdapter');
 const { getAssetPolicy, STORED_DOCUMENT_TYPES } = require('../storage/assetPolicyCatalog');
 const { buildObjectPath } = require('../storage/objectPathBuilder');
+const { buildAcademicStoragePath } = require('../utils/storagePathBuilder');
 const { inspectFile } = require('../storage/fileInspector');
 const { createTempFilePath, cleanupTempFile } = require('../storage/tempFileManager');
 const {
@@ -78,6 +79,159 @@ class StoredAssetService {
         };
     }
 
+    _isAcademicDocument(documentType, resourceContext = {}, policy = null) {
+        const normalizedType = String(documentType || '').trim().toUpperCase();
+        if (
+            !normalizedType ||
+            normalizedType === STORED_DOCUMENT_TYPES.USER_AVATAR ||
+            normalizedType === 'AVATAR' ||
+            normalizedType === STORED_DOCUMENT_TYPES.TEMP_STAGING ||
+            normalizedType.startsWith('PORTAL_')
+        ) {
+            return false;
+        }
+
+        if (resourceContext?.registrationId) {
+            return true;
+        }
+
+        const resolvedPolicy = policy || getAssetPolicy(documentType);
+        return resolvedPolicy?.bucket === 'hoc-vu';
+    }
+
+    async _buildTargetObjectPath({ documentType, assetId, extension, resourceContext = {}, actorId = null }) {
+        const policy = getAssetPolicy(documentType);
+        if (!this._isAcademicDocument(documentType, resourceContext, policy)) {
+            return buildObjectPath({
+                documentType,
+                uuid: assetId,
+                extension,
+                context: resourceContext,
+            });
+        }
+
+        let registration = null;
+        let fallbackUser = null;
+        let fallbackSemester = null;
+        let fallbackCatalog = null;
+
+        const registrationId = resourceContext?.registrationId ? Number(resourceContext.registrationId) : null;
+        if (
+            registrationId &&
+            Number.isInteger(registrationId) &&
+            registrationId > 0 &&
+            typeof this.prisma?.topicRegistration?.findUnique === 'function'
+        ) {
+            try {
+                registration = await this.prisma.topicRegistration.findUnique({
+                    where: { id: registrationId },
+                    include: {
+                        student: { select: { id: true, code: true, fullName: true } },
+                        semester: { select: { id: true, code: true, name: true, startDate: true } },
+                        topic: {
+                            select: {
+                                projectCatalog: { select: { code: true } },
+                            },
+                        },
+                    },
+                });
+            } catch {
+                registration = null;
+            }
+        }
+
+        const numericActorId = actorId && Number.isInteger(Number(actorId)) && Number(actorId) > 0
+            ? Number(actorId)
+            : null;
+        if (
+            !registration?.student &&
+            numericActorId &&
+            typeof this.prisma?.user?.findUnique === 'function'
+        ) {
+            try {
+                fallbackUser = await this.prisma.user.findUnique({
+                    where: { id: numericActorId },
+                    select: { id: true, code: true, fullName: true },
+                });
+            } catch {
+                fallbackUser = null;
+            }
+        }
+
+        const semesterId = resourceContext?.semesterId ? Number(resourceContext.semesterId) : null;
+        if (
+            !registration?.semester &&
+            semesterId &&
+            Number.isInteger(semesterId) &&
+            semesterId > 0 &&
+            typeof this.prisma?.semester?.findUnique === 'function'
+        ) {
+            try {
+                fallbackSemester = await this.prisma.semester.findUnique({
+                    where: { id: semesterId },
+                    select: { id: true, code: true, name: true, startDate: true },
+                });
+            } catch {
+                fallbackSemester = null;
+            }
+        }
+
+        const projectCatalogId = resourceContext?.projectCatalogId ? Number(resourceContext.projectCatalogId) : null;
+        if (
+            !registration?.topic?.projectCatalog &&
+            projectCatalogId &&
+            Number.isInteger(projectCatalogId) &&
+            projectCatalogId > 0 &&
+            typeof this.prisma?.projectCatalog?.findUnique === 'function'
+        ) {
+            try {
+                fallbackCatalog = await this.prisma.projectCatalog.findUnique({
+                    where: { id: projectCatalogId },
+                    select: { code: true },
+                });
+            } catch {
+                fallbackCatalog = null;
+            }
+        }
+
+        let semesterInfo = registration?.semester || fallbackSemester || null;
+        if (
+            !semesterInfo &&
+            (resourceContext?.academicYear || resourceContext?.semester != null || resourceContext?.semesterNumber != null)
+        ) {
+            const semNum = resourceContext.semester ?? resourceContext.semesterNumber;
+            semesterInfo = {
+                academicYear: resourceContext.academicYear,
+                code: typeof semNum === 'number' ? `HK${semNum}` : semNum,
+            };
+        }
+
+        const student = registration?.student || fallbackUser || null;
+        const projectCatalogCode =
+            registration?.topic?.projectCatalog?.code ||
+            fallbackCatalog?.code ||
+            resourceContext?.projectCatalogCode ||
+            resourceContext?.projectType ||
+            'datn';
+
+        const built = buildAcademicStoragePath({
+            institute: resourceContext?.institute,
+            semester: semesterInfo,
+            projectCatalogCode,
+            studentCode: student?.code || resourceContext?.studentCode,
+            studentName: student?.fullName || resourceContext?.studentName,
+            ownerUserId: student?.id || numericActorId || resourceContext?.ownerUserId,
+            documentType,
+            extension,
+        });
+
+        return {
+            bucket: policy.bucket,
+            objectKey: built.objectKey,
+            fileName: built.fileName,
+        };
+    }
+
     /**
      * Ingest an asset via multipart upload (files <= 6MB).
      */
@@ -141,11 +295,12 @@ class StoredAssetService {
         });
 
         // 3. Build target path in destination bucket
-        const target = buildObjectPath({
+        const target = await this._buildTargetObjectPath({
             documentType,
-            uuid: assetId,
+            assetId,
             extension: inspected.extension,
-            context: resourceContext,
+            resourceContext,
+            actorId: numericActorId,
         });
 
         // 4. Move object from 'tam' to target bucket
@@ -401,11 +556,12 @@ class StoredAssetService {
             });
 
             const assetId = crypto.randomUUID();
-            const target = buildObjectPath({
+            const target = await this._buildTargetObjectPath({
                 documentType: session.documentType,
-                uuid: assetId,
+                assetId,
                 extension: inspected.extension,
-                context: session.resourceContext || {},
+                resourceContext: session.resourceContext || {},
+                actorId: session.actorId || actor?.id || null,
             });
 
             // Move object to target bucket
@@ -542,11 +698,12 @@ class StoredAssetService {
             });
 
             const assetId = crypto.randomUUID();
-            const target = buildObjectPath({
+            const target = await this._buildTargetObjectPath({
                 documentType,
-                uuid: assetId,
+                assetId,
                 extension: inspected.extension,
-                context: resourceContext,
+                resourceContext,
+                actorId: numericActorId,
             });
 
             // Upload directly to destination bucket
@@ -641,11 +798,22 @@ class StoredAssetService {
             if (asset.registrationId) {
                 const reg = await this.prisma.topicRegistration.findUnique({
                     where: { id: asset.registrationId },
-                    include: { topic: true, council: { include: { members: true } } },
+                    include: {
+                        topic: true,
+                        council: { include: { members: true } },
+                        outlineCouncil: { include: { members: true } },
+                        defenseCouncil: { include: { members: true } },
+                    },
                 });
-                if (reg?.studentId === actor.id || reg?.topic?.mentorId === actor.id) {
-                    hasContextAccess = true;
-                } else if (reg?.council?.members?.some((m) => m.lecturerId === actor.id)) {
+                const allCouncilMembers = [
+                    ...(reg?.council?.members || []),
+                    ...(reg?.outlineCouncil?.members || []),
+                    ...(reg?.defenseCouncil?.members || []),
+                ];
+                const isCouncilMember = allCouncilMembers.some(
+                    (m) => m && m.isActive !== false && m.lecturerId === actor.id
+                );
+                if (reg?.studentId === actor.id || reg?.topic?.mentorId === actor.id || isCouncilMember) {
                     hasContextAccess = true;
                 }
             }

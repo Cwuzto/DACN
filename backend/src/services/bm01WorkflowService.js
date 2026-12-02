@@ -360,15 +360,15 @@ async function reviewBM01(input, options = {}) {
         if (!result.idempotent && notifyStudentId && notifyTargetStatus) {
             const feedbackText = input.feedback ? ` Nhận xét: ${String(input.feedback).trim()}` : '';
             const title = notifyTargetStatus === 'BM01_PASSED'
-                ? 'Đề cương BM01 đã đạt thẩm định'
+                ? 'Đề cương đề tài ĐATN đã đạt thẩm định'
                 : (notifyTargetStatus === 'BM01_NEEDS_REVISION'
-                    ? 'Đề cương BM01 cần chỉnh sửa bổ sung'
-                    : 'Đề cương BM01 không đạt thẩm định');
+                    ? 'Đề cương đề tài ĐATN cần chỉnh sửa bổ sung'
+                    : 'Đề cương đề tài ĐATN không đạt thẩm định');
             const content = notifyTargetStatus === 'BM01_PASSED'
-                ? `Chúc mừng! Đề cương BM01 của bạn đã ĐẠT thẩm định. Bạn có thể tiếp tục bước nộp đơn đăng ký đề tài chính thức BM02.${feedbackText}`
+                ? `Chúc mừng! Đề cương đề tài ĐATN của bạn đã ĐẠT thẩm định. Bạn có thể tiếp tục bước nộp Đơn đăng ký đề tài ĐATN.${feedbackText}`
                 : (notifyTargetStatus === 'BM01_NEEDS_REVISION'
-                    ? `Đề cương BM01 của bạn cần chỉnh sửa theo góp ý của hội đồng.${feedbackText}`
-                    : `Đề cương BM01 của bạn không đạt thẩm định.${feedbackText}`);
+                    ? `Đề cương đề tài ĐATN của bạn cần chỉnh sửa theo góp ý của hội đồng.${feedbackText}`
+                    : `Đề cương đề tài ĐATN của bạn không đạt thẩm định.${feedbackText}`);
 
             await safeNotify({
                 userId: notifyStudentId,

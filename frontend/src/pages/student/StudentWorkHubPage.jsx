@@ -339,7 +339,6 @@ export default function StudentWorkHubPage() {
 
     // Callback sau khi hoàn thành một tác vụ (nộp đề cương, xác nhận BM03, nộp hồ sơ...)
     const handleActionCompleted = async () => {
-        message.success('Thao tác đã được ghi nhận thành công.');
         await Promise.all([
             queryClient.invalidateQueries({ queryKey: dashboardKeys.studentDashboard(scope) }),
             queryClient.invalidateQueries({ queryKey: ['registration'] }),

@@ -70,7 +70,7 @@ const ACTION_CONFIG = {
         icon: <UnlockOutlined />,
     },
     PUBLISH_COUNCIL_SCHEDULE: {
-        label: 'Công bố lịch họp',
+        label: 'Cập nhật & công bố lịch họp',
         color: 'geekblue',
         icon: <CalendarOutlined />,
     },
@@ -89,13 +89,14 @@ const ACTION_CONFIG = {
 const ROLE_NAME_MAP = {
     CHAIRMAN: 'Chủ tịch HĐ',
     SECRETARY: 'Thư ký HĐ',
-    REVIEWER: 'UV Phản biện',
-    MEMBER: 'Ủy viên HĐ',
+    REVIEWER: 'Phản biện viên',
+    MEMBER: 'Phản biện viên',
 };
 
 const USER_ROLE_LABEL = {
     ADMIN: 'Quản trị viên',
     QUAN_TRI_VIEN: 'Quản trị viên',
+    GIAO_VU: 'Giáo vụ',
     LECTURER: 'Giảng viên',
     GIANG_VIEN: 'Giảng viên',
     STUDENT: 'Sinh viên',
@@ -105,10 +106,62 @@ const USER_ROLE_LABEL = {
 const USER_ROLE_COLOR = {
     ADMIN: 'red',
     QUAN_TRI_VIEN: 'red',
+    GIAO_VU: 'orange',
     LECTURER: 'blue',
     GIANG_VIEN: 'blue',
     STUDENT: 'green',
     SINH_VIEN: 'green',
+};
+
+const SCHEDULE_CHANGE_FIELDS = new Set(['defenseDate', 'location', 'meetingMode', 'meetingLink', 'meetingUrl']);
+
+const formatMeetingModeLabel = (mode) => {
+    if (!mode) return 'Chưa cập nhật';
+    if (mode === 'MICROSOFT_TEAMS' || mode === 'ONLINE') return 'Trực tuyến (Microsoft Teams)';
+    if (mode === 'IN_PERSON' || mode === 'OFFLINE') return 'Trực tiếp';
+    if (mode === 'HYBRID') return 'Kết hợp';
+    return String(mode);
+};
+
+const formatDateTimeValue = (val) => {
+    if (!val) return 'Chưa xếp';
+    const d = dayjs(val);
+    return d.isValid() ? d.format('DD/MM/YYYY HH:mm') : String(val);
+};
+
+const isHttpUrl = (val) => typeof val === 'string' && /^https?:\/\//i.test(val.trim());
+
+const getVenueFromSnapshot = (snap) => {
+    if (!snap) return null;
+    const isOnline = snap.meetingMode === 'MICROSOFT_TEAMS' || snap.meetingMode === 'ONLINE';
+    if (isOnline) {
+        return snap.meetingLink || snap.meetingUrl || snap.location || null;
+    }
+    return snap.location || snap.meetingLink || snap.meetingUrl || null;
+};
+
+const renderVenueValue = (val, isOld = false) => {
+    if (!val) {
+        return <span className="text-slate-400 italic">Chưa cập nhật</span>;
+    }
+    const str = String(val).trim();
+    if (isHttpUrl(str)) {
+        return (
+            <a
+                href={str}
+                target="_blank"
+                rel="noopener noreferrer"
+                className={
+                    isOld
+                        ? 'line-through text-slate-400 hover:text-slate-500 underline break-all'
+                        : 'text-teal-700 hover:text-teal-800 underline break-all font-semibold'
+                }
+            >
+                {str}
+            </a>
+        );
+    }
+    return <span className="break-all">{str}</span>;
 };
 
 const formatValue = (val) => {
@@ -124,12 +177,14 @@ export default function CouncilAuditLogModal({
     onCancel,
     onClose,
     council,
+    logs: logsProp,
+    loading: loadingProp,
 }) {
     const user = useAuthStore(state => state.user);
     const canFetchLogs = Boolean(open && council?.id);
     const logsQuery = useCouncilLogs(queryKeys.scope(user), council?.id, canFetchLogs);
-    const logs = logsQuery.data || EMPTY_LIST;
-    const loading = logsQuery.isFetching;
+    const logs = logsQuery.data ?? logsProp ?? EMPTY_LIST;
+    const loading = Boolean(loadingProp) || logsQuery.isFetching;
     const fetchLogs = () => (canFetchLogs ? logsQuery.refetch() : Promise.resolve());
     const handleClose = onCancel || onClose;
 
@@ -137,18 +192,50 @@ export default function CouncilAuditLogModal({
         const details = item?.details || {};
         const action = item?.action;
 
+        const hasScheduleSnapshot = Boolean(
+            details.current
+            || details.previous
+            || (action === 'PUBLISH_COUNCIL_SCHEDULE' && (
+                details.defenseDate || details.location || details.meetingMode || details.meetingLink || details.meetingUrl
+            ))
+        );
+        const prevSnap = details.previous || null;
+        const currSnap = details.current || (hasScheduleSnapshot ? {
+            defenseDate: details.defenseDate || null,
+            meetingMode: details.meetingMode || null,
+            location: details.location || null,
+            meetingLink: details.meetingLink || details.meetingUrl || null,
+        } : null);
+
+        const rawChanges = Array.isArray(details.changes) ? details.changes : [];
+        const filteredChanges = hasScheduleSnapshot
+            ? rawChanges.filter((ch) => !SCHEDULE_CHANGE_FIELDS.has(ch?.field))
+            : rawChanges;
+
         const hasSummary = Boolean(details.summary);
-        const hasChanges = Array.isArray(details.changes) && details.changes.length > 0;
+        const hasChanges = filteredChanges.length > 0;
         const hasMembers = Array.isArray(details.members) && details.members.length > 0;
         const hasStudents = Array.isArray(details.students) && details.students.length > 0;
         const hasStudentRemoval = Boolean(details.studentName);
         const hasReason = Boolean(details.reason);
-        const hasSchedule = Boolean(details.defenseDate || details.location || details.meetingMode);
+        const hasSchedule = hasScheduleSnapshot;
 
-        const isLegacyWithMembersPayload = details.hasMembersPayload !== undefined && !hasChanges && !hasMembers;
+        const isLegacyWithMembersPayload = details.hasMembersPayload !== undefined && !hasChanges && !hasMembers && !hasSchedule;
         const isLegacyCreate = action === 'CREATE_COUNCIL' && !hasMembers && details.memberCount !== undefined;
         const isLegacyAssign = action === 'ASSIGN_COUNCIL' && !hasStudents && Array.isArray(details.registrationIds);
         const isLegacyRemove = action === 'REMOVE_REGISTRATION_FROM_COUNCIL' && !hasStudentRemoval && details.registrationId !== undefined;
+
+        const prevDateText = prevSnap?.defenseDate ? formatDateTimeValue(prevSnap.defenseDate) : null;
+        const currDateText = currSnap?.defenseDate ? formatDateTimeValue(currSnap.defenseDate) : null;
+        const dateChanged = Boolean(prevDateText && currDateText && prevDateText !== currDateText);
+
+        const prevModeText = prevSnap?.meetingMode ? formatMeetingModeLabel(prevSnap.meetingMode) : null;
+        const currModeText = currSnap?.meetingMode ? formatMeetingModeLabel(currSnap.meetingMode) : null;
+        const modeChanged = Boolean(prevModeText && currModeText && prevModeText !== currModeText);
+
+        const prevVenue = getVenueFromSnapshot(prevSnap);
+        const currVenue = getVenueFromSnapshot(currSnap);
+        const venueChanged = Boolean(prevVenue && currVenue && prevVenue !== currVenue);
 
         return (
             <div className="space-y-2 mt-1">
@@ -166,7 +253,7 @@ export default function CouncilAuditLogModal({
                             Chi tiết các thay đổi:
                         </div>
                         <div className="space-y-1">
-                            {details.changes.map((ch, idx) => (
+                            {filteredChanges.map((ch, idx) => (
                                 <div
                                     key={idx}
                                     className="flex items-center flex-wrap gap-1.5 text-xs bg-slate-50 p-2 rounded border border-slate-200"
@@ -273,25 +360,65 @@ export default function CouncilAuditLogModal({
                 )}
 
                 {/* Thông tin lịch họp */}
-                {hasSchedule && action === 'PUBLISH_COUNCIL_SCHEDULE' && (
-                    <div className="my-2 text-xs bg-indigo-50 p-2.5 rounded border border-indigo-200 text-indigo-900 space-y-1">
-                        {details.defenseDate && (
-                            <div>
-                                <span className="font-semibold">Thời gian họp:</span>{' '}
-                                {dayjs(details.defenseDate).format('DD/MM/YYYY HH:mm')}
+                {hasSchedule && (
+                    <div className="my-2 text-xs bg-teal-50/60 p-3 rounded-lg border border-teal-200/80 text-slate-800 space-y-2">
+                        <div className="text-[11px] font-semibold text-teal-800 uppercase tracking-wider">
+                            Chi tiết lịch họp
+                        </div>
+                        <div className="space-y-1.5">
+                            <div className="flex items-center flex-wrap gap-1.5">
+                                <span className="font-semibold text-slate-600 min-w-[130px]">Ngày tổ chức:</span>
+                                {dateChanged ? (
+                                    <>
+                                        <span className="line-through text-slate-400">{prevDateText}</span>
+                                        <ArrowRightOutlined className="text-teal-600 text-[10px]" />
+                                        <span className="font-semibold text-emerald-700 bg-emerald-50 px-1.5 py-0.5 rounded border border-emerald-200">
+                                            {currDateText}
+                                        </span>
+                                    </>
+                                ) : (
+                                    <span className="font-semibold text-slate-900">
+                                        {currDateText || prevDateText || 'Chưa xếp'}
+                                    </span>
+                                )}
                             </div>
-                        )}
-                        {details.location && (
-                            <div>
-                                <span className="font-semibold">Địa điểm:</span> {details.location}
+
+                            <div className="flex items-center flex-wrap gap-1.5">
+                                <span className="font-semibold text-slate-600 min-w-[130px]">Hình thức:</span>
+                                {modeChanged ? (
+                                    <>
+                                        <span className="line-through text-slate-400">{prevModeText}</span>
+                                        <ArrowRightOutlined className="text-teal-600 text-[10px]" />
+                                        <span className="font-semibold text-emerald-700 bg-emerald-50 px-1.5 py-0.5 rounded border border-emerald-200">
+                                            {currModeText}
+                                        </span>
+                                    </>
+                                ) : (
+                                    <span className="font-semibold text-slate-900">
+                                        {currModeText || prevModeText || 'Chưa cập nhật'}
+                                    </span>
+                                )}
                             </div>
-                        )}
-                        {details.meetingMode && (
-                            <div>
-                                <span className="font-semibold">Hình thức:</span>{' '}
-                                {details.meetingMode === 'ONLINE' ? 'Trực tuyến' : 'Trực tiếp'}
+
+                            <div className="flex items-center flex-wrap gap-1.5">
+                                <span className="font-semibold text-slate-600 min-w-[130px]">Phòng họp / Link họp:</span>
+                                {venueChanged ? (
+                                    <>
+                                        <span className="line-through text-slate-400">
+                                            {renderVenueValue(prevVenue, true)}
+                                        </span>
+                                        <ArrowRightOutlined className="text-teal-600 text-[10px]" />
+                                        <span className="font-semibold text-emerald-700 bg-emerald-50 px-1.5 py-0.5 rounded border border-emerald-200">
+                                            {renderVenueValue(currVenue)}
+                                        </span>
+                                    </>
+                                ) : (
+                                    <span className="font-semibold text-slate-900">
+                                        {renderVenueValue(currVenue || prevVenue)}
+                                    </span>
+                                )}
                             </div>
-                        )}
+                        </div>
                     </div>
                 )}
 
@@ -299,14 +426,14 @@ export default function CouncilAuditLogModal({
                 {isLegacyWithMembersPayload && (
                     <div className="text-xs text-slate-600 italic bg-slate-50 p-2 rounded border border-slate-200">
                         {details.hasMembersPayload
-                            ? 'Đã cập nhật danh sách thành viên (Chủ tịch, Thư ký, Ủy viên Phản biện) hoặc thông tin cấu hình của hội đồng.'
+                            ? 'Đã cập nhật danh sách thành viên (Chủ tịch, Thư ký, Phản biện viên) hoặc thông tin cấu hình của hội đồng.'
                             : 'Đã cập nhật thông tin lịch họp và địa điểm của hội đồng.'}
                     </div>
                 )}
 
                 {isLegacyCreate && (
                     <div className="text-xs text-slate-600 italic bg-slate-50 p-2 rounded border border-slate-200">
-                        Khởi tạo hội đồng mới với {details.memberCount || 0} giảng viên ủy viên.
+                        Khởi tạo hội đồng mới với {details.memberCount || 0} thành viên.
                     </div>
                 )}
 
@@ -440,9 +567,10 @@ export default function CouncilAuditLogModal({
                                     </div>
 
                                     {/* Thông tin người thực hiện */}
-                                    <div className="flex items-center gap-2 text-xs text-slate-600 mb-2">
+                                    <div className="flex items-center gap-2 text-xs text-slate-600 mb-2 flex-wrap">
                                         <UserOutlined className="text-slate-400 text-[11px]" />
-                                        <span className="font-medium text-slate-800">
+                                        <span className="text-slate-500">Người thay đổi:</span>
+                                        <span className="font-semibold text-slate-800">
                                             {item.user?.fullName || 'Hệ thống'}
                                         </span>
                                         {item.user?.code && (

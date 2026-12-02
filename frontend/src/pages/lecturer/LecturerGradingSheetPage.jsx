@@ -26,8 +26,8 @@ import {
 const ROLE_LABELS = {
     CHAIRMAN: 'Chủ tịch',
     SECRETARY: 'Thư ký',
-    REVIEWER: 'Ủy viên phản biện',
-    MEMBER: 'Ủy viên',
+    REVIEWER: 'Phản biện viên',
+    MEMBER: 'Phản biện viên',
 };
 
 const LEVEL_CONFIG = {

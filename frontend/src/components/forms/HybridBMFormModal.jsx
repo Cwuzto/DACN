@@ -561,7 +561,7 @@ export default function HybridBMFormModal({
                                             </div>
                                             <iframe
                                                 title="Xem trước PDF Đề cương đề tài ĐATN"
-                                                src={previewObjectUrl || uploadedFile.url}
+                                                src={`${(previewObjectUrl || uploadedFile.url).split('#')[0]}#navpanes=0&zoom=90`}
                                                 className="w-full h-72 bg-white"
                                             />
                                         </div>

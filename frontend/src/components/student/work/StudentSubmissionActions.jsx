@@ -313,7 +313,7 @@ export default function StudentSubmissionActions({ item, registration, sources =
             {isBM01Resub && registration?.status === 'BM01_NEEDS_REVISION' && (
                 <div className="p-3 bg-amber-50 border border-amber-200 rounded-lg text-sm text-amber-900 space-y-1.5">
                     <div className="font-semibold text-amber-800">
-                        Đề cương cần chỉnh sửa và nộp lại (v2 duy nhất)
+                        Đề cương cần chỉnh sửa và nộp lại
                     </div>
                     {latestBm01Eval?.comment && (
                         <div>
@@ -393,18 +393,10 @@ export default function StudentSubmissionActions({ item, registration, sources =
                                     icon={<UploadOutlined />}
                                     onClick={() => setSubmitModalOpen(true)}
                                 >
-                                    Nộp lại đề cương v2
+                                    Nộp lại đề cương
                                 </Button>
                             </Tooltip>
                         )}
-
-                        {/* Print BM01 Button */}
-                        <Button
-                            icon={<PrinterOutlined />}
-                            onClick={() => handleOpenPrint('BM01')}
-                        >
-                            In Đề cương đề tài ĐATN
-                        </Button>
 
                         {/* View BM01 submission */}
                         {activeBm01Submission && (
@@ -420,17 +412,6 @@ export default function StudentSubmissionActions({ item, registration, sources =
                                 }
                             >
                                 Xem bài nộp
-                            </Button>
-                        )}
-
-                        {/* PDF download if available */}
-                        {activeBm01Submission?.fileUrl && (
-                            <Button
-                                icon={<FilePdfOutlined />}
-                                href={activeBm01Submission.fileUrl}
-                                target="_blank"
-                            >
-                                Tải PDF đề cương
                             </Button>
                         )}
                     </>

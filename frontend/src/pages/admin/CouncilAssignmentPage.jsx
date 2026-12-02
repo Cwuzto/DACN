@@ -395,7 +395,7 @@ function CouncilAssignmentPage({ forcedCouncilType }) {
             const c = previewProposedCouncils[i];
             const memberIds = (c.members || []).map((m) => m.lecturerId).filter(Boolean);
             if (memberIds.length !== 3 || new Set(memberIds).size !== 3) {
-                message.error(`Hội đồng "${c.name}" phải có đúng 3 giảng viên khác nhau (Chủ tịch, Thư ký, UV Phản biện).`);
+                message.error(`Hội đồng "${c.name}" phải có đúng 3 giảng viên khác nhau (Chủ tịch, Thư ký, Phản biện viên).`);
                 return;
             }
         }
@@ -1631,7 +1631,7 @@ function CouncilAssignmentPage({ forcedCouncilType }) {
                                                 </div>
                                                 <div className="jury-cell jury-cell-rev bg-purple-50 border-1.5 border-purple-200 rounded-md p-2">
                                                     <span className="text-[10px] font-bold text-purple-900 uppercase tracking-wider">
-                                                        3. UV Phản biện
+                                                        3. Phản biện viên
                                                     </span>
                                                     <span className={`text-xs font-bold ${reviewer ? 'text-purple-950' : 'text-slate-500 italic'}`}>
                                                         {reviewer || 'Chưa phân công'}
@@ -2267,12 +2267,12 @@ function CouncilAssignmentPage({ forcedCouncilType }) {
 
                                     <div className="bg-purple-50/70 p-2.5 rounded-lg border border-purple-200">
                                         <label className="block text-[11px] font-bold text-purple-900 uppercase tracking-wider mb-1">
-                                            3. UV Phản biện
+                                            3. Phản biện viên
                                         </label>
                                         <Select
                                             size="small"
                                             className="w-full"
-                                            placeholder="Chọn UV Phản biện"
+                                            placeholder="Chọn Phản biện viên"
                                             value={reviewer?.lecturerId}
                                             onChange={(val) => handlePreviewMemberChange(idx, 'REVIEWER', val)}
                                             showSearch
@@ -2289,7 +2289,7 @@ function CouncilAssignmentPage({ forcedCouncilType }) {
                                 {isDuplicate && (
                                     <div className="text-rose-900 bg-rose-100 px-3 py-2 rounded-md border border-rose-300 text-xs font-bold flex items-center gap-1.5">
                                         <ExclamationCircleOutlined className="text-rose-600" />
-                                        <span>Mỗi hội đồng phải có đúng 3 giảng viên khác nhau (Chủ tịch, Thư ký, UV Phản biện).</span>
+                                        <span>Mỗi hội đồng phải có đúng 3 giảng viên khác nhau (Chủ tịch, Thư ký, Phản biện viên).</span>
                                     </div>
                                 )}
 

@@ -428,7 +428,7 @@ export default function OutlineCouncilGradingCard({ council, onRefreshParent }) 
                                     ? 'Chủ tịch Hội đồng'
                                     : myRole === 'SECRETARY'
                                     ? 'Thư ký Hội đồng'
-                                    : 'Ủy viên Hội đồng'}
+                                    : 'Phản biện viên'}
                             </strong>
                         </span>
                         {effectiveCouncil?.schedulePublishedAt && (
@@ -546,7 +546,7 @@ export default function OutlineCouncilGradingCard({ council, onRefreshParent }) 
             <div className="px-4 py-2 bg-slate-50 border-b border-slate-200 text-xs text-slate-700 flex items-center justify-between flex-wrap gap-2">
                 <div>
                     <strong>Cơ cấu 3 thành viên:</strong> Chủ tịch: <strong>{chairmanName}</strong> · Thư ký:{' '}
-                    <strong>{secretaryName}</strong> · UV Phản biện: <strong>{reviewerName}</strong>
+                    <strong>{secretaryName}</strong> · Phản biện viên: <strong>{reviewerName}</strong>
                 </div>
                 <div>
                     {effectiveCouncil?.defenseDate ? (

@@ -542,7 +542,7 @@ KIẾN THỨC QUY CHẾ HỌC VỤ (Quy chế học vụ 6 giai đoạn chuẩn 
 3. Giai đoạn 3 (Đánh giá GVHD & Phản biện BM04):
    - Điểm đánh giá của GVHD và Điểm đánh giá của Giảng viên Phản biện phải độc lập và đều đạt từ 5.0/10 trở lên mới đủ điều kiện được đưa ra Hội đồng bảo vệ.
 4. Giai đoạn 4 (Thành lập Hội đồng & Lịch bảo vệ):
-   - Hội đồng gồm 3 đến 5 thành viên (Chủ tịch, Thư ký, Phản biện và các Ủy viên).
+   - Hội đồng gồm 3 đến 5 thành viên (Chủ tịch, Thư ký, Phản biện viên).
    - Sinh viên hoàn thiện quyển báo cáo theo định dạng quy chuẩn của Viện và nộp trước ngày bảo vệ.
 5. Giai đoạn 5 (Chấm điểm bảo vệ đồ án):
    - Hội đồng chấm điểm theo thang điểm 10, tính điểm trung bình công khai của các thành viên.

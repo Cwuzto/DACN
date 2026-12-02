@@ -596,6 +596,129 @@ async function analyzeBM01Outline(input = {}, options = {}) {
   });
 }
 
+/**
+ * Map BM01 review decision code to natural Vietnamese phrase.
+ * @param {string} decision
+ * @returns {string}
+ */
+function formatDecisionLabel(decision) {
+  const normalized = String(decision || '').trim().toUpperCase();
+  if (normalized === 'PASSED') return 'ĐẠT (Thông qua đề cương)';
+  if (normalized === 'REVISION_REQUIRED') return 'CẦN CHỈNH SỬA (Yêu cầu chỉnh sửa và nộp lại)';
+  if (normalized === 'FAIL' || normalized === 'FAILED') return 'KHÔNG ĐẠT (Dừng đề tài)';
+  return '';
+}
+
+/**
+ * Format Vietnamese prompt for generating concise academic feedback.
+ * @param {object} payload
+ * @returns {string}
+ */
+function formatAcademicFeedbackPrompt(payload = {}) {
+  const contextType = String(payload.contextType || 'BM01').trim().toUpperCase();
+  const topicTitle = String(payload.topicTitle || 'Đề tài tốt nghiệp').trim();
+  const studentName = String(payload.studentName || 'Sinh viên').trim();
+  const scores = payload.scores && typeof payload.scores === 'object' ? payload.scores : {};
+  const notes = String(payload.notes || '').trim();
+  const rawPdfText = typeof payload.pdfText === 'string' ? payload.pdfText.trim() : '';
+  const pdfText = rawPdfText.length > 6000 ? `${rawPdfText.slice(0, 6000)}...` : rawPdfText;
+
+  const contextLabels = {
+    BM01: 'Thẩm định Đề cương chi tiết Đồ án Tốt nghiệp (BM01)',
+    BM03: 'Đánh giá tiến độ thực hiện Đồ án Tốt nghiệp định kỳ (BM03)',
+    BM04: 'Phiếu nhận xét đánh giá của Giảng viên hướng dẫn (BM04)',
+    DEFENSE: 'Nhận xét của Hội đồng bảo vệ Đồ án Tốt nghiệp',
+  };
+  const contextLabel = contextLabels[contextType] || contextLabels.DEFENSE;
+
+  const scoreLines = [];
+  if (scores.decision) {
+    const decisionLabel = formatDecisionLabel(scores.decision);
+    if (decisionLabel) {
+      scoreLines.push(`- Kết luận thẩm định: ${decisionLabel}`);
+    }
+  }
+
+  for (const [key, val] of Object.entries(scores)) {
+    if (key === 'decision' || val === undefined || val === null || val === '') continue;
+    scoreLines.push(`- ${key}: ${val}`);
+  }
+
+  const scoreSection = scoreLines.length > 0 ? scoreLines.join('\n') : '- (Không có điểm/kết luận chi tiết)';
+  const notesSection = notes ? `\nÝ GHI CHÚ SƠ BỘ CỦA GIẢNG VIÊN:\n${notes}\n` : '';
+  const pdfSection = pdfText
+    ? `\nNỘI DUNG TRÍCH XUẤT TỪ FILE PDF ĐỀ CƯƠNG BM01:\n"""\n${pdfText}\n"""\n`
+    : '';
+
+  return `Bạn là Giảng viên / Thành viên Hội đồng Khoa học tại Viện Công nghệ Số.
+Hãy viết một đoạn nhận xét học thuật bằng tiếng Việt cho ngữ cảnh: ${contextLabel}.
+
+THÔNG TIN HỒ SƠ:
+- Sinh viên: ${studentName}
+- Tên đề tài: ${topicTitle}
+${scoreSection}${notesSection}${pdfSection}
+YÊU CẦU BẮT BUỘC:
+1. Viết 1 đoạn văn tiếng Việt học thuật ngắn gọn (khoảng 3 đến 5 câu), giọng văn khách quan, chuyên nghiệp, mang tính xây dựng.
+2. Bám sát tên đề tài, kết luận/điểm số, ghi chú của giảng viên và nội dung thực tế trong PDF đề cương (nếu có).
+3. Nếu kết luận là ĐẠT: ghi nhận điểm mạnh nổi bật và dặn dò hướng triển khai tiếp theo. Nếu CẦN CHỈNH SỬA: nêu rõ điểm cần bổ sung/hoàn thiện một cách cụ thể. Nếu KHÔNG ĐẠT: nêu rõ lý do cốt lõi chưa đạt yêu cầu học thuật một cách lịch sự, khách quan.
+4. CHỈ trả về văn bản thuần túy tiếng Việt. KHÔNG dùng ký tự markdown (*, #, \`), KHÔNG dùng thẻ <think>, KHÔNG dùng mã tiếng Anh thô như PASSED/FAILED/REVISION_REQUIRED, KHÔNG thêm tiêu đề hay lời dẫn thừa.`;
+}
+
+/**
+ * Clean generated academic feedback text from markdown/thinking artifacts.
+ * @param {string} text
+ * @returns {string}
+ */
+function cleanFeedbackText(text = '') {
+  let cleaned = stripThinking(text);
+  cleaned = cleaned
+    .replace(/^[ \t]*#{1,6}[ \t]+/gm, '')
+    .replace(/```[\s\S]*?```/g, (block) => block.replace(/```[a-z]*\n?/gi, '').replace(/```/g, ''))
+    .replace(/`/g, '')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+  return cleaned;
+}
+
+/**
+ * Generate academic feedback using local Ollama chat model (qwen2.5:3b).
+ * @param {object} payload
+ * @param {object} [options]
+ * @returns {Promise<{ feedback: string, provider: string, model: string }>}
+ */
+async function generateAcademicFeedback(payload = {}, options = {}) {
+  const chatModel = options.model || process.env.OLLAMA_CHAT_MODEL || 'qwen2.5:3b';
+  const timeoutMs =
+    options.timeoutMs !== undefined
+      ? options.timeoutMs
+      : Number(process.env.OLLAMA_TIMEOUT_MS) || 120000;
+
+  const prompt = formatAcademicFeedbackPrompt(payload);
+
+  const response = await chatWithOllama({
+    messages: [{ role: 'user', content: prompt }],
+    systemInstruction:
+      'Bạn là Giảng viên đại học viết nhận xét học thuật tiếng Việt chuẩn mực, súc tích, xây dựng. Chỉ trả về đoạn văn thuần túy không có markdown hay thẻ suy luận.',
+    model: chatModel,
+    temperature: options.temperature !== undefined ? options.temperature : 0.3,
+    timeoutMs,
+    numCtx: options.numCtx || 8192,
+    baseUrl: options.baseUrl,
+    fetchFn: options.fetchFn,
+  });
+
+  const cleanedText = cleanFeedbackText(response.reply || '');
+  if (!cleanedText) {
+    throw new Error('Ollama returned empty academic feedback');
+  }
+
+  return {
+    feedback: cleanedText,
+    provider: 'ollama',
+    model: response.model || chatModel,
+  };
+}
+
 module.exports = {
   DEFAULT_BASE_URL,
   DEFAULT_CHAT_MODEL,
@@ -610,4 +733,6 @@ module.exports = {
   formatBM01Prompt,
   normalizeBM01Evaluation,
   analyzeBM01Outline,
+  formatAcademicFeedbackPrompt,
+  generateAcademicFeedback,
 };

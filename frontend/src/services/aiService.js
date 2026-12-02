@@ -44,11 +44,11 @@ const aiService = {
 
     /**
      * 4. Gợi ý nhận xét học thuật & rubric tự động
-     * @param {{ contextType?: string, topicTitle?: string, studentName?: string, scores?: object, notes?: string }} payload
+     * @param {{ contextType?: string, topicTitle?: string, studentName?: string, scores?: object, notes?: string, registrationId?: number, assetId?: number|string, fileUrl?: string }} payload
      */
     generateFeedback: async (payload) => {
         try {
-            return await api.post('/ai/generate-feedback', payload);
+            return await api.post('/ai/generate-feedback', payload, { timeout: 120000 });
         } catch (error) {
             throw wrapServiceError(error, 'Không thể tạo gợi ý nhận xét với AI');
         }

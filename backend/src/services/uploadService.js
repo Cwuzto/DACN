@@ -1,19 +1,19 @@
+const path = require('path');
 const { getSupabaseClient } = require('../config/supabase');
+const { slugifyVietnamese } = require('../utils/storagePathBuilder');
 
 const DEFAULT_BUCKET = process.env.SUPABASE_STORAGE_BUCKET || 'dacn';
 
-const sanitizeFileName = (fileName = 'file') => fileName
-    .toLowerCase()
-    .replace(/[^a-z0-9._-]/g, '-')
-    .replace(/-+/g, '-')
-    .replace(/^-|-$/g, '');
+const sanitizeFileName = (fileName = 'file') => {
+    const raw = String(fileName || 'file').trim();
+    const ext = path.extname(raw).replace(/^\.+/, '').toLowerCase().replace(/[^a-z0-9]/g, '');
+    const baseName = ext ? raw.slice(0, raw.length - path.extname(raw).length) : raw;
+    const cleanBase = slugifyVietnamese(baseName, { maxLength: 80 }) || 'file';
+    return ext ? `${cleanBase}.${ext}` : cleanBase;
+};
 
 const randomSuffix = () => Math.random().toString(36).slice(2, 10);
-const sanitizePathSegment = (value = 'unknown') => String(value)
-    .toLowerCase()
-    .replace(/[^a-z0-9._-]/g, '-')
-    .replace(/-+/g, '-')
-    .replace(/^-|-$/g, '') || 'unknown';
+const sanitizePathSegment = (value = 'unknown') => slugifyVietnamese(value, { maxLength: 60 }) || 'unknown';
 
 const sanitizeFolderPath = (folderPath = 'general') => String(folderPath)
     .split('/')

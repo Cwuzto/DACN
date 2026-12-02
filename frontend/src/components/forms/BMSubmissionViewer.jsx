@@ -53,12 +53,19 @@ function parseContent(content) {
     return { parsedContent: null, rawContent: String(content) };
 }
 
+function getSubmissionTimestamp(sub) {
+    const raw = sub?.submittedAt || sub?.createdAt || sub?.updatedAt;
+    if (!raw) return 0;
+    const ms = new Date(raw).getTime();
+    return Number.isFinite(ms) ? ms : 0;
+}
+
 function getVersionLabel(sub, index) {
     if (sub?.versionNo) return `Phiên bản v${sub.versionNo}`;
     if (sub?.versionNumber) return `Phiên bản v${sub.versionNumber}`;
     if (sub?.task?.taskType === 'BM01_RESUBMISSION') return 'Phiên bản v2';
     if (sub?.task?.taskType === 'BM01_INITIAL_SUBMISSION') return 'Phiên bản v1';
-    return `Phiên bản #${index + 1}`;
+    return `Phiên bản v${index + 1}`;
 }
 
 export default function BMSubmissionViewer({
@@ -75,15 +82,21 @@ export default function BMSubmissionViewer({
     const [iframeError, setIframeError] = useState(false);
     const objectUrlRef = useRef(null);
 
+    // Sắp xếp tăng dần theo thời gian nộp (cũ nhất -> mới nhất) để v1 luôn là bản nộp trước, v2 là bản nộp sau
     const versionList = useMemo(() => {
-        if (Array.isArray(submissions) && submissions.length > 0) {
-            return submissions;
-        }
-        return submission ? [submission] : [];
+        const list = Array.isArray(submissions) && submissions.length > 0
+            ? [...submissions]
+            : (submission ? [submission] : []);
+        return list.sort((a, b) => {
+            const diff = getSubmissionTimestamp(a) - getSubmissionTimestamp(b);
+            if (diff !== 0) return diff;
+            return Number(a?.id || 0) - Number(b?.id || 0);
+        });
     }, [submissions, submission]);
 
     useEffect(() => {
-        setSelectedId(submission?.id ?? versionList[0]?.id ?? null);
+        const latest = versionList[versionList.length - 1];
+        setSelectedId(submission?.id ?? latest?.id ?? null);
     }, [submission?.id, versionList]);
 
     const activeSubmission = useMemo(() => {
@@ -418,7 +431,11 @@ export default function BMSubmissionViewer({
                             ) : (
                                 <iframe
                                     title={`PDF đề cương đề tài ĐATN - ${fileName || activeSubmission.id || 'preview'}`}
-                                    src={resolvedUrl}
+                                    src={
+                                        resolvedUrl
+                                            ? `${resolvedUrl.split('#')[0]}#navpanes=0&zoom=90`
+                                            : undefined
+                                    }
                                     onError={() => setIframeError(true)}
                                     className="w-full h-[500px] rounded-lg border border-slate-200 bg-white"
                                 />

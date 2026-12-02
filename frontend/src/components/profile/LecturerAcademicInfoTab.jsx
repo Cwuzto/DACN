@@ -172,7 +172,7 @@ function LecturerAcademicInfoTab({ user, editing, tempProfile, onFieldChange }) 
                                     Hội đồng Chấm Bảo vệ Khóa luận
                                 </div>
                                 <div className="text-[11px] text-slate-500 mt-0.5">
-                                    Chủ tịch, Thư ký, Ủy viên phản biện đánh giá bảo vệ
+                                    Chủ tịch, Thư ký, Phản biện viên đánh giá bảo vệ
                                 </div>
                             </div>
                             <Tag color="success" icon={<CheckCircleOutlined />} className="m-0">

@@ -25,7 +25,55 @@ Tài liệu này là điểm bắt đầu ngắn gọn cho AI Agent. Đọc [AGE
 
 Đối chiếu `schema.prisma` và code khi tài liệu mô tả enum/API khác hiện trạng. Các kế hoạch cũ phản ánh thời điểm viết, không mặc nhiên là backlog hiện tại.
 
-## Session Update — 02/12/2026
+## Session Update — 02/12/2026 (Phiên 2)
+
+### 1. Những phần đã hoàn thành
+
+- **Thiết kế lại toàn bộ Portal Landing Page (`/`) & Mở rộng Portal CMS (`/admin/portal`)**:
+  - **Backend**: Mở rộng [portalUpload.js](backend/src/middlewares/portalUpload.js) hỗ trợ upload logo SVG an toàn (`validateSafeSvgBuffer` chặn XSS/`<script>`/`on*=`); mở rộng [portalContentService.js](backend/src/services/portalContentService.js) validate URL an toàn cho `logoUrl`, `heroImageUrl`, `facebookUrl`, `youtubeUrl`, `zaloUrl`, `mapEmbedUrl`, `mapQuery`, `roadmapStages` và `sections` (tương thích ngược 100%, không cần đổi Prisma schema).
+  - **Frontend CMS**: Nâng cấp [portalContent.js](frontend/src/utils/portalContent.js), [ConfigurationForm.jsx](frontend/src/pages/admin/portal/ConfigurationForm.jsx) (3 tab: *Nhận diện & Hero* có upload Logo/Hero + Google Maps + Facebook/YouTube/Zalo + liên hệ trường; *Nội dung các mục*; *Mốc lộ trình đồ án* thêm/sửa/xóa/sắp xếp động) và [PortalContentManagementPage.jsx](frontend/src/pages/admin/PortalContentManagementPage.jsx) (thêm lối tắt *Quản lý bản tin* & *Xem trang Portal*).
+  - **Frontend Portal Landing Page**: Viết lại [HomePage.jsx](frontend/src/pages/common/HomePage.jsx) (~152 dòng), xóa sạch mock data, tách thành 8 tệp trong `frontend/src/components/portal/` (`PortalHeader`, `PortalHero` nền TDMU full-bleed `100svh - 72px` + `AnimatedCounter` + nút cuộn xuống + trạng thái đóng/mở đăng ký đúng giai đoạn, `PortalRoadmapSection`, `PortalLecturersSection` lưới 4 cột, `PortalTemplatesSection`, `PortalAnnouncementsSection` kèm ảnh bìa, `PortalFooter` tích hợp Google Maps iframe + Facebook/YouTube/Zalo + liên hệ trường).
+- **Nối AI Đánh giá đề cương & AI Gợi ý nhận xét sang Ollama Local (`qwen2.5:3b`) + Đọc thật PDF**:
+  - Cài `pdf-parse` (`v2.4.5`), tạo [bm01PdfExtractor.js](backend/src/services/ai/bm01PdfExtractor.js) (trích xuất PDF qua `assetId` / `fileUrl` Supabase Storage an toàn, hỗ trợ cả SV/GVHD/thành viên Hội đồng/Admin, cảnh báo PDF scan) và [bm01Normalizer.js](backend/src/services/ai/bm01Normalizer.js) đồng bộ schema FE–BE.
+  - Nối cả `analyzeBM01Outline` và `generateAcademicFeedback` trong [ollamaProvider.js](backend/src/services/ai/ollamaProvider.js), [aiProviderService.js](backend/src/services/ai/aiProviderService.js), [aiController.js](backend/src/controllers/aiController.js) vào Ollama local `qwen2.5:3b` (timeout `120s`); rút gọn form nộp Đề cương [HybridBMFormModal.jsx](frontend/src/components/forms/HybridBMFormModal.jsx) chỉ giữ *Tên đề tài* + *Tải tệp PDF*, cố định `<TextArea>`, nút AI đánh giá chỉ hiện trong form sau khi đã tải PDF; dọn sạch thông tin nội bộ trên [BM01CopilotDrawer.jsx](frontend/src/components/student/BM01CopilotDrawer.jsx) và đồng bộ [outlineReviewService.js](backend/src/services/outlineReviewService.js) chỉ yêu cầu `['topicTitle']`.
+- **Chuẩn hóa tên 5 biểu mẫu ĐATN, Quản lý Biểu mẫu đã nộp & Gỡ bỏ `AcademicDossierDrawer`**:
+  - Đổi đồng bộ toàn bộ chuỗi hiển thị UI `BM01` / `BM02` / `BM02-A` / `BM03` / `BM04` sang tên chính thức (*Đề cương đề tài ĐATN*, *Đơn đăng ký đề tài ĐATN*, *Phiếu đề nghị điều chỉnh tên đề tài ĐATN*, *Phiếu theo dõi tiến độ*, *Phiếu nhận xét*) trên 68 tệp Frontend và [studentWorkItemService.js](backend/src/services/studentWorkItemService.js) (giữ nguyên mã kỹ thuật/enum/API).
+  - Xóa hoàn toàn `AcademicDossierDrawer` & các nút thừa trên Hồ sơ SV ([StudentThesisProgressCard.jsx](frontend/src/components/profile/StudentThesisProgressCard.jsx)), xây dựng [SubmittedFormsManager.jsx](frontend/src/components/student/SubmittedFormsManager.jsx) (tích hợp tab *Biểu mẫu đã nộp* trên [ProfilePage.jsx](frontend/src/pages/common/ProfilePage.jsx) và [StudentWorkHubPage.jsx](frontend/src/pages/student/StudentWorkHubPage.jsx)).
+  - Cấu hình xem trước PDF mặc định `#navpanes=0&zoom=90` ([BMSubmissionViewer.jsx](frontend/src/components/forms/BMSubmissionViewer.jsx), [HybridBMFormModal.jsx](frontend/src/components/forms/HybridBMFormModal.jsx)) và sửa lỗi đảo ngược thứ tự phiên bản v1/v2.
+- **Chuẩn hóa Hội đồng Xét duyệt Đề cương, Thông báo phân công & Việc cần làm Hội đồng**:
+  - Đổi đồng bộ nhãn vai trò `Ủy viên` / `UV` → **Phản biện viên** trên 16 tệp Backend & Frontend; cập nhật [01-business-workflow.md](.agents/rules/01-business-workflow.md) xác nhận Chủ tịch HĐ thẩm định cả bản nộp lại v2.
+  - Tạo [councilNotificationHelper.js](backend/src/services/councilNotificationHelper.js) gắn vào đủ 6 điểm phân công/công bố lịch hội đồng (DB + realtime WebSocket) và [councilAttentionSource.js](backend/src/services/councilAttentionSource.js) nối vào [lecturerOverviewService.js](backend/src/services/lecturerOverviewService.js) + [AttentionQueue.jsx](frontend/src/components/lecturer/AttentionQueue.jsx) (gỡ mục *Xét duyệt đề cương* sai khỏi việc GVHD).
+  - Mở quyền sửa & công bố lịch họp HĐ Đề cương (`PUT /api/councils/:id/schedule`) cho cả **Chủ tịch** và **Thư ký** ([councilRoutes.js](backend/src/routes/councilRoutes.js), [outlineReviewService.js](backend/src/services/outlineReviewService.js)); mở quyền tải asset (`getAssetDownload`) và xem `GET /api/councils/:id/logs` cho thành viên đang hoạt động của cả `outlineCouncil` và `defenseCouncil` ([storedAssetService.js](backend/src/services/storedAssetService.js)); sửa nút *Xem đề cương* mở thẳng PDF, bỏ mock data [BM01PrintSheet.jsx](frontend/src/components/prints/BM01PrintSheet.jsx), hiển thị đúng cột *Kết quả xét duyệt* + ẩn nút chấm sau khi đã chấm trên [OutlineReviewPage.jsx](frontend/src/pages/lecturer/OutlineReviewPage.jsx).
+  - Thiết kế lại Header, đặt cụm 2 nút chỉ icon `<EditOutlined />` + `<HistoryOutlined />` ở khối *Thông tin lịch họp* cho [CouncilDetailPage.jsx](frontend/src/pages/admin/CouncilDetailPage.jsx) & [OutlineReviewPage.jsx](frontend/src/pages/lecturer/OutlineReviewPage.jsx) kèm lịch sử thay đổi `cũ → mới` trong [CouncilAuditLogModal.jsx](frontend/src/components/admin/CouncilAuditLogModal.jsx).
+- **Chuẩn hóa Cây thư mục Supabase Storage & Sửa lỗi vận hành**:
+  - Tạo [storagePathBuilder.js](backend/src/utils/storagePathBuilder.js) tích hợp vào [storedAssetService.js](backend/src/services/storedAssetService.js) & [uploadService.js](backend/src/services/uploadService.js) theo cấu trúc `vien-cong-nghe-so/<nam-hoc>/<hoc-ky>/<loai-do-an>/<mssv>-<ten-sv>/<loai-tai-lieu>/<ten-tep>`.
+  - Tách riêng hồ sơ bị từ chối/rút đề tài theo Segmented Tabs và bỏ thao tác không hợp lệ trên [ProjectOversightPage.jsx](frontend/src/pages/admin/ProjectOversightPage.jsx); lọc bỏ đề tài bị từ chối + chuẩn hóa badge trên [LecturerTopicList.jsx](frontend/src/components/profile/LecturerTopicList.jsx); chuẩn hóa học vị & hướng nghiên cứu tiếng Việt trên [LecturerAcademicInfoTab.jsx](frontend/src/components/profile/LecturerAcademicInfoTab.jsx).
+  - Khắc phục: lỗi `RESUBMISSION_DEADLINE_PASSED` khi hội đồng chưa đặt hạn riêng, lỗi nhân đôi `AuditLog` lịch họp, lỗi gửi trùng 2 thông báo yêu cầu chỉnh sửa đề cương, lỗi 2 popup thành công khi nộp lại, lỗi rò rỉ thông báo từ `outlineAutoSetupService.test.js` vào DB thật, và lỗi thiếu lớp sinh viên trên [OutlineReviewModal.jsx](frontend/src/components/lecturer/OutlineReviewModal.jsx).
+
+### 2. Trạng thái cập nhật của từng phần
+
+- **Database / Prisma**: Không đổi schema Prisma; đã dọn sạch các bản ghi `Notification` bị trùng/rò rỉ test.
+- **Backend**: `node -c` sạch toàn bộ tệp sửa. Các bộ Jest test trọng tâm đều PASS: Portal (`4/4` suites, `32/32`), BM01 AI & Ollama + PDF (`5/5` suites, `66/66`, kèm live test thật với `qwen2.5:3b`), Student Work Items (`3/3` suites, `67/67`), Outline Review & Auth (`3/3` suites, `61/61`), Council Notifications & Attention (`6/6` suites, `85/85`), Storage Path & Asset (`2/2` suites, `25/25`), Guidance Workspace (`2/2` suites, `28/28`).
+- **Frontend**: `npm run build` (`vite build`) PASS; toàn bộ tệp tạo/sửa đều UTF-8 (no BOM) và dùng `@ant-design/icons` chuẩn.
+- **Git**: Đã commit và push đầy đủ lên `origin/develop`.
+- **MCP**: Không sử dụng MCP trong phiên này.
+
+### 3. Bước tiếp theo cần làm (Next Session Plan)
+
+1. Khởi động lại server Backend để nạp toàn bộ thay đổi mới (Ollama `generateFeedback`, quyền Thư ký sửa lịch, cây thư mục Supabase Storage mới, fix `RESUBMISSION_DEADLINE_PASSED` & bỏ log/thông báo trùng) và tiếp tục kiểm thử E2E luồng từ Chặng 3 trở đi: **Đơn đăng ký đề tài ĐATN (BM02) → Ban hành Quyết định → Phiếu đề nghị điều chỉnh tên (BM02-A) → Phiếu theo dõi tiến độ (BM03) → Phiếu nhận xét (BM04) → Hội đồng Bảo vệ & Lưu chiểu**.
+2. Kiểm tra trực tiếp trên Supabase Storage cấu trúc thư mục mới sau khi upload 1 tệp học vụ mới.
+3. Gỡ bỏ trang tạm `/admin/dev-date-adjuster` (`DevDateAdjusterPage.jsx`) sau khi hoàn tất kiểm thử/trình diễn các mốc thời gian.
+
+### 4. Quyết định quan trọng (Decisions & Rationale)
+
+- **Dùng `PortalConfiguration.payload` (JSON revision) cho CMS mở rộng thay vì đổi Prisma schema**: Cho phép quản trị Logo, ảnh Hero, nội dung các mục, lộ trình động, Google Maps và Facebook/YouTube/Zalo ngay trên hạ tầng Draft → Published sẵn có mà không cần migration DB.
+- **Nối trực tiếp cả Đánh giá Đề cương lẫn Gợi ý Nhận xét sang Ollama local (`qwen2.5:3b`) + `pdf-parse`**: Đọc nội dung thật từ tệp PDF đề cương sinh viên tải lên, không phụ thuộc model Gemini ngoài và giữ fallback an toàn khi offline.
+- **Tách rõ vai trò GVHD và Hội đồng Xét duyệt Đề cương (Chủ tịch + Thư ký)**: Chủ tịch và Thư ký cùng có quyền thiết lập & công bố lịch họp (kèm lịch sử thay đổi `cũ → mới`); cả v1 và bản nộp lại v2 đều do Hội đồng thẩm định, không đẩy nhầm vào Việc cần làm của GVHD.
+- **Giữ nguyên mã kỹ thuật/enum (`BM01`–`BM04`, `MEMBER`/`REVIEWER`) và chỉ chuẩn hóa nhãn hiển thị UI**: Đảm bảo 100% tương thích ngược DB/API trong khi toàn bộ giao diện hiển thị tên biểu mẫu chính thức và vai trò **Phản biện viên** nhất quán.
+
+---
+
+## Session Update — 02/12/2026 (Phiên 1)
 
 ### 1. Những phần đã hoàn thành
 

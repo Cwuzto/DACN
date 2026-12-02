@@ -194,7 +194,7 @@ describe('Outline Review Council Authorization & Query Separation (Task 1)', () 
                                 },
                             },
                         },
-                        status: { in: ['BM01_SUBMITTED', 'BM01_NEEDS_REVISION', 'BM01_PASSED'] },
+                        status: { in: ['BM01_SUBMITTED', 'BM01_RESUBMITTED', 'BM01_NEEDS_REVISION', 'BM01_PASSED'] },
                         semesterId: 1,
                     }),
                 })
@@ -236,7 +236,7 @@ describe('Outline Review Council Authorization & Query Separation (Task 1)', () 
                                 },
                             },
                         },
-                        status: { in: ['BM01_SUBMITTED', 'BM01_NEEDS_REVISION', 'BM01_PASSED'] },
+                        status: { in: ['BM01_SUBMITTED', 'BM01_RESUBMITTED', 'BM01_NEEDS_REVISION', 'BM01_PASSED'] },
                         semesterId: 1,
                     }),
                 })

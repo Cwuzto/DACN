@@ -1437,26 +1437,7 @@ const updateOutlineReview = async (req, res, next) => {
             idempotencyKey: getIdempotencyKey(req),
         });
 
-        if (!result.idempotent && existing.studentId) {
-            const notifTitle = normalizedOutcome === 'PASSED'
-                ? 'Đề cương BM01 đã được Hội đồng chấm ĐẠT'
-                : (normalizedOutcome === 'FAIL' ? 'Đề cương BM01 không đạt' : 'Đề cương BM01 cần chỉnh sửa và thẩm định lại');
-            const notifContent = normalizedOutcome === 'PASSED'
-                ? `Hội đồng xét duyệt đề cương đã chấm ĐẠT cho đề tài "${existing.topic?.title || ''}". Bạn có thể tiến hành nộp BM02.`
-                : (normalizedOutcome === 'FAIL'
-                    ? `Đề cương của đề tài "${existing.topic?.title || ''}" không đạt. Lý do: ${feedback || 'Không đáp ứng yêu cầu'}.`
-                    : `Hội đồng xét duyệt đề cương yêu cầu chỉnh sửa đề cương. Góp ý: ${feedback || 'Vui lòng sửa và nộp lại cho GVHD thẩm định.'}`);
-            await safeNotify(
-                {
-                    userId: existing.studentId,
-                    title: notifTitle,
-                    content: notifContent,
-                    type: 'APPROVAL',
-                },
-                'updateOutlineReview',
-            );
-        }
-
+        // Thông báo kết quả thẩm định đề cương (kèm referenceUrl) đã được gửi trong reviewBM01.
         res.json({
             success: true,
             message: normalizedOutcome === 'PASSED'

@@ -69,6 +69,9 @@ async function bm01Copilot(req, res, next) {
               mentor: { select: { id: true, fullName: true, email: true } },
             },
           },
+          council: { include: { members: true } },
+          outlineCouncil: { include: { members: true } },
+          defenseCouncil: { include: { members: true } },
         },
       });
     } catch (err) {
@@ -78,6 +81,9 @@ async function bm01Copilot(req, res, next) {
         include: {
           student: true,
           topic: true,
+          council: { include: { members: true } },
+          outlineCouncil: { include: { members: true } },
+          defenseCouncil: { include: { members: true } },
         },
       });
     }
@@ -90,15 +96,23 @@ async function bm01Copilot(req, res, next) {
       });
     }
 
-    // Authorization check: Student owner, Assigned Mentor, or Admin/Academic Affairs
+    // Authorization check: Student owner, Assigned Mentor, Council Member, or Admin/Academic Affairs
     const userId = req.user?.id;
     const isOwner = userId === registration.studentId || userId === registration.student?.id;
     const isMentor =
       userId === registration.topic?.mentorId ||
       userId === registration.topic?.mentor?.id;
+    const allCouncilMembers = [
+      ...(registration.outlineCouncil?.members || []),
+      ...(registration.defenseCouncil?.members || []),
+      ...(registration.council?.members || []),
+    ];
+    const isCouncilMember = allCouncilMembers.some(
+      (m) => m && m.isActive !== false && m.lecturerId === userId
+    );
     const isStaff = isAdminOrAcademicAffairs(req.user);
 
-    if (!isOwner && !isMentor && !isStaff) {
+    if (!isOwner && !isMentor && !isCouncilMember && !isStaff) {
       return res.status(403).json({
         success: false,
         error: 'FORBIDDEN',
@@ -483,18 +497,85 @@ async function crossCheckArchive(req, res, next) {
 /**
  * 4. Generate Academic Feedback (BM01, BM03, BM04, DEFENSE)
  * POST /api/ai/generate-feedback
- * Body: { contextType, topicTitle, studentName, scores, notes }
+ * Body: { contextType, topicTitle, studentName, scores, notes, registrationId?, assetId?, fileUrl? }
  */
 async function generateFeedback(req, res, next) {
   try {
-    const { contextType, topicTitle, studentName, scores, notes } = req.body || {};
+    const {
+      contextType,
+      topicTitle,
+      studentName,
+      scores,
+      notes,
+      registrationId,
+      assetId,
+      fileUrl,
+    } = req.body || {};
+
+    const normalizedContextType = String(contextType || 'BM01').trim().toUpperCase();
+    let resolvedAssetId = typeof assetId === 'string' && assetId.trim() ? assetId.trim() : null;
+    let resolvedFileUrl = typeof fileUrl === 'string' && fileUrl.trim() ? fileUrl.trim() : null;
+    let registration = null;
+
+    if (normalizedContextType === 'BM01' && (registrationId || resolvedAssetId || resolvedFileUrl)) {
+      if (registrationId && prisma.topicRegistration && typeof prisma.topicRegistration.findUnique === 'function') {
+        const regId = Number(registrationId);
+        if (Number.isFinite(regId)) {
+          try {
+            registration = await prisma.topicRegistration.findUnique({
+              where: { id: regId },
+              include: {
+                student: { select: { id: true, fullName: true } },
+                topic: { select: { id: true, title: true, mentorId: true } },
+                council: { include: { members: true } },
+                outlineCouncil: { include: { members: true } },
+                defenseCouncil: { include: { members: true } },
+              },
+            });
+          } catch (_regErr) {
+            registration = null;
+          }
+        }
+      }
+
+      if (!resolvedAssetId && !resolvedFileUrl && registration) {
+        if (registration.outlineAssetId) {
+          resolvedAssetId = registration.outlineAssetId;
+        } else if (registration.outlineFileUrl) {
+          resolvedFileUrl = registration.outlineFileUrl;
+        } else if (prisma.submission && typeof prisma.submission.findFirst === 'function') {
+          try {
+            const latestBm01Sub = await prisma.submission.findFirst({
+              where: {
+                registrationId: registration.id,
+                task: {
+                  taskType: { in: ['BM01', 'BM01_INITIAL_SUBMISSION', 'BM01_RESUBMISSION'] },
+                },
+              },
+              orderBy: { submittedAt: 'desc' },
+              select: { assetId: true, fileUrl: true },
+            });
+            if (latestBm01Sub?.assetId) {
+              resolvedAssetId = latestBm01Sub.assetId;
+            } else if (latestBm01Sub?.fileUrl) {
+              resolvedFileUrl = latestBm01Sub.fileUrl;
+            }
+          } catch (_subErr) {
+            // Non-fatal: continue without PDF
+          }
+        }
+      }
+    }
 
     const cacheKeyPayload = {
-      contextType: contextType || 'BM01',
+      contextType: normalizedContextType,
       topicTitle: (topicTitle || '').trim(),
       studentName: (studentName || '').trim(),
       scores: scores || {},
       notes: (notes || '').trim(),
+      registrationId: registrationId ? Number(registrationId) : null,
+      assetId: resolvedAssetId,
+      fileUrl: resolvedFileUrl,
     };
 
     const cachedResult = aiCache.get('generate_feedback', cacheKeyPayload);
@@ -506,12 +587,30 @@ async function generateFeedback(req, res, next) {
       });
     }
 
+    let pdfText = '';
+    if (normalizedContextType === 'BM01' && (resolvedAssetId || resolvedFileUrl)) {
+      try {
+        const extractedPdf = await bm01PdfExtractor.extractBM01Pdf({
+          assetId: resolvedAssetId,
+          fileUrl: resolvedFileUrl,
+          actor: req.user,
+          registration,
+        });
+        if (extractedPdf && !extractedPdf.isScannedOrEmpty && extractedPdf.text) {
+          pdfText = extractedPdf.text;
+        }
+      } catch (pdfErr) {
+        console.warn(`[AIController] BM01 feedback PDF extraction skipped: ${pdfErr.message}`);
+      }
+    }
+
     const result = await aiProviderService.generateFeedback({
-      contextType,
+      contextType: normalizedContextType,
       topicTitle,
       studentName,
       scores,
       notes,
+      pdfText,
     });
 
     aiCache.set('generate_feedback', cacheKeyPayload, result);

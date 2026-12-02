@@ -10,6 +10,7 @@ const {
 } = require('../utils/errors');
 const { storedAssetService, StoredAssetServiceError } = require('./storedAssetService');
 const { safeNotify, safeNotifyMany } = require('./notificationService');
+const { notifyOutlineSchedulePublished } = require('./councilNotificationHelper');
 
 const BM01_MAX_FILE_BYTES = 20 * 1024 * 1024; // 20 MB
 
@@ -377,22 +378,23 @@ async function submitInitialOutline(registrationIdOrInput, fileDataArg, userIdAr
 
 /**
  * 2. Publish council defense schedule
- * Requires CHAIRMAN role and validates defense date & mode.
+ * Requires CHAIRMAN or SECRETARY role and validates defense date & mode.
  */
-async function publishCouncilSchedule(councilId, scheduleData, chairId, options = {}) {
+async function publishCouncilSchedule(councilId, scheduleData, actorId, options = {}) {
     const db = options.db || prisma;
     const cId = Number(councilId);
-    const chId = Number(chairId);
+    const aId = Number(actorId);
+    let membersToNotify = [];
 
-    return db.$transaction(async (tx) => {
-        const chairMember = await tx.councilMember.findFirst({
+    const updatedCouncil = await db.$transaction(async (tx) => {
+        const authorizedMember = await tx.councilMember.findFirst({
             where: {
                 councilId: cId,
-                lecturerId: chId,
-                roleInCouncil: 'CHAIRMAN',
+                lecturerId: aId,
+                roleInCouncil: { in: ['CHAIRMAN', 'SECRETARY'] },
             },
         });
-        if (!chairMember) {
+        if (!authorizedMember) {
             throw new ForbiddenError('NOT_COUNCIL_CHAIR');
         }
 
@@ -418,31 +420,93 @@ async function publishCouncilSchedule(councilId, scheduleData, chairId, options 
 
         const meetingMode = scheduleData.meetingMode || council.meetingMode || 'IN_PERSON';
         const location = scheduleData.location !== undefined ? scheduleData.location : council.location;
-        const meetingUrl = scheduleData.meetingUrl !== undefined ? scheduleData.meetingUrl : council.meetingUrl;
+        const rawMeetingUrl = scheduleData.meetingUrl !== undefined
+            ? scheduleData.meetingUrl
+            : scheduleData.meetingLink;
+        const meetingUrl = rawMeetingUrl !== undefined ? rawMeetingUrl : council.meetingUrl;
 
-        if (meetingMode === 'IN_PERSON') {
+        if (meetingMode === 'IN_PERSON' || meetingMode === 'OFFLINE') {
             if (!location || typeof location !== 'string' || !location.trim()) {
                 throw new BadRequestError('LOCATION_REQUIRED_FOR_IN_PERSON');
             }
-        } else if (meetingMode === 'MICROSOFT_TEAMS') {
+        } else if (meetingMode === 'MICROSOFT_TEAMS' || meetingMode === 'ONLINE') {
             if (!meetingUrl || typeof meetingUrl !== 'string' || !meetingUrl.trim().toLowerCase().startsWith('https://')) {
                 throw new BadRequestError('INVALID_MEETING_URL');
             }
         }
+
+        const previousSchedule = {
+            defenseDate: council.defenseDate ? new Date(council.defenseDate).toISOString() : null,
+            meetingMode: council.meetingMode || null,
+            location: council.location || null,
+            meetingLink: council.meetingUrl || null,
+        };
+
+        const normalizedLocation = location ? location.trim() : null;
+        const normalizedMeetingUrl = meetingUrl ? meetingUrl.trim() : null;
 
         const updated = await tx.council.update({
             where: { id: cId },
             data: {
                 defenseDate,
                 meetingMode,
-                location: location ? location.trim() : null,
-                meetingUrl: meetingUrl ? meetingUrl.trim() : null,
+                location: normalizedLocation,
+                meetingUrl: normalizedMeetingUrl,
                 schedulePublishedAt: options.now ? new Date(options.now) : new Date(),
             },
         });
 
+        const currentSchedule = {
+            defenseDate: defenseDate ? new Date(defenseDate).toISOString() : null,
+            meetingMode,
+            location: normalizedLocation,
+            meetingLink: normalizedMeetingUrl,
+        };
+
+        if (typeof tx.auditLog?.create === 'function') {
+            await tx.auditLog.create({
+                data: {
+                    userId: aId,
+                    action: 'PUBLISH_COUNCIL_SCHEDULE',
+                    entityType: 'Council',
+                    entityId: String(council.id),
+                    details: {
+                        summary: council.schedulePublishedAt
+                            ? 'Cập nhật lịch họp hội đồng'
+                            : 'Công bố lịch họp hội đồng',
+                        defenseDate: currentSchedule.defenseDate,
+                        meetingMode: currentSchedule.meetingMode,
+                        location: currentSchedule.location,
+                        meetingLink: currentSchedule.meetingLink,
+                        previous: previousSchedule,
+                        current: currentSchedule,
+                    },
+                },
+            });
+        }
+
+        if (typeof tx.councilMember?.findMany === 'function') {
+            try {
+                membersToNotify = await tx.councilMember.findMany({
+                    where: { councilId: cId, isActive: true },
+                    select: { lecturerId: true, roleInCouncil: true },
+                });
+            } catch (_) {
+                membersToNotify = [];
+            }
+        }
+
         return updated;
     });
+
+    if (Array.isArray(membersToNotify) && membersToNotify.length > 0) {
+        await notifyOutlineSchedulePublished({
+            council: updatedCouncil,
+            members: membersToNotify,
+        });
+    }
+
+    return updatedCouncil;
 }
 
 /**
@@ -932,7 +996,7 @@ async function setRevisionDeadline(councilId, deadline, chairId, options = {}) {
                 await tx.task.create({
                     data: {
                         registrationId: reg.id,
-                        title: 'Nộp lại đề cương đồ án tốt nghiệp (BM01)',
+                        title: 'Nộp lại đề cương đồ án tốt nghiệp',
                         taskType: 'BM01_RESUBMISSION',
                         dueDate: dl,
                         status: 'OPEN',
@@ -1018,7 +1082,7 @@ async function submitResubmissionOutline(registrationIdOrInput, fileDataArg, use
         }
 
         const deadline = registration.outlineCouncil?.revisionSubmissionDeadline;
-        if (!deadline || now > new Date(deadline)) {
+        if (deadline && now > new Date(deadline)) {
             throw new BadRequestError('RESUBMISSION_DEADLINE_PASSED');
         }
 
@@ -1047,7 +1111,7 @@ async function submitResubmissionOutline(registrationIdOrInput, fileDataArg, use
             task = await tx.task.create({
                 data: {
                     registrationId: regId,
-                    title: 'Nộp lại đề cương đồ án tốt nghiệp (BM01)',
+                    title: 'Nộp lại đề cương đồ án tốt nghiệp',
                     taskType: 'BM01_RESUBMISSION',
                     status: 'COMPLETED',
                 },
@@ -1203,7 +1267,7 @@ async function reviewResubmission(councilId, registrationId, decision, revisionF
                     await tx.task.create({
                         data: {
                             registrationId: regId,
-                            title: 'Nộp đơn đăng ký đề tài chính thức (BM02)',
+                            title: 'Nộp đơn đăng ký đề tài chính thức',
                             taskType: 'BM02',
                             status: 'OPEN',
                         },
@@ -1253,10 +1317,10 @@ async function reviewResubmission(councilId, registrationId, decision, revisionF
             : '';
         await safeNotify({
             userId: notifyStudentId,
-            title: isApproved ? 'Đề cương BM01 chỉnh sửa đã đạt thẩm định' : 'Đề cương BM01 chỉnh sửa không đạt thẩm định',
+            title: isApproved ? 'Đề cương chỉnh sửa đã đạt thẩm định' : 'Đề cương chỉnh sửa không đạt thẩm định',
             content: isApproved
-                ? `Chúc mừng! Bản chỉnh sửa đề cương BM01 của bạn đã ĐẠT thẩm định. Bạn có thể tiếp tục bước nộp BM02.${feedbackText}`
-                : `Bản chỉnh sửa đề cương BM01 của bạn không đạt thẩm định.${feedbackText}`,
+                ? `Chúc mừng! Bản chỉnh sửa đề cương của bạn đã ĐẠT thẩm định. Bạn có thể tiếp tục bước nộp tiếp theo.${feedbackText}`
+                : `Bản chỉnh sửa đề cương của bạn không đạt thẩm định.${feedbackText}`,
             type: 'APPROVAL',
             referenceUrl: '/student/submissions?work=BM01',
         }, `reviewResubmission:${decision}`);

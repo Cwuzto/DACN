@@ -18,24 +18,16 @@ export default function BM01PrintSheet({
     const s = student?.fullName ? student : registration?.student || {};
     const m = mentor?.fullName ? mentor : registration?.topic?.mentor || {};
     const topic = registration?.topic || {};
-    const title = registration?.adjustedTitle || registration?.bm01ApprovedTitleSnapshot || rawOutline?.title || rawOutline?.topicTitle || topic?.title || '................................................................................................................';
-
-    const defaultWeeks = [
-        { week: 'Tuần 1-2', task: 'Khảo sát hiện trạng, thu thập yêu cầu và nghiên cứu tài liệu tổng quan.', output: 'Báo cáo tổng quan và đề cương chi tiết' },
-        { week: 'Tuần 3-4', task: 'Phân tích yêu cầu nghiệp vụ, thiết kế kiến trúc hệ thống và cơ sở dữ liệu.', output: 'Tài liệu thiết kế kiến trúc & CSDL' },
-        { week: 'Tuần 5-8', task: 'Hiện thực hóa các phân hệ chức năng cốt lõi và tích hợp dịch vụ phụ trợ.', output: 'Mã nguồn module chức năng' },
-        { week: 'Tuần 9-11', task: 'Kiểm thử liên thông, đánh giá hiệu năng và khắc phục lỗi phát sinh.', output: 'Kịch bản & biên bản kiểm thử' },
-        { week: 'Tuần 12-14', task: 'Hoàn thiện báo cáo khóa luận, chuẩn bị slide và hồ sơ nghiệm thu.', output: 'Quyển báo cáo tốt nghiệp hoàn chỉnh' },
-    ];
+    const title = registration?.adjustedTitle || registration?.bm01ApprovedTitleSnapshot || rawOutline?.title || rawOutline?.topicTitle || topic?.title || 'Chưa cập nhật';
 
     const weeklySchedule = (rawOutline?.weeklyPlan && Array.isArray(rawOutline.weeklyPlan) && rawOutline.weeklyPlan.length > 0)
         ? rawOutline.weeklyPlan
-        : defaultWeeks;
+        : [];
 
-    const objectives = rawOutline?.objectives || 'Nghiên cứu và xây dựng hệ thống phần mềm giải quyết trọn vẹn bài toán thực tiễn của đề tài, đáp ứng các tiêu chuẩn kỹ thuật và chuẩn đầu ra của Chương trình đào tạo.';
-    const scope = rawOutline?.scope || 'Tập trung vào phạm vi nghiệp vụ cốt lõi, kiến trúc bảo mật, giao diện người dùng và cơ sở dữ liệu phục vụ đối tượng thụ hưởng của đơn vị.';
-    const methodology = rawOutline?.methodology || 'Phương pháp nghiên cứu kết hợp khảo sát thực tế, phân tích mô hình hóa UML, thiết kế phần mềm hiện đại và phương pháp phát triển Agile/Scrum.';
-    const expectedOutcomes = rawOutline?.expectedOutcomes || rawOutline?.deliverables || 'Hệ thống phần mềm hoàn chỉnh có khả năng triển khai thực tế; trọn bộ mã nguồn sạch, tài liệu đặc tả kỹ thuật và quyển báo cáo khóa luận tốt nghiệp đạt chuẩn.';
+    const objectives = rawOutline?.objectives || 'Chưa cập nhật';
+    const scope = rawOutline?.scope || 'Chưa cập nhật';
+    const methodology = rawOutline?.methodology || 'Chưa cập nhật';
+    const expectedOutcomes = rawOutline?.expectedOutcomes || rawOutline?.deliverables || 'Chưa cập nhật';
 
     const currentDate = new Date();
     const day = String(currentDate.getDate()).padStart(2, '0');
@@ -73,12 +65,12 @@ export default function BM01PrintSheet({
             <div className="mb-3 leading-relaxed text-[11.5pt]">
                 <h2 className="font-bold text-[12pt] mb-1">1. Thông tin sinh viên</h2>
                 <div className="grid grid-cols-2 gap-x-4 pl-3">
-                    <p>- Họ và tên: <strong>{s.fullName || '...................................................'}</strong></p>
-                    <p>- Mã số sinh viên: <strong>{s.code || s.studentCode || '...........................'}</strong></p>
-                    <p>- Lớp: <strong>{s.class || s.studentClass || 'D22CNTT01'}</strong></p>
-                    <p>- Khóa: <strong>{s.academicYear || '2022 - 2026'}</strong></p>
-                    <p>- Số điện thoại: <strong>{s.phone || '...................................................'}</strong></p>
-                    <p>- Giảng viên hướng dẫn: <strong>{m.academicTitle ? `${m.academicTitle}. ` : ''}{m.fullName || '...........................'}</strong></p>
+                    <p>- Họ và tên: <strong>{s.fullName || 'Chưa cập nhật'}</strong></p>
+                    <p>- Mã số sinh viên: <strong>{s.code || s.studentCode || '—'}</strong></p>
+                    <p>- Lớp: <strong>{s.class || s.studentClass || s.studentProfile?.className || '—'}</strong></p>
+                    <p>- Khóa: <strong>{s.academicYear || s.studentProfile?.academicYear || '—'}</strong></p>
+                    <p>- Số điện thoại: <strong>{s.phone || '—'}</strong></p>
+                    <p>- Giảng viên hướng dẫn: <strong>{m.fullName ? `${m.academicTitle ? `${m.academicTitle}. ` : ''}${m.fullName}` : 'Chưa cập nhật'}</strong></p>
                 </div>
             </div>
 
@@ -120,13 +112,21 @@ export default function BM01PrintSheet({
                         </tr>
                     </thead>
                     <tbody>
-                        {weeklySchedule.map((item, idx) => (
-                            <tr key={idx}>
-                                <td className="border border-black p-1.5 text-center font-medium">{item.week}</td>
-                                <td className="border border-black p-1.5 text-justify">{item.task}</td>
-                                <td className="border border-black p-1.5 text-center">{item.output}</td>
+                        {weeklySchedule.length > 0 ? (
+                            weeklySchedule.map((item, idx) => (
+                                <tr key={idx}>
+                                    <td className="border border-black p-1.5 text-center font-medium">{item.week || '—'}</td>
+                                    <td className="border border-black p-1.5 text-justify">{item.task || '—'}</td>
+                                    <td className="border border-black p-1.5 text-center">{item.output || '—'}</td>
+                                </tr>
+                            ))
+                        ) : (
+                            <tr>
+                                <td colSpan={3} className="border border-black p-2 text-center italic text-slate-500">
+                                    Chưa cập nhật
+                                </td>
                             </tr>
-                        ))}
+                        )}
                     </tbody>
                 </table>
             </div>

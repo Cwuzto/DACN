@@ -20,6 +20,7 @@ import {
     Popconfirm,
     Progress,
     Select,
+    Space,
     Spin,
     Table,
     Tag,
@@ -46,7 +47,6 @@ import {
 } from '@ant-design/icons';
 import dayjs from 'dayjs';
 import CouncilAuditLogModal from '../../components/admin/CouncilAuditLogModal';
-import PageHeader from '../../components/common/PageHeader';
 
 import useAuthStore from '../../stores/authStore';
 
@@ -559,6 +559,8 @@ export default function CouncilDetailPage({ forcedCouncilType }) {
     const secretary = activeMembers.find((m) => m.roleInCouncil === 'SECRETARY');
     const reviewer = activeMembers.find((m) => m.roleInCouncil === 'REVIEWER');
 
+    const isOutlineCouncil = effectiveCouncilType === 'OUTLINE_REVIEW';
+
     const columns = [
         {
             title: 'STT',
@@ -600,54 +602,58 @@ export default function CouncilDetailPage({ forcedCouncilType }) {
                 </span>
             ),
         },
-        {
-            title: 'Trạng thái',
-            dataIndex: 'status',
-            key: 'status',
-            width: 140,
-            render: (status) => renderStatusTag(status),
-        },
-        {
-            title: 'Ca & Thứ tự bảo vệ',
-            key: 'shift',
-            width: 170,
-            render: (_text, reg) => {
-                const shift = reg.defenseSessionShift || reg.defenseShift;
-                const orderInShift = reg.defenseOrderInShift || reg.orderInShift;
-                const isMorning = shift === 'MORNING';
-                const isAfternoon = shift === 'AFTERNOON';
-                return (
-                    <div className="space-y-1">
-                        {isMorning && (
-                            <Tag color="cyan" className="font-bold">
-                                Ca Sáng (07:00–11:00) #{orderInShift || '--'}
-                            </Tag>
-                        )}
-                        {isAfternoon && (
-                            <Tag color="orange" className="font-bold">
-                                Ca Chiều (13:00–17:00) #{orderInShift || '--'}
-                            </Tag>
-                        )}
-                        {!isMorning && !isAfternoon && (
-                            <span className="text-xs text-slate-400 italic">Chưa xếp ca</span>
-                        )}
-                        {effectiveCouncilType === 'DEFENSE_COUNCIL' && canManageCouncil && (
-                            <div>
-                                <Button
-                                    size="small"
-                                    type="link"
-                                    icon={<EditOutlined />}
-                                    onClick={() => openAdjustModal(reg)}
-                                    className="p-0 text-xs text-teal-700"
-                                >
-                                    Đổi ca/STT
-                                </Button>
+        ...(!isOutlineCouncil
+            ? [
+                {
+                    title: 'Trạng thái',
+                    dataIndex: 'status',
+                    key: 'status',
+                    width: 140,
+                    render: (status) => renderStatusTag(status),
+                },
+                {
+                    title: 'Ca & Thứ tự bảo vệ',
+                    key: 'shift',
+                    width: 170,
+                    render: (_text, reg) => {
+                        const shift = reg.defenseSessionShift || reg.defenseShift;
+                        const orderInShift = reg.defenseOrderInShift || reg.orderInShift;
+                        const isMorning = shift === 'MORNING';
+                        const isAfternoon = shift === 'AFTERNOON';
+                        return (
+                            <div className="space-y-1">
+                                {isMorning && (
+                                    <Tag color="cyan" className="font-bold">
+                                        Ca Sáng (07:00–11:00) #{orderInShift || '--'}
+                                    </Tag>
+                                )}
+                                {isAfternoon && (
+                                    <Tag color="orange" className="font-bold">
+                                        Ca Chiều (13:00–17:00) #{orderInShift || '--'}
+                                    </Tag>
+                                )}
+                                {!isMorning && !isAfternoon && (
+                                    <span className="text-xs text-slate-400 italic">Chưa xếp ca</span>
+                                )}
+                                {effectiveCouncilType === 'DEFENSE_COUNCIL' && canManageCouncil && (
+                                    <div>
+                                        <Button
+                                            size="small"
+                                            type="link"
+                                            icon={<EditOutlined />}
+                                            onClick={() => openAdjustModal(reg)}
+                                            className="p-0 text-xs text-teal-700"
+                                        >
+                                            Đổi ca/STT
+                                        </Button>
+                                    </div>
+                                )}
                             </div>
-                        )}
-                    </div>
-                );
-            },
-        },
+                        );
+                    },
+                },
+            ]
+            : []),
         {
             title: 'Thao tác',
             key: 'actions',
@@ -756,35 +762,58 @@ export default function CouncilDetailPage({ forcedCouncilType }) {
                 />
             )}
 
-            <PageHeader
-                icon={<TeamOutlined />}
-                accent="purple"
-                title={council.name}
-                subtitle={`Học kỳ: ${council.semester?.name || '---'}`}
-                badge={
-                    <div className="flex items-center gap-2 flex-wrap">
-                        <Tag color={effectiveCouncilType === 'OUTLINE_REVIEW' ? 'purple' : 'cyan'} className="m-0 font-semibold">
-                            {effectiveCouncilType === 'OUTLINE_REVIEW' ? 'Thẩm định Đề cương' : 'Chấm Bảo vệ'}
-                        </Tag>
-                        {effectiveCouncilType === 'DEFENSE_COUNCIL' && isSchedulePublished && (
-                            <Tag color="success" icon={<CheckCircleOutlined />} className="m-0 font-semibold">
-                                Lịch bảo vệ chính thức (Đã công bố)
-                            </Tag>
-                        )}
-                        {effectiveCouncilType === 'DEFENSE_COUNCIL' && isAssignmentConfirmed && !isSchedulePublished && (
-                            <Tag color="processing" icon={<ClockCircleOutlined />} className="m-0 font-semibold">
-                                Đã xác nhận phân công
-                            </Tag>
-                        )}
-                        <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold border ${
-                            activeMembers.length === 3 ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-rose-50 text-rose-700 border-rose-200'
-                        }`}>
-                            {activeMembers.length === 3 ? '3 Giảng viên (Chuẩn Viện)' : 'Chưa đủ 3 GV'}
-                        </span>
+            {/* Council Header Card — Swiss Style */}
+            <div className="bg-white border border-slate-200/80 rounded-2xl shadow-sm p-5">
+                <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-4">
+                    {/* Left: Identity & Metadata */}
+                    <div className="flex items-start gap-3.5 min-w-0 flex-1">
+                        <div
+                            className="w-11 h-11 rounded-xl border border-teal-200/80 bg-teal-50 text-teal-700 flex items-center justify-center text-lg shrink-0 mt-0.5 shadow-sm"
+                            aria-hidden="true"
+                        >
+                            <TeamOutlined />
+                        </div>
+                        <div className="min-w-0 flex-1 space-y-1.5">
+                            <h1 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight leading-snug m-0 truncate" title={council.name}>
+                                {council.name}
+                            </h1>
+                            <div className="flex items-center gap-2 flex-wrap text-xs text-slate-600">
+                                <Tag color={isOutlineCouncil ? 'cyan' : 'geekblue'} className="m-0 font-semibold">
+                                    {isOutlineCouncil ? 'Hội đồng xét duyệt đề cương' : 'Hội đồng chấm bảo vệ'}
+                                </Tag>
+                                <span className="text-slate-300">|</span>
+                                <span>
+                                    Học kỳ: <strong className="text-slate-800">{council.semester?.name || '---'}</strong>
+                                </span>
+                                {(council.decisionCode || council.decisionNumber) && (
+                                    <>
+                                        <span className="text-slate-300">|</span>
+                                        <span>
+                                            Số QĐ: <strong className="font-mono text-slate-800">{council.decisionCode || council.decisionNumber}</strong>
+                                        </span>
+                                    </>
+                                )}
+                                <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold border ${
+                                    activeMembers.length === 3 ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-rose-50 text-rose-700 border-rose-200'
+                                }`}>
+                                    {activeMembers.length === 3 ? '3 Giảng viên (Chuẩn Viện)' : 'Chưa đủ 3 GV'}
+                                </span>
+                                {effectiveCouncilType === 'DEFENSE_COUNCIL' && isSchedulePublished && (
+                                    <Tag color="success" icon={<CheckCircleOutlined />} className="m-0 font-semibold">
+                                        Đã công bố lịch bảo vệ
+                                    </Tag>
+                                )}
+                                {effectiveCouncilType === 'DEFENSE_COUNCIL' && isAssignmentConfirmed && !isSchedulePublished && (
+                                    <Tag color="processing" icon={<ClockCircleOutlined />} className="m-0 font-semibold">
+                                        Đã xác nhận phân công
+                                    </Tag>
+                                )}
+                            </div>
+                        </div>
                     </div>
-                }
-                actions={
-                    <>
+
+                    {/* Right: Compact Action Cluster */}
+                    <div className="flex items-center gap-2 flex-wrap xl:justify-end shrink-0">
                         {effectiveCouncilType === 'DEFENSE_COUNCIL' && canManageCouncil && !isSchedulePublished && (
                             <Button
                                 type="primary"
@@ -801,14 +830,8 @@ export default function CouncilDetailPage({ forcedCouncilType }) {
                                 Nhật ký đổi ca
                             </Button>
                         )}
-                        <Button icon={<HistoryOutlined />} onClick={openLogModal}>
-                            Lịch sử thao tác
-                        </Button>
                         {canManageCouncil && !isSchedulePublished && (
                             <>
-                                <Button icon={<EditOutlined />} onClick={openEditModal} disabled={isSemesterCompleted}>
-                                    Sửa thông tin HĐ
-                                </Button>
                                 <Button icon={<TeamOutlined />} onClick={openMemberModal} disabled={isSemesterCompleted}>
                                     Đổi thành viên HĐ
                                 </Button>
@@ -822,14 +845,14 @@ export default function CouncilDetailPage({ forcedCouncilType }) {
                                 </Button>
                             </>
                         )}
-                        {effectiveCouncilType === 'OUTLINE_REVIEW' && canManageCouncil && (
+                        {isOutlineCouncil && canManageCouncil && (
                             <Button danger icon={<UnlockOutlined />} onClick={openReopenModal} disabled={isSemesterCompleted}>
                                 Mở khóa kết quả
                             </Button>
                         )}
-                    </>
-                }
-            />
+                    </div>
+                </div>
+            </div>
 
             {/* 2-Column Summary Section */}
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
@@ -837,24 +860,51 @@ export default function CouncilDetailPage({ forcedCouncilType }) {
                 <Card
                     title={
                         <div className="flex items-center gap-2 text-slate-900 font-bold text-base">
-                            <CalendarOutlined className="text-purple-600" />
-                            <span>Thông tin lịch & địa điểm</span>
+                            <CalendarOutlined className="text-teal-600" />
+                            <span>Thông tin lịch tổ chức</span>
                         </div>
+                    }
+                    extra={
+                        <Space size={4}>
+                            <Tooltip title="Lịch sử thay đổi lịch họp">
+                                <Button
+                                    type="text"
+                                    size="small"
+                                    icon={<HistoryOutlined />}
+                                    onClick={openLogModal}
+                                    aria-label="Lịch sử thay đổi lịch họp"
+                                    className="text-slate-500 hover:text-teal-700"
+                                />
+                            </Tooltip>
+                            {canManageCouncil && !isSchedulePublished && (
+                                <Tooltip title="Sửa thông tin lịch họp">
+                                    <Button
+                                        type="text"
+                                        size="small"
+                                        icon={<EditOutlined />}
+                                        onClick={openEditModal}
+                                        disabled={isSemesterCompleted}
+                                        aria-label="Sửa thông tin lịch họp"
+                                        className="text-slate-500 hover:text-teal-700"
+                                    />
+                                </Tooltip>
+                            )}
+                        </Space>
                     }
                     className="shadow-sm border border-slate-200/80 rounded-2xl"
                 >
                     <div className="space-y-4">
                         <div>
-                            <span className="text-xs text-slate-600 block mb-0.5 font-semibold">Ngày tổ chức</span>
+                            <span className="text-xs text-slate-500 block mb-0.5 font-semibold">Ngày tổ chức</span>
                             <span className="font-bold text-slate-900 text-sm">
                                 {council.defenseDate ? dayjs(council.defenseDate).format('DD/MM/YYYY') : 'Chưa xếp'}
                             </span>
                         </div>
 
                         <div>
-                            <span className="text-xs text-slate-600 block mb-0.5 font-semibold">Hình thức họp</span>
+                            <span className="text-xs text-slate-500 block mb-0.5 font-semibold">Hình thức họp</span>
                             <span className="font-bold text-slate-900 text-sm">
-                                {council.meetingMode === 'ONLINE'
+                                {council.meetingMode === 'ONLINE' || council.meetingMode === 'MICROSOFT_TEAMS'
                                     ? 'Trực tuyến (Online)'
                                     : council.meetingMode === 'HYBRID'
                                     ? 'Kết hợp'
@@ -863,16 +913,16 @@ export default function CouncilDetailPage({ forcedCouncilType }) {
                         </div>
 
                         <div>
-                            <span className="text-xs text-slate-600 block mb-0.5 font-semibold">Phòng họp / Link</span>
-                            <div className="flex items-center gap-1.5 font-bold text-slate-900 text-sm">
-                                <EnvironmentOutlined className="text-purple-600" />
+                            <span className="text-xs text-slate-500 block mb-0.5 font-semibold">Phòng họp / Link</span>
+                            <div className="flex items-center gap-1.5 font-bold text-slate-900 text-sm break-all">
+                                <EnvironmentOutlined className="text-teal-600 shrink-0" />
                                 <span>{council.location || council.meetingUrl || 'Chưa xếp phòng'}</span>
                             </div>
                         </div>
 
                         <div className="pt-2 border-t border-slate-200">
                             <div className="flex justify-between items-center mb-1">
-                                <span className="text-xs text-slate-600 font-semibold">Quy mô sinh viên</span>
+                                <span className="text-xs text-slate-500 font-semibold">Quy mô sinh viên</span>
                                 <span className="text-xs font-black text-slate-900 tabular-nums">
                                     {effectiveRegistrations.length} / {effectiveCouncilType === 'DEFENSE_COUNCIL' ? 22 : 10} SV
                                 </span>
@@ -880,7 +930,7 @@ export default function CouncilDetailPage({ forcedCouncilType }) {
                             <Progress
                                 percent={Math.min(100, (effectiveRegistrations.length / (effectiveCouncilType === 'DEFENSE_COUNCIL' ? 22 : 10)) * 100)}
                                 showInfo={false}
-                                strokeColor={effectiveRegistrations.length > (effectiveCouncilType === 'DEFENSE_COUNCIL' ? 22 : 10) ? '#ef4444' : '#7c3aed'}
+                                strokeColor={effectiveRegistrations.length > (effectiveCouncilType === 'DEFENSE_COUNCIL' ? 22 : 10) ? '#ef4444' : '#0D9488'}
                                 size="small"
                             />
                         </div>
@@ -892,8 +942,8 @@ export default function CouncilDetailPage({ forcedCouncilType }) {
                     title={
                         <div className="flex items-center justify-between flex-wrap gap-2">
                             <div className="flex items-center gap-2 text-slate-900 font-bold text-base">
-                                <TeamOutlined className="text-purple-600" />
-                                <span>Thành phần Hội đồng (3 Ủy viên)</span>
+                                <TeamOutlined className="text-teal-600" />
+                                <span>Thành phần Hội đồng</span>
                             </div>
                             {conflictNames.length > 0 && (
                                 <span className="inline-flex items-center gap-1 text-amber-950 bg-amber-100 px-2.5 py-1 rounded-lg border border-amber-300 font-bold text-xs">
@@ -989,7 +1039,7 @@ export default function CouncilDetailPage({ forcedCouncilType }) {
                         <div className="p-3.5 bg-purple-50 rounded-lg border-2 border-purple-200 text-purple-950 flex flex-col justify-between">
                             <div>
                                 <span className="text-xs font-bold text-purple-900 block mb-2 uppercase tracking-wider">
-                                    3. Ủy viên Phản biện
+                                    3. Phản biện viên
                                 </span>
                                 {reviewer ? (
                                     <div className="flex items-start gap-2.5">

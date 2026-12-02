@@ -1,3 +1,9 @@
+jest.mock('../../src/services/councilNotificationHelper', () => ({
+    notifyCouncilMembersAssigned: jest.fn().mockResolvedValue(undefined),
+    notifyCouncilMemberRemoved: jest.fn().mockResolvedValue(undefined),
+    notifyOutlineSchedulePublished: jest.fn().mockResolvedValue(undefined),
+}));
+
 const {
     runAutoOutlineCouncilSetupForSemester,
     previewAutoOutlineCouncilSetup,

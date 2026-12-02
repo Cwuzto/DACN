@@ -8,6 +8,7 @@ const prisma = require('../config/database');
 const planningService = require('./defenseCouncilPlanningService');
 const { getEligibleDefenseRegistrations } = require('./defenseCouncilEligibilityService');
 const { normalizeExpertiseAreas } = require('./lecturerExpertiseService');
+const { notifyCouncilMembersAssigned } = require('./councilNotificationHelper');
 
 /**
  * Tạo đối tượng lỗi với mã HTTP status và error code
@@ -70,7 +71,9 @@ async function confirmDefenseCouncilPlan(
     }
 
     // 3. Thực hiện toàn bộ quy trình kiểm tra và ghi nhận trong giao dịch nguyên tử
-    return await db.$transaction(async (tx) => {
+    const notificationsQueue = [];
+
+    const txResult = await db.$transaction(async (tx) => {
         // A. Suy luận tham số cần thiết để tính lại bản xem trước hiện tại
         const semester = await tx.semester.findUnique({
             where: { id: semId },
@@ -334,6 +337,14 @@ async function confirmDefenseCouncilPlan(
                 });
             }
 
+            notificationsQueue.push({
+                council: newCouncil,
+                members: (c.members || []).map((m) => ({
+                    lecturerId: Number(m.lecturerId || m.id),
+                    roleInCouncil: m.role || m.roleInCouncil,
+                })),
+            });
+
             // Gán sinh viên vào hội đồng (chống double-assign đồng thời)
             for (const s of c.students) {
                 const regId = Number(s.registrationId || s.id);
@@ -372,6 +383,15 @@ async function confirmDefenseCouncilPlan(
             assignedRegistrationCount,
         };
     });
+
+    for (const entry of notificationsQueue) {
+        await notifyCouncilMembersAssigned({
+            council: entry.council,
+            members: entry.members,
+        });
+    }
+
+    return txResult;
 }
 
 module.exports = {

@@ -318,12 +318,49 @@ async function crossCheckArchivalDossier(registrationData, dossierFiles = [], op
 
 /**
  * Generate academic feedback for BM01, BM03, BM04, or DEFENSE
+ * Routes to Ollama local first when AI_PROVIDER=ollama (or Ollama configured),
+ * falling back cleanly to localFallbackProvider on failure.
  * @param {object} payload
  * @param {object} options
  * @returns {Promise<object>}
  */
-async function generateFeedback(payload, options = {}) {
-  return executeWithFallback('generateAcademicFeedback', [payload], options);
+async function generateFeedback(payload = {}, options = {}) {
+  const configuredProvider = (process.env.AI_PROVIDER || '').trim().toLowerCase();
+  const hasOllamaConfig = Boolean(process.env.OLLAMA_BASE_URL || process.env.OLLAMA_CHAT_MODEL);
+  const aiProviderMode = configuredProvider || (hasOllamaConfig ? 'ollama' : 'gemini');
+
+  const isTestEnvironment = process.env.NODE_ENV === 'test';
+  const isOllamaMockedInTest = Boolean(
+    ollamaProvider.generateAcademicFeedback && ollamaProvider.generateAcademicFeedback._isMockFunction
+  );
+  const allowOllama = !isTestEnvironment || isOllamaMockedInTest || Boolean(options.allowOllamaInTest);
+
+  const sanitizeResult = (res) => ({
+    ...res,
+    feedback: sanitizeAiReply(res?.feedback || ''),
+  });
+
+  // 1. Ollama-first flow (default when AI_PROVIDER=ollama or Ollama is configured)
+  if ((aiProviderMode === 'ollama' || aiProviderMode === 'hybrid') && allowOllama && !options.forceGemini) {
+    try {
+      const ollamaResult = await ollamaProvider.generateAcademicFeedback(payload, options);
+      return sanitizeResult(ollamaResult);
+    } catch (err) {
+      console.warn(
+        `[AIProviderService] Ollama generateAcademicFeedback failed (${err.message}). Engaging Zero-Crash Local Fallback.`
+      );
+      return sanitizeResult(localFallbackProvider.generateAcademicFeedback(payload));
+    }
+  }
+
+  // 2. Gemini flow (when AI_PROVIDER=gemini, forceGemini, or unmocked test env with GEMINI_API_KEY)
+  if (aiProviderMode === 'gemini' || options.forceGemini || (!allowOllama && isGeminiConfigured())) {
+    const result = await executeWithFallback('generateAcademicFeedback', [payload], options);
+    return sanitizeResult(result);
+  }
+
+  // 3. Local heuristic fallback
+  return sanitizeResult(localFallbackProvider.generateAcademicFeedback(payload));
 }
 
 /**
@@ -400,14 +437,14 @@ function getSuggestedQuickQuestionsForUser(user) {
       'Quy trình ban hành quyết định giao đề tài?',
       'Xử lý hồ sơ quá hạn SLA 168 giờ và gia hạn 72 giờ thế nào?',
       'Cơ chế hoạt động của 5 Sweep Jobs tự động hóa?',
-      'Quy trình thẩm định phụ lục điều chỉnh tên đề tài (TitleAdjustmentAppendix)?',
+      'Quy trình thẩm định phụ lục điều chỉnh tên đề tài?',
     ];
   }
 
   if (user?.role === 'LECTURER') {
     return [
-      'Tiêu chí chấm 4 nhóm chuẩn đầu ra BM04?',
-      'Quy trình thẩm định đề xuất dừng đề tài BM03?',
+      'Tiêu chí chấm 4 nhóm chuẩn đầu ra?',
+      'Quy trình thẩm định đề xuất dừng đề tài?',
       'Cơ cấu điểm Hội đồng bảo vệ và nguyên tắc độc lập?',
       'Gợi ý bộ câu hỏi phản biện 3 cấp độ cho đồ án?',
     ];
@@ -417,7 +454,7 @@ function getSuggestedQuickQuestionsForUser(user) {
     'Hạn nộp BM01 khi nào?',
     'Điều kiện để được ra bảo vệ đồ án?',
     'Khi nào bị dừng đề tài?',
-    'Quy định đổi tên đề tài (BM02-A)?',
+    'Quy định đổi tên đề tài?',
   ];
 }
 
@@ -433,23 +470,23 @@ function getSuggestedRegulationsForUser(user) {
   if (isSuperOrAcademic) {
     return [
       'Quy chuẩn ban hành Quyết định giao đề tài và Phụ lục',
-      'Cơ chế 5 Sweep Jobs tự động hóa (bm02ToBm04SweepService)',
-      'Quy chế giải quyết khiếu nại học vụ và SLA quá hạn (168h + 72h)',
+      'Cơ chế 5 Sweep Jobs tự động hóa',
+      'Quy chế giải quyết khiếu nại học vụ và SLA quá hạn',
     ];
   }
 
   if (user?.role === 'LECTURER') {
     return [
       'Quy chế chấm điểm bảo vệ 3 thành viên độc lập',
-      'Thang điểm 4 nhóm chuẩn đầu ra BM04',
-      'Quy trình thẩm định đề xuất dừng đề tài BM03 (PROPOSE_STOP)',
-      'Bộ câu hỏi phản biện 3 cấp độ (FOUNDATION, TECHNICAL, FUTURE)',
+      'Thang điểm 4 nhóm chuẩn đầu ra',
+      'Quy trình thẩm định đề xuất dừng đề tài',
+      'Bộ câu hỏi phản biện 3 cấp độ',
     ];
   }
 
   return [
-    'BM01: Đề cương chi tiết đồ án tốt nghiệp & quy tắc nộp lại v2',
-    'BM03: Phiếu đánh giá tiến độ thực hiện định kỳ (4-6 buổi)',
+    'BM01: Đề cương chi tiết đồ án tốt nghiệp & quy tắc nộp lại',
+    'BM03: Phiếu đánh giá tiến độ thực hiện định kỳ',
     'BM04: Điều kiện điểm tối thiểu (>= 5.0) để được bảo vệ',
     'Giai đoạn 6: Nộp hồ sơ lưu chiểu trong 14 ngày làm việc sau bảo vệ',
   ];

@@ -12,10 +12,20 @@ import {
 import dayjs from 'dayjs';
 
 const PRIORITY_CONFIG = {
+    URGENT: {
+        label: 'Quá hạn',
+        color: 'error',
+        cardClass: 'border-red-300 bg-red-50/40',
+    },
     OVERDUE: {
         label: 'Quá hạn',
         color: 'error',
         cardClass: 'border-red-300 bg-red-50/40',
+    },
+    HIGH: {
+        label: 'Ưu tiên cao',
+        color: 'warning',
+        cardClass: 'border-amber-300 bg-amber-50/30',
     },
     DUE_SOON: {
         label: 'Sắp đến hạn',
@@ -37,6 +47,8 @@ const PRIORITY_CONFIG = {
 const SOURCE_LABELS = {
     MENTOR: { label: 'GVHD', color: 'teal', isNonMentor: false },
     GVHD: { label: 'GVHD', color: 'teal', isNonMentor: false },
+    OUTLINE_COUNCIL: { label: 'HĐ Đề cương', color: 'geekblue', isNonMentor: false },
+    DEFENSE_COUNCIL: { label: 'HĐ Bảo vệ', color: 'cyan', isNonMentor: false },
     INSTITUTE_DIRECTOR: { label: 'Viện trưởng', color: 'gold', isNonMentor: true },
     VIEN_TRUONG: { label: 'Viện trưởng', color: 'gold', isNonMentor: true },
     DEAN: { label: 'Trưởng khoa', color: 'purple', isNonMentor: true },
@@ -48,6 +60,8 @@ const ACTION_LABELS = {
     REVIEW_REGISTRATION: 'Xem xét đăng ký',
     REVIEW_STUDENT_PROPOSAL: 'Xem xét đề xuất',
     REVIEW_BM01: 'Duyệt đề cương',
+    REVIEW_OUTLINE_COUNCIL: 'Thẩm định ngay',
+    GRADE_DEFENSE_COUNCIL: 'Chấm điểm ngay',
     REVIEW_TITLE_ADJUSTMENT: 'Xử lý đổi tên',
     PROVIDE_FEEDBACK: 'Phản hồi bài nộp',
     REVIEW_BM02: 'Thẩm định Đơn đăng ký đề tài ĐATN',
@@ -80,8 +94,8 @@ export default function AttentionQueue({
         for (const item of items) {
             nextMap.set(item.id, item.priority);
             const prevSig = motionState.signatureMap.get(item.id);
-            const isNewUrgent = prevSig === undefined && (item.priority === 'OVERDUE' || item.priority === 'DUE_SOON');
-            const escalatedToOverdue = prevSig !== undefined && prevSig !== 'OVERDUE' && item.priority === 'OVERDUE';
+            const isNewUrgent = prevSig === undefined && ['OVERDUE', 'DUE_SOON', 'URGENT', 'HIGH'].includes(item.priority);
+            const escalatedToOverdue = prevSig !== undefined && !['OVERDUE', 'URGENT'].includes(prevSig) && ['OVERDUE', 'URGENT'].includes(item.priority);
             if (isNewUrgent || escalatedToOverdue) {
                 nextAnimated.add(item.id);
             }
@@ -229,7 +243,7 @@ export default function AttentionQueue({
                                             <Tag
                                                 color={prio.color}
                                                 icon={
-                                                    item.priority === 'OVERDUE'
+                                                    item.priority === 'OVERDUE' || item.priority === 'URGENT'
                                                         ? <ExclamationCircleOutlined />
                                                         : item.priority === 'INFO'
                                                             ? <BellOutlined />

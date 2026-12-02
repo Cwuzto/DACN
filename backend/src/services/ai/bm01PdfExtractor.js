@@ -216,6 +216,22 @@ async function toBuffer(fileData) {
 }
 
 /**
+ * Check if actorId is an active member of any council attached to a registration.
+ * @param {object|null|undefined} reg
+ * @param {number|string|null|undefined} actorId
+ * @returns {boolean}
+ */
+function hasActiveCouncilMembership(reg, actorId) {
+  if (!reg || actorId == null) return false;
+  const members = [
+    ...(reg.outlineCouncil?.members || []),
+    ...(reg.defenseCouncil?.members || []),
+    ...(reg.council?.members || []),
+  ];
+  return members.some((m) => m && m.isActive !== false && m.lecturerId === actorId);
+}
+
+/**
  * Authorize and download PDF buffer for a StoredAsset ID.
  * @param {object} params
  * @returns {Promise<Buffer>}
@@ -243,7 +259,7 @@ async function downloadAssetBuffer({
     throw new Error(`StoredAsset ${assetId} is not active (${asset.status})`);
   }
 
-  // Authorization check: owner/uploader, privileged staff, or registration's student/mentor
+  // Authorization check: owner/uploader, privileged staff, or registration's student/mentor/council member
   if (actor) {
     const isOwner = asset.ownerUserId === actor.id || asset.uploadedById === actor.id;
     const isStaff = isPrivilegedActor(actor);
@@ -254,8 +270,40 @@ async function downloadAssetBuffer({
       (registration.topic?.mentorId === actor.id || registration.topic?.mentor?.id === actor.id);
     const sameRegistration =
       asset.registrationId && registration?.id && Number(asset.registrationId) === Number(registration.id);
+    let isRegCouncilMember = sameRegistration && hasActiveCouncilMembership(registration, actor.id);
 
-    const hasAccess = isOwner || isStaff || (sameRegistration && (isRegStudent || isRegMentor));
+    if (
+      !isOwner &&
+      !isStaff &&
+      !(sameRegistration && (isRegStudent || isRegMentor)) &&
+      !isRegCouncilMember &&
+      asset.registrationId &&
+      prisma.topicRegistration &&
+      typeof prisma.topicRegistration.findUnique === 'function'
+    ) {
+      const hasCouncilData = Boolean(
+        registration?.outlineCouncil?.members ||
+          registration?.defenseCouncil?.members ||
+          registration?.council?.members
+      );
+      if (!sameRegistration || !hasCouncilData) {
+        const regWithCouncils = await prisma.topicRegistration.findUnique({
+          where: { id: asset.registrationId },
+          include: {
+            council: { include: { members: true } },
+            outlineCouncil: { include: { members: true } },
+            defenseCouncil: { include: { members: true } },
+          },
+        });
+        isRegCouncilMember = hasActiveCouncilMembership(regWithCouncils, actor.id);
+      }
+    }
+
+    const hasAccess =
+      isOwner ||
+      isStaff ||
+      (sameRegistration && (isRegStudent || isRegMentor)) ||
+      isRegCouncilMember;
     if (!hasAccess) {
       throw new BM01PdfAccessError(
         'Bạn không có quyền đọc tệp BM01 (assetId) này.',

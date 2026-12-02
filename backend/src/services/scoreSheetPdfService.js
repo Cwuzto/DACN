@@ -13,7 +13,8 @@ const escapeHtml = (value) => String(value ?? '')
 const roleLabelMap = {
     CHAIRMAN: 'Chủ tịch',
     SECRETARY: 'Thư ký',
-    REVIEWER: 'Ủy viên',
+    REVIEWER: 'Phản biện viên',
+    MEMBER: 'Phản biện viên',
 };
 
 const buildA4ScoreSheetHtml = ({ registration, defenseResult, scorerInfo = {} }) => {

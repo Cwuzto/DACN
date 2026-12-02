@@ -546,7 +546,7 @@ export default function DefenseAssignmentPreview({
                                 {/* Reviewer */}
                                 <div className="bg-purple-50/70 border border-purple-200 rounded-lg p-2.5">
                                     <span className="text-[10px] font-bold text-purple-900 uppercase tracking-wider block">
-                                        3. UV Phản biện (Khớp chuyên môn)
+                                        3. Phản biện viên (Khớp chuyên môn)
                                     </span>
                                     <strong className="text-xs font-bold text-purple-950 block mt-0.5">
                                         {reviewer?.fullName || reviewer?.lecturer?.fullName || 'Chưa gán'}

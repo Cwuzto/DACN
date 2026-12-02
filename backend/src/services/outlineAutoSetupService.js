@@ -1,5 +1,6 @@
 const prisma = require('../config/database');
 const { MAX_STUDENTS_PER_OUTLINE_COUNCIL } = require('../constants/councilLimits');
+const { notifyCouncilMembersAssigned } = require('./councilNotificationHelper');
 
 const OUTLINE_COUNCIL_NAME_PREFIX = 'Hội đồng Xét duyệt Đề cương';
 const OUTLINE_COUNCIL_REGEX = /^Hội đồng Xét duyệt Đề cương\s+(\d+)$/i;
@@ -269,7 +270,9 @@ const runAutoOutlineCouncilSetupForSemester = async (semesterId, options = {}, d
         throw new Error('Mã học kỳ không hợp lệ.');
     }
 
-    return db.$transaction(async (tx) => {
+    const notificationsQueue = [];
+
+    const txResult = await db.$transaction(async (tx) => {
         // Step 0: Verify semester existence
         const semester = await tx.semester.findUnique({
             where: { id: parsedSemesterId },
@@ -369,6 +372,14 @@ const runAutoOutlineCouncilSetupForSemester = async (semesterId, options = {}, d
                 await tx.councilMember.createMany({
                     data: item.members.map((m) => ({
                         councilId: council.id,
+                        lecturerId: Number(m.lecturerId),
+                        roleInCouncil: m.roleInCouncil,
+                    })),
+                });
+
+                notificationsQueue.push({
+                    council,
+                    members: item.members.map((m) => ({
                         lecturerId: Number(m.lecturerId),
                         roleInCouncil: m.roleInCouncil,
                     })),
@@ -573,6 +584,14 @@ const runAutoOutlineCouncilSetupForSemester = async (semesterId, options = {}, d
                     })),
                 });
 
+                notificationsQueue.push({
+                    council,
+                    members: selected.map((lecturer, index) => ({
+                        lecturerId: lecturer.id,
+                        roleInCouncil: OUTLINE_ROLE_ORDER[index],
+                    })),
+                });
+
                 selected.forEach((lecturer) => {
                     lecturerLoads.set(lecturer.id, (lecturerLoads.get(lecturer.id) || 0) + 1);
                 });
@@ -639,6 +658,15 @@ const runAutoOutlineCouncilSetupForSemester = async (semesterId, options = {}, d
             warnings,
         };
     });
+
+    for (const entry of notificationsQueue) {
+        await notifyCouncilMembersAssigned({
+            council: entry.council,
+            members: entry.members,
+        });
+    }
+
+    return txResult;
 };
 
 module.exports = {

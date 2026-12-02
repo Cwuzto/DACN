@@ -64,6 +64,28 @@ const authorizeCouncilById = authorizeResolvedPermissions(
     resolveCouncilPermissions,
 );
 
+const authorizeCouncilLogsView = async (req, res, next) => {
+    try {
+        const councilId = parseInt(req.params.id, 10);
+        if (Number.isInteger(councilId) && councilId > 0 && req.user?.id) {
+            const activeMembership = await prisma.councilMember.findFirst({
+                where: {
+                    councilId,
+                    lecturerId: req.user.id,
+                    isActive: true,
+                },
+                select: { id: true },
+            });
+            if (activeMembership) {
+                return next();
+            }
+        }
+        return authorizeCouncilById(req, res, next);
+    } catch (error) {
+        return next(error);
+    }
+};
+
 const authorizeCouncilCreate = authorizeResolvedPermissions(
     COUNCIL_PERMISSIONS,
     async (req) => permissionForCouncilType(req.body?.councilType || 'DEFENSE_COUNCIL'),
@@ -140,7 +162,7 @@ router.post(
 );
 
 router.get('/:id', [param('id').isInt({ min: 1 }), validateRequest], authorizeCouncilById, councilController.getCouncilById);
-router.get('/:id/logs', [param('id').isInt({ min: 1 }), validateRequest], authorizeCouncilById, councilController.getCouncilAuditLogs);
+router.get('/:id/logs', [param('id').isInt({ min: 1 }), validateRequest], authorizeCouncilLogsView, councilController.getCouncilAuditLogs);
 router.put(
     '/:id',
     [
@@ -253,7 +275,7 @@ router.put(
             .withMessage('meetingMode không hợp lệ.'),
         validateRequest,
     ],
-    requireCouncilRole('CHAIRMAN'),
+    requireCouncilRole('CHAIRMAN', 'SECRETARY'),
     councilController.publishCouncilSchedule
 );
 

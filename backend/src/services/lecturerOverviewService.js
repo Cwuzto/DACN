@@ -556,24 +556,28 @@ async function buildMentorOverview({ actorId, semesterId, semester = null, now =
  */
 async function buildUnifiedLecturerOverview({ actor, semesterId, semester = null, now = new Date(), db = prisma }) {
     const { buildInstituteAttention, sortAndDedupeAttentionItems } = require('./instituteAttentionSource');
+    const { buildCouncilAttention } = require('./councilAttentionSource');
     const actorId = actor?.id;
 
-    const [mentorOverview, instituteItems] = await Promise.all([
+    const [mentorOverview, instituteItems, councilItems] = await Promise.all([
         buildMentorOverview({ actorId, semesterId, semester, now, db }),
         buildInstituteAttention({ actor, semesterId, now, db }),
+        buildCouncilAttention({ actor, semesterId, now, db }),
     ]);
 
     const mergedAttention = sortAndDedupeAttentionItems([
         ...(mentorOverview.attentionItems || []),
+        ...(councilItems || []),
         ...(instituteItems || []),
     ]);
 
     const instituteActionableCount = (instituteItems || []).filter((i) => i.isActionable).length;
+    const councilActionableCount = (councilItems || []).filter((i) => i.isActionable).length;
 
     return {
         mentorSummary: {
             ...mentorOverview.mentorSummary,
-            actionableCount: mentorOverview.mentorSummary.actionableCount + instituteActionableCount,
+            actionableCount: mentorOverview.mentorSummary.actionableCount + instituteActionableCount + councilActionableCount,
         },
         attentionItems: mergedAttention,
         watchItems: mentorOverview.watchItems || [],
