@@ -89,10 +89,6 @@ async function submitBM02({ registrationId, studentId, bm02ProposedTitle, titleC
         const proposedTitle = (bm02ProposedTitle && String(bm02ProposedTitle).trim()) ? String(bm02ProposedTitle).trim() : bm01ApprovedTitle;
         const normalizedReason = titleChangeReason ? String(titleChangeReason).trim() : null;
 
-        if (proposedTitle && bm01ApprovedTitle && proposedTitle !== bm01ApprovedTitle && !normalizedReason) {
-            throw new WorkflowTransitionError('TITLE_CHANGE_REASON_REQUIRED', 400);
-        }
-
         const isRevision = registration.status === 'BM02_NEEDS_REVISION';
         const prior = isRevision
             ? await tx.bM02Submission.findUnique({ where: { id: registration.currentBM02SubmissionId } })

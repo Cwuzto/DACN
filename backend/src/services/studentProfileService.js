@@ -142,9 +142,12 @@ const normalizeStudentPayload = (input = {}) => {
     const academicYearAliases = ['academicYear', 'khoaDaoTao', 'khoa', 'nienKhoa', 'Khóa đào tạo', 'Khóa', 'Niên khóa'];
     const hasAcademicYear = academicYearAliases.some((key) => input[key] !== undefined);
     const rawAcademicYear = academicYearAliases.reduce((acc, key) => (acc !== undefined ? acc : input[key]), undefined);
-    const academicYear = rawAcademicYear === undefined || rawAcademicYear === null
-        ? null
-        : (String(rawAcademicYear).trim() || null);
+    const academicYear = (() => {
+        if (rawAcademicYear === undefined || rawAcademicYear === null) return null;
+        const trimmed = String(rawAcademicYear).trim();
+        if (!trimmed) return null;
+        return trimmed.replace(/^(\d{4})\s*[-–—]\s*(\d{4})$/, '$1 - $2');
+    })();
 
     const placeOfBirthAliases = ['placeOfBirth', 'noiSinh', 'Nơi sinh'];
     const hasPlaceOfBirth = placeOfBirthAliases.some((key) => input[key] !== undefined);

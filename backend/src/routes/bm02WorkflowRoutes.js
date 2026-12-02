@@ -27,6 +27,13 @@ router.post(
 );
 
 router.post(
+    '/bm02/applications/batch-approve',
+    authenticate,
+    authorizePermission(PERMISSIONS.BM02_REVIEW),
+    bm02WorkflowController.batchApproveBM02Applications,
+);
+
+router.post(
     '/bm02/applications/:id/approve',
     authenticate,
     authorizePermission(PERMISSIONS.BM02_REVIEW),

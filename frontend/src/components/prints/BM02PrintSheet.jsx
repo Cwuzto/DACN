@@ -17,27 +17,32 @@ function parseSubmissionContent(submission) {
     return {};
 }
 
-function renderVerificationStatus(event, roleLabel, versionNo) {
-    if (event?.valid === true) {
-        const signerName = event?.signer?.fullName || event?.signerName || '';
-        const signedDate = event?.signedAt ? new Date(event.signedAt).toLocaleString('vi-VN') : '';
+function renderVerificationStatus(event, roleLabel, versionNo, fallbackSigned = null) {
+    const isSigned = event?.valid === true || Boolean(fallbackSigned?.signed);
+    if (isSigned) {
+        const signerName = event?.signer?.fullName || event?.signerName || fallbackSigned?.signerName || '';
+        const rawSignedAt = event?.signedAt || fallbackSigned?.signedAt || null;
+        const signedDate = rawSignedAt ? new Date(rawSignedAt).toLocaleString('vi-VN') : '';
         const stepVersion = event?.versionNumber || versionNo;
         return (
-            <div className="mt-2 text-[9.5pt] text-emerald-800 space-y-0.5">
-                <p className="font-semibold">Đã xác thực nội bộ</p>
-                <p className="text-[8.5pt] text-slate-700">{roleLabel}</p>
-                {signerName && <p className="font-semibold text-black">{signerName}</p>}
-                {signedDate && <p className="text-[8.5pt] text-slate-600">{signedDate}</p>}
-                {stepVersion ? <p className="text-[8.5pt] text-slate-500">Mã phiên bản: v{stepVersion}</p> : null}
+            <div className="mt-2 mx-auto max-w-[185px] rounded-lg border-2 border-emerald-600/80 bg-emerald-50/90 px-2.5 py-2 text-center shadow-xs">
+                <p className="font-bold text-[8.5pt] uppercase tracking-wide text-emerald-800 m-0">
+                    ĐÃ XÁC NHẬN ĐIỆN TỬ
+                </p>
+                {signerName && (
+                    <p className="font-bold text-[10pt] text-slate-900 mt-1 mb-0 leading-tight">
+                        {signerName}
+                    </p>
+                )}
+                {signedDate && (
+                    <p className="text-[8pt] text-emerald-900/80 mt-0.5 mb-0">
+                        {signedDate}
+                    </p>
+                )}
             </div>
         );
     }
-    return (
-        <div className="mt-2 text-[9.5pt] text-slate-500 italic space-y-0.5">
-            <p>Chờ xác nhận</p>
-            <p className="text-[8.5pt] not-italic text-slate-500">{roleLabel}</p>
-        </div>
-    );
+    return null;
 }
 
 /**
@@ -77,20 +82,26 @@ export default function BM02PrintSheet({
         contentData?.tasks ||
         '';
 
-    const studentClass = sp.className || s.className || s.class || s.studentClass || '....................';
-    const academicYear = sp.academicYear || s.academicYear || '....................';
-    const placeOfBirth = sp.placeOfBirth || s.placeOfBirth || s.birthPlace || '....................';
-    const major = sp.major || s.major || topic.major || '....................';
+    const studentClass = contentData?.className || sp.className || s.className || s.class || s.studentClass || '....................';
+    const rawAcademicYear = contentData?.academicYear || sp.academicYear || s.academicYear;
+    const academicYear = rawAcademicYear
+        ? String(rawAcademicYear).trim().replace(/^(\d{4})\s*[-–—]\s*(\d{4})$/, '$1 - $2')
+        : '....................';
+    const placeOfBirth = contentData?.placeOfBirth || sp.placeOfBirth || s.placeOfBirth || s.birthPlace || '....................';
+    const major = contentData?.major || sp.major || s.major || topic.major || '....................';
+    const dateOfBirthValue = contentData?.dateOfBirth || s.dateOfBirth || sp.dateOfBirth;
     const versionNo = submission?.versionNo || submission?.versionNumber || verification?.versionNo || null;
 
     const formatDate = (d) => {
         if (!d) return '...../...../..........';
+        const str = String(d).trim();
+        if (/^\d{2}\/\d{2}\/\d{4}$/.test(str)) return str;
         try {
             const date = new Date(d);
-            if (Number.isNaN(date.getTime())) return String(d);
+            if (Number.isNaN(date.getTime())) return str;
             return `${String(date.getDate()).padStart(2, '0')}/${String(date.getMonth() + 1).padStart(2, '0')}/${date.getFullYear()}`;
         } catch {
-            return String(d);
+            return str;
         }
     };
 
@@ -125,7 +136,7 @@ export default function BM02PrintSheet({
                     <p className="font-bold text-[11pt]">Độc lập - Tự do - Hạnh phúc</p>
                     <div className="w-32 h-[1px] bg-black mx-auto mt-1 mb-2" />
                     <p className="italic text-[10.5pt] text-right font-serif">
-                        Bình Dương, ngày {day} tháng {month} năm {year}
+                        TP. Hồ Chí Minh, ngày {day} tháng {month} năm {year}
                     </p>
                 </div>
             </div>
@@ -135,14 +146,6 @@ export default function BM02PrintSheet({
                 <h1 className="font-bold text-[15pt] uppercase tracking-normal mb-1">
                     PHIẾU ĐĂNG KÝ ĐỀ TÀI
                 </h1>
-                <p className="text-[10.5pt] italic text-slate-700">
-                    (Đơn đăng ký đề tài ĐATN - Giao nhiệm vụ đồ án tốt nghiệp{versionNo ? ` · Phiên bản v${versionNo}` : ''})
-                </p>
-                {isDraft && (
-                    <p className="text-[9.5pt] font-semibold text-amber-700 mt-1">
-                        [BẢN NHÁP - CHƯA ĐỦ XÁC NHẬN]
-                    </p>
-                )}
             </div>
 
             {/* Thông tin sinh viên & đề tài */}
@@ -153,7 +156,7 @@ export default function BM02PrintSheet({
                 </div>
 
                 <div className="flex justify-between">
-                    <p className="w-[60%]">Ngày tháng năm sinh: <strong>{formatDate(s.dateOfBirth || sp.dateOfBirth)}</strong></p>
+                    <p className="w-[60%]">Ngày tháng năm sinh: <strong>{formatDate(dateOfBirthValue)}</strong></p>
                     <p className="w-[40%]">Nơi sinh: <strong>{placeOfBirth}</strong></p>
                 </div>
 
@@ -183,7 +186,12 @@ export default function BM02PrintSheet({
                 )}
 
                 <div className="pt-2">
-                    <p>Đề nghị cán bộ hướng dẫn (nếu đã liên hệ trước): <strong>{m.academicTitle ? `${m.academicTitle}. ` : ''}{m.fullName || '...................................................'}</strong></p>
+                    <p>Đề nghị cán bộ hướng dẫn (nếu đã liên hệ trước): <strong>{(() => {
+                        const t = String(m.academicTitle || '').toUpperCase();
+                        const titleMap = { PHO_GIAO_SU: 'PGS.TS', GIAO_SU: 'GS.TS', TIEN_SI: 'TS', THAC_SI: 'ThS', CU_NHAN: 'CN', KY_SU: 'KS' };
+                        const formattedTitle = String(titleMap[t] || m.academicTitle || '').replace(/\.+$/, '');
+                        return formattedTitle ? `${formattedTitle}. ` : '';
+                    })()}{m.fullName || '...................................................'}</strong></p>
                 </div>
             </div>
 
@@ -192,22 +200,47 @@ export default function BM02PrintSheet({
                 <div>
                     <p className="font-bold uppercase">GIẢNG VIÊN HƯỚNG DẪN</p>
                     <p className="text-[10pt] italic">(Họ tên và xác nhận)</p>
-                    <div className="min-h-20 flex flex-col justify-center">
-                        {renderVerificationStatus(advisorVerification, 'Giảng viên hướng dẫn', versionNo)}
+                    <div className="min-h-24 flex flex-col justify-center">
+                        {renderVerificationStatus(
+                            advisorVerification,
+                            'Giảng viên hướng dẫn',
+                            versionNo,
+                            submission?.advisorSignatureEventId
+                                ? { signed: true, signerName: m.fullName || '' }
+                                : null,
+                        )}
                     </div>
                 </div>
                 <div>
                     <p className="font-bold uppercase">SINH VIÊN ĐĂNG KÝ</p>
                     <p className="text-[10pt] italic">(Họ tên và xác nhận)</p>
-                    <div className="min-h-20 flex flex-col justify-center">
-                        {renderVerificationStatus(studentVerification, 'Sinh viên đăng ký', versionNo)}
+                    <div className="min-h-24 flex flex-col justify-center">
+                        {renderVerificationStatus(
+                            studentVerification,
+                            'Sinh viên đăng ký',
+                            versionNo,
+                            (submission?.studentSignatureEventId || submission?.submittedAt || submission?.id)
+                                ? {
+                                    signed: true,
+                                    signerName: s.fullName || '',
+                                    signedAt: submission?.submittedAt || submission?.createdAt || null,
+                                }
+                                : null,
+                        )}
                     </div>
                 </div>
                 <div>
                     <p className="font-bold uppercase">PHỤ TRÁCH BỘ MÔN</p>
                     <p className="text-[10pt] italic">(Họ tên và phê duyệt)</p>
-                    <div className="min-h-20 flex flex-col justify-center">
-                        {renderVerificationStatus(departmentVerification, 'Phụ trách bộ môn', versionNo)}
+                    <div className="min-h-24 flex flex-col justify-center">
+                        {renderVerificationStatus(
+                            departmentVerification,
+                            'Phụ trách bộ môn',
+                            versionNo,
+                            submission?.departmentSignatureEventId
+                                ? { signed: true }
+                                : null,
+                        )}
                     </div>
                 </div>
             </div>

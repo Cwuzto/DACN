@@ -5,6 +5,7 @@ import uploadService from '../../services/uploadService';
 import { uploadGovernedAsset } from '../../services/resumableUploadService';
 import BM01CopilotDrawer from '../student/BM01CopilotDrawer';
 import aiService from '../../services/aiService';
+import useAuthStore from '../../stores/authStore';
 
 const { TextArea } = Input;
 const { Text, Title } = Typography;
@@ -42,15 +43,11 @@ const FORM_CONFIGS = {
     },
     BM02: {
         code: 'BM02',
-        title: 'Đơn đăng ký đề tài ĐATN',
-        subtitle: 'Xác nhận các mốc nhiệm vụ trọng tâm và nội dung thực hiện trực tuyến',
+        title: 'Phiếu đăng ký đề tài',
+        subtitle: 'Kiểm tra thông tin và xác nhận tên đề tài trực tuyến',
         fields: [
             { name: 'bm01ApprovedTitle', label: 'Tên đề tài đã duyệt tại Đề cương đề tài ĐATN', type: 'readonly', required: false },
-            { name: 'bm02ProposedTitle', label: 'Tên đề tài chính thức đề xuất', type: 'input', required: true, placeholder: 'Cập nhật cách diễn đạt tên đề tài theo góp ý của Hội đồng' },
-            { name: 'titleChangeReason', label: 'Lý do điều chỉnh cách diễn đạt tên đề tài', type: 'textarea', required: false, rows: 2, placeholder: 'Bắt buộc khi tên đề xuất khác với Đề cương đề tài ĐATN đã duyệt' },
-            { name: 'mainTasks', label: 'Tóm tắt các nhiệm vụ chính', type: 'textarea', required: true, rows: 3, placeholder: 'Liệt kê các nhiệm vụ nghiên cứu và phát triển cốt lõi' },
-            { name: 'timelineMilestones', label: 'Các mốc thời gian & tiến độ', type: 'textarea', required: true, rows: 2, placeholder: 'Giai đoạn 1: Thiết kế, Giai đoạn 2: Lập trình, Giai đoạn 3: Đánh giá...' },
-            { name: 'specialRequirements', label: 'Yêu cầu kỹ thuật đặc thù', type: 'textarea', required: false, rows: 2, placeholder: 'Yêu cầu về kiểm thử, bảo mật, tài liệu kỹ thuật...' },
+            { name: 'bm02ProposedTitle', label: 'Tên đề tài đăng ký chính thức', type: 'input', required: true, placeholder: 'Nhập tên đề tài đăng ký chính thức' },
         ],
         fileRequired: false,
         fileHint: '',
@@ -137,10 +134,40 @@ export default function HybridBMFormModal({
     const [copilotLoading, setCopilotLoading] = useState(false);
     const [copilotData, setCopilotData] = useState(null);
 
+    const currentUser = useAuthStore((s) => s.user);
     const taskType = task?.taskType || 'GENERIC';
     const config = FORM_CONFIGS[taskType] || FORM_CONFIGS.GENERIC;
     const isBM01Form = taskType === 'BM01' || taskType === 'BM01_INITIAL_SUBMISSION' || taskType === 'BM01_RESUBMISSION';
     const isBM02Form = taskType === 'BM02';
+
+    const bm02Student = registration?.student?.fullName ? registration.student : (currentUser || {});
+    const bm02Profile = {
+        ...(currentUser?.studentProfile || {}),
+        ...(registration?.student?.studentProfile || {}),
+        ...(registration?.studentProfile || {}),
+    };
+    const bm02Mentor = registration?.mentor || registration?.topic?.mentor || {};
+    const formatAcademicTitle = (title) => {
+        switch (String(title || '').toUpperCase()) {
+            case 'PHO_GIAO_SU': return 'PGS.TS';
+            case 'GIAO_SU': return 'GS.TS';
+            case 'TIEN_SI': return 'TS';
+            case 'THAC_SI': return 'ThS';
+            case 'CU_NHAN': return 'CN';
+            case 'KY_SU': return 'KS';
+            default: return title || '';
+        }
+    };
+    const formatBirthDate = (value) => {
+        if (!value) return 'Chưa cập nhật';
+        const d = new Date(value);
+        if (Number.isNaN(d.getTime())) return String(value);
+        return `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}/${d.getFullYear()}`;
+    };
+    const bm02MentorTitle = String(formatAcademicTitle(bm02Mentor?.academicTitle) || '').replace(/\.+$/, '');
+    const bm02MentorLabel = bm02Mentor?.fullName
+        ? `${bm02MentorTitle ? `${bm02MentorTitle}. ` : ''}${bm02Mentor.fullName}`
+        : 'Chưa phân công';
 
     const revokePreviewObjectUrl = () => {
         if (previewObjectUrlRef.current && typeof URL !== 'undefined' && typeof URL.revokeObjectURL === 'function') {
@@ -212,7 +239,6 @@ export default function HybridBMFormModal({
                 const proposedTitle = registration?.currentBM02Submission?.bm02ProposedTitle || approvedTitle;
                 initialValues.bm01ApprovedTitle = approvedTitle;
                 initialValues.bm02ProposedTitle = proposedTitle;
-                initialValues.titleChangeReason = registration?.currentBM02Submission?.titleChangeReason || '';
             } else if (taskType === 'BM03_CHECKPOINT') {
                 initialValues.progressPercent = 50;
             }
@@ -335,23 +361,6 @@ export default function HybridBMFormModal({
             return;
         }
 
-        // Conditional validation for BM02 titleChangeReason
-        if (taskType === 'BM02') {
-            const approved = String(values.bm01ApprovedTitle || '').trim();
-            const proposed = String(values.bm02ProposedTitle || '').trim();
-            const reason = String(values.titleChangeReason || '').trim();
-            if (approved && proposed && approved !== proposed && !reason) {
-                message.error('Vui lòng nêu rõ lý do điều chỉnh cách diễn đạt tên đề tài theo góp ý của Hội đồng.');
-                form.setFields([
-                    {
-                        name: 'titleChangeReason',
-                        errors: ['Lý do điều chỉnh tên đề tài là bắt buộc khi tên đề xuất khác với Đề cương đề tài ĐATN đã duyệt!'],
-                    },
-                ]);
-                return;
-            }
-        }
-
         // Package hybrid data
         const structuredData = {
             taskType,
@@ -373,7 +382,6 @@ export default function HybridBMFormModal({
             payload.registrationId = registration?.id;
             payload.bm01ApprovedTitle = values.bm01ApprovedTitle || registration?.bm01ApprovedTitleSnapshot || registration?.topic?.title;
             payload.bm02ProposedTitle = values.bm02ProposedTitle;
-            payload.titleChangeReason = values.titleChangeReason;
         }
 
         onSubmit(payload);
@@ -436,6 +444,52 @@ export default function HybridBMFormModal({
                     />
                 )}
 
+                {isBM02Form && (
+                    <div className="mb-5 rounded-xl border border-slate-200 bg-slate-50/70 p-4 text-sm text-slate-700">
+                        <div className="font-semibold text-slate-800 mb-2.5">
+                            Thông tin sinh viên và giảng viên hướng dẫn
+                        </div>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-1.5">
+                            <div>
+                                <span className="text-slate-500">Họ tên sinh viên: </span>
+                                <span className="font-medium text-slate-900">{bm02Student.fullName || 'Chưa cập nhật'}</span>
+                            </div>
+                            <div>
+                                <span className="text-slate-500">MSSV: </span>
+                                <span className="font-medium text-slate-900">{bm02Student.code || bm02Student.studentCode || bm02Profile.studentCode || 'Chưa cập nhật'}</span>
+                            </div>
+                            <div>
+                                <span className="text-slate-500">Ngày sinh: </span>
+                                <span className="font-medium text-slate-900">{formatBirthDate(bm02Student.dateOfBirth || bm02Profile.dateOfBirth)}</span>
+                            </div>
+                            <div>
+                                <span className="text-slate-500">Nơi sinh: </span>
+                                <span className="font-medium text-slate-900">{bm02Profile.placeOfBirth || bm02Student.placeOfBirth || bm02Student.birthPlace || 'Chưa cập nhật'}</span>
+                            </div>
+                            <div>
+                                <span className="text-slate-500">Lớp: </span>
+                                <span className="font-medium text-slate-900">{bm02Profile.className || bm02Student.className || bm02Student.class || 'Chưa cập nhật'}</span>
+                            </div>
+                            <div>
+                                <span className="text-slate-500">Khóa: </span>
+                                <span className="font-medium text-slate-900">
+                                    {(bm02Profile.academicYear || bm02Student.academicYear)
+                                        ? String(bm02Profile.academicYear || bm02Student.academicYear).trim().replace(/^(\d{4})\s*[-–—]\s*(\d{4})$/, '$1 - $2')
+                                        : 'Chưa cập nhật'}
+                                </span>
+                            </div>
+                            <div className="sm:col-span-2">
+                                <span className="text-slate-500">Chuyên ngành: </span>
+                                <span className="font-medium text-slate-900">{bm02Profile.major || bm02Student.major || registration?.topic?.major || 'Chưa cập nhật'}</span>
+                            </div>
+                            <div className="sm:col-span-2">
+                                <span className="text-slate-500">Đề nghị cán bộ hướng dẫn: </span>
+                                <span className="font-medium text-slate-900">{bm02MentorLabel}</span>
+                            </div>
+                        </div>
+                    </div>
+                )}
+
                 <Form
                     form={form}
                     layout="vertical"
@@ -494,7 +548,7 @@ export default function HybridBMFormModal({
                             icon={<CheckCircleOutlined />}
                             className="mb-6 rounded-lg border-blue-200 bg-blue-50/70"
                             title="Xác nhận trực tuyến Đơn đăng ký đề tài ĐATN"
-                            description="Đơn đăng ký đề tài ĐATN được xác nhận trực tuyến theo chuỗi Sinh viên, Giảng viên hướng dẫn và Phụ trách bộ môn. Không cần tải lên bản scan có chữ ký tay."
+                            description="Đơn đăng ký đề tài ĐATN được xác nhận trực tuyến. Sinh viên nhấn xác nhận để đồng ý Nộp đơn đăng ký tên đề tài ĐATN."
                         />
                     ) : (
                         <div className="mb-6">

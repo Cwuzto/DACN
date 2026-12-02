@@ -13,6 +13,15 @@ import {
  * Unified Modal Dialog for Previewing & Printing Standardized A4 Academic Forms.
  * Strictly adheres to AGENTS.md Rule 2.4 (UTF-8 no BOM) and Rule 2.6 (Button UI standards).
  */
+const DOCUMENT_BADGE_LABELS = {
+    BM01: 'Đề cương ĐATN',
+    BM02: 'Đơn đăng ký đề tài',
+    'BM02-A': 'Điều chỉnh tên đề tài',
+    BM03: 'Theo dõi tiến độ',
+    BM04: 'Phiếu nhận xét',
+    BM05: 'Biên bản bảo vệ',
+};
+
 export default function AcademicFormPrintModal({
     open,
     onClose,
@@ -23,6 +32,7 @@ export default function AcademicFormPrintModal({
     onPrint,
     canPrint = true,
     printBlockedReason = '',
+    extraFooterActions = null,
 }) {
     const handleClose = onClose || onCancel;
     const [zoomScale, setZoomScale] = useState(1);
@@ -79,12 +89,13 @@ export default function AcademicFormPrintModal({
             open={open}
             onCancel={handleClose}
             width={1020}
+            centered
             destroyOnHidden
             title={
                 <div className="flex items-center justify-between pr-8 no-print">
                     <div className="flex items-center gap-2">
                         <Tag color="cyan" className="font-semibold px-2 py-0.5 text-xs m-0">
-                            {documentCode}
+                            {DOCUMENT_BADGE_LABELS[documentCode] || documentCode}
                         </Tag>
                         <span className="font-semibold text-slate-800 text-sm sm:text-base">
                             {title}
@@ -134,10 +145,11 @@ export default function AcademicFormPrintModal({
                             icon={<PrinterOutlined />}
                             onClick={handlePrintClick}
                             disabled={!canPrint}
-                            className="bg-teal-700 hover:bg-teal-800 border-teal-700"
+                            className="bg-sky-600 hover:bg-sky-700 border-sky-600"
                         >
                             In văn bản
                         </Button>
+                        {extraFooterActions}
                     </Space>
                 </div>
             }

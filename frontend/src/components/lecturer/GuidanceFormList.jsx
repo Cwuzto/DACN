@@ -1,5 +1,5 @@
-import React from 'react';
-import { Button, Dropdown, Tag } from 'antd';
+import React, { useEffect } from 'react';
+import { Button, Tag } from 'antd';
 import {
     AuditOutlined,
     CheckCircleOutlined,
@@ -8,7 +8,6 @@ import {
     EyeOutlined,
     FileTextOutlined,
     FormOutlined,
-    MoreOutlined,
     PrinterOutlined,
     SafetyCertificateOutlined,
     ScheduleOutlined,
@@ -19,13 +18,24 @@ import dayjs from 'dayjs';
 import { getStatusTagConfig } from '../common/statusMap';
 
 const FORM_TITLE_FALLBACKS = {
-    BM01: 'Đề cương nghiên cứu chi tiết',
-    BM02: 'Giao nhiệm vụ khóa luận',
-    'BM02-A': 'Đơn đề nghị điều chỉnh tên đề tài',
-    BM03: 'Sổ theo dõi tiến độ & hướng dẫn',
+    BM01: 'Đề cương đề tài ĐATN',
+    BM02: 'Đơn đăng ký đề tài ĐATN',
+    'BM02-A': 'Phiếu đề nghị điều chỉnh tên đề tài',
+    BM03: 'Phiếu theo dõi tiến độ thực hiện',
     BM04: 'Phiếu nhận xét của người hướng dẫn',
     BM05: 'Biên bản tổng hợp chấm bảo vệ',
 };
+
+const FORM_SHORT_LABELS = {
+    BM01: 'Đề cương',
+    BM02: 'Đơn đăng ký',
+    'BM02-A': 'Điều chỉnh tên',
+    BM03: 'Tiến độ',
+    BM04: 'Nhận xét',
+    BM05: 'Bảo vệ',
+};
+
+const BM02_DIRECT_SIGN_CODES = new Set(['SIGN_BM02', 'ADVISOR_SIGN', 'REVIEW_BM02', 'APPROVE_BM02']);
 
 const FORM_THEMES = {
     BM01: {
@@ -162,7 +172,20 @@ const formatUpdatedAt = (value) => {
  * Thiết kế giao diện Bento Box Grid kết hợp Pipeline trực quan & Shape Stats sinh động.
  * Không tự sinh nút nghiệp vụ theo role hoặc tự chèn BM02-A khi chưa có yêu cầu.
  */
-export default function GuidanceFormList({ forms = [], onAction, readOnly = false }) {
+export default function GuidanceFormList({ forms = [], onAction, readOnly = false, focusedFormCode = null, canAdvisorSignBm02 = false }) {
+    const normalizedFocus = focusedFormCode ? String(focusedFormCode).trim().toUpperCase() : null;
+
+    useEffect(() => {
+        if (!normalizedFocus || typeof document === 'undefined') return undefined;
+        const timer = setTimeout(() => {
+            const targetEl = document.getElementById(`guidance-form-card-${normalizedFocus}`);
+            if (targetEl) {
+                targetEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            }
+        }, 180);
+        return () => clearTimeout(timer);
+    }, [normalizedFocus, forms]);
+
     const visibleForms = (Array.isArray(forms) ? forms : []).filter((form) => {
         if (!form) return false;
         if (form.code === 'BM02-A') {
@@ -281,8 +304,8 @@ export default function GuidanceFormList({ forms = [], onAction, readOnly = fals
                                         }}
                                     />
                                     <div className="flex items-center justify-between gap-1 pt-0.5">
-                                        <span className="font-mono tabular-nums text-xs font-bold text-slate-800">
-                                            {form.code}
+                                        <span className="truncate text-xs font-bold text-slate-800">
+                                            {FORM_SHORT_LABELS[form.code] || form.code}
                                         </span>
                                         <span
                                             className={`h-2 w-2 rounded-full ${
@@ -316,44 +339,42 @@ export default function GuidanceFormList({ forms = [], onAction, readOnly = fals
                     const statusBadge = getFormStatusBadge(form);
                     const updatedAtText = formatUpdatedAt(form.updatedAt);
                     const rawActions = Array.isArray(form.actions) ? form.actions : [];
-                    const actions = readOnly
+                    const filteredByRole = readOnly
                         ? rawActions.filter((a) => READONLY_ACTION_CODES.has(a?.code))
                         : rawActions;
+                    const actions = form.code === 'BM02'
+                        ? (() => {
+                            const allowed = filteredByRole.filter((a) => !BM02_DIRECT_SIGN_CODES.has(a?.code));
+                            const preferred = allowed.find((a) => a?.code === 'VIEW_PRINT')
+                                || allowed.find((a) => a?.code === 'VIEW')
+                                || allowed[0];
+                            return preferred ? [preferred] : [];
+                        })()
+                        : filteredByRole;
                     const directActions = actions.slice(0, 2);
-                    const overflowActions = actions.slice(2);
-
-                    const overflowMenuItems = overflowActions.map((action, index) => {
-                        const meta = ACTION_CONFIG[action.code] || ACTION_CONFIG.VIEW;
-                        return {
-                            key: `${action.code}-${index}`,
-                            label: action.label || meta.label,
-                            icon: meta.icon,
-                        };
-                    });
-
-                    const handleOverflowClick = ({ key }) => {
-                        const index = Number(String(key).split('-').pop());
-                        const selected = overflowActions[index];
-                        if (selected && typeof onAction === 'function') {
-                            onAction(selected, form);
-                        }
-                    };
+                    const isFocused = Boolean(normalizedFocus && String(form.code).toUpperCase() === normalizedFocus);
+                    const shortLabel = FORM_SHORT_LABELS[form.code] || form.code;
 
                     return (
                         <li
+                            id={`guidance-form-card-${String(form.code).toUpperCase()}`}
                             key={form.code}
-                            className="group relative flex flex-col justify-between overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:border-teal-300 hover:shadow-md"
+                            className={`group relative flex flex-col justify-between overflow-hidden rounded-2xl border bg-white transition-all duration-300 ${
+                                isFocused
+                                    ? 'border-teal-500 ring-2 ring-teal-500/80 ring-offset-2 shadow-lg shadow-teal-500/20 -translate-y-0.5'
+                                    : 'border-slate-200/80 shadow-sm hover:-translate-y-0.5 hover:border-teal-300 hover:shadow-md'
+                            }`}
                         >
                             {/* Color Accent Bar */}
                             <div
-                                className="h-1.5 w-full shrink-0"
+                                className={`h-1.5 w-full shrink-0 ${isFocused ? 'animate-pulse' : ''}`}
                                 style={{ background: theme.barGradient }}
                             />
 
                             {/* Card Content Area */}
                             <div className="flex flex-1 flex-col justify-between space-y-3 p-4 sm:p-5">
                                 <div>
-                                    {/* Top Row: Icon, Form Code Pill, Status Tag */}
+                                    {/* Top Row: Icon, Form Short Label, Status Tag */}
                                     <div className="flex items-start justify-between gap-2">
                                         <div className="flex items-center gap-2.5">
                                             <div
@@ -361,11 +382,19 @@ export default function GuidanceFormList({ forms = [], onAction, readOnly = fals
                                             >
                                                 {theme.icon}
                                             </div>
-                                            <span
-                                                className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 font-mono tabular-nums text-xs font-bold ${theme.badgeBg}`}
-                                            >
-                                                {form.code}
-                                            </span>
+                                            <div className="flex flex-wrap items-center gap-1.5">
+                                                <span
+                                                    className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-xs font-bold ${theme.badgeBg}`}
+                                                >
+                                                    {shortLabel}
+                                                </span>
+                                                {isFocused && (
+                                                    <span className="inline-flex items-center gap-1 rounded-full bg-teal-600 px-2 py-0.5 text-[11px] font-semibold text-white shadow-xs">
+                                                        <span className="h-1.5 w-1.5 rounded-full bg-white animate-ping" />
+                                                        Cần xử lý
+                                                    </span>
+                                                )}
+                                            </div>
                                         </div>
                                         <Tag
                                             color={statusBadge.color}
@@ -377,7 +406,7 @@ export default function GuidanceFormList({ forms = [], onAction, readOnly = fals
 
                                     {/* Form Title */}
                                     <h3 className="m-0 mt-3 font-display text-sm font-semibold leading-snug text-slate-900 line-clamp-2">
-                                        {form.title || FORM_TITLE_FALLBACKS[form.code] || form.code}
+                                        {FORM_TITLE_FALLBACKS[form.code] || form.title || shortLabel}
                                     </h3>
                                 </div>
 
@@ -407,35 +436,26 @@ export default function GuidanceFormList({ forms = [], onAction, readOnly = fals
                             </div>
 
                             {/* Card Footer Actions */}
-                            {actions.length > 0 && (
+                            {directActions.length > 0 && (
                                 <div className="flex flex-wrap items-center justify-end gap-2 border-t border-slate-100 bg-slate-50/70 px-4 py-3">
                                     {directActions.map((action, index) => {
                                         const meta = ACTION_CONFIG[action.code] || ACTION_CONFIG.VIEW;
-                                        const buttonLabel = action.label || meta.label;
+                                        const buttonLabel = form.code === 'BM02' && (action.code === 'VIEW_PRINT' || action.code === 'VIEW')
+                                            ? (canAdvisorSignBm02 ? 'Xem đơn & Xác nhận' : 'Xem đơn')
+                                            : (action.label || meta.label);
                                         return (
                                             <Button
                                                 key={`${form.code}-${action.code}-${index}`}
-                                                type={meta.type}
+                                                type={isFocused && index === 0 ? 'primary' : meta.type}
                                                 size="small"
                                                 icon={meta.icon}
                                                 onClick={() => onAction?.(action, form)}
-                                                className={meta.type === 'primary' ? 'shadow-xs' : ''}
+                                                className={(isFocused && index === 0) ? 'bg-teal-600 hover:bg-teal-700 border-teal-600 shadow-xs font-medium' : (meta.type === 'primary' ? 'shadow-xs' : '')}
                                             >
                                                 {buttonLabel}
                                             </Button>
                                         );
                                     })}
-
-                                    {overflowActions.length > 0 && (
-                                        <Dropdown
-                                            menu={{ items: overflowMenuItems, onClick: handleOverflowClick }}
-                                            trigger={['click']}
-                                        >
-                                            <Button size="small" icon={<MoreOutlined aria-hidden="true" />}>
-                                                Thao tác khác
-                                            </Button>
-                                        </Dropdown>
-                                    )}
                                 </div>
                             )}
                         </li>

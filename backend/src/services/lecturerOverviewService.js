@@ -250,6 +250,15 @@ async function buildMentorOverview({ actorId, semesterId, semester = null, now =
                     select: { id: true, submissionId: true },
                     take: 1,
                 },
+                currentBM02Submission: {
+                    select: {
+                        id: true,
+                        outcome: true,
+                        advisorSignatureEventId: true,
+                        bm02ProposedTitle: true,
+                        payloadHash: true,
+                    },
+                },
             },
             orderBy: { createdAt: 'asc' },
         }),
@@ -358,6 +367,7 @@ async function buildMentorOverview({ actorId, semesterId, semester = null, now =
     const attentionItems = [];
     let pendingRegCount = 0;
     let bm01PendingCount = 0;
+    let bm02AdvisorSignPendingCount = 0;
 
     for (const proposal of studentProposals) {
         const studentLabel = proposal.proposedBy?.fullName || proposal.proposedBy?.code || 'Sinh viên';
@@ -401,6 +411,27 @@ async function buildMentorOverview({ actorId, semesterId, semester = null, now =
             // Đề cương đề tài ĐATN (v1 & v2) do Hội đồng xét duyệt đề cương thẩm định,
             // không đưa vào danh sách việc cần làm của GVHD.
             bm01PendingCount++;
+        } else if (
+            ['BM02_SUBMITTED', 'BM02_RESUBMITTED'].includes(reg.status)
+            && reg.currentBM02Submission
+            && !reg.currentBM02Submission.advisorSignatureEventId
+            && (!reg.currentBM02Submission.outcome || reg.currentBM02Submission.outcome === 'PENDING_REVIEW')
+        ) {
+            bm02AdvisorSignPendingCount++;
+            attentionItems.push({
+                id: `mentor-bm02-sign-${reg.id}`,
+                source: 'MENTOR',
+                kind: 'BM02_ADVISOR_SIGN_PENDING',
+                title: `Xác nhận Đơn đăng ký đề tài: ${studentLabel}`,
+                description: reg.currentBM02Submission.bm02ProposedTitle || topicTitle,
+                semesterId,
+                registrationId: reg.id,
+                dueAt: null,
+                priority: 'HIGH',
+                isActionable: true,
+                target: `/lecturer/students/${reg.id}?focus=BM02`,
+                allowedAction: 'SIGN_BM02',
+            });
         }
     }
 
@@ -458,7 +489,16 @@ async function buildMentorOverview({ actorId, semesterId, semester = null, now =
         const allowedActions = [];
         if (reg.status === 'PENDING') allowedActions.push('REVIEW_REGISTRATION');
         if (BM01_PENDING_STATUSES.has(reg.status)) allowedActions.push('REVIEW_BM01');
+        if (
+            ['BM02_SUBMITTED', 'BM02_RESUBMITTED'].includes(reg.status)
+            && reg.currentBM02Submission
+            && !reg.currentBM02Submission.advisorSignatureEventId
+            && (!reg.currentBM02Submission.outcome || reg.currentBM02Submission.outcome === 'PENDING_REVIEW')
+        ) {
+            allowedActions.push('SIGN_BM02');
+        }
         if (bm02aRequestId) allowedActions.push('REVIEW_TITLE_ADJUSTMENT');
+        if (reg.status === 'BM03_PASSED') allowedActions.push('SUBMIT_BM04');
 
         return {
             registrationId: reg.id,
@@ -470,6 +510,8 @@ async function buildMentorOverview({ actorId, semesterId, semester = null, now =
             nextMilestone,
             nextMilestoneAt,
             bm02aRequestId,
+            bm02SubmissionId: reg.currentBM02Submission?.id || null,
+            bm02PayloadHash: reg.currentBM02Submission?.payloadHash || null,
             allowedActions,
         };
     });
@@ -530,7 +572,7 @@ async function buildMentorOverview({ actorId, semesterId, semester = null, now =
 
     const realPendingFeedback = Number.isInteger(pendingFeedbackCount) ? pendingFeedbackCount : previewSubs.length;
     const pendingStudentProposalsCount = studentProposals.length;
-    const actionableCount = realPendingFeedback + pendingRegCount + pendingStudentProposalsCount + bm01PendingCount + bm02aRequests.length;
+    const actionableCount = realPendingFeedback + pendingRegCount + pendingStudentProposalsCount + bm01PendingCount + bm02AdvisorSignPendingCount + bm02aRequests.length;
     const supervisedCount = regList.filter(
         (r) => !['PENDING', 'REJECTED', 'DROPPED', 'WITHDRAWN', 'CANCELLED'].includes(r.status)
     ).length;

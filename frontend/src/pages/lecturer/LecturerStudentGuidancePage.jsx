@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
-import { useLocation, useNavigate, useParams } from 'react-router-dom';
-import { Alert, Button, Card, Descriptions, Result, Tag, message } from 'antd';
+import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { Alert, Button, Card, Descriptions, Popconfirm, Result, Tag, message } from 'antd';
 import {
     ArrowLeftOutlined,
     ArrowRightOutlined,
@@ -17,13 +17,14 @@ import {
 } from '@ant-design/icons';
 import dayjs from 'dayjs';
 import useAuthStore from '../../stores/authStore';
-import { canViewFeature } from '../../auth/policyEvaluator';
+import { canViewFeature, getEffectivePermissions } from '../../auth/policyEvaluator';
 import { queryKeys } from '../../query/queryKeys';
 import { useRegistrationDetail } from '../../queries/registrationQueries';
 import { useRegistrationMeetingLogs, useBM03Record } from '../../queries/meetingQueries';
 import { useRegistrationCheckpoints } from '../../queries/checkpointQueries';
 import { useBM04Record } from '../../queries/gradingQueries';
 import { useRegistrationBm02aRequests } from '../../queries/bm02aQueries';
+import { useBm02Verification, useBm02AdvisorSignMutation } from '../../queries/bm02VerificationQueries';
 import { useDefenseDossier } from '../../queries/archiveQueries';
 import { getAssetDownloadUrl } from '../../services/resumableUploadService';
 import { getErrorStatus } from '../../utils/apiError';
@@ -203,8 +204,62 @@ export default function LecturerStudentGuidancePage({ mode: modeProp }) {
         title: '',
     });
 
+    const [searchParams, setSearchParams] = useSearchParams();
+    const rawFocusedFormCode = searchParams.get('focus') || null;
     const printDataEnabled = Boolean(printModal.open && registration?.id);
     const isBundlePrint = printModal.mode === 'all';
+    const currentBm02Submission = registration?.currentBM02Submission || registration?.bm02Submissions?.[0] || null;
+    const bm02VerificationQuery = useBm02Verification(
+        scope,
+        currentBm02Submission?.id,
+        printDataEnabled && (isBundlePrint || printModal.formCode === 'BM02'),
+    );
+    const advisorSignMutation = useBm02AdvisorSignMutation(scope);
+    const effectivePermissions = useMemo(
+        () => getEffectivePermissions(user, { semesterId: registration?.semesterId }),
+        [user, registration?.semesterId],
+    );
+    const isMentorOwner = Boolean(
+        registration?.topic?.mentorId && Number(registration.topic.mentorId) === Number(user?.id)
+    );
+    const bm02Verification = bm02VerificationQuery.data || currentBm02Submission?.verification || registration?.bm02Verification || null;
+    const isBm02StudentSigned = Boolean(bm02Verification?.student?.valid || currentBm02Submission?.studentSignatureEventId || currentBm02Submission?.submittedAt);
+    const isBm02AdvisorSigned = Boolean(bm02Verification?.advisor?.valid || currentBm02Submission?.advisorSignatureEventId);
+    const canAdvisorSignBm02 = Boolean(
+        !isAdminMode
+        && currentBm02Submission?.id
+        && isMentorOwner
+        && effectivePermissions.has('BM02_ADVISOR_SIGN')
+        && ['BM02_SUBMITTED', 'BM02_RESUBMITTED'].includes(registration?.status)
+        && isBm02StudentSigned
+        && !isBm02AdvisorSigned
+    );
+    const canAdvisorSignBm02InModal = Boolean(
+        canAdvisorSignBm02
+        && printModal.open
+        && printModal.formCode === 'BM02'
+    );
+    const focusedFormCode =
+        rawFocusedFormCode && String(rawFocusedFormCode).toUpperCase() === 'BM02' && !canAdvisorSignBm02
+            ? null
+            : rawFocusedFormCode;
+    const handleAdvisorSignBm02InModal = async () => {
+        if (!currentBm02Submission?.id) return;
+        try {
+            await advisorSignMutation.mutateAsync({
+                submissionId: currentBm02Submission.id,
+                expectedPayloadHash: bm02Verification?.payloadHash || currentBm02Submission.payloadHash || null,
+            });
+            if (searchParams.get('focus')) {
+                const nextParams = new URLSearchParams(searchParams);
+                nextParams.delete('focus');
+                setSearchParams(nextParams, { replace: true });
+            }
+            message.success('GVHD đã ký xác nhận Đơn đăng ký đề tài ĐATN và chuyển lên Viện thẩm định.');
+        } catch (error) {
+            message.error(error?.message || 'Không thể ký xác nhận Đơn đăng ký đề tài ĐATN.');
+        }
+    };
     const meetingLogsQuery = useRegistrationMeetingLogs(scope, registration?.id, printDataEnabled && (isBundlePrint || printModal.formCode === 'BM03'));
     const checkpointsQuery = useRegistrationCheckpoints(scope, registration?.id, printDataEnabled && (isBundlePrint || printModal.formCode === 'BM03'));
     const bm03Query = useBM03Record(scope, registration?.id, printDataEnabled && (isBundlePrint || printModal.formCode === 'BM03'));
@@ -456,11 +511,11 @@ export default function LecturerStudentGuidancePage({ mode: modeProp }) {
 
         switch (code) {
             case 'BM02': {
-                const submission = registration.currentBM02Submission || registration.bm02Submissions?.[0] || null;
+                const submission = currentBm02Submission;
                 return (
                     <BM02PrintSheet
                         submission={submission}
-                        verification={submission?.verification || registration.bm02Verification || null}
+                        verification={bm02Verification}
                         registration={registration}
                     />
                 );
@@ -826,7 +881,13 @@ export default function LecturerStudentGuidancePage({ mode: modeProp }) {
 
             {/* Hồ sơ biểu mẫu đã nộp */}
             <section aria-label="Danh sách biểu mẫu học vụ">
-                <GuidanceFormList forms={forms} onAction={handleAction} readOnly={isAdminMode} />
+                <GuidanceFormList
+                    forms={forms}
+                    onAction={handleAction}
+                    readOnly={isAdminMode}
+                    focusedFormCode={focusedFormCode}
+                    canAdvisorSignBm02={canAdvisorSignBm02}
+                />
             </section>
 
             {/* Thông tin sinh viên */}
@@ -863,12 +924,32 @@ export default function LecturerStudentGuidancePage({ mode: modeProp }) {
                     onClose={() => setPrintModal({ open: false, mode: 'single', formCode: '', title: '' })}
                     title={printModal.title}
                     documentCode={printModal.formCode}
+                    extraFooterActions={
+                        canAdvisorSignBm02InModal ? (
+                            <Popconfirm
+                                title="Xác nhận Đơn đăng ký đề tài ĐATN"
+                                description="Sau khi GVHD xác nhận, hồ sơ sẽ được chuyển lên Viện trưởng thẩm định."
+                                okText="Xác nhận"
+                                cancelText="Hủy"
+                                onConfirm={handleAdvisorSignBm02InModal}
+                            >
+                                <Button
+                                    type="primary"
+                                    icon={<SafetyCertificateOutlined />}
+                                    loading={advisorSignMutation.isPending}
+                                    className="bg-emerald-600 hover:bg-emerald-700 border-emerald-600 font-semibold"
+                                >
+                                    Ký xác nhận GVHD
+                                </Button>
+                            </Popconfirm>
+                        ) : null
+                    }
                 >
                     {printModal.formCode === 'BM05' && !isBm05Published ? (
                         <Alert
                             type="warning"
                             showIcon
-                            title="Kết quả BM05 chưa được công bố chính thức"
+                            title="Kết quả bảo vệ chưa được công bố chính thức"
                         />
                     ) : (
                         renderPrintSheet()

@@ -511,6 +511,9 @@ const getMyRegistration = async (req, res, next) => {
                                 className: true,
                                 gender: true,
                                 dateOfBirth: true,
+                                major: true,
+                                academicYear: true,
+                                placeOfBirth: true,
                             },
                         },
                     },
@@ -719,7 +722,9 @@ const getAllRegistrations = async (req, res, next) => {
                 where.status = status;
             }
         } else if (role === 'LECTURER' && isCouncilQuery) {
-            where.status = { in: ['BM01_SUBMITTED', 'BM01_RESUBMITTED', 'BM01_NEEDS_REVISION', 'BM01_PASSED'] };
+            where.status = {
+                notIn: ['REGISTERED', 'PENDING', 'APPROVED', 'REJECTED'],
+            };
         }
 
         if (unassignedCouncilOnly === 'true') {
@@ -1488,6 +1493,26 @@ const submitBM02 = async (req, res, next) => {
             registrationId: regIdInt,
             versionNo: commandSubmission.versionNo,
         }, getRequestIp(req));
+
+        if (!commandSubmission.idempotent && !commandSubmission.expired) {
+            const regInfo = await prisma.topicRegistration.findUnique({
+                where: { id: regIdInt },
+                select: {
+                    student: { select: { fullName: true, code: true } },
+                    topic: { select: { title: true, mentorId: true } },
+                },
+            });
+            if (regInfo?.topic?.mentorId) {
+                const studentLabel = regInfo.student?.fullName || regInfo.student?.code || 'Sinh viên';
+                await safeNotify({
+                    userId: regInfo.topic.mentorId,
+                    title: 'Sinh viên đã nộp Đơn đăng ký đề tài ĐATN',
+                    content: `${studentLabel} đã nộp Đơn đăng ký đề tài ĐATN cho đề tài "${regInfo.topic.title || ''}".`,
+                    type: 'INFO',
+                }, 'submitBM02');
+            }
+        }
+
         return res.status(201).json({ success: true, data: commandSubmission });
     } catch (error) {
         if (sendWorkflowError(res, error)) return;
@@ -1526,10 +1551,10 @@ const reviewCurrentBM02 = async (req, res, next) => {
         if (!result.idempotent) {
             await safeNotify({
                 userId: context.studentId,
-                title: action === 'APPROVE' ? 'BM02 đã được Viện chấp thuận' : 'BM02 đã có kết quả thẩm định',
+                title: action === 'APPROVE' ? 'Đơn đăng ký đề tài ĐATN đã được Viện chấp thuận' : 'Đơn đăng ký đề tài ĐATN đã có kết quả thẩm định',
                 content: action === 'APPROVE'
-                    ? `BM02 của đề tài "${context.topic?.title || ''}" đã được chấp thuận.`
-                    : `BM02 của đề tài "${context.topic?.title || ''}" có kết quả ${action}. Vui lòng xem chi tiết yêu cầu xử lý.`,
+                    ? `Đơn đăng ký đề tài ĐATN của đề tài "${context.topic?.title || ''}" đã được chấp thuận.`
+                    : `Đơn đăng ký đề tài ĐATN của đề tài "${context.topic?.title || ''}" có kết quả ${action}. Vui lòng xem chi tiết yêu cầu xử lý.`,
                 type: 'APPROVAL',
             }, 'reviewCurrentBM02');
             await auditLog(
@@ -1544,7 +1569,7 @@ const reviewCurrentBM02 = async (req, res, next) => {
 
         return res.json({
             success: true,
-            message: 'Đã ghi nhận kết quả thẩm định BM02.',
+            message: 'Đã ghi nhận kết quả thẩm định Đơn đăng ký đề tài ĐATN.',
             data: result,
         });
     } catch (error) {
@@ -1714,7 +1739,7 @@ const reviewTitleAdjustment = async (req, res, next) => {
                     }
 
                     if (bmReq.status !== 'PENDING_ADVISOR') {
-                        return res.status(400).json({ success: false, message: `Đơn BM02-A không ở trạng thái chờ GVHD duyệt (trạng thái: ${bmReq.status}).` });
+                        return res.status(400).json({ success: false, message: `Phiếu đề nghị điều chỉnh tên đề tài không ở trạng thái chờ GVHD duyệt (trạng thái: ${bmReq.status}).` });
                     }
 
                     const { advisorSignBM02A, returnBM02A } = require('../services/bm02aWorkflowService');
@@ -1728,7 +1753,7 @@ const reviewTitleAdjustment = async (req, res, next) => {
                         });
                         return res.json({
                             success: true,
-                            message: 'Đã ký xác nhận đơn BM02-A thành công, chuyển Trưởng bộ môn phê duyệt.',
+                            message: 'Đã ký xác nhận phiếu đề nghị điều chỉnh tên đề tài thành công, chuyển Trưởng bộ môn phê duyệt.',
                             data: signedRes,
                         });
                     } else {
@@ -1740,7 +1765,7 @@ const reviewTitleAdjustment = async (req, res, next) => {
                         });
                         return res.json({
                             success: true,
-                            message: 'Đã trả lại đơn BM02-A yêu cầu sinh viên chỉnh sửa.',
+                            message: 'Đã trả lại phiếu đề nghị điều chỉnh tên đề tài yêu cầu sinh viên chỉnh sửa.',
                             data: returnedRes,
                         });
                     }

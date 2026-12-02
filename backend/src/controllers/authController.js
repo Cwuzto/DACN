@@ -264,6 +264,8 @@ const updateProfile = async (req, res, next) => {
                             dateOfBirth: true,
                             className: true,
                             major: true,
+                            academicYear: true,
+                            placeOfBirth: true,
                             createdAt: true,
                             updatedAt: true,
                         },

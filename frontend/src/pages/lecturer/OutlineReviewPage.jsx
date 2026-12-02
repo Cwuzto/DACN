@@ -247,13 +247,13 @@ export default function OutlineReviewPage() {
         if (currentUser?.isCouncilChairman) {
             return 'CHAIRMAN';
         }
-        return 'MEMBER';
+        return null;
     }, [currentMembership, currentUser]);
 
     const isChairman = currentRoleInCouncil === 'CHAIRMAN';
     const isSecretary = currentRoleInCouncil === 'SECRETARY';
     const isChairmanOrSecretary = isChairman || isSecretary;
-    const isMember = !isChairmanOrSecretary;
+    const isMember = currentRoleInCouncil === 'MEMBER' || currentRoleInCouncil === 'REVIEWER';
 
     // Deep link tự động chuyển đúng hội đồng và mở modal khi có registrationId trên URL
     useEffect(() => {
@@ -580,11 +580,11 @@ export default function OutlineReviewPage() {
         <Tag color="blue" className="m-0 font-semibold">
             Vai trò: Thư ký Hội đồng
         </Tag>
-    ) : (
+    ) : isMember ? (
         <Tag color="default" className="m-0 font-semibold">
             Vai trò: Phản biện viên
         </Tag>
-    );
+    ) : null;
 
     const renderMemberRow = (roleLabel, member, accentClasses) => {
         const isCurrent =

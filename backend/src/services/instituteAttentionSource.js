@@ -81,11 +81,18 @@ async function buildInstituteAttention({ actor, semesterId, now = new Date(), db
         const bm02Regs = await db.topicRegistration.findMany({
             where: {
                 semesterId,
-                status: { in: ['BM02_SUBMITTED', 'BM02_RESUBMITTED', 'BM02_EXCEPTION_REVIEW', 'BM02_APPROVED'] },
+                OR: [
+                    { status: 'BM02_APPROVED' },
+                    {
+                        status: { in: ['BM02_SUBMITTED', 'BM02_RESUBMITTED', 'BM02_EXCEPTION_REVIEW'] },
+                        currentBM02Submission: { advisorSignatureEventId: { not: null } },
+                    },
+                ],
             },
             include: {
                 student: { select: { fullName: true, code: true } },
                 topic: { select: { title: true } },
+                currentBM02Submission: { select: { advisorSignatureEventId: true } },
             },
             orderBy: { updatedAt: 'asc' },
             take: 10,
@@ -93,6 +100,9 @@ async function buildInstituteAttention({ actor, semesterId, now = new Date(), db
 
         for (const reg of bm02Regs || []) {
             const isApproved = reg.status === 'BM02_APPROVED';
+            if (!isApproved && reg.currentBM02Submission && !reg.currentBM02Submission.advisorSignatureEventId) {
+                continue;
+            }
             const cap = isApproved ? 'PROJECT_ASSIGNMENT_PUBLISH' : 'BM02_REVIEW';
             const inScope = await checkRegistrationScope(db, {
                 actor,

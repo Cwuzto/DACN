@@ -65,3 +65,20 @@ export const useBm02DepartmentSignMutation = (scope) => {
         },
     });
 };
+
+export const useBm02BatchApproveMutation = (scope) => {
+    const client = useQueryClient();
+    return useMutation({
+        mutationFn: async ({ submissionIds }) =>
+            requireSuccess(
+                await api.post(
+                    '/bm02/applications/batch-approve',
+                    { submissionIds },
+                    createIdempotencyHeaders(),
+                ),
+            ),
+        onSuccess: async () => {
+            await invalidateBm02RelatedQueries(client, scope, null);
+        },
+    });
+};

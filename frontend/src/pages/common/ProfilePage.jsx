@@ -53,6 +53,7 @@ function ProfilePage() {
                 avatarUrl: user.avatarUrl || '',
                 className: user.studentProfile?.className || user.className || '',
                 major: user.studentProfile?.major || user.major || '',
+                academicYear: user.studentProfile?.academicYear || user.academicYear || '',
                 researchInterests: user.researchInterests || [
                     'Kỹ thuật phần mềm (Software Engineering)',
                     'Kiến trúc Microservices & Cloud',
@@ -138,6 +139,7 @@ function ProfilePage() {
                 avatarUrl: user.avatarUrl || '',
                 className: user.studentProfile?.className || user.className || '',
                 major: user.studentProfile?.major || user.major || '',
+                academicYear: user.studentProfile?.academicYear || user.academicYear || '',
                 researchInterests: user.researchInterests || [
                     'Kỹ thuật phần mềm (Software Engineering)',
                     'Kiến trúc Microservices & Cloud',

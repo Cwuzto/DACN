@@ -11,18 +11,15 @@ import {
     Typography,
     Result,
     Tag,
-    Spin,
-    message,
 } from 'antd';
 import {
     AuditOutlined,
-    CheckCircleOutlined,
-    ClockCircleOutlined,
     FileDoneOutlined,
     NotificationOutlined,
-    SafetyCertificateOutlined,
     TeamOutlined,
     ReloadOutlined,
+    CalendarOutlined,
+    ClockCircleOutlined,
 } from '@ant-design/icons';
 import dayjs from 'dayjs';
 import useAuthStore from '../../stores/authStore';
@@ -30,7 +27,6 @@ import { queryKeys } from '../../query/queryKeys';
 import { getEffectivePermissions } from '../../auth/policyEvaluator';
 import { useSemesters } from '../../queries/semesterQueries';
 import { useInstituteOperations } from '../../queries/instituteOperationsQueries';
-import { useBm02DepartmentSignMutation, useBm02Verification } from '../../queries/bm02VerificationQueries';
 import ReviewQueue from '../../components/institute/ReviewQueue';
 import DecisionQueue from '../../components/institute/DecisionQueue';
 import PublicationQueue from '../../components/institute/PublicationQueue';
@@ -114,91 +110,6 @@ export function resolveMappedTab(rawTab) {
     if (!rawTab) return null;
     if (rawTab === 'delegations') return 'decisions';
     return LEGACY_TAB_MAP[rawTab] || null;
-}
-
-function Bm02DepartmentSignRow({ item, scope, departmentSignMutation }) {
-    const verificationQuery = useBm02Verification(scope, item.resourceId, Boolean(item.resourceId));
-    const verification = verificationQuery.data || null;
-
-    const handleDepartmentSign = async () => {
-        if (!item.resourceId) return;
-        try {
-            await departmentSignMutation.mutateAsync({
-                submissionId: item.resourceId,
-                expectedPayloadHash: verification?.payloadHash || null,
-            });
-            message.success('Phụ trách bộ môn đã ký xác nhận Đơn đăng ký đề tài ĐATN.');
-        } catch (error) {
-            message.error(error?.message || 'Không thể ký xác nhận bộ môn.');
-        }
-    };
-
-    const renderStepTag = (label, step) => {
-        if (step?.valid === true) {
-            return (
-                <Tag color="success" icon={<CheckCircleOutlined />} className="m-0 text-xs">
-                    {label}: Đã xác thực nội bộ
-                </Tag>
-            );
-        }
-        return (
-            <Tag color="default" icon={<ClockCircleOutlined />} className="m-0 text-xs">
-                {label}: Chờ xác nhận
-            </Tag>
-        );
-    };
-
-    const canSignNow = Boolean(
-        verification?.student?.valid
-        && verification?.advisor?.valid
-        && !verification?.department?.valid,
-    );
-
-    return (
-        <div className="rounded-lg border border-slate-200 bg-white p-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-            <div className="min-w-0 flex-1 space-y-1.5">
-                <div className="flex flex-wrap items-center gap-2">
-                    <span className="font-semibold text-sm text-slate-900">
-                        {item.title}
-                    </span>
-                    {item.department && (
-                        <Tag color="blue" className="m-0 text-xs">
-                            {item.department}
-                        </Tag>
-                    )}
-                </div>
-                {item.subtitle && (
-                    <p className="text-xs text-slate-600 m-0 break-words">{item.subtitle}</p>
-                )}
-                {verificationQuery.isPending ? (
-                    <Spin size="small" />
-                ) : (
-                    <div className="flex flex-wrap gap-1.5">
-                        {renderStepTag('Sinh viên', verification?.student)}
-                        {renderStepTag('GVHD', verification?.advisor)}
-                        {renderStepTag('Bộ môn', verification?.department)}
-                    </div>
-                )}
-            </div>
-            <div className="shrink-0">
-                {canSignNow ? (
-                    <Button
-                        type="primary"
-                        size="small"
-                        icon={<SafetyCertificateOutlined />}
-                        loading={departmentSignMutation.isPending}
-                        onClick={handleDepartmentSign}
-                    >
-                        Ký xác nhận Bộ môn
-                    </Button>
-                ) : verification?.department?.valid ? (
-                    <Tag color="teal" icon={<CheckCircleOutlined />} className="m-0">
-                        Bộ môn đã ký
-                    </Tag>
-                ) : null}
-            </div>
-        </div>
-    );
 }
 
 export default function InstituteOperationsPage() {
@@ -340,12 +251,6 @@ export default function InstituteOperationsPage() {
     const counts = queueData?.counts || { review: 0, decisions: 0, publish: 0 };
     const pagination = queueData?.pagination || null;
     const currentSemester = semesters.find((s) => s.id === (queueData?.semester?.id || selectedSemesterId));
-    const canDepartmentSignBm02 = effectivePermissions.has('BM02_DEPARTMENT_SIGN');
-    const departmentSignMutation = useBm02DepartmentSignMutation(scope);
-    const bm02ReviewItems = useMemo(
-        () => (Array.isArray(queueData?.items) ? queueData.items.filter((item) => item.kind === 'BM02_REVIEW') : []),
-        [queueData],
-    );
 
     if (allowedTabs.length === 0) {
         return (
@@ -457,27 +362,76 @@ export default function InstituteOperationsPage() {
         );
     };
 
+    const kpiCards = [
+        allowedTabs.includes('review') && {
+            key: 'review',
+            title: 'Thẩm định hồ sơ',
+            subtitle: 'Đơn đăng ký, dừng đề tài & khiếu nại',
+            count: counts.review ?? 0,
+            icon: <AuditOutlined />,
+            iconClasses: 'bg-teal-100 text-teal-700',
+            activeRing: 'border-teal-500 ring-2 ring-teal-500/20 bg-teal-50/30',
+            numberClass: 'text-teal-700',
+        },
+        allowedTabs.includes('decisions') && {
+            key: 'decisions',
+            title: 'Quyết định & Phê duyệt',
+            subtitle: 'Ban hành QĐ, phụ lục & kết quả',
+            count: counts.decisions ?? 0,
+            icon: <FileDoneOutlined />,
+            iconClasses: 'bg-sky-100 text-sky-700',
+            activeRing: 'border-sky-500 ring-2 ring-sky-500/20 bg-sky-50/30',
+            numberClass: 'text-sky-700',
+        },
+        allowedTabs.includes('publish') && {
+            key: 'publish',
+            title: 'Công bố & Phát hành',
+            subtitle: 'Danh sách bảo vệ & điểm chính thức',
+            count: counts.publish ?? 0,
+            icon: <NotificationOutlined />,
+            iconClasses: 'bg-violet-100 text-violet-700',
+            activeRing: 'border-violet-500 ring-2 ring-violet-500/20 bg-violet-50/30',
+            numberClass: 'text-violet-700',
+        },
+    ].filter(Boolean);
+
+    const statusFilterSelect = (
+        <Select
+            aria-label="Lọc trạng thái"
+            style={{ minWidth: 210 }}
+            value={statusFilter}
+            onChange={(val) => {
+                setStatusFilter(val);
+                setPage(1);
+            }}
+            options={STATUS_FILTER_OPTIONS[activeTab] || STATUS_FILTER_OPTIONS.review}
+        />
+    );
+
     return (
-        <div className="space-y-4">
-            <Card>
-                <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
-                    <div>
-                        <Title level={3} className="!mb-1">
+        <div className="space-y-5">
+            {/* Executive Header */}
+            <Card className="overflow-hidden rounded-2xl border-slate-200/80 shadow-sm" styles={{ body: { padding: 0 } }}>
+                <div className="h-1.5 w-full bg-gradient-to-r from-teal-700 via-teal-500 to-emerald-500" />
+                <div className="p-5 sm:p-6 flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+                    <div className="space-y-1.5">
+                        <Title level={3} className="!mb-0 !text-slate-900">
                             Điều hành học vụ
                         </Title>
-                        <Space wrap size={12}>
-                            <Text type="secondary">
-                                Đợt đang xem: {currentSemester?.name || queueData?.semester?.name || 'Đang tải...'}
-                            </Text>
+                        <div className="flex flex-wrap items-center gap-2.5 text-xs text-slate-500">
+                            <Tag color="teal" icon={<CalendarOutlined />} className="m-0 font-semibold border-teal-200 bg-teal-50 text-teal-800">
+                                Đợt: {currentSemester?.name || queueData?.semester?.name || 'Đang tải...'}
+                            </Tag>
                             {queueData?.generatedAt && (
-                                <Text type="secondary">
+                                <span className="inline-flex items-center gap-1 font-mono tabular-nums">
+                                    <ClockCircleOutlined />
                                     Cập nhật lúc {dayjs(queueData.generatedAt).format('HH:mm:ss DD/MM/YYYY')}
-                                </Text>
+                                </span>
                             )}
-                        </Space>
+                        </div>
                     </div>
 
-                    <Space wrap>
+                    <Space wrap size="small">
                         <Select
                             aria-label="Chọn học kỳ"
                             style={{ minWidth: 220 }}
@@ -489,16 +443,6 @@ export default function InstituteOperationsPage() {
                                 value: s.id,
                                 label: formatSemesterLabel(s),
                             }))}
-                        />
-                        <Select
-                            aria-label="Lọc trạng thái"
-                            style={{ minWidth: 190 }}
-                            value={statusFilter}
-                            onChange={(val) => {
-                                setStatusFilter(val);
-                                setPage(1);
-                            }}
-                            options={STATUS_FILTER_OPTIONS[activeTab] || STATUS_FILTER_OPTIONS.review}
                         />
                         {canViewDelegations && (
                             <Button
@@ -522,42 +466,54 @@ export default function InstituteOperationsPage() {
                 </div>
             </Card>
 
-            <Card>
+            {/* Interactive 3-Card KPI Strip */}
+            {kpiCards.length > 0 && (
+                <div className={`grid grid-cols-1 gap-4 ${kpiCards.length === 2 ? 'md:grid-cols-2' : kpiCards.length >= 3 ? 'md:grid-cols-3' : ''}`}>
+                    {kpiCards.map((kpi) => {
+                        const isActive = activeTab === kpi.key;
+                        return (
+                            <button
+                                key={kpi.key}
+                                type="button"
+                                onClick={() => handleTabChange(kpi.key)}
+                                className={`text-left rounded-2xl border p-4 transition-all duration-200 cursor-pointer bg-white shadow-sm hover:-translate-y-0.5 hover:shadow-md ${
+                                    isActive
+                                        ? kpi.activeRing
+                                        : 'border-slate-200/80 hover:border-slate-300'
+                                }`}
+                            >
+                                <div className="flex items-start justify-between gap-3">
+                                    <div className="min-w-0 space-y-1">
+                                        <div className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+                                            {kpi.title}
+                                        </div>
+                                        <div className={`text-2xl font-bold font-mono tabular-nums ${kpi.numberClass}`}>
+                                            {kpi.count}
+                                        </div>
+                                        <div className="text-xs text-slate-500 truncate">
+                                            {kpi.subtitle}
+                                        </div>
+                                    </div>
+                                    <div className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-lg ${kpi.iconClasses}`}>
+                                        {kpi.icon}
+                                    </div>
+                                </div>
+                            </button>
+                        );
+                    })}
+                </div>
+            )}
+
+            {/* Main Operations Workspace */}
+            <Card className="rounded-2xl border-slate-200/80 shadow-sm">
                 <Tabs
                     activeKey={activeTab}
                     onChange={handleTabChange}
                     items={tabItems}
+                    tabBarExtraContent={{ right: statusFilterSelect }}
                 />
                 {renderQueueBody()}
             </Card>
-
-            {activeTab === 'review' && canDepartmentSignBm02 && bm02ReviewItems.length > 0 && (
-                <Card>
-                    <div className="flex items-center justify-between gap-2 mb-3">
-                        <div>
-                            <Title level={5} style={{ margin: 0 }}>
-                                Xác nhận Đơn đăng ký đề tài ĐATN cấp Bộ môn
-                            </Title>
-                            <Text type="secondary" className="text-xs">
-                                Chuỗi xác nhận 3 bước: Sinh viên → GVHD → Phụ trách bộ môn
-                            </Text>
-                        </div>
-                        <Tag color="blue" className="m-0 font-semibold">
-                            {bm02ReviewItems.length} hồ sơ
-                        </Tag>
-                    </div>
-                    <div className="space-y-2.5">
-                        {bm02ReviewItems.map((item) => (
-                            <Bm02DepartmentSignRow
-                                key={item.id}
-                                item={item}
-                                scope={scope}
-                                departmentSignMutation={departmentSignMutation}
-                            />
-                        ))}
-                    </div>
-                </Card>
-            )}
 
             <AcademicDelegationDrawer
                 open={delegationsDrawerOpen}

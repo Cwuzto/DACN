@@ -280,6 +280,7 @@ async function collectBM02ReviewItems({ actor, semesterId, db, now }) {
     const submissions = await db.bM02Submission.findMany({
         where: {
             outcome: { in: ['PENDING_REVIEW', 'EXCEPTION_REVIEW'] },
+            advisorSignatureEventId: { not: null },
             currentForRegistration: {
                 is: { semesterId },
             },
@@ -1094,6 +1095,10 @@ async function collectEligibleDefenseListPublishItems({ actor, semester, db }) {
         Math.abs(Number(lockedRubric.totalMaxScore) - 10.0) <= 0.001,
     );
     const isAlreadyPublished = Boolean(semester.defenseEligibleListPublishedAt);
+
+    if (!isAlreadyPublished && eligibleCount === 0) {
+        return [];
+    }
 
     const allowedActions =
         canAct && hasLockedRubric && !isAlreadyPublished && eligibleCount > 0

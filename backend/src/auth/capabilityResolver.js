@@ -131,6 +131,8 @@ const resolveUserCapabilities = async ({
                         dateOfBirth: true,
                         className: true,
                         major: true,
+                        academicYear: true,
+                        placeOfBirth: true,
                         createdAt: true,
                         updatedAt: true,
                     },

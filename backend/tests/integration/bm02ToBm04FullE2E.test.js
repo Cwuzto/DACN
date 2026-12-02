@@ -1337,24 +1337,32 @@ describe('BM02 to BM04 Academic Lifecycle Full End-to-End Integration Test', () 
             }));
         });
 
-        test('rejects title change when titleChangeReason is omitted', async () => {
+        test('allows title change even when titleChangeReason is omitted', async () => {
             mockTopicRegistration.findUnique.mockResolvedValue({
                 ...baseRegistration,
                 status: 'BM01_PASSED',
                 bm01ApprovedTitleSnapshot: 'Tên đề tài BM01 ban đầu',
             });
+            mockTopicRegistration.updateMany.mockResolvedValue({ count: 1 });
+            mockTask.findFirst.mockResolvedValue(null);
 
-            await expect(submitBM02({
+            await submitBM02({
                 registrationId,
                 studentId,
                 bm02ProposedTitle: 'Tên đề tài BM02 khác biệt',
-                titleChangeReason: '', // missing reason!
+                titleChangeReason: '',
                 fileUrl: 'https://storage.test/bm02.pdf',
                 fileName: 'bm02.pdf',
                 idempotencyKey: 'idemp-bm02-ac2-002',
-            })).rejects.toMatchObject({
-                code: 'TITLE_CHANGE_REASON_REQUIRED',
             });
+
+            expect(mockBM02Submission.create).toHaveBeenCalledWith(expect.objectContaining({
+                data: expect.objectContaining({
+                    bm01ApprovedTitle: 'Tên đề tài BM01 ban đầu',
+                    bm02ProposedTitle: 'Tên đề tài BM02 khác biệt',
+                    titleChangeReason: null,
+                }),
+            }));
         });
     });
 

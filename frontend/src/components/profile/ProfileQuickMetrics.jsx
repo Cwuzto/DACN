@@ -25,10 +25,17 @@ function ProfileQuickMetrics({ user, roleName, isStudent }) {
         };
     }, [user, isStudent]);
 
-    const extractCohortShort = (className) => {
-        if (!className) return 'Khóa D22';
-        const match = className.match(/^[dD](\d{2})/);
-        return match ? `Khóa D${match[1]}` : 'Khóa D22';
+    const extractCohortShort = (academicYear, className) => {
+        if (academicYear && String(academicYear).trim()) {
+            const normalized = String(academicYear).trim().replace(/^(\d{4})\s*[-–—]\s*(\d{4})$/, '$1 - $2');
+            return `Khóa ${normalized}`;
+        }
+        const match = String(className || '').match(/^[dD](\d{2})/);
+        if (match) {
+            const startYear = 2000 + Number(match[1]);
+            return `Khóa ${startYear} - ${startYear + 4}`;
+        }
+        return 'Khóa 2022 - 2026';
     };
 
     const academicTitle = isStudent ? 'Lớp & Ngành học' : 'Đơn vị & Bộ môn';
@@ -36,7 +43,7 @@ function ProfileQuickMetrics({ user, roleName, isStudent }) {
         ? (user?.studentProfile?.className || user?.className || 'D22CNTT01')
         : (user?.department || 'Kỹ thuật phần mềm & Hệ thống thông tin');
     const academicSecondary = isStudent
-        ? `${user?.studentProfile?.major || user?.major || 'Công nghệ thông tin'} (${extractCohortShort(user?.studentProfile?.className || user?.className)})`
+        ? `${user?.studentProfile?.major || user?.major || 'Công nghệ thông tin'} (${extractCohortShort(user?.studentProfile?.academicYear || user?.academicYear, user?.studentProfile?.className || user?.className)})`
         : 'Viện Công nghệ số — ĐH Thủ Dầu Một';
 
     const permissionsCount = (user?.permissions || []).length;

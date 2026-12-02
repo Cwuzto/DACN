@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import {
     Table,
     Tag,
@@ -6,6 +6,7 @@ import {
     Space,
     Modal,
     Input,
+    Popconfirm,
     Radio,
     Typography,
     message,
@@ -22,6 +23,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import BM02ReviewDrawer from '../admin/BM02ReviewDrawer';
 import CheckpointAppealReviewModal from '../admin/CheckpointAppealReviewModal';
 import { useManualReviewMutation, manualReviewKeys } from '../../queries/manualReviewQueries';
+import { useBm02BatchApproveMutation } from '../../queries/bm02VerificationQueries';
 import { invalidateInstituteOperations } from '../../queries/instituteOperationsQueries';
 import { queryKeys } from '../../query/queryKeys';
 import registrationService from '../../services/registrationService';
@@ -56,6 +58,51 @@ export default function ReviewQueue({
 }) {
     const queryClient = useQueryClient();
     const manualReviewMutation = useManualReviewMutation(scope);
+    const batchApproveMutation = useBm02BatchApproveMutation(scope);
+
+    // Batch BM02 selection state
+    const [selectedRowKeys, setSelectedRowKeys] = useState([]);
+
+    const approvableBm02Items = useMemo(
+        () =>
+            (Array.isArray(items) ? items : []).filter(
+                (item) =>
+                    item.kind === 'BM02_REVIEW'
+                    && Array.isArray(item.allowedActions)
+                    && item.allowedActions.includes('APPROVE_BM02')
+                    && Boolean(item.resourceId),
+            ),
+        [items],
+    );
+
+    useEffect(() => {
+        const validKeys = new Set(approvableBm02Items.map((item) => item.id));
+        setSelectedRowKeys((prev) => {
+            const next = prev.filter((k) => validKeys.has(k));
+            return next.length === prev.length ? prev : next;
+        });
+    }, [approvableBm02Items]);
+
+    const handleBatchApprove = async () => {
+        const selectedItems = approvableBm02Items.filter((item) => selectedRowKeys.includes(item.id));
+        const submissionIds = selectedItems.map((item) => item.resourceId).filter(Boolean);
+        if (submissionIds.length === 0) return;
+
+        try {
+            const res = await batchApproveMutation.mutateAsync({ submissionIds });
+            const succeededCount = res?.data?.succeeded?.length ?? submissionIds.length;
+            const failedCount = res?.data?.failed?.length ?? 0;
+            if (failedCount === 0) {
+                message.success(res?.message || `Đã ký xác nhận và chấp thuận thành công ${succeededCount} đơn đăng ký đề tài.`);
+            } else {
+                message.warning(res?.message || `Đã xử lý ${succeededCount} hồ sơ thành công, ${failedCount} hồ sơ chưa thành công.`);
+            }
+            setSelectedRowKeys([]);
+            await refreshAllReviewCaches();
+        } catch (err) {
+            message.error(err?.message || 'Không thể ký & chấp thuận hàng loạt.');
+        }
+    };
 
     // BM02 Drawer state
     const [bm02DrawerOpen, setBm02DrawerOpen] = useState(false);
@@ -206,7 +253,9 @@ export default function ReviewQueue({
             key: 'title',
             render: (_, record) => (
                 <div>
-                    <div className="font-semibold text-slate-800">{record.title}</div>
+                    <div className="font-semibold text-slate-800">
+                        {String(record.title || '').replace(/BM02\b/g, 'Đơn đăng ký đề tài ĐATN')}
+                    </div>
                     {record.subtitle && (
                         <Text type="secondary" className="text-xs">
                             {record.subtitle}
@@ -336,33 +385,109 @@ export default function ReviewQueue({
         },
     ];
 
+    const allApprovableSelected =
+        approvableBm02Items.length > 0
+        && selectedRowKeys.length === approvableBm02Items.length;
+
     return (
         <div>
-            <Table
-                rowKey="id"
-                columns={columns}
-                dataSource={items}
-                loading={loading}
-                rowClassName={(record) =>
-                    selectedKind &&
-                    selectedResourceId &&
-                    record.kind === selectedKind &&
-                    String(record.resourceId) === String(selectedResourceId)
-                        ? 'bg-amber-50'
-                        : ''
-                }
-                pagination={
-                    pagination
-                        ? {
-                              current: pagination.page,
-                              pageSize: pagination.pageSize,
-                              total: pagination.total,
-                              onChange: onPageChange,
-                              showSizeChanger: false,
-                          }
-                        : false
-                }
-            />
+            {approvableBm02Items.length > 0 && (
+                <div className="mb-4 rounded-xl border border-teal-200/80 bg-teal-50/60 px-4 py-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                    <div className="flex flex-wrap items-center gap-2 text-sm text-teal-950">
+                        <SafetyCertificateOutlined className="text-teal-700 text-base shrink-0" />
+                        <span className="font-semibold">
+                            {approvableBm02Items.length} Đơn đăng ký đề tài ĐATN
+                        </span>
+                        <span className="text-teal-800/90">
+                            đã có xác nhận của GVHD, sẵn sàng ký Bộ môn &amp; Chấp thuận.
+                        </span>
+                        {selectedRowKeys.length > 0 && (
+                            <Tag color="teal" className="m-0 font-semibold border-teal-300 bg-white text-teal-800">
+                                Đã chọn {selectedRowKeys.length} hồ sơ
+                            </Tag>
+                        )}
+                    </div>
+                    <Space wrap size="small">
+                        <Button
+                            size="small"
+                            icon={<CheckCircleOutlined />}
+                            onClick={() => {
+                                if (allApprovableSelected) {
+                                    setSelectedRowKeys([]);
+                                } else {
+                                    setSelectedRowKeys(approvableBm02Items.map((item) => item.id));
+                                }
+                            }}
+                        >
+                            {allApprovableSelected ? 'Bỏ chọn' : 'Chọn tất cả'}
+                        </Button>
+                        <Popconfirm
+                            title={`Ký xác nhận & Chấp thuận ${selectedRowKeys.length} đơn đăng ký?`}
+                            description="Hệ thống sẽ tự động ký xác nhận cấp Bộ môn và chấp thuận các hồ sơ đã chọn, chuyển sang tab Quyết định để ban hành Quyết định giao đề tài."
+                            okText="Xác nhận duyệt"
+                            cancelText="Hủy"
+                            disabled={selectedRowKeys.length === 0}
+                            onConfirm={handleBatchApprove}
+                        >
+                            <Button
+                                type="primary"
+                                size="small"
+                                icon={<SafetyCertificateOutlined />}
+                                disabled={selectedRowKeys.length === 0}
+                                loading={batchApproveMutation.isPending}
+                                className="bg-teal-600 hover:bg-teal-700 border-teal-600 font-medium shadow-xs"
+                            >
+                                Ký &amp; Chấp thuận hàng loạt ({selectedRowKeys.length})
+                            </Button>
+                        </Popconfirm>
+                    </Space>
+                </div>
+            )}
+
+            <div className="overflow-x-auto">
+                <Table
+                    rowKey="id"
+                    columns={columns}
+                    dataSource={items}
+                    loading={loading}
+                    scroll={{ x: 760 }}
+                    rowSelection={
+                        approvableBm02Items.length > 0
+                            ? {
+                                  selectedRowKeys,
+                                  onChange: (keys) => setSelectedRowKeys(keys),
+                                  getCheckboxProps: (record) => ({
+                                      disabled: !(
+                                          record.kind === 'BM02_REVIEW'
+                                          && Array.isArray(record.allowedActions)
+                                          && record.allowedActions.includes('APPROVE_BM02')
+                                          && Boolean(record.resourceId)
+                                      ),
+                                  }),
+                              }
+                            : undefined
+                    }
+                    rowClassName={(record) =>
+                        selectedKind &&
+                        selectedResourceId &&
+                        record.kind === selectedKind &&
+                        String(record.resourceId) === String(selectedResourceId)
+                            ? 'bg-amber-50'
+                            : ''
+                    }
+                    pagination={
+                        pagination
+                            ? {
+                                  current: pagination.page,
+                                  pageSize: pagination.pageSize,
+                                  total: pagination.total,
+                                  onChange: onPageChange,
+                                  showSizeChanger: false,
+                              }
+                            : false
+                    }
+                />
+            </div>
 
             <BM02ReviewDrawer
                 open={bm02DrawerOpen}

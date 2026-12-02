@@ -25,6 +25,10 @@ export default function A4PageContainer({ children, className = '', id = 'academ
             }}
         >
             <style>{`
+                .simulated-a4-sheet,
+                .simulated-a4-sheet * {
+                    font-family: "Times New Roman", Times, serif !important;
+                }
                 @media print {
                     body {
                         background-color: #ffffff !important;
@@ -50,7 +54,8 @@ export default function A4PageContainer({ children, className = '', id = 'academ
                         box-shadow: none !important;
                         border: none !important;
                         margin: 0 auto !important;
-                        padding: 0 !important;
+                        padding: 15mm 15mm 15mm 20mm !important;
+                        box-sizing: border-box !important;
                         width: 100% !important;
                         min-height: auto !important;
                         page-break-after: auto;
@@ -65,7 +70,7 @@ export default function A4PageContainer({ children, className = '', id = 'academ
                     }
                     @page {
                         size: A4 portrait;
-                        margin: 15mm 10mm 15mm 20mm;
+                        margin: 0;
                     }
                 }
             `}</style>

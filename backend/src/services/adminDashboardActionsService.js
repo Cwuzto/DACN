@@ -225,17 +225,20 @@ async function buildAdminDashboardActions({ actor, semesterId, db = prisma, now 
             where: {
                 semesterId: parsedSemesterId,
                 status: { in: ['BM02_SUBMITTED', 'BM02_RESUBMITTED', 'BM02_EXCEPTION_REVIEW'] },
+                currentBM02Submission: { advisorSignatureEventId: { not: null } },
                 ...(bm02Access.departments ? buildRegistrationDepartmentWhere(bm02Access.departments) : {}),
             },
             select: {
                 id: true,
                 currentBM02Submission: {
-                    select: { outcome: true, revisionDeadlineAt: true },
+                    select: { outcome: true, revisionDeadlineAt: true, advisorSignatureEventId: true },
                 },
             },
         });
         const eligibleBm02 = (bm02Regs || []).filter((reg) => {
-            const outcome = reg?.currentBM02Submission?.outcome;
+            const sub = reg?.currentBM02Submission;
+            if (sub && sub.advisorSignatureEventId === null) return false;
+            const outcome = sub?.outcome;
             return !outcome || outcome === 'PENDING_REVIEW' || outcome === 'EXCEPTION_REVIEW';
         });
         const count = countUniqueIds(eligibleBm02);

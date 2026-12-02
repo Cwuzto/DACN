@@ -16,6 +16,7 @@ import {
     Descriptions,
     DatePicker,
     Alert,
+    Radio,
 } from 'antd';
 import dayjs from 'dayjs';
 import {
@@ -237,7 +238,11 @@ function UserManagementPage() {
         setInitialFormValues(null);
         setHasFormChanges(true);
         form.resetFields();
-        form.setFieldsValue({ role: activeRole, expertiseAreas: [] });
+        form.setFieldsValue({
+            role: activeRole,
+            expertiseAreas: [],
+            ...(activeRole === 'LECTURER' ? { maxStudents: 10 } : {}),
+        });
         setIsModalOpen(true);
     };
 
@@ -323,6 +328,9 @@ function UserManagementPage() {
                 values.dateOfBirth = dayjs.isDayjs(values.dateOfBirth)
                     ? values.dateOfBirth.format('DD/MM/YYYY')
                     : values.dateOfBirth;
+            }
+            if (values.role === 'STUDENT' && values.academicYear) {
+                values.academicYear = String(values.academicYear).trim().replace(/^(\d{4})\s*[-–—]\s*(\d{4})$/, '$1 - $2');
             }
 
             if (editingUser) {
@@ -1094,49 +1102,62 @@ function UserManagementPage() {
                         setHasFormChanges(checkUserFormChanged(initialFormValues, current));
                     }}
                 >
+                    <Form.Item
+                        label="Vai trò người dùng"
+                        name="role"
+                        rules={[{ required: true, message: 'Chọn vai trò!' }]}
+                        className="mb-4"
+                    >
+                        <Radio.Group
+                            optionType="button"
+                            buttonStyle="solid"
+                            className="w-full grid grid-cols-3 text-center"
+                            onChange={(e) => {
+                                const nextRole = e.target.value;
+                                if (nextRole === 'LECTURER' && !form.getFieldValue('maxStudents')) {
+                                    form.setFieldValue('maxStudents', 10);
+                                }
+                            }}
+                        >
+                            <Radio.Button value="STUDENT">Sinh viên</Radio.Button>
+                            <Radio.Button value="LECTURER">Giảng viên</Radio.Button>
+                            <Radio.Button value="ADMIN">Quản trị viên</Radio.Button>
+                        </Radio.Group>
+                    </Form.Item>
+
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                         <Form.Item
-                            label={selectedRole === 'STUDENT' ? 'Họ và tên sinh viên (*)' : 'Họ và tên'}
+                            label={selectedRole === 'STUDENT' ? 'Họ và tên sinh viên' : 'Họ và tên'}
                             name="fullName"
                             rules={[{ required: true, message: 'Vui lòng nhập họ tên!' }]}
                         >
                             <Input placeholder="Nhập họ và tên đầy đủ" />
                         </Form.Item>
                         <Form.Item
-                            label={selectedRole === 'STUDENT' ? 'Mã số sinh viên (*)' : 'Mã số người dùng'}
+                            label={selectedRole === 'STUDENT' ? 'Mã số sinh viên' : 'Mã số người dùng'}
                             name="code"
                             rules={[{ required: true, message: 'Nhập mã số!' }]}
                         >
-                            <Input placeholder={selectedRole === 'STUDENT' ? 'VD: SV20260001' : 'VD: GV00123 / US001'} disabled={Boolean(editingUser)} />
+                            <Input placeholder={selectedRole === 'STUDENT' ? 'VD: SV20260001' : selectedRole === 'LECTURER' ? 'VD: GV00123' : 'VD: AD001'} disabled={Boolean(editingUser)} />
                         </Form.Item>
                     </div>
 
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                        <Form.Item
-                            label={selectedRole === 'STUDENT' ? 'Email sinh viên (*)' : 'Email trường'}
-                            name="email"
-                            rules={[
-                                { required: true, message: 'Nhập email!' },
-                                { type: 'email', message: 'Email không hợp lệ!' },
-                            ]}
-                        >
-                            <Input placeholder="example@tdmu.edu.vn" />
-                        </Form.Item>
-
-                        <Form.Item label="Vai trò chính" name="role" rules={[{ required: true, message: 'Chọn vai trò!' }]}>
-                            <Select placeholder="Chọn vai trò">
-                                <Select.Option value="STUDENT">Sinh viên</Select.Option>
-                                <Select.Option value="LECTURER">Giảng viên</Select.Option>
-                                <Select.Option value="ADMIN">Quản trị viên</Select.Option>
-                            </Select>
-                        </Form.Item>
-                    </div>
+                    <Form.Item
+                        label={selectedRole === 'STUDENT' ? 'Email sinh viên' : 'Email trường'}
+                        name="email"
+                        rules={[
+                            { required: true, message: 'Nhập email!' },
+                            { type: 'email', message: 'Email không hợp lệ!' },
+                        ]}
+                    >
+                        <Input placeholder="example@tdmu.edu.vn" />
+                    </Form.Item>
 
                     {selectedRole === 'STUDENT' ? (
                         <>
                             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                                 <Form.Item
-                                    label="Giới tính (*)"
+                                    label="Giới tính"
                                     name="gender"
                                     rules={[{ required: true, message: 'Chọn giới tính!' }]}
                                 >
@@ -1148,7 +1169,7 @@ function UserManagementPage() {
                                 </Form.Item>
 
                                 <Form.Item
-                                    label="Ngày sinh (*)"
+                                    label="Ngày sinh"
                                     name="dateOfBirth"
                                     rules={[{ required: true, message: 'Chọn ngày sinh!' }]}
                                 >
@@ -1163,7 +1184,7 @@ function UserManagementPage() {
 
                             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                                 <Form.Item
-                                    label="Số điện thoại (*)"
+                                    label="Số điện thoại"
                                     name="phone"
                                     rules={[{ required: true, message: 'Nhập số điện thoại!' }]}
                                 >
@@ -1171,7 +1192,7 @@ function UserManagementPage() {
                                 </Form.Item>
 
                                 <Form.Item
-                                    label="Lớp (*)"
+                                    label="Lớp"
                                     name="className"
                                     rules={[{ required: true, message: 'Nhập lớp học!' }]}
                                 >
@@ -1180,7 +1201,7 @@ function UserManagementPage() {
                             </div>
 
                             <Form.Item
-                                label="Ngành học (*)"
+                                label="Ngành học"
                                 name="major"
                                 rules={[{ required: true, message: 'Vui lòng chọn ngành học!' }]}
                             >
@@ -1195,22 +1216,40 @@ function UserManagementPage() {
                                 <Form.Item
                                     label="Khóa đào tạo"
                                     name="academicYear"
+                                    rules={[{ required: true, message: 'Vui lòng nhập khóa đào tạo!' }]}
                                 >
-                                    <Input placeholder="VD: 2022–2026" />
+                                    <Input
+                                        placeholder="VD: 2022 - 2026"
+                                        onBlur={(e) => {
+                                            const normalized = String(e.target.value || '').trim().replace(/^(\d{4})\s*[-–—]\s*(\d{4})$/, '$1 - $2');
+                                            if (normalized !== e.target.value) {
+                                                form.setFieldValue('academicYear', normalized);
+                                                if (editingUser && initialFormValues) {
+                                                    const current = form.getFieldsValue(true);
+                                                    setHasFormChanges(checkUserFormChanged(initialFormValues, current));
+                                                }
+                                            }
+                                        }}
+                                    />
                                 </Form.Item>
 
                                 <Form.Item
                                     label="Nơi sinh"
                                     name="placeOfBirth"
+                                    rules={[{ required: true, message: 'Vui lòng nhập nơi sinh!' }]}
                                 >
-                                    <Input placeholder="VD: Bình Dương" />
+                                    <Input placeholder="VD: TP. Hồ Chí Minh" />
                                 </Form.Item>
                             </div>
                         </>
                     ) : (
                         <>
                             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                                <Form.Item label="Bộ môn" name="department">
+                                <Form.Item
+                                    label="Bộ môn"
+                                    name="department"
+                                    rules={selectedRole === 'LECTURER' ? [{ required: true, message: 'Vui lòng chọn bộ môn!' }] : []}
+                                >
                                     <Select
                                         placeholder="Chọn bộ môn"
                                         allowClear
@@ -1218,7 +1257,11 @@ function UserManagementPage() {
                                     />
                                 </Form.Item>
 
-                                <Form.Item label="Số điện thoại" name="phone">
+                                <Form.Item
+                                    label="Số điện thoại"
+                                    name="phone"
+                                    rules={selectedRole === 'LECTURER' ? [{ required: true, message: 'Vui lòng nhập số điện thoại!' }] : []}
+                                >
                                     <Input placeholder="Nhập số điện thoại liên hệ" />
                                 </Form.Item>
                             </div>
@@ -1253,6 +1296,7 @@ function UserManagementPage() {
                                         <Form.Item
                                             label="Chỉ tiêu hướng dẫn tối đa"
                                             name="maxStudents"
+                                            rules={[{ required: true, message: 'Vui lòng nhập chỉ tiêu hướng dẫn!' }]}
                                             tooltip="Giới hạn tối đa 10 sinh viên hướng dẫn trong đợt đồ án theo quy định."
                                         >
                                             <Input type="number" placeholder="VD: 10" max={10} min={1} />
@@ -1260,12 +1304,13 @@ function UserManagementPage() {
                                     </div>
 
                                     <Form.Item
-                                        label="Chuyên môn & Hướng nghiên cứu (*)"
+                                        label="Chuyên môn & Hướng nghiên cứu"
                                         name="expertiseAreas"
                                         rules={[
+                                            { required: true, message: 'Vui lòng nhập ít nhất một chuyên môn cho giảng viên!' },
                                             {
                                                 validator: async (_, value) => {
-                                                    if (!value || (Array.isArray(value) && value.length === 0)) {
+                                                    if (Array.isArray(value) && value.length === 0) {
                                                         throw new Error('Vui lòng nhập ít nhất một chuyên môn cho giảng viên!');
                                                     }
                                                 },

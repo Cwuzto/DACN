@@ -25,6 +25,49 @@ Tài liệu này là điểm bắt đầu ngắn gọn cho AI Agent. Đọc [AGE
 
 Đối chiếu `schema.prisma` và code khi tài liệu mô tả enum/API khác hiện trạng. Các kế hoạch cũ phản ánh thời điểm viết, không mặc nhiên là backlog hiện tại.
 
+## Session Update — 03/12/2026
+
+### 1. Những phần đã hoàn thành
+
+- **Chuẩn hóa Đơn đăng ký đề tài ĐATN (BM02) bám sát biểu mẫu `BieuMau/BM02.docx`**:
+  - Gỡ bỏ các trường ngoài biểu mẫu (`mainTasks`, `timelineMilestones`, `specialRequirements`, `titleChangeReason`) khỏi [HybridBMFormModal.jsx](frontend/src/components/forms/HybridBMFormModal.jsx), [BM02PrintSheet.jsx](frontend/src/components/prints/BM02PrintSheet.jsx) và [academicDocumentService.js](backend/src/services/academicDocumentService.js); chỉ giữ thông tin SV/GVHD (chỉ đọc) + tên đề tài đề cương đã duyệt + tên đề tài đăng ký chính thức.
+  - Chuẩn hóa hiển thị bản in A4 trên [A4PageContainer.jsx](frontend/src/components/prints/A4PageContainer.jsx) và [BM02PrintSheet.jsx](frontend/src/components/prints/BM02PrintSheet.jsx): ép font `Times New Roman` toàn bộ đơn, thêm `@page { margin: 0 }` ẩn header/footer mặc định khi in trình duyệt, chuẩn hóa học vị (`ThS`, `TS`, `PGS.TS`, `GS.TS`), chuẩn hóa niên khóa `xxxx - xxxx` ([studentProfileService.js](backend/src/services/studentProfileService.js)), bổ sung `academicYear` & `placeOfBirth` vào API hồ sơ ([authController.js](backend/src/controllers/authController.js), [capabilityResolver.js](backend/src/auth/capabilityResolver.js), [registrationController.js](backend/src/controllers/registrationController.js)), và xóa sạch nhãn phụ `[BẢN NHÁP]`, `Phiên bản v1`, `(Đơn đăng ký đề tài ĐATN · Phiên bản v1)`, khung `Chờ xác nhận`.
+- **Hoàn thiện luồng GVHD xem & ký xác nhận Đơn đăng ký đề tài ĐATN + Thông báo**:
+  - Bổ sung `safeNotify` gửi thông báo đến GVHD khi SV nộp đơn BM02 ([registrationController.js](backend/src/controllers/registrationController.js), [bm02WorkflowController.js](backend/src/controllers/bm02WorkflowController.js)) và đến Viện trưởng khi GVHD ký xong ([bm02WorkflowController.js](backend/src/controllers/bm02WorkflowController.js)).
+  - Chặn hàng đợi thẩm định của Viện trưởng ([instituteOperationsService.js](backend/src/services/instituteOperationsService.js), [instituteAttentionSource.js](backend/src/services/instituteAttentionSource.js), [adminDashboardActionsService.js](backend/src/services/adminDashboardActionsService.js)) yêu cầu `advisorSignatureEventId: { not: null }` (GVHD phải ký trước khi Viện trưởng thẩm định).
+  - Nối việc cần làm `BM02_ADVISOR_SIGN_PENDING` trong [lecturerOverviewService.js](backend/src/services/lecturerOverviewService.js) về `/lecturer/students/:id?focus=BM02`; nâng cấp [GuidanceFormList.jsx](frontend/src/components/lecturer/GuidanceFormList.jsx), [AcademicFormPrintModal.jsx](frontend/src/components/prints/AcademicFormPrintModal.jsx) và [LecturerStudentGuidancePage.jsx](frontend/src/pages/lecturer/LecturerStudentGuidancePage.jsx): mở thẳng bản in A4 để đọc trước khi ký, đổi vị trí & màu nút `In văn bản` / `Ký xác nhận GVHD`, tự động gỡ highlight `?focus=BM02` và đổi nhãn nút sang `Xem đơn` sau khi ký; dọn các mục thừa trên [LecturerDashboardPage.jsx](frontend/src/pages/lecturer/LecturerDashboardPage.jsx).
+- **Ký & phê duyệt hàng loạt BM02 + Thiết kế lại Điều hành học vụ & Modal thẩm định 2 cột (`/ui-ux-pro-max`)**:
+  - Thêm API `POST /api/bm02/applications/batch-approve` ([bm02WorkflowRoutes.js](backend/src/routes/bm02WorkflowRoutes.js), [bm02WorkflowController.js](backend/src/controllers/bm02WorkflowController.js)) và mutation [bm02VerificationQueries.js](frontend/src/queries/bm02VerificationQueries.js) cho phép Viện trưởng chọn nhiều đơn đủ chữ ký SV + GVHD để tự động ký xác nhận Bộ môn và phê duyệt hàng loạt trong 1 lần bấm.
+  - Thiết kế lại [InstituteOperationsPage.jsx](frontend/src/pages/lecturer/InstituteOperationsPage.jsx) & [ReviewQueue.jsx](frontend/src/components/institute/ReviewQueue.jsx) (header điều hành, 3 thẻ KPI tương tác, bộ lọc inline, thanh công cụ duyệt hàng loạt).
+  - Thay thế hoàn toàn `Drawer` hẹp trong [BM02ReviewDrawer.jsx](frontend/src/components/admin/BM02ReviewDrawer.jsx) bằng **Modal chia 2 cột (`width={1140}`, căn giữa)**: cột trái xem trực tiếp tờ đơn A4 (`BM02PrintSheet`, khung cao `min-h-[68vh] max-h-[78vh]`), cột phải hiển thị chuỗi xác nhận 3 bước + nút 1 chạm `Ký Bộ môn & Phê duyệt` / `Yêu cầu chỉnh sửa`.
+  - Ẩn dòng placeholder **“Công bố danh sách đủ điều kiện bảo vệ”** trong [instituteOperationsService.js](backend/src/services/instituteOperationsService.js) khi chưa công bố và `eligibleCount === 0` để thẻ/tab **Công bố** không báo nhầm `1`.
+- **Nâng cấp Quản lý người dùng & Sửa lỗi phân quyền Hội đồng đề cương**:
+  - Thêm bộ chuyển vai trò 1 chạm (`Sinh viên` / `Giảng viên` / `Quản trị viên`), bắt buộc đầy đủ các trường SV/GV và đánh dấu `*` đỏ cho *Chuyên môn & Hướng nghiên cứu* trên [UserManagementPage.jsx](frontend/src/pages/admin/UserManagementPage.jsx).
+  - Sửa [policyEvaluator.js](frontend/src/auth/policyEvaluator.js) (ẩn menu Hội đồng đề cương khi giảng viên chưa được phân công hội đồng), sửa [OutlineReviewPage.jsx](frontend/src/pages/lecturer/OutlineReviewPage.jsx) (không tự gán nhãn `Phản biện viên` khi chưa có membership) và sửa enum `status.notIn` hợp lệ trong [registrationController.js](backend/src/controllers/registrationController.js) để thành viên HĐ đề cương vẫn xem được hồ sơ ở trạng thái `BM02_SUBMITTED`.
+
+### 2. Trạng thái cập nhật của từng phần
+
+- **Database / Prisma**: Không thay đổi Prisma schema.
+- **Backend**: Cú pháp sạch; các bộ Jest test trọng tâm đều PASS: `instituteOperationsService.test.js` & `instituteOperations.routes.test.js` (`10/10`), `instituteAttentionSource.test.js` & `adminDashboardActionsService.test.js` (`16/16`), `lecturerOverviewService.test.js` (`9/9`), `bm02ToBm04FullE2E.test.js` (`2/2`).
+- **Frontend**: `npm run build` (`vite build`) PASS (`3416 modules`, `exit code 0`); kiểm thử `BM02ReviewDrawer` và chuẩn nút bấm Rule 2.6 trong `bm02AndBm02aUi.test.js` đều PASS. Toàn bộ tệp sửa giữ chuẩn UTF-8 (no BOM) và dùng `@ant-design/icons`.
+- **Git**: Đang có 31 tệp đã chỉnh sửa trên working tree (chưa commit).
+- **MCP**: `supabase-postgres` gặp lỗi chứng chỉ tự ký (`self-signed certificate in certificate chain`) nên không dùng trực tiếp.
+
+### 3. Bước tiếp theo cần làm (Next Session Plan)
+
+1. Khởi động lại Backend server để nạp toàn bộ cập nhật API mới (`batch-approve`, ẩn công bố rỗng, thông báo BM02, lọc HĐ đề cương) và kiểm thử trực tiếp luồng **Ban hành Quyết định giao đề tài** (tab *Quyết định* trên Điều hành học vụ) sau khi duyệt BM02.
+2. Tiếp tục kiểm thử & hoàn thiện các chặng tiếp theo: **Phiếu đề nghị điều chỉnh tên (BM02-A) → Phiếu theo dõi tiến độ (BM03) → Phiếu nhận xét (BM04) → Hội đồng Bảo vệ & Lưu chiểu**.
+3. Rà soát và tạo Git commit cho toàn bộ thay đổi của phiên sau khi anh/chị nghiệm thu xong trên trình duyệt.
+
+### 4. Quyết định quan trọng (Decisions & Rationale)
+
+- **Gộp ký xác nhận Bộ môn vào bước phê duyệt của Viện trưởng (1 chạm + hàng loạt)**: Vì quyền `VIEN_TRUONG` đã bao gồm cả `BM02_DEPARTMENT_SIGN` và `BM02_REVIEW`, việc tự động ký Bộ môn khi phê duyệt (cả duyệt lẻ trong Modal 2 cột lẫn `batch-approve` nhiều đơn) giúp giảm thao tác lặp lại mà vẫn giữ trọn vẹn chuỗi chữ ký số 3 bước (SV → GVHD → Bộ môn) trong CSDL.
+- **Thay `Drawer` bằng Modal 2 cột đối chiếu trực tiếp bản in A4**: Viện trưởng đọc trực tiếp nội dung tờ đơn `BM02PrintSheet` ở cột trái và ra quyết định ở cột phải trong cùng 1 màn hình, không phải mở thêm popup phụ hay cuộn nhiều lần.
+- **Chỉ hiển thị mục Công bố danh sách đủ điều kiện bảo vệ khi `eligibleCount > 0` hoặc đã công bố**: Tránh gây hiểu nhầm rằng có 1 đầu việc cần xử lý trên KPI/tab **Công bố** ngay từ đầu học kỳ.
+- **Ép điều kiện `advisorSignatureEventId: { not: null }` trước khi đưa đơn vào hàng đợi Viện trưởng**: Đảm bảo đúng trình tự nghiệp vụ SV nộp → GVHD đọc & ký xác nhận → Viện trưởng thẩm định.
+
+---
+
 ## Session Update — 02/12/2026 (Phiên 2)
 
 ### 1. Những phần đã hoàn thành

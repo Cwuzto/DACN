@@ -75,6 +75,14 @@ function computeAllowedActions(registration, user) {
             actions.add('APPROVE_BM01_REVISION');
         }
 
+        // Ký xác nhận Đơn đăng ký đề tài ĐATN (BM02)
+        if (
+            ['BM02_SUBMITTED', 'BM02_RESUBMITTED'].includes(status)
+            && (!registration.currentBM02Submission || !registration.currentBM02Submission.advisorSignatureEventId)
+        ) {
+            actions.add('SIGN_BM02');
+        }
+
         // Phát hành Checkpoint 1
         if (['DECISION_ISSUED', 'IN_PROGRESS', 'IN_PROGRESS_BM03'].includes(status)) {
             actions.add('ISSUE_CHECKPOINT_1');

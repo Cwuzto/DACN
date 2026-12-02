@@ -76,7 +76,7 @@ const submitBM02Application = async (req, res, next) => {
             idempotencyKey,
         });
 
-        if (!submission.idempotent) {
+        if (!submission.idempotent && !submission.expired) {
             await auditLog(
                 req.user.id,
                 'SUBMIT_BM02',
@@ -85,6 +85,22 @@ const submitBM02Application = async (req, res, next) => {
                 { registrationId, versionNo: submission.versionNo },
                 req.ip || null,
             );
+            const regInfo = await prisma.topicRegistration.findUnique({
+                where: { id: registrationId },
+                select: {
+                    student: { select: { fullName: true, code: true } },
+                    topic: { select: { title: true, mentorId: true } },
+                },
+            });
+            if (regInfo?.topic?.mentorId) {
+                const studentLabel = regInfo.student?.fullName || regInfo.student?.code || 'Sinh viên';
+                await safeNotify({
+                    userId: regInfo.topic.mentorId,
+                    title: 'Sinh viên đã nộp Đơn đăng ký đề tài ĐATN',
+                    content: `${studentLabel} đã nộp Đơn đăng ký đề tài ĐATN cho đề tài "${regInfo.topic.title || ''}". Vui lòng kiểm tra và ký xác nhận.`,
+                    type: 'INFO',
+                }, 'submitBM02Application');
+            }
         }
 
         return res.status(201).json({
@@ -345,6 +361,50 @@ const advisorSignBM02Application = async (req, res, next) => {
                 { registrationId: result.submission?.registrationId, eventId: result.signatureEvent?.id },
                 req.ip || null,
             );
+
+            // Thông báo tới Viện trưởng / người có quyền thẩm định BM02 sau khi GVHD xác nhận
+            if (result.submission?.registrationId && typeof prisma.user?.findMany === 'function') {
+                const regInfo = await prisma.topicRegistration.findUnique({
+                    where: { id: result.submission.registrationId },
+                    select: {
+                        student: { select: { fullName: true, code: true } },
+                        topic: { select: { title: true } },
+                    },
+                });
+                const reviewers = await prisma.user.findMany({
+                    where: {
+                        isActive: true,
+                        id: { not: req.user.id },
+                        permissionGroups: {
+                            some: {
+                                permissionGroup: {
+                                    OR: [
+                                        { code: 'VIEN_TRUONG' },
+                                        {
+                                            permissions: {
+                                                some: {
+                                                    permission: { code: { in: ['BM02_REVIEW', 'BM02_DEPARTMENT_SIGN'] } },
+                                                },
+                                            },
+                                        },
+                                    ],
+                                },
+                            },
+                        },
+                    },
+                    select: { id: true },
+                });
+                const studentLabel = regInfo?.student?.fullName || regInfo?.student?.code || 'Sinh viên';
+                const topicTitle = regInfo?.topic?.title || '';
+                for (const reviewer of reviewers || []) {
+                    await safeNotify({
+                        userId: reviewer.id,
+                        title: 'Đơn đăng ký đề tài ĐATN chờ Viện thẩm định',
+                        content: `GVHD đã xác nhận Đơn đăng ký đề tài ĐATN của ${studentLabel} ("${topicTitle}"). Hồ sơ đã sẵn sàng để Viện thẩm định.`,
+                        type: 'INFO',
+                    }, 'advisorSignBM02Application');
+                }
+            }
         }
 
         return res.json({
@@ -429,11 +489,151 @@ const getBM02VerificationController = async (req, res, next) => {
     }
 };
 
+/**
+ * POST /api/bm02/applications/batch-approve
+ * Body: { submissionIds: number[] }
+ * Tự động ký xác nhận cấp Bộ môn (nếu chưa ký) và chấp thuận hàng loạt hồ sơ BM02.
+ */
+const batchApproveBM02Applications = async (req, res, next) => {
+    try {
+        const rawIds = req.body?.submissionIds;
+        if (!Array.isArray(rawIds) || rawIds.length === 0) {
+            return res.status(400).json({
+                success: false,
+                message: 'Vui lòng chọn ít nhất một hồ sơ đơn đăng ký để duyệt.',
+            });
+        }
+
+        const submissionIds = Array.from(
+            new Set(
+                rawIds
+                    .map((id) => parseInt(id, 10))
+                    .filter((id) => Number.isInteger(id) && id > 0),
+            ),
+        );
+
+        if (submissionIds.length === 0) {
+            return res.status(400).json({
+                success: false,
+                message: 'Danh sách mã hồ sơ không hợp lệ.',
+            });
+        }
+
+        const baseKey = getIdempotencyKey(req, 'bm02-batch');
+        const succeeded = [];
+        const failed = [];
+
+        for (const submissionId of submissionIds) {
+            const sub = await prisma.bM02Submission.findUnique({
+                where: { id: submissionId },
+                include: {
+                    registration: {
+                        select: {
+                            id: true,
+                            studentId: true,
+                            topic: { select: { title: true } },
+                        },
+                    },
+                },
+            });
+
+            if (!sub || !sub.registrationId) {
+                failed.push({
+                    submissionId,
+                    registrationId: null,
+                    code: 'NOT_FOUND',
+                    message: 'Không tìm thấy hồ sơ đơn đăng ký.',
+                });
+                continue;
+            }
+
+            try {
+                if (!sub.departmentSignatureEventId) {
+                    try {
+                        await signBM02Department({
+                            submissionId,
+                            actorId: req.user.id,
+                            expectedPayloadHash: sub.payloadHash || null,
+                            idempotencyKey: `${baseKey}-dept-${submissionId}`,
+                            ipAddress: req.ip || null,
+                            userAgent: req.get?.('user-agent') || null,
+                        });
+                    } catch (signErr) {
+                        if (signErr?.code !== 'DEPARTMENT_ALREADY_SIGNED') {
+                            throw signErr;
+                        }
+                    }
+                }
+
+                const reviewResult = await reviewBM02({
+                    registrationId: sub.registrationId,
+                    reviewerId: req.user.id,
+                    action: 'APPROVE',
+                    idempotencyKey: `${baseKey}-approve-${submissionId}`,
+                });
+
+                if (!reviewResult.idempotent) {
+                    await auditLog(
+                        req.user.id,
+                        'BATCH_APPROVE_BM02',
+                        'BM02Submission',
+                        submissionId,
+                        { registrationId: sub.registrationId },
+                        req.ip || null,
+                    );
+                    if (sub.registration?.studentId) {
+                        await safeNotify({
+                            userId: sub.registration.studentId,
+                            title: 'Đơn đăng ký đề tài ĐATN đã được Viện chấp thuận',
+                            content: `Đơn đăng ký đề tài ĐATN cho đề tài "${sub.registration?.topic?.title || ''}" đã được Viện xác nhận và chấp thuận.`,
+                            type: 'APPROVAL',
+                        }, 'batchApproveBM02Applications');
+                    }
+                }
+
+                succeeded.push({
+                    submissionId,
+                    registrationId: sub.registrationId,
+                });
+            } catch (err) {
+                failed.push({
+                    submissionId,
+                    registrationId: sub.registrationId,
+                    code: err?.code || null,
+                    message: err?.message || 'Lỗi xử lý hồ sơ.',
+                });
+            }
+        }
+
+        if (succeeded.length === 0 && failed.length > 0) {
+            return res.status(400).json({
+                success: false,
+                message: failed[0].message,
+                data: { succeeded, failed },
+            });
+        }
+
+        const messageText = failed.length === 0
+            ? `Đã ký xác nhận và chấp thuận thành công ${succeeded.length} đơn đăng ký đề tài.`
+            : `Đã xử lý ${succeeded.length} hồ sơ thành công, ${failed.length} hồ sơ không thành công.`;
+
+        return res.json({
+            success: true,
+            message: messageText,
+            data: { succeeded, failed },
+        });
+    } catch (error) {
+        if (handleWorkflowError(res, error)) return;
+        next(error);
+    }
+};
+
 module.exports = {
     submitBM02Application,
     requestBM02Revision,
     resubmitBM02Application,
     approveBM02Application,
+    batchApproveBM02Applications,
     advisorSignBM02Application,
     departmentSignBM02Application,
     getBM02VerificationController,

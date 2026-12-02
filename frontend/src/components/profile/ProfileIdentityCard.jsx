@@ -23,13 +23,16 @@ import {
 import { getUserDisplayRole, isInstituteDirector } from '../../utils/authRedirect';
 import { LECTURER_DEPARTMENT_OPTIONS } from '../../constants/academicUnits';
 
-function formatCohortDisplay(className) {
-    if (!className) return 'D22';
-    const match = String(className).match(/^[dD](\d{2})/);
-    if (match) {
-        return `D${match[1]}`;
+function formatCohortDisplay(academicYear, className) {
+    if (academicYear && String(academicYear).trim()) {
+        return String(academicYear).trim().replace(/^(\d{4})\s*[-–—]\s*(\d{4})$/, '$1 - $2');
     }
-    return 'D22';
+    const match = String(className || '').match(/^[dD](\d{2})/);
+    if (match) {
+        const startYear = 2000 + Number(match[1]);
+        return `${startYear} - ${startYear + 4}`;
+    }
+    return 'Chưa cập nhật';
 }
 
 function getAcademicTitleLabel(title) {
@@ -188,7 +191,7 @@ function ProfileIdentityCard({
                             <div className="flex items-center gap-2 text-slate-600">
                                 <SafetyCertificateOutlined className="text-slate-400 text-sm flex-shrink-0" />
                                 <span className="text-slate-500">Khóa:</span>
-                                <span className="font-semibold text-slate-800">{formatCohortDisplay(tempProfile.className)}</span>
+                                <span className="font-semibold text-slate-800">{formatCohortDisplay(tempProfile.academicYear, tempProfile.className)}</span>
                             </div>
 
                             <div className="flex items-center gap-2 text-slate-600 font-mono">

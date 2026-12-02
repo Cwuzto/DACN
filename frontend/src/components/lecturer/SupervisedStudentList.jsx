@@ -36,7 +36,7 @@ const ACADEMIC_STEPS = [
     { step: 2, label: 'Đơn đăng ký đề tài ĐATN' },
     { step: 3, label: 'Phiếu theo dõi tiến độ' },
     { step: 4, label: 'Phiếu nhận xét' },
-    { step: 5, label: 'BM05 Bảo vệ' },
+    { step: 5, label: 'Bảo vệ đồ án' },
 ];
 
 const getAcademicStep = (status) => {
