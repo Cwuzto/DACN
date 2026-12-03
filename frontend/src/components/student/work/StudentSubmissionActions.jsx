@@ -33,6 +33,14 @@ export default function StudentSubmissionActions({ item, registration, sources =
     // Unpack sources
     const tasks = sources.tasks || [];
     const outlineData = sources.outlineData || null;
+    const bm02aRequests = useMemo(
+        () => (Array.isArray(sources.bm02aRequests) ? sources.bm02aRequests : []),
+        [sources.bm02aRequests]
+    );
+    const latestBm02a = useMemo(
+        () => bm02aRequests.find((req) => req && req.status !== 'STUDENT_PREPARING') || null,
+        [bm02aRequests]
+    );
 
     // Resolve kind
     const kind = item?.kind || item?.taskType || '';
@@ -84,11 +92,15 @@ export default function StudentSubmissionActions({ item, registration, sources =
     }, [registration, bm02Task]);
 
     // 7-day decision window for BM02-A
-    const publishedAt = registration?.decisionPublishedAt || registration?.decisionDate;
+    const decisionNumber = registration?.decisionNumber || registration?.topicDecision?.decisionNumber || null;
+    const decisionDate = registration?.decisionDate || registration?.topicDecision?.decisionDate || null;
+    const decisionPublishedAt = registration?.decisionPublishedAt || registration?.topicDecision?.decisionPublishedAt || null;
+    const publishedAt = decisionPublishedAt || decisionDate;
     const adjustmentDeadline = useMemo(() => {
+        if (registration?.titleAdjustmentDeadline) return dayjs(registration.titleAdjustmentDeadline);
         if (!publishedAt) return null;
         return dayjs(publishedAt).add(168, 'hour');
-    }, [publishedAt]);
+    }, [registration?.titleAdjustmentDeadline, publishedAt]);
     const isAdjustmentExpired = adjustmentDeadline ? dayjs().isAfter(adjustmentDeadline) : false;
 
     // Helper: trigger refetch / invalidate
@@ -351,7 +363,7 @@ export default function StudentSubmissionActions({ item, registration, sources =
             {isBM02A && (
                 <div className="p-3 bg-purple-50 border border-purple-200 rounded-lg text-sm text-purple-900 space-y-1">
                     <div className="font-semibold text-purple-800">
-                        Quyết định giao đề tài: Số {registration?.decisionNumber || '—'}
+                        Quyết định giao đề tài: Số {decisionNumber || '—'}
                     </div>
                     <div className="text-xs text-purple-700">
                         {publishedAt && `Công bố lúc: ${dayjs(publishedAt).format('DD/MM/YYYY HH:mm')} · `}
@@ -431,20 +443,22 @@ export default function StudentSubmissionActions({ item, registration, sources =
                         )}
 
                         {activeBm02Submission && (
-                            <Button
-                                icon={<EyeOutlined />}
-                                onClick={() => handleOpenViewer(activeBm02Submission, [activeBm02Submission])}
-                            >
-                                Xem Đơn đăng ký đề tài ĐATN
-                            </Button>
-                        )}
+                            <>
+                                <Button
+                                    icon={<EyeOutlined />}
+                                    onClick={() => handleOpenViewer(activeBm02Submission, [activeBm02Submission])}
+                                >
+                                    Xem Đơn đăng ký đề tài ĐATN
+                                </Button>
 
-                        <Button
-                            icon={<PrinterOutlined />}
-                            onClick={() => handleOpenPrint('BM02')}
-                        >
-                            In Đơn đăng ký đề tài ĐATN
-                        </Button>
+                                <Button
+                                    icon={<PrinterOutlined />}
+                                    onClick={() => handleOpenPrint('BM02')}
+                                >
+                                    In Đơn đăng ký đề tài ĐATN
+                                </Button>
+                            </>
+                        )}
 
                         {activeBm02Submission?.fileUrl && (
                             <Button
@@ -461,13 +475,17 @@ export default function StudentSubmissionActions({ item, registration, sources =
                 {/* BM02-A Actions */}
                 {isBM02A && (
                     <>
-                        <Button
-                            type="primary"
-                            icon={<AuditOutlined />}
-                            onClick={() => setTitleAdjustmentOpen(true)}
-                        >
-                            Phiếu đề nghị điều chỉnh tên đề tài ĐATN
-                        </Button>
+                        {(!isAdjustmentExpired || Boolean(latestBm02a)) && (
+                            <Button
+                                type={latestBm02a ? 'default' : 'primary'}
+                                icon={latestBm02a ? <EyeOutlined /> : <AuditOutlined />}
+                                onClick={() => setTitleAdjustmentOpen(true)}
+                            >
+                                {latestBm02a
+                                    ? 'Xem Phiếu đề nghị điều chỉnh tên đề tài'
+                                    : 'Nộp Phiếu đề nghị điều chỉnh tên đề tài'}
+                            </Button>
+                        )}
                     </>
                 )}
             </div>
@@ -511,10 +529,10 @@ export default function StudentSubmissionActions({ item, registration, sources =
                     open={titleAdjustmentOpen}
                     onClose={() => setTitleAdjustmentOpen(false)}
                     registration={registration}
-                    registrationId={registration?.id}
+                    registrationId={registration?.id || registration?.registrationId}
                     currentTitle={registration?.adjustedTitle || registration?.topic?.title}
-                    decisionDate={registration?.decisionDate}
-                    decisionPublishedAt={registration?.decisionPublishedAt}
+                    decisionDate={decisionDate}
+                    decisionPublishedAt={decisionPublishedAt}
                     onSuccess={() => {
                         setTitleAdjustmentOpen(false);
                         handleSuccessCallback();

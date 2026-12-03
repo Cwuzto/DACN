@@ -1,0 +1,574 @@
+import React, { useEffect, useMemo, useState } from 'react';
+import {
+    Button,
+    Checkbox,
+    DatePicker,
+    Empty,
+    Form,
+    Input,
+    Modal,
+    Popconfirm,
+    Tag,
+    message,
+} from 'antd';
+import {
+    CheckSquareOutlined,
+    CloseOutlined,
+    FileAddOutlined,
+    SaveOutlined,
+    SearchOutlined,
+    SendOutlined,
+    TeamOutlined,
+} from '@ant-design/icons';
+import dayjs from 'dayjs';
+import {
+    useCreateTopicDecisionMutation,
+    usePublishTopicDecisionMutation,
+    useUpdateDraftTopicDecisionMutation,
+} from '../../queries/topicDecisionQueries';
+import TopicAssignmentDecisionPrintSheet from '../prints/TopicAssignmentDecisionPrintSheet';
+
+const ACADEMIC_TITLE_MAP = {
+    PHO_GIAO_SU: 'PGS.TS',
+    GIAO_SU: 'GS.TS',
+    TIEN_SI: 'TS',
+    THAC_SI: 'ThS',
+    CU_NHAN: 'CN',
+    KY_SU: 'KS',
+};
+
+function formatAcademicName(user) {
+    if (!user) return '';
+    const fullName = user.fullName || user.name || '';
+    const rawTitle = String(user.academicTitle || '').trim();
+    if (!rawTitle) return fullName;
+    const mapped = ACADEMIC_TITLE_MAP[rawTitle.toUpperCase()] || rawTitle;
+    const cleanTitle = String(mapped).replace(/\.+$/, '');
+    return cleanTitle ? `${cleanTitle}. ${fullName}`.trim() : fullName;
+}
+
+function normalizeCandidateFromRegistration(reg) {
+    if (!reg) return null;
+    const registrationId = Number(reg.id ?? reg.registrationId);
+    if (!Number.isInteger(registrationId) || registrationId <= 0) return null;
+
+    const student = reg.student || {};
+    const topic = reg.topic || {};
+    const mentor = topic.mentor || reg.mentor || {};
+
+    return {
+        registrationId,
+        studentCodeSnapshot: reg.studentCodeSnapshot || student.code || student.studentCode || '—',
+        studentNameSnapshot: reg.studentNameSnapshot || student.fullName || 'Sinh viên',
+        studentClassSnapshot: reg.studentClassSnapshot || student.studentProfile?.className || student.className || '—',
+        approvedTitleSnapshot:
+            reg.approvedTitleSnapshot
+            || reg.adjustedTitle
+            || reg.currentBM02Submission?.bm02ProposedTitle
+            || reg.bm01ApprovedTitleSnapshot
+            || topic.title
+            || '—',
+        mentorNameSnapshot: reg.mentorNameSnapshot || formatAcademicName(mentor) || mentor.fullName || '—',
+        registration: reg,
+    };
+}
+
+function normalizeCandidateFromDecisionItem(item) {
+    if (!item) return null;
+    const registrationId = Number(item.registrationId ?? item.registration?.id);
+    if (!Number.isInteger(registrationId) || registrationId <= 0) return null;
+
+    const reg = item.registration || {};
+    const student = reg.student || {};
+    const topic = reg.topic || {};
+    const mentor = topic.mentor || {};
+
+    return {
+        registrationId,
+        studentCodeSnapshot: item.studentCodeSnapshot || student.code || '—',
+        studentNameSnapshot: item.studentNameSnapshot || student.fullName || 'Sinh viên',
+        studentClassSnapshot: student.studentProfile?.className || student.className || '—',
+        approvedTitleSnapshot: item.approvedTitleSnapshot || reg.adjustedTitle || topic.title || '—',
+        mentorNameSnapshot: item.mentorNameSnapshot || formatAcademicName(mentor) || mentor.fullName || '—',
+        registration: reg,
+    };
+}
+
+function buildDefaultDecisionNumber(semester) {
+    const rawCode = String(semester?.code || '').trim().toUpperCase().replace(/[^A-Z0-9-]+/g, '');
+    const codePart = rawCode || dayjs().format('YYYYMM');
+    return `QĐ-${codePart}-01/VCNS`;
+}
+
+/**
+ * TopicDecisionEditorModal
+ * Modal 2 cột Lập Quyết định giao đề tài mới hoặc Chỉnh sửa bản nháp với Live Preview A4.
+ * Thiết kế Minimalism & Swiss Style, tuân thủ AGENTS.md Rule 2.4 & 2.6.
+ */
+export default function TopicDecisionEditorModal({
+    open,
+    semester = null,
+    candidates = [],
+    initialSelectedIds = [],
+    draftDecision = null,
+    currentUser = null,
+    onClose,
+    onSuccess,
+}) {
+    const [form] = Form.useForm();
+    const [selectedIds, setSelectedIds] = useState([]);
+    const [searchText, setSearchText] = useState('');
+    const [savingAction, setSavingAction] = useState(null);
+
+    const createMutation = useCreateTopicDecisionMutation();
+    const updateDraftMutation = useUpdateDraftTopicDecisionMutation();
+    const publishMutation = usePublishTopicDecisionMutation();
+
+    const isEditingDraft = Boolean(draftDecision?.id);
+    const effectiveSemester = useMemo(
+        () => draftDecision?.semester || semester || null,
+        [draftDecision?.semester, semester],
+    );
+
+    // Hợp nhất danh sách sinh viên từ bản nháp hiện tại và danh sách candidates mới
+    const mergedCandidates = useMemo(() => {
+        const map = new Map();
+        const draftItems = Array.isArray(draftDecision?.items) ? draftDecision.items : [];
+        for (const item of draftItems) {
+            const normalized = normalizeCandidateFromDecisionItem(item);
+            if (normalized) {
+                map.set(normalized.registrationId, normalized);
+            }
+        }
+        for (const cand of Array.isArray(candidates) ? candidates : []) {
+            const normalized = normalizeCandidateFromRegistration(cand);
+            if (normalized && !map.has(normalized.registrationId)) {
+                map.set(normalized.registrationId, normalized);
+            }
+        }
+        return Array.from(map.values()).sort((a, b) =>
+            String(a.studentCodeSnapshot).localeCompare(String(b.studentCodeSnapshot)),
+        );
+    }, [candidates, draftDecision]);
+
+    useEffect(() => {
+        if (!open) return;
+
+        setSearchText('');
+        setSavingAction(null);
+
+        if (draftDecision?.id) {
+            form.setFieldsValue({
+                decisionNumber: draftDecision.decisionNumber || '',
+                decisionDate: draftDecision.decisionDate ? dayjs(draftDecision.decisionDate) : dayjs(),
+                fileUrl: draftDecision.fileUrl || '',
+            });
+            const draftIds = (draftDecision.items || [])
+                .map((item) => Number(item.registrationId ?? item.registration?.id))
+                .filter((id) => Number.isInteger(id) && id > 0);
+            setSelectedIds(draftIds);
+        } else {
+            form.setFieldsValue({
+                decisionNumber: buildDefaultDecisionNumber(semester),
+                decisionDate: dayjs(),
+                fileUrl: '',
+            });
+            const normalizedInitial = (Array.isArray(initialSelectedIds) ? initialSelectedIds : [])
+                .map((id) => Number(id))
+                .filter((id) => Number.isInteger(id) && id > 0);
+            if (normalizedInitial.length > 0) {
+                setSelectedIds(normalizedInitial);
+            } else {
+                setSelectedIds(mergedCandidates.map((c) => c.registrationId));
+            }
+        }
+    }, [open, draftDecision, semester, initialSelectedIds, mergedCandidates, form]);
+
+    const watchedNumber = Form.useWatch('decisionNumber', form);
+    const watchedDate = Form.useWatch('decisionDate', form);
+    const watchedFileUrl = Form.useWatch('fileUrl', form);
+
+    const selectedSet = useMemo(() => new Set(selectedIds), [selectedIds]);
+
+    const selectedItems = useMemo(
+        () => mergedCandidates.filter((item) => selectedSet.has(item.registrationId)),
+        [mergedCandidates, selectedSet],
+    );
+
+    const filteredCandidates = useMemo(() => {
+        const keyword = searchText.trim().toLowerCase();
+        if (!keyword) return mergedCandidates;
+        return mergedCandidates.filter((item) => (
+            String(item.studentCodeSnapshot).toLowerCase().includes(keyword)
+            || String(item.studentNameSnapshot).toLowerCase().includes(keyword)
+            || String(item.approvedTitleSnapshot).toLowerCase().includes(keyword)
+            || String(item.mentorNameSnapshot).toLowerCase().includes(keyword)
+        ));
+    }, [mergedCandidates, searchText]);
+
+    const previewDecision = useMemo(() => ({
+        id: draftDecision?.id || null,
+        decisionNumber: watchedNumber || '',
+        decisionDate: watchedDate ? watchedDate.toISOString() : new Date().toISOString(),
+        status: 'DRAFT',
+        fileUrl: watchedFileUrl || null,
+        semester: {
+            id: effectiveSemester?.id || null,
+            name: effectiveSemester?.name || 'Học kỳ hiện tại',
+            code: effectiveSemester?.code || '',
+        },
+        issuedBy: draftDecision?.issuedBy || currentUser || null,
+        items: selectedItems,
+        appendices: draftDecision?.appendices || [],
+    }), [
+        draftDecision,
+        watchedNumber,
+        watchedDate,
+        watchedFileUrl,
+        effectiveSemester,
+        currentUser,
+        selectedItems,
+    ]);
+
+    const toggleCandidate = (registrationId) => {
+        setSelectedIds((prev) => (
+            prev.includes(registrationId)
+                ? prev.filter((id) => id !== registrationId)
+                : [...prev, registrationId]
+        ));
+    };
+
+    const handleSelectAllFiltered = () => {
+        setSelectedIds((prev) => {
+            const next = new Set(prev);
+            for (const item of filteredCandidates) {
+                next.add(item.registrationId);
+            }
+            return Array.from(next);
+        });
+    };
+
+    const handleClearAllFiltered = () => {
+        const filteredSet = new Set(filteredCandidates.map((item) => item.registrationId));
+        setSelectedIds((prev) => prev.filter((id) => !filteredSet.has(id)));
+    };
+
+    const submitDecision = async ({ publishImmediately = false }) => {
+        let values;
+        try {
+            values = await form.validateFields();
+        } catch {
+            return;
+        }
+
+        if (selectedIds.length === 0) {
+            message.warning('Vui lòng chọn ít nhất một sinh viên đưa vào Quyết định giao đề tài.');
+            return;
+        }
+
+        const semesterId = effectiveSemester?.id;
+        if (!isEditingDraft && !semesterId) {
+            message.error('Không xác định được học kỳ để lập Quyết định.');
+            return;
+        }
+
+        const payload = {
+            decisionNumber: values.decisionNumber.trim(),
+            decisionDate: values.decisionDate ? values.decisionDate.toISOString() : new Date().toISOString(),
+            fileUrl: values.fileUrl?.trim() || null,
+            registrationIds: selectedIds,
+        };
+
+        try {
+            setSavingAction(publishImmediately ? 'publish' : 'draft');
+
+            let savedDecision;
+            if (isEditingDraft) {
+                savedDecision = await updateDraftMutation.mutateAsync({
+                    decisionId: draftDecision.id,
+                    ...payload,
+                });
+            } else {
+                savedDecision = await createMutation.mutateAsync({
+                    semesterId,
+                    ...payload,
+                });
+            }
+
+            if (publishImmediately) {
+                const publishedDecision = await publishMutation.mutateAsync({
+                    decisionId: savedDecision.id,
+                    fileUrl: payload.fileUrl,
+                });
+                message.success('Đã lưu và ban hành Quyết định giao đề tài thành công.');
+                onSuccess?.(publishedDecision, { published: true });
+            } else {
+                message.success(
+                    isEditingDraft
+                        ? 'Đã cập nhật bản nháp Quyết định giao đề tài.'
+                        : 'Đã lưu bản nháp Quyết định giao đề tài.',
+                );
+                onSuccess?.(savedDecision, { published: false });
+            }
+
+            onClose?.();
+        } catch (error) {
+            message.error(error?.message || 'Không thể lưu Quyết định giao đề tài.');
+        } finally {
+            setSavingAction(null);
+        }
+    };
+
+    const isBusy = savingAction !== null
+        || createMutation.isPending
+        || updateDraftMutation.isPending
+        || publishMutation.isPending;
+
+    return (
+        <Modal
+            open={open}
+            onCancel={isBusy ? undefined : onClose}
+            width={1180}
+            centered
+            destroyOnHidden
+            footer={null}
+            title={(
+                <div className="flex items-center justify-between gap-3 pr-8">
+                    <div className="flex items-center gap-2.5 min-w-0">
+                        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#2563EB] text-white">
+                            <FileAddOutlined className="text-sm" />
+                        </span>
+                        <div className="min-w-0">
+                            <div className="font-semibold text-[#1E293B] text-base leading-tight truncate">
+                                {isEditingDraft
+                                    ? 'Chỉnh sửa bản nháp Quyết định giao đề tài'
+                                    : 'Lập Quyết định giao đề tài Đồ án tốt nghiệp'}
+                            </div>
+                            <div className="text-xs font-normal text-[#334155] mt-0.5 truncate">
+                                {effectiveSemester?.name
+                                    ? `Học kỳ: ${effectiveSemester.name} — Bản xem trước A4 tự động cập nhật`
+                                    : 'Bản xem trước A4 tự động cập nhật theo thông tin soạn thảo'}
+                            </div>
+                        </div>
+                    </div>
+                    <Tag color="blue" className="m-0 font-semibold text-xs shrink-0">
+                        {selectedIds.length} sinh viên
+                    </Tag>
+                </div>
+            )}
+            styles={{
+                body: {
+                    padding: '16px 20px 20px',
+                },
+            }}
+        >
+            <div className="flex flex-col lg:flex-row gap-5 items-stretch">
+                {/* Cột trái: Live Preview bản in A4 */}
+                <div className="flex-1 min-w-0 flex flex-col">
+                    <div className="rounded-xl border border-[#E4E5E7] bg-[#F8FAFC] p-4 overflow-y-auto min-h-[68vh] max-h-[78vh]">
+                        <div className="mx-auto origin-top" style={{ zoom: 0.76 }}>
+                            <TopicAssignmentDecisionPrintSheet decision={previewDecision} />
+                        </div>
+                    </div>
+                </div>
+
+                {/* Cột phải: Form cấu hình & Danh sách sinh viên */}
+                <div className="w-full lg:w-[380px] shrink-0 flex flex-col gap-4">
+                    <div className="rounded-xl border border-[#E4E5E7] bg-white p-4">
+                        <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 mb-3">
+                            Thông tin văn bản
+                        </div>
+                        <Form form={form} layout="vertical" requiredMark="optional">
+                            <Form.Item
+                                name="decisionNumber"
+                                label={<span className="font-medium text-[#1E293B]">Số Quyết định</span>}
+                                rules={[
+                                    { required: true, message: 'Vui lòng nhập số Quyết định!' },
+                                    {
+                                        validator: (_, value) => (
+                                            value && value.trim()
+                                                ? Promise.resolve()
+                                                : Promise.reject(new Error('Số Quyết định không được để trống!'))
+                                        ),
+                                    },
+                                ]}
+                                className="mb-3"
+                            >
+                                <Input
+                                    placeholder="Ví dụ: QĐ-HK22526-01/VCNS"
+                                    maxLength={80}
+                                    disabled={isBusy}
+                                />
+                            </Form.Item>
+
+                            <Form.Item
+                                name="decisionDate"
+                                label={<span className="font-medium text-[#1E293B]">Ngày ký Quyết định</span>}
+                                rules={[{ required: true, message: 'Vui lòng chọn ngày ký!' }]}
+                                className="mb-3"
+                            >
+                                <DatePicker
+                                    format="DD/MM/YYYY"
+                                    className="w-full"
+                                    allowClear={false}
+                                    disabled={isBusy}
+                                />
+                            </Form.Item>
+
+                            <Form.Item
+                                name="fileUrl"
+                                label={<span className="font-medium text-[#1E293B]">Đường dẫn bản scan (tùy chọn)</span>}
+                                className="mb-0"
+                            >
+                                <Input
+                                    placeholder="https://... (nếu đã có bản PDF đóng dấu đỏ)"
+                                    maxLength={500}
+                                    disabled={isBusy}
+                                />
+                            </Form.Item>
+                        </Form>
+                    </div>
+
+                    {/* Danh sách sinh viên trong quyết định */}
+                    <div className="rounded-xl border border-[#E4E5E7] bg-white p-4 flex-1 flex flex-col min-h-[260px] max-h-[340px]">
+                        <div className="flex items-center justify-between gap-2 mb-2.5">
+                            <div className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-slate-600">
+                                <TeamOutlined />
+                                <span>Danh sách sinh viên</span>
+                            </div>
+                            <span className="text-xs font-semibold text-[#2563EB]">
+                                Đã chọn {selectedIds.length}/{mergedCandidates.length}
+                            </span>
+                        </div>
+
+                        <div className="flex items-center gap-2 mb-2.5">
+                            <Input
+                                size="small"
+                                prefix={<SearchOutlined className="text-slate-400" />}
+                                placeholder="Tìm MSSV, họ tên, đề tài..."
+                                value={searchText}
+                                onChange={(e) => setSearchText(e.target.value)}
+                                allowClear
+                                disabled={isBusy}
+                            />
+                            <Button
+                                size="small"
+                                icon={<CheckSquareOutlined />}
+                                onClick={
+                                    filteredCandidates.every((c) => selectedSet.has(c.registrationId))
+                                    && filteredCandidates.length > 0
+                                        ? handleClearAllFiltered
+                                        : handleSelectAllFiltered
+                                }
+                                disabled={isBusy || filteredCandidates.length === 0}
+                                className="shrink-0 cursor-pointer"
+                            >
+                                {filteredCandidates.every((c) => selectedSet.has(c.registrationId))
+                                && filteredCandidates.length > 0
+                                    ? 'Bỏ chọn'
+                                    : 'Chọn hết'}
+                            </Button>
+                        </div>
+
+                        <div className="flex-1 overflow-y-auto space-y-1.5 pr-1">
+                            {filteredCandidates.length === 0 ? (
+                                <div className="py-6">
+                                    <Empty
+                                        image={Empty.PRESENTED_IMAGE_SIMPLE}
+                                        description="Không có sinh viên phù hợp"
+                                    />
+                                </div>
+                            ) : (
+                                filteredCandidates.map((item) => {
+                                    const checked = selectedSet.has(item.registrationId);
+                                    return (
+                                        <label
+                                            key={item.registrationId}
+                                            className={`flex items-start gap-2.5 rounded-lg border px-2.5 py-2 cursor-pointer transition-colors ${
+                                                checked
+                                                    ? 'border-[#2563EB]/40 bg-blue-50/50'
+                                                    : 'border-[#E4E5E7] bg-white hover:bg-[#F8FAFC]'
+                                            }`}
+                                        >
+                                            <Checkbox
+                                                checked={checked}
+                                                disabled={isBusy}
+                                                onChange={() => toggleCandidate(item.registrationId)}
+                                                className="mt-0.5"
+                                            />
+                                            <div className="min-w-0 flex-1">
+                                                <div className="flex items-center justify-between gap-1.5">
+                                                    <span className="font-semibold text-xs text-[#1E293B] truncate">
+                                                        {item.studentNameSnapshot}
+                                                    </span>
+                                                    <span className="font-mono text-[11px] text-slate-500 shrink-0">
+                                                        {item.studentCodeSnapshot}
+                                                    </span>
+                                                </div>
+                                                <div className="text-[11px] text-[#334155] line-clamp-2 mt-0.5 leading-snug">
+                                                    {item.approvedTitleSnapshot}
+                                                </div>
+                                                <div className="text-[11px] text-slate-500 mt-0.5 truncate">
+                                                    GVHD: {item.mentorNameSnapshot}
+                                                </div>
+                                            </div>
+                                        </label>
+                                    );
+                                })
+                            )}
+                        </div>
+                    </div>
+
+                    {/* Cụm nút hành động */}
+                    <div className="space-y-2">
+                        <Popconfirm
+                            title="Lưu và ban hành Quyết định ngay?"
+                            description="Hệ thống sẽ chính thức ban hành Quyết định, gửi thông báo tới tất cả sinh viên & GVHD và kích hoạt thời hạn 07 ngày điều chỉnh tên đề tài."
+                            okText="Ban hành ngay"
+                            cancelText="Hủy"
+                            okButtonProps={{
+                                style: { backgroundColor: '#2563EB', borderColor: '#2563EB' },
+                            }}
+                            onConfirm={() => submitDecision({ publishImmediately: true })}
+                        >
+                            <Button
+                                block
+                                type="primary"
+                                size="large"
+                                icon={<SendOutlined />}
+                                loading={savingAction === 'publish'}
+                                disabled={isBusy || selectedIds.length === 0}
+                                style={{ backgroundColor: '#2563EB', borderColor: '#2563EB' }}
+                                className="cursor-pointer font-semibold"
+                            >
+                                Lưu và Ban hành ngay
+                            </Button>
+                        </Popconfirm>
+
+                        <div className="grid grid-cols-2 gap-2">
+                            <Button
+                                size="large"
+                                icon={<SaveOutlined />}
+                                loading={savingAction === 'draft'}
+                                disabled={isBusy || selectedIds.length === 0}
+                                onClick={() => submitDecision({ publishImmediately: false })}
+                                className="cursor-pointer font-medium text-[#1E293B] border-[#CBD5E1]"
+                            >
+                                Lưu bản nháp
+                            </Button>
+                            <Button
+                                size="large"
+                                icon={<CloseOutlined />}
+                                disabled={isBusy}
+                                onClick={onClose}
+                                className="cursor-pointer text-[#334155]"
+                            >
+                                Hủy bỏ
+                            </Button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </Modal>
+    );
+}

@@ -185,6 +185,14 @@ const councilService = {
     },
 
     // Defense Council & Schedule Methods
+    getEligibleDefenseList: async (semesterId) => {
+        try {
+            return await api.get(`/councils/semesters/${semesterId}/eligible-defense-list`);
+        } catch (error) {
+            throw wrapServiceError(error, 'Lỗi khi tải danh sách sinh viên đủ điều kiện bảo vệ');
+        }
+    },
+
     publishEligibleDefenseList: async (semesterId) => {
         try {
             return await api.post(`/councils/semesters/${semesterId}/publish-eligible-defense-list`);

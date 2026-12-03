@@ -2,7 +2,7 @@ const crypto = require('crypto');
 const prisma = require('../config/database');
 const { transitionRegistration, WorkflowTransitionError } = require('./registrationTransitionService');
 const { roundDefenseScoreOneDecimal } = require('../utils/defenseTimeWindowUtils');
-const { safeNotifyMany } = require('./notificationService');
+const { safeNotify, safeNotifyMany } = require('./notificationService');
 const rubricService = require('./rubricService');
 const { normalizeRubricLevelPolicy } = require('./rubricLevelPolicy');
 
@@ -50,6 +50,7 @@ const RUBRIC_INCLUDE = {
 };
 
 const REGISTRATION_SCORING_INCLUDE = {
+    student: { select: { id: true, fullName: true, code: true } },
     semester: { select: { id: true, lockedDefenseRubricVersionId: true } },
     topic: {
         select: {
@@ -101,6 +102,84 @@ const REGISTRATION_SCORING_INCLUDE = {
     defenseResult: true,
     memberScores: true,
 };
+
+const DEFENSE_LOCKED_REGISTRATION_STATUSES = new Set([
+    'AWAITING_FINAL_APPROVAL',
+    'DEFENDED',
+    'DEFENSE_PASSED',
+    'DEFENSE_FAILED',
+    'COMPLETED',
+]);
+
+async function shouldLockCouncilScoreBook(tx, councilId, justLockedRegistrationId) {
+    if (!councilId || typeof tx?.council?.update !== 'function') {
+        return false;
+    }
+    if (typeof tx?.topicRegistration?.findMany !== 'function') {
+        return false;
+    }
+    const councilRegistrations = await tx.topicRegistration.findMany({
+        where: {
+            OR: [
+                { defenseCouncilId: councilId },
+                { councilId },
+            ],
+        },
+        select: {
+            id: true,
+            status: true,
+            defenseResult: { select: { scoreLocked: true } },
+        },
+    });
+    if (!Array.isArray(councilRegistrations) || councilRegistrations.length === 0) {
+        return false;
+    }
+    return councilRegistrations.every((reg) => (
+        reg.id === justLockedRegistrationId
+        || Boolean(reg.defenseResult?.scoreLocked)
+        || DEFENSE_LOCKED_REGISTRATION_STATUSES.has(reg.status)
+    ));
+}
+
+async function findResultApproverUserIds(db, excludeUserId = null) {
+    if (typeof db?.user?.findMany !== 'function') {
+        return [];
+    }
+    try {
+        const users = await db.user.findMany({
+            where: {
+                isActive: true,
+                OR: [
+                    { role: 'ADMIN' },
+                    {
+                        permissionGroups: {
+                            some: {
+                                permissionGroup: {
+                                    permissions: {
+                                        some: {
+                                            permission: {
+                                                code: { in: ['RESULT_APPROVE', 'RESULT_PUBLISH', 'DEFENSE_RESULT_APPROVE'] },
+                                            },
+                                        },
+                                    },
+                                },
+                            },
+                        },
+                    },
+                ],
+            },
+            select: { id: true },
+            take: 30,
+        });
+        const uniqueIds = Array.from(new Set((users || []).map((u) => u.id).filter(Boolean)));
+        if (excludeUserId && uniqueIds.length > 1) {
+            return uniqueIds.filter((id) => id !== excludeUserId);
+        }
+        return uniqueIds;
+    } catch (_) {
+        return [];
+    }
+}
 
 const round2 = (value) => {
     if (value === null || value === undefined || value === '') return null;
@@ -742,7 +821,9 @@ async function lockMemberScoreSheet(input, options = {}) {
     }
     const commandHash = crypto.createHash('sha256').update(JSON.stringify(hashInput)).digest('hex');
 
-    return await db.$transaction(async (tx) => {
+    let postCommitNotification = null;
+
+    const result = await db.$transaction(async (tx) => {
         // Idempotency check
         if (typeof tx?.idempotencyRecord?.findUnique === 'function') {
             const receipt = await tx.idempotencyRecord.findUnique({
@@ -1023,8 +1104,50 @@ async function lockMemberScoreSheet(input, options = {}) {
             });
         }
 
+        // Kiểm tra xem đã đủ 100% thành viên chấm có hiệu lực khóa phiếu cá nhân chưa
+        if (activeScorers.length > 0) {
+            let effectiveScores = Array.isArray(registration.memberScores)
+                ? registration.memberScores.filter((s) => s.isEffective !== false)
+                : [];
+            if (typeof tx?.defenseMemberScore?.findMany === 'function') {
+                const refreshed = await tx.defenseMemberScore.findMany({
+                    where: { registrationId, isEffective: true },
+                    select: { evaluatorId: true, scoreLocked: true },
+                });
+                if (Array.isArray(refreshed) && refreshed.length > 0) {
+                    effectiveScores = refreshed;
+                }
+            }
+            const lockedEvaluatorIds = new Set(
+                effectiveScores.filter((s) => s.scoreLocked).map((s) => s.evaluatorId),
+            );
+            lockedEvaluatorIds.add(effectiveEvaluatorId);
+
+            const allMembersLocked = activeScorers.every((scorer) => lockedEvaluatorIds.has(scorer.lecturerId));
+            const chairman = allCouncilMembers.find((m) => m.roleInCouncil === 'CHAIRMAN' && m.isActive !== false);
+            if (allMembersLocked && chairman?.lecturerId) {
+                const studentName = registration.student?.fullName || `SV #${registration.studentId || registrationId}`;
+                const studentCode = registration.student?.code ? ` (${registration.student.code})` : '';
+                const councilName = effectiveCouncil?.name || 'Hội đồng bảo vệ';
+                postCommitNotification = {
+                    userId: chairman.lecturerId,
+                    type: 'DEFENSE',
+                    title: 'Đã đủ 100% phiếu điểm thành viên - Sẵn sàng khóa sổ',
+                    content: `Tất cả ${activeScorers.length}/${activeScorers.length} thành viên chấm của ${councilName} đã khóa phiếu cho sinh viên ${studentName}${studentCode}. Vui lòng vào khóa sổ điểm hội đồng.`,
+                    referenceUrl: '/lecturer/grading',
+                    dedupeKey: `defense-all-members-locked-${registrationId}-v${memberScore.versionNumber || 1}`,
+                };
+            }
+        }
+
         return responsePayload;
     });
+
+    if (!result?.idempotent && postCommitNotification) {
+        await safeNotify(postCommitNotification, 'lockMemberScoreSheet_allMembersLocked');
+    }
+
+    return result;
 }
 
 /**
@@ -1176,10 +1299,14 @@ async function lockDefenseScoreBookByChairman(input, options = {}) {
         throw new WorkflowTransitionError('INVALID_ACTOR_ID', 400, 'actorId không hợp lệ.');
     }
 
-    return await db.$transaction(async (tx) => {
+    let postCommitNotification = null;
+
+    const result = await db.$transaction(async (tx) => {
         const registration = await tx.topicRegistration.findUnique({
             where: { id: registrationId },
             include: {
+                student: { select: { id: true, fullName: true, code: true } },
+                topic: { select: { id: true, title: true } },
                 defenseCouncil: {
                     select: {
                         id: true,
@@ -1388,18 +1515,32 @@ async function lockDefenseScoreBookByChairman(input, options = {}) {
             },
         });
 
-        // Cập nhật đồng bộ cờ khóa sổ điểm của Hội đồng trong cùng transaction
+        // Chỉ set council.scoreBookLocked = true khi TẤT CẢ sinh viên trong hội đồng đã khóa sổ điểm
         const councilId = registration.defenseCouncilId || registration.councilId || effectiveCouncil?.id;
         if (councilId && typeof tx.council?.update === 'function') {
-            await tx.council.update({
-                where: { id: councilId },
-                data: {
-                    scoreBookLocked: true,
-                    scoreBookLockedAt: now,
-                    scoreBookLockedById: actorId,
-                },
-            });
+            const allCouncilStudentsLocked = await shouldLockCouncilScoreBook(tx, councilId, registration.id);
+            if (allCouncilStudentsLocked) {
+                await tx.council.update({
+                    where: { id: councilId },
+                    data: {
+                        scoreBookLocked: true,
+                        scoreBookLockedAt: now,
+                        scoreBookLockedById: actorId,
+                    },
+                });
+            }
         }
+
+        const studentName = registration.student?.fullName || `SV #${registration.studentId || registration.id}`;
+        const studentCode = registration.student?.code ? ` (${registration.student.code})` : '';
+        const councilName = effectiveCouncil?.name || 'Hội đồng bảo vệ';
+        postCommitNotification = {
+            title: 'Hội đồng đã khóa sổ điểm - Chờ phê duyệt kết quả',
+            content: `${councilName} đã khóa sổ điểm cho sinh viên ${studentName}${studentCode}${isAbsent ? ' (vắng mặt)' : ''}. Vui lòng kiểm tra và phê duyệt kết quả bảo vệ.`,
+            type: 'DEFENSE',
+            referenceUrl: '/admin/grading',
+            dedupeKey: `defense-scorebook-locked-${registration.id}-v${registration.stateVersion || 0}`,
+        };
 
         return {
             ...defenseResult,
@@ -1412,6 +1553,22 @@ async function lockDefenseScoreBookByChairman(input, options = {}) {
             transitionResult,
         };
     });
+
+    if (postCommitNotification) {
+        const approverIds = await findResultApproverUserIds(db, actorId);
+        if (approverIds.length > 0) {
+            await safeNotifyMany(
+                approverIds.map((userId) => ({
+                    ...postCommitNotification,
+                    userId,
+                    dedupeKey: `${postCommitNotification.dedupeKey}-u${userId}`,
+                })),
+                'lockDefenseScoreBookByChairman_notifyApprovers',
+            );
+        }
+    }
+
+    return result;
 }
 
 /**
@@ -1842,14 +1999,17 @@ async function lockDefenseScores(input, options = {}) {
 
             const councilId = registration.defenseCouncilId || registration.councilId || effectiveCouncil?.id;
             if (councilId && typeof tx.council?.update === 'function') {
-                await tx.council.update({
-                    where: { id: councilId },
-                    data: {
-                        scoreBookLocked: true,
-                        scoreBookLockedAt: new Date(),
-                        scoreBookLockedById: actorId,
-                    },
-                });
+                const allCouncilStudentsLocked = await shouldLockCouncilScoreBook(tx, councilId, registration.id);
+                if (allCouncilStudentsLocked) {
+                    await tx.council.update({
+                        where: { id: councilId },
+                        data: {
+                            scoreBookLocked: true,
+                            scoreBookLockedAt: new Date(),
+                            scoreBookLockedById: actorId,
+                        },
+                    });
+                }
             }
 
             return {

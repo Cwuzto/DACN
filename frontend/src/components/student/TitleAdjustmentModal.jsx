@@ -219,28 +219,28 @@ export default function TitleAdjustmentModal({
         >
             <Spin spinning={loading}>
                 <div className="space-y-4 pt-2">
-                    {/* 168h Countdown Notice */}
+                    {/* 7-day Deadline Notice */}
                     <Alert
                         showIcon
                         type={isExpired ? 'error' : 'info'}
                         icon={<ClockCircleOutlined />}
                         title={
                             isExpired
-                                ? 'Cửa sổ 168 giờ đã kết thúc'
-                                : `Cửa sổ điều chỉnh tên (168 giờ): còn ${remainingDays} ngày ${remainingHoursMod} giờ`
+                                ? 'Đã hết thời hạn đề nghị điều chỉnh tên đề tài'
+                                : `Thời hạn đề nghị điều chỉnh tên đề tài: còn ${remainingDays} ngày ${remainingHoursMod} giờ`
                         }
                         description={
                             adjustmentDeadline
-                                ? `Thời hạn nộp Phiếu đề nghị điều chỉnh tên đề tài ĐATN: đến hết ${adjustmentDeadline.format('DD/MM/YYYY HH:mm')}. Phiếu gồm chuỗi 3 chữ ký điện tử nội bộ (Sinh viên -> GVHD -> Phụ trách bộ môn).`
+                                ? `Hạn chót nộp phiếu: ${adjustmentDeadline.format('DD/MM/YYYY HH:mm')} (trong vòng 7 ngày kể từ ngày công bố Quyết định giao đề tài). Sau khi nộp, phiếu sẽ được gửi tới Giảng viên hướng dẫn xác nhận và Viện trưởng phê duyệt.`
                                 : 'Chưa xác định thời điểm công bố Quyết định giao đề tài.'
                         }
                     />
 
-                    {/* Stepper: 3-Signature Process */}
+                    {/* Stepper: Approval Process */}
                     <div className="bg-slate-50 p-4 rounded-xl border border-slate-200">
                         <div className="flex items-center justify-between mb-3">
                             <span className="text-xs uppercase font-bold text-slate-600">
-                                Quy trình 3 chữ ký điện tử nội bộ
+                                Quy trình xác nhận và phê duyệt
                             </span>
                             {latestRequest && (
                                 <Tag color={latestRequest.currentVersionNumber === 2 ? 'volcano' : 'blue'}>
@@ -252,9 +252,9 @@ export default function TitleAdjustmentModal({
                             size="small"
                             current={stepInfo.current}
                             items={[
-                                { title: 'Sinh viên', description: 'Chữ ký Sinh viên', status: stepInfo.stuStatus },
-                                { title: 'GVHD', description: 'Chữ ký GVHD', status: stepInfo.advStatus },
-                                { title: 'Phụ trách bộ môn', description: 'Chữ ký Phụ trách bộ môn', status: stepInfo.deptStatus },
+                                { title: 'Sinh viên', description: 'Ký và nộp phiếu', status: stepInfo.stuStatus },
+                                { title: 'Giảng viên hướng dẫn', description: 'Xác nhận đề nghị', status: stepInfo.advStatus },
+                                { title: 'Bộ môn / Viện trưởng', description: 'Phê duyệt điều chỉnh', status: stepInfo.deptStatus },
                             ]}
                         />
                     </div>
@@ -358,7 +358,7 @@ export default function TitleAdjustmentModal({
                                     title="Không thể gửi lại Phiếu đề nghị điều chỉnh tên đề tài ĐATN"
                                     description={
                                         isExpired
-                                            ? 'Cửa sổ 168 giờ đã kết thúc. Bạn không thể gửi lại bản sửa đổi.'
+                                            ? 'Đã hết thời hạn 7 ngày kể từ ngày công bố Quyết định nên không thể gửi lại bản chỉnh sửa.'
                                             : 'Bạn đã sử dụng hết số lần sửa đổi cho phép (tối đa 1 lần).'
                                     }
                                 />

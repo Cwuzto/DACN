@@ -5,6 +5,44 @@ const { resolveEffectiveTopicTitle } = require('./topicTitleResolverService');
 const { computeCanonicalPayloadHash, recordSignatureEvent } = require('./electronicSignatureService');
 const { generateImmutableAcademicPdf } = require('./academicPdfService');
 const { validateAcademicScope } = require('./academicScopeService');
+const { safeNotify, safeNotifyMany } = require('./notificationService');
+
+async function findInstituteDefenseReviewerUserIds(db, excludeUserId = null) {
+    if (typeof db?.user?.findMany !== 'function') {
+        return [];
+    }
+    try {
+        const users = await db.user.findMany({
+            where: {
+                isActive: true,
+                OR: [
+                    { role: 'ADMIN' },
+                    {
+                        permissionGroups: {
+                            some: {
+                                permissionGroup: {
+                                    permissions: {
+                                        some: {
+                                            permission: {
+                                                code: { in: ['BM04_REJECTION_REVIEW', 'BM04_REVIEW', 'INSTITUTE_OPERATIONS_MANAGE'] },
+                                            },
+                                        },
+                                    },
+                                },
+                            },
+                        },
+                    },
+                ],
+            },
+            select: { id: true },
+            take: 30,
+        });
+        const uniqueIds = Array.from(new Set((users || []).map((u) => u.id).filter(Boolean)));
+        return excludeUserId ? uniqueIds.filter((id) => id !== excludeUserId) : uniqueIds;
+    } catch (_) {
+        return [];
+    }
+}
 
 const BM04_SUBMIT_SCOPE = 'bm04-submit-command';
 
@@ -31,6 +69,39 @@ function fingerprint(value) {
 
 function jsonValue(value) {
     return JSON.parse(JSON.stringify(value));
+}
+
+async function hasValidPreDefenseReport(tx, registration) {
+    const archive = registration?.archive;
+    const hasArchiveReportFile = Boolean(
+        archive
+        && (archive.reportPdfFileUrl || archive.reportWordFileUrl || archive.reportFileUrl)
+        && (!archive.phase || archive.phase === 'PRE_DEFENSE')
+        && (!archive.status || archive.status === 'SUBMITTED'),
+    );
+    if (hasArchiveReportFile) {
+        return true;
+    }
+
+    const loadedVersions = Array.isArray(registration?.documentVersions) ? registration.documentVersions : [];
+    if (loadedVersions.some((v) => v.documentType === 'REPORT_PDF' || v.documentType === 'REPORT_WORD')) {
+        return true;
+    }
+
+    if (typeof tx?.defenseDocumentVersion?.findFirst === 'function' && registration?.id) {
+        const reportVersion = await tx.defenseDocumentVersion.findFirst({
+            where: {
+                registrationId: registration.id,
+                documentType: { in: ['REPORT_PDF', 'REPORT_WORD'] },
+            },
+            select: { id: true },
+        });
+        if (reportVersion) {
+            return true;
+        }
+    }
+
+    return false;
 }
 
 async function findReceipt(tx, scope, key, hash) {
@@ -304,6 +375,7 @@ async function signAndSubmitBM04(input, options = {}) {
     }
 
     const isApprove = defenseRecommendation === 'APPROVE_FOR_DEFENSE';
+    let notifyContext = null;
 
     const execute = async (tx) => {
         const registration = await tx.topicRegistration.findUnique({
@@ -338,17 +410,11 @@ async function signAndSubmitBM04(input, options = {}) {
         }
 
         if (isApprove) {
-            const archive = registration.archive;
-            const hasValidPreDefenseArchive = Boolean(
-                archive &&
-                (archive.phase === 'PRE_DEFENSE' || (!archive.phase && (archive.reportFileUrl || archive.sourceCodeUrl))) &&
-                (archive.status === 'SUBMITTED' || (!archive.status && (archive.reportFileUrl || archive.sourceCodeUrl))) &&
-                (archive.reportFileUrl || archive.sourceCodeUrl || archive.slideFileUrl || archive.demoVideoUrl),
-            );
+            const hasValidPreDefenseArchive = await hasValidPreDefenseReport(tx, registration);
 
             if (!hasValidPreDefenseArchive) {
                 throw new BM04WorkflowError(
-                    'Sinh viên chưa nộp tài liệu lưu chiểu sơ bộ trước bảo vệ (bản thảo báo cáo/slide/mã nguồn). Không thể ký duyệt BM04 cho phép bảo vệ.',
+                    'Sinh viên chưa nộp tài liệu lưu chiểu sơ bộ trước bảo vệ (bắt buộc tệp báo cáo PDF hoặc Word). Không thể ký duyệt BM04 cho phép bảo vệ.',
                     'PRE_DEFENSE_ARCHIVE_REQUIRED',
                     400,
                 );
@@ -578,11 +644,64 @@ async function signAndSubmitBM04(input, options = {}) {
             });
         }
 
+        notifyContext = {
+            studentId: registration.studentId || null,
+            advisorId: advId,
+            studentName: registration.student?.fullName || '',
+            studentCode: registration.student?.code || '',
+            topicTitle: effectiveTitle || registration.topic?.title || '',
+            isApprove,
+        };
+
         return evaluation;
     };
 
-    if (options.tx) return execute(options.tx);
-    return db.$transaction(execute);
+    const result = options.tx ? await execute(options.tx) : await db.$transaction(execute);
+
+    if (notifyContext) {
+        const topicSuffix = notifyContext.topicTitle ? ` "${notifyContext.topicTitle}"` : '';
+        const studentLabel = notifyContext.studentName
+            ? `${notifyContext.studentName}${notifyContext.studentCode ? ` (${notifyContext.studentCode})` : ''}`
+            : 'sinh viên';
+
+        if (notifyContext.isApprove) {
+            if (notifyContext.studentId) {
+                await safeNotify({
+                    userId: notifyContext.studentId,
+                    title: 'GVHD đã đồng ý cho ra bảo vệ',
+                    content: `GVHD đã ký Phiếu nhận xét và đồng ý cho đề tài${topicSuffix} ra bảo vệ. Vui lòng chờ công bố danh sách sinh viên đủ điều kiện bảo vệ.`,
+                    type: 'DEFENSE',
+                    referenceUrl: '/student/submissions?work=BM04',
+                }, 'signAndSubmitBM04:APPROVE_FOR_DEFENSE');
+            }
+        } else {
+            if (notifyContext.studentId) {
+                await safeNotify({
+                    userId: notifyContext.studentId,
+                    title: 'Phiếu nhận xét đã chuyển Viện thẩm định',
+                    content: `GVHD đã ký Phiếu nhận xét với đề nghị chưa cho ra bảo vệ đối với đề tài${topicSuffix}. Hồ sơ đã được chuyển lên Viện thẩm định.`,
+                    type: 'APPROVAL',
+                    referenceUrl: '/student/submissions?work=BM04',
+                }, 'signAndSubmitBM04:NOT_APPROVE_FOR_DEFENSE:student');
+            }
+
+            const reviewerIds = await findInstituteDefenseReviewerUserIds(db, notifyContext.advisorId);
+            if (reviewerIds.length > 0) {
+                await safeNotifyMany(
+                    reviewerIds.map((userId) => ({
+                        userId,
+                        title: 'Có hồ sơ đề nghị không cho bảo vệ cần Viện thẩm định',
+                        content: `GVHD đã ký Phiếu nhận xét đề nghị chưa cho ra bảo vệ đối với ${studentLabel}${topicSuffix ? ` (đề tài${topicSuffix})` : ''}. Vui lòng thẩm định trong thời hạn quy định.`,
+                        type: 'APPROVAL',
+                        referenceUrl: '/lecturer/institute',
+                    })),
+                    'signAndSubmitBM04:NOT_APPROVE_FOR_DEFENSE:institute',
+                );
+            }
+        }
+    }
+
+    return result;
 }
 
 /**
@@ -594,10 +713,19 @@ async function requestMoreInfoForDefenseReview(input, options = {}) {
     const revId = Number(reviewId);
     const userId = Number(reviewerId);
     const now = options.now ? new Date(options.now) : new Date();
+    let notifyContext = null;
 
     const execute = async (tx) => {
         const review = await tx.instituteDefenseReview.findUnique({
             where: { id: revId },
+            include: {
+                registration: {
+                    include: {
+                        student: true,
+                        topic: { include: { mentor: true } },
+                    },
+                },
+            },
         });
 
         if (!review) {
@@ -647,11 +775,30 @@ async function requestMoreInfoForDefenseReview(input, options = {}) {
             throw new BM04WorkflowError('Yêu cầu bổ sung thông tin không thể thực hiện.', 'EXTENSION_QUOTA_EXHAUSTED', 409);
         }
 
+        notifyContext = {
+            mentorId: review.registration?.topic?.mentorId || null,
+            studentName: review.registration?.student?.fullName || '',
+            topicTitle: review.registration?.topic?.title || '',
+            note: note ? String(note).trim() : '',
+        };
+
         return await tx.instituteDefenseReview.findUnique({ where: { id: revId } });
     };
 
-    if (options.tx) return execute(options.tx);
-    return db.$transaction(execute);
+    const result = options.tx ? await execute(options.tx) : await db.$transaction(execute);
+
+    if (notifyContext?.mentorId) {
+        const studentLabel = notifyContext.studentName ? `sinh viên ${notifyContext.studentName}` : 'sinh viên';
+        await safeNotify({
+            userId: notifyContext.mentorId,
+            title: 'Viện yêu cầu bổ sung minh chứng cho Phiếu nhận xét',
+            content: `Viện yêu cầu bổ sung thông tin/minh chứng liên quan đến Phiếu nhận xét của ${studentLabel}${notifyContext.topicTitle ? ` ("${notifyContext.topicTitle}")` : ''}${notifyContext.note ? `. Ghi chú: ${notifyContext.note}` : ''}.`,
+            type: 'APPROVAL',
+            referenceUrl: '/lecturer/students',
+        }, 'requestMoreInfoForDefenseReview');
+    }
+
+    return result;
 }
 
 /**
@@ -670,9 +817,19 @@ async function decideDefenseReview(input, options = {}) {
         throw new BM04WorkflowError('Quyết định thẩm định phải là APPROVE_NOT_ELIGIBLE hoặc OVERRIDE_ELIGIBLE.', 'INVALID_DECISION', 400);
     }
 
+    let notifyContext = null;
+
     const execute = async (tx) => {
         const review = await tx.instituteDefenseReview.findUnique({
             where: { id: revId },
+            include: {
+                registration: {
+                    include: {
+                        student: true,
+                        topic: { include: { mentor: true } },
+                    },
+                },
+            },
         });
 
         if (!review) {
@@ -741,11 +898,56 @@ async function decideDefenseReview(input, options = {}) {
             }
         }
 
+        notifyContext = {
+            studentId: review.registration?.studentId || null,
+            mentorId: review.registration?.topic?.mentorId || null,
+            studentName: review.registration?.student?.fullName || '',
+            topicTitle: review.registration?.topic?.title || '',
+            decision,
+            reason: reason ? String(reason).trim() : '',
+        };
+
         return await tx.instituteDefenseReview.findUnique({ where: { id: revId } });
     };
 
-    if (options.tx) return execute(options.tx);
-    return db.$transaction(execute);
+    const result = options.tx ? await execute(options.tx) : await db.$transaction(execute);
+
+    if (notifyContext) {
+        const isEligible = notifyContext.decision === 'OVERRIDE_ELIGIBLE';
+        const topicSuffix = notifyContext.topicTitle ? ` "${notifyContext.topicTitle}"` : '';
+        const reasonSuffix = notifyContext.reason ? ` Lý do: ${notifyContext.reason}.` : '';
+        const studentLabel = notifyContext.studentName ? `sinh viên ${notifyContext.studentName}` : 'sinh viên';
+
+        if (notifyContext.studentId) {
+            await safeNotify({
+                userId: notifyContext.studentId,
+                title: isEligible
+                    ? 'Viện đã chấp thuận cho ra bảo vệ'
+                    : 'Kết quả thẩm định: Không đủ điều kiện bảo vệ',
+                content: isEligible
+                    ? `Sau khi thẩm định Phiếu nhận xét, Viện đã quyết định cho phép bạn ra bảo vệ đề tài${topicSuffix}.${reasonSuffix}`
+                    : `Sau khi thẩm định Phiếu nhận xét, Viện đã phê duyệt kết luận không đủ điều kiện bảo vệ đối với đề tài${topicSuffix}.${reasonSuffix}`,
+                type: isEligible ? 'DEFENSE' : 'APPROVAL',
+                referenceUrl: '/student/submissions?work=BM04',
+            }, `decideDefenseReview:${notifyContext.decision}:student`);
+        }
+
+        if (notifyContext.mentorId) {
+            await safeNotify({
+                userId: notifyContext.mentorId,
+                title: isEligible
+                    ? 'Kết quả thẩm định Phiếu nhận xét: Được phép bảo vệ'
+                    : 'Kết quả thẩm định Phiếu nhận xét: Không đủ điều kiện bảo vệ',
+                content: isEligible
+                    ? `Viện đã quyết định cho phép ${studentLabel} ra bảo vệ đề tài${topicSuffix}.${reasonSuffix}`
+                    : `Viện đã phê duyệt đề nghị không cho ra bảo vệ đối với ${studentLabel}${topicSuffix ? ` (đề tài${topicSuffix})` : ''}.${reasonSuffix}`,
+                type: 'APPROVAL',
+                referenceUrl: '/lecturer/students',
+            }, `decideDefenseReview:${notifyContext.decision}:mentor`);
+        }
+    }
+
+    return result;
 }
 
 /**
@@ -833,19 +1035,13 @@ async function submitBM04(firstArg, secondArg, thirdArg, fourthArg) {
         const isAgreed = input.conclusion === 'AGREED_FOR_DEFENSE';
 
         if (isAgreed) {
-            const archive = registration.archive;
-            const hasValidPreDefenseArchive = Boolean(
-                archive &&
-                (archive.phase === 'PRE_DEFENSE' || (!archive.phase && (archive.reportFileUrl || archive.sourceCodeUrl))) &&
-                (archive.status === 'SUBMITTED' || (!archive.status && (archive.reportFileUrl || archive.sourceCodeUrl))) &&
-                (archive.reportFileUrl || archive.sourceCodeUrl || archive.slideFileUrl || archive.demoVideoUrl),
-            );
+            const hasValidPreDefenseArchive = await hasValidPreDefenseReport(tx, registration);
 
             if (!hasValidPreDefenseArchive) {
                 throw new WorkflowTransitionError(
                     'PRE_DEFENSE_ARCHIVE_REQUIRED',
                     400,
-                    'Sinh viên chưa nộp tài liệu lưu chiểu sơ bộ trước bảo vệ (bản thảo báo cáo/slide/mã nguồn). Không thể ký duyệt BM04 cho phép bảo vệ.',
+                    'Sinh viên chưa nộp tài liệu lưu chiểu sơ bộ trước bảo vệ (bắt buộc tệp báo cáo PDF hoặc Word). Không thể ký duyệt BM04 cho phép bảo vệ.',
                 );
             }
         }

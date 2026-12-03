@@ -2,6 +2,8 @@ const crypto = require('crypto');
 const prisma = require('../config/database');
 const { transitionRegistration, WorkflowTransitionError } = require('./registrationTransitionService');
 const { storedAssetService, StoredAssetServiceError } = require('./storedAssetService');
+const { safeNotify } = require('./notificationService');
+const { auditLog } = require('./auditLogService');
 const {
     computeBM02PayloadHash,
     recordStudentBM02Signature,
@@ -225,7 +227,7 @@ async function submitBM02({ registrationId, studentId, bm02ProposedTitle, titleC
                 await tx.task.create({
                     data: {
                         registrationId,
-                        title: 'Nộp đơn đăng ký đề tài chính thức (BM02)',
+                        title: 'Nộp Đơn đăng ký đề tài ĐATN',
                         taskType: 'BM02',
                         status: 'SUBMITTED',
                     },
@@ -387,6 +389,7 @@ async function createTopicDecision({
     decisionDate = new Date(),
     fileUrl,
     fileName,
+    assetId,
     registrationIds,
     issuedById,
     idempotencyKey,
@@ -488,13 +491,17 @@ async function createTopicDecision({
             });
         }
 
+        const resolvedAssetId = assetId ? String(assetId).trim() : null;
+        const resolvedFileUrl = fileUrl || (resolvedAssetId ? `/api/assets/${resolvedAssetId}/download` : null);
+
         const decision = await tx.topicAssignmentDecision.create({
             data: {
                 semesterId: semId,
                 decisionNumber: String(decisionNumber).trim(),
                 decisionDate: new Date(decisionDate),
-                fileUrl: fileUrl || null,
+                fileUrl: resolvedFileUrl,
                 fileName: fileName || null,
+                ...(resolvedAssetId ? { assetId: resolvedAssetId } : {}),
                 issuedById: uId,
                 policyVersionId,
                 status: 'DRAFT',
@@ -516,6 +523,7 @@ async function createTopicDecision({
         const response = {
             ...decision,
             items,
+            itemCount: items.length,
             idempotent: false,
         };
 
@@ -538,6 +546,528 @@ async function createTopicDecision({
 }
 
 /**
+ * Lists TopicAssignmentDecisions with role/scope-based filtering.
+ */
+async function listTopicDecisions({
+    semesterId,
+    status,
+    actorUserId,
+    isSuperScope = false,
+} = {}, options = {}) {
+    const db = options.db || prisma;
+    const where = {};
+
+    if (semesterId !== undefined && semesterId !== null && semesterId !== '') {
+        const semId = Number(semesterId);
+        if (Number.isInteger(semId) && semId > 0) {
+            where.semesterId = semId;
+        }
+    }
+
+    if (isSuperScope) {
+        if (status && String(status).trim()) {
+            where.status = String(status).trim().toUpperCase();
+        }
+    } else {
+        const uId = Number(actorUserId);
+        where.status = 'PUBLISHED';
+        where.items = {
+            some: {
+                registration: {
+                    OR: [
+                        { studentId: uId },
+                        { topic: { mentorId: uId } },
+                    ],
+                },
+            },
+        };
+    }
+
+    const decisions = await db.topicAssignmentDecision.findMany({
+        where,
+        include: {
+            semester: {
+                select: {
+                    id: true,
+                    name: true,
+                    code: true,
+                    startDate: true,
+                    endDate: true,
+                },
+            },
+            issuedBy: {
+                select: {
+                    id: true,
+                    fullName: true,
+                    email: true,
+                    code: true,
+                    academicTitle: true,
+                },
+            },
+            _count: {
+                select: {
+                    items: true,
+                    appendices: true,
+                },
+            },
+        },
+        orderBy: { createdAt: 'desc' },
+    });
+
+    return (decisions || []).map((decision) => ({
+        ...decision,
+        itemCount: decision._count?.items ?? 0,
+        appendixCount: decision._count?.appendices ?? 0,
+        titleAdjustmentDeadline: decision.decisionPublishedAt
+            ? new Date(new Date(decision.decisionPublishedAt).getTime() + 168 * 3600 * 1000)
+            : null,
+    }));
+}
+
+/**
+ * Retrieves detailed TopicAssignmentDecision by ID with scope authorization.
+ */
+async function getTopicDecisionById({
+    decisionId,
+    actorUserId,
+    isSuperScope = false,
+}, options = {}) {
+    const db = options.db || prisma;
+    const dId = Number(decisionId);
+    if (!Number.isInteger(dId) || dId <= 0) {
+        throw new WorkflowTransitionError('INVALID_DECISION_ID', 400, 'ID quyết định không hợp lệ.');
+    }
+
+    const decision = await db.topicAssignmentDecision.findUnique({
+        where: { id: dId },
+        include: {
+            semester: {
+                select: {
+                    id: true,
+                    name: true,
+                    code: true,
+                    startDate: true,
+                    endDate: true,
+                },
+            },
+            issuedBy: {
+                select: {
+                    id: true,
+                    fullName: true,
+                    email: true,
+                    code: true,
+                    academicTitle: true,
+                },
+            },
+            items: {
+                include: {
+                    registration: {
+                        select: {
+                            id: true,
+                            studentId: true,
+                            status: true,
+                            adjustedTitle: true,
+                            student: {
+                                select: {
+                                    id: true,
+                                    fullName: true,
+                                    code: true,
+                                    email: true,
+                                    studentProfile: {
+                                        select: {
+                                            className: true,
+                                            major: true,
+                                        },
+                                    },
+                                },
+                            },
+                            topic: {
+                                select: {
+                                    id: true,
+                                    title: true,
+                                    mentorId: true,
+                                    mentor: {
+                                        select: {
+                                            id: true,
+                                            fullName: true,
+                                            code: true,
+                                            email: true,
+                                            academicTitle: true,
+                                        },
+                                    },
+                                },
+                            },
+                        },
+                    },
+                },
+                orderBy: { studentCodeSnapshot: 'asc' },
+            },
+            appendices: {
+                orderBy: { signedDate: 'asc' },
+                include: {
+                    issuedBy: {
+                        select: {
+                            id: true,
+                            fullName: true,
+                            email: true,
+                        },
+                    },
+                    items: true,
+                },
+            },
+        },
+    });
+
+    if (!decision) {
+        throw new WorkflowTransitionError('TOPIC_ASSIGNMENT_DECISION_NOT_FOUND', 404, 'Không tìm thấy Quyết định giao đề tài.');
+    }
+
+    if (!isSuperScope) {
+        const uId = Number(actorUserId);
+        const hasMembership = (decision.items || []).some((item) => (
+            Number(item.registration?.studentId) === uId
+            || Number(item.registration?.topic?.mentorId) === uId
+        ));
+        if (decision.status !== 'PUBLISHED' || !hasMembership) {
+            throw new WorkflowTransitionError('FORBIDDEN', 403, 'Bạn không có quyền truy cập Quyết định giao đề tài này.');
+        }
+    }
+
+    return {
+        ...decision,
+        itemCount: (decision.items || []).length,
+        appendixCount: (decision.appendices || []).length,
+        titleAdjustmentDeadline: decision.decisionPublishedAt
+            ? new Date(new Date(decision.decisionPublishedAt).getTime() + 168 * 3600 * 1000)
+            : null,
+    };
+}
+
+/**
+ * Updates a DRAFT TopicAssignmentDecision (metadata and/or registration items).
+ */
+async function updateDraftTopicDecision({
+    decisionId,
+    decisionNumber,
+    decisionDate,
+    fileUrl,
+    fileName,
+    assetId,
+    registrationIds,
+    actorUserId,
+}, options = {}) {
+    const db = options.db || options.tx || prisma;
+    const dId = Number(decisionId);
+    if (!Number.isInteger(dId) || dId <= 0) {
+        throw new WorkflowTransitionError('INVALID_DECISION_ID', 400, 'ID quyết định không hợp lệ.');
+    }
+
+    const executeUpdate = async (tx) => {
+        const decision = await tx.topicAssignmentDecision.findUnique({
+            where: { id: dId },
+            include: { items: true },
+        });
+        if (!decision) {
+            throw new WorkflowTransitionError('TOPIC_ASSIGNMENT_DECISION_NOT_FOUND', 404, 'Không tìm thấy Quyết định giao đề tài.');
+        }
+        if (decision.status !== 'DRAFT') {
+            throw new WorkflowTransitionError(
+                'DECISION_ALREADY_PUBLISHED',
+                409,
+                'Không thể chỉnh sửa Quyết định đã ban hành.',
+            );
+        }
+
+        const updateData = {};
+        if (decisionNumber !== undefined) {
+            const trimmed = String(decisionNumber || '').trim();
+            if (!trimmed) {
+                throw new WorkflowTransitionError('INVALID_INPUT', 400, 'Số quyết định không được để trống.');
+            }
+            if (trimmed !== decision.decisionNumber) {
+                const duplicate = await tx.topicAssignmentDecision.findUnique({
+                    where: { decisionNumber: trimmed },
+                });
+                if (duplicate && duplicate.id !== dId) {
+                    throw new WorkflowTransitionError('DECISION_NUMBER_ALREADY_EXISTS', 409, 'Số quyết định đã tồn tại.');
+                }
+                updateData.decisionNumber = trimmed;
+            }
+        }
+
+        if (decisionDate !== undefined) {
+            const parsedDate = new Date(decisionDate);
+            if (Number.isNaN(parsedDate.getTime())) {
+                throw new WorkflowTransitionError('INVALID_INPUT', 400, 'Ngày quyết định không hợp lệ.');
+            }
+            updateData.decisionDate = parsedDate;
+        }
+
+        if (fileUrl !== undefined) {
+            updateData.fileUrl = fileUrl || null;
+        }
+        if (fileName !== undefined) {
+            updateData.fileName = fileName || null;
+        }
+        if (assetId !== undefined) {
+            const resolvedAssetId = assetId ? String(assetId).trim() : null;
+            updateData.assetId = resolvedAssetId;
+            if (fileUrl === undefined && resolvedAssetId) {
+                updateData.fileUrl = `/api/assets/${resolvedAssetId}/download`;
+            }
+        }
+
+        let updatedItems = decision.items || [];
+        if (registrationIds !== undefined) {
+            if (!Array.isArray(registrationIds) || registrationIds.length === 0) {
+                throw new WorkflowTransitionError('INVALID_INPUT', 400, 'Danh sách sinh viên không được để trống.');
+            }
+            const uniqueRegIds = Array.from(
+                new Set(registrationIds.map((id) => Number(id)).filter((id) => Number.isInteger(id) && id > 0)),
+            );
+            if (uniqueRegIds.length === 0) {
+                throw new WorkflowTransitionError('INVALID_INPUT', 400, 'Danh sách sinh viên không hợp lệ.');
+            }
+
+            const eligibleItems = [];
+            for (const regId of uniqueRegIds) {
+                const reg = await tx.topicRegistration.findUnique({
+                    where: { id: regId },
+                    include: {
+                        currentBM02Submission: true,
+                        topic: { include: { mentor: true } },
+                        student: true,
+                    },
+                });
+                if (!reg) throw new WorkflowTransitionError(`REGISTRATION_NOT_FOUND_${regId}`, 404);
+                if (reg.semesterId !== decision.semesterId) {
+                    throw new WorkflowTransitionError('SEMESTER_MISMATCH', 400);
+                }
+                if (!reg.currentBM02Submission || reg.currentBM02Submission.outcome !== 'APPROVED') {
+                    throw new WorkflowTransitionError('BM02_NOT_APPROVED', 409);
+                }
+                if (reg.currentBM02Submission.payloadHash || reg.currentBM02Submission.studentSignatureEventId) {
+                    const verification = await verifyBM02SignatureChain(tx, reg.currentBM02Submission, reg);
+                    if (!verification.allValid) {
+                        throw new WorkflowTransitionError(
+                            'BM02_SIGNATURES_INCOMPLETE',
+                            409,
+                            'Hồ sơ BM02 chưa đủ 3 xác nhận hợp lệ để ban hành quyết định.',
+                        );
+                    }
+                }
+
+                const existingItem = await tx.topicAssignmentDecisionItem.findUnique({
+                    where: { registrationId: reg.id },
+                });
+                if (existingItem && existingItem.decisionId !== dId) {
+                    throw new WorkflowTransitionError('REGISTRATION_ALREADY_IN_DECISION', 409);
+                }
+
+                const approvedTitle = reg.currentBM02Submission.bm02ProposedTitle
+                    || reg.currentBM02Submission.bm01ApprovedTitle
+                    || reg.topic?.title
+                    || '';
+
+                eligibleItems.push({
+                    registrationId: reg.id,
+                    bm02SubmissionId: reg.currentBM02Submission.id,
+                    approvedTitleSnapshot: approvedTitle,
+                    studentCodeSnapshot: reg.student?.studentCode || reg.student?.code || '',
+                    studentNameSnapshot: reg.student?.fullName || '',
+                    mentorNameSnapshot: reg.topic?.mentor?.fullName || '',
+                });
+            }
+
+            await tx.topicAssignmentDecisionItem.deleteMany({
+                where: { decisionId: dId },
+            });
+
+            updatedItems = [];
+            for (const itemData of eligibleItems) {
+                const createdItem = await tx.topicAssignmentDecisionItem.create({
+                    data: {
+                        decisionId: dId,
+                        ...itemData,
+                    },
+                });
+                updatedItems.push(createdItem);
+            }
+        }
+
+        const updatedDecision = Object.keys(updateData).length > 0
+            ? await tx.topicAssignmentDecision.update({
+                where: { id: dId },
+                data: updateData,
+            })
+            : decision;
+
+        return {
+            ...updatedDecision,
+            items: updatedItems,
+            itemCount: updatedItems.length,
+        };
+    };
+
+    if (options.tx) return await executeUpdate(options.tx);
+    return await db.$transaction(async (tx) => executeUpdate(tx));
+}
+
+/**
+ * Deletes a DRAFT TopicAssignmentDecision and its items, then writes an AuditLog.
+ */
+async function deleteDraftTopicDecision({
+    decisionId,
+    actorUserId,
+    ipAddress = null,
+}, options = {}) {
+    const db = options.db || options.tx || prisma;
+    const dId = Number(decisionId);
+    if (!Number.isInteger(dId) || dId <= 0) {
+        throw new WorkflowTransitionError('INVALID_DECISION_ID', 400, 'ID quyết định không hợp lệ.');
+    }
+
+    const executeDelete = async (tx) => {
+        const decision = await tx.topicAssignmentDecision.findUnique({
+            where: { id: dId },
+            include: {
+                _count: { select: { items: true } },
+            },
+        });
+        if (!decision) {
+            throw new WorkflowTransitionError('TOPIC_ASSIGNMENT_DECISION_NOT_FOUND', 404, 'Không tìm thấy Quyết định giao đề tài.');
+        }
+        if (decision.status !== 'DRAFT') {
+            throw new WorkflowTransitionError(
+                'DECISION_ALREADY_PUBLISHED',
+                409,
+                'Không thể xóa Quyết định đã ban hành.',
+            );
+        }
+
+        await tx.topicAssignmentDecisionItem.deleteMany({
+            where: { decisionId: dId },
+        });
+        await tx.topicAssignmentDecision.delete({
+            where: { id: dId },
+        });
+
+        return {
+            deleted: true,
+            id: dId,
+            decisionNumber: decision.decisionNumber,
+            semesterId: decision.semesterId,
+            itemCount: decision._count?.items ?? 0,
+        };
+    };
+
+    const result = options.tx
+        ? await executeDelete(options.tx)
+        : await db.$transaction(async (tx) => executeDelete(tx));
+
+    if (actorUserId) {
+        await auditLog(
+            actorUserId,
+            'DELETE_DRAFT_TOPIC_DECISION',
+            'TopicAssignmentDecision',
+            dId,
+            {
+                decisionNumber: result.decisionNumber,
+                semesterId: result.semesterId,
+                itemCount: result.itemCount,
+            },
+            ipAddress,
+        );
+    }
+
+    return result;
+}
+
+/**
+ * Sends realtime notifications to students and grouped mentors after a TopicAssignmentDecision is published.
+ */
+async function notifyTopicDecisionPublished(decisionId, options = {}) {
+    const db = options.db || prisma;
+    const dId = Number(decisionId);
+    if (!Number.isInteger(dId) || dId <= 0 || !db.topicAssignmentDecision?.findUnique) {
+        return { studentsNotified: 0, mentorsNotified: 0 };
+    }
+
+    try {
+        const decision = await db.topicAssignmentDecision.findUnique({
+            where: { id: dId },
+            include: {
+                items: {
+                    include: {
+                        registration: {
+                            select: {
+                                id: true,
+                                studentId: true,
+                                topic: {
+                                    select: {
+                                        id: true,
+                                        title: true,
+                                        mentorId: true,
+                                    },
+                                },
+                            },
+                        },
+                    },
+                },
+            },
+        });
+
+        if (!decision || !Array.isArray(decision.items) || decision.items.length === 0) {
+            return { studentsNotified: 0, mentorsNotified: 0 };
+        }
+
+        let studentsNotified = 0;
+        const mentorCounts = new Map();
+
+        for (const item of decision.items) {
+            const reg = item?.registration;
+            const studentId = reg?.studentId;
+            const topicTitle = item?.approvedTitleSnapshot || reg?.topic?.title || '';
+
+            if (studentId) {
+                await safeNotify({
+                    userId: studentId,
+                    title: 'Ban hành Quyết định giao đề tài tốt nghiệp',
+                    content: `Viện đã ban hành Quyết định số ${decision.decisionNumber} giao đề tài "${topicTitle}". Bạn có 7 ngày để gửi đơn điều chỉnh tên đề tài nếu cần.`,
+                    type: 'APPROVAL',
+                    referenceUrl: '/student/dashboard',
+                    dedupeKey: `topic-decision-published:${decision.id}:student:${studentId}`,
+                }, 'notifyTopicDecisionPublished');
+                studentsNotified += 1;
+            }
+
+            const mentorId = reg?.topic?.mentorId;
+            if (mentorId) {
+                mentorCounts.set(mentorId, (mentorCounts.get(mentorId) || 0) + 1);
+            }
+        }
+
+        let mentorsNotified = 0;
+        for (const [mentorId, count] of mentorCounts.entries()) {
+            await safeNotify({
+                userId: mentorId,
+                title: 'Ban hành Quyết định giao đề tài tốt nghiệp',
+                content: `Viện đã ban hành Quyết định số ${decision.decisionNumber} giao đề tài cho ${count} sinh viên do bạn hướng dẫn.`,
+                type: 'APPROVAL',
+                referenceUrl: '/lecturer/students',
+                dedupeKey: `topic-decision-published:${decision.id}:mentor:${mentorId}`,
+            }, 'notifyTopicDecisionPublished');
+            mentorsNotified += 1;
+        }
+
+        return { studentsNotified, mentorsNotified };
+    } catch (error) {
+        console.error('[notifyTopicDecisionPublished] Failed:', error?.message || error);
+        return { studentsNotified: 0, mentorsNotified: 0 };
+    }
+}
+
+/**
  * Publishes a TopicAssignmentDecision (status: PUBLISHED).
  * Sets decisionPublishedAt = publishedAt,
  * transitions registrations to DECISION_ISSUED,
@@ -546,13 +1076,17 @@ async function createTopicDecision({
 async function publishTopicDecision({
     decisionId,
     publishedById,
-    publishedAt = new Date(),
+    publishedAt,
+    decisionPublishedAt,
+    fileUrl,
+    fileName,
+    assetId,
     idempotencyKey,
 }, options = {}) {
     const db = options.db || options.tx || prisma;
     const key = commandKey('publish-topic-decision', idempotencyKey);
     const dId = Number(decisionId);
-    const pubAt = new Date(publishedAt);
+    const pubAt = new Date(decisionPublishedAt || publishedAt || new Date());
     const deadline = new Date(pubAt.getTime() + 168 * 3600 * 1000); // 168h = 7 days
 
     const executePublish = async (tx) => {
@@ -582,12 +1116,27 @@ async function publishTopicDecision({
             return res;
         }
 
+        const updateData = {
+            status: 'PUBLISHED',
+            decisionPublishedAt: pubAt,
+        };
+        if (fileUrl !== undefined) {
+            updateData.fileUrl = fileUrl || null;
+        }
+        if (fileName !== undefined) {
+            updateData.fileName = fileName || null;
+        }
+        if (assetId !== undefined) {
+            const resolvedAssetId = assetId ? String(assetId).trim() : null;
+            updateData.assetId = resolvedAssetId;
+            if (fileUrl === undefined && resolvedAssetId) {
+                updateData.fileUrl = `/api/assets/${resolvedAssetId}/download`;
+            }
+        }
+
         const updatedDecision = await tx.topicAssignmentDecision.update({
             where: { id: dId },
-            data: {
-                status: 'PUBLISHED',
-                decisionPublishedAt: pubAt,
-            },
+            data: updateData,
         });
 
         for (const item of (decision.items || [])) {
@@ -633,7 +1182,7 @@ async function publishTopicDecision({
                 });
             }
 
-            // Sync BM03 checkpoint task if not exists
+            // Sync BM03 checkpoint tasks (Checkpoint 1 & 2) idempotently
             if (tx.task) {
                 const hasBM03 = await tx.task.findFirst({
                     where: { registrationId: item.registrationId, taskType: 'BM03_CHECKPOINT_1' },
@@ -642,9 +1191,24 @@ async function publishTopicDecision({
                     await tx.task.create({
                         data: {
                             registrationId: item.registrationId,
-                            title: 'BM03 - Báo cáo tiến độ Đợt 1 (Tuần 6)',
+                            title: 'Phiếu theo dõi tiến độ - Đợt 1 (Tuần 6)',
                             content: 'Báo cáo tiến độ thực hiện đồ án đợt 1: khối lượng công việc hoàn thành và kế hoạch giai đoạn tiếp theo.',
                             taskType: 'BM03_CHECKPOINT_1',
+                            status: 'OPEN',
+                        },
+                    });
+                }
+
+                const hasBM03Checkpoint2 = await tx.task.findFirst({
+                    where: { registrationId: item.registrationId, taskType: 'BM03_CHECKPOINT_2' },
+                });
+                if (!hasBM03Checkpoint2) {
+                    await tx.task.create({
+                        data: {
+                            registrationId: item.registrationId,
+                            title: 'Phiếu theo dõi tiến độ - Đợt 2 (Tuần 12)',
+                            content: 'Báo cáo tiến độ thực hiện đồ án đợt 2: hoàn thiện sản phẩm, kiểm thử và chuẩn bị hồ sơ bảo vệ.',
+                            taskType: 'BM03_CHECKPOINT_2',
                             status: 'OPEN',
                         },
                     });
@@ -673,7 +1237,11 @@ async function publishTopicDecision({
     };
 
     if (options.tx) return await executePublish(options.tx);
-    return await db.$transaction(async (tx) => executePublish(tx));
+    const result = await db.$transaction(async (tx) => executePublish(tx));
+    if (!result.idempotent && options.skipNotify !== true) {
+        await notifyTopicDecisionPublished(result.id, { db });
+    }
+    return result;
 }
 
 module.exports = {
@@ -681,5 +1249,10 @@ module.exports = {
     issueAssignmentDecision,
     createDecisionAmendment,
     createTopicDecision,
+    listTopicDecisions,
+    getTopicDecisionById,
+    updateDraftTopicDecision,
+    deleteDraftTopicDecision,
+    notifyTopicDecisionPublished,
     publishTopicDecision,
 };

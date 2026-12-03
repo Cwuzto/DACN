@@ -59,6 +59,7 @@ import dayjs from 'dayjs';
 import PageHeader from '../../components/common/PageHeader';
 import CouncilAuditLogModal from '../../components/admin/CouncilAuditLogModal';
 import DefenseAssignmentPreview from '../../components/admin/DefenseAssignmentPreview';
+import EligibleDefenseListModal from '../../components/decisions/EligibleDefenseListModal';
 import councilService from '../../services/councilService';
 import { PROJECT_NAME, formatSemesterLabel } from '../../utils/semesterDisplay';
 import { getStudentMissingRequirements } from '../../utils/studentMissingRequirements';
@@ -92,9 +93,9 @@ const REGISTRATION_STATUS_LABELS = {
     BM03_SIGNATURE_PENDING: 'Chờ ký Phiếu theo dõi tiến độ',
     BM03_PASSED: 'Đạt Phiếu theo dõi tiến độ',
     BM04_REVIEW: 'Chờ Phiếu nhận xét',
-    DEFENSE_READY: 'Đủ ĐK bảo vệ',
-    DEFENSE_ELIGIBLE: 'Đủ ĐK bảo vệ',
-    ELIGIBLE_BY_INSTITUTE: 'Đủ ĐK bảo vệ',
+    DEFENSE_READY: 'Đủ điều kiện bảo vệ',
+    DEFENSE_ELIGIBLE: 'Đủ điều kiện bảo vệ',
+    ELIGIBLE_BY_INSTITUTE: 'Viện duyệt đủ ĐK bảo vệ',
     DEFENSE_PASSED: 'Bảo vệ đạt',
     DEFENSE_FAILED: 'Bảo vệ không đạt',
     COMPLETED: 'Hoàn thành',
@@ -155,6 +156,7 @@ function CouncilAssignmentPage({ forcedCouncilType }) {
     const [isDetailModalVisible, setIsDetailModalVisible] = useState(false);
     const [isLogModalVisible, setIsLogModalVisible] = useState(false);
     const [missingModalOpen, setMissingModalOpen] = useState(false);
+    const [eligibleListModalOpen, setEligibleListModalOpen] = useState(false);
 
     const [editingCouncil, setEditingCouncil] = useState(null);
     const [memberCouncil, setMemberCouncil] = useState(null);
@@ -212,6 +214,7 @@ function CouncilAssignmentPage({ forcedCouncilType }) {
 
     const currentSemesterObj = useMemo(() => semesters.find((s) => s.id === selectedSemester), [semesters, selectedSemester]);
     const isSemesterCompleted = currentSemesterObj?.status === 'COMPLETED';
+    const isEligiblePublished = Boolean(currentSemesterObj?.defenseEligibleListPublishedAt);
 
     // Target Size Configuration (Quy mô mục tiêu SV / HĐ)
     const [outlineTargetSize, setOutlineTargetSize] = useState(10);
@@ -748,23 +751,26 @@ function CouncilAssignmentPage({ forcedCouncilType }) {
                 }
                 return !registration?.defenseCouncilId && !registration?.councilId;
             })
-            .map((registration) => ({
-                value: registration.id,
-                label: `${registration.student?.fullName || 'N/A'} - ${registration.student?.code || 'N/A'} (${registration.status})`,
-                desc: (
-                    <div>
-                        <div className="flex items-center justify-between">
-                            <span className="font-bold text-slate-800">
-                                {registration.student?.fullName || 'N/A'} - {registration.student?.code || 'N/A'}
-                            </span>
-                            <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-slate-100 text-slate-600">
-                                {registration.status}
-                            </span>
+            .map((registration) => {
+                const statusLabel = REGISTRATION_STATUS_LABELS[registration.status] || registration.status;
+                return {
+                    value: registration.id,
+                    label: `${registration.student?.fullName || 'N/A'} - ${registration.student?.code || 'N/A'} (${statusLabel})`,
+                    desc: (
+                        <div>
+                            <div className="flex items-center justify-between gap-2">
+                                <span className="font-bold text-slate-800">
+                                    {registration.student?.fullName || 'N/A'} - {registration.student?.code || 'N/A'}
+                                </span>
+                                <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 shrink-0">
+                                    {statusLabel}
+                                </span>
+                            </div>
+                            <span className="text-xs text-slate-500">{registration.adjustedTitle || registration.topic?.title || 'Không có đề tài'}</span>
                         </div>
-                        <span className="text-xs text-slate-500">{registration.adjustedTitle || registration.topic?.title || 'Không có đề tài'}</span>
-                    </div>
-                ),
-            })),
+                    ),
+                };
+            }),
         [unassignedRegistrations, assigningCouncil],
     );
 
@@ -1014,34 +1020,54 @@ function CouncilAssignmentPage({ forcedCouncilType }) {
                             )}
                         </div>
 
-                        {/* Hàng dưới: Công bố DS đủ ĐK bảo vệ (trái) + Quy mô mục tiêu (phải) */}
-                        {(councilTypeFilter !== 'ALL' || (councilTypeFilter !== 'OUTLINE_REVIEW' && canManageDefense)) && (
+                        {/* Hàng dưới: Xem & Công bố DS đủ ĐK bảo vệ (trái) + Quy mô mục tiêu (phải) */}
+                        {(councilTypeFilter !== 'ALL' || councilTypeFilter !== 'OUTLINE_REVIEW') && (
                             <div className="flex items-center justify-end gap-2.5 flex-wrap">
-                                {councilTypeFilter !== 'OUTLINE_REVIEW' && canManageDefense && (
+                                {councilTypeFilter !== 'OUTLINE_REVIEW' && (
                                     <div className="flex items-center gap-2 flex-wrap">
-                                        {currentSemesterObj?.defenseEligibleListPublishedAt && (
+                                        {isEligiblePublished && (
                                             <Tag color="green" icon={<CheckCircleOutlined />} className="m-0 py-0.5">
                                                 Đã công bố {dayjs(currentSemesterObj.defenseEligibleListPublishedAt).format('DD/MM/YYYY HH:mm')}
                                             </Tag>
                                         )}
-                                        <Popconfirm
-                                            title="Công bố danh sách sinh viên đủ điều kiện bảo vệ?"
-                                            description="Hành động này sẽ chốt và công bố danh sách đủ điều kiện bảo vệ cho học kỳ đang chọn."
-                                            onConfirm={handlePublishEligibleDefenseList}
-                                            okText="Công bố"
-                                            cancelText="Hủy"
-                                            disabled={!selectedSemester || isSemesterCompleted}
+                                        <Button
+                                            icon={<EyeOutlined />}
+                                            disabled={!selectedSemester}
+                                            onClick={() => setEligibleListModalOpen(true)}
                                         >
-                                            <Tooltip title="Công bố danh sách sinh viên đủ điều kiện bảo vệ">
-                                                <Button
-                                                    icon={<CheckCircleOutlined />}
-                                                    loading={submitLoading}
+                                            Xem &amp; In DS đủ ĐK
+                                        </Button>
+                                        {canManageDefense && (
+                                            isEligiblePublished ? (
+                                                <Tooltip title="Danh sách sinh viên đủ điều kiện bảo vệ đã được công bố chính thức">
+                                                    <Button
+                                                        icon={<CheckCircleOutlined />}
+                                                        disabled
+                                                    >
+                                                        Đã công bố DS đủ ĐK
+                                                    </Button>
+                                                </Tooltip>
+                                            ) : (
+                                                <Popconfirm
+                                                    title="Công bố danh sách sinh viên đủ điều kiện bảo vệ?"
+                                                    description="Hành động này sẽ chốt và công bố danh sách đủ điều kiện bảo vệ cho học kỳ đang chọn."
+                                                    onConfirm={handlePublishEligibleDefenseList}
+                                                    okText="Công bố"
+                                                    cancelText="Hủy"
                                                     disabled={!selectedSemester || isSemesterCompleted}
                                                 >
-                                                    Công bố DS đủ ĐK bảo vệ
-                                                </Button>
-                                            </Tooltip>
-                                        </Popconfirm>
+                                                    <Tooltip title="Công bố danh sách sinh viên đủ điều kiện bảo vệ">
+                                                        <Button
+                                                            icon={<CheckCircleOutlined />}
+                                                            loading={submitLoading}
+                                                            disabled={!selectedSemester || isSemesterCompleted}
+                                                        >
+                                                            Công bố DS đủ ĐK bảo vệ
+                                                        </Button>
+                                                    </Tooltip>
+                                                </Popconfirm>
+                                            )
+                                        )}
                                     </div>
                                 )}
                                 {councilTypeFilter !== 'ALL' && (
@@ -2492,6 +2518,17 @@ function CouncilAssignmentPage({ forcedCouncilType }) {
                     ]}
                 />
             </Modal>
+            <EligibleDefenseListModal
+                open={eligibleListModalOpen}
+                semesterId={selectedSemester}
+                onClose={() => setEligibleListModalOpen(false)}
+                canPublish={canManageDefense && !isEligiblePublished && !isSemesterCompleted}
+                onPublished={() => {
+                    semestersQuery.refetch();
+                    councilsQuery.refetch();
+                    registrationsQuery.refetch();
+                }}
+            />
         </div>
     );
 }

@@ -92,6 +92,46 @@ const getMeetingStats = async (req, res, next) => {
             return res.status(400).json({ success: false, message: 'registrationId không hợp lệ.' });
         }
 
+        const registration = await prisma.topicRegistration.findUnique({
+            where: { id: registrationId },
+            select: {
+                id: true,
+                studentId: true,
+                topic: { select: { mentorId: true } },
+                outlineCouncil: { select: { members: { select: { lecturerId: true } } } },
+                defenseCouncil: { select: { members: { select: { lecturerId: true } } } },
+                council: { select: { members: { select: { lecturerId: true } } } },
+            },
+        });
+
+        if (!registration) {
+            return res.status(404).json({ success: false, message: 'Đăng ký đề tài không tồn tại.' });
+        }
+
+        const userId = req.user?.id || req.user?.userId;
+        const role = req.user?.role;
+        const permissions = Array.isArray(req.user?.permissions) ? req.user.permissions : [];
+        const isAdminOrManager = role === 'ADMIN'
+            || permissions.includes('PROJECT_OVERSIGHT_MANAGE')
+            || permissions.includes('VIEW_ALL_REGISTRATIONS')
+            || permissions.includes('DEFENSE_COUNCIL_MANAGE')
+            || permissions.includes('OUTLINE_COUNCIL_MANAGE')
+            || permissions.includes('INSTITUTE_OPERATIONS_MANAGE');
+        const isOwnerStudent = registration.studentId === userId;
+        const isMentor = registration.topic?.mentorId === userId;
+        const isCouncilMember = [
+            registration.outlineCouncil,
+            registration.defenseCouncil,
+            registration.council,
+        ].some((c) => Array.isArray(c?.members) && c.members.some((m) => m.lecturerId === userId));
+
+        if (!isAdminOrManager && !isOwnerStudent && !isMentor && !isCouncilMember) {
+            return res.status(403).json({
+                success: false,
+                message: 'Bạn không có quyền xem thống kê buổi gặp của đề tài này.',
+            });
+        }
+
         const [logs, bm03Entries] = await Promise.all([
             prisma.meetingLog.findMany({
                 where: { registrationId },

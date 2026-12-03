@@ -159,14 +159,41 @@ function buildArchiveDeadlineSummary(registration, archive, now = new Date()) {
             .filter(Boolean)
     );
 
+    const PRE_DEFENSE_STATUSES = new Set([
+        'BM03_PASSED',
+        'BM04_REVIEW',
+        'DEFENSE_READY',
+        'DEFENSE_ELIGIBLE',
+        'ELIGIBLE_BY_INSTITUTE',
+        'DECISION_ISSUED',
+        'IN_PROGRESS_BM03',
+    ]);
+    const POST_DEFENSE_STATUSES = new Set([
+        'DEFENSE_PASSED',
+        'DEFENDED',
+        'COMPLETED',
+        'PENDING_INSTITUTE_SIGNATURE',
+        'ARCHIVE_INCOMPLETE',
+        'ARCHIVE_REJECTED',
+    ]);
+
+    const regStatus = registration?.status || null;
+    const isPreDefensePhase = regStatus
+        ? (PRE_DEFENSE_STATUSES.has(regStatus) && !POST_DEFENSE_STATUSES.has(regStatus))
+        : archive?.phase === 'PRE_DEFENSE';
+
+    const hasReportWord = Boolean(archive?.reportWordFileUrl) || presentDocTypes.has('REPORT_WORD');
+    const hasReportPdf = Boolean(archive?.reportPdfFileUrl || archive?.reportFileUrl) || presentDocTypes.has('REPORT_PDF');
+    const hasAnyReport = hasReportPdf || hasReportWord;
+
     const requiredChecks = [
         {
             type: 'REPORT_WORD',
-            present: Boolean(archive?.reportWordFileUrl) || presentDocTypes.has('REPORT_WORD'),
+            present: hasReportWord,
         },
         {
             type: 'REPORT_PDF',
-            present: Boolean(archive?.reportPdfFileUrl || archive?.reportFileUrl) || presentDocTypes.has('REPORT_PDF'),
+            present: hasReportPdf,
         },
         {
             type: 'DEMO_VIDEO',
@@ -178,10 +205,30 @@ function buildArchiveDeadlineSummary(registration, archive, now = new Date()) {
         },
     ];
 
+    if (isPreDefensePhase) {
+        return {
+            phase: 'PRE_DEFENSE',
+            submittedCount: hasAnyReport ? 1 : 0,
+            totalRequired: 1,
+            isComplete: hasAnyReport,
+            missingTypes: hasAnyReport ? [] : ['REPORT_PDF'],
+            timeWindows: {
+                defenseDate,
+                softPreparationDeadlineAt,
+                defenseSnapshotAt,
+                windowClosesAt,
+                windowClosedAt,
+            },
+            isSoftDeadlinePast,
+            isWindowClosed,
+        };
+    }
+
     const missingTypes = requiredChecks.filter((item) => !item.present).map((item) => item.type);
     const submittedCount = requiredChecks.length - missingTypes.length;
 
     return {
+        phase: 'POST_DEFENSE',
         submittedCount,
         totalRequired: 4,
         isComplete: submittedCount === 4,

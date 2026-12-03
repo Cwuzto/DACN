@@ -1,4 +1,4 @@
-const { buildStudentWorkState } = require('../../src/services/studentWorkItemService');
+const { buildStudentWorkState, normalizeStudentFormLabels } = require('../../src/services/studentWorkItemService');
 
 describe('studentWorkItemService - buildStudentWorkState', () => {
     const now = new Date('2026-10-10T10:00:00.000Z');
@@ -480,4 +480,135 @@ describe('studentWorkItemService - buildStudentWorkState', () => {
             });
         }
     );
+
+    test('normalizeStudentFormLabels sanitizes legacy BM01/BM02/BM02-A/BM03/BM04 strings cleanly', () => {
+        expect(normalizeStudentFormLabels('BM03 - Báo cáo tiến độ Đợt 1 (Tuần 6)')).toBe(
+            'Phiếu theo dõi tiến độ - Đợt 1 (Tuần 6)'
+        );
+        expect(normalizeStudentFormLabels('BM03 - Báo cáo tiến độ Đợt 2 (Tuần 12)')).toBe(
+            'Phiếu theo dõi tiến độ - Đợt 2 (Tuần 12)'
+        );
+        expect(normalizeStudentFormLabels('Nộp đơn đăng ký đề tài chính thức (BM02)')).toBe(
+            'Nộp Đơn đăng ký đề tài ĐATN'
+        );
+        expect(normalizeStudentFormLabels('BM01 - Đề cương chi tiết đồ án')).toBe(
+            'Đề cương đề tài ĐATN'
+        );
+        expect(normalizeStudentFormLabels('Phiếu nhận xét của GVHD (BM04)')).toBe(
+            'Phiếu nhận xét của GVHD'
+        );
+        expect(normalizeStudentFormLabels('Nộp BM02-A trong 7 ngày')).toBe(
+            'Nộp Phiếu đề nghị điều chỉnh tên đề tài ĐATN trong 7 ngày'
+        );
+    });
+
+    test('sanitizes legacy task titles stored in DB for READY and DONE task items', () => {
+        const state = buildStudentWorkState({
+            registration: { id: 30, status: 'IN_PROGRESS' },
+            semester: baseSemester,
+            tasks: [
+                { id: 101, title: 'BM03 - Báo cáo tiến độ Đợt 1 (Tuần 6)', content: 'Nộp BM03 đợt 1', status: 'OPEN' },
+                { id: 102, title: 'Nộp đơn đăng ký đề tài chính thức (BM02)', status: 'COMPLETED', completedAt: now },
+            ],
+            allowedActions: [],
+            now,
+        });
+
+        const readyTask = state.workItems.find((w) => w.id === 'task-101');
+        expect(readyTask.title).toBe('Phiếu theo dõi tiến độ - Đợt 1 (Tuần 6)');
+        expect(readyTask.description).toBe('Nộp Phiếu theo dõi tiến độ đợt 1');
+
+        const doneTask = state.workItems.find((w) => w.id === 'task-102');
+        expect(doneTask.title).toBe('Nộp Đơn đăng ký đề tài ĐATN');
+    });
+
+    test('adds optional BM02_A work item to READY within 7-day decision window and omits after expiry', () => {
+        const publishedAt = new Date('2026-10-08T10:00:00.000Z'); // 2 days before now
+        const expectedDeadline = new Date(publishedAt.getTime() + 7 * 24 * 60 * 60 * 1000);
+
+        const withinWindow = buildStudentWorkState({
+            registration: {
+                id: 31,
+                status: 'IN_PROGRESS_BM03',
+                decisionPublishedAt: publishedAt,
+                bm02aRequests: [],
+            },
+            semester: baseSemester,
+            tasks: [],
+            allowedActions: ['REQUEST_TITLE_CHANGE'],
+            now,
+        });
+
+        const bm02aReady = withinWindow.workItems.find((w) => w.kind === 'BM02_A' && w.bucket === 'READY');
+        expect(bm02aReady).toBeDefined();
+        expect(bm02aReady).toMatchObject({
+            kind: 'BM02_A',
+            title: 'Phiếu đề nghị điều chỉnh tên đề tài ĐATN',
+            bucket: 'READY',
+            canAct: true,
+            isOptional: true,
+            target: '/student/submissions?work=BM02_A',
+            dueAt: expectedDeadline,
+            deadline: expectedDeadline,
+        });
+
+        const expiredNow = new Date('2026-10-20T10:00:00.000Z'); // > 7 days after publishedAt
+        const afterExpiry = buildStudentWorkState({
+            registration: {
+                id: 31,
+                status: 'IN_PROGRESS_BM03',
+                decisionPublishedAt: publishedAt,
+                bm02aRequests: [],
+            },
+            semester: baseSemester,
+            tasks: [],
+            allowedActions: [],
+            now: expiredNow,
+        });
+        expect(afterExpiry.workItems.find((w) => w.kind === 'BM02_A')).toBeUndefined();
+    });
+
+    test('tracks submitted BM02_A request in waiting/done state on Việc của tôi', () => {
+        const publishedAt = new Date('2026-10-08T10:00:00.000Z');
+
+        const pendingState = buildStudentWorkState({
+            registration: {
+                id: 32,
+                status: 'DECISION_ISSUED',
+                decisionPublishedAt: publishedAt,
+                bm02aRequests: [
+                    { id: 501, status: 'PENDING_ADVISOR', createdAt: new Date('2026-10-09T10:00:00.000Z') },
+                ],
+            },
+            semester: baseSemester,
+            tasks: [],
+            allowedActions: ['REQUEST_TITLE_CHANGE'],
+            now,
+        });
+
+        expect(pendingState.workItems.find((w) => w.kind === 'BM02_A' && w.bucket === 'READY')).toBeUndefined();
+        const pendingItem = pendingState.workItems.find((w) => w.kind === 'BM02_A' && w.bucket === 'DONE');
+        expect(pendingItem).toBeDefined();
+        expect(pendingItem.sourceStatus).toBe('PENDING_ADVISOR');
+        expect(pendingItem.meta?.isWaiting).toBe(true);
+        expect(pendingState.waitingStatus?.sourceStatus).toBe('PENDING_ADVISOR');
+
+        const approvedState = buildStudentWorkState({
+            registration: {
+                id: 32,
+                status: 'IN_PROGRESS',
+                decisionPublishedAt: publishedAt,
+                bm02aRequests: [
+                    { id: 501, status: 'ADJUSTMENT_ISSUED', updatedAt: new Date('2026-10-09T15:00:00.000Z') },
+                ],
+            },
+            semester: baseSemester,
+            tasks: [],
+            allowedActions: [],
+            now,
+        });
+        const doneItem = approvedState.workItems.find((w) => w.kind === 'BM02_A' && w.bucket === 'DONE');
+        expect(doneItem).toBeDefined();
+        expect(doneItem.sourceStatus).toBe('ADJUSTMENT_ISSUED');
+    });
 });

@@ -113,7 +113,7 @@ export default function BM02APrintSheet({
                 <h1 className="font-bold text-[15pt] uppercase tracking-normal mb-1">
                     PHIẾU ĐỀ NGHỊ ĐIỀU CHỈNH TÊN ĐỀ TÀI
                 </h1>
-                <p className="text-[10.5pt] italic text-slate-700">(Phiếu đề nghị điều chỉnh tên đề tài ĐATN - Cửa sổ điều chỉnh 168 giờ)</p>
+                <p className="text-[10.5pt] italic text-slate-700">(Phiếu đề nghị điều chỉnh tên đề tài ĐATN)</p>
             </div>
 
             {/* Thông tin sinh viên & đề tài */}

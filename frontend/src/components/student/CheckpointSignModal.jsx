@@ -131,9 +131,9 @@ export default function CheckpointSignModal({
                     <div className="flex items-center justify-between">
                         <span className="text-slate-500 font-medium">Kết luận của GVHD:</span>
                         {isPassed ? (
-                            <Tag color="success" className="font-semibold m-0">✓ Đạt — Cho phép tiếp tục thực hiện</Tag>
+                            <Tag color="success" icon={<CheckCircleOutlined />} className="font-semibold m-0">Đạt — Cho phép tiếp tục thực hiện</Tag>
                         ) : (
-                            <Tag color="error" className="font-semibold m-0">✕ Chưa đạt — Tạm dừng đề tài</Tag>
+                            <Tag color="error" icon={<CloseCircleOutlined />} className="font-semibold m-0">Chưa đạt — Tạm dừng đề tài</Tag>
                         )}
                     </div>
                     <div>

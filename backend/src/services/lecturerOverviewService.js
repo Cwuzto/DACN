@@ -1,5 +1,6 @@
 const prisma = require('../config/database');
 const { getDefaultSemester } = require('../utils/semesterResolver');
+const { buildTopicDecisionInfo } = require('./guidanceWorkspaceService');
 
 const MAX_STUDENTS_PER_MENTOR = 10;
 const DUE_SOON_HOURS = 72;
@@ -76,14 +77,14 @@ const resolveNextMilestoneByStatus = (reg, semester = null) => {
         case 'IN_PROGRESS_BM03':
         case 'IN_PROGRESS':
             return {
-                nextMilestone: 'BM03 - Theo dõi tiến độ & đánh giá',
+                nextMilestone: 'Theo dõi tiến độ & đánh giá',
                 nextMilestoneAt: nonBm01Task?.dueDate || null,
             };
         case 'BM03_SIGNATURE_PENDING':
-            return { nextMilestone: 'Chờ sinh viên xác nhận BM03', nextMilestoneAt: null };
+            return { nextMilestone: 'Chờ sinh viên xác nhận Phiếu theo dõi tiến độ', nextMilestoneAt: null };
         case 'BM03_PASSED':
         case 'BM04_REVIEW':
-            return { nextMilestone: 'BM04 - Phiếu nhận xét GVHD', nextMilestoneAt: null };
+            return { nextMilestone: 'Phiếu nhận xét của GVHD', nextMilestoneAt: null };
         case 'DEFENSE_READY':
         case 'DEFENSE_ELIGIBLE':
         case 'ELIGIBLE_BY_INSTITUTE':
@@ -257,6 +258,21 @@ async function buildMentorOverview({ actorId, semesterId, semester = null, now =
                         advisorSignatureEventId: true,
                         bm02ProposedTitle: true,
                         payloadHash: true,
+                    },
+                },
+                topicAssignmentDecisionItem: {
+                    include: {
+                        decision: {
+                            select: {
+                                id: true,
+                                decisionNumber: true,
+                                decisionDate: true,
+                                decisionPublishedAt: true,
+                                fileUrl: true,
+                                fileName: true,
+                                status: true,
+                            },
+                        },
                     },
                 },
             },
@@ -500,6 +516,8 @@ async function buildMentorOverview({ actorId, semesterId, semester = null, now =
         if (bm02aRequestId) allowedActions.push('REVIEW_TITLE_ADJUSTMENT');
         if (reg.status === 'BM03_PASSED') allowedActions.push('SUBMIT_BM04');
 
+        const topicDecision = buildTopicDecisionInfo(reg);
+
         return {
             registrationId: reg.id,
             studentId: reg.studentId,
@@ -512,6 +530,11 @@ async function buildMentorOverview({ actorId, semesterId, semester = null, now =
             bm02aRequestId,
             bm02SubmissionId: reg.currentBM02Submission?.id || null,
             bm02PayloadHash: reg.currentBM02Submission?.payloadHash || null,
+            topicDecision,
+            decisionId: topicDecision?.decisionId ?? null,
+            decisionNumber: topicDecision?.decisionNumber ?? reg.decisionNumber ?? null,
+            decisionDate: topicDecision?.decisionDate ?? reg.decisionDate ?? null,
+            decisionPublishedAt: topicDecision?.decisionPublishedAt ?? reg.decisionPublishedAt ?? null,
             allowedActions,
         };
     });

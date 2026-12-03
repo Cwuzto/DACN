@@ -387,6 +387,15 @@ router.post(
     councilController.removeRegistrationFromCouncil
 );
 
+router.get(
+    '/semesters/:semesterId/eligible-defense-list',
+    [
+        param('semesterId').isInt({ min: 1 }).withMessage('semesterId phải là số nguyên dương.'),
+        validateRequest,
+    ],
+    councilController.getDefenseEligibleList
+);
+
 router.post(
     '/semesters/:semesterId/publish-eligible-defense-list',
     [

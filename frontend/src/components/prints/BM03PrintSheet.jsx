@@ -24,6 +24,27 @@ export default function BM03PrintSheet({
     const studentClass = s.studentProfile?.className || s.className || s.class || s.studentClass || '....................';
     const studentCode = s.code || s.studentCode || s.studentProfile?.studentCode || '..........................';
 
+    const mentorPrefix = [
+        m.academicTitle || m.lecturerProfile?.academicTitle,
+        m.degree || m.lecturerProfile?.degree,
+    ]
+        .filter(Boolean)
+        .join(' ');
+    const mentorDisplayName = m.fullName
+        ? (mentorPrefix && !m.fullName.startsWith(mentorPrefix) ? `${mentorPrefix} ${m.fullName}` : m.fullName)
+        : '';
+
+    const departmentName = m.department || m.lecturerProfile?.department || registration?.mentor?.department || '';
+
+    const progressRatingLabels = {
+        ON_TRACK: 'Đúng tiến độ',
+        AT_RISK: 'Có nguy cơ chậm',
+        BEHIND: 'Chậm tiến độ',
+        NO_PROGRESS: 'Không có tiến độ',
+        COMPLETED: 'Đạt',
+        FAILED: 'Không đạt',
+    };
+
     const rawList = (progressRecords && progressRecords.length > 0)
         ? progressRecords
         : (meetingLogs && meetingLogs.length > 0)
@@ -45,7 +66,7 @@ export default function BM03PrintSheet({
         week: r.weekNumber || r.meetingIndex || idx + 1,
         date: r.meetingDate ? new Date(r.meetingDate).toLocaleDateString('vi-VN') : (r.date || '...../...../202...'),
         plan: r.taskContent || r.plan || r.discussionContent || r.studentCompletedWork || '—',
-        comment: r.mentorFeedback || r.comment || (r.progressRating ? `Đánh giá: ${r.progressRating === 'ON_TRACK' ? 'Đúng tiến độ' : r.progressRating}${r.remainingIssues ? `. ${r.remainingIssues}` : ''}` : 'Chưa có nhận xét'),
+        comment: r.mentorFeedback || r.comment || (r.progressRating ? `Đánh giá: ${progressRatingLabels[r.progressRating] || r.progressRating}${r.remainingIssues ? `. ${r.remainingIssues}` : ''}` : 'Chưa có nhận xét'),
     }));
 
     const midtermEval = bm03Record?.midtermStageEvaluation || bm03Record?.stageEvaluations?.find((e) => e.stage === 'MIDTERM');
@@ -97,7 +118,9 @@ export default function BM03PrintSheet({
                 <div className="w-[48%]">
                     <p className="font-normal text-[10.5pt] uppercase tracking-tight">TRƯỜNG ĐẠI HỌC THỦ DẦU MỘT</p>
                     <p className="font-bold text-[11.5pt] uppercase tracking-tight">VIỆN CÔNG NGHỆ SỐ</p>
-                    <p className="font-semibold text-[10pt] uppercase tracking-tight">BỘ MÔN: KỸ THUẬT PHẦN MỀM &amp; HTTT</p>
+                    {departmentName && departmentName.toUpperCase() !== 'VIỆN CÔNG NGHỆ SỐ' && (
+                        <p className="font-semibold text-[10pt] uppercase tracking-tight">{departmentName}</p>
+                    )}
                     <div className="w-24 h-[1px] bg-black mx-auto mt-1" />
                 </div>
                 <div className="w-[50%]">
@@ -124,14 +147,19 @@ export default function BM03PrintSheet({
             {/* Thông tin sinh viên & đề tài */}
             <div className="mb-3 text-[11pt] leading-relaxed pl-1 space-y-1">
                 <p>
-                    Họ tên sinh viên: <strong>{s.fullName || '...................................................'}</strong>
+                    1. Họ tên sinh viên: <strong>{s.fullName || '...................................................'}</strong>
                     &nbsp;&nbsp;MSSV: <strong>{studentCode}</strong>
                     &nbsp;&nbsp;Lớp: <strong>{studentClass}</strong>
                 </p>
-                <p>
+                <p className="pl-4">
                     Điện thoại: <strong>{s.phone || '....................'}</strong>
                     &nbsp;&nbsp;&nbsp;&nbsp;Email: <strong>{s.email || '....................'}</strong>
                 </p>
+                {mentorDisplayName && (
+                    <p className="pl-4">
+                        Cán bộ hướng dẫn: <strong>{mentorDisplayName}</strong>
+                    </p>
+                )}
                 <div className="pt-1">
                     <p>2. Tên đề tài:</p>
                     <p className="pl-4 uppercase font-bold text-[10.5pt] text-slate-900 py-0.5">
@@ -253,7 +281,7 @@ export default function BM03PrintSheet({
                             {bm03Record?.advisorSignedAt ? (
                                 <div className="mt-2 text-[9.5pt] text-emerald-800">
                                     <p className="font-semibold">Đã xác thực nội bộ</p>
-                                    {m.fullName && <p className="font-semibold text-black">{m.fullName}</p>}
+                                    {mentorDisplayName && <p className="font-semibold text-black">{mentorDisplayName}</p>}
                                     <p className="text-[8.5pt] text-slate-600">{new Date(bm03Record.advisorSignedAt).toLocaleString('vi-VN')}</p>
                                 </div>
                             ) : (

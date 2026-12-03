@@ -363,7 +363,14 @@ export default function SubmittedFormsManager({
         });
 
         // 4. Phiếu theo dõi tiến độ
-        const hasProgressData = Boolean(progressRecord) || meetingLogs.length > 0 || checkpoints.length > 0;
+        const hasProgressData =
+            meetingLogs.length > 0 ||
+            checkpoints.length > 0 ||
+            Boolean(
+                progressRecord?.finalizedAt ||
+                progressRecord?.studentSignedAt ||
+                progressRecord?.advisorSignedAt
+            );
         if (hasProgressData) {
             const progressFinalized = Boolean(
                 progressRecord?.advisorSignedAt ||
@@ -416,25 +423,27 @@ export default function SubmittedFormsManager({
             });
         }
 
-        // 5. Phiếu nhận xét
-        if (evaluationRecord) {
-            const evalFinalized = Boolean(
+        // 5. Phiếu nhận xét (chỉ hiển thị khi GVHD đã ký/hoàn tất, không hiển thị bản DRAFT)
+        const evalFinalized = Boolean(
+            evaluationRecord &&
+            evaluationRecord.status !== 'DRAFT' &&
+            (
                 evaluationRecord.isLocked ||
-                evaluationRecord.status === 'OFFICIAL' ||
+                ['OFFICIAL', 'SIGNED_APPROVED', 'COMPLETED', 'PENDING_INSTITUTE_REVIEW'].includes(evaluationRecord.status) ||
                 (evaluationRecord.signedAt && evaluationRecord.lecturerSignature)
-            );
-            let statusCategory = 'PENDING';
-            let statusLabel = 'Đang đánh giá';
-            if (evalFinalized) {
-                statusCategory = 'APPROVED';
-                statusLabel = 'Đã ký chính thức';
-            } else if (
+            )
+        );
+        if (evalFinalized) {
+            const statusCategory =
                 evaluationRecord.defenseEligibility === 'NOT_ELIGIBLE' ||
                 evaluationRecord.isEligibleForDefense === false
-            ) {
-                statusCategory = 'NEEDS_REVISION';
-                statusLabel = 'Không đủ điều kiện';
-            }
+                    ? 'NEEDS_REVISION'
+                    : 'APPROVED';
+            const statusLabel =
+                evaluationRecord.defenseEligibility === 'NOT_ELIGIBLE' ||
+                evaluationRecord.isEligibleForDefense === false
+                    ? 'Không đủ điều kiện'
+                    : 'Đã ký chính thức';
 
             const evalPdfUrl = evaluationRecord?.finalPdfFileUrl || dossierRecord?.bm04Record?.finalPdfFileUrl || null;
 
@@ -442,7 +451,7 @@ export default function SubmittedFormsManager({
                 key: 'advisor-evaluation-form',
                 kind: 'ADVISOR_EVALUATION',
                 formName: 'Phiếu nhận xét',
-                versionLabel: evalFinalized ? 'Chính thức' : 'Bản nháp',
+                versionLabel: 'Chính thức',
                 fileName:
                     evaluationRecord.defenseEligibility === 'ELIGIBLE' || evaluationRecord.isEligibleForDefense === true
                         ? 'Đề nghị cho bảo vệ'
@@ -460,13 +469,11 @@ export default function SubmittedFormsManager({
                 assetId: null,
                 fileUrl: evalPdfUrl,
                 canViewDetail: true,
-                canPrintA4: evalFinalized,
-                printDisabledReason: evalFinalized
-                    ? ''
-                    : 'Phiếu nhận xét chỉ có thể in bản A4 sau khi giảng viên hướng dẫn ký chính thức.',
+                canPrintA4: true,
+                printDisabledReason: '',
                 detailData: {
                     evaluationRecord,
-                    evalFinalized,
+                    evalFinalized: true,
                 },
             });
         }

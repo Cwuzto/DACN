@@ -47,7 +47,16 @@ export const useClearanceCertificate = (scope, registrationId, enabled = true) =
     enabled: Boolean(registrationId) && enabled,
 });
 
+export const PRE_DEFENSE_STATUSES = [
+    'BM03_PASSED',
+    'BM04_REVIEW',
+    'DEFENSE_READY',
+    'DEFENSE_ELIGIBLE',
+    'ELIGIBLE_BY_INSTITUTE',
+];
+
 export const canUploadArchive = status => [
-    'BM03_PASSED', 'DEFENSE_READY', 'DEFENSE_PASSED', 'DEFENDED', 'COMPLETED',
+    ...PRE_DEFENSE_STATUSES,
+    'DEFENSE_PASSED', 'DEFENDED', 'COMPLETED',
     'ARCHIVE_INCOMPLETE', 'ARCHIVE_REJECTED', 'PENDING_INSTITUTE_SIGNATURE',
 ].includes(status);

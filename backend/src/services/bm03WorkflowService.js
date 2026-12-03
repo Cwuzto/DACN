@@ -3,7 +3,66 @@ const { resolveEffectiveTopicTitle } = require('./topicTitleResolverService');
 const { computeCanonicalPayloadHash, recordSignatureEvent } = require('./electronicSignatureService');
 const { generateImmutableAcademicPdf } = require('./academicPdfService');
 const { validateAcademicScope } = require('./academicScopeService');
-const { safeNotify } = require('./notificationService');
+const { safeNotify, safeNotifyMany } = require('./notificationService');
+
+const BLOCKED_BM03_MEETING_STATUSES = new Set([
+    'PENDING',
+    'APPROVED',
+    'MENTOR_APPROVED',
+    'REGISTERED',
+    'REJECTED',
+    'DROPPED',
+    'CANCELLED',
+    'NOT_ELIGIBLE_FOR_DEFENSE',
+    'AUTO_NOT_ELIGIBLE',
+    'DEFENSE_FAILED',
+    'COMPLETED',
+]);
+
+function isBlockedBM03MeetingStatus(status) {
+    if (!status || typeof status !== 'string') return false;
+    return BLOCKED_BM03_MEETING_STATUSES.has(status)
+        || status.startsWith('BM01_')
+        || status.startsWith('BM02_')
+        || status.startsWith('TERMINATED');
+}
+
+async function findInstituteStopReviewerUserIds(db, excludeUserId = null) {
+    if (typeof db?.user?.findMany !== 'function') {
+        return [];
+    }
+    try {
+        const users = await db.user.findMany({
+            where: {
+                isActive: true,
+                OR: [
+                    { role: 'ADMIN' },
+                    {
+                        permissionGroups: {
+                            some: {
+                                permissionGroup: {
+                                    permissions: {
+                                        some: {
+                                            permission: {
+                                                code: { in: ['BM03_STOP_REVIEW', 'INSTITUTE_OPERATIONS_MANAGE'] },
+                                            },
+                                        },
+                                    },
+                                },
+                            },
+                        },
+                    },
+                ],
+            },
+            select: { id: true },
+            take: 30,
+        });
+        const uniqueIds = Array.from(new Set((users || []).map((u) => u.id).filter(Boolean)));
+        return excludeUserId ? uniqueIds.filter((id) => id !== excludeUserId) : uniqueIds;
+    } catch (_) {
+        return [];
+    }
+}
 
 class BM03WorkflowError extends Error {
     constructor(message, code, statusCode = 400) {
@@ -48,31 +107,17 @@ function assertBM03StageWindow({ registration, stage, now = new Date() }) {
     const windows = resolveBM03StageWindows(registration);
 
     if (stage === 'MIDTERM') {
-        if (!windows.hasRawMidterm || !windows.midtermOpenAt) {
+        if (windows.midtermOpenAt && nowDate.getTime() < windows.midtermOpenAt.getTime()) {
             throw new BM03WorkflowError(
-                'Đợt đồ án chưa cấu hình ngày mở đánh giá giữa kỳ (BM03).',
-                'BM03_MIDTERM_WINDOW_NOT_CONFIGURED',
-                409,
-            );
-        }
-        if (nowDate.getTime() < windows.midtermOpenAt.getTime()) {
-            throw new BM03WorkflowError(
-                `Chưa đến ngày mở đánh giá giữa kỳ BM03 (${windows.midtermOpenAt.toISOString().split('T')[0]}).`,
+                `Chưa đến ngày mở đánh giá giữa kỳ Phiếu theo dõi tiến độ (${windows.midtermOpenAt.toISOString().split('T')[0]}).`,
                 'BM03_MIDTERM_NOT_OPEN_YET',
                 409,
             );
         }
     } else if (stage === 'FINAL') {
-        if (!windows.hasRawFinal || !windows.finalOpenAt) {
+        if (windows.finalOpenAt && nowDate.getTime() < windows.finalOpenAt.getTime()) {
             throw new BM03WorkflowError(
-                'Đợt đồ án chưa cấu hình ngày bắt đầu chốt BM03 cuối kỳ.',
-                'BM03_FINAL_WINDOW_NOT_CONFIGURED',
-                409,
-            );
-        }
-        if (nowDate.getTime() < windows.finalOpenAt.getTime()) {
-            throw new BM03WorkflowError(
-                `Chưa đến ngày bắt đầu chốt BM03 cuối kỳ (${windows.finalOpenAt.toISOString().split('T')[0]}).`,
+                `Chưa đến ngày bắt đầu chốt Phiếu theo dõi tiến độ cuối kỳ (${windows.finalOpenAt.toISOString().split('T')[0]}).`,
                 'BM03_FINAL_NOT_OPEN_YET',
                 409,
             );
@@ -285,6 +330,8 @@ async function getOrCreateBM03Record(registrationId, options = {}) {
  * Editing creates v2 superseding v1 (supersedesEntryId).
  */
 async function createBM03Meeting(input, options = {}) {
+    let notifyContext = null;
+
     const execute = async (tx) => {
         const {
             registrationId,
@@ -323,15 +370,23 @@ async function createBM03Meeting(input, options = {}) {
             );
         }
 
+        if (isBlockedBM03MeetingStatus(registration.status)) {
+            throw new BM03WorkflowError(
+                'Chỉ được tạo buổi hướng dẫn sau khi đã ban hành Quyết định giao đề tài và đề tài đang thực hiện.',
+                'INVALID_REGISTRATION_STATUS_FOR_BM03',
+                409,
+            );
+        }
+
         const bm03Record = await getOrCreateBM03Record(regId, { ...options, tx });
 
         if (bm03Record.isClosedEarly) {
-            throw new BM03WorkflowError('Hồ sơ BM03 đã được đóng sớm do dừng đề tài.', 'BM03_ALREADY_CLOSED', 409);
+            throw new BM03WorkflowError('Hồ sơ Phiếu theo dõi tiến độ đã được đóng sớm do dừng đề tài.', 'BM03_ALREADY_CLOSED', 409);
         }
 
         if (await hasPendingStopReview(tx, registration)) {
             throw new BM03WorkflowError(
-                'Nhật ký BM03 đang ở trạng thái chỉ đọc trong thời gian chờ Viện thẩm định đề nghị dừng.',
+                'Nhật ký Phiếu theo dõi tiến độ đang ở trạng thái chỉ đọc trong thời gian chờ Viện thẩm định đề nghị dừng.',
                 'BM03_READONLY_STOP_REVIEW_PENDING',
                 409,
             );
@@ -339,7 +394,7 @@ async function createBM03Meeting(input, options = {}) {
 
         if (bm03Record.advisorSignedAt) {
             throw new BM03WorkflowError(
-                'Hồ sơ BM03 đã được giảng viên hướng dẫn ký toàn phiếu, không thể thêm buổi họp mới.',
+                'Phiếu theo dõi tiến độ đã được giảng viên hướng dẫn ký toàn phiếu, không thể thêm buổi họp mới.',
                 'BM03_ALREADY_SIGNED',
                 409,
             );
@@ -405,11 +460,38 @@ async function createBM03Meeting(input, options = {}) {
             },
         });
 
+        if (registration.status === 'DECISION_ISSUED' && typeof tx.topicRegistration?.update === 'function') {
+            await tx.topicRegistration.update({
+                where: { id: regId },
+                data: { status: 'IN_PROGRESS_BM03' },
+            });
+        }
+
+        notifyContext = {
+            studentId: registration.studentId || null,
+            topicTitle: bm03Record.effectiveTitleSnapshot || registration.topic?.title || '',
+            meetingDate: new Date(meetingDate),
+        };
+
         return created;
     };
 
-    if (options.tx) return execute(options.tx);
-    return prisma.$transaction(execute);
+    const result = options.tx ? await execute(options.tx) : await prisma.$transaction(execute);
+
+    if (notifyContext?.studentId) {
+        const formattedDate = Number.isNaN(notifyContext.meetingDate.getTime())
+            ? ''
+            : ` ngày ${notifyContext.meetingDate.toISOString().split('T')[0]}`;
+        await safeNotify({
+            userId: notifyContext.studentId,
+            title: 'GVHD đã ghi nhận buổi hướng dẫn mới',
+            content: `GVHD vừa cập nhật nhật ký buổi gặp${formattedDate} trên Phiếu theo dõi tiến độ${notifyContext.topicTitle ? ` cho đề tài "${notifyContext.topicTitle}"` : ''}. Vui lòng kiểm tra nhiệm vụ tiếp theo.`,
+            type: 'TASK_REMINDER',
+            referenceUrl: '/student/submissions?work=BM03',
+        }, 'createBM03Meeting');
+    }
+
+    return result;
 }
 
 /**
@@ -509,6 +591,8 @@ async function signBM03Meeting(input, options = {}) {
  * Wrapped in prisma.$transaction for multi-table atomicity.
  */
 async function submitStageEvaluation(input, options = {}) {
+    let stopNotifyContext = null;
+
     const execute = async (tx) => {
         const { registrationId, advisorId, stage, comments, decision, idempotencyKey } = input || {};
 
@@ -536,6 +620,7 @@ async function submitStageEvaluation(input, options = {}) {
             where: { id: regId },
             include: {
                 topic: true,
+                student: true,
                 semester: { include: { lockedPolicyVersion: true } },
                 periodPolicyVersion: true,
             },
@@ -639,13 +724,41 @@ async function submitStageEvaluation(input, options = {}) {
                 where: { id: regId },
                 data: { status: 'STOP_REVIEW_PENDING' },
             });
+
+            stopNotifyContext = {
+                advisorId: advId,
+                studentName: registration.student?.fullName || '',
+                studentCode: registration.student?.code || '',
+                topicTitle: bm03Record.effectiveTitleSnapshot || registration.topic?.title || '',
+                stageLabel: stage === 'MIDTERM' ? 'giữa kỳ' : 'cuối kỳ',
+            };
         }
 
         return { stageEvaluation, stopReview };
     };
 
-    if (options.tx) return execute(options.tx);
-    return prisma.$transaction(execute);
+    const result = options.tx ? await execute(options.tx) : await prisma.$transaction(execute);
+
+    if (stopNotifyContext) {
+        const reviewerIds = await findInstituteStopReviewerUserIds(options.prisma || prisma, stopNotifyContext.advisorId);
+        if (reviewerIds.length > 0) {
+            const studentLabel = stopNotifyContext.studentName
+                ? `${stopNotifyContext.studentName}${stopNotifyContext.studentCode ? ` (${stopNotifyContext.studentCode})` : ''}`
+                : 'sinh viên';
+            await safeNotifyMany(
+                reviewerIds.map((userId) => ({
+                    userId,
+                    title: 'Có đề nghị dừng đề tài cần Viện thẩm định',
+                    content: `GVHD đã đề nghị dừng đề tài tại đánh giá ${stopNotifyContext.stageLabel} trên Phiếu theo dõi tiến độ đối với ${studentLabel}${stopNotifyContext.topicTitle ? ` (đề tài "${stopNotifyContext.topicTitle}")` : ''}. Vui lòng xem xét thẩm định.`,
+                    type: 'APPROVAL',
+                    referenceUrl: '/lecturer/institute',
+                })),
+                'submitStageEvaluation:PROPOSE_STOP',
+            );
+        }
+    }
+
+    return result;
 }
 
 /**
@@ -654,6 +767,8 @@ async function submitStageEvaluation(input, options = {}) {
  * Single extension only; second request fails with 409 EXTENSION_QUOTA_EXHAUSTED.
  */
 async function requestMoreInfoForStopReview(input, options = {}) {
+    let notifyContext = null;
+
     const execute = async (tx) => {
         const { stopReviewId, reviewerId, note } = input || {};
 
@@ -665,7 +780,10 @@ async function requestMoreInfoForStopReview(input, options = {}) {
             where: { id: stopId },
             include: {
                 registration: {
-                    include: { topic: { include: { mentor: true } } },
+                    include: {
+                        student: true,
+                        topic: { include: { mentor: true } },
+                    },
                 },
             },
         });
@@ -719,11 +837,30 @@ async function requestMoreInfoForStopReview(input, options = {}) {
             throw new BM03WorkflowError('Không thể gia hạn yêu cầu bổ sung thông tin.', 'EXTENSION_FAILED_CONFLICT', 409);
         }
 
+        notifyContext = {
+            mentorId: stopReview.registration?.topic?.mentorId || null,
+            studentName: stopReview.registration?.student?.fullName || '',
+            topicTitle: stopReview.registration?.topic?.title || '',
+            note: note ? String(note).trim() : '',
+        };
+
         return await tx.instituteStopReview.findUnique({ where: { id: stopId } });
     };
 
-    if (options.tx) return execute(options.tx);
-    return prisma.$transaction(execute);
+    const result = options.tx ? await execute(options.tx) : await prisma.$transaction(execute);
+
+    if (notifyContext?.mentorId) {
+        const studentLabel = notifyContext.studentName ? `sinh viên ${notifyContext.studentName}` : 'sinh viên';
+        await safeNotify({
+            userId: notifyContext.mentorId,
+            title: 'Viện yêu cầu bổ sung minh chứng đề nghị dừng đề tài',
+            content: `Viện yêu cầu bổ sung thông tin/minh chứng cho đề nghị dừng đề tài trên Phiếu theo dõi tiến độ của ${studentLabel}${notifyContext.topicTitle ? ` ("${notifyContext.topicTitle}")` : ''}${notifyContext.note ? `. Ghi chú: ${notifyContext.note}` : ''}.`,
+            type: 'APPROVAL',
+            referenceUrl: '/lecturer/progress',
+        }, 'requestMoreInfoForStopReview');
+    }
+
+    return result;
 }
 
 /**
@@ -733,6 +870,8 @@ async function requestMoreInfoForStopReview(input, options = {}) {
  * Wrapped in prisma.$transaction with strict concurrency guard.
  */
 async function decideStopReview(input, options = {}) {
+    let notifyContext = null;
+
     const execute = async (tx) => {
         const { stopReviewId, reviewerId, decision, reason } = input || {};
 
@@ -748,7 +887,10 @@ async function decideStopReview(input, options = {}) {
             where: { id: stopId },
             include: {
                 registration: {
-                    include: { topic: { include: { mentor: true } } },
+                    include: {
+                        student: true,
+                        topic: { include: { mentor: true } },
+                    },
                 },
             },
         });
@@ -823,11 +965,54 @@ async function decideStopReview(input, options = {}) {
             });
         }
 
+        notifyContext = {
+            studentId: stopReview.registration?.studentId || null,
+            mentorId: stopReview.registration?.topic?.mentorId || null,
+            studentName: stopReview.registration?.student?.fullName || '',
+            topicTitle: stopReview.registration?.topic?.title || '',
+            decision,
+            reason: reason ? String(reason).trim() : '',
+        };
+
         return await tx.instituteStopReview.findUnique({ where: { id: stopId } });
     };
 
-    if (options.tx) return execute(options.tx);
-    return prisma.$transaction(execute);
+    const result = options.tx ? await execute(options.tx) : await prisma.$transaction(execute);
+
+    if (notifyContext) {
+        const isStopped = notifyContext.decision === 'APPROVE_STOP';
+        const topicSuffix = notifyContext.topicTitle ? ` "${notifyContext.topicTitle}"` : '';
+        const reasonSuffix = notifyContext.reason ? ` Lý do: ${notifyContext.reason}.` : '';
+        const studentLabel = notifyContext.studentName ? `sinh viên ${notifyContext.studentName}` : 'sinh viên';
+
+        if (notifyContext.studentId) {
+            await safeNotify({
+                userId: notifyContext.studentId,
+                title: isStopped ? 'Thông báo dừng thực hiện đề tài' : 'Viện cho phép tiếp tục thực hiện đề tài',
+                content: isStopped
+                    ? `Viện đã phê duyệt đề nghị dừng thực hiện đề tài${topicSuffix} theo Phiếu theo dõi tiến độ.${reasonSuffix}`
+                    : `Viện không phê duyệt đề nghị dừng đề tài${topicSuffix}. Bạn được phép tiếp tục thực hiện đề tài và cập nhật Phiếu theo dõi tiến độ.${reasonSuffix}`,
+                type: 'APPROVAL',
+                referenceUrl: '/student/submissions?work=BM03',
+            }, `decideStopReview:${notifyContext.decision}:student`);
+        }
+
+        if (notifyContext.mentorId) {
+            await safeNotify({
+                userId: notifyContext.mentorId,
+                title: isStopped
+                    ? 'Viện đã phê duyệt dừng đề tài'
+                    : 'Viện không phê duyệt dừng đề tài — Cho tiếp tục thực hiện',
+                content: isStopped
+                    ? `Viện đã phê duyệt đề nghị dừng đề tài${topicSuffix} của ${studentLabel} trên Phiếu theo dõi tiến độ.${reasonSuffix}`
+                    : `Viện không phê duyệt đề nghị dừng đề tài${topicSuffix} của ${studentLabel}. Đề tài tiếp tục thực hiện theo Phiếu theo dõi tiến độ.${reasonSuffix}`,
+                type: 'APPROVAL',
+                referenceUrl: '/lecturer/progress',
+            }, `decideStopReview:${notifyContext.decision}:mentor`);
+        }
+    }
+
+    return result;
 }
 
 /**
@@ -950,8 +1135,8 @@ async function advisorSignWholeBM03(input, options = {}) {
     if (notifyStudentId) {
         await safeNotify({
             userId: notifyStudentId,
-            title: 'Yêu cầu ký xác nhận biên bản tiến độ BM03',
-            content: `GVHD đã chốt và ký biên bản theo dõi tiến độ BM03${notifyTopicTitle ? ` cho đề tài "${notifyTopicTitle}"` : ''}. Vui lòng kiểm tra và ký xác nhận trong vòng 48 giờ.`,
+            title: 'Yêu cầu ký xác nhận Phiếu theo dõi tiến độ',
+            content: `GVHD đã chốt và ký Phiếu theo dõi tiến độ${notifyTopicTitle ? ` cho đề tài "${notifyTopicTitle}"` : ''}. Vui lòng kiểm tra và ký xác nhận trong vòng 48 giờ.`,
             type: 'TASK_REMINDER',
             referenceUrl: '/student/submissions?work=BM03_ACK',
         }, 'advisorSignWholeBM03');
@@ -1154,7 +1339,7 @@ async function studentAcknowledgeBM03(input, options = {}) {
                 await tx.task.create({
                     data: {
                         registrationId: record.registrationId,
-                        title: 'Phiếu nhận xét của GVHD (BM04)',
+                        title: 'Phiếu nhận xét của GVHD',
                         content: 'Đánh giá kết quả thực hiện đồ án tốt nghiệp của sinh viên',
                         taskType: 'BM04',
                         status: 'OPEN',
@@ -1179,10 +1364,10 @@ async function studentAcknowledgeBM03(input, options = {}) {
         const studentLabel = notifyStudentName ? `Sinh viên ${notifyStudentName}` : 'Sinh viên';
         await safeNotify({
             userId: notifyMentorId,
-            title: isDeclined ? 'Sinh viên từ chối ký xác nhận BM03' : 'Sinh viên đã ký xác nhận BM03',
+            title: isDeclined ? 'Sinh viên từ chối ký xác nhận Phiếu theo dõi tiến độ' : 'Sinh viên đã ký xác nhận Phiếu theo dõi tiến độ',
             content: isDeclined
-                ? `${studentLabel} đã từ chối ký xác nhận biên bản tiến độ BM03. Lý do: ${notifyComment || 'Không nêu rõ'}.`
-                : `${studentLabel} đã ký xác nhận biên bản tiến độ BM03${notifyComment ? ` (Ý kiến: ${notifyComment})` : ''}.`,
+                ? `${studentLabel} đã từ chối ký xác nhận Phiếu theo dõi tiến độ. Lý do: ${notifyComment || 'Không nêu rõ'}.`
+                : `${studentLabel} đã ký xác nhận Phiếu theo dõi tiến độ${notifyComment ? ` (Ý kiến: ${notifyComment})` : ''}.`,
             type: 'APPROVAL',
             referenceUrl: notifyRegistrationId ? `/lecturer/students/${notifyRegistrationId}` : '/lecturer/approvals',
         }, `studentAcknowledgeBM03:${notifyAction}`);

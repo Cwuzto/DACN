@@ -260,7 +260,7 @@ describe('BM03 Stage Windows, Policy Snapshot & BM01 PDF Lock', () => {
     });
 
     describe('assertBM03StageWindow & Stage Evaluation Route Gates', () => {
-        it('returns 409 when bm03MidtermEvaluationOpenAt is missing even if Semester.midtermReportDate is in the past', async () => {
+        it('allows MIDTERM evaluation when bm03MidtermEvaluationOpenAt is null (unconfigured)', async () => {
             mockTopicRegistration.findUnique.mockResolvedValue({
                 id: registrationId,
                 studentId,
@@ -274,6 +274,26 @@ describe('BM03 Stage Windows, Policy Snapshot & BM01 PDF Lock', () => {
                 },
                 periodPolicyVersion: null,
             });
+            mockBM03ProgressRecord.findUnique.mockResolvedValue({
+                id: 100,
+                registrationId,
+                effectiveTitleSnapshot: 'Đề tài A',
+                isClosedEarly: false,
+                midtermStageEvaluationId: null,
+                finalStageEvaluationId: null,
+            });
+            mockBM03StageEvaluation.create.mockResolvedValue({
+                id: 201,
+                bm03RecordId: 100,
+                registrationId,
+                stage: 'MIDTERM',
+                decision: 'CONTINUE',
+                comments: 'Nhận xét giữa kỳ',
+            });
+            mockBM03ProgressRecord.update.mockResolvedValue({
+                id: 100,
+                midtermStageEvaluationId: 201,
+            });
 
             const res = await request(app)
                 .post(`/api/bm03/${registrationId}/midterm-evaluation`)
@@ -283,9 +303,8 @@ describe('BM03 Stage Windows, Policy Snapshot & BM01 PDF Lock', () => {
                     decision: 'CONTINUE',
                 });
 
-            expect(res.status).toBe(409);
-            expect(res.body.code).toBe('BM03_MIDTERM_WINDOW_NOT_CONFIGURED');
-            expect(mockBM03StageEvaluation.create).not.toHaveBeenCalled();
+            expect(res.status).toBe(201);
+            expect(mockBM03StageEvaluation.create).toHaveBeenCalledTimes(1);
         });
 
         it('returns 409 when calling MIDTERM before bm03MidtermEvaluationOpenAt', async () => {

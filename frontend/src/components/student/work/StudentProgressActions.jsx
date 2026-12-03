@@ -10,7 +10,6 @@ import {
     Input,
     Space,
     Divider,
-    Tooltip,
     Table,
 } from 'antd';
 import {
@@ -117,6 +116,17 @@ export default function StudentProgressActions({
             });
     }, [bm03Record, meetingLogs]);
 
+    // Check BM03 data existence (hide View/Print buttons when no progress data exists)
+    const hasBm03Data = Boolean(
+        activeMeetingLogs.length > 0 ||
+        bm03Record?.finalizedAt ||
+        bm03Record?.studentSignedAt ||
+        bm03Record?.advisorSignedAt ||
+        bm03Record?.finalPdfFileUrl ||
+        bm03Record?.midtermEvaluation ||
+        bm03Record?.finalStageEvaluation
+    );
+
     // Check BM03 48h status
     const isBm03AdvisorSigned = Boolean(bm03Record?.advisorSignedAt);
     const isBm03AckProcessed = [
@@ -127,7 +137,8 @@ export default function StudentProgressActions({
     ].includes(bm03Record?.studentAckStatus);
 
     const isBm03AckPending =
-        (kind === 'BM03_ACK' || bm03Record?.studentAckStatus === 'PENDING') &&
+        (kind === 'BM03_ACK' ||
+            ['PENDING', 'PENDING_STUDENT_ACKNOWLEDGEMENT'].includes(bm03Record?.studentAckStatus)) &&
         isBm03AdvisorSigned &&
         !isBm03AckProcessed;
 
@@ -136,7 +147,11 @@ export default function StudentProgressActions({
     const isBm04Signed = Boolean(
         activeBm04 &&
         activeBm04.status !== 'DRAFT' &&
-        (activeBm04.isLocked || ['SIGNED_APPROVED', 'COMPLETED', 'PENDING_INSTITUTE_REVIEW'].includes(activeBm04.status))
+        (
+            activeBm04.isLocked ||
+            ['OFFICIAL', 'SIGNED_APPROVED', 'COMPLETED', 'PENDING_INSTITUTE_REVIEW'].includes(activeBm04.status) ||
+            (activeBm04.signedAt && activeBm04.lecturerSignature)
+        )
     );
 
     // Defense results publication check (immutable security rule)
@@ -283,21 +298,24 @@ export default function StudentProgressActions({
                     </Button>
                 )}
 
-                {/* BM03 Meeting Log & Print Buttons */}
-                <Button
-                    icon={<EyeOutlined />}
-                    onClick={() => setMeetingDrawerOpen(true)}
-                >
-                    Xem nhật ký tiến độ
-                </Button>
+                {/* BM03 Meeting Log & Print Buttons (chỉ hiển thị khi đã có dữ liệu tiến độ) */}
+                {hasBm03Data && (
+                    <>
+                        <Button
+                            icon={<EyeOutlined />}
+                            onClick={() => setMeetingDrawerOpen(true)}
+                        >
+                            Xem nhật ký tiến độ
+                        </Button>
 
-                <Button
-                    icon={<PrinterOutlined />}
-                    onClick={handleOpenBM03Print}
-                    disabled={activeMeetingLogs.length === 0 && !bm03Record}
-                >
-                    In Phiếu theo dõi tiến độ
-                </Button>
+                        <Button
+                            icon={<PrinterOutlined />}
+                            onClick={handleOpenBM03Print}
+                        >
+                            In Phiếu theo dõi tiến độ
+                        </Button>
+                    </>
+                )}
 
                 {/* Checkpoint Signing or Appeal Button */}
                 {(kind === 'CHECKPOINT_SUBMIT' || kind === 'CHECKPOINT_VIEW' || kind === 'BM03_APPEAL' || (checkpoints && checkpoints.length > 0)) && (
@@ -309,39 +327,25 @@ export default function StudentProgressActions({
                     </Button>
                 )}
 
-                {/* BM04 View & Print Buttons */}
-                <Tooltip
-                    title={
-                        !isBm04Signed
-                            ? 'Phiếu nhận xét chưa được giảng viên hướng dẫn ký duyệt hoàn tất.'
-                            : undefined
-                    }
-                >
-                    <Button
-                        icon={<EyeOutlined />}
-                        onClick={handleViewBM04}
-                        disabled={!isBm04Signed}
-                        loading={bm04Loading}
-                    >
-                        Xem Phiếu nhận xét
-                    </Button>
-                </Tooltip>
+                {/* BM04 View & Print Buttons (chỉ hiển thị khi GVHD đã ký hoàn tất) */}
+                {isBm04Signed && (
+                    <>
+                        <Button
+                            icon={<EyeOutlined />}
+                            onClick={handleViewBM04}
+                            loading={bm04Loading}
+                        >
+                            Xem Phiếu nhận xét
+                        </Button>
 
-                <Tooltip
-                    title={
-                        !isBm04Signed
-                            ? 'Phiếu nhận xét chưa được giảng viên hướng dẫn ký duyệt hoàn tất.'
-                            : undefined
-                    }
-                >
-                    <Button
-                        icon={<PrinterOutlined />}
-                        onClick={handleOpenBM04Print}
-                        disabled={!isBm04Signed}
-                    >
-                        In Phiếu nhận xét
-                    </Button>
-                </Tooltip>
+                        <Button
+                            icon={<PrinterOutlined />}
+                            onClick={handleOpenBM04Print}
+                        >
+                            In Phiếu nhận xét
+                        </Button>
+                    </>
+                )}
             </Space>
 
             {/* Modal Xác Nhận BM03 48 Giờ */}
@@ -531,15 +535,19 @@ export default function StudentProgressActions({
                                 },
                                 {
                                     title: 'Nội dung trao đổi',
-                                    dataIndex: 'content',
                                     key: 'content',
-                                    render: (text) => text || '---',
+                                    render: (_, r) =>
+                                        r.discussionContent ||
+                                        r.studentCompletedWork ||
+                                        r.studentWorkSummary ||
+                                        r.content ||
+                                        '---',
                                 },
                                 {
                                     title: 'Nhiệm vụ sinh viên',
-                                    dataIndex: 'studentTasks',
                                     key: 'studentTasks',
-                                    render: (text) => text || '---',
+                                    render: (_, r) =>
+                                        r.nextTasks || r.nextPlan || r.studentTasks || '---',
                                 },
                                 {
                                     title: 'Trạng thái',

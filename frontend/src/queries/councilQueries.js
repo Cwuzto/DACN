@@ -102,6 +102,10 @@ export const useCouncilMutation = (scope, semesterId) => {
             if (['reopenResults', 'replaceCouncilMember', 'publishEligibleDefenseList'].includes(action)) {
                 requests.push(client.invalidateQueries({ queryKey: queryKeys.grading.all(scope), predicate: query => !query.queryKey.at(-1)?.semesterId || String(query.queryKey.at(-1)?.semesterId) === String(semesterId) }));
             }
+            if (action === 'publishEligibleDefenseList') {
+                requests.push(client.invalidateQueries({ queryKey: queryKeys.semesters.all(scope) }));
+                requests.push(client.invalidateQueries({ queryKey: ['councils', 'eligible-defense-list'] }));
+            }
             await Promise.all(requests);
         },
     });

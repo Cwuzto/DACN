@@ -1,17 +1,29 @@
 import { useEffect, useMemo, useState, useRef } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { Button, Tag, message, Popconfirm } from 'antd';
+import { Button, Drawer, Empty, Popconfirm, Spin, Tag, Tooltip, message } from 'antd';
 import {
     ArrowLeftOutlined,
     BulbOutlined,
-    QuestionCircleOutlined,
-    CopyOutlined,
     CloseOutlined,
+    CopyOutlined,
+    DownloadOutlined,
+    EyeOutlined,
+    FilePdfOutlined,
+    FilePptOutlined,
+    FileTextOutlined,
+    FileWordOutlined,
+    LockOutlined,
+    PlayCircleOutlined,
     PrinterOutlined,
+    QuestionCircleOutlined,
+    SafetyCertificateOutlined,
+    SaveOutlined,
 } from '@ant-design/icons';
 import dayjs from 'dayjs';
 import evaluationService from '../../services/evaluationService';
+import archiveService from '../../services/archiveService';
 import aiService from '../../services/aiService';
+import { getAssetDownloadUrl } from '../../services/resumableUploadService';
 import useAuthStore from '../../stores/authStore';
 import { queryKeys } from '../../query/queryKeys';
 import { useScoreSheet, useScoreSheetMutation } from '../../queries/gradingQueries';
@@ -24,8 +36,8 @@ import {
 } from '../../utils/rubricLevelPolicy';
 
 const ROLE_LABELS = {
-    CHAIRMAN: 'Chủ tịch',
-    SECRETARY: 'Thư ký',
+    CHAIRMAN: 'Chủ tịch Hội đồng',
+    SECRETARY: 'Thư ký Hội đồng',
     REVIEWER: 'Phản biện viên',
     MEMBER: 'Phản biện viên',
 };
@@ -45,6 +57,15 @@ const LEVEL_CONFIG = {
     },
 };
 
+const BM04_RECOMMENDATION_LABELS = {
+    APPROVED: { label: 'Đồng ý cho bảo vệ', color: 'success' },
+    ALLOW_DEFENSE: { label: 'Đồng ý cho bảo vệ', color: 'success' },
+    PASS: { label: 'Đồng ý cho bảo vệ', color: 'success' },
+    REJECTED: { label: 'Không đồng ý cho bảo vệ', color: 'error' },
+    NOT_ALLOWED: { label: 'Không đồng ý cho bảo vệ', color: 'error' },
+    FAIL: { label: 'Không đồng ý cho bảo vệ', color: 'error' },
+};
+
 const getGradeClassification = (score) => {
     if (score >= 9.0) return { label: 'XUẤT SẮC (A+)', color: 'var(--success)' };
     if (score >= 8.5) return { label: 'GIỎI (A)', color: '#0F766E' };
@@ -54,6 +75,26 @@ const getGradeClassification = (score) => {
     if (score >= 5.0) return { label: 'TRUNG BÌNH (C)', color: 'var(--warning)' };
     if (score >= 4.0) return { label: 'YẾU (D)', color: '#EA580C' };
     return { label: 'KÉM / KHÔNG ĐẠT (F)', color: 'var(--danger)' };
+};
+
+const appendPdfViewerParams = (url) => {
+    if (!url) return '';
+    return url.includes('#') ? url : `${url}#navpanes=0&zoom=90`;
+};
+
+const resolveFileAccessUrl = async (file) => {
+    if (!file) return '';
+    if (file.assetId) {
+        try {
+            const dl = await getAssetDownloadUrl(file.assetId);
+            if (dl?.downloadUrl || dl?.url) {
+                return dl.downloadUrl || dl.url;
+            }
+        } catch (err) {
+            console.error('Failed to get asset download url:', err);
+        }
+    }
+    return file.demoVideoExternalUrl || file.fileUrl || '';
 };
 
 export default function LecturerGradingSheetPage() {
@@ -81,22 +122,33 @@ export default function LecturerGradingSheetPage() {
     const [aiQuestionsLoading, setAiQuestionsLoading] = useState(false);
     const [defenseQuestions, setDefenseQuestions] = useState([]);
 
+    // Dossier Drawer state
+    const [dossierDrawerOpen, setDossierDrawerOpen] = useState(false);
+    const [dossierFallbackLoading, setDossierFallbackLoading] = useState(false);
+    const [fallbackDossier, setFallbackDossier] = useState(null);
+    const [inlinePdfUrl, setInlinePdfUrl] = useState('');
+    const [inlinePdfTitle, setInlinePdfTitle] = useState('Báo cáo khóa luận (PDF)');
+
     const initializedRef = useRef(false);
+    const prevLockedRef = useRef(null);
 
     useEffect(() => {
         initializedRef.current = false;
+        prevLockedRef.current = null;
+        setFallbackDossier(null);
+        setInlinePdfUrl('');
     }, [registrationId]);
 
     useEffect(() => {
         if (!scoreSheetQuery.data) return;
-        if (initializedRef.current) return;
-        initializedRef.current = true;
 
         const payload = scoreSheetQuery.data;
+        const serverLocked = Boolean(payload.scoreLocked);
+
+        // Always keep server metadata & lock state synchronized after refetch
         setRegistration(payload.registration || null);
         setCurrentEvaluator(payload.currentEvaluator || null);
-        setScoreLocked(Boolean(payload.scoreLocked));
-        setGeneralComment(payload.defenseResult?.comments || '');
+        setScoreLocked(serverLocked);
 
         const rubric = payload.rubric || {};
         setRubricInfo({
@@ -117,7 +169,6 @@ export default function LecturerGradingSheetPage() {
                 },
             ];
         }
-        // Preserve CLO mapping and level descriptions for RubricQuickScore
         setCategories(rawCategories.map((cat) => ({
             ...cat,
             criteria: (cat.criteria || []).map((cri) => ({
@@ -126,17 +177,70 @@ export default function LecturerGradingSheetPage() {
             })),
         })));
 
-        const sMap = {};
-        const cMap = {};
-        (payload.scores || []).forEach((item) => {
-            if (item?.criterionCode) {
-                sMap[item.criterionCode] = isScoredValue(item.score) ? Number(item.score) : null;
-                cMap[item.criterionCode] = item.comment || '';
-            }
-        });
-        setScoresMap(sMap);
-        setCommentsMap(cMap);
+        const lockStateChanged = prevLockedRef.current !== null && prevLockedRef.current !== serverLocked;
+        prevLockedRef.current = serverLocked;
+
+        // Sync editable draft fields on first load, when locked on server, or when lock state flips (e.g., Admin reopens)
+        if (!initializedRef.current || serverLocked || lockStateChanged) {
+            initializedRef.current = true;
+            setGeneralComment(payload.defenseResult?.comments || '');
+
+            const sMap = {};
+            const cMap = {};
+            (payload.scores || []).forEach((item) => {
+                if (item?.criterionCode) {
+                    sMap[item.criterionCode] = isScoredValue(item.score) ? Number(item.score) : null;
+                    cMap[item.criterionCode] = item.comment || '';
+                }
+            });
+            setScoresMap(sMap);
+            setCommentsMap(cMap);
+        }
     }, [scoreSheetQuery.data]);
+
+    const effectiveTitle = useMemo(() => {
+        return scoreSheetQuery.data?.effectiveTitle
+            || registration?.effectiveTitle
+            || registration?.adjustedTitle
+            || registration?.topic?.title
+            || 'Chưa có tên đề tài';
+    }, [scoreSheetQuery.data?.effectiveTitle, registration]);
+
+    const councilInfo = useMemo(() => {
+        const council = registration?.council || registration?.defenseCouncil || null;
+        return {
+            name: council?.name || 'Hội đồng Bảo vệ',
+            location: council?.location || 'Chưa cập nhật',
+            defenseDate: council?.defenseDate || null,
+        };
+    }, [registration]);
+
+    const resolvedDossier = useMemo(() => {
+        const fromSheet = scoreSheetQuery.data?.dossier || null;
+        if (fromSheet && (fromSheet.reportPdf || fromSheet.reportWord || fromSheet.slide || fromSheet.demoVideo || fromSheet.bm04)) {
+            return fromSheet;
+        }
+        if (fallbackDossier) {
+            const current = fallbackDossier.currentFiles || {};
+            const archive = fallbackDossier.archive || null;
+            return {
+                reportPdf: current.REPORT_PDF || (archive?.reportPdfFileUrl || archive?.reportFileUrl
+                    ? { fileUrl: archive.reportPdfFileUrl || archive.reportFileUrl, fileName: archive.reportPdfFileName || archive.reportFileName || 'Bao_cao.pdf' }
+                    : null),
+                reportWord: current.REPORT_WORD || (archive?.reportWordFileUrl
+                    ? { fileUrl: archive.reportWordFileUrl, fileName: archive.reportWordFileName || 'Bao_cao.docx' }
+                    : null),
+                slide: current.SLIDE_PPTX || (archive?.slideFileUrl
+                    ? { fileUrl: archive.slideFileUrl, fileName: archive.slideFileName || 'Slide.pptx' }
+                    : null),
+                demoVideo: current.DEMO_VIDEO || (archive?.demoVideoUrl
+                    ? { fileUrl: archive.demoVideoUrl, demoVideoExternalUrl: archive.demoVideoUrl, fileName: 'Video Demo' }
+                    : null),
+                bm04: fallbackDossier.bm04Detail || fallbackDossier.linkedBm04 || null,
+            };
+        }
+        return fromSheet;
+    }, [scoreSheetQuery.data?.dossier, fallbackDossier]);
 
     const scoreLevelPolicy = scoreSheetQuery.data?.rubric?.scoreLevelPolicy
         || rubricInfo?.scoreLevelPolicy
@@ -171,6 +275,68 @@ export default function LecturerGradingSheetPage() {
 
     const gradeInfo = useMemo(() => getGradeClassification(totalScore), [totalScore]);
 
+    const handleOpenDossierDrawer = async () => {
+        setDossierDrawerOpen(true);
+
+        const existingPdf = resolvedDossier?.reportPdf;
+        if (existingPdf) {
+            const url = await resolveFileAccessUrl(existingPdf);
+            if (url) {
+                setInlinePdfUrl(appendPdfViewerParams(url));
+                setInlinePdfTitle(existingPdf.fileName || 'Báo cáo khóa luận (PDF)');
+            }
+            return;
+        }
+
+        // Fallback fetch if getScoreSheet did not include dossier files
+        if (!fallbackDossier && registrationId) {
+            try {
+                setDossierFallbackLoading(true);
+                const [dossierRes, bm04Res] = await Promise.allSettled([
+                    archiveService.getDefenseDossier(registrationId),
+                    evaluationService.getBM04Record(registrationId),
+                ]);
+                const dossierData = dossierRes.status === 'fulfilled' && dossierRes.value?.success ? dossierRes.value.data : null;
+                const bm04Detail = bm04Res.status === 'fulfilled' && bm04Res.value?.success ? bm04Res.value.data : null;
+                if (dossierData || bm04Detail) {
+                    const merged = { ...(dossierData || {}), bm04Detail };
+                    setFallbackDossier(merged);
+                    const pdfObj = dossierData?.currentFiles?.REPORT_PDF;
+                    if (pdfObj) {
+                        const url = await resolveFileAccessUrl(pdfObj);
+                        if (url) {
+                            setInlinePdfUrl(appendPdfViewerParams(url));
+                            setInlinePdfTitle(pdfObj.fileName || 'Báo cáo khóa luận (PDF)');
+                        }
+                    }
+                }
+            } catch (err) {
+                console.error('Fallback dossier load failed:', err);
+            } finally {
+                setDossierFallbackLoading(false);
+            }
+        }
+    };
+
+    const handleDownloadDossierFile = async (file) => {
+        const url = await resolveFileAccessUrl(file);
+        if (!url) {
+            message.warning('Không tìm thấy đường dẫn tệp để mở hoặc tải xuống.');
+            return;
+        }
+        window.open(url, '_blank', 'noopener,noreferrer');
+    };
+
+    const handleSwitchInlinePdf = async (file, title) => {
+        const url = await resolveFileAccessUrl(file);
+        if (!url) {
+            message.warning('Không tìm thấy đường dẫn tệp PDF để xem trực tiếp.');
+            return;
+        }
+        setInlinePdfUrl(appendPdfViewerParams(url));
+        setInlinePdfTitle(title || file?.fileName || 'Xem trước tài liệu PDF');
+    };
+
     const handleSave = async () => {
         try {
             setSaving(true);
@@ -188,11 +354,7 @@ export default function LecturerGradingSheetPage() {
                 action: 'saveScoreSheet',
                 args: [registrationId, payload],
             });
-            if (scoredCriteria.length === allCriteria.length && allCriteria.length > 0) {
-                message.success('Đã lưu điểm đánh giá (' + totalScore.toFixed(2) + 'đ) và ký số biên bản điện tử thành công!');
-            } else {
-                message.success(`Đã lưu nháp ${scoredCriteria.length}/${allCriteria.length} tiêu chí (${totalScore.toFixed(2)}đ) thành công!`);
-            }
+            message.success(`Đã lưu nháp phiếu chấm (${totalScore.toFixed(2)} điểm). Bấm "Nộp & Khóa phiếu cá nhân" khi hoàn tất.`);
         } catch (e) {
             message.error(e.message || 'Lưu phiếu chấm thất bại');
         } finally {
@@ -238,7 +400,7 @@ export default function LecturerGradingSheetPage() {
             const res = await evaluationService.exportScoreSheetPdf(registrationId);
             if (res.success) {
                 message.success('Đã xuất PDF phiếu chấm');
-                if (res.data?.pdfUrl) window.open(res.data.pdfUrl, '_blank');
+                if (res.data?.pdfUrl) window.open(res.data.pdfUrl, '_blank', 'noopener,noreferrer');
             }
         } catch (e) {
             message.error(e.message || 'Không thể xuất PDF');
@@ -261,7 +423,7 @@ export default function LecturerGradingSheetPage() {
 
             const res = await aiService.generateFeedback({
                 contextType: 'DEFENSE',
-                topicTitle: registration?.topic?.title,
+                topicTitle: effectiveTitle,
                 studentName: registration?.student?.fullName,
                 scores: scoresObj,
                 notes: generalComment,
@@ -285,10 +447,10 @@ export default function LecturerGradingSheetPage() {
         try {
             setAiQuestionsLoading(true);
             const res = await aiService.generateDefenseQuestions({
-                topicTitle: registration?.topic?.title || 'Đồ án tốt nghiệp',
+                topicTitle: effectiveTitle,
                 description: registration?.topic?.description || '',
                 technologies: registration?.topic?.technology || '',
-                major: registration?.student?.major || 'Công nghệ thông tin',
+                major: registration?.student?.studentProfile?.major || registration?.student?.major || 'Công nghệ thông tin',
             });
 
             const questions = res?.data?.questions || res?.questions || [];
@@ -311,369 +473,572 @@ export default function LecturerGradingSheetPage() {
         message.success('Đã sao chép câu hỏi vào clipboard!');
     };
 
+    const activeScorerCount = scoreSheetQuery.data?.activeScorerCount ?? 3;
+    const lockedScorerCount = scoreSheetQuery.data?.lockedScorerCount ?? 0;
+
     return (
         <QueryPanel query={scoreSheetQuery}>
             <section id="view-grading-sheet" className="view-pane active">
-            {/* Top Back Bar */}
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 18, flexWrap: 'wrap', gap: 10 }}>
-                <Button
-                    icon={<ArrowLeftOutlined />}
-                    onClick={() => navigate('/lecturer/grading')}
-                >
-                    Quay lại danh sách Hội đồng
-                </Button>
-                <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
-                    <button
-                        className="btn btn-secondary btn-sm"
-                        onClick={() => setIsPrintModalOpen(true)}
-                        type="button"
-                    >
-                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                            <polyline points="6 9 6 2 18 2 18 9" />
-                            <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2" />
-                            <rect x="6" y="14" width="12" height="8" />
-                        </svg>
-                        In Phiếu Chấm Cá Nhân
-                    </button>
-                    <button
-                        className="btn btn-secondary btn-sm"
-                        onClick={handleExportPdf}
-                        disabled={exporting}
-                        type="button"
-                    >
-                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
-                            <polyline points="14 2 14 8 20 8" />
-                            <line x1="16" y1="13" x2="8" y2="13" />
-                            <line x1="16" y1="17" x2="8" y2="17" />
-                        </svg>
-                        {exporting ? 'Đang xuất PDF...' : 'Xuất PDF'}
-                    </button>
-                    <button
-                        className="btn btn-secondary btn-sm"
-                        onClick={handleSave}
-                        disabled={saving || scoreLocked}
-                        type="button"
-                    >
-                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                            <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z" />
-                            <polyline points="17 21 17 13 7 13 7 21" />
-                            <polyline points="7 3 7 8 15 8" />
-                        </svg>
-                        {saving ? 'Đang lưu...' : 'Lưu Điểm Nháp'}
-                    </button>
-                    <Popconfirm
-                        title="Khóa phiếu chấm cá nhân"
-                        description="Sau khi khóa phiếu, điểm số cá nhân của bạn sẽ được chốt và nộp vào hội đồng. Bạn sẽ không thể chỉnh sửa thêm. Bạn có chắc chắn muốn nộp và khóa phiếu?"
-                        onConfirm={handleLockMemberScore}
-                        okText="Xác nhận khóa"
-                        cancelText="Hủy"
-                        disabled={scoreLocked || !isCompleted || locking}
-                    >
-                        <button
-                            className="btn btn-primary btn-sm"
-                            disabled={scoreLocked || !isCompleted || locking}
-                            type="button"
-                            title={!isCompleted ? 'Vui lòng chấm đủ tất cả các tiêu chí trước khi khóa' : undefined}
-                            style={{ background: scoreLocked ? undefined : '#0F766E', borderColor: scoreLocked ? undefined : '#0F766E' }}
+                {/* Top Action Bar */}
+                <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 mb-5">
+                    <div className="flex items-center gap-2 flex-wrap">
+                        <Button
+                            icon={<ArrowLeftOutlined />}
+                            onClick={() => navigate('/lecturer/grading')}
                         >
-                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                                <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
-                                <path d="M7 11V7a5 5 0 0 1 10 0v4" />
-                            </svg>
-                            {locking ? 'Đang khóa...' : 'Nộp & Khóa phiếu cá nhân'}
-                        </button>
-                    </Popconfirm>
-                </div>
-            </div>
-
-            {/* Locked Warning */}
-            {scoreLocked && (
-                <div style={{
-                    background: '#FFFBEB',
-                    border: '1px solid #FDE68A',
-                    borderRadius: 'var(--radius)',
-                    padding: '12px 16px',
-                    marginBottom: 20,
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: 10,
-                    color: '#B45309'
-                }}>
-                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                        <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
-                        <path d="M7 11V7a5 5 0 0 1 10 0v4" />
-                    </svg>
-                    <div>
-                        <strong>Đã nộp và khóa phiếu chấm cá nhân:</strong> Điểm số đã nộp vào biên bản Hội đồng và không thể thay đổi trực tiếp.
-                    </div>
-                </div>
-            )}
-
-            {/* Student & Topic Banner */}
-            <div className="card" style={{ background: 'white', borderLeft: '4px solid var(--primary)', marginBottom: 20 }}>
-                <div style={{ padding: '18px 22px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 14 }}>
-                    <div>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-                            <h2 style={{ fontSize: 18, margin: 0 }} id="sheet-student-name">
-                                {registration?.student?.fullName || 'Sinh viên'}
-                            </h2>
-                            <span className="mono" style={{ fontSize: 13, color: 'var(--muted)' }} id="sheet-student-mssv">
-                                MSSV: {registration?.student?.code || '—'}
-                            </span>
-                            <span className="tag blue">
-                                {registration?.council?.name || 'Hội đồng Bảo vệ'} · {registration?.council?.defenseLocation || 'Phòng P.402'}
-                            </span>
-                        </div>
-                        <div style={{ fontSize: '13.5px', fontWeight: 600, color: 'var(--fg)', marginTop: 4 }} id="sheet-topic-title">
-                            {registration?.topic?.title || 'Chưa có tên đề tài'}
-                        </div>
-                        <div style={{ fontSize: 12, color: 'var(--muted)', marginTop: 2 }}>
-                            Vai trò của bạn: <strong style={{ color: 'var(--primary)' }}>{ROLE_LABELS[currentEvaluator?.roleInCouncil] || currentEvaluator?.roleInCouncil || 'Thành viên'}</strong>
-                            {registration?.topic?.mentor?.fullName && (
-                                <span> · Giảng viên hướng dẫn: <strong>{registration.topic.mentor.fullName}</strong></span>
-                            )}
-                        </div>
+                            Quay lại danh sách Hội đồng
+                        </Button>
+                        <Button
+                            icon={<FileTextOutlined />}
+                            onClick={handleOpenDossierDrawer}
+                            className="border-teal-600 text-teal-700 hover:border-teal-700"
+                        >
+                            Tài liệu & Nhận xét GVHD
+                        </Button>
                     </div>
 
-                    <div style={{ textAlign: 'right', background: '#F0FDFA', padding: '10px 18px', borderRadius: 'var(--radius)', border: '1px solid #CCFBF1', minWidth: 160 }}>
-                        <div style={{ fontSize: 11, fontWeight: 700, color: '#0F766E', textTransform: 'uppercase' }}>Tổng Điểm Đánh Giá</div>
-                        <div className="mono" style={{ fontSize: 28, fontWeight: 900, color: '#0F766E' }} id="sheet-total-score">
-                            {totalScore.toFixed(2)}
-                        </div>
-                        <div style={{ fontSize: '11.5px', fontWeight: 700, color: gradeInfo.color }} id="sheet-grade-text">
-                            XẾP LOẠI: {gradeInfo.label}
-                        </div>
-                    </div>
-                </div>
-            </div>
-
-            {/* Tiêu Chí Đánh Giá Khóa Luận */}
-            <div className="card" style={{ marginBottom: 20 }}>
-                <div className="card-head" style={{ flexWrap: 'wrap', gap: 10 }}>
-                    <div>
-                        <div className="card-title">Phiếu Đánh Giá Điểm Bảo Vệ Theo Tiêu Chí</div>
-                        <div className="card-subtitle">Chọn mức đánh giá nhanh hoặc nhập điểm trực tiếp (0.01đ) cho từng tiêu chí</div>
-                    </div>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                        <span className="tag teal" id="rubric-total-scale-tag">
-                            Thang điểm chuẩn Viện: {rubricInfo?.totalMaxScore || 10.0}đ
-                        </span>
-                        <span className="tag" style={{ background: '#F8FAFC', color: 'var(--muted)', border: '1px solid var(--border)', fontSize: '11.5px', display: 'inline-flex', alignItems: 'center', gap: 4 }}>
-                            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                                <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
-                                <path d="M7 11V7a5 5 0 0 1 10 0v4" />
-                            </svg>
-                            Tiêu chí chuẩn do Quản trị viên ban hành
-                        </span>
-                    </div>
-                </div>
-
-                <div style={{ padding: 20 }}>
-                    <RubricQuickScore
-                        categories={categories}
-                        policy={scoreLevelPolicy}
-                        scoresMap={scoresMap}
-                        commentsMap={commentsMap}
-                        disabled={scoreLocked}
-                        onScoresChange={handleScoresChange}
-                        onCommentChange={handleCommentChange}
-                    />
-
-                    {/* General Comment */}
-                    <div style={{ marginTop: 20 }}>
-                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8, flexWrap: 'wrap', gap: 8 }}>
-                            <label style={{ display: 'block', fontWeight: 600, fontSize: 13, margin: 0 }}>
-                                Nhận xét chung của Giám khảo đối với Khóa luận & Buổi bảo vệ:
-                            </label>
-                            <Button
-                                type="dashed"
-                                size="small"
-                                icon={<BulbOutlined />}
-                                onClick={handleGenerateFeedback}
-                                loading={aiFeedbackLoading}
-                                disabled={scoreLocked}
-                                className="text-amber-700 border-amber-400 hover:border-amber-600"
-                            >
-                                AI Gợi ý nhận xét
-                            </Button>
-                        </div>
-                        <textarea
-                            className="input-field"
-                            rows={3}
-                            style={{ width: '100%', resize: 'vertical' }}
-                            placeholder="Nhập nhận xét về tính thực tiễn, ưu nhược điểm, phong cách thuyết trình..."
-                            value={generalComment}
+                    <div className="flex items-center gap-2 flex-wrap">
+                        <Button
+                            icon={<PrinterOutlined />}
+                            onClick={() => setIsPrintModalOpen(true)}
+                        >
+                            In phiếu chấm
+                        </Button>
+                        <Button
+                            icon={<FilePdfOutlined />}
+                            onClick={handleExportPdf}
+                            loading={exporting}
+                        >
+                            Xuất PDF
+                        </Button>
+                        <Button
+                            icon={<SaveOutlined />}
+                            onClick={handleSave}
+                            loading={saving}
                             disabled={scoreLocked}
-                            onChange={(e) => setGeneralComment(e.target.value)}
+                        >
+                            Lưu nháp
+                        </Button>
+                        <Popconfirm
+                            title="Khóa phiếu chấm cá nhân"
+                            description="Sau khi khóa phiếu, điểm số cá nhân của bạn sẽ được chốt và nộp vào hội đồng. Bạn sẽ không thể chỉnh sửa thêm. Bạn có chắc chắn muốn nộp và khóa phiếu?"
+                            onConfirm={handleLockMemberScore}
+                            okText="Xác nhận khóa"
+                            cancelText="Hủy"
+                            disabled={scoreLocked || !isCompleted || locking}
+                        >
+                            <Tooltip title={!isCompleted && !scoreLocked ? 'Vui lòng chấm đủ tất cả các tiêu chí trước khi khóa' : undefined}>
+                                <Button
+                                    type="primary"
+                                    icon={<LockOutlined />}
+                                    loading={locking}
+                                    disabled={scoreLocked || !isCompleted}
+                                    style={{ background: scoreLocked || !isCompleted ? undefined : '#0F766E', borderColor: scoreLocked || !isCompleted ? undefined : '#0F766E' }}
+                                >
+                                    Nộp & Khóa phiếu cá nhân
+                                </Button>
+                            </Tooltip>
+                        </Popconfirm>
+                    </div>
+                </div>
+
+                {/* Locked Warning */}
+                {scoreLocked && (
+                    <div className="bg-amber-50 border border-amber-200 rounded-lg px-4 py-3 mb-5 flex items-start gap-3 text-amber-900">
+                        <LockOutlined className="text-amber-600 text-base mt-0.5 shrink-0" />
+                        <div className="text-xs sm:text-sm leading-relaxed">
+                            <strong>Đã nộp và khóa phiếu chấm cá nhân:</strong> Điểm số đã nộp vào biên bản Hội đồng và không thể thay đổi trực tiếp.
+                        </div>
+                    </div>
+                )}
+
+                {/* Student & Topic Banner */}
+                <div className="card mb-5" style={{ background: 'white', borderLeft: '4px solid var(--primary)' }}>
+                    <div className="p-4 sm:p-5 flex flex-col md:flex-row md:items-center justify-between gap-4">
+                        <div className="space-y-1.5 min-w-0">
+                            <div className="flex items-center gap-2 flex-wrap">
+                                <h2 className="text-lg font-bold text-slate-900 m-0" id="sheet-student-name">
+                                    {registration?.student?.fullName || 'Sinh viên'}
+                                </h2>
+                                <span className="mono text-xs text-slate-600 bg-slate-100 px-2 py-0.5 rounded border border-slate-200" id="sheet-student-mssv">
+                                    MSSV: {registration?.student?.code || '—'}
+                                </span>
+                                {registration?.student?.studentProfile?.className && (
+                                    <span className="text-xs text-slate-600">
+                                        Lớp: <strong>{registration.student.studentProfile.className}</strong>
+                                    </span>
+                                )}
+                                {registration?.student?.department && (
+                                    <span className="text-xs text-slate-600">
+                                        · {registration.student.department}
+                                    </span>
+                                )}
+                            </div>
+
+                            <div className="text-sm font-semibold text-slate-900 leading-snug" id="sheet-topic-title">
+                                {effectiveTitle}
+                            </div>
+
+                            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-600 pt-0.5">
+                                <Tag color="blue" style={{ marginInlineEnd: 0 }}>
+                                    {councilInfo.name} · Phòng: {councilInfo.location}
+                                    {councilInfo.defenseDate ? ` · ${dayjs(councilInfo.defenseDate).format('DD/MM/YYYY')}` : ''}
+                                </Tag>
+                                <span>
+                                    Vai trò: <strong className="text-teal-700">{ROLE_LABELS[currentEvaluator?.roleInCouncil] || currentEvaluator?.roleInCouncil || 'Thành viên Hội đồng'}</strong>
+                                </span>
+                                {registration?.topic?.mentor?.fullName && (
+                                    <span>
+                                        · GVHD: <strong>
+                                            {registration.topic.mentor.academicTitle ? `${registration.topic.mentor.academicTitle} ` : ''}
+                                            {registration.topic.mentor.fullName}
+                                        </strong>
+                                    </span>
+                                )}
+                                <span>
+                                    · Tiến độ HĐ: <strong>{lockedScorerCount}/{activeScorerCount}</strong> thành viên đã khóa
+                                </span>
+                            </div>
+                        </div>
+
+                        <div className="text-left md:text-right bg-teal-50 px-4 py-3 rounded-lg border border-teal-200 shrink-0 min-w-[170px]">
+                            <div className="text-[11px] font-bold text-teal-800 uppercase tracking-wide">Tổng Điểm Đánh Giá</div>
+                            <div className="mono text-3xl font-black text-teal-800 leading-tight" id="sheet-total-score">
+                                {totalScore.toFixed(2)}
+                            </div>
+                            <div className="text-xs font-bold mt-0.5" style={{ color: gradeInfo.color }} id="sheet-grade-text">
+                                XẾP LOẠI: {gradeInfo.label}
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                {/* Tiêu Chí Đánh Giá Khóa Luận */}
+                <div className="card mb-5">
+                    <div className="card-head flex-wrap gap-2">
+                        <div>
+                            <div className="card-title">Phiếu Đánh Giá Điểm Bảo Vệ Theo Tiêu Chí</div>
+                            <div className="card-subtitle">Chọn mức đánh giá nhanh hoặc nhập điểm trực tiếp (0.01đ) cho từng tiêu chí</div>
+                        </div>
+                        <div className="flex items-center gap-2 flex-wrap">
+                            <span className="tag teal" id="rubric-total-scale-tag">
+                                Thang điểm chuẩn Viện: {rubricInfo?.totalMaxScore || 10.0}đ
+                            </span>
+                            <Tag icon={<SafetyCertificateOutlined />} className="m-0 text-slate-600 bg-slate-50 border-slate-200">
+                                Tiêu chí chuẩn do Quản trị viên ban hành
+                            </Tag>
+                        </div>
+                    </div>
+
+                    <div className="p-4 sm:p-5">
+                        <RubricQuickScore
+                            categories={categories}
+                            policy={scoreLevelPolicy}
+                            scoresMap={scoresMap}
+                            commentsMap={commentsMap}
+                            disabled={scoreLocked}
+                            onScoresChange={handleScoresChange}
+                            onCommentChange={handleCommentChange}
                         />
+
+                        {/* General Comment */}
+                        <div className="mt-5">
+                            <div className="flex justify-between items-center mb-2 flex-wrap gap-2">
+                                <label className="block font-semibold text-xs sm:text-sm text-slate-800 m-0">
+                                    Nhận xét chung của Giám khảo đối với Khóa luận & Buổi bảo vệ:
+                                </label>
+                                <Button
+                                    type="dashed"
+                                    size="small"
+                                    icon={<BulbOutlined />}
+                                    onClick={handleGenerateFeedback}
+                                    loading={aiFeedbackLoading}
+                                    disabled={scoreLocked}
+                                    className="text-amber-700 border-amber-400 hover:border-amber-600"
+                                >
+                                    AI Gợi ý nhận xét
+                                </Button>
+                            </div>
+                            <textarea
+                                className="input-field"
+                                rows={3}
+                                style={{ width: '100%', resize: 'vertical' }}
+                                placeholder="Nhập nhận xét về tính thực tiễn, ưu nhược điểm, phong cách thuyết trình..."
+                                value={generalComment}
+                                disabled={scoreLocked}
+                                onChange={(e) => setGeneralComment(e.target.value)}
+                            />
+                        </div>
                     </div>
                 </div>
-            </div>
 
-            {/* Gợi ý câu hỏi phản biện AI */}
-            <div className="card" style={{ marginBottom: 20 }}>
-                <div className="card-head" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10 }}>
-                    <div>
-                        <div className="card-title">Gợi ý câu hỏi phản biện AI</div>
-                        <div className="card-subtitle">Hỗ trợ Cán bộ chấm thi đặt câu hỏi chất vấn sinh viên theo 3 cấp độ tư duy</div>
+                {/* Gợi ý câu hỏi phản biện AI */}
+                <div className="card mb-5">
+                    <div className="card-head flex justify-between items-center flex-wrap gap-2">
+                        <div>
+                            <div className="card-title">Gợi ý câu hỏi phản biện AI</div>
+                            <div className="card-subtitle">Hỗ trợ Cán bộ chấm thi đặt câu hỏi chất vấn sinh viên theo 3 cấp độ tư duy</div>
+                        </div>
+                        <Button
+                            size="small"
+                            icon={<QuestionCircleOutlined />}
+                            onClick={handleGenerateQuestions}
+                            loading={aiQuestionsLoading}
+                            className="text-teal-700 border-teal-500 hover:border-teal-700"
+                        >
+                            Tạo câu hỏi phản biện AI
+                        </Button>
                     </div>
-                    <Button
-                        size="small"
-                        icon={<QuestionCircleOutlined />}
-                        onClick={handleGenerateQuestions}
-                        loading={aiQuestionsLoading}
-                        className="text-teal-700 border-teal-500 hover:border-teal-700"
-                    >
-                        Tạo câu hỏi phản biện AI
-                    </Button>
+
+                    <div className="p-4 sm:p-5">
+                        {defenseQuestions.length === 0 ? (
+                            <div className="text-center py-6 px-4 text-slate-500 text-xs sm:text-sm">
+                                Chưa có câu hỏi phản biện. Bấm <strong>Tạo câu hỏi phản biện AI</strong> để nhận gợi ý câu hỏi chất vấn theo đề tài.
+                            </div>
+                        ) : (
+                            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                                {defenseQuestions.map((q, idx) => {
+                                    const conf = LEVEL_CONFIG[q.level] || {
+                                        label: q.levelLabel || q.level,
+                                        color: 'default',
+                                    };
+                                    return (
+                                        <div
+                                            key={idx}
+                                            className="border border-slate-200 rounded-lg p-4 flex flex-col justify-between bg-slate-50/70"
+                                        >
+                                            <div>
+                                                <div className="flex justify-between items-center gap-2 mb-2 flex-wrap">
+                                                    <Tag color={conf.color} style={{ marginInlineEnd: 0 }}>{q.levelLabel || conf.label}</Tag>
+                                                    <span className="mono text-[11px] text-slate-500">
+                                                        {q.level === 'FOUNDATION' && 'Cấp 1: Nền tảng'}
+                                                        {q.level === 'TECHNICAL_CHALLENGE' && 'Cấp 2: Kỹ thuật'}
+                                                        {q.level === 'FUTURE_EXPANSION' && 'Cấp 3: Mở rộng'}
+                                                    </span>
+                                                </div>
+                                                <div className="text-xs sm:text-sm font-semibold text-slate-900 mb-2 leading-relaxed">
+                                                    "{q.question}"
+                                                </div>
+                                                {q.purpose && (
+                                                    <div className="text-xs text-slate-600 italic mb-3 leading-relaxed">
+                                                        <span className="font-semibold not-italic">Mục đích:</span> {q.purpose}
+                                                    </div>
+                                                )}
+                                            </div>
+                                            <div className="flex justify-end pt-2 border-t border-dashed border-slate-200">
+                                                <Button
+                                                    size="small"
+                                                    icon={<CopyOutlined />}
+                                                    onClick={() => copyQuestion(q.question)}
+                                                >
+                                                    Sao chép câu hỏi
+                                                </Button>
+                                            </div>
+                                        </div>
+                                    );
+                                })}
+                            </div>
+                        )}
+                    </div>
                 </div>
 
-                <div style={{ padding: 20 }}>
-                    {defenseQuestions.length === 0 ? (
-                        <div style={{ textAlign: 'center', padding: '24px 16px', color: 'var(--muted)', fontSize: 13 }}>
-                            Chưa có câu hỏi phản biện. Bấm <strong>Tạo câu hỏi phản biện AI</strong> để nhận gợi ý câu hỏi chất vấn theo đề tài.
+                {/* Drawer: Xem Báo cáo PDF, Tài liệu & Phiếu nhận xét GVHD ngay khi chấm */}
+                <Drawer
+                    title="Tài liệu Báo cáo & Phiếu nhận xét GVHD"
+                    placement="right"
+                    width="min(860px, 96vw)"
+                    open={dossierDrawerOpen}
+                    onClose={() => setDossierDrawerOpen(false)}
+                    destroyOnHidden={false}
+                >
+                    {dossierFallbackLoading ? (
+                        <div className="py-12 text-center">
+                            <Spin tip="Đang tải hồ sơ tài liệu bảo vệ..." />
                         </div>
                     ) : (
-                        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: 16 }}>
-                            {defenseQuestions.map((q, idx) => {
-                                const conf = LEVEL_CONFIG[q.level] || {
-                                    label: q.levelLabel || q.level,
-                                    color: 'default',
-                                };
-                                return (
-                                    <div
-                                        key={idx}
-                                        style={{
-                                            border: '1px solid #E2E8F0',
-                                            borderRadius: 8,
-                                            padding: 16,
-                                            display: 'flex',
-                                            flexDirection: 'column',
-                                            justifyContent: 'space-between',
-                                            background: '#FAFAFA',
-                                        }}
-                                    >
-                                        <div>
-                                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
-                                                <Tag color={conf.color}>{q.levelLabel || conf.label}</Tag>
-                                                <span className="mono" style={{ fontSize: 11, color: 'var(--muted)' }}>
-                                                    {q.level === 'FOUNDATION' && 'Cấp 1: Nền tảng (FOUNDATION)'}
-                                                    {q.level === 'TECHNICAL_CHALLENGE' && 'Cấp 2: Kỹ thuật (TECHNICAL_CHALLENGE)'}
-                                                    {q.level === 'FUTURE_EXPANSION' && 'Cấp 3: Mở rộng (FUTURE_EXPANSION)'}
-                                                </span>
-                                            </div>
-                                            <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--fg)', marginBottom: 8, lineHeight: 1.45 }}>
-                                                "{q.question}"
-                                            </div>
-                                            {q.purpose && (
-                                                <div style={{ fontSize: 11.5, color: '#64748B', fontStyle: 'italic', marginBottom: 12, lineHeight: 1.4 }}>
-                                                    <span style={{ fontWeight: 600 }}>Mục đích:</span> {q.purpose}
+                        <div className="space-y-5 text-xs">
+                            {/* Document Links Row */}
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                                {[
+                                    {
+                                        key: 'pdf',
+                                        label: 'Báo cáo toàn văn (PDF)',
+                                        file: resolvedDossier?.reportPdf,
+                                        icon: <FilePdfOutlined className="text-rose-600 text-base" />,
+                                        canPreview: true,
+                                    },
+                                    {
+                                        key: 'word',
+                                        label: 'Báo cáo toàn văn (Word)',
+                                        file: resolvedDossier?.reportWord,
+                                        icon: <FileWordOutlined className="text-blue-600 text-base" />,
+                                        canPreview: false,
+                                    },
+                                    {
+                                        key: 'slide',
+                                        label: 'Slide trình bày',
+                                        file: resolvedDossier?.slide,
+                                        icon: <FilePptOutlined className="text-amber-600 text-base" />,
+                                        canPreview: false,
+                                    },
+                                    {
+                                        key: 'video',
+                                        label: 'Video Demo sản phẩm',
+                                        file: resolvedDossier?.demoVideo,
+                                        icon: <PlayCircleOutlined className="text-teal-600 text-base" />,
+                                        canPreview: false,
+                                    },
+                                ].map((item) => {
+                                    const hasFile = Boolean(item.file && (item.file.assetId || item.file.fileUrl || item.file.demoVideoExternalUrl));
+                                    return (
+                                        <div
+                                            key={item.key}
+                                            className="p-2.5 bg-slate-50 border border-slate-200 rounded-lg flex items-center justify-between gap-2"
+                                        >
+                                            <div className="flex items-center gap-2 min-w-0">
+                                                {item.icon}
+                                                <div className="min-w-0">
+                                                    <div className="font-semibold text-slate-800">{item.label}</div>
+                                                    <div className="text-[11px] text-slate-500 truncate">
+                                                        {hasFile ? (item.file.fileName || 'Đã nộp') : 'Chưa nộp'}
+                                                    </div>
                                                 </div>
+                                            </div>
+                                            {hasFile ? (
+                                                <div className="flex items-center gap-1 shrink-0">
+                                                    {item.canPreview && (
+                                                        <Button
+                                                            size="small"
+                                                            type="primary"
+                                                            icon={<EyeOutlined />}
+                                                            onClick={() => handleSwitchInlinePdf(item.file, item.file.fileName || item.label)}
+                                                        >
+                                                            Xem
+                                                        </Button>
+                                                    )}
+                                                    <Button
+                                                        size="small"
+                                                        icon={<DownloadOutlined />}
+                                                        onClick={() => handleDownloadDossierFile(item.file)}
+                                                    >
+                                                        {item.key === 'video' ? 'Mở' : 'Tải'}
+                                                    </Button>
+                                                </div>
+                                            ) : (
+                                                <Tag color="default" style={{ marginInlineEnd: 0 }}>Chưa nộp</Tag>
                                             )}
                                         </div>
-                                        <div style={{ display: 'flex', justifyContent: 'flex-end', paddingTop: 8, borderTop: '1px dashed #E2E8F0' }}>
-                                            <Button
-                                                size="small"
-                                                icon={<CopyOutlined />}
-                                                onClick={() => copyQuestion(q.question)}
-                                            >
-                                                Sao chép câu hỏi
-                                            </Button>
-                                        </div>
-                                    </div>
-                                );
-                            })}
-                        </div>
-                    )}
-                </div>
-            </div>
+                                    );
+                                })}
+                            </div>
 
-            {/* Modal: In Phiếu Chấm Cá Nhân (A4) */}
-            {isPrintModalOpen && (
-                <div className="modal-overlay open" onClick={(e) => { if (e.target === e.currentTarget) setIsPrintModalOpen(false); }}>
-                    <div className="modal-box" style={{ maxWidth: 720 }}>
-                        <div className="modal-head">
-                            <div className="modal-title">Phiếu Chấm Điểm Cá Nhân Của Thành Viên Hội Đồng</div>
-                            <button className="modal-close" onClick={() => setIsPrintModalOpen(false)} type="button" aria-label="Đóng"><CloseOutlined /></button>
-                        </div>
-                        <div className="modal-body" style={{ background: '#FAFAFA', padding: 20 }}>
-                            <div style={{ background: 'white', border: '1px solid var(--border)', padding: 24, fontSize: '12.5px', lineHeight: 1.5 }}>
-                                <div style={{ textAlign: 'center', marginBottom: 14 }}>
-                                    <div style={{ fontWeight: 700, textTransform: 'uppercase' }}>TRƯỜNG ĐẠI HỌC THỦ DẦU MỘT · KHOA CÔNG NGHỆ THÔNG TIN</div>
-                                    <div style={{ fontSize: 15, fontWeight: 900, color: '#0F766E', marginTop: 4, textTransform: 'uppercase' }}>
-                                        PHIẾU ĐÁNH GIÁ KHÓA LUẬN TỐT NGHIỆP ĐẠI HỌC
-                                    </div>
-                                    <div style={{ fontSize: '11.5px', color: 'var(--muted)' }}>Dành cho Thành viên Hội đồng chấm bảo vệ</div>
+                            {/* Inline PDF Reader */}
+                            <div>
+                                <div className="flex items-center justify-between mb-2">
+                                    <span className="font-bold text-slate-800 text-sm">{inlinePdfTitle}</span>
+                                    {inlinePdfUrl && (
+                                        <Button
+                                            size="small"
+                                            type="link"
+                                            icon={<DownloadOutlined />}
+                                            onClick={() => window.open(inlinePdfUrl.split('#')[0], '_blank', 'noopener,noreferrer')}
+                                        >
+                                            Mở tab mới
+                                        </Button>
+                                    )}
                                 </div>
-
-                                <div style={{ marginBottom: 12, borderBottom: '1px solid #E2E8F0', paddingBottom: 8 }}>
-                                    <p style={{ margin: '4px 0' }}>Họ tên sinh viên: <strong>{registration?.student?.fullName?.toUpperCase() || '—'}</strong> · MSSV: <strong className="mono">{registration?.student?.code || '—'}</strong></p>
-                                    <p style={{ margin: '4px 0' }}>Tên đề tài: <strong>{registration?.topic?.title || '—'}</strong></p>
-                                    <p style={{ margin: '4px 0' }}>Hội đồng chấm: <strong>{registration?.council?.name || 'Hội đồng Khoá luận'}</strong> · Phòng thi: <strong>{registration?.council?.defenseLocation || 'P.402'}</strong></p>
-                                    <p style={{ margin: '4px 0' }}>Họ tên Giám khảo chấm: <strong>{currentEvaluator?.fullName || '—'}</strong> · Vai trò: <strong>{ROLE_LABELS[currentEvaluator?.roleInCouncil] || currentEvaluator?.roleInCouncil || 'Thành viên'}</strong></p>
-                                </div>
-
-                                <div style={{ marginBottom: 14 }}>
-                                    <table style={{ width: '100%', border: '1px solid #CBD5E1', fontSize: 12, borderCollapse: 'collapse' }}>
-                                        <thead style={{ background: '#F1F5F9' }}>
-                                            <tr>
-                                                <th style={{ border: '1px solid #CBD5E1', padding: 6, textAlign: 'left' }}>Nội dung đánh giá</th>
-                                                <th style={{ border: '1px solid #CBD5E1', padding: 6, textAlign: 'center', width: 90 }}>Điểm tối đa</th>
-                                                <th style={{ border: '1px solid #CBD5E1', padding: 6, textAlign: 'center', width: 90 }}>Điểm chấm</th>
-                                            </tr>
-                                        </thead>
-                                        <tbody>
-                                            {categories.map((g, idx) => {
-                                                const gCriteria = g.criteria || [];
-                                                const gMax = gCriteria.reduce((sum, c) => sum + (parseFloat(c.maxScore) || 0), 0);
-                                                const gScore = roundScore2(
-                                                    gCriteria.reduce((sum, c) => sum + (isScoredValue(scoresMap[c.code]) ? Number(scoresMap[c.code]) : 0), 0)
-                                                );
-                                                return (
-                                                    <tr key={g.code || idx}>
-                                                        <td style={{ border: '1px solid #CBD5E1', padding: 6 }}>{g.name}</td>
-                                                        <td style={{ border: '1px solid #CBD5E1', padding: 6, textAlign: 'center' }}>{gMax.toFixed(2)}</td>
-                                                        <td style={{ border: '1px solid #CBD5E1', padding: 6, textAlign: 'center', fontWeight: 700 }}>{gScore.toFixed(2)}</td>
-                                                    </tr>
-                                                );
-                                            })}
-                                            <tr style={{ background: '#F0FDFA', fontWeight: 700 }}>
-                                                <td style={{ border: '1px solid #CBD5E1', padding: 6, color: '#0F766E' }}>TỔNG ĐIỂM ĐÁNH GIÁ (HỆ 10)</td>
-                                                <td style={{ border: '1px solid #CBD5E1', padding: 6, textAlign: 'center', color: '#0F766E' }}>{rubricInfo?.totalMaxScore || 10.0}</td>
-                                                <td style={{ border: '1px solid #CBD5E1', padding: 6, textAlign: 'center', color: '#0F766E', fontSize: 14 }}>{totalScore.toFixed(2)}</td>
-                                            </tr>
-                                        </tbody>
-                                    </table>
-                                </div>
-
-                                {generalComment && (
-                                    <div style={{ marginBottom: 14, fontSize: 12 }}>
-                                        <strong>Nhận xét chung:</strong>
-                                        <p style={{ margin: '4px 0', fontStyle: 'italic', color: '#334155' }}>{generalComment}</p>
+                                {inlinePdfUrl ? (
+                                    <iframe
+                                        title={inlinePdfTitle}
+                                        src={inlinePdfUrl}
+                                        className="w-full h-[54vh] border border-slate-200 rounded-lg bg-white"
+                                    />
+                                ) : (
+                                    <div className="p-6 border border-dashed border-slate-300 rounded-lg bg-slate-50 text-center">
+                                        <Empty
+                                            image={Empty.PRESENTED_IMAGE_SIMPLE}
+                                            description="Sinh viên chưa nộp tệp Báo cáo PDF để xem trực tiếp"
+                                        />
                                     </div>
                                 )}
+                            </div>
 
-                                <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 18 }}>
-                                    <div style={{ textAlign: 'center' }}>
-                                        <div><em>Bình Dương, ngày {dayjs().format('DD')} tháng {dayjs().format('MM')} năm {dayjs().format('YYYY')}</em></div>
-                                        <div style={{ fontWeight: 700, marginTop: 2 }}>GIÁM KHẢO CHẤM ĐIỂM</div>
-                                        <div style={{ height: 36, display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: 'cursive', color: '#0F766E', fontSize: 15 }}>
-                                            {currentEvaluator?.fullName || 'Cán bộ chấm thi'}
+                            {/* BM04 Mentor Review */}
+                            <div>
+                                <div className="font-bold text-slate-800 text-sm mb-2 flex items-center gap-1.5">
+                                    <SafetyCertificateOutlined className="text-teal-700" />
+                                    <span>Phiếu nhận xét của Giảng viên hướng dẫn (BM04)</span>
+                                </div>
+                                {resolvedDossier?.bm04 ? (
+                                    <div className="p-3.5 bg-white border border-slate-200 rounded-lg space-y-2.5">
+                                        <div className="flex flex-wrap items-center justify-between gap-2">
+                                            <div className="flex items-center gap-2 flex-wrap">
+                                                <span className="font-semibold text-slate-700">Đề xuất:</span>
+                                                {(() => {
+                                                    const recKey = resolvedDossier.bm04.defenseRecommendation || resolvedDossier.bm04.conclusion || resolvedDossier.bm04.status;
+                                                    const recCfg = BM04_RECOMMENDATION_LABELS[recKey];
+                                                    if (recCfg) {
+                                                        return <Tag color={recCfg.color} className="font-semibold">{recCfg.label}</Tag>;
+                                                    }
+                                                    return <Tag color="blue">{recKey || 'Đã xác nhận'}</Tag>;
+                                                })()}
+                                                {resolvedDossier.bm04.signedAt && (
+                                                    <span className="text-slate-500">
+                                                        Ký lúc {dayjs(resolvedDossier.bm04.signedAt).format('DD/MM/YYYY HH:mm')}
+                                                    </span>
+                                                )}
+                                            </div>
+                                            {resolvedDossier.bm04.finalPdfFileUrl && (
+                                                <Button
+                                                    size="small"
+                                                    icon={<EyeOutlined />}
+                                                    onClick={() => handleSwitchInlinePdf(
+                                                        { fileUrl: resolvedDossier.bm04.finalPdfFileUrl },
+                                                        'Phiếu nhận xét của Giảng viên hướng dẫn (BM04)'
+                                                    )}
+                                                >
+                                                    Xem PDF BM04
+                                                </Button>
+                                            )}
                                         </div>
-                                        <div style={{ fontSize: '10.5px', color: 'var(--success)', fontWeight: 600 }}>Đã xác thực chữ ký điện tử</div>
+
+                                        {(resolvedDossier.bm04.thesisFormatScore != null
+                                            || resolvedDossier.bm04.researchContentScore != null
+                                            || resolvedDossier.bm04.applicabilityScore != null
+                                            || resolvedDossier.bm04.attitudeScore != null) && (
+                                            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                                                <div className="p-2 bg-slate-50 rounded border border-slate-200">
+                                                    <div className="text-[11px] text-slate-500">Hình thức báo cáo</div>
+                                                    <div className="font-bold text-slate-800 mono">{resolvedDossier.bm04.thesisFormatScore ?? '—'}</div>
+                                                </div>
+                                                <div className="p-2 bg-slate-50 rounded border border-slate-200">
+                                                    <div className="text-[11px] text-slate-500">Nội dung nghiên cứu</div>
+                                                    <div className="font-bold text-slate-800 mono">{resolvedDossier.bm04.researchContentScore ?? '—'}</div>
+                                                </div>
+                                                <div className="p-2 bg-slate-50 rounded border border-slate-200">
+                                                    <div className="text-[11px] text-slate-500">Tính ứng dụng</div>
+                                                    <div className="font-bold text-slate-800 mono">{resolvedDossier.bm04.applicabilityScore ?? '—'}</div>
+                                                </div>
+                                                <div className="p-2 bg-slate-50 rounded border border-slate-200">
+                                                    <div className="text-[11px] text-slate-500">Thái độ làm việc</div>
+                                                    <div className="font-bold text-slate-800 mono">{resolvedDossier.bm04.attitudeScore ?? '—'}</div>
+                                                </div>
+                                            </div>
+                                        )}
+
+                                        {resolvedDossier.bm04.generalNotes && (
+                                            <div className="p-2.5 bg-slate-50 rounded border border-slate-200 text-slate-700 leading-relaxed">
+                                                <div className="font-semibold text-slate-800 mb-0.5">Nhận xét chi tiết của GVHD:</div>
+                                                <div>{resolvedDossier.bm04.generalNotes}</div>
+                                            </div>
+                                        )}
+                                    </div>
+                                ) : (
+                                    <div className="p-3 bg-slate-50 border border-slate-200 rounded-lg text-slate-500">
+                                        Chưa có dữ liệu Phiếu nhận xét của Giảng viên hướng dẫn.
+                                    </div>
+                                )}
+                            </div>
+                        </div>
+                    )}
+                </Drawer>
+
+                {/* Modal: In Phiếu Chấm Cá Nhân (A4) */}
+                {isPrintModalOpen && (
+                    <div className="modal-overlay open" onClick={(e) => { if (e.target === e.currentTarget) setIsPrintModalOpen(false); }}>
+                        <div className="modal-box" style={{ maxWidth: 720 }}>
+                            <div className="modal-head">
+                                <div className="modal-title">Phiếu Chấm Điểm Cá Nhân Của Thành Viên Hội Đồng</div>
+                                <Button
+                                    type="text"
+                                    size="small"
+                                    icon={<CloseOutlined />}
+                                    onClick={() => setIsPrintModalOpen(false)}
+                                    aria-label="Đóng"
+                                />
+                            </div>
+                            <div className="modal-body" style={{ background: '#FAFAFA', padding: 20 }}>
+                                <div style={{ background: 'white', border: '1px solid var(--border)', padding: 24, fontSize: '12.5px', lineHeight: 1.5 }}>
+                                    <div style={{ textAlign: 'center', marginBottom: 14 }}>
+                                        <div style={{ fontWeight: 700, textTransform: 'uppercase' }}>TRƯỜNG ĐẠI HỌC THỦ DẦU MỘT · KHOA CÔNG NGHỆ THÔNG TIN</div>
+                                        <div style={{ fontSize: 15, fontWeight: 900, color: '#0F766E', marginTop: 4, textTransform: 'uppercase' }}>
+                                            PHIẾU ĐÁNH GIÁ KHÓA LUẬN TỐT NGHIỆP ĐẠI HỌC
+                                        </div>
+                                        <div style={{ fontSize: '11.5px', color: 'var(--muted)' }}>Dành cho Thành viên Hội đồng chấm bảo vệ</div>
+                                    </div>
+
+                                    <div style={{ marginBottom: 12, borderBottom: '1px solid #E2E8F0', paddingBottom: 8 }}>
+                                        <p style={{ margin: '4px 0' }}>Họ tên sinh viên: <strong>{registration?.student?.fullName?.toUpperCase() || '—'}</strong> · MSSV: <strong className="mono">{registration?.student?.code || '—'}</strong></p>
+                                        <p style={{ margin: '4px 0' }}>Tên đề tài: <strong>{effectiveTitle}</strong></p>
+                                        <p style={{ margin: '4px 0' }}>
+                                            Hội đồng chấm: <strong>{councilInfo.name}</strong> · Phòng thi: <strong>{councilInfo.location}</strong>
+                                            {councilInfo.defenseDate ? <> · Ngày: <strong>{dayjs(councilInfo.defenseDate).format('DD/MM/YYYY')}</strong></> : null}
+                                        </p>
+                                        <p style={{ margin: '4px 0' }}>Họ tên Giám khảo chấm: <strong>{currentEvaluator?.fullName || '—'}</strong> · Vai trò: <strong>{ROLE_LABELS[currentEvaluator?.roleInCouncil] || currentEvaluator?.roleInCouncil || 'Thành viên Hội đồng'}</strong></p>
+                                    </div>
+
+                                    <div style={{ marginBottom: 14 }}>
+                                        <table style={{ width: '100%', border: '1px solid #CBD5E1', fontSize: 12, borderCollapse: 'collapse' }}>
+                                            <thead style={{ background: '#F1F5F9' }}>
+                                                <tr>
+                                                    <th style={{ border: '1px solid #CBD5E1', padding: 6, textAlign: 'left' }}>Nội dung đánh giá</th>
+                                                    <th style={{ border: '1px solid #CBD5E1', padding: 6, textAlign: 'center', width: 90 }}>Điểm tối đa</th>
+                                                    <th style={{ border: '1px solid #CBD5E1', padding: 6, textAlign: 'center', width: 90 }}>Điểm chấm</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody>
+                                                {categories.map((g, idx) => {
+                                                    const gCriteria = g.criteria || [];
+                                                    const gMax = gCriteria.reduce((sum, c) => sum + (parseFloat(c.maxScore) || 0), 0);
+                                                    const gScore = roundScore2(
+                                                        gCriteria.reduce((sum, c) => sum + (isScoredValue(scoresMap[c.code]) ? Number(scoresMap[c.code]) : 0), 0)
+                                                    );
+                                                    return (
+                                                        <tr key={g.code || idx}>
+                                                            <td style={{ border: '1px solid #CBD5E1', padding: 6 }}>{g.name}</td>
+                                                            <td style={{ border: '1px solid #CBD5E1', padding: 6, textAlign: 'center' }}>{gMax.toFixed(2)}</td>
+                                                            <td style={{ border: '1px solid #CBD5E1', padding: 6, textAlign: 'center', fontWeight: 700 }}>{gScore.toFixed(2)}</td>
+                                                        </tr>
+                                                    );
+                                                })}
+                                                <tr style={{ background: '#F0FDFA', fontWeight: 700 }}>
+                                                    <td style={{ border: '1px solid #CBD5E1', padding: 6, color: '#0F766E' }}>TỔNG ĐIỂM ĐÁNH GIÁ (HỆ 10)</td>
+                                                    <td style={{ border: '1px solid #CBD5E1', padding: 6, textAlign: 'center', color: '#0F766E' }}>{rubricInfo?.totalMaxScore || 10.0}</td>
+                                                    <td style={{ border: '1px solid #CBD5E1', padding: 6, textAlign: 'center', color: '#0F766E', fontSize: 14 }}>{totalScore.toFixed(2)}</td>
+                                                </tr>
+                                            </tbody>
+                                        </table>
+                                    </div>
+
+                                    {generalComment && (
+                                        <div style={{ marginBottom: 14, fontSize: 12 }}>
+                                            <strong>Nhận xét chung:</strong>
+                                            <p style={{ margin: '4px 0', fontStyle: 'italic', color: '#334155' }}>{generalComment}</p>
+                                        </div>
+                                    )}
+
+                                    <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 18 }}>
+                                        <div style={{ textAlign: 'center' }}>
+                                            <div><em>Bình Dương, ngày {dayjs().format('DD')} tháng {dayjs().format('MM')} năm {dayjs().format('YYYY')}</em></div>
+                                            <div style={{ fontWeight: 700, marginTop: 2 }}>GIÁM KHẢO CHẤM ĐIỂM</div>
+                                            <div style={{ height: 36, display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: 'cursive', color: '#0F766E', fontSize: 15 }}>
+                                                {currentEvaluator?.fullName || 'Cán bộ chấm thi'}
+                                            </div>
+                                            <div style={{ fontSize: '10.5px', color: 'var(--success)', fontWeight: 600 }}>
+                                                {scoreLocked ? 'Đã xác thực khóa phiếu điểm' : 'Bản nháp chưa khóa phiếu'}
+                                            </div>
+                                        </div>
                                     </div>
                                 </div>
                             </div>
-                        </div>
-                        <div className="modal-foot">
-                            <Button onClick={() => setIsPrintModalOpen(false)}>Đóng</Button>
-                            <Button type="primary" icon={<PrinterOutlined />} onClick={() => window.print()}>In Phiếu Điểm</Button>
+                            <div className="modal-foot">
+                                <Button onClick={() => setIsPrintModalOpen(false)}>Đóng</Button>
+                                <Button type="primary" icon={<PrinterOutlined />} onClick={() => window.print()}>In Phiếu Điểm</Button>
+                            </div>
                         </div>
                     </div>
-                </div>
-            )}
-        </section>
-    </QueryPanel>
+                )}
+            </section>
+        </QueryPanel>
     );
 }

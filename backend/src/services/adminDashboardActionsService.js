@@ -258,7 +258,7 @@ async function buildAdminDashboardActions({ actor, semesterId, db = prisma, now 
         }
     }
 
-    // 4. DEFENSE_COUNCIL_ALLOCATION: Chỉ hồ sơ DEFENSE_READY và chưa có hội đồng bảo vệ
+    // 4. DEFENSE_COUNCIL_ALLOCATION: Hồ sơ đủ điều kiện bảo vệ và chưa có hội đồng bảo vệ
     const defenseCouncilAccess = resolveActorActionAccess({
         actor,
         semesterId: parsedSemesterId,
@@ -269,7 +269,7 @@ async function buildAdminDashboardActions({ actor, semesterId, db = prisma, now 
         const defenseRegs = await db.topicRegistration.findMany({
             where: {
                 semesterId: parsedSemesterId,
-                status: 'DEFENSE_READY',
+                status: { in: ['DEFENSE_READY', 'DEFENSE_ELIGIBLE', 'ELIGIBLE_BY_INSTITUTE'] },
                 defenseCouncilId: null,
                 councilId: null,
                 ...(defenseCouncilAccess.departments ? buildRegistrationDepartmentWhere(defenseCouncilAccess.departments) : {}),

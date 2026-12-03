@@ -27,6 +27,7 @@ import { useRegistrationCheckpoints } from '../../queries/checkpointQueries';
 import { useBM04Record } from '../../queries/gradingQueries';
 import { useStudentArchive, useDefenseDossier } from '../../queries/archiveQueries';
 import { useMyOutline } from '../../queries/outlineQueries';
+import { useRegistrationBm02aRequests } from '../../queries/bm02aQueries';
 import { useQueryClient } from '@tanstack/react-query';
 import StudentWorkActions from '../../components/student/work/StudentWorkActions';
 import SubmittedFormsManager from '../../components/student/SubmittedFormsManager';
@@ -156,6 +157,7 @@ export default function StudentWorkHubPage() {
     const meetingLogsQuery = useRegistrationMeetingLogs(scope, effectiveRegId, Boolean(effectiveRegId));
     const checkpointsQuery = useRegistrationCheckpoints(scope, effectiveRegId, Boolean(effectiveRegId));
     const outlineQuery = useMyOutline(scope, Boolean(effectiveRegId));
+    const bm02aQuery = useRegistrationBm02aRequests(scope, effectiveRegId, Boolean(effectiveRegId));
     const bm03Query = useBM03Record(scope, effectiveRegId, Boolean(effectiveRegId));
     const bm04Query = useBM04Record(scope, effectiveRegId, Boolean(effectiveRegId));
     const archiveQuery = useStudentArchive(scope, effectiveRegId);
@@ -165,9 +167,39 @@ export default function StudentWorkHubPage() {
     const effectiveRegistration = useMemo(() => {
         const reg = registration || registrationDetails;
         if (!reg) return null;
+        const decisionId =
+            reg.decisionId ||
+            reg.topicDecision?.decisionId ||
+            registrationDetails?.decisionId ||
+            registrationDetails?.topicDecision?.decisionId ||
+            null;
+        const decisionNumber =
+            reg.decisionNumber ||
+            reg.topicDecision?.decisionNumber ||
+            registrationDetails?.decisionNumber ||
+            registrationDetails?.topicDecision?.decisionNumber ||
+            null;
+        const decisionDate =
+            reg.decisionDate ||
+            reg.topicDecision?.decisionDate ||
+            registrationDetails?.decisionDate ||
+            registrationDetails?.topicDecision?.decisionDate ||
+            null;
+        const decisionPublishedAt =
+            reg.decisionPublishedAt ||
+            reg.topicDecision?.decisionPublishedAt ||
+            registrationDetails?.decisionPublishedAt ||
+            registrationDetails?.topicDecision?.decisionPublishedAt ||
+            null;
         return {
+            ...registrationDetails,
             ...reg,
             id: reg.id || reg.registrationId || effectiveRegId,
+            decisionId,
+            decisionNumber,
+            decisionDate,
+            decisionPublishedAt,
+            adjustedTitle: reg.adjustedTitle || registrationDetails?.adjustedTitle || null,
             topic: reg.topic || (registrationDetails?.topic ? {
                 title: registrationDetails.topic.title,
                 mentor: { fullName: registrationDetails.mentorFullName },
@@ -181,6 +213,7 @@ export default function StudentWorkHubPage() {
         meetingLogs: meetingLogsQuery.data || [],
         checkpoints: checkpointsQuery.data || [],
         outlineData: outlineQuery.data || null,
+        bm02aRequests: Array.isArray(bm02aQuery.data) ? bm02aQuery.data : [],
         bm03Record: bm03Query.data || null,
         bm04Record: bm04Query.data || null,
         archive: archiveQuery.data?.data?.archive || archiveQuery.data || null,
@@ -191,6 +224,7 @@ export default function StudentWorkHubPage() {
         meetingLogsQuery.data,
         checkpointsQuery.data,
         outlineQuery.data,
+        bm02aQuery.data,
         bm03Query.data,
         bm04Query.data,
         archiveQuery.data,

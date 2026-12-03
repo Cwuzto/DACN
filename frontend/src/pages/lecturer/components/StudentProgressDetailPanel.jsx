@@ -35,6 +35,7 @@ import {
     SafetyCertificateOutlined,
     TeamOutlined,
     UserOutlined,
+    WarningOutlined,
     YoutubeOutlined,
 } from '@ant-design/icons';
 import dayjs from 'dayjs';
@@ -475,11 +476,16 @@ function StudentProgressDetailPanel({
                                                                     archiveData.status === 'APPROVED' ? 'green' :
                                                                     archiveData.status === 'REVISION_REQUIRED' ? 'red' : 'orange'
                                                                 }
+                                                                icon={
+                                                                    archiveData.status === 'APPROVED' ? <CheckCircleOutlined /> :
+                                                                    archiveData.status === 'REVISION_REQUIRED' ? <WarningOutlined /> :
+                                                                    <ClockCircleOutlined />
+                                                                }
                                                                 className="font-bold text-[11px] ml-1"
                                                             >
-                                                                {archiveData.status === 'APPROVED' ? '✓ ĐÃ NGHIỆM THU' :
-                                                                 archiveData.status === 'REVISION_REQUIRED' ? '⚠ YÊU CẦU SỬA' :
-                                                                 '⏳ CHỜ NGHIỆM THU'}
+                                                                {archiveData.status === 'APPROVED' ? 'ĐÃ NGHIỆM THU' :
+                                                                 archiveData.status === 'REVISION_REQUIRED' ? 'YÊU CẦU SỬA' :
+                                                                 'CHỜ NGHIỆM THU'}
                                                             </Tag>
                                                         </div>
                                                         <div className="font-mono text-slate-500 text-[11px]">

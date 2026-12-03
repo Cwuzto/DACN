@@ -16,7 +16,8 @@ export const normalizeDefenseDossier = (data) => {
     const currentFiles = Object.fromEntries(DOCUMENT_TYPES.map(documentType => {
         const file = source.currentFiles?.[documentType];
         return [documentType, file ? {
-            ...pick(file, ['id', 'assetId', 'fileUrl', 'demoVideoExternalUrl', 'fileName', 'versionNumber', 'checksum', 'uploadedAt', 'fileSizeBytes', 'advisorFeedback', 'academicAffairsFeedback']),
+            ...pick(file, ['id', 'assetId', 'fileUrl', 'demoVideoExternalUrl', 'fileName', 'versionNumber', 'checksum', 'uploadedAt', 'fileSizeBytes', 'mentorFeedback', 'advisorFeedback', 'academicAffairsFeedback']),
+            mentorFeedback: file.mentorFeedback || file.advisorFeedback || null,
             documentType,
         } : null];
     }));

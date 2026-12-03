@@ -356,6 +356,7 @@ const getGradingStudents = async (req, res, next) => {
 
         const enhanced = registrations.map((reg) => ({
             ...reg,
+            effectiveTitle: reg.adjustedTitle || reg.topic?.title || '',
             council: reg.defenseCouncil || reg.council,
             gradingStatus: supportsMemberScoresModel
                 ? (reg.memberScores?.length ? 'Đã chấm' : 'Chưa chấm')
@@ -603,13 +604,31 @@ const getScoreSheet = async (req, res, next) => {
         const registration = await prisma.topicRegistration.findUnique({
             where: { id: registrationId },
             include: {
-                student: { select: { id: true, fullName: true, code: true, department: true } },
+                student: {
+                    select: {
+                        id: true,
+                        fullName: true,
+                        code: true,
+                        email: true,
+                        department: true,
+                        studentProfile: { select: { className: true, major: true } },
+                    },
+                },
                 semester: { select: { id: true, lockedDefenseRubricVersionId: true } },
                 topic: {
                     select: {
                         id: true,
                         title: true,
                         mentorId: true,
+                        mentor: {
+                            select: {
+                                id: true,
+                                fullName: true,
+                                email: true,
+                                department: true,
+                                academicTitle: true,
+                            },
+                        },
                         semesterId: true,
                         semester: { select: { id: true, lockedDefenseRubricVersionId: true } },
                     },
@@ -645,6 +664,11 @@ const getScoreSheet = async (req, res, next) => {
                     },
                 },
                 defenseResult: true,
+                archive: true,
+                bm04Evaluation: true,
+                documentVersions: {
+                    orderBy: [{ documentType: 'asc' }, { versionNumber: 'desc' }],
+                },
                 memberScores: {
                     include: {
                         criterionScores: { orderBy: { criterionCode: 'asc' } },
@@ -664,13 +688,32 @@ const getScoreSheet = async (req, res, next) => {
         const activeScoringLecturerIds = new Set(activeScoringMembers.map((m) => m.lecturerId));
         const activeScorerCount = activeScoringMembers.length;
 
+        const userPerms = req.user.permissions || [];
+        const hasGlobalGradingOversight = req.user.role === 'ADMIN'
+            || userPerms.includes('DEFENSE_COUNCIL_MANAGE')
+            || userPerms.includes('RESULT_APPROVE')
+            || userPerms.includes('RESULT_PUBLISH')
+            || userPerms.includes('RESULT_LOCK')
+            || userPerms.includes('PROJECT_OVERSIGHT_MANAGE');
+
+        const isActiveCouncilMember = effectiveMembers.some(
+            (m) => m.lecturerId === req.user.id && m.isActive !== false,
+        );
+
+        if (!hasGlobalGradingOversight && !isActiveCouncilMember) {
+            return res.status(403).json({
+                success: false,
+                message: 'Bạn không phải thành viên đang hoạt động của hội đồng bảo vệ được gán cho hồ sơ này.',
+            });
+        }
+
         const requestedEvaluatorId = parsePositiveInt(req.query.evaluatorId);
         const councilMemberIds = new Set(effectiveMembers.map((m) => m.lecturerId));
-        const evaluatorId = req.user.role === 'ADMIN' && requestedEvaluatorId && councilMemberIds.has(requestedEvaluatorId)
+        const evaluatorId = hasGlobalGradingOversight && requestedEvaluatorId && councilMemberIds.has(requestedEvaluatorId)
             ? requestedEvaluatorId
             : req.user.id;
 
-        if (req.user.role !== 'ADMIN' && evaluatorId !== req.user.id) {
+        if (!hasGlobalGradingOversight && evaluatorId !== req.user.id) {
             return res.status(403).json({ success: false, message: 'Bạn không có quyền xem phiếu điểm này.' });
         }
 
@@ -686,15 +729,98 @@ const getScoreSheet = async (req, res, next) => {
         const resolvedRubric = await resolveRubricForRegistration(registration);
         const rubricPayload = formatRubricPayload(resolvedRubric);
 
+        const docVersions = Array.isArray(registration.documentVersions) ? registration.documentVersions : [];
+        const pickLatestDoc = (docType) => docVersions.find((v) => v.documentType === docType) || null;
+        const archive = registration.archive || null;
+
+        const latestPdf = pickLatestDoc('REPORT_PDF');
+        const latestWord = pickLatestDoc('REPORT_WORD');
+        const latestSlide = pickLatestDoc('SLIDE_PPTX');
+        const latestVideo = pickLatestDoc('DEMO_VIDEO');
+
+        const legacyReportUrl = archive?.reportFileUrl || null;
+        const legacyReportName = archive?.reportFileName || null;
+        const isLegacyWord = Boolean(legacyReportUrl && /\.(doc|docx)(\?.*)?$/i.test(legacyReportUrl));
+
+        const reportPdf = latestPdf
+            ? { fileUrl: latestPdf.fileUrl, fileName: latestPdf.fileName, versionNumber: latestPdf.versionNumber, uploadedAt: latestPdf.uploadedAt }
+            : (archive?.reportPdfFileUrl
+                ? { fileUrl: archive.reportPdfFileUrl, fileName: archive.reportPdfFileName || 'Bao_cao.pdf', versionNumber: null, uploadedAt: archive.submittedAt }
+                : (!isLegacyWord && legacyReportUrl
+                    ? { fileUrl: legacyReportUrl, fileName: legacyReportName || 'Bao_cao.pdf', versionNumber: null, uploadedAt: archive.submittedAt }
+                    : null));
+
+        const reportWord = latestWord
+            ? { fileUrl: latestWord.fileUrl, fileName: latestWord.fileName, versionNumber: latestWord.versionNumber, uploadedAt: latestWord.uploadedAt }
+            : (archive?.reportWordFileUrl
+                ? { fileUrl: archive.reportWordFileUrl, fileName: archive.reportWordFileName || 'Bao_cao.docx', versionNumber: null, uploadedAt: archive.submittedAt }
+                : (isLegacyWord && legacyReportUrl
+                    ? { fileUrl: legacyReportUrl, fileName: legacyReportName || 'Bao_cao.docx', versionNumber: null, uploadedAt: archive.submittedAt }
+                    : null));
+
+        const slide = latestSlide
+            ? { fileUrl: latestSlide.fileUrl, fileName: latestSlide.fileName, versionNumber: latestSlide.versionNumber, uploadedAt: latestSlide.uploadedAt }
+            : (archive?.slideFileUrl
+                ? { fileUrl: archive.slideFileUrl, fileName: archive.slideFileName || 'Slide.pptx', versionNumber: null, uploadedAt: archive.submittedAt }
+                : null);
+
+        const demoVideo = latestVideo
+            ? { fileUrl: latestVideo.demoVideoExternalUrl || latestVideo.fileUrl, fileName: latestVideo.fileName, versionNumber: latestVideo.versionNumber, uploadedAt: latestVideo.uploadedAt }
+            : (archive?.demoVideoUrl
+                ? { fileUrl: archive.demoVideoUrl, fileName: 'Video demo', versionNumber: null, uploadedAt: archive.submittedAt }
+                : null);
+
+        const bm04 = registration.bm04Evaluation
+            ? {
+                id: registration.bm04Evaluation.id,
+                status: registration.bm04Evaluation.status,
+                conclusion: registration.bm04Evaluation.conclusion,
+                programOutcome: registration.bm04Evaluation.programOutcome,
+                defenseRecommendation: registration.bm04Evaluation.defenseRecommendation,
+                thesisFormatScore: registration.bm04Evaluation.thesisFormatScore,
+                researchContentScore: registration.bm04Evaluation.researchContentScore,
+                applicabilityScore: registration.bm04Evaluation.applicabilityScore,
+                attitudeScore: registration.bm04Evaluation.attitudeScore,
+                generalNotes: registration.bm04Evaluation.generalNotes,
+                finalPdfFileUrl: registration.bm04Evaluation.finalPdfFileUrl || null,
+                signedAt: registration.bm04Evaluation.signedAt || null,
+                isLocked: Boolean(registration.bm04Evaluation.isLocked),
+            }
+            : null;
+
+        const effectiveTitle = registration.adjustedTitle || registration.topic?.title || '';
+        const councilSummary = effectiveCouncil
+            ? {
+                id: effectiveCouncil.id,
+                name: effectiveCouncil.name,
+                location: effectiveCouncil.location || null,
+                defenseDate: effectiveCouncil.defenseDate || null,
+                decisionNumber: registration.decisionNumber || null,
+            }
+            : null;
+
         res.json({
             success: true,
             data: {
                 registration: {
                     id: registration.id,
                     status: registration.status,
+                    adjustedTitle: registration.adjustedTitle || null,
+                    effectiveTitle,
+                    decisionNumber: registration.decisionNumber || null,
                     student: registration.student,
                     topic: registration.topic,
                     councilId: effectiveCouncil?.id || registration.defenseCouncilId || registration.councilId,
+                    council: councilSummary,
+                    defenseCouncil: councilSummary,
+                },
+                effectiveTitle,
+                dossier: {
+                    reportPdf,
+                    reportWord,
+                    slide,
+                    demoVideo,
+                    bm04,
                 },
                 rubric: rubricPayload,
                 scores: currentMemberScore?.criterionScores || [],
@@ -949,7 +1075,7 @@ const remindDefenseGrading = async (req, res, next) => {
 
         res.json({
             success: true,
-            message: `ÄĂ£ gá»­i nháº¯c cháº¥m Ä‘iá»ƒm cho ${sent} há»“ sÆ¡.`,
+            message: `Đã gửi nhắc chấm điểm cho ${sent} hồ sơ.`,
             data: { sent, skipped },
         });
     } catch (error) {
@@ -1830,15 +1956,42 @@ const getCheckpointEvaluations = async (req, res, next) => {
 
         const registration = await prisma.topicRegistration.findUnique({
             where: { id: targetRegistrationId },
-            select: { id: true, studentId: true, topic: { select: { mentorId: true } } },
+            select: {
+                id: true,
+                studentId: true,
+                topic: { select: { mentorId: true } },
+                outlineCouncil: { select: { members: { select: { lecturerId: true } } } },
+                defenseCouncil: { select: { members: { select: { lecturerId: true } } } },
+                council: { select: { members: { select: { lecturerId: true } } } },
+            },
         });
 
         if (!registration) {
             return res.status(404).json({ success: false, message: 'Không tìm thấy hồ sơ đăng ký.' });
         }
 
-        if (req.user?.role === 'STUDENT' && registration.studentId !== req.user.id) {
-            return res.status(403).json({ success: false, message: 'Bạn không có quyền xem tiến độ của sinh viên khác.' });
+        const userId = req.user?.id || req.user?.userId;
+        const role = req.user?.role;
+        const permissions = Array.isArray(req.user?.permissions) ? req.user.permissions : [];
+        const isAdminOrManager = role === 'ADMIN'
+            || permissions.includes('PROJECT_OVERSIGHT_MANAGE')
+            || permissions.includes('VIEW_ALL_REGISTRATIONS')
+            || permissions.includes('DEFENSE_COUNCIL_MANAGE')
+            || permissions.includes('OUTLINE_COUNCIL_MANAGE')
+            || permissions.includes('INSTITUTE_OPERATIONS_MANAGE');
+        const isOwnerStudent = registration.studentId === userId;
+        const isMentor = registration.topic?.mentorId === userId;
+        const isCouncilMember = [
+            registration.outlineCouncil,
+            registration.defenseCouncil,
+            registration.council,
+        ].some((c) => Array.isArray(c?.members) && c.members.some((m) => m.lecturerId === userId));
+
+        if (!isAdminOrManager && !isOwnerStudent && !isMentor && !isCouncilMember) {
+            return res.status(403).json({
+                success: false,
+                message: 'Bạn không có quyền xem tiến độ của hồ sơ này.',
+            });
         }
 
         const evaluations = await prisma.checkpointEvaluation.findMany({

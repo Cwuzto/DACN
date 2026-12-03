@@ -142,7 +142,11 @@ describe('adminDashboardActionsService - buildAdminDashboardActions', () => {
         const db = createMockDb();
 
         db.topicRegistration.findMany.mockImplementation(async ({ where }) => {
-            if (where.status === 'DEFENSE_READY' && where.defenseCouncilId === null && where.councilId === null) {
+            if (
+                (where.status === 'DEFENSE_READY' || where?.status?.in?.includes('DEFENSE_READY'))
+                && where.defenseCouncilId === null
+                && where.councilId === null
+            ) {
                 return [{ id: 401 }, { id: 402 }];
             }
             if (where?.status?.in?.includes('AWAITING_SCORES')) {

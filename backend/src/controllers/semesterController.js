@@ -5,6 +5,7 @@ const { auditLog } = require('../services/auditLogService');
 const {
     createTopicDecision,
     publishTopicDecision,
+    notifyTopicDecisionPublished,
     issueAssignmentDecision,
     createDecisionAmendment,
 } = require('../services/academicDocumentService');
@@ -351,6 +352,22 @@ const getSemesterById = async (req, res, next) => {
 
         const semester = await prisma.semester.findUnique({
             where: { id: semesterId },
+            include: {
+                topicAssignmentDecisions: {
+                    select: {
+                        id: true,
+                        decisionNumber: true,
+                        decisionDate: true,
+                        decisionPublishedAt: true,
+                        fileUrl: true,
+                        fileName: true,
+                        status: true,
+                        createdAt: true,
+                        _count: { select: { items: true } },
+                    },
+                    orderBy: { createdAt: 'desc' },
+                },
+            },
         });
 
         if (!semester) {
@@ -859,7 +876,18 @@ const deleteSemester = async (req, res, next) => {
 const issuePeriodDecision = async (req, res, next) => {
     try {
         const semesterId = parseInt(req.params.id, 10);
-        const { decisionNumber, decisionDate, note } = req.body;
+        const {
+            decisionNumber,
+            decisionDate,
+            decisionPublishedAt,
+            publishedAt,
+            decisionFileUrl,
+            fileUrl,
+            fileName,
+            assetId,
+            registrationIds: requestedRegistrationIds,
+            note,
+        } = req.body;
         const userId = req.user.id;
 
         const requestKey = req.headers['idempotency-key'] || req.get('Idempotency-Key');
@@ -875,16 +903,34 @@ const issuePeriodDecision = async (req, res, next) => {
             return res.status(400).json({ success: false, message: 'ID học kỳ không hợp lệ.' });
         }
 
+        const normalizedRequestedIds = Array.isArray(requestedRegistrationIds) && requestedRegistrationIds.length > 0
+            ? Array.from(
+                new Set(
+                    requestedRegistrationIds
+                        .map((id) => parseInt(id, 10))
+                        .filter((id) => Number.isInteger(id) && id > 0),
+                ),
+            )
+            : null;
+
         const normalizedDecisionNumber = decisionNumber && String(decisionNumber).trim()
             ? String(decisionNumber).trim()
             : null;
         const normalizedDecisionDate = decisionDate ? new Date(decisionDate).toISOString().split('T')[0] : null;
-        const commandHash = crypto.createHash('sha256').update(JSON.stringify({
+        const effectiveAssetId = assetId ? String(assetId).trim() : null;
+        const effectiveFileUrl = decisionFileUrl || fileUrl || (effectiveAssetId ? `/api/assets/${effectiveAssetId}/download` : null);
+        const commandPayload = {
             semesterId,
             decisionNumber: normalizedDecisionNumber,
             decisionDate: normalizedDecisionDate,
             note: note || null,
-        })).digest('hex');
+        };
+        if (normalizedRequestedIds) commandPayload.registrationIds = normalizedRequestedIds;
+        if (decisionPublishedAt || publishedAt) commandPayload.decisionPublishedAt = decisionPublishedAt || publishedAt;
+        if (effectiveFileUrl) commandPayload.fileUrl = effectiveFileUrl;
+        if (effectiveAssetId) commandPayload.assetId = effectiveAssetId;
+
+        const commandHash = crypto.createHash('sha256').update(JSON.stringify(commandPayload)).digest('hex');
 
         const existingReceipt = await prisma.idempotencyRecord.findUnique({
             where: {
@@ -914,12 +960,18 @@ const issuePeriodDecision = async (req, res, next) => {
             return res.status(404).json({ success: false, message: 'Không tìm thấy đợt đồ án / học kỳ.' });
         }
 
+        const whereEligible = {
+            semesterId,
+            status: { in: ['BM02_SUBMITTED', 'BM02_RESUBMITTED', 'BM02_APPROVED'] },
+            currentBM02Submission: { outcome: 'APPROVED' },
+            topicAssignmentDecisionItem: null,
+        };
+        if (normalizedRequestedIds && normalizedRequestedIds.length > 0) {
+            whereEligible.id = { in: normalizedRequestedIds };
+        }
+
         const eligibleRegistrations = await prisma.topicRegistration.findMany({
-            where: {
-                semesterId,
-                status: { in: ['BM02_SUBMITTED', 'BM02_RESUBMITTED', 'BM02_APPROVED'] },
-                currentBM02Submission: { outcome: 'APPROVED' },
-            },
+            where: whereEligible,
             include: {
                 student: { select: { id: true, fullName: true, code: true } },
                 topic: { select: { id: true, title: true, mentorId: true } },
@@ -955,44 +1007,47 @@ const issuePeriodDecision = async (req, res, next) => {
         if (eligibleRegistrations.length === 0) {
             return res.status(400).json({
                 success: false,
-                message: 'Không có sinh viên nào ở trạng thái đã nộp BM02 để ban hành Quyết định.',
+                message: 'Không có sinh viên nào đủ điều kiện (BM02 đã duyệt và chưa nằm trong quyết định nào) để ban hành Quyết định.',
             });
         }
 
         const generatedDecisionNumber = normalizedDecisionNumber
             || `QĐ-${(semester.code || semester.name.replace(/\s+/g, '')).trim()}-${Date.now().toString().slice(-4)}`;
         const effectiveDecisionDate = decisionDate ? new Date(decisionDate) : new Date();
+        const effectivePublishedAt = (decisionPublishedAt || publishedAt)
+            ? new Date(decisionPublishedAt || publishedAt)
+            : effectiveDecisionDate;
 
         const registrationIds = eligibleRegistrations.map((r) => r.id);
 
-        await prisma.$transaction(async (tx) => {
+        const publishedDecision = await prisma.$transaction(async (tx) => {
             const draftDecision = await createTopicDecision({
                 semesterId,
                 decisionNumber: generatedDecisionNumber,
                 decisionDate: effectiveDecisionDate,
+                fileUrl: effectiveFileUrl,
+                fileName: fileName || null,
+                assetId: effectiveAssetId,
                 registrationIds,
                 issuedById: userId,
                 idempotencyKey: `compat-create-${requestKey}`,
             }, { tx });
 
-            await publishTopicDecision({
+            const published = await publishTopicDecision({
                 decisionId: draftDecision.id,
                 publishedById: userId,
-                publishedAt: effectiveDecisionDate,
+                publishedAt: effectivePublishedAt,
+                fileUrl: effectiveFileUrl,
+                fileName: fileName || null,
+                assetId: effectiveAssetId,
                 idempotencyKey: `compat-publish-${requestKey}`,
             }, { tx });
+
+            return published;
         });
 
-        for (const reg of eligibleRegistrations) {
-            await safeNotify(
-                {
-                    userId: reg.studentId,
-                    title: 'Ban hành Quyết định giao đề tài tốt nghiệp',
-                    content: `Viện đã ban hành Quyết định số ${generatedDecisionNumber} giao đề tài "${reg.topic.title}". Bạn có 7 ngày để gửi đơn điều chỉnh tên đề tài nếu cần.`,
-                    type: 'APPROVAL',
-                },
-                'issuePeriodDecision',
-            );
+        if (typeof notifyTopicDecisionPublished === 'function' && publishedDecision?.id) {
+            await notifyTopicDecisionPublished(publishedDecision.id);
         }
 
         await auditLog(
@@ -1001,8 +1056,10 @@ const issuePeriodDecision = async (req, res, next) => {
             'Semester',
             semesterId,
             {
+                decisionId: publishedDecision?.id || null,
                 decisionNumber: generatedDecisionNumber,
                 decisionDate: effectiveDecisionDate,
+                decisionPublishedAt: publishedDecision?.decisionPublishedAt || effectivePublishedAt,
                 studentCount: registrationIds.length,
                 note: note || null,
             },
@@ -1013,8 +1070,23 @@ const issuePeriodDecision = async (req, res, next) => {
             success: true,
             message: `Đã ban hành Quyết định số ${generatedDecisionNumber} thành công cho ${registrationIds.length} sinh viên.`,
             data: {
+                decision: {
+                    id: publishedDecision?.id || null,
+                    decisionNumber: generatedDecisionNumber,
+                    decisionDate: effectiveDecisionDate,
+                    decisionPublishedAt: publishedDecision?.decisionPublishedAt || effectivePublishedAt,
+                    fileUrl: effectiveFileUrl,
+                    fileName: fileName || null,
+                    assetId: effectiveAssetId,
+                    status: publishedDecision?.status || 'PUBLISHED',
+                    titleAdjustmentDeadline: publishedDecision?.titleAdjustmentDeadline || null,
+                },
+                decisionId: publishedDecision?.id || null,
                 decisionNumber: generatedDecisionNumber,
                 decisionDate: effectiveDecisionDate,
+                decisionPublishedAt: publishedDecision?.decisionPublishedAt || effectivePublishedAt,
+                fileUrl: effectiveFileUrl,
+                fileName: fileName || null,
                 studentCount: registrationIds.length,
                 registrationIds,
             },

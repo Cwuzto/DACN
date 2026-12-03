@@ -46,15 +46,21 @@ export default function BM04EvaluationModal({
     const loadingRecord = bm04Query.isPending && bm04Query.fetchStatus !== 'idle';
     const isLocked = Boolean(bm04Query.data?.isLocked || registration?.bm04Evaluation?.isLocked || bm04Query.data?.status === 'OFFICIAL');
     const effectiveArchive = archive || registration?.archive || null;
-    const hasPreliminaryArchive = Boolean(
-        effectiveArchive?.id
-        || (Array.isArray(effectiveArchive?.dossierFiles) && effectiveArchive.dossierFiles.length > 0)
+    const hasPreliminaryReport = Boolean(
+        effectiveArchive?.reportPdfFileUrl
+        || effectiveArchive?.reportWordFileUrl
+        || effectiveArchive?.reportFileUrl
+        || (Array.isArray(effectiveArchive?.dossierFiles) && effectiveArchive.dossierFiles.some(
+            (f) => ['REPORT_PDF', 'REPORT_WORD'].includes(f?.docType || f?.documentType) && (f?.fileUrl || f?.assetId)
+        ))
     );
 
     const programOutcome = Form.useWatch('programOutcome', form);
     const defenseRecommendation = Form.useWatch('defenseRecommendation', form);
 
-    const effectiveTitle = registration?.effectiveTitleSnapshot
+    const effectiveTitle = registration?.adjustedTitle
+        || registration?.bm01ApprovedTitleSnapshot
+        || registration?.effectiveTitleSnapshot
         || registration?.effectiveTitle
         || registration?.topic?.title
         || 'Chưa có tên đề tài';
@@ -247,12 +253,12 @@ export default function BM04EvaluationModal({
                     />
                 )}
 
-                {!isLocked && !hasPreliminaryArchive && (
+                {!isLocked && !hasPreliminaryReport && (
                     <Alert
                         type="warning"
                         showIcon
-                        title="Sinh viên chưa nộp hồ sơ lưu chiểu sơ bộ"
-                        description="Hệ thống ghi nhận sinh viên chưa tải lên hồ sơ lưu chiểu trước bảo vệ. Bạn vẫn có thể lưu nháp nhận xét, nhưng cần nhắc sinh viên hoàn thiện hồ sơ lưu chiểu theo quy định."
+                        title="Sinh viên chưa nộp tệp Báo cáo tốt nghiệp (PDF/Word)"
+                        description="Hệ thống ghi nhận sinh viên chưa tải lên tệp Báo cáo (PDF hoặc Word) trước bảo vệ. Sinh viên cần nộp tệp Báo cáo (PDF/Word) trước khi GVHD ký đồng ý cho ra bảo vệ; bạn vẫn có thể lưu nháp nhận xét trong thời gian chờ."
                     />
                 )}
 
@@ -431,7 +437,7 @@ export default function BM04EvaluationModal({
                                             KHÔNG ĐỒNG Ý cho ra bảo vệ
                                         </div>
                                         <div className="text-[11px] text-rose-600 mt-0.5">
-                                            Hồ sơ chuyển Viện thẩm định (SLA 168 giờ).
+                                            Hồ sơ sẽ được chuyển lên Viện trưởng xem xét và ra quyết định cuối cùng.
                                         </div>
                                     </div>
                                 </label>
@@ -524,7 +530,7 @@ export default function BM04EvaluationModal({
                 onCancel={() => setPrintModalOpen(false)}
                 title="PHIẾU NHẬN XÉT KHÓA LUẬN TỐT NGHIỆP CỦA NGƯỜI HƯỚNG DẪN"
                 documentCode="BM04"
-                canPrint={Boolean(bm04Query.data || form.getFieldValue('conclusion'))}
+                canPrint={Boolean(bm04Query.data || defenseRecommendation || form.getFieldValue('defenseRecommendation'))}
                 printBlockedReason="Vui lòng nhập hoặc lưu kết luận Phiếu nhận xét trước khi in."
             >
                 <BM04PrintSheet

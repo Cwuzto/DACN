@@ -306,6 +306,9 @@ export const resolveNotificationTarget = (notification, userRole) => {
     const rawRef = typeof notification?.referenceUrl === 'string' ? notification.referenceUrl.trim() : '';
     const text = `${notification?.title || ''} ${notification?.content || ''}`.toLowerCase();
     if (rawRef.startsWith('/') && rawRef !== '/student/submissions' && rawRef !== '/student/submissions/') {
+        if (userRole === 'STUDENT' && rawRef === '/student') {
+            return '/student/dashboard';
+        }
         if (userRole === 'STUDENT' && rawRef === '/student/topics' && text.includes('đề tài') && text.includes('từ chối')) {
             return '/student/topics?tab=my-proposals&openLatestRejected=1';
         }
@@ -315,6 +318,12 @@ export const resolveNotificationTarget = (notification, userRole) => {
     const type = notification?.type;
 
     if (userRole === 'STUDENT') {
+        if (text.includes('quyết định giao đề tài') || text.includes('ban hành quyết định') || text.includes('quyết định số')) {
+            return '/student/dashboard';
+        }
+        if (text.includes('điều chỉnh tên') || text.includes('đổi tên') || text.includes('phụ lục điều chỉnh')) {
+            return '/student/submissions?work=BM02_A';
+        }
         if (text.includes('đề xuất đề tài')) return '/student/topics';
         if (text.includes('lưu chiểu') || text.includes('hồ sơ lưu chiểu')) {
             return '/student/submissions?work=SUBMIT_ARCHIVE';

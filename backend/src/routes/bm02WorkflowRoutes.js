@@ -61,6 +61,18 @@ router.get(
 );
 
 // Topic Assignment Decision endpoints
+router.get(
+    '/topic-decisions',
+    authenticate,
+    bm02WorkflowController.listTopicDecisionsController,
+);
+
+router.get(
+    '/topic-decisions/:id',
+    authenticate,
+    bm02WorkflowController.getTopicDecisionByIdController,
+);
+
 router.post(
     '/topic-decisions',
     authenticate,
@@ -69,6 +81,26 @@ router.post(
         PERMISSIONS.PROJECT_ASSIGNMENT_PUBLISH,
     ),
     bm02WorkflowController.createTopicDecisionController,
+);
+
+router.patch(
+    '/topic-decisions/:id',
+    authenticate,
+    authorizePermission(
+        PERMISSIONS.TOPIC_ASSIGNMENT_DECISION_ISSUE,
+        PERMISSIONS.PROJECT_ASSIGNMENT_PUBLISH,
+    ),
+    bm02WorkflowController.updateDraftTopicDecisionController,
+);
+
+router.delete(
+    '/topic-decisions/:id',
+    authenticate,
+    authorizePermission(
+        PERMISSIONS.TOPIC_ASSIGNMENT_DECISION_ISSUE,
+        PERMISSIONS.PROJECT_ASSIGNMENT_PUBLISH,
+    ),
+    bm02WorkflowController.deleteDraftTopicDecisionController,
 );
 
 router.post(

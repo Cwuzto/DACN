@@ -19,6 +19,7 @@ import dayjs from 'dayjs';
 import { useQueryClient } from '@tanstack/react-query';
 import DefenseResultPublicationModal from '../admin/DefenseResultPublicationModal';
 import PublicationHistoryModal from '../admin/PublicationHistoryModal';
+import EligibleDefenseListModal from '../decisions/EligibleDefenseListModal';
 import { useCouncilMutation } from '../../queries/councilQueries';
 import { invalidateInstituteOperations } from '../../queries/instituteOperationsQueries';
 import { queryKeys } from '../../query/queryKeys';
@@ -57,6 +58,8 @@ export default function PublicationQueue({
 
     const [publicationModalOpen, setPublicationModalOpen] = useState(false);
     const [historyModalOpen, setHistoryModalOpen] = useState(false);
+    const [eligibleListModalOpen, setEligibleListModalOpen] = useState(false);
+    const [eligibleListCanPublish, setEligibleListCanPublish] = useState(false);
     const [publishingEligible, setPublishingEligible] = useState(false);
 
     const refreshPublishCaches = async () => {
@@ -138,9 +141,46 @@ export default function PublicationQueue({
         {
             title: 'Thao tác',
             key: 'actions',
-            width: 240,
+            width: 280,
             render: (_, record) => {
                 const actions = Array.isArray(record.allowedActions) ? record.allowedActions : [];
+                const canPublishEligible = actions.includes('PUBLISH_DEFENSE_ELIGIBLE_LIST');
+
+                if (record.kind === 'DEFENSE_ELIGIBLE_LIST_PUBLICATION') {
+                    return (
+                        <Space wrap size="small">
+                            <Button
+                                size="small"
+                                icon={<EyeOutlined />}
+                                onClick={() => {
+                                    setEligibleListCanPublish(canPublishEligible);
+                                    setEligibleListModalOpen(true);
+                                }}
+                            >
+                                Xem &amp; In A4
+                            </Button>
+                            {canPublishEligible && (
+                                <Popconfirm
+                                    title="Công bố danh sách sinh viên đủ điều kiện bảo vệ?"
+                                    description="Hệ thống sẽ chốt danh sách và gửi thông báo tới toàn bộ sinh viên và giảng viên hướng dẫn."
+                                    okText="Công bố"
+                                    cancelText="Hủy"
+                                    onConfirm={handlePublishEligibleList}
+                                >
+                                    <Button
+                                        type="primary"
+                                        size="small"
+                                        icon={<CheckCircleOutlined />}
+                                        loading={publishingEligible}
+                                    >
+                                        Công bố DS đủ ĐK
+                                    </Button>
+                                </Popconfirm>
+                            )}
+                        </Space>
+                    );
+                }
+
                 if (actions.length === 0) {
                     if (record.kind === 'RESULT_PUBLICATION' && canViewPublications) {
                         return (
@@ -158,25 +198,6 @@ export default function PublicationQueue({
 
                 return (
                     <Space wrap size="small">
-                        {record.kind === 'DEFENSE_ELIGIBLE_LIST_PUBLICATION' &&
-                            actions.includes('PUBLISH_DEFENSE_ELIGIBLE_LIST') && (
-                                <Popconfirm
-                                    title="Công bố danh sách sinh viên đủ điều kiện bảo vệ?"
-                                    okText="Công bố"
-                                    cancelText="Hủy"
-                                    onConfirm={handlePublishEligibleList}
-                                >
-                                    <Button
-                                        type="primary"
-                                        size="small"
-                                        icon={<CheckCircleOutlined />}
-                                        loading={publishingEligible}
-                                    >
-                                        Công bố DS đủ ĐK
-                                    </Button>
-                                </Popconfirm>
-                            )}
-
                         {record.kind === 'RESULT_PUBLICATION' &&
                             actions.includes('PUBLISH_DEFENSE_RESULTS') && (
                                 <Button
@@ -254,6 +275,14 @@ export default function PublicationQueue({
                 onClose={() => setHistoryModalOpen(false)}
                 semesterId={semesterId}
                 semesterName={semesterName}
+            />
+
+            <EligibleDefenseListModal
+                open={eligibleListModalOpen}
+                semesterId={semesterId}
+                onClose={() => setEligibleListModalOpen(false)}
+                canPublish={eligibleListCanPublish}
+                onPublished={refreshPublishCaches}
             />
         </div>
     );

@@ -37,10 +37,10 @@ export default function BM04PrintSheet({
     }
 
     let defenseRecommended = null;
-    if (evaluation?.conclusion) {
-        defenseRecommended = evaluation.conclusion === 'AGREED_FOR_DEFENSE' || evaluation.conclusion === 'ALLOW_DEFENSE' || evaluation.conclusion === 'AGREE';
-    } else if (evaluation?.defenseRecommendation) {
+    if (evaluation?.defenseRecommendation) {
         defenseRecommended = evaluation.defenseRecommendation === 'APPROVE_FOR_DEFENSE' || evaluation.defenseRecommendation === 'ALLOW_DEFENSE';
+    } else if (evaluation?.conclusion) {
+        defenseRecommended = evaluation.conclusion === 'AGREED_FOR_DEFENSE' || evaluation.conclusion === 'ALLOW_DEFENSE' || evaluation.conclusion === 'AGREE';
     } else if (typeof evaluation?.defenseRecommended === 'boolean') {
         defenseRecommended = evaluation.defenseRecommended;
     }
@@ -48,10 +48,11 @@ export default function BM04PrintSheet({
     const studentClass = evaluation?.studentClassSnapshot || s.studentProfile?.className || s.className || s.class || s.studentClass || '....................';
     const studentCode = s.code || s.studentCode || s.studentProfile?.studentCode || '..........................';
 
-    const currentDate = new Date();
-    const day = String(currentDate.getDate()).padStart(2, '0');
-    const month = String(currentDate.getMonth() + 1).padStart(2, '0');
-    const year = currentDate.getFullYear();
+    const rawDate = evaluation?.signedAt ? new Date(evaluation.signedAt) : new Date();
+    const printDate = Number.isNaN(rawDate.getTime()) ? new Date() : rawDate;
+    const day = String(printDate.getDate()).padStart(2, '0');
+    const month = String(printDate.getMonth() + 1).padStart(2, '0');
+    const year = printDate.getFullYear();
 
     const reviewerFullName = evaluatorName || evaluation?.lecturerSignature || (isMentor ? m.fullName : evaluation?.evaluator?.fullName) || '';
     const isSigned = Boolean(evaluation?.signedAt || evaluation?.submittedAt || evaluation?.lecturerSignature);
@@ -152,6 +153,18 @@ export default function BM04PrintSheet({
                             {defenseRecommended === false ? '☑' : '◻'}&nbsp;&nbsp;<strong>Không đồng ý cho bảo vệ</strong>
                         </span>
                     </div>
+
+                    {evaluation?.mismatchReason && (
+                        <p className="pt-1">
+                            - Lý do không đồng ý cho bảo vệ: <span className="italic">{evaluation.mismatchReason}</span>
+                        </p>
+                    )}
+
+                    {evaluation?.generalNotes && (
+                        <p className="pt-1">
+                            - Ghi chú bổ sung: <span className="italic">{evaluation.generalNotes}</span>
+                        </p>
+                    )}
                 </div>
             </div>
 

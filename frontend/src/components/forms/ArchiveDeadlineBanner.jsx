@@ -11,7 +11,9 @@ import {
     LockOutlined,
 } from '@ant-design/icons';
 import dayjs from 'dayjs';
+import { PRE_DEFENSE_STATUSES } from '../../queries/archiveQueries';
 
+// eslint-disable-next-line react-refresh/only-export-components
 export const ARCHIVE_REQUIRED_DOCS = [
     { key: 'REPORT_WORD', label: 'Báo cáo Word (.docx)' },
     { key: 'REPORT_PDF', label: 'Báo cáo PDF (.pdf)' },
@@ -19,13 +21,7 @@ export const ARCHIVE_REQUIRED_DOCS = [
     { key: 'SLIDE_PPTX', label: 'Slide thuyết trình (.pptx)' },
 ];
 
-const PRE_DEFENSE_STATUSES = [
-    'BM03_PASSED',
-    'BM04_REVIEW',
-    'DEFENSE_READY',
-    'DEFENSE_ELIGIBLE',
-    'ELIGIBLE_BY_INSTITUTE',
-];
+const PRE_DEFENSE_REQUIRED_DOC_KEYS = ['REPORT_WORD', 'REPORT_PDF'];
 
 const formatDateTime = (value) => {
     if (!value) return 'Sẽ cập nhật sau khi có lịch bảo vệ';
@@ -33,6 +29,7 @@ const formatDateTime = (value) => {
     return parsed.isValid() ? parsed.format('DD/MM/YYYY HH:mm') : 'Sẽ cập nhật sau khi có lịch bảo vệ';
 };
 
+// eslint-disable-next-line react-refresh/only-export-components
 export function resolveArchiveTimeWindows({ dossier, archiveSummary, archive } = {}) {
     const dWin = dossier?.timeWindows || {};
     const sWin = archiveSummary?.timeWindows || {};
@@ -104,7 +101,9 @@ export function resolveArchiveTimeWindows({ dossier, archiveSummary, archive } =
     };
 }
 
-export function computeArchiveDocumentStatus({ dossier, archiveSummary, archive } = {}) {
+// eslint-disable-next-line react-refresh/only-export-components
+export function computeArchiveDocumentStatus({ dossier, archiveSummary, archive, registrationStatus } = {}) {
+    const isPreDefense = PRE_DEFENSE_STATUSES.includes(registrationStatus);
     const dossierDocs = Array.isArray(dossier?.documents) ? dossier.documents : [];
     const archiveFiles = Array.isArray(archive?.dossierFiles) ? archive.dossierFiles : [];
     const hasExplicitSources = Boolean(
@@ -142,20 +141,28 @@ export function computeArchiveDocumentStatus({ dossier, archiveSummary, archive 
             submitted = !fallbackMissing.includes(doc.key);
         }
 
+        const required = !isPreDefense || PRE_DEFENSE_REQUIRED_DOC_KEYS.includes(doc.key);
+
         return {
             ...doc,
             submitted,
+            required,
         };
     });
 
-    const submittedDocs = items.filter((item) => item.submitted);
-    const missingDocs = items.filter((item) => !item.submitted);
+    const requiredItems = items.filter((item) => item.required);
+    const optionalItems = items.filter((item) => !item.required);
+    const submittedDocs = requiredItems.filter((item) => item.submitted);
+    const missingDocs = requiredItems.filter((item) => !item.submitted);
     const submittedCount = submittedDocs.length;
-    const totalCount = ARCHIVE_REQUIRED_DOCS.length;
-    const percent = Math.round((submittedCount / totalCount) * 100);
+    const totalCount = requiredItems.length;
+    const percent = totalCount > 0 ? Math.round((submittedCount / totalCount) * 100) : 0;
 
     return {
+        isPreDefense,
         items,
+        requiredItems,
+        optionalItems,
         submittedDocs,
         missingDocs,
         submittedCount,
@@ -251,8 +258,8 @@ export default function ArchiveDeadlineBanner({
     );
 
     const docStatus = useMemo(
-        () => computeArchiveDocumentStatus({ dossier, archiveSummary, archive }),
-        [dossier, archiveSummary, archive]
+        () => computeArchiveDocumentStatus({ dossier, archiveSummary, archive, registrationStatus }),
+        [dossier, archiveSummary, archive, registrationStatus]
     );
 
     const countdown = useMemo(
@@ -260,14 +267,18 @@ export default function ArchiveDeadlineBanner({
         [timeWindows, registrationStatus]
     );
 
-    const { items, missingDocs, submittedCount, totalCount, percent, isComplete } = docStatus;
+    const { isPreDefense, requiredItems, optionalItems, missingDocs, submittedCount, totalCount, percent, isComplete } = docStatus;
     const isRejectedOrIncomplete = ['ARCHIVE_INCOMPLETE', 'ARCHIVE_REJECTED'].includes(registrationStatus);
     const isHighAlert = !isComplete && (countdown.isUrgent || countdown.isClosed || isRejectedOrIncomplete);
     const isCompletedRegistration = registrationStatus === 'COMPLETED';
 
-    const statusAriaText = isComplete
-        ? `Đã nộp đủ ${totalCount}/${totalCount} tài liệu lưu chiểu`
-        : `Còn thiếu ${missingDocs.length}/${totalCount} tài liệu lưu chiểu`;
+    const statusAriaText = isPreDefense
+        ? (isComplete
+            ? `Đã nộp đủ ${totalCount}/${totalCount} tệp Báo cáo trước bảo vệ`
+            : `Còn thiếu ${missingDocs.length}/${totalCount} tệp Báo cáo trước bảo vệ`)
+        : (isComplete
+            ? `Đã nộp đủ ${totalCount}/${totalCount} tài liệu lưu chiểu`
+            : `Còn thiếu ${missingDocs.length}/${totalCount} tài liệu lưu chiểu`);
 
     const softDeadlineText = formatDateTime(timeWindows.softPreparationDeadlineAt);
     const closeDeadlineText = formatDateTime(timeWindows.windowClosesAt);
@@ -299,7 +310,7 @@ export default function ArchiveDeadlineBanner({
                             }`}
                         >
                             {isComplete ? <CheckCircleOutlined /> : <WarningOutlined />}
-                            <span>{submittedCount}/{totalCount} tài liệu</span>
+                            <span>{submittedCount}/{totalCount} {isPreDefense ? 'tệp báo cáo' : 'tài liệu'}</span>
                         </span>
                         <span
                             role="status"
@@ -348,6 +359,12 @@ export default function ArchiveDeadlineBanner({
                     </div>
                 )}
 
+                {isPreDefense && (
+                    <div className="text-xs text-slate-700">
+                        Cần nộp tệp Báo cáo trước buổi bảo vệ; Slide, Video demo và Mã nguồn có thể bổ sung sau.
+                    </div>
+                )}
+
                 <div className="flex flex-wrap items-center gap-x-5 gap-y-1 text-xs text-slate-700 pt-1 border-t border-slate-200/70">
                     <span className="inline-flex items-center gap-1.5 whitespace-nowrap shrink-0">
                         <CalendarOutlined className="text-amber-600" />
@@ -379,7 +396,9 @@ export default function ArchiveDeadlineBanner({
                         </div>
                         <div className="min-w-0">
                             <div className="text-sm sm:text-base font-bold text-emerald-900">
-                                Đã nộp đủ 4/4 tài liệu lưu chiểu
+                                {isPreDefense
+                                    ? `Đã nộp đủ ${totalCount}/${totalCount} tệp Báo cáo trước bảo vệ`
+                                    : `Đã nộp đủ ${totalCount}/${totalCount} tài liệu lưu chiểu`}
                             </div>
                             <div
                                 role="status"
@@ -389,8 +408,10 @@ export default function ArchiveDeadlineBanner({
                                 {isCompletedRegistration
                                     ? 'Hồ sơ lưu chiểu đã được nghiệm thu hoàn tất và cấp Giấy xác nhận.'
                                     : countdown.isClosed
-                                        ? 'Cổng lưu chiểu đã đóng; hồ sơ 4/4 tài liệu đang được khóa để lưu trữ.'
-                                        : 'Bạn vẫn có thể tải lên phiên bản mới hơn cho từng tài liệu trước thời điểm đóng cổng.'}
+                                        ? `Cổng lưu chiểu đã đóng; hồ sơ ${totalCount}/${totalCount} tài liệu đang được khóa để lưu trữ.`
+                                        : isPreDefense
+                                            ? 'Đã hoàn tất tệp Báo cáo bắt buộc trước buổi bảo vệ; Slide, Video demo và Mã nguồn có thể nộp sớm hoặc bổ sung sau.'
+                                            : 'Bạn vẫn có thể tải lên phiên bản mới hơn cho từng tài liệu trước thời điểm đóng cổng.'}
                             </div>
                         </div>
                     </div>
@@ -420,13 +441,26 @@ export default function ArchiveDeadlineBanner({
                 </div>
 
                 <div className="flex flex-wrap gap-2">
-                    {items.map((doc) => (
+                    {requiredItems.map((doc) => (
                         <span
                             key={doc.key}
                             className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-white/85 px-3 py-1 text-xs font-medium text-emerald-800 whitespace-nowrap shrink-0"
                         >
                             <CheckCircleOutlined className="text-emerald-600" />
                             <span>{doc.label}</span>
+                        </span>
+                    ))}
+                    {isPreDefense && optionalItems.map((doc) => (
+                        <span
+                            key={doc.key}
+                            className={doc.submitted
+                                ? 'inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-white/85 px-3 py-1 text-xs font-medium text-emerald-800 whitespace-nowrap shrink-0'
+                                : 'inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white/75 px-3 py-1 text-xs font-medium text-slate-600 whitespace-nowrap shrink-0'}
+                        >
+                            {doc.submitted
+                                ? <CheckCircleOutlined className="text-emerald-600" />
+                                : <ClockCircleOutlined className="text-slate-500" />}
+                            <span>{doc.submitted ? `${doc.label} · Đã nộp sớm` : `${doc.label} · Có thể bổ sung sau`}</span>
                         </span>
                     ))}
                 </div>
@@ -471,14 +505,20 @@ export default function ArchiveDeadlineBanner({
                     </div>
                     <div className="min-w-0">
                         <div className={`text-sm sm:text-base font-bold ${titleTheme}`}>
-                            {audience === 'lecturer'
-                                ? `Hồ sơ lưu chiểu của sinh viên chưa đủ (${submittedCount}/${totalCount} tài liệu)`
-                                : `Hồ sơ lưu chiểu chưa đủ (${submittedCount}/${totalCount} tài liệu)`}
+                            {isPreDefense
+                                ? (audience === 'lecturer'
+                                    ? `Hồ sơ trước bảo vệ của sinh viên chưa đủ Báo cáo (${submittedCount}/${totalCount})`
+                                    : `Chưa nộp đủ tệp Báo cáo trước buổi bảo vệ (${submittedCount}/${totalCount})`)
+                                : (audience === 'lecturer'
+                                    ? `Hồ sơ lưu chiểu của sinh viên chưa đủ (${submittedCount}/${totalCount} tài liệu)`
+                                    : `Hồ sơ lưu chiểu chưa đủ (${submittedCount}/${totalCount} tài liệu)`)}
                         </div>
                         <div className="text-xs text-slate-700 mt-0.5">
                             {countdown.isClosed
                                 ? 'Cổng nộp hồ sơ lưu chiểu đã đóng. Vui lòng liên hệ Giáo vụ Viện nếu cần hỗ trợ mở bổ sung.'
-                                : 'Vui lòng hoàn tất đủ 4 tài liệu lưu chiểu bắt buộc đúng hạn để đủ điều kiện nghiệm thu và cấp Giấy xác nhận hoàn thành.'}
+                                : isPreDefense
+                                    ? 'Cần nộp tệp Báo cáo trước buổi bảo vệ; Slide, Video demo và Mã nguồn có thể bổ sung sau.'
+                                    : 'Vui lòng hoàn tất đủ 4 tài liệu lưu chiểu bắt buộc đúng hạn để đủ điều kiện nghiệm thu và cấp Giấy xác nhận hoàn thành.'}
                         </div>
                     </div>
                 </div>
@@ -539,9 +579,9 @@ export default function ArchiveDeadlineBanner({
                 />
             </div>
 
-            {/* 4 Document Chips */}
+            {/* Document Chips */}
             <div className="flex flex-wrap gap-2">
-                {items.map((doc) =>
+                {requiredItems.map((doc) =>
                     doc.submitted ? (
                         <span
                             key={doc.key}
@@ -557,6 +597,25 @@ export default function ArchiveDeadlineBanner({
                         >
                             <ExclamationCircleOutlined className="text-rose-600" />
                             <span>{doc.label} · Còn thiếu</span>
+                        </span>
+                    )
+                )}
+                {isPreDefense && optionalItems.map((doc) =>
+                    doc.submitted ? (
+                        <span
+                            key={doc.key}
+                            className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-xs font-medium text-emerald-800 whitespace-nowrap shrink-0"
+                        >
+                            <CheckCircleOutlined className="text-emerald-600" />
+                            <span>{doc.label} · Đã nộp sớm</span>
+                        </span>
+                    ) : (
+                        <span
+                            key={doc.key}
+                            className="inline-flex items-center gap-1.5 rounded-full border border-slate-300 bg-white/80 px-3 py-1 text-xs font-medium text-slate-600 whitespace-nowrap shrink-0"
+                        >
+                            <ClockCircleOutlined className="text-slate-500" />
+                            <span>{doc.label} · Bổ sung sau</span>
                         </span>
                     )
                 )}

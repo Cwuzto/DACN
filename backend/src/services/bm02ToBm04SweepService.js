@@ -255,7 +255,7 @@ async function runBm02ToBm04SweepJobs(input = {}, options = {}) {
                             await tx.task.create({
                                 data: {
                                     registrationId: record.registrationId,
-                                    title: 'Phiếu nhận xét của GVHD (BM04)',
+                                    title: 'Phiếu nhận xét của GVHD',
                                     content: 'Đánh giá kết quả thực hiện đồ án tốt nghiệp của sinh viên',
                                     taskType: 'BM04',
                                     status: 'OPEN',

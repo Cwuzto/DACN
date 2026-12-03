@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, useRef } from 'react';
 import {
     Table,
     Tag,
@@ -9,6 +9,8 @@ import {
     Popconfirm,
     Radio,
     Typography,
+    Spin,
+    Alert,
     message,
 } from 'antd';
 import {
@@ -17,19 +19,118 @@ import {
     FileTextOutlined,
     SafetyCertificateOutlined,
     ClockCircleOutlined,
+    EyeOutlined,
+    PrinterOutlined,
+    CloseOutlined,
 } from '@ant-design/icons';
 import dayjs from 'dayjs';
 import { useQueryClient } from '@tanstack/react-query';
 import BM02ReviewDrawer from '../admin/BM02ReviewDrawer';
 import CheckpointAppealReviewModal from '../admin/CheckpointAppealReviewModal';
+import BM04PrintSheet from '../prints/BM04PrintSheet';
 import { useManualReviewMutation, manualReviewKeys } from '../../queries/manualReviewQueries';
 import { useBm02BatchApproveMutation } from '../../queries/bm02VerificationQueries';
 import { invalidateInstituteOperations } from '../../queries/instituteOperationsQueries';
 import { queryKeys } from '../../query/queryKeys';
 import registrationService from '../../services/registrationService';
+import evaluationService from '../../services/evaluationService';
 
 const { Text } = Typography;
 const { TextArea } = Input;
+
+const formatQueueTitle = (title) => String(title || '')
+    .replace(/\bBM02\b/g, 'Đơn đăng ký đề tài ĐATN')
+    .replace(/\bBM03\b/g, 'Phiếu theo dõi tiến độ')
+    .replace(/\bBM04\b/g, 'Phiếu nhận xét');
+
+function printBm04ViaIframe(element, documentTitle = 'Phieu-nhan-xet-DATN') {
+    if (!element || typeof document === 'undefined') {
+        window.print();
+        return;
+    }
+
+    const iframe = document.createElement('iframe');
+    iframe.style.position = 'fixed';
+    iframe.style.right = '0';
+    iframe.style.bottom = '0';
+    iframe.style.width = '0';
+    iframe.style.height = '0';
+    iframe.style.border = '0';
+    iframe.setAttribute('aria-hidden', 'true');
+    document.body.appendChild(iframe);
+
+    const doc = iframe.contentWindow?.document;
+    if (!doc) {
+        document.body.removeChild(iframe);
+        window.print();
+        return;
+    }
+
+    const headStyles = Array.from(document.querySelectorAll('link[rel="stylesheet"], style'))
+        .map((node) => node.outerHTML)
+        .join('\n');
+
+    doc.open();
+    doc.write(`<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="utf-8" />
+    <title>${String(documentTitle).replace(/</g, '&lt;').replace(/>/g, '&gt;')}</title>
+    ${headStyles}
+    <style>
+        @page { size: A4 portrait; margin: 0; }
+        html, body {
+            margin: 0 !important;
+            padding: 0 !important;
+            background: #ffffff !important;
+            -webkit-print-color-adjust: exact !important;
+            print-color-adjust: exact !important;
+        }
+        .simulated-a4-sheet {
+            box-shadow: none !important;
+            border: none !important;
+            margin: 0 auto !important;
+            width: 210mm !important;
+            min-height: auto !important;
+            padding: 18mm 15mm 18mm 22mm !important;
+            box-sizing: border-box !important;
+        }
+    </style>
+</head>
+<body>
+    ${element.innerHTML}
+</body>
+</html>`);
+    doc.close();
+
+    const cleanup = () => {
+        setTimeout(() => {
+            if (iframe.parentNode) {
+                iframe.parentNode.removeChild(iframe);
+            }
+        }, 500);
+    };
+
+    iframe.onload = () => {
+        try {
+            iframe.contentWindow?.focus();
+            iframe.contentWindow?.print();
+        } finally {
+            cleanup();
+        }
+    };
+
+    setTimeout(() => {
+        if (document.body.contains(iframe)) {
+            try {
+                iframe.contentWindow?.focus();
+                iframe.contentWindow?.print();
+            } finally {
+                cleanup();
+            }
+        }
+    }, 350);
+}
 
 const KIND_LABELS = {
     BM02_REVIEW: { text: 'Thẩm định Đơn đăng ký đề tài ĐATN', color: 'cyan' },
@@ -40,6 +141,7 @@ const KIND_LABELS = {
 
 const STATUS_LABELS = {
     PENDING_REVIEW: { text: 'Chờ thẩm định', color: 'gold' },
+    PENDING_INSTITUTE_REVIEW: { text: 'Chờ Viện thẩm định', color: 'gold' },
     EXCEPTION_REVIEW: { text: 'Chờ ngoại lệ', color: 'volcano' },
     STOP_REVIEW_PENDING: { text: 'Chờ quyết định dừng', color: 'orange' },
     MORE_INFO_REQUIRED: { text: 'Chờ bổ sung thông tin', color: 'blue' },
@@ -121,6 +223,50 @@ export default function ReviewQueue({
     const [decisionModal, setDecisionModal] = useState({ open: false, item: null, mode: null });
     const [decisionType, setDecisionType] = useState('');
     const [decisionReason, setDecisionReason] = useState('');
+
+    // BM04 Print Sheet Preview Modal state
+    const bm04PrintWrapperRef = useRef(null);
+    const [bm04PreviewModal, setBm04PreviewModal] = useState({
+        open: false,
+        loading: false,
+        error: null,
+        data: null,
+        item: null,
+    });
+
+    const handleOpenBm04Preview = async (item) => {
+        if (!item?.registrationId) {
+            message.warning('Không tìm thấy mã hồ sơ để tải Phiếu nhận xét.');
+            return;
+        }
+        setBm04PreviewModal({
+            open: true,
+            loading: true,
+            error: null,
+            data: null,
+            item,
+        });
+        try {
+            const res = await evaluationService.getBM04Record(item.registrationId);
+            const record = res?.data || res;
+            setBm04PreviewModal((prev) => ({
+                ...prev,
+                loading: false,
+                data: record,
+            }));
+        } catch (error) {
+            setBm04PreviewModal((prev) => ({
+                ...prev,
+                loading: false,
+                error: error?.message || 'Không thể tải Phiếu nhận xét của sinh viên.',
+            }));
+        }
+    };
+
+    const handlePrintBm04Preview = () => {
+        const studentCode = bm04PreviewModal.data?.registration?.student?.code || bm04PreviewModal.item?.registrationId || 'DATN';
+        printBm04ViaIframe(bm04PrintWrapperRef.current, `Phieu-nhan-xet-${studentCode}`);
+    };
 
     const refreshAllReviewCaches = async () => {
         await Promise.all([
@@ -254,7 +400,7 @@ export default function ReviewQueue({
             render: (_, record) => (
                 <div>
                     <div className="font-semibold text-slate-800">
-                        {String(record.title || '').replace(/BM02\b/g, 'Đơn đăng ký đề tài ĐATN')}
+                        {formatQueueTitle(record.title)}
                     </div>
                     {record.subtitle && (
                         <Text type="secondary" className="text-xs">
@@ -304,10 +450,12 @@ export default function ReviewQueue({
         {
             title: 'Thao tác',
             key: 'actions',
-            width: 260,
+            width: 300,
             render: (_, record) => {
                 const actions = Array.isArray(record.allowedActions) ? record.allowedActions : [];
-                if (actions.length === 0) {
+                const canPreviewBm04 = record.kind === 'BM04_REJECTION_REVIEW' && Boolean(record.registrationId);
+
+                if (actions.length === 0 && !canPreviewBm04) {
                     return <Text type="secondary">Chỉ xem</Text>;
                 }
 
@@ -349,6 +497,15 @@ export default function ReviewQueue({
                             </Button>
                         )}
 
+                        {canPreviewBm04 && (
+                            <Button
+                                size="small"
+                                icon={<EyeOutlined />}
+                                onClick={() => handleOpenBm04Preview(record)}
+                            >
+                                Xem Phiếu nhận xét
+                            </Button>
+                        )}
                         {record.kind === 'BM04_REJECTION_REVIEW' && actions.includes('REQUEST_MORE_INFO') && (
                             <Button
                                 size="small"
@@ -519,7 +676,7 @@ export default function ReviewQueue({
                 confirmLoading={manualReviewMutation.isPending}
             >
                 <div className="space-y-3">
-                    <Text>{moreInfoModal.item?.title}</Text>
+                    <Text>{formatQueueTitle(moreInfoModal.item?.title)}</Text>
                     <TextArea
                         rows={4}
                         placeholder="Nhập nội dung cần bổ sung..."
@@ -543,7 +700,7 @@ export default function ReviewQueue({
                 confirmLoading={manualReviewMutation.isPending}
             >
                 <div className="space-y-4">
-                    <Text strong>{decisionModal.item?.title}</Text>
+                    <Text strong>{formatQueueTitle(decisionModal.item?.title)}</Text>
                     <div>
                         <Radio.Group
                             value={decisionType}
@@ -558,7 +715,7 @@ export default function ReviewQueue({
                                 ) : (
                                     <>
                                         <Radio value="APPROVE_NOT_ELIGIBLE">Đồng ý không cho bảo vệ</Radio>
-                                        <Radio value="ALLOW_DEFENSE">Cho phép ra bảo vệ</Radio>
+                                        <Radio value="OVERRIDE_ELIGIBLE">Cho phép ra bảo vệ</Radio>
                                     </>
                                 )}
                             </Space>
@@ -571,6 +728,84 @@ export default function ReviewQueue({
                         onChange={(e) => setDecisionReason(e.target.value)}
                     />
                 </div>
+            </Modal>
+
+            <Modal
+                open={bm04PreviewModal.open}
+                onCancel={() => setBm04PreviewModal({ open: false, loading: false, error: null, data: null, item: null })}
+                width={900}
+                centered
+                destroyOnHidden
+                title={(
+                    <div className="flex items-center gap-2.5 pr-6">
+                        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#1E293B] text-white">
+                            <FileTextOutlined className="text-sm" />
+                        </span>
+                        <div className="min-w-0">
+                            <div className="font-semibold text-[#1E293B] text-base leading-tight truncate">
+                                Xem Phiếu nhận xét Đồ án tốt nghiệp
+                            </div>
+                            {bm04PreviewModal.item?.subtitle && (
+                                <div className="text-xs font-normal text-[#334155] mt-0.5 truncate">
+                                    {bm04PreviewModal.item.subtitle}
+                                </div>
+                            )}
+                        </div>
+                    </div>
+                )}
+                footer={[
+                    <Button
+                        key="print"
+                        icon={<PrinterOutlined />}
+                        disabled={bm04PreviewModal.loading || !bm04PreviewModal.data}
+                        onClick={handlePrintBm04Preview}
+                    >
+                        In / Lưu PDF
+                    </Button>,
+                    <Button
+                        key="close"
+                        icon={<CloseOutlined />}
+                        onClick={() => setBm04PreviewModal({ open: false, loading: false, error: null, data: null, item: null })}
+                    >
+                        Đóng
+                    </Button>,
+                ]}
+            >
+                {bm04PreviewModal.loading ? (
+                    <div className="flex flex-col items-center justify-center min-h-[55vh] gap-3">
+                        <Spin size="large" />
+                        <span className="text-sm text-[#334155]">Đang tải nội dung Phiếu nhận xét...</span>
+                    </div>
+                ) : bm04PreviewModal.error ? (
+                    <Alert
+                        type="error"
+                        showIcon
+                        title="Không thể tải Phiếu nhận xét"
+                        description={bm04PreviewModal.error}
+                    />
+                ) : (
+                    <div className="space-y-3">
+                        {bm04PreviewModal.data?.mismatchReason && (
+                            <Alert
+                                type="warning"
+                                showIcon
+                                title="Giải trình của giảng viên hướng dẫn"
+                                description={bm04PreviewModal.data.mismatchReason}
+                            />
+                        )}
+                        <div className="rounded-xl border border-[#E4E5E7] bg-[#F8FAFC] p-4 overflow-y-auto max-h-[70vh]">
+                            <div className="mx-auto origin-top" style={{ zoom: 0.78 }}>
+                                <div ref={bm04PrintWrapperRef}>
+                                    <BM04PrintSheet
+                                        evaluation={bm04PreviewModal.data || {}}
+                                        registration={bm04PreviewModal.data?.registration || {}}
+                                        evaluatorRole="MENTOR"
+                                    />
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                )}
             </Modal>
         </div>
     );

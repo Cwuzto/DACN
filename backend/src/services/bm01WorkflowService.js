@@ -127,8 +127,8 @@ async function submitBM01Initial(input, options = {}) {
                 task = await tx.task.create({
                     data: {
                         registrationId: registration.id,
-                        title: 'BM01 - Đề cương chi tiết đồ án',
-                        content: 'Nộp đề cương chi tiết đồ án.',
+                        title: 'Đề cương đề tài ĐATN',
+                        content: 'Nộp Đề cương đề tài ĐATN.',
                         taskType: 'BM01',
                         status: 'SUBMITTED',
                     },
@@ -308,7 +308,7 @@ async function reviewBM01(input, options = {}) {
                     await tx.task.create({
                         data: {
                             registrationId: registration.id,
-                            title: 'Nộp đơn đăng ký đề tài chính thức (BM02)',
+                            title: 'Nộp Đơn đăng ký đề tài ĐATN',
                             taskType: 'BM02',
                             status: 'OPEN',
                         },
@@ -470,8 +470,8 @@ async function submitBM01Revision(input, options = {}) {
                 task = await tx.task.create({
                     data: {
                         registrationId: input.registrationId,
-                        title: 'BM01 - Đề cương chi tiết đồ án',
-                        content: 'Nộp đề cương chi tiết đồ án.',
+                        title: 'Đề cương đề tài ĐATN',
+                        content: 'Nộp Đề cương đề tài ĐATN.',
                         taskType: 'BM01',
                         status: 'SUBMITTED',
                     },

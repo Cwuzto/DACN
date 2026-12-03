@@ -754,6 +754,41 @@ const getHealthRadarStats = async (req, res, next) => {
 };
 
 // Sinh vien nop ho so luu chieu so bo truoc bao ve (Pre-defense)
+const PRE_DEFENSE_ARCHIVE_ALLOWED_STATUSES = [
+    'BM03_PASSED',
+    'BM04_REVIEW',
+    'DEFENSE_READY',
+    'DEFENSE_ELIGIBLE',
+    'ELIGIBLE_BY_INSTITUTE',
+];
+
+const syncPreDefenseDocVersion = async ({ registrationId, archiveId, documentType, fileUrl, fileName, uploadedById }) => {
+    if (!fileUrl || typeof prisma.defenseDocumentVersion?.findFirst !== 'function' || typeof prisma.defenseDocumentVersion?.create !== 'function') {
+        return;
+    }
+    const latest = await prisma.defenseDocumentVersion.findFirst({
+        where: { registrationId, documentType },
+        orderBy: { versionNumber: 'desc' },
+    });
+    if (latest && latest.fileUrl === fileUrl) {
+        return;
+    }
+    const nextVersion = (latest?.versionNumber || 0) + 1;
+    await prisma.defenseDocumentVersion.create({
+        data: {
+            registrationId,
+            archiveId,
+            documentType,
+            versionNumber: nextVersion,
+            phase: 'PRE_DEFENSE',
+            fileUrl,
+            fileName: fileName || `${documentType}_v${nextVersion}`,
+            demoVideoExternalUrl: documentType === 'DEMO_VIDEO' ? fileUrl : null,
+            uploadedById,
+        },
+    });
+};
+
 const submitPreDefenseArchive = async (req, res, next) => {
     try {
         const registrationId = parsePositiveInt(req.params.registrationId || req.body.registrationId);
@@ -768,7 +803,7 @@ const submitPreDefenseArchive = async (req, res, next) => {
             registration = await prisma.topicRegistration.findFirst({
                 where: {
                     studentId: req.user.id,
-                    status: 'BM03_PASSED',
+                    status: { in: PRE_DEFENSE_ARCHIVE_ALLOWED_STATUSES },
                 },
                 include: { topic: true },
                 orderBy: { id: 'desc' },
@@ -786,16 +821,20 @@ const submitPreDefenseArchive = async (req, res, next) => {
             return res.status(403).json({ success: false, message: 'Chỉ sinh viên sở hữu đề tài mới được nộp hồ sơ lưu chiểu sơ bộ.' });
         }
 
-        if (registration.status !== 'BM03_PASSED') {
+        if (!PRE_DEFENSE_ARCHIVE_ALLOWED_STATUSES.includes(registration.status)) {
             return res.status(400).json({
                 success: false,
-                message: 'Chỉ hồ sơ ở trạng thái hoàn thành tiến độ (BM03_PASSED) mới được nộp hồ sơ lưu chiểu sơ bộ trước bảo vệ.',
+                message: 'Chỉ hồ sơ ở giai đoạn trước bảo vệ (BM03_PASSED, BM04_REVIEW, DEFENSE_READY, DEFENSE_ELIGIBLE, ELIGIBLE_BY_INSTITUTE) mới được nộp báo cáo trước bảo vệ.',
             });
         }
 
         const {
             reportFileUrl,
             reportFileName,
+            reportPdfFileUrl,
+            reportPdfFileName,
+            reportWordFileUrl,
+            reportWordFileName,
             slideFileUrl,
             slideFileName,
             sourceCodeUrl,
@@ -804,12 +843,21 @@ const submitPreDefenseArchive = async (req, res, next) => {
             summary,
         } = req.body;
 
-        if (!reportFileUrl && !slideFileUrl && !sourceCodeUrl && !demoVideoUrl) {
+        const hasReportFile = Boolean(reportFileUrl || reportPdfFileUrl || reportWordFileUrl);
+        if (!hasReportFile) {
             return res.status(400).json({
                 success: false,
-                message: 'Vui lòng cung cấp ít nhất tệp báo cáo toàn văn, slide thuyết trình hoặc link mã nguồn.',
+                message: 'Bắt buộc phải nộp ít nhất 1 tệp báo cáo (PDF hoặc Word) trước buổi bảo vệ. Slide, Video demo và Mã nguồn có thể bổ sung sau bảo vệ.',
             });
         }
+
+        const isLegacyWord = Boolean(reportFileUrl && /\.(doc|docx)(\?.*)?$/i.test(reportFileUrl));
+        const resolvedPdfUrl = reportPdfFileUrl || (!isLegacyWord ? reportFileUrl : null) || null;
+        const resolvedPdfName = reportPdfFileName || (!isLegacyWord ? reportFileName : null) || null;
+        const resolvedWordUrl = reportWordFileUrl || (isLegacyWord ? reportFileUrl : null) || null;
+        const resolvedWordName = reportWordFileName || (isLegacyWord ? reportFileName : null) || null;
+        const effectiveReportUrl = reportFileUrl || reportPdfFileUrl || reportWordFileUrl;
+        const effectiveReportName = reportFileName || reportPdfFileName || reportWordFileName || null;
 
         const notesContent = notes !== undefined ? notes : summary;
 
@@ -818,8 +866,12 @@ const submitPreDefenseArchive = async (req, res, next) => {
             update: {
                 phase: 'PRE_DEFENSE',
                 status: 'SUBMITTED',
-                reportFileUrl: reportFileUrl || undefined,
-                reportFileName: reportFileName || undefined,
+                reportFileUrl: effectiveReportUrl || undefined,
+                reportFileName: effectiveReportName || undefined,
+                reportPdfFileUrl: resolvedPdfUrl || undefined,
+                reportPdfFileName: resolvedPdfName || undefined,
+                reportWordFileUrl: resolvedWordUrl || undefined,
+                reportWordFileName: resolvedWordName || undefined,
                 slideFileUrl: slideFileUrl || undefined,
                 slideFileName: slideFileName || undefined,
                 sourceCodeUrl: sourceCodeUrl || undefined,
@@ -832,8 +884,12 @@ const submitPreDefenseArchive = async (req, res, next) => {
                 registrationId: registration.id,
                 phase: 'PRE_DEFENSE',
                 status: 'SUBMITTED',
-                reportFileUrl: reportFileUrl || null,
-                reportFileName: reportFileName || null,
+                reportFileUrl: effectiveReportUrl || null,
+                reportFileName: effectiveReportName || null,
+                reportPdfFileUrl: resolvedPdfUrl,
+                reportPdfFileName: resolvedPdfName,
+                reportWordFileUrl: resolvedWordUrl,
+                reportWordFileName: resolvedWordName,
                 slideFileUrl: slideFileUrl || null,
                 slideFileName: slideFileName || null,
                 sourceCodeUrl: sourceCodeUrl || null,
@@ -845,6 +901,48 @@ const submitPreDefenseArchive = async (req, res, next) => {
                 reviewer: { select: { id: true, fullName: true, role: true } },
             },
         });
+
+        // Đồng bộ DefenseDocumentVersion để Hội đồng (getDefenseDossier) luôn thấy tệp báo cáo mới nhất
+        if (resolvedPdfUrl) {
+            await syncPreDefenseDocVersion({
+                registrationId: registration.id,
+                archiveId: archive.id,
+                documentType: 'REPORT_PDF',
+                fileUrl: resolvedPdfUrl,
+                fileName: resolvedPdfName || 'Bao_cao.pdf',
+                uploadedById: userId,
+            });
+        }
+        if (resolvedWordUrl) {
+            await syncPreDefenseDocVersion({
+                registrationId: registration.id,
+                archiveId: archive.id,
+                documentType: 'REPORT_WORD',
+                fileUrl: resolvedWordUrl,
+                fileName: resolvedWordName || 'Bao_cao.docx',
+                uploadedById: userId,
+            });
+        }
+        if (slideFileUrl) {
+            await syncPreDefenseDocVersion({
+                registrationId: registration.id,
+                archiveId: archive.id,
+                documentType: 'SLIDE_PPTX',
+                fileUrl: slideFileUrl,
+                fileName: slideFileName || 'Slide.pptx',
+                uploadedById: userId,
+            });
+        }
+        if (demoVideoUrl) {
+            await syncPreDefenseDocVersion({
+                registrationId: registration.id,
+                archiveId: archive.id,
+                documentType: 'DEMO_VIDEO',
+                fileUrl: demoVideoUrl,
+                fileName: 'Video_demo',
+                uploadedById: userId,
+            });
+        }
 
         // Thong bao an toan cho GVHD
         if (registration.topic?.mentorId) {

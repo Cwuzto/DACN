@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
     Button,
     Modal,
@@ -7,8 +7,6 @@ import {
     Tag,
     Input,
     Space,
-    Divider,
-    Tooltip,
     Descriptions,
 } from 'antd';
 import {
@@ -16,18 +14,13 @@ import {
     CloudUploadOutlined,
     SafetyCertificateOutlined,
     EyeOutlined,
-    DownloadOutlined,
     CloseOutlined,
     FilePdfOutlined,
     FileWordOutlined,
     FilePptOutlined,
     VideoCameraOutlined,
-    CheckCircleOutlined,
-    ExclamationCircleOutlined,
-    InfoCircleOutlined,
-    ReloadOutlined,
+    LinkOutlined,
 } from '@ant-design/icons';
-import dayjs from 'dayjs';
 import { useQueryClient } from '@tanstack/react-query';
 import archiveService from '../../../services/archiveService';
 import ArchiveSubmissionModal from '../../forms/ArchiveSubmissionModal';
@@ -36,6 +29,20 @@ import ClearanceCertificateModal from '../../forms/ClearanceCertificateModal';
 import { queryKeys } from '../../../query/queryKeys';
 import { dashboardKeys } from '../../../queries/dashboardQueries';
 import useAuthStore from '../../../stores/authStore';
+
+const ARCHIVE_STATUS_META = {
+    DRAFT: { label: 'Bản nháp', color: 'default' },
+    PENDING: { label: 'Chờ nộp', color: 'default' },
+    SUBMITTED: { label: 'Đã nộp', color: 'processing' },
+    REVISION_REQUIRED: { label: 'Cần chỉnh sửa', color: 'error' },
+    ARCHIVE_REJECTED: { label: 'Cần chỉnh sửa lại', color: 'error' },
+    ARCHIVE_INCOMPLETE: { label: 'Hồ sơ chưa đầy đủ', color: 'warning' },
+    MENTOR_APPROVED: { label: 'GVHD đã duyệt', color: 'cyan' },
+    ACADEMIC_AFFAIRS_APPROVED: { label: 'Giáo vụ đã duyệt', color: 'blue' },
+    PENDING_INSTITUTE_SIGNATURE: { label: 'Chờ Viện trưởng ký', color: 'purple' },
+    APPROVED: { label: 'Đã hoàn tất lưu chiểu', color: 'success' },
+    COMPLETED: { label: 'Đã hoàn tất lưu chiểu', color: 'success' },
+};
 
 /**
  * StudentArchiveActions
@@ -167,8 +174,8 @@ export default function StudentArchiveActions({
 
     // Handler: Submit pre-defense archive dossier
     const handleSubmitPreDefense = async () => {
-        if (!reportFileUrl && !slideFileUrl && !sourceCodeUrl) {
-            message.warning('Vui lòng cung cấp ít nhất link bản thảo báo cáo, slide thuyết trình hoặc link mã nguồn.');
+        if (!reportFileUrl.trim()) {
+            message.warning('Bắt buộc phải cung cấp đường dẫn tệp Báo cáo (PDF hoặc Word) trước buổi bảo vệ. Slide và Mã nguồn có thể bổ sung sau.');
             return;
         }
 
@@ -285,16 +292,24 @@ export default function StudentArchiveActions({
 
             {/* Action Bar */}
             <Space orientation="horizontal" size="small" wrap>
-                {/* Pre-Defense Archive Submission Button */}
+                {/* Pre-Defense Archive Submission Buttons */}
                 {isPreDefenseEligible && (
-                    <Button
-                        type="primary"
-                        icon={<UploadOutlined />}
-                        onClick={() => setPreDefenseModalOpen(true)}
-                        className="bg-teal-700 hover:bg-teal-800"
-                    >
-                        Nộp hồ sơ sơ bộ
-                    </Button>
+                    <>
+                        <Button
+                            type="primary"
+                            icon={<CloudUploadOutlined />}
+                            onClick={() => setSubmissionModalOpen(true)}
+                            className="bg-teal-700 hover:bg-teal-800"
+                        >
+                            Nộp báo cáo trước bảo vệ
+                        </Button>
+                        <Button
+                            icon={<LinkOutlined />}
+                            onClick={() => setPreDefenseModalOpen(true)}
+                        >
+                            Nộp nhanh bằng đường dẫn
+                        </Button>
+                    </>
                 )}
 
                 {/* Final Archive Submission Buttons */}
@@ -372,17 +387,17 @@ export default function StudentArchiveActions({
                     <Alert
                         type="info"
                         showIcon
-                        title="Yêu cầu nộp tài liệu trước bảo vệ"
-                        description="Bắt buộc nộp bản thảo báo cáo, slide hoặc mã nguồn trước khi GVHD có thể đánh giá và ký duyệt Phiếu nhận xét."
+                        title="Yêu cầu nộp tài liệu trước buổi bảo vệ"
+                        description="Bắt buộc nộp đường dẫn tệp Báo cáo (PDF hoặc Word) trước buổi bảo vệ. Slide thuyết trình và Mã nguồn là tùy chọn, có thể nộp sớm hoặc bổ sung sau buổi báo cáo."
                     />
 
                     <div className="space-y-3">
                         <div>
                             <label className="font-semibold block text-slate-800 mb-1">
-                                Link bản thảo báo cáo khóa luận (Word hoặc PDF):
+                                Đường dẫn tệp Báo cáo khóa luận (PDF hoặc Word) (* bắt buộc):
                             </label>
                             <Input
-                                placeholder="https://drive.google.com/... hoặc đường dẫn tài liệu"
+                                placeholder="https://drive.google.com/... hoặc đường dẫn tệp báo cáo"
                                 value={reportFileUrl}
                                 onChange={(e) => setReportFileUrl(e.target.value)}
                                 prefix={<FileWordOutlined className="text-slate-400" />}
@@ -391,7 +406,7 @@ export default function StudentArchiveActions({
 
                         <div>
                             <label className="font-semibold block text-slate-800 mb-1">
-                                Link slide thuyết trình bảo vệ (PowerPoint / PDF):
+                                Đường dẫn Slide thuyết trình (tùy chọn — có thể bổ sung sau bảo vệ):
                             </label>
                             <Input
                                 placeholder="https://drive.google.com/... hoặc slide thuyết trình"
@@ -403,7 +418,7 @@ export default function StudentArchiveActions({
 
                         <div>
                             <label className="font-semibold block text-slate-800 mb-1">
-                                Link mã nguồn dự án (GitHub / GitLab / Drive):
+                                Đường dẫn Mã nguồn dự án (tùy chọn — có thể bổ sung sau bảo vệ):
                             </label>
                             <Input
                                 placeholder="https://github.com/..."
@@ -560,18 +575,17 @@ export default function StudentArchiveActions({
                     <div className="space-y-4 pt-2">
                         <Descriptions bordered size="small" column={1}>
                             <Descriptions.Item label="Trạng thái hồ sơ">
-                                <Tag
-                                    color={
-                                        resolvedArchive.status === 'APPROVED' || resolvedArchive.status === 'COMPLETED'
-                                            ? 'success'
-                                            : resolvedArchive.status === 'REVISION_REQUIRED' || resolvedArchive.status === 'ARCHIVE_REJECTED'
-                                            ? 'error'
-                                            : 'processing'
-                                    }
-                                    className="font-bold"
-                                >
-                                    {resolvedArchive.status || 'SUBMITTED'}
-                                </Tag>
+                                {(() => {
+                                    const statusMeta = ARCHIVE_STATUS_META[resolvedArchive.status] || {
+                                        label: 'Đã nộp',
+                                        color: 'processing',
+                                    };
+                                    return (
+                                        <Tag color={statusMeta.color} className="font-bold">
+                                            {statusMeta.label}
+                                        </Tag>
+                                    );
+                                })()}
                             </Descriptions.Item>
                             <Descriptions.Item label="Báo cáo toàn văn">
                                 {resolvedArchive.reportFileUrl ? (
@@ -609,9 +623,9 @@ export default function StudentArchiveActions({
                                     'Chưa nộp'
                                 )}
                             </Descriptions.Item>
-                            {resolvedArchive.advisorFeedback && (
+                            {(resolvedArchive.mentorFeedback || resolvedArchive.advisorFeedback) && (
                                 <Descriptions.Item label="Nhận xét của GVHD">
-                                    <span className="text-slate-800">{resolvedArchive.advisorFeedback}</span>
+                                    <span className="text-slate-800">{resolvedArchive.mentorFeedback || resolvedArchive.advisorFeedback}</span>
                                 </Descriptions.Item>
                             )}
                             {resolvedArchive.academicAffairsFeedback && (
@@ -631,16 +645,13 @@ export default function StudentArchiveActions({
                 )}
             </Modal>
 
-            {/* Modal Nộp Chi Tiết Qua Cổng 4 Tệp (ArchiveSubmissionModal) */}
+            {/* Modal Nộp Chi Tiết Qua Cổng Lưu Chiểu (ArchiveSubmissionModal) */}
             <ArchiveSubmissionModal
                 open={submissionModalOpen}
                 onClose={() => setSubmissionModalOpen(false)}
                 registration={registration}
                 registrationId={registration?.id}
-                onSuccess={() => {
-                    setSubmissionModalOpen(false);
-                    handleSuccessCallback();
-                }}
+                onSuccess={handleSuccessCallback}
             />
 
             {/* Modal Giấy Xác Nhận Hoàn Thành Đồ Án (ClearanceCertificateModal) */}

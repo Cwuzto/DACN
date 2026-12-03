@@ -23,6 +23,26 @@ describe('workflowActionService', () => {
             expect(actions).toContain('REQUEST_TITLE_CHANGE');
         });
 
+        test.each(['DECISION_ISSUED', 'IN_PROGRESS', 'IN_PROGRESS_BM03'])(
+            'cho phép REQUEST_TITLE_CHANGE ở trạng thái %s khi còn trong cửa sổ 7 ngày và chặn khi quá hạn',
+            (status) => {
+                const publishedAt = new Date('2026-10-01T00:00:00.000Z');
+                const withinNow = new Date('2026-10-05T12:00:00.000Z');
+                const expiredNow = new Date('2026-10-09T00:00:01.000Z');
+                const registration = {
+                    id: 1,
+                    studentId: 10,
+                    status,
+                    decisionPublishedAt: publishedAt,
+                    topic: { mentorId: 99 },
+                };
+                const user = { id: 10, role: 'STUDENT' };
+
+                expect(computeAllowedActions(registration, user, { now: withinNow })).toContain('REQUEST_TITLE_CHANGE');
+                expect(computeAllowedActions(registration, user, { now: expiredNow })).not.toContain('REQUEST_TITLE_CHANGE');
+            }
+        );
+
         test('sinh viên ở BM01_PASSED có action SUBMIT_BM02', () => {
             const registration = { id: 1, studentId: 10, status: 'BM01_PASSED', topic: { mentorId: 99 } };
             const user = { id: 10, role: 'STUDENT' };

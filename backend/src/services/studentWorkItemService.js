@@ -190,6 +190,21 @@ function pickNextTaskDueDate(tasks = []) {
     return candidates[0] || null;
 }
 
+function normalizeStudentFormLabels(text) {
+    if (typeof text !== 'string' || !text.trim()) return text || '';
+    let result = text.trim();
+    result = result.replace(/\bBM03\s*[-–]\s*Báo cáo tiến độ\s*/gi, 'Phiếu theo dõi tiến độ - ');
+    result = result.replace(/Nộp\s+đơn đăng ký đề tài chính thức\s*\(\s*BM02\s*\)/gi, 'Nộp Đơn đăng ký đề tài ĐATN');
+    result = result.replace(/\bBM01\s*[-–]\s*Đề cương chi tiết đồ án\b/gi, 'Đề cương đề tài ĐATN');
+    result = result.replace(/\s*\(\s*BM0[1-4](?:-A)?\s*\)/gi, '');
+    result = result.replace(/\bBM02-A\b/gi, 'Phiếu đề nghị điều chỉnh tên đề tài ĐATN');
+    result = result.replace(/\bBM01\b/gi, 'Đề cương đề tài ĐATN');
+    result = result.replace(/\bBM02\b/gi, 'Đơn đăng ký đề tài ĐATN');
+    result = result.replace(/\bBM03\b/gi, 'Phiếu theo dõi tiến độ');
+    result = result.replace(/\bBM04\b/gi, 'Phiếu nhận xét');
+    return result.replace(/\s{2,}/g, ' ').trim();
+}
+
 /**
  * Xây dựng toàn bộ trạng thái việc sinh viên:
  * workItems (READY, UPCOMING, DONE), waitingStatus và nextAction
@@ -199,6 +214,7 @@ function buildStudentWorkState({
     semester = null,
     tasks = [],
     outline = null,
+    bm02aRequests = null,
     bm03Record = null,
     bm04Record = null,
     archive = null,
@@ -210,6 +226,9 @@ function buildStudentWorkState({
     const allowedSet = new Set(Array.isArray(allowedActions) ? allowedActions : []);
     const taskList = Array.isArray(tasks) ? tasks : [];
     const activeOutline = outline || registration?.outline || null;
+    const activeBm02aList = Array.isArray(bm02aRequests)
+        ? bm02aRequests
+        : (Array.isArray(registration?.bm02aRequests) ? registration.bm02aRequests : []);
     const activeBm03 = bm03Record || registration?.bm03Record || null;
     const activeBm04 = bm04Record || registration?.bm04Evaluation || null;
     const activeArchive = archive || registration?.archive || null;
@@ -589,12 +608,14 @@ function buildStudentWorkState({
         // Xử lý các task thật
         taskList.forEach((task) => {
             const isCompleted = ['SUBMITTED', 'COMPLETED'].includes(task.status);
+            const cleanTitle = normalizeStudentFormLabels(task.title);
+            const cleanDescription = normalizeStudentFormLabels(task.content || task.description || '');
             if (isCompleted) {
                 doneItems.push({
                     id: `task-${task.id}`,
                     kind: 'TASK_SUBMISSION',
-                    title: task.title,
-                    description: task.content || task.description || '',
+                    title: cleanTitle,
+                    description: cleanDescription,
                     bucket: 'DONE',
                     openAt: null,
                     dueAt: task.dueDate || task.deadline || null,
@@ -610,8 +631,8 @@ function buildStudentWorkState({
                         upcomingItems.push({
                             id: `task-${task.id}`,
                             kind: 'TASK_SUBMISSION',
-                            title: task.title,
-                            description: task.content || task.description || '',
+                            title: cleanTitle,
+                            description: cleanDescription,
                             bucket: 'UPCOMING',
                             openAt,
                             dueAt: task.dueDate || task.deadline || null,
@@ -625,8 +646,8 @@ function buildStudentWorkState({
                     readyItems.push({
                         id: `task-${task.id}`,
                         kind: 'TASK_SUBMISSION',
-                        title: task.title,
-                        description: task.content || task.description || '',
+                        title: cleanTitle,
+                        description: cleanDescription,
                         bucket: 'READY',
                         openAt: openAt || null,
                         dueAt: task.dueDate || task.deadline || null,
@@ -639,10 +660,81 @@ function buildStudentWorkState({
             }
         });
 
+        // Xử lý BM02-A (tùy chọn trong 7 ngày kể từ ngày ban hành quyết định giao đề tài)
+        const latestBm02a = activeBm02aList.length > 0
+            ? [...activeBm02aList].sort((a, b) => (b.id || 0) - (a.id || 0))[0]
+            : null;
+        const decisionBaseDate = toValidDate(registration.decisionPublishedAt || registration.decisionDate);
+        const bm02aDeadline = decisionBaseDate ? new Date(decisionBaseDate.getTime() + SEVEN_DAYS_MS) : null;
+
+        if (latestBm02a) {
+            const bm02aWaitingStatuses = new Set(['PENDING_ADVISOR', 'PENDING_DEPARTMENT_APPROVAL', 'APPROVED_PENDING_APPENDIX']);
+            const bm02aEditableStatuses = new Set(['STUDENT_PREPARING', 'RETURNED_FOR_CORRECTION']);
+            if (bm02aEditableStatuses.has(latestBm02a.status)) {
+                readyItems.push({
+                    id: `work-bm02a-${latestBm02a.id}`,
+                    kind: 'BM02_A',
+                    title: 'Phiếu đề nghị điều chỉnh tên đề tài ĐATN',
+                    description: 'Hoàn thiện và gửi lại Phiếu đề nghị điều chỉnh tên đề tài ĐATN.',
+                    bucket: 'READY',
+                    openAt: decisionBaseDate,
+                    dueAt: latestBm02a.titleAdjustmentDeadline || bm02aDeadline,
+                    deadline: latestBm02a.titleAdjustmentDeadline || bm02aDeadline,
+                    target: '/student/submissions?work=BM02_A',
+                    canAct: true,
+                    isOptional: true,
+                    sourceStatus: latestBm02a.status,
+                    completedAt: null,
+                });
+            } else {
+                const isWaiting = bm02aWaitingStatuses.has(latestBm02a.status);
+                doneItems.push({
+                    id: `done-bm02a-${latestBm02a.id}`,
+                    kind: 'BM02_A',
+                    title: 'Phiếu đề nghị điều chỉnh tên đề tài ĐATN',
+                    description: isWaiting
+                        ? 'Đã gửi Phiếu đề nghị điều chỉnh tên đề tài ĐATN, đang chờ duyệt.'
+                        : 'Đã xử lý Phiếu đề nghị điều chỉnh tên đề tài ĐATN.',
+                    bucket: 'DONE',
+                    openAt: decisionBaseDate,
+                    dueAt: latestBm02a.titleAdjustmentDeadline || bm02aDeadline,
+                    target: '/student/submissions?work=BM02_A',
+                    canAct: false,
+                    isOptional: true,
+                    sourceStatus: latestBm02a.status,
+                    completedAt: latestBm02a.updatedAt || latestBm02a.createdAt || currentNow,
+                    meta: { isWaiting },
+                });
+                if (isWaiting && !waitingStatus) {
+                    waitingStatus = {
+                        title: 'Chờ duyệt Phiếu đề nghị điều chỉnh tên đề tài ĐATN',
+                        description: 'Phiếu đề nghị điều chỉnh tên đề tài ĐATN của bạn đang được xem xét.',
+                        sourceStatus: latestBm02a.status,
+                    };
+                }
+            }
+        } else if (bm02aDeadline && currentNow <= bm02aDeadline && (allowedSet.has('REQUEST_TITLE_CHANGE') || ['DECISION_ISSUED', 'IN_PROGRESS', 'IN_PROGRESS_BM03'].includes(status))) {
+            readyItems.push({
+                id: 'work-bm02a-optional',
+                kind: 'BM02_A',
+                title: 'Phiếu đề nghị điều chỉnh tên đề tài ĐATN',
+                description: 'Nếu cần điều chỉnh tên đề tài (tùy chọn), bạn có thể nộp phiếu trong vòng 7 ngày kể từ khi ban hành quyết định.',
+                bucket: 'READY',
+                openAt: decisionBaseDate,
+                dueAt: bm02aDeadline,
+                deadline: bm02aDeadline,
+                target: '/student/submissions?work=BM02_A',
+                canAct: true,
+                isOptional: true,
+                sourceStatus: status,
+                completedAt: null,
+            });
+        }
+
         // Xử lý BM03 48h ký xác nhận
         const isBm03SignaturePending =
             status === 'BM03_SIGNATURE_PENDING' ||
-            activeBm03?.studentAckStatus === 'PENDING' ||
+            ['PENDING', 'PENDING_STUDENT_ACKNOWLEDGEMENT'].includes(activeBm03?.studentAckStatus) ||
             allowedSet.has('SIGN_CHECKPOINT');
 
         if (isBm03SignaturePending) {
@@ -767,11 +859,40 @@ function buildStudentWorkState({
             });
         }
 
-        waitingStatus = {
-            title: WAIT_ACTION_BY_STATUS[status].title,
-            description: WAIT_ACTION_BY_STATUS[status].description,
-            sourceStatus: status,
-        };
+        const preDefenseDocVersions = Array.isArray(registration?.documentVersions)
+            ? registration.documentVersions
+            : (Array.isArray(dossier?.versionHistory) ? dossier.versionHistory : []);
+        const hasPreDefenseReport = Boolean(
+            activeArchive?.reportPdfFileUrl
+            || activeArchive?.reportWordFileUrl
+            || activeArchive?.reportFileUrl
+            || dossier?.currentFiles?.REPORT_PDF
+            || dossier?.currentFiles?.REPORT_WORD
+            || preDefenseDocVersions.some((v) => v.documentType === 'REPORT_PDF' || v.documentType === 'REPORT_WORD'),
+        );
+
+        if (status === 'BM03_PASSED' && !hasPreDefenseReport) {
+            readyItems.push({
+                id: 'work-pre-defense',
+                kind: 'PRE_DEFENSE',
+                title: 'Nộp báo cáo trước buổi bảo vệ',
+                description:
+                    'Bắt buộc nộp tệp báo cáo (PDF/Word) trước buổi báo cáo; Slide, Video demo và Mã nguồn có thể bổ sung sau bảo vệ.',
+                bucket: 'READY',
+                openAt: null,
+                dueAt: semester?.defenseDate || pickNextTaskDueDate(taskList) || null,
+                target: '/student/submissions?work=PRE_DEFENSE',
+                canAct: true,
+                sourceStatus: status,
+                completedAt: null,
+            });
+        } else {
+            waitingStatus = {
+                title: WAIT_ACTION_BY_STATUS[status].title,
+                description: WAIT_ACTION_BY_STATUS[status].description,
+                sourceStatus: status,
+            };
+        }
     }
 
     // Giai đoạn trước bảo vệ (DEFENSE_READY, DEFENSE_ELIGIBLE, ELIGIBLE_BY_INSTITUTE)
@@ -1162,4 +1283,5 @@ function buildStudentWorkState({
 
 module.exports = {
     buildStudentWorkState,
+    normalizeStudentFormLabels,
 };

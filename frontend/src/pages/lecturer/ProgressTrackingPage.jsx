@@ -11,7 +11,6 @@ import {
     FileDoneOutlined,
     SaveOutlined,
     SafetyCertificateOutlined,
-    NotificationOutlined,
     ExclamationCircleOutlined,
     TeamOutlined,
     HistoryOutlined,
@@ -61,6 +60,10 @@ import { formatSemesterLabel } from '../../utils/semesterDisplay';
  *   2. Phiếu nhận xét & Lưu chiểu (BM04 & Lưu chiểu)
  * - Interactive modals: Ghi nhận buổi gặp, Chấm BM04, Giấy xác nhận
  */
+function isOnlineMeetingMode(mode) {
+    return ['ONLINE', 'MICROSOFT_TEAMS', 'GOOGLE_MEET', 'ZOOM'].includes(mode);
+}
+
 function resolveBM03StageWindows(reg, semesters = [], bm03Record = null) {
     const matchedSemester = (semesters || []).find(
         (s) => s.id === (reg?.semesterId || reg?.topic?.semesterId || bm03Record?.registration?.semesterId)
@@ -156,13 +159,12 @@ export default function ProgressTrackingPage() {
             list = list.filter((s) => s.semesterId === Number(filterSemesterId) || s.topic?.semesterId === Number(filterSemesterId));
         }
 
-        const effectiveCatalog = filterCatalog !== 'ALL' ? filterCatalog : (catalogs[0]?.code || null);
-        if (effectiveCatalog) {
+        if (filterCatalog !== 'ALL') {
             list = list.filter((s) => {
                 const catCode = s.topic?.projectCatalog?.code;
                 const catName = s.topic?.projectCatalog?.name;
                 const catId = s.topic?.projectCatalogId || s.topic?.projectCatalog?.id;
-                return catCode === effectiveCatalog || catName === effectiveCatalog || String(catId) === String(effectiveCatalog);
+                return catCode === filterCatalog || catName === filterCatalog || String(catId) === String(filterCatalog);
             });
         }
 
@@ -172,6 +174,7 @@ export default function ProgressTrackingPage() {
                 (s) =>
                     (s.student?.fullName && s.student.fullName.toLowerCase().includes(q)) ||
                     (s.student?.code && s.student.code.toLowerCase().includes(q)) ||
+                    (s.adjustedTitle && s.adjustedTitle.toLowerCase().includes(q)) ||
                     (s.topic?.title && s.topic.title.toLowerCase().includes(q)) ||
                     (s.topic?.code && s.topic.code.toLowerCase().includes(q))
             );
@@ -261,7 +264,7 @@ export default function ProgressTrackingPage() {
     const [editingMeetingId, setEditingMeetingId] = useState(null);
     const [meetingDate, setMeetingDate] = useState(dayjs().format('YYYY-MM-DD'));
     const [meetingMode, setMeetingMode] = useState('IN_PERSON');
-    const [meetingLocation, setMeetingLocation] = useState('Tại Lab H2-502');
+    const [meetingLocation, setMeetingLocation] = useState('');
     const [meetingContent, setMeetingContent] = useState('');
     const [studentCompletedWork, setStudentCompletedWork] = useState('');
     const [remainingIssues, setRemainingIssues] = useState('');
@@ -284,22 +287,26 @@ export default function ProgressTrackingPage() {
     const [finalComments, setFinalComments] = useState('');
     const [finalSubmitting, setFinalSubmitting] = useState(false);
 
-    // Sync stage evaluation values from BM03 record
+    // Sync stage evaluation values from BM03 record (reset when switching students)
     useEffect(() => {
-        if (bm03Record) {
-            const stageEvals = bm03Record?.stageEvaluations || [];
-            const midterm = bm03Record.midtermStageEvaluation || stageEvals.find((e) => e.stage === 'MIDTERM');
-            if (midterm) {
-                setMidtermDecision(midterm.decision || 'CONTINUE');
-                setMidtermComments(midterm.comments || '');
-            }
-            const final = bm03Record.finalStageEvaluation || stageEvals.find((e) => e.stage === 'FINAL');
-            if (final) {
-                setFinalDecision(final.decision || 'CONTINUE_TO_BM04');
-                setFinalComments(final.comments || '');
-            }
+        const stageEvals = bm03Record?.stageEvaluations || [];
+        const midterm = bm03Record?.midtermStageEvaluation || stageEvals.find((e) => e.stage === 'MIDTERM');
+        if (midterm) {
+            setMidtermDecision(midterm.decision || 'CONTINUE');
+            setMidtermComments(midterm.comments || '');
+        } else {
+            setMidtermDecision('CONTINUE');
+            setMidtermComments('');
         }
-    }, [bm03Record]);
+        const final = bm03Record?.finalStageEvaluation || stageEvals.find((e) => e.stage === 'FINAL');
+        if (final) {
+            setFinalDecision(final.decision || 'CONTINUE_TO_BM04');
+            setFinalComments(final.comments || '');
+        } else {
+            setFinalDecision('CONTINUE_TO_BM04');
+            setFinalComments('');
+        }
+    }, [selectedRegId, bm03Record]);
 
     const loadStudentDetails = useCallback(async () => {
         if (!selectedRegId) return;
@@ -345,7 +352,7 @@ export default function ProgressTrackingPage() {
         setEditingMeetingId(null);
         setMeetingDate(dayjs().format('YYYY-MM-DD'));
         setMeetingMode('IN_PERSON');
-        setMeetingLocation('Tại Lab H2-502');
+        setMeetingLocation('');
         setMeetingContent('');
         setStudentCompletedWork('');
         setRemainingIssues('');
@@ -358,7 +365,7 @@ export default function ProgressTrackingPage() {
     const openEditMeetingModal = (log) => {
         setEditingMeetingId(log.id);
         setMeetingDate(log.meetingDate ? dayjs(log.meetingDate).format('YYYY-MM-DD') : dayjs().format('YYYY-MM-DD'));
-        setMeetingMode(log.meetingMode === 'ONLINE' || log.meetingMode === 'MICROSOFT_TEAMS' ? 'ONLINE' : 'IN_PERSON');
+        setMeetingMode(isOnlineMeetingMode(log.meetingMode) ? 'ONLINE' : 'IN_PERSON');
         setMeetingLocation(log.locationOrLink || '');
         setMeetingContent(log.discussionContent || '');
         setStudentCompletedWork(log.studentCompletedWork || '');
@@ -566,6 +573,34 @@ export default function ProgressTrackingPage() {
     const hasValidMidterm = Boolean(midtermEval && midtermEval.decision === 'CONTINUE') && !isStopReviewPending;
     const canOpenFinal = isFinalWindowOpen && hasValidMidterm && !isClosedEarly;
 
+    const reportPdfDoc = dossierData?.currentFiles?.REPORT_PDF
+        || archiveData?.dossierFiles?.find((f) => (f.docType || f.documentType) === 'REPORT_PDF')
+        || null;
+    const realReportPdfUrl = reportPdfDoc?.fileUrl
+        || archiveData?.reportPdfFileUrl
+        || archiveData?.reportFileUrl
+        || bm03Record?.finalPdfFileUrl
+        || null;
+    const hasRealReportPdf = Boolean(reportPdfDoc?.assetId || realReportPdfUrl);
+
+    const handleOpenRealReportPdf = async () => {
+        if (reportPdfDoc?.assetId) {
+            try {
+                const dl = await getAssetDownloadUrl(reportPdfDoc.assetId);
+                window.open(dl.downloadUrl || dl.url, '_blank', 'noopener,noreferrer');
+                return;
+            } catch (err) {
+                message.error(err?.message || 'Không thể mở tệp báo cáo PDF.');
+                return;
+            }
+        }
+        if (realReportPdfUrl) {
+            window.open(realReportPdfUrl, '_blank', 'noopener,noreferrer');
+        }
+    };
+
+    const effectiveTopicTitle = reg?.adjustedTitle || reg?.bm01ApprovedTitleSnapshot || reg?.topic?.title;
+
     return (
         <section id="view-progress" className="view-pane active" style={{ display: 'block' }}>
             {/* 1. Header Toolbar */}
@@ -585,12 +620,6 @@ export default function ProgressTrackingPage() {
                         onClick={() => registrationsQuery.refetch()}
                     >
                         Làm mới
-                    </Button>
-                    <Button
-                        icon={<NotificationOutlined />}
-                        onClick={() => message.success(`Đã gửi email nhắc nhở đôn đốc tiến độ đến ${students.length} sinh viên!`)}
-                    >
-                        Nhắc nộp bài hàng loạt
                     </Button>
                 </div>
             </div>
@@ -625,12 +654,15 @@ export default function ProgressTrackingPage() {
                             <Select
                                 size="small"
                                 className="w-full text-xs"
-                                value={filterCatalog !== 'ALL' ? filterCatalog : (catalogs[0]?.code || undefined)}
+                                value={filterCatalog}
                                 onChange={(val) => setFilterCatalog(val)}
-                                options={catalogs.map((c) => ({
-                                    value: c.code,
-                                    label: c.code,
-                                }))}
+                                options={[
+                                    { value: 'ALL', label: 'Tất cả danh mục' },
+                                    ...catalogs.map((c) => ({
+                                        value: c.code,
+                                        label: c.code,
+                                    })),
+                                ]}
                             />
                         </div>
                     </div>
@@ -672,7 +704,7 @@ export default function ProgressTrackingPage() {
                                                 </div>
                                             </div>
                                             <div className="student-card-topic">
-                                                {s.topic?.code || 'DT'}: {s.topic?.title}
+                                                {s.topic?.code || 'DT'}: {s.adjustedTitle || s.bm01ApprovedTitleSnapshot || s.topic?.title}
                                             </div>
                                             <div className="student-card-foot">
                                                 <span>MSSV: {s.student?.code}</span>
@@ -707,7 +739,7 @@ export default function ProgressTrackingPage() {
                                 </span>
                             </div>
                             <div style={{ fontSize: '12.5px', color: 'var(--fg)', marginTop: 3 }}>
-                                {reg?.topic?.code || 'DT'}: {reg?.topic?.title}
+                                {reg?.topic?.code || 'DT'}: {effectiveTopicTitle}
                             </div>
                         </div>
                         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
@@ -732,12 +764,14 @@ export default function ProgressTrackingPage() {
                             >
                                 Lịch sử tiến trình
                             </Button>
-                            <Button
-                                icon={<FilePdfOutlined />}
-                                onClick={() => message.info('Mở xem bản dự thảo luận văn tốt nghiệp...')}
-                            >
-                                Xem Báo cáo PDF
-                            </Button>
+                            {hasRealReportPdf && (
+                                <Button
+                                    icon={<FilePdfOutlined />}
+                                    onClick={handleOpenRealReportPdf}
+                                >
+                                    Xem Báo cáo PDF
+                                </Button>
+                            )}
                             <Tooltip title={!canOpenBM04 ? 'Cần hoàn tất chốt cuối kỳ Phiếu theo dõi tiến độ và xác nhận của sinh viên trước khi lập Phiếu nhận xét.' : ''}>
                                 <Button
                                     type="primary"
@@ -879,12 +913,12 @@ export default function ProgressTrackingPage() {
                                                             <div className="timeline-card">
                                                                 <div className="timeline-head flex-wrap gap-2">
                                                                     <div className="flex items-center gap-2 flex-wrap">
-                                                                        <strong>Buổi {log.meetingIndex || (index + 1)}: {log.meetingMode === 'ONLINE' ? 'Trực tuyến' : 'Trực tiếp tại Lab'}</strong>
+                                                                        <strong>Buổi {log.meetingIndex || (index + 1)}: {isOnlineMeetingMode(log.meetingMode) ? 'Trực tuyến' : 'Trực tiếp'}</strong>
                                                                         {(log.versionNumber > 1 || log.supersedesEntryId) && (
                                                                             <Tag color="cyan">Phiên bản v{log.versionNumber || 2}</Tag>
                                                                         )}
                                                                         <span className="tag teal">
-                                                                            {log.locationOrLink || (log.meetingMode === 'ONLINE' ? 'Online Meet' : 'Lab H2-502')}
+                                                                            {log.locationOrLink || (isOnlineMeetingMode(log.meetingMode) ? 'Trực tuyến' : 'Phòng làm việc / Văn phòng Khoa')}
                                                                         </span>
                                                                         {ratingTag}
                                                                         {log.isLocked ? (
@@ -1619,7 +1653,7 @@ export default function ProgressTrackingPage() {
                                     <div style={{ fontSize: 12, color: '#64748B', display: 'flex', alignItems: 'flex-start', gap: 6 }}>
                                         <BookOutlined style={{ marginTop: 2, color: '#0D9488', flexShrink: 0 }} />
                                         <span style={{ lineHeight: 1.4 }}>
-                                            {reg.topic?.title || reg.topic?.name || reg.effectiveTitle || 'Đề tài chưa cập nhật'}
+                                            {reg.adjustedTitle || reg.bm01ApprovedTitleSnapshot || reg.effectiveTitle || reg.topic?.title || reg.topic?.name || 'Đề tài chưa cập nhật'}
                                         </span>
                                     </div>
                                 </div>
@@ -1681,7 +1715,7 @@ export default function ProgressTrackingPage() {
                                         onChange={setMeetingMode}
                                         style={{ width: '100%', height: 38 }}
                                         options={[
-                                            { value: 'IN_PERSON', label: 'Trực tiếp tại Lab (Offline)' },
+                                            { value: 'IN_PERSON', label: 'Trực tiếp (Offline)' },
                                             { value: 'ONLINE', label: 'Trực tuyến (Meet / Teams / Zoom)' },
                                         ]}
                                     />
@@ -1696,7 +1730,7 @@ export default function ProgressTrackingPage() {
                                 <Input
                                     value={meetingLocation}
                                     onChange={(e) => setMeetingLocation(e.target.value)}
-                                    placeholder="Ví dụ: Lab H2-502 hoặc https://meet.google.com/xyz"
+                                    placeholder="Ví dụ: Phòng làm việc / Văn phòng Khoa hoặc https://meet.google.com/..."
                                     prefix={meetingMode === 'ONLINE' ? <VideoCameraOutlined style={{ color: '#0D9488', marginRight: 4 }} /> : <EnvironmentOutlined style={{ color: '#0D9488', marginRight: 4 }} />}
                                     style={{ width: '100%', borderRadius: 8, height: 38 }}
                                 />
@@ -1979,7 +2013,7 @@ export default function ProgressTrackingPage() {
                 open={timelineOpen}
                 onClose={() => setTimelineOpen(false)}
                 registrationId={reg?.id}
-                topicTitle={reg?.topic?.title}
+                topicTitle={effectiveTopicTitle}
                 studentName={reg?.student?.fullName}
                 studentCode={reg?.student?.code || reg?.student?.studentCode}
             />

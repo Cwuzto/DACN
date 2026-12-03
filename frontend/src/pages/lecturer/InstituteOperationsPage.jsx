@@ -22,8 +22,10 @@ import {
     ClockCircleOutlined,
 } from '@ant-design/icons';
 import dayjs from 'dayjs';
+import { useQueryClient } from '@tanstack/react-query';
 import useAuthStore from '../../stores/authStore';
 import { queryKeys } from '../../query/queryKeys';
+import { topicDecisionKeys } from '../../queries/topicDecisionQueries';
 import { getEffectivePermissions } from '../../auth/policyEvaluator';
 import { useSemesters } from '../../queries/semesterQueries';
 import { useInstituteOperations } from '../../queries/instituteOperationsQueries';
@@ -85,6 +87,7 @@ const STATUS_FILTER_OPTIONS = {
     review: [
         { value: 'ALL', label: 'Tất cả trạng thái' },
         { value: 'PENDING_REVIEW', label: 'Chờ thẩm định' },
+        { value: 'PENDING_INSTITUTE_REVIEW', label: 'Chờ Viện thẩm định' },
         { value: 'EXCEPTION_REVIEW', label: 'Chờ ngoại lệ' },
         { value: 'STOP_REVIEW_PENDING', label: 'Chờ quyết định dừng' },
         { value: 'MORE_INFO_REQUIRED', label: 'Chờ bổ sung thông tin' },
@@ -101,7 +104,9 @@ const STATUS_FILTER_OPTIONS = {
     publish: [
         { value: 'ALL', label: 'Tất cả trạng thái' },
         { value: 'READY_TO_PUBLISH', label: 'Sẵn sàng công bố' },
+        { value: 'RUBRIC_NOT_LOCKED', label: 'Chưa khóa tiêu chí chấm' },
         { value: 'APPROVED_PENDING_PUBLICATION', label: 'Chờ công bố' },
+        { value: 'EVIDENCE_STALE', label: 'Minh chứng chưa đồng bộ' },
         { value: 'PUBLISHED', label: 'Đã công bố' },
     ],
 };
@@ -113,6 +118,7 @@ export function resolveMappedTab(rawTab) {
 }
 
 export default function InstituteOperationsPage() {
+    const queryClient = useQueryClient();
     const [searchParams, setSearchParams] = useSearchParams();
     const user = useAuthStore((state) => state.user);
     const scope = queryKeys.scope(user);
@@ -160,6 +166,14 @@ export default function InstituteOperationsPage() {
     const canPublishResults = effectivePermissions.has('RESULT_PUBLICATION_PUBLISH');
     const canViewPublications =
         canPublishResults || effectivePermissions.has('VIEW_RESULT_PUBLICATIONS');
+    const canManageDecisions =
+        effectivePermissions.has('TOPIC_ASSIGNMENT_DECISION_ISSUE') ||
+        effectivePermissions.has('PROJECT_ASSIGNMENT_PUBLISH');
+    const canViewRegistrations =
+        effectivePermissions.has('VIEW_ASSIGNMENT_DECISIONS') ||
+        effectivePermissions.has('VIEW_TOPIC_ASSIGNMENT_DECISIONS') ||
+        effectivePermissions.has('VIEW_BM02_REVIEWS') ||
+        effectivePermissions.has('SEMESTER_MANAGE');
 
     const rawTabParam = searchParams.get('tab');
     const mappedTab = resolveMappedTab(rawTabParam);
@@ -308,7 +322,7 @@ export default function InstituteOperationsPage() {
                 />
             );
         }
-        if (items.length === 0 && activeTab !== 'publish') {
+        if (items.length === 0 && activeTab !== 'publish' && activeTab !== 'decisions') {
             return (
                 <div className="py-10">
                     <Empty description="Không có hồ sơ nào cần xử lý trong hàng đợi." />
@@ -331,10 +345,15 @@ export default function InstituteOperationsPage() {
         }
 
         if (activeTab === 'decisions') {
+            const resolvedSemester = currentSemester || queueData?.semester || null;
             return (
                 <DecisionQueue
                     scope={scope}
-                    semesterId={queueData?.semester?.id || selectedSemesterId}
+                    semester={resolvedSemester}
+                    semesterId={resolvedSemester?.id || selectedSemesterId}
+                    currentUser={user}
+                    canManageDecisions={canManageDecisions}
+                    canViewRegistrations={canViewRegistrations}
                     items={items}
                     loading={operationsQuery.isFetching}
                     pagination={pagination}
@@ -457,7 +476,10 @@ export default function InstituteOperationsPage() {
                             loading={operationsQuery.isFetching}
                             disabled={!canFetchOperations}
                             onClick={() => {
-                                if (canFetchOperations) operationsQuery.refetch();
+                                if (canFetchOperations) {
+                                    operationsQuery.refetch();
+                                    queryClient.invalidateQueries({ queryKey: topicDecisionKeys.all });
+                                }
                             }}
                         >
                             Làm mới

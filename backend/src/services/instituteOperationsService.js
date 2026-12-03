@@ -424,7 +424,7 @@ async function collectBM03StopReviewItems({ actor, semesterId, db, now }) {
             kind: 'BM03_STOP_REVIEW',
             resourceId: review.id,
             registrationId: reg.id,
-            title: `Thẩm định dừng đề tài BM03 (${review.stage}): ${getStudentLabel(reg)}`,
+            title: `Thẩm định dừng đề tài theo Phiếu theo dõi tiến độ (${review.stage === 'MIDTERM' ? 'Giữa kỳ' : 'Cuối kỳ'}): ${getStudentLabel(reg)}`,
             subtitle: getTopicTitle(reg),
             status: review.status,
             dueAt: review.stopReviewDeadline || null,
@@ -500,7 +500,7 @@ async function collectBM04DefenseReviewItems({ actor, semesterId, db, now }) {
             kind: 'BM04_REJECTION_REVIEW',
             resourceId: review.id,
             registrationId: reg.id,
-            title: `Thẩm định đề nghị không cho bảo vệ BM04: ${getStudentLabel(reg)}`,
+            title: `Thẩm định đề nghị không cho bảo vệ (Phiếu nhận xét): ${getStudentLabel(reg)}`,
             subtitle: getTopicTitle(reg),
             status: review.status,
             dueAt: review.reviewDeadlineAt || null,
@@ -1073,6 +1073,20 @@ async function collectEligibleDefenseListPublishItems({ actor, semester, db }) {
         eligibleCount = await db.topicRegistration.count({
             where: {
                 semesterId: semester.id,
+                status: {
+                    notIn: [
+                        'DEFENDED',
+                        'DEFENSE_PASSED',
+                        'COMPLETED',
+                        'DROPPED',
+                        'CANCELLED',
+                        'TERMINATED_FAILED_PROGRESS',
+                        'TERMINATED_BM04',
+                        'NOT_ELIGIBLE_FOR_DEFENSE',
+                        'AUTO_NOT_ELIGIBLE',
+                        'DEFENSE_FAILED',
+                    ],
+                },
                 OR: [
                     { status: 'DEFENSE_READY' },
                     { status: 'DEFENSE_ELIGIBLE' },

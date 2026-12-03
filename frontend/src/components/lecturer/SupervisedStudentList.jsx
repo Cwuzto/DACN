@@ -18,6 +18,7 @@ import {
     ClockCircleOutlined,
     EditOutlined,
     ExclamationCircleOutlined,
+    FileProtectOutlined,
     RightOutlined,
     SearchOutlined,
 } from '@ant-design/icons';
@@ -85,6 +86,23 @@ const getStudentInitials = (name) => {
     const parts = name.trim().split(/\s+/);
     if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
     return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
+};
+
+const getStudentDecisionBadge = (student) => {
+    const decisionNumber = student?.topicDecision?.decisionNumber || student?.decisionNumber || null;
+    if (!decisionNumber) return null;
+    const publishedAt = student?.topicDecision?.decisionPublishedAt || student?.decisionPublishedAt || null;
+    const decisionDate = student?.topicDecision?.decisionDate || student?.decisionDate || null;
+    const tooltipParts = [`Quyết định giao đề tài số ${decisionNumber}`];
+    if (publishedAt) {
+        tooltipParts.push(`Công bố: ${dayjs(publishedAt).format('DD/MM/YYYY HH:mm')}`);
+    } else if (decisionDate) {
+        tooltipParts.push(`Ngày ký: ${dayjs(decisionDate).format('DD/MM/YYYY')}`);
+    }
+    return {
+        decisionNumber,
+        tooltip: tooltipParts.join(' · '),
+    };
 };
 
 /**
@@ -171,6 +189,7 @@ export default function SupervisedStudentList({
                 const statusCfg = getStatusTagConfig(student.status);
                 const step = getAcademicStep(student.status);
                 const missingInfo = getSupervisedMissingInfo(student);
+                const decisionBadge = getStudentDecisionBadge(student);
                 const bm02aRequestId =
                     student.bm02aRequestId ??
                     (bm02aByRegistrationId instanceof Map
@@ -183,6 +202,17 @@ export default function SupervisedStudentList({
                             <Tag color={statusCfg.color} className="m-0 font-medium text-xs">
                                 {statusCfg.label}
                             </Tag>
+                            {decisionBadge && (
+                                <Tooltip title={decisionBadge.tooltip}>
+                                    <Tag
+                                        color="success"
+                                        icon={<FileProtectOutlined />}
+                                        className="m-0 font-mono text-[11px] font-medium"
+                                    >
+                                        {decisionBadge.decisionNumber}
+                                    </Tag>
+                                </Tooltip>
+                            )}
                             {missingInfo.primaryMissing && (
                                 <Tooltip title={missingInfo.primaryMissing.detail}>
                                     <Tag color="warning" className="m-0 text-[11px] font-medium">
@@ -393,6 +423,7 @@ export default function SupervisedStudentList({
                         const statusCfg = getStatusTagConfig(student.status);
                         const step = getAcademicStep(student.status);
                         const missingInfo = getSupervisedMissingInfo(student);
+                        const decisionBadge = getStudentDecisionBadge(student);
                         const bm02aRequestId =
                             student.bm02aRequestId ??
                             (bm02aByRegistrationId instanceof Map
@@ -445,6 +476,17 @@ export default function SupervisedStudentList({
                                                     <Tag color={statusCfg.color} className="m-0 font-medium text-xs">
                                                         {statusCfg.label}
                                                     </Tag>
+                                                    {decisionBadge && (
+                                                        <Tooltip title={decisionBadge.tooltip}>
+                                                            <Tag
+                                                                color="success"
+                                                                icon={<FileProtectOutlined />}
+                                                                className="m-0 font-mono text-[11px] font-medium"
+                                                            >
+                                                                {decisionBadge.decisionNumber}
+                                                            </Tag>
+                                                        </Tooltip>
+                                                    )}
                                                     {missingInfo.primaryMissing && (
                                                         <Tooltip title={missingInfo.primaryMissing.detail}>
                                                             <Tag color="warning" className="m-0 text-[11px] font-medium">

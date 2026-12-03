@@ -259,9 +259,9 @@ export default function GradeViewPage() {
             </div>
 
             {/* Detailed Grade Composition Table & Digital Archive Submission */}
-            <div style={{ display: 'grid', gridTemplateColumns: '1.2fr 1fr', gap: 20, marginBottom: 22 }}>
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 mb-6">
                 {/* Left Column: Grade Composition Table */}
-                <div className="card">
+                <div className="card lg:col-span-7 overflow-x-auto">
                     <div className="card-header" style={{ padding: '14px 18px', borderBottom: '1px solid var(--border)' }}>
                         <div className="card-title" style={{ display: 'flex', alignItems: 'center', gap: 8, fontWeight: 700, fontSize: 13.5 }}>
                             <span>Bảng Điểm Thành Phần Hội Đồng Bảo Vệ (Quy Chế Viện)</span>
@@ -342,7 +342,7 @@ export default function GradeViewPage() {
                 </div>
 
                 {/* Right Column: Digital Archive Submission */}
-                <div className="card">
+                <div className="card lg:col-span-5">
                     <div className="card-header" style={{ padding: '14px 18px', borderBottom: '1px solid var(--border)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
                         <div className="card-title" style={{ display: 'flex', alignItems: 'center', gap: 8, fontWeight: 700, fontSize: 13.5 }}>
                             <span>Hồ Sơ Lưu Chiểu Số & Thư Viện</span>
@@ -438,7 +438,7 @@ export default function GradeViewPage() {
                             </div>
                         </div>
 
-                        <div style={{ display: 'flex', gap: 10 }}>
+                        <div className="flex flex-col sm:flex-row gap-2.5">
                             <Button
                                 icon={<CloudUploadOutlined />}
                                 style={{ flex: 1 }}

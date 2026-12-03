@@ -904,12 +904,12 @@ export default function GradingDefensePage() {
             const fileUrl = res?.data?.pdfUrl || res?.data?.fileUrl || res?.pdfUrl || res?.fileUrl;
             if (fileUrl) {
                 window.open(fileUrl, '_blank');
-                message.success('Đã xuất Biên bản bảo vệ BM05 PDF thành công!');
+                message.success('Đã xuất Biên bản Hội đồng bảo vệ (PDF) thành công!');
             } else {
                 message.error(res?.message || 'Không tìm thấy đường dẫn file PDF xuất ra');
             }
         } catch (err) {
-            message.error(err?.message || 'Không thể xuất Biên bản bảo vệ BM05 PDF');
+            message.error(err?.message || 'Không thể xuất Biên bản Hội đồng bảo vệ (PDF)');
         } finally {
             setIsExportingPdf(false);
         }
@@ -1811,7 +1811,7 @@ export default function GradingDefensePage() {
                             onClick={handleExportBM05Pdf}
                             loading={isExportingPdf}
                         >
-                            In Biên Bản BM05
+                            In Biên bản Hội đồng bảo vệ
                         </Button>
                         <Button
                             icon={<FileTextOutlined />}
@@ -1820,7 +1820,7 @@ export default function GradingDefensePage() {
                                 setSummaryModalOpen(true);
                             }}
                         >
-                            Xem Biên Bản BM05
+                            Xem Biên bản Hội đồng bảo vệ
                         </Button>
                         {canSubmitScore && <button
                             type="button"

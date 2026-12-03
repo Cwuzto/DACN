@@ -463,15 +463,15 @@ describe('lecturerOverviewService', () => {
                 nextMilestoneAt: null,
             });
             expect(resolveNextMilestoneByStatus({ status: 'IN_PROGRESS_BM03', tasks: [staleBm01Task] }, sem)).toEqual({
-                nextMilestone: 'BM03 - Theo dõi tiến độ & đánh giá',
+                nextMilestone: 'Theo dõi tiến độ & đánh giá',
                 nextMilestoneAt: null,
             });
             expect(resolveNextMilestoneByStatus({ status: 'BM03_SIGNATURE_PENDING', tasks: [staleBm01Task] }, sem)).toEqual({
-                nextMilestone: 'Chờ sinh viên xác nhận BM03',
+                nextMilestone: 'Chờ sinh viên xác nhận Phiếu theo dõi tiến độ',
                 nextMilestoneAt: null,
             });
             expect(resolveNextMilestoneByStatus({ status: 'BM04_REVIEW', tasks: [staleBm01Task] }, sem)).toEqual({
-                nextMilestone: 'BM04 - Phiếu nhận xét GVHD',
+                nextMilestone: 'Phiếu nhận xét của GVHD',
                 nextMilestoneAt: null,
             });
             expect(resolveNextMilestoneByStatus({ status: 'DEFENSE_READY', tasks: [staleBm01Task] }, sem)).toEqual({

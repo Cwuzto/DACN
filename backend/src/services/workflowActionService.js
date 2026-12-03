@@ -7,9 +7,39 @@
  * - Ràng buộc quyền hạn và xung đột lợi ích (INV-11, INV-20, INV-26, etc.)
  */
 
-function computeAllowedActions(registration, user) {
+const TITLE_CHANGE_ALLOWED_STATUSES = ['DECISION_ISSUED', 'IN_PROGRESS', 'IN_PROGRESS_BM03'];
+const TITLE_CHANGE_WINDOW_MS = 168 * 60 * 60 * 1000;
+
+function isWithinTitleChangeWindow(registration, now = new Date()) {
+    if (!registration) return false;
+    const explicitDeadline = registration.titleAdjustmentDeadline || null;
+    if (explicitDeadline) {
+        const deadline = new Date(explicitDeadline);
+        return !Number.isNaN(deadline.getTime()) && now.getTime() <= deadline.getTime();
+    }
+
+    const publishedAt =
+        registration.decisionPublishedAt ||
+        registration.topicAssignmentDecisionItem?.decision?.decisionPublishedAt ||
+        registration.decisionDate ||
+        registration.topicAssignmentDecisionItem?.decision?.decisionDate ||
+        null;
+
+    if (publishedAt) {
+        const pubDate = new Date(publishedAt);
+        if (Number.isNaN(pubDate.getTime())) return false;
+        const deadline = new Date(pubDate.getTime() + TITLE_CHANGE_WINDOW_MS);
+        return now.getTime() <= deadline.getTime();
+    }
+
+    // Fallback cho các mock/fixture tối giản ở trạng thái DECISION_ISSUED chưa gắn timestamp
+    return registration.status === 'DECISION_ISSUED';
+}
+
+function computeAllowedActions(registration, user, options = {}) {
     if (!registration || !user) return [];
 
+    const now = options.now ? new Date(options.now) : new Date();
     const actions = new Set();
     const status = registration.status;
     const isStudent = user.role === 'STUDENT' && user.id === registration.studentId;
@@ -36,8 +66,8 @@ function computeAllowedActions(registration, user) {
             actions.add('SUBMIT_BM02');
         }
 
-        // Xin đổi tên đề tài trong 7 ngày
-        if (status === 'DECISION_ISSUED') {
+        // Xin đổi tên đề tài trong vòng 7 ngày (168h kể từ khi công bố Quyết định)
+        if (TITLE_CHANGE_ALLOWED_STATUSES.includes(status) && isWithinTitleChangeWindow(registration, now)) {
             actions.add('REQUEST_TITLE_CHANGE');
         }
 

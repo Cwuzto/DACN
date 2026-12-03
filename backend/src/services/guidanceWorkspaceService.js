@@ -459,7 +459,7 @@ const buildBM03Summary = (registration, ctx) => {
 
     return {
         code: 'BM03',
-        title: 'Nhật ký & theo dõi tiến độ (BM03)',
+        title: 'Nhật ký & theo dõi tiến độ',
         status,
         statusLabel,
         updatedAt,
@@ -604,13 +604,39 @@ const resolveNextAction = (forms, ctx) => {
     return null;
 };
 
+const buildTopicDecisionInfo = (registration) => {
+    const decision = registration?.topicAssignmentDecisionItem?.decision || null;
+    const decisionId = decision?.id ?? registration?.topicAssignmentDecisionItem?.decisionId ?? null;
+    const decisionNumber = decision?.decisionNumber ?? registration?.decisionNumber ?? null;
+    const decisionDate = decision?.decisionDate ?? registration?.decisionDate ?? null;
+    const decisionPublishedAt = decision?.decisionPublishedAt ?? registration?.decisionPublishedAt ?? null;
+    const decisionFileUrl = decision?.fileUrl ?? null;
+    const publishedTs = toTimestamp(decisionPublishedAt);
+    const titleAdjustmentDeadline = publishedTs
+        ? new Date(publishedTs.getTime() + 168 * 3600 * 1000)
+        : null;
+
+    if (!decisionId && !decisionNumber) {
+        return null;
+    }
+
+    return {
+        decisionId,
+        decisionNumber,
+        decisionDate,
+        decisionPublishedAt,
+        titleAdjustmentDeadline,
+        decisionFileUrl,
+    };
+};
+
 /**
  * Build the guidance workspace summary for a single TopicRegistration and actor.
  *
  * @param {object} registration - TopicRegistration record with loaded BM relations
  * @param {object} actor - Authenticated user object
  * @param {object} [options] - Optional { allowedActions, actorPermissions }
- * @returns {{ nextAction: object|null, forms: Array<object> }}
+ * @returns {{ nextAction: object|null, forms: Array<object>, topicDecision: object|null }}
  */
 function buildGuidanceWorkspace(registration, actor, options = {}) {
     const ctx = createContext(registration, actor, options);
@@ -628,13 +654,23 @@ function buildGuidanceWorkspace(registration, actor, options = {}) {
     }
     forms.push(bm03, bm04, bm05);
 
+    const topicDecision = buildTopicDecisionInfo(registration);
+
     return {
         nextAction: resolveNextAction(forms, ctx),
         forms,
+        topicDecision,
+        decisionId: topicDecision?.decisionId ?? null,
+        decisionNumber: topicDecision?.decisionNumber ?? null,
+        decisionDate: topicDecision?.decisionDate ?? null,
+        decisionPublishedAt: topicDecision?.decisionPublishedAt ?? null,
+        titleAdjustmentDeadline: topicDecision?.titleAdjustmentDeadline ?? null,
+        decisionFileUrl: topicDecision?.decisionFileUrl ?? null,
     };
 }
 
 module.exports = {
     buildGuidanceWorkspace,
+    buildTopicDecisionInfo,
     isDefenseResultPublished,
 };

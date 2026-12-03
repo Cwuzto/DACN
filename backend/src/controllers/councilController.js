@@ -190,12 +190,14 @@ const isDefenseCouncilFinished = (council, now = new Date()) => {
     if (council.semester?.status === 'COMPLETED') {
         return true;
     }
-    if (council.scoreBookLocked) {
-        return true;
-    }
-    const candidates = Array.isArray(council.registrations) ? council.registrations : [];
+    const candidates = Array.isArray(council.registrations) && council.registrations.length > 0
+        ? council.registrations
+        : (Array.isArray(council.defenseRegistrations) ? council.defenseRegistrations : []);
     if (candidates.length > 0) {
         return candidates.every(isDefenseRegistrationFinished);
+    }
+    if (council.scoreBookLocked) {
+        return true;
     }
     if (council.defenseDate) {
         const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate());
@@ -262,13 +264,22 @@ const getAllCouncils = async (req, res, next) => {
         if (isForGrading) {
             include.defenseRegistrations = {
                 include: {
-                    student: { select: { id: true, fullName: true, code: true, email: true } },
+                    student: {
+                        select: {
+                            id: true,
+                            fullName: true,
+                            code: true,
+                            email: true,
+                            department: true,
+                            studentProfile: { select: { className: true, major: true } },
+                        },
+                    },
                     topic: {
                         select: {
                             id: true,
                             title: true,
                             mentorId: true,
-                            mentor: { select: { id: true, fullName: true } },
+                            mentor: { select: { id: true, fullName: true, email: true, department: true } },
                         },
                     },
                     defenseResult: true,
@@ -305,8 +316,9 @@ const getAllCouncils = async (req, res, next) => {
 
             if (isForGrading && c.councilType !== 'OUTLINE_REVIEW') {
                 const rawRegs = c.defenseRegistrations || c.registrations || [];
-                base.registrations = rawRegs.map((reg) => ({
+                const mappedRegs = rawRegs.map((reg) => ({
                     ...reg,
+                    effectiveTitle: reg.adjustedTitle || reg.topic?.title || '',
                     defenseShift: reg.defenseSessionShift || reg.defenseShift || null,
                     orderInShift: reg.defenseOrderInShift || reg.orderInShift || null,
                     attendanceStatus: reg.defenseResult?.attendanceStatus || reg.attendanceStatus || 'PRESENT',
@@ -314,6 +326,8 @@ const getAllCouncils = async (req, res, next) => {
                     lockedScoreCount: (reg.memberScores || []).filter((m) => m.scoreLocked || m.isLocked).length,
                     totalScorers: activeScorerCount,
                 }));
+                base.registrations = mappedRegs;
+                base.defenseRegistrations = mappedRegs;
             }
 
             return base;
@@ -1531,6 +1545,174 @@ const finalizeResubmissions = async (req, res, next) => {
     }
 };
 
+const EXCLUDED_DEFENSE_ELIGIBLE_STATUSES = [
+    'DEFENDED',
+    'DEFENSE_PASSED',
+    'COMPLETED',
+    'DROPPED',
+    'CANCELLED',
+    'TERMINATED_FAILED_PROGRESS',
+    'TERMINATED_BM04',
+    'NOT_ELIGIBLE_FOR_DEFENSE',
+    'AUTO_NOT_ELIGIBLE',
+    'DEFENSE_FAILED',
+];
+
+const buildEligibleDefenseWhere = (semesterIdInt) => ({
+    semesterId: semesterIdInt,
+    status: { notIn: EXCLUDED_DEFENSE_ELIGIBLE_STATUSES },
+    OR: [
+        { status: 'DEFENSE_READY' },
+        { status: 'DEFENSE_ELIGIBLE' },
+        { status: 'ELIGIBLE_BY_INSTITUTE' },
+        {
+            bm04Evaluation: {
+                isLocked: true,
+                conclusion: 'AGREED_FOR_DEFENSE',
+            },
+        },
+    ],
+});
+
+const getDefenseEligibleList = async (req, res, next) => {
+    try {
+        const semesterIdInt = parseInt(req.params.semesterId, 10);
+        if (!Number.isInteger(semesterIdInt) || semesterIdInt <= 0) {
+            return res.status(400).json({ success: false, message: 'semesterId không hợp lệ.' });
+        }
+
+        const semester = await prisma.semester.findUnique({
+            where: { id: semesterIdInt },
+            include: {
+                lockedDefenseRubricVersion: true,
+                defenseEligibleListPublishedBy: {
+                    select: { id: true, fullName: true, code: true },
+                },
+            },
+        });
+
+        if (!semester) {
+            return res.status(404).json({ success: false, message: 'Không tìm thấy học kỳ.' });
+        }
+
+        const role = req.user?.role;
+        const permissions = Array.isArray(req.user?.permissions) ? req.user.permissions : [];
+        const canPreviewUnpublished = role === 'ADMIN'
+            || role === 'GIAO_VU'
+            || permissions.includes('DEFENSE_COUNCIL_MANAGE')
+            || permissions.includes('VIEW_DEFENSE_ASSIGNMENTS')
+            || permissions.includes('VIEW_COUNCIL_ASSIGNMENTS')
+            || permissions.includes('SEMESTER_MANAGE')
+            || permissions.includes('INSTITUTE_OPERATIONS_MANAGE')
+            || permissions.includes('PROJECT_OVERSIGHT_MANAGE');
+
+        const isPublished = Boolean(semester.defenseEligibleListPublishedAt);
+
+        if (!isPublished && !canPreviewUnpublished) {
+            return res.status(403).json({
+                success: false,
+                code: 'ELIGIBLE_LIST_NOT_PUBLISHED',
+                message: 'Danh sách sinh viên đủ điều kiện bảo vệ của học kỳ này chưa được công bố.',
+            });
+        }
+
+        const eligibleRegistrations = await prisma.topicRegistration.findMany({
+            where: buildEligibleDefenseWhere(semesterIdInt),
+            include: {
+                student: {
+                    select: {
+                        id: true,
+                        code: true,
+                        fullName: true,
+                        department: true,
+                        studentProfile: {
+                            select: { className: true },
+                        },
+                    },
+                },
+                topic: {
+                    select: {
+                        id: true,
+                        title: true,
+                        mentorId: true,
+                        mentor: {
+                            select: {
+                                id: true,
+                                fullName: true,
+                                academicTitle: true,
+                            },
+                        },
+                    },
+                },
+                bm04Evaluation: {
+                    select: {
+                        conclusion: true,
+                        signedAt: true,
+                        effectiveTitleSnapshot: true,
+                    },
+                },
+                defenseCouncil: {
+                    select: { id: true, name: true },
+                },
+                council: {
+                    select: { id: true, name: true, councilType: true },
+                },
+            },
+            orderBy: [
+                { student: { code: 'asc' } },
+                { id: 'asc' },
+            ],
+        });
+
+        const items = (eligibleRegistrations || []).map((reg) => {
+            const legacyDefenseCouncil = reg.council?.councilType === 'DEFENSE_COUNCIL' ? reg.council : null;
+            const effectiveCouncil = reg.defenseCouncil || legacyDefenseCouncil || null;
+            return {
+                registrationId: reg.id,
+                studentId: reg.studentId || reg.student?.id || null,
+                studentCode: reg.student?.code || null,
+                fullName: reg.student?.fullName || null,
+                className: reg.student?.studentProfile?.className || null,
+                department: reg.student?.department || null,
+                effectiveTitle: reg.adjustedTitle
+                    || reg.bm04Evaluation?.effectiveTitleSnapshot
+                    || reg.bm01ApprovedTitleSnapshot
+                    || reg.topic?.title
+                    || '',
+                mentorId: reg.topic?.mentorId || reg.topic?.mentor?.id || null,
+                mentorName: reg.topic?.mentor?.fullName || null,
+                mentorAcademicTitle: reg.topic?.mentor?.academicTitle || null,
+                status: reg.status,
+                bm04Conclusion: reg.bm04Evaluation?.conclusion || null,
+                bm04SignedAt: reg.bm04Evaluation?.signedAt || null,
+                defenseCouncilId: reg.defenseCouncilId || effectiveCouncil?.id || null,
+                defenseCouncilName: effectiveCouncil?.name || null,
+            };
+        });
+
+        return res.json({
+            success: true,
+            data: {
+                semester: {
+                    id: semester.id,
+                    name: semester.name,
+                    code: semester.code,
+                    defenseEligibleListPublishedAt: semester.defenseEligibleListPublishedAt || null,
+                    defenseEligibleListPublishedBy: semester.defenseEligibleListPublishedBy || null,
+                },
+                isPublished,
+                publishedAt: semester.defenseEligibleListPublishedAt || null,
+                publishedBy: semester.defenseEligibleListPublishedBy || null,
+                lockedRubric: semester.lockedDefenseRubricVersion || null,
+                totalEligible: items.length,
+                items,
+            },
+        });
+    } catch (error) {
+        next(error);
+    }
+};
+
 const publishDefenseEligibleList = async (req, res, next) => {
     try {
         const semesterIdInt = parseInt(req.params.semesterId, 10);
@@ -1547,6 +1729,14 @@ const publishDefenseEligibleList = async (req, res, next) => {
 
         if (!semester) {
             return res.status(404).json({ success: false, message: 'Không tìm thấy học kỳ.' });
+        }
+
+        if (semester.defenseEligibleListPublishedAt) {
+            return res.status(409).json({
+                success: false,
+                code: 'ELIGIBLE_LIST_ALREADY_PUBLISHED',
+                message: 'Danh sách sinh viên đủ điều kiện bảo vệ của học kỳ này đã được công bố.',
+            });
         }
 
         // Primary Guard: Check if semester has an active locked rubric
@@ -1572,23 +1762,10 @@ const publishDefenseEligibleList = async (req, res, next) => {
         }
 
         const eligibleRegistrations = await prisma.topicRegistration.findMany({
-            where: {
-                semesterId: semesterIdInt,
-                OR: [
-                    { status: 'DEFENSE_READY' },
-                    { status: 'DEFENSE_ELIGIBLE' },
-                    { status: 'ELIGIBLE_BY_INSTITUTE' },
-                    {
-                        bm04Evaluation: {
-                            isLocked: true,
-                            conclusion: 'AGREED_FOR_DEFENSE',
-                        },
-                    },
-                ],
-            },
+            where: buildEligibleDefenseWhere(semesterIdInt),
             include: {
                 student: { select: { fullName: true, code: true } },
-                topic: { select: { title: true } },
+                topic: { select: { title: true, mentorId: true } },
             },
         });
 
@@ -1616,9 +1793,11 @@ const publishDefenseEligibleList = async (req, res, next) => {
             getRequestIp(req),
         );
 
-        const eligibleStudentIds = eligibleRegistrations
-            .map((r) => r.studentId || r.student?.id)
-            .filter(Boolean);
+        const eligibleStudentIds = Array.from(new Set(
+            eligibleRegistrations
+                .map((r) => r.studentId || r.student?.id)
+                .filter(Boolean)
+        ));
 
         if (eligibleStudentIds.length > 0) {
             await safeNotifyMany(
@@ -1627,8 +1806,30 @@ const publishDefenseEligibleList = async (req, res, next) => {
                     title: 'Đủ điều kiện bảo vệ khóa luận tốt nghiệp',
                     content: 'Chúc mừng! Bạn đã đủ điều kiện ra bảo vệ khóa luận tốt nghiệp đợt này. Vui lòng kiểm tra và chuẩn bị 4 thành phần tài liệu bảo vệ.',
                     type: 'DEFENSE',
+                    referenceUrl: '/student/submissions',
                 })),
-                'publishDefenseEligibleList'
+                'publishDefenseEligibleList:students'
+            );
+        }
+
+        const mentorCountMap = new Map();
+        for (const reg of eligibleRegistrations) {
+            const mentorId = reg.topic?.mentorId;
+            if (!mentorId) continue;
+            mentorCountMap.set(mentorId, (mentorCountMap.get(mentorId) || 0) + 1);
+        }
+
+        if (mentorCountMap.size > 0) {
+            const semesterLabel = semester.name || semester.code || `Học kỳ #${semesterIdInt}`;
+            await safeNotifyMany(
+                Array.from(mentorCountMap.entries()).map(([mentorId, count]) => ({
+                    userId: mentorId,
+                    title: 'Công bố danh sách sinh viên đủ điều kiện bảo vệ',
+                    content: `${semesterLabel} đã công bố danh sách sinh viên đủ điều kiện bảo vệ. Bạn có ${count} sinh viên hướng dẫn đủ điều kiện ra bảo vệ.`,
+                    type: 'DEFENSE',
+                    referenceUrl: '/lecturer/students',
+                })),
+                'publishDefenseEligibleList:mentors'
             );
         }
 
@@ -2294,6 +2495,7 @@ module.exports = {
     setRevisionDeadline,
     reviewResubmission,
     finalizeResubmissions,
+    getDefenseEligibleList,
     publishDefenseEligibleList,
     confirmAndPublishDefenseSchedule,
     adjustStudentDefenseSchedule,

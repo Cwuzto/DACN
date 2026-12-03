@@ -74,12 +74,16 @@ async function runDefenseAndArchivalSweep(input = {}, options = {}) {
         });
         const uploadedTypes = new Set(uploadedVersions.map((v) => v.documentType));
         const missingTypes = REQUIRED_DOCUMENT_TYPES.filter((t) => !uploadedTypes.has(t));
+        const hasPreDefenseReport = uploadedTypes.has('REPORT_PDF')
+            || uploadedTypes.has('REPORT_WORD')
+            || Boolean(reg.archive?.reportPdfFileUrl || reg.archive?.reportWordFileUrl || reg.archive?.reportFileUrl);
 
         // -------------------------------------------------------------
         // Task 1: Pre-defense 3-Day Soft Deadline Reminder (-3d 00:00)
+        // Trước bảo vệ chỉ bắt buộc tệp Báo cáo (PDF hoặc Word); Slide/Video bổ sung sau bảo vệ.
         // -------------------------------------------------------------
         if (now >= windows.softPreparationDeadlineAt && now < windows.defenseSnapshotAt) {
-            if (missingTypes.length > 0) {
+            if (!hasPreDefenseReport) {
                 const milestoneRef = `/student/defense/dossier?reg=${reg.id}&milestone=SOFT_DEADLINE`;
                 const existingNotif = await db.notification.findFirst({
                     where: {
@@ -93,8 +97,8 @@ async function runDefenseAndArchivalSweep(input = {}, options = {}) {
                         data: {
                             userId: reg.studentId,
                             type: 'TASK_REMINDER',
-                            title: 'Nhắc nhở nộp tài liệu chuẩn bị bảo vệ (Hạn mềm)',
-                            content: `Đã qua mốc 00:00 trước ngày bảo vệ 3 ngày. Bạn còn thiếu các tài liệu: ${missingTypes.join(', ')}. Vui lòng bổ sung sớm trước 00:00 ngày bảo vệ.`,
+                            title: 'Nhắc nhở nộp báo cáo trước buổi bảo vệ (Hạn mềm)',
+                            content: 'Đã qua mốc 00:00 trước ngày bảo vệ 3 ngày. Bạn chưa nộp tệp báo cáo (PDF hoặc Word). Vui lòng nộp báo cáo trước 00:00 ngày bảo vệ; Slide, Video demo và Mã nguồn có thể bổ sung sau bảo vệ.',
                             referenceUrl: milestoneRef,
                         },
                     });

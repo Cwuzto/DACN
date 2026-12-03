@@ -9,9 +9,10 @@ const {
     buildAdminDashboardActions,
 } = require('../services/adminDashboardActionsService');
 const { computeAllowedActions } = require('../services/workflowActionService');
-const { buildStudentWorkState } = require('../services/studentWorkItemService');
+const { buildStudentWorkState, normalizeStudentFormLabels } = require('../services/studentWorkItemService');
 const { buildStudentNextAction } = require('../services/studentDashboardActionService');
 const { buildArchiveDeadlineSummary } = require('../utils/defenseTimeWindowUtils');
+const { buildTopicDecisionInfo } = require('../services/guidanceWorkspaceService');
 const {
     resolveReportReadScope,
     buildTopicDepartmentWhere,
@@ -668,6 +669,25 @@ const getStudentDashboard = async (req, res, next) => {
             },
             bm03Record: true,
             currentBM02Submission: true,
+            bm02aRequests: {
+                orderBy: { createdAt: 'desc' },
+                take: 5,
+            },
+            topicAssignmentDecisionItem: {
+                include: {
+                    decision: {
+                        select: {
+                            id: true,
+                            decisionNumber: true,
+                            decisionDate: true,
+                            decisionPublishedAt: true,
+                            fileUrl: true,
+                            fileName: true,
+                            status: true,
+                        },
+                    },
+                },
+            },
         };
 
         let registration = await prisma.topicRegistration.findFirst({
@@ -747,9 +767,9 @@ const getStudentDashboard = async (req, res, next) => {
         const formattedTasks = rawTasks.map((task) => ({
             ...task,
             id: task.id,
-            title: task.title,
-            description: task.content || task.description || '',
-            content: task.content || task.description || '',
+            title: normalizeStudentFormLabels(task.title),
+            description: normalizeStudentFormLabels(task.content || task.description || ''),
+            content: normalizeStudentFormLabels(task.content || task.description || ''),
             deadline: task.dueDate || task.deadline || null,
             dueDate: task.dueDate || task.deadline || null,
             status: task.status,
@@ -950,6 +970,7 @@ const getStudentDashboard = async (req, res, next) => {
             semester: activeSemester,
             tasks: formattedTasks,
             outline: registration.outline || null,
+            bm02aRequests: registration.bm02aRequests || [],
             bm03Record: registration.bm03Record || null,
             bm04Record: bm04,
             archive: registration.archive || null,
@@ -957,6 +978,7 @@ const getStudentDashboard = async (req, res, next) => {
             now,
         });
         const nextAction = workState.nextAction;
+        const topicDecision = buildTopicDecisionInfo(registration);
 
         res.json({
             success: true,
@@ -971,8 +993,13 @@ const getStudentDashboard = async (req, res, next) => {
                     registrationId: registration.id,
                     status: registration.status,
                     registeredAt: registration.createdAt || null,
-                    decisionNumber: registration.decisionNumber,
-                    decisionDate: registration.decisionDate,
+                    topicDecision,
+                    decisionId: topicDecision?.decisionId ?? null,
+                    decisionNumber: topicDecision?.decisionNumber ?? registration.decisionNumber ?? null,
+                    decisionDate: topicDecision?.decisionDate ?? registration.decisionDate ?? null,
+                    decisionPublishedAt: topicDecision?.decisionPublishedAt ?? registration.decisionPublishedAt ?? null,
+                    titleAdjustmentDeadline: topicDecision?.titleAdjustmentDeadline ?? null,
+                    decisionFileUrl: topicDecision?.decisionFileUrl ?? null,
                     bm04SignedAt: bm04 && bm04.status !== 'DRAFT' ? (bm04.signedAt || bm04.createdAt || null) : null,
                     adjustedTitle: registration.adjustedTitle,
                     mentorScore,

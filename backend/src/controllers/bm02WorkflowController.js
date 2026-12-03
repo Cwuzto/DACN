@@ -2,6 +2,10 @@ const prisma = require('../config/database');
 const {
     submitBM02,
     createTopicDecision,
+    listTopicDecisions,
+    getTopicDecisionById,
+    updateDraftTopicDecision,
+    deleteDraftTopicDecision,
     publishTopicDecision,
 } = require('../services/academicDocumentService');
 const { reviewBM02 } = require('../services/bm02ReviewService');
@@ -12,6 +16,27 @@ const {
 } = require('../services/bm02SignatureService');
 const { safeNotify } = require('../services/notificationService');
 const { auditLog } = require('../services/auditLogService');
+const { PERMISSIONS } = require('../constants/permissions');
+
+const DECISION_SUPER_SCOPE_PERMISSIONS = [
+    PERMISSIONS.TOPIC_ASSIGNMENT_DECISION_ISSUE,
+    PERMISSIONS.PROJECT_ASSIGNMENT_PUBLISH,
+    PERMISSIONS.VIEW_TOPIC_ASSIGNMENT_DECISIONS,
+    PERMISSIONS.VIEW_ASSIGNMENT_DECISIONS,
+    PERMISSIONS.VIEW_PROJECT_OVERSIGHT,
+    PERMISSIONS.PROJECT_OVERSIGHT_MANAGE,
+    PERMISSIONS.BM02_REVIEW,
+    PERMISSIONS.SEMESTER_MANAGE,
+];
+
+function isDecisionSuperScope(user) {
+    if (!user) return false;
+    if (user.role === 'ADMIN') return true;
+    const groups = Array.isArray(user.permissionGroups) ? user.permissionGroups : [];
+    if (groups.includes('VIEN_TRUONG') || groups.includes('ADMIN')) return true;
+    const perms = Array.isArray(user.permissions) ? user.permissions : [];
+    return DECISION_SUPER_SCOPE_PERMISSIONS.some((code) => perms.includes(code));
+}
 
 function getIdempotencyKey(req, prefix = 'bm02-cmd') {
     const headerKey = req.headers['idempotency-key'] || req.get('Idempotency-Key');
@@ -247,11 +272,60 @@ const approveBM02Application = async (req, res, next) => {
 };
 
 /**
+ * GET /api/topic-decisions
+ */
+const listTopicDecisionsController = async (req, res, next) => {
+    try {
+        const { semesterId, status } = req.query;
+        const decisions = await listTopicDecisions({
+            semesterId,
+            status,
+            actorUserId: req.user.id,
+            isSuperScope: isDecisionSuperScope(req.user),
+        });
+
+        return res.json({
+            success: true,
+            data: decisions,
+        });
+    } catch (error) {
+        if (handleWorkflowError(res, error)) return;
+        next(error);
+    }
+};
+
+/**
+ * GET /api/topic-decisions/:id
+ */
+const getTopicDecisionByIdController = async (req, res, next) => {
+    try {
+        const decisionId = parseInt(req.params.id, 10);
+        if (!Number.isInteger(decisionId) || decisionId <= 0) {
+            return res.status(400).json({ success: false, message: 'decisionId không hợp lệ.' });
+        }
+
+        const decision = await getTopicDecisionById({
+            decisionId,
+            actorUserId: req.user.id,
+            isSuperScope: isDecisionSuperScope(req.user),
+        });
+
+        return res.json({
+            success: true,
+            data: decision,
+        });
+    } catch (error) {
+        if (handleWorkflowError(res, error)) return;
+        next(error);
+    }
+};
+
+/**
  * POST /api/topic-decisions
  */
 const createTopicDecisionController = async (req, res, next) => {
     try {
-        const { semesterId, decisionNumber, decisionDate, fileUrl, fileName, registrationIds } = req.body;
+        const { semesterId, decisionNumber, decisionDate, fileUrl, fileName, assetId, registrationIds } = req.body;
         const idempotencyKey = getIdempotencyKey(req, 'topic-dec-create');
 
         const decision = await createTopicDecision({
@@ -260,6 +334,7 @@ const createTopicDecisionController = async (req, res, next) => {
             decisionDate: decisionDate ? new Date(decisionDate) : new Date(),
             fileUrl,
             fileName,
+            assetId,
             registrationIds,
             issuedById: req.user.id,
             idempotencyKey,
@@ -288,6 +363,75 @@ const createTopicDecisionController = async (req, res, next) => {
 };
 
 /**
+ * PATCH /api/topic-decisions/:id
+ */
+const updateDraftTopicDecisionController = async (req, res, next) => {
+    try {
+        const decisionId = parseInt(req.params.id, 10);
+        if (!Number.isInteger(decisionId) || decisionId <= 0) {
+            return res.status(400).json({ success: false, message: 'decisionId không hợp lệ.' });
+        }
+
+        const { decisionNumber, decisionDate, fileUrl, fileName, assetId, registrationIds } = req.body;
+        const updated = await updateDraftTopicDecision({
+            decisionId,
+            decisionNumber,
+            decisionDate,
+            fileUrl,
+            fileName,
+            assetId,
+            registrationIds,
+            actorUserId: req.user.id,
+        });
+
+        await auditLog(
+            req.user.id,
+            'UPDATE_DRAFT_TOPIC_DECISION',
+            'TopicAssignmentDecision',
+            updated.id,
+            { decisionId, decisionNumber, decisionDate, registrationIds },
+            req.ip || null,
+        );
+
+        return res.json({
+            success: true,
+            message: 'Cập nhật dự thảo Quyết định giao đề tài thành công.',
+            data: updated,
+        });
+    } catch (error) {
+        if (handleWorkflowError(res, error)) return;
+        next(error);
+    }
+};
+
+/**
+ * DELETE /api/topic-decisions/:id
+ */
+const deleteDraftTopicDecisionController = async (req, res, next) => {
+    try {
+        const decisionId = parseInt(req.params.id, 10);
+        if (!Number.isInteger(decisionId) || decisionId <= 0) {
+            return res.status(400).json({ success: false, message: 'decisionId không hợp lệ.' });
+        }
+
+        const result = await deleteDraftTopicDecision({
+            decisionId,
+            actorUserId: req.user.id,
+            ipAddress: req.ip || null,
+        });
+
+        return res.json({
+            success: true,
+            message: 'Xóa dự thảo Quyết định giao đề tài thành công.',
+            data: result,
+        });
+    } catch (error) {
+        if (handleWorkflowError(res, error)) return;
+        next(error);
+    }
+};
+
+/**
  * POST /api/topic-decisions/:id/publish
  */
 const publishTopicDecisionController = async (req, res, next) => {
@@ -297,13 +441,17 @@ const publishTopicDecisionController = async (req, res, next) => {
             return res.status(400).json({ success: false, message: 'decisionId không hợp lệ.' });
         }
 
-        const { publishedAt } = req.body;
+        const { publishedAt, decisionPublishedAt, fileUrl, fileName, assetId } = req.body;
         const idempotencyKey = getIdempotencyKey(req, 'topic-dec-publish');
 
         const result = await publishTopicDecision({
             decisionId,
             publishedById: req.user.id,
-            publishedAt: publishedAt ? new Date(publishedAt) : new Date(),
+            publishedAt: publishedAt ? new Date(publishedAt) : undefined,
+            decisionPublishedAt: decisionPublishedAt ? new Date(decisionPublishedAt) : undefined,
+            fileUrl,
+            fileName,
+            assetId,
             idempotencyKey,
         });
 
@@ -637,6 +785,10 @@ module.exports = {
     advisorSignBM02Application,
     departmentSignBM02Application,
     getBM02VerificationController,
+    listTopicDecisionsController,
+    getTopicDecisionByIdController,
     createTopicDecisionController,
+    updateDraftTopicDecisionController,
+    deleteDraftTopicDecisionController,
     publishTopicDecisionController,
 };

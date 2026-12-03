@@ -276,7 +276,7 @@ async function submitInitialOutline(registrationIdOrInput, fileDataArg, userIdAr
             task = await tx.task.create({
                 data: {
                     registrationId: regId,
-                    title: 'Nộp đề cương đồ án tốt nghiệp (BM01)',
+                    title: 'Nộp Đề cương đề tài ĐATN',
                     taskType: 'BM01_INITIAL_SUBMISSION',
                     status: 'COMPLETED',
                     dueDate: semester?.outlineSubmissionDeadline || null,
@@ -855,7 +855,7 @@ async function publishCouncilResults(councilId, chairId, idempotencyKey, options
                         await tx.task.create({
                             data: {
                                 registrationId: evaluation.registrationId,
-                                title: 'Nộp đơn đăng ký đề tài chính thức (BM02)',
+                                title: 'Nộp Đơn đăng ký đề tài ĐATN',
                                 taskType: 'BM02',
                                 status: 'OPEN',
                             },

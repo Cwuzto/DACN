@@ -17,8 +17,10 @@ import {
     CloseOutlined,
     ClockCircleOutlined,
     ExclamationCircleOutlined,
+    EyeOutlined,
     FileDoneOutlined,
     FilePdfOutlined,
+    FileProtectOutlined,
     FileTextOutlined,
     FolderOpenOutlined,
     GithubOutlined,
@@ -48,6 +50,7 @@ import BM01PrintSheet from '../../components/prints/BM01PrintSheet';
 import BM02PrintSheet from '../../components/prints/BM02PrintSheet';
 import BM03PrintSheet from '../../components/prints/BM03PrintSheet';
 import BM04PrintSheet from '../../components/prints/BM04PrintSheet';
+import TopicDecisionDetailModal from '../../components/decisions/TopicDecisionDetailModal';
 import useAuthStore from '../../stores/authStore';
 import { queryKeys } from '../../query/queryKeys';
 import { useStudentRegistration } from '../../queries/registrationQueries';
@@ -79,6 +82,7 @@ export default function SubmissionPage() {
     const [activeTask, setActiveTask] = useState(null);
     const [submitting, setSubmitting] = useState(false);
     const [titleAdjustmentOpen, setTitleAdjustmentOpen] = useState(false);
+    const [decisionModalOpen, setDecisionModalOpen] = useState(false);
 
     // Viewer state
     const [viewerVisible, setViewerVisible] = useState(false);
@@ -458,6 +462,18 @@ export default function SubmissionPage() {
     const outlineCouncil = outlineData?.outlineCouncil || registration?.outlineCouncil;
     const latestBm01Eval = (outlineData?.bm01Evaluations || registration?.bm01Evaluations || [])[0];
     const bm02Current = registration?.currentBM02Submission;
+    const decisionId = registration?.decisionId || registration?.topicDecision?.decisionId || null;
+    const decisionNumber = registration?.decisionNumber || registration?.topicDecision?.decisionNumber || null;
+    const decisionDate = registration?.decisionDate || registration?.topicDecision?.decisionDate || null;
+    const decisionPublishedAt = registration?.decisionPublishedAt || registration?.topicDecision?.decisionPublishedAt || null;
+    const decisionAdjustmentAnchor = decisionPublishedAt || decisionDate;
+    const titleAdjustmentDeadline = registration?.titleAdjustmentDeadline
+        ? dayjs(registration.titleAdjustmentDeadline)
+        : (decisionAdjustmentAnchor ? dayjs(decisionAdjustmentAnchor).add(168, 'hour') : null);
+    const titleAdjustmentWindowOpen = Boolean(titleAdjustmentDeadline && !dayjs().isAfter(titleAdjustmentDeadline));
+    const titleAdjustmentDaysRemaining = titleAdjustmentDeadline
+        ? Math.max(0, Math.ceil(titleAdjustmentDeadline.diff(dayjs(), 'day', true)))
+        : 0;
     const bm02RevisionNotice = registration?.status === 'BM02_NEEDS_REVISION'
         ? {
             title: 'Đơn đăng ký đề tài chính thức cần chỉnh sửa',
@@ -743,42 +759,77 @@ export default function SubmissionPage() {
             )}
 
             {/* Decision Published Banner */}
-            {(registration?.decisionPublishedAt || registration?.status === 'DECISION_ISSUED') && (
+            {(decisionId || decisionNumber || decisionPublishedAt || registration?.status === 'DECISION_ISSUED') && (
                 <div
-                    className="card"
-                    style={{
-                        marginBottom: 18,
-                        padding: '14px 18px',
-                        borderColor: '#7C3AED',
-                        background: '#F5F3FF',
-                        borderLeftWidth: 4,
-                        display: 'flex',
-                        justifyContent: 'space-between',
-                        alignItems: 'center',
-                        flexWrap: 'wrap',
-                        gap: 12,
-                    }}
+                    className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-4 sm:p-5"
+                    style={{ marginBottom: 18 }}
                 >
-                    <div>
-                        <div style={{ fontWeight: 700, color: '#5B21B6', fontSize: 14 }}>
-                            Quyết định giao đề tài tốt nghiệp chính thức
+                    <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                        <div className="flex items-start gap-3 min-w-0">
+                            <span
+                                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-emerald-200 bg-white text-[#059669]"
+                                aria-hidden="true"
+                            >
+                                <FileProtectOutlined className="text-lg" />
+                            </span>
+                            <div className="min-w-0 space-y-1">
+                                <div className="flex flex-wrap items-center gap-2">
+                                    <span className="font-bold text-sm sm:text-base text-[#1E293B]">
+                                        Quyết định giao đề tài tốt nghiệp chính thức
+                                    </span>
+                                    <Tag color="success" className="m-0 font-mono text-xs font-semibold">
+                                        {decisionNumber || 'Đã ban hành'}
+                                    </Tag>
+                                    {titleAdjustmentDeadline && (
+                                        <Tag
+                                            color={titleAdjustmentWindowOpen ? 'processing' : 'default'}
+                                            className="m-0 text-xs font-medium"
+                                        >
+                                            {titleAdjustmentWindowOpen
+                                                ? `Điều chỉnh tên: còn ${titleAdjustmentDaysRemaining} ngày`
+                                                : 'Đã qua hạn 07 ngày điều chỉnh tên'}
+                                        </Tag>
+                                    )}
+                                </div>
+                                <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-600">
+                                    {decisionDate && (
+                                        <span>
+                                            Ngày ký: <strong className="font-mono text-slate-800">{dayjs(decisionDate).format('DD/MM/YYYY')}</strong>
+                                        </span>
+                                    )}
+                                    {decisionPublishedAt && (
+                                        <span>
+                                            Công bố lúc: <strong className="font-mono text-slate-800">{dayjs(decisionPublishedAt).format('DD/MM/YYYY HH:mm')}</strong>
+                                        </span>
+                                    )}
+                                    {titleAdjustmentDeadline && (
+                                        <span>
+                                            Hạn điều chỉnh tên (07 ngày): <strong className="font-mono text-slate-800">{titleAdjustmentDeadline.format('DD/MM/YYYY HH:mm')}</strong>
+                                        </span>
+                                    )}
+                                </div>
+                            </div>
                         </div>
-                        <div style={{ marginTop: 2, fontSize: 13, color: '#6D28D9' }}>
-                            Số: <strong>{registration?.decisionNumber || '—'}</strong>
-                            {registration?.decisionPublishedAt && (
-                                <span> · Công bố lúc: {dayjs(registration.decisionPublishedAt).format('DD/MM/YYYY HH:mm')}</span>
+                        <div className="flex flex-wrap items-center gap-2 shrink-0">
+                            {decisionId && (
+                                <Button
+                                    icon={<EyeOutlined />}
+                                    onClick={() => setDecisionModalOpen(true)}
+                                    className="font-medium border-[#CBD5E1] text-[#1E293B] hover:border-[#059669] hover:text-[#059669]"
+                                >
+                                    Xem Quyết định
+                                </Button>
                             )}
-                            <span> · Cửa sổ nộp phiếu điều chỉnh tên đề tài</span>
+                            <Button
+                                type="primary"
+                                icon={<AuditOutlined />}
+                                onClick={() => setTitleAdjustmentOpen(true)}
+                                style={{ backgroundColor: '#2563EB', borderColor: '#2563EB' }}
+                            >
+                                Đề nghị điều chỉnh tên đề tài
+                            </Button>
                         </div>
                     </div>
-                    <Button
-                        type="primary"
-                        icon={<AuditOutlined />}
-                        className="!bg-purple-600 hover:!bg-purple-700"
-                        onClick={() => setTitleAdjustmentOpen(true)}
-                    >
-                        Đề nghị điều chỉnh tên đề tài
-                    </Button>
                 </div>
             )}
 
@@ -1598,10 +1649,20 @@ export default function SubmissionPage() {
                 registration={registration}
                 registrationId={registration?.id}
                 currentTitle={registration?.adjustedTitle || registration?.topic?.title}
-                decisionDate={registration?.decisionDate}
-                decisionPublishedAt={registration?.decisionPublishedAt}
+                decisionDate={decisionDate}
+                decisionPublishedAt={decisionPublishedAt}
                 onSuccess={fetchData}
             />
+
+            {/* Topic Decision A4 Detail & Print Modal */}
+            {decisionModalOpen && decisionId && (
+                <TopicDecisionDetailModal
+                    open={decisionModalOpen}
+                    decisionId={decisionId}
+                    onClose={() => setDecisionModalOpen(false)}
+                    canManage={false}
+                />
+            )}
 
             {/* Submission Viewer Modal */}
             <Modal

@@ -25,6 +25,7 @@ import {
     TeamOutlined,
     MessageOutlined,
     EditOutlined,
+    EyeOutlined,
     BellOutlined,
     BookOutlined,
     BankOutlined,
@@ -56,6 +57,7 @@ import TitleAdjustmentModal from '../../components/student/TitleAdjustmentModal'
 import RegistrationTimelineDrawer from '../../components/common/RegistrationTimelineDrawer';
 import AcademicRoadmapStepper from '../../components/common/AcademicRoadmapStepper';
 import ArchiveDeadlineBanner from '../../components/forms/ArchiveDeadlineBanner';
+import TopicDecisionDetailModal from '../../components/decisions/TopicDecisionDetailModal';
 import {
     UNIFIED_ROADMAP_STAGES,
     resolveRegistrationStep,
@@ -165,13 +167,53 @@ export default function StudentDashboardPage() {
     const outlineCouncil = outlineData?.outlineCouncil || currentRegistration?.outlineCouncil;
     const canWithdraw = hasAnyRegistration && allowedActions.includes('CANCEL_REGISTRATION');
     const nearestDeadline = upcomingDeadlines && upcomingDeadlines.length > 0 ? upcomingDeadlines[0] : null;
-    const titleAdjustmentDeadline = currentRegistration?.decisionDate
-        ? dayjs(currentRegistration.decisionDate).add(7, 'day')
-        : null;
+    const decisionId = currentRegistration?.decisionId || currentRegistration?.topicDecision?.decisionId || null;
+    const decisionNumber = currentRegistration?.decisionNumber || currentRegistration?.topicDecision?.decisionNumber || null;
+    const decisionDate = currentRegistration?.decisionDate || currentRegistration?.topicDecision?.decisionDate || null;
+    const decisionPublishedAt = currentRegistration?.decisionPublishedAt || currentRegistration?.topicDecision?.decisionPublishedAt || null;
+    const decisionFileUrl = currentRegistration?.decisionFileUrl || currentRegistration?.topicDecision?.decisionFileUrl || null;
+    const hasTopicDecision = Boolean(decisionId || decisionNumber);
+    const decisionAdjustmentAnchor = decisionPublishedAt || decisionDate;
+    const titleAdjustmentDeadline = currentRegistration?.titleAdjustmentDeadline
+        ? dayjs(currentRegistration.titleAdjustmentDeadline)
+        : (decisionAdjustmentAnchor ? dayjs(decisionAdjustmentAnchor).add(168, 'hour') : null);
     const titleAdjustmentDaysRemaining = titleAdjustmentDeadline
         ? Math.max(0, Math.ceil(titleAdjustmentDeadline.diff(dayjs(), 'day', true)))
         : 0;
     const titleAdjustmentOpen = Boolean(titleAdjustmentDeadline && !dayjs().isAfter(titleAdjustmentDeadline));
+    const isTitleAdjustmentEligibleStatus = ['DECISION_ISSUED', 'IN_PROGRESS', 'IN_PROGRESS_BM03'].includes(currentRegistration?.status);
+    const latestBm02a = Array.isArray(currentRegistration?.bm02aRequests)
+        ? currentRegistration.bm02aRequests[0] || null
+        : null;
+    const bm02aStatus = latestBm02a?.status || null;
+    const isBm02aApproved = Boolean(
+        ['APPROVED_PENDING_APPENDIX', 'ASSIGNED_TO_APPENDIX', 'ADJUSTMENT_ISSUED'].includes(bm02aStatus) ||
+        currentRegistration?.adjustedTitle
+    );
+    const isBm02aPending = ['PENDING_ADVISOR', 'PENDING_DEPARTMENT_APPROVAL'].includes(bm02aStatus);
+    const isBm02aReturned = bm02aStatus === 'RETURNED_FOR_CORRECTION';
+    const isBm02aRejected = bm02aStatus === 'REJECTED_FINAL';
+    const hasSubmittedBm02a = Boolean(latestBm02a && bm02aStatus !== 'STUDENT_PREPARING');
+    const canRequestTitleAdjustment = Boolean(
+        titleAdjustmentOpen &&
+        !isBm02aApproved &&
+        !isBm02aPending &&
+        !isBm02aRejected &&
+        (
+            allowedActions.includes('REQUEST_TITLE_CHANGE') ||
+            (hasTopicDecision && isTitleAdjustmentEligibleStatus)
+        )
+    );
+    const meetingLogsCount = dashboardData?.meetingLogsCount ?? 0;
+    const bm03MeetingsCount = (bm03Record?.meetings || bm03Record?.meetingEntries || []).length;
+    const hasBm03ProgressData = Boolean(
+        meetingLogsCount > 0 ||
+        bm03MeetingsCount > 0 ||
+        bm03Record?.finalizedAt ||
+        bm03Record?.studentSignedAt ||
+        bm03Record?.advisorSignedAt ||
+        bm03Record?.finalPdfFileUrl
+    );
 
     const mentorDisplayName = dashboardData?.mentorFullName || currentRegistration?.topic?.mentor?.user?.fullName || currentRegistration?.topic?.mentorName || 'Chưa phân công';
     const mentorEmail = dashboardData?.registration?.topic?.mentor?.email || currentRegistration?.topic?.mentor?.email || 'Chưa cập nhật';
@@ -286,12 +328,14 @@ export default function StudentDashboardPage() {
                 case 'OUTLINE':
                     return () => navigate('/student/submissions?work=BM01_INITIAL');
                 case 'BM02_DECISION':
-                    return () => setBm02ModalOpen(true);
+                    return hasTopicDecision
+                        ? () => setBm02ModalOpen(true)
+                        : () => message.info('Chưa có Quyết định giao đề tài');
                 case 'PROGRESS':
                     return () =>
                         navigate(
                             currentRegistration?.status === 'BM03_SIGNATURE_PENDING' ||
-                                bm03Record?.studentAckStatus === 'PENDING'
+                                ['PENDING', 'PENDING_STUDENT_ACKNOWLEDGEMENT'].includes(bm03Record?.studentAckStatus)
                                 ? '/student/submissions?work=BM03_ACK'
                                 : '/student/submissions?work=BM03'
                         );
@@ -330,6 +374,7 @@ export default function StudentDashboardPage() {
         currentRegistration,
         defenseDossier,
         hasAnyRegistration,
+        hasTopicDecision,
         navigate,
         outlineCouncil,
     ]);
@@ -407,15 +452,6 @@ export default function StudentDashboardPage() {
         }
     };
 
-    const handleDownloadDecision = () => {
-        if (!currentRegistration?.decisionNumber) {
-            message.info('Chưa có số quyết định để tải.');
-            return;
-        }
-        message.success(`Đang chuẩn bị văn bản in quyết định số ${currentRegistration.decisionNumber}`);
-        setBm02ModalOpen(false);
-    };
-
     if (studentDashboardQuery.isPending) {
         return (
             <div style={{ padding: '24px 32px' }} data-od-id="view-dashboard" className="sub-view">
@@ -470,7 +506,7 @@ export default function StudentDashboardPage() {
     return (
         <div data-od-id="view-dashboard" className="sub-view sd-page">
             {/* BM03 48h Acknowledgement Banner */}
-            {bm03Record?.advisorSignedAt && bm03Record?.studentAckStatus === 'PENDING_STUDENT_ACKNOWLEDGEMENT' && (
+            {bm03Record?.advisorSignedAt && ['PENDING', 'PENDING_STUDENT_ACKNOWLEDGEMENT'].includes(bm03Record?.studentAckStatus) && (
                 <Alert
                     type="warning"
                     showIcon
@@ -622,7 +658,7 @@ export default function StudentDashboardPage() {
                                         Tải PDF Phiếu theo dõi tiến độ
                                     </Button>
                                 )}
-                                {bm04Record?.finalPdfFileUrl && (
+                                {bm04Record?.finalPdfFileUrl && bm04Record?.status !== 'DRAFT' && (
                                     <Button
                                         size="small"
                                         icon={<FilePdfOutlined />}
@@ -642,13 +678,13 @@ export default function StudentDashboardPage() {
                                 >
                                     Trao đổi GVHD
                                 </Button>
-                                {currentRegistration.decisionNumber ? (
+                                {(decisionId || decisionNumber) ? (
                                     <Button
                                         size="small"
-                                        icon={<FileTextOutlined />}
+                                        icon={<EyeOutlined />}
                                         onClick={() => setBm02ModalOpen(true)}
                                     >
-                                        Quyết định giao đề tài
+                                        Xem Quyết định
                                     </Button>
                                 ) : null}
                                 {['BM03_SIGNATURE_PENDING', 'CHECKPOINT_SIGNATURE_APPEAL_OPEN'].includes(currentRegistration?.status) && (
@@ -666,16 +702,55 @@ export default function StudentDashboardPage() {
                                         {currentRegistration?.status === 'CHECKPOINT_SIGNATURE_APPEAL_OPEN' ? 'Khiếu nại biên bản tiến độ' : 'Ký biên bản tiến độ ngay'}
                                     </Button>
                                 )}
-                                {allowedActions.includes('REQUEST_TITLE_CHANGE') && (
+                                {isBm02aApproved ? (
                                     <Button
                                         size="small"
-                                        icon={<EditOutlined />}
-                                        disabled={!titleAdjustmentOpen}
+                                        icon={<CheckCircleOutlined />}
                                         onClick={() => setTitleModalOpen(true)}
                                     >
-                                        {titleAdjustmentOpen ? `Đề xuất sửa tên (${titleAdjustmentDaysRemaining} ngày)` : 'Đã hết hạn sửa tên'}
+                                        Xem phiếu điều chỉnh tên
                                     </Button>
-                                )}
+                                ) : isBm02aPending ? (
+                                    <Button
+                                        size="small"
+                                        icon={<ClockCircleOutlined />}
+                                        onClick={() => setTitleModalOpen(true)}
+                                    >
+                                        Theo dõi phiếu điều chỉnh tên
+                                    </Button>
+                                ) : isBm02aRejected ? (
+                                    <Button
+                                        size="small"
+                                        icon={<EyeOutlined />}
+                                        onClick={() => setTitleModalOpen(true)}
+                                    >
+                                        Xem kết quả điều chỉnh tên
+                                    </Button>
+                                ) : canRequestTitleAdjustment ? (
+                                    <Button
+                                        type="primary"
+                                        size="small"
+                                        icon={<EditOutlined />}
+                                        onClick={() => setTitleModalOpen(true)}
+                                        style={{
+                                            background: isBm02aReturned ? '#D97706' : '#0F766E',
+                                            borderColor: isBm02aReturned ? '#D97706' : '#0F766E',
+                                            fontWeight: 600,
+                                        }}
+                                    >
+                                        {isBm02aReturned
+                                            ? 'Chỉnh sửa phiếu điều chỉnh tên'
+                                            : `Đề nghị điều chỉnh tên (${titleAdjustmentDaysRemaining} ngày)`}
+                                    </Button>
+                                ) : hasSubmittedBm02a ? (
+                                    <Button
+                                        size="small"
+                                        icon={<EyeOutlined />}
+                                        onClick={() => setTitleModalOpen(true)}
+                                    >
+                                        Xem phiếu điều chỉnh tên
+                                    </Button>
+                                ) : null}
                                 {canWithdraw && (
                                     <Button
                                         size="small"
@@ -689,23 +764,38 @@ export default function StudentDashboardPage() {
                             </div>
                         </div>
 
-                        {allowedActions.includes('REQUEST_TITLE_CHANGE') && titleAdjustmentDeadline && (
+                        {canRequestTitleAdjustment && titleAdjustmentDeadline && (
                             <div
                                 role="status"
                                 style={{
                                     marginTop: 16,
                                     padding: '10px 14px',
                                     borderRadius: 10,
-                                    border: `1px solid ${titleAdjustmentOpen ? '#99F6E4' : '#FECACA'}`,
-                                    background: titleAdjustmentOpen ? 'rgba(240, 253, 250, 0.9)' : '#FEF2F2',
-                                    color: titleAdjustmentOpen ? '#115E59' : '#991B1B',
+                                    border: isBm02aReturned ? '1px solid #FDE68A' : '1px solid #99F6E4',
+                                    background: isBm02aReturned ? 'rgba(255, 251, 235, 0.95)' : 'rgba(240, 253, 250, 0.9)',
+                                    color: isBm02aReturned ? '#92400E' : '#115E59',
                                     fontSize: 13,
                                     fontWeight: 600,
+                                    display: 'flex',
+                                    alignItems: 'center',
+                                    justifyContent: 'space-between',
+                                    flexWrap: 'wrap',
+                                    gap: 10,
                                 }}
                             >
-                                {titleAdjustmentOpen
-                                    ? `Cửa sổ điều chỉnh tên đề tài còn ${titleAdjustmentDaysRemaining} ngày — hạn ${titleAdjustmentDeadline.format('DD/MM/YYYY HH:mm')}.`
-                                    : `Cửa sổ điều chỉnh tên đề tài đã đóng từ ${titleAdjustmentDeadline.format('DD/MM/YYYY HH:mm')}.`}
+                                <span>
+                                    {isBm02aReturned
+                                        ? `Phiếu đề nghị điều chỉnh tên đề tài ĐATN cần chỉnh sửa — hạn chót ${titleAdjustmentDeadline.format('DD/MM/YYYY HH:mm')}.`
+                                        : `Thời hạn nộp Phiếu đề nghị điều chỉnh tên đề tài ĐATN còn ${titleAdjustmentDaysRemaining} ngày (đến hết ${titleAdjustmentDeadline.format('DD/MM/YYYY HH:mm')}).`}
+                                </span>
+                                <Button
+                                    type="primary"
+                                    size="small"
+                                    icon={<EditOutlined />}
+                                    onClick={() => setTitleModalOpen(true)}
+                                >
+                                    {isBm02aReturned ? 'Chỉnh sửa phiếu' : 'Nộp phiếu điều chỉnh tên'}
+                                </Button>
                             </div>
                         )}
 
@@ -1033,20 +1123,22 @@ export default function StudentDashboardPage() {
                                     </div>
                                     <span className="tag teal">{dashboardData?.meetingLogsCount ?? 0} buổi đã ghi nhận</span>
                                 </div>
-                                <p style={{ fontSize: 12, color: '#115E59', marginTop: 6, marginBottom: 10, lineHeight: 1.5 }}>
+                                <p style={{ fontSize: 12, color: '#115E59', marginTop: 6, marginBottom: hasBm03ProgressData ? 10 : 0, lineHeight: 1.5 }}>
                                     Tiến độ đồ án được theo dõi trực tiếp thông qua Phiếu theo dõi tiến độ. Sinh viên làm việc định kỳ với GVHD để cập nhật nhật ký trao đổi, khối lượng thực hiện và đánh giá các mốc Checkpoint.
                                 </p>
-                                <Button
-                                    size="small"
-                                    icon={<FileDoneOutlined />}
-                                    onClick={() => navigate(
-                                        currentRegistration?.status === 'BM03_SIGNATURE_PENDING' || bm03Record?.studentAckStatus === 'PENDING'
-                                            ? '/student/submissions?work=BM03_ACK'
-                                            : '/student/submissions?work=BM03'
-                                    )}
-                                >
-                                    Xem Phiếu theo dõi tiến độ
-                                </Button>
+                                {hasBm03ProgressData && (
+                                    <Button
+                                        size="small"
+                                        icon={<FileDoneOutlined />}
+                                        onClick={() => navigate(
+                                            currentRegistration?.status === 'BM03_SIGNATURE_PENDING' || ['PENDING', 'PENDING_STUDENT_ACKNOWLEDGEMENT'].includes(bm03Record?.studentAckStatus)
+                                                ? '/student/submissions?work=BM03_ACK'
+                                                : '/student/submissions?work=BM03'
+                                        )}
+                                    >
+                                        Xem Phiếu theo dõi tiến độ
+                                    </Button>
+                                )}
                             </div>
 
                             <div>
@@ -1141,51 +1233,68 @@ export default function StudentDashboardPage() {
                 </div>
             </div>
 
-            {/* BM02 Modal View */}
-            <Modal
-                title="Quyết định Giao Đề tài Tốt nghiệp"
-                open={bm02ModalOpen}
-                onCancel={() => setBm02ModalOpen(false)}
-                footer={[
-                    <Button key="close" icon={<CloseOutlined />} onClick={() => setBm02ModalOpen(false)}>
-                        Đóng
-                    </Button>,
-                    <Button
-                        key="print"
-                        type="primary"
-                        icon={<DownloadOutlined />}
-                        onClick={handleDownloadDecision}
-                    >
-                        Tải bản ký quyết định
-                    </Button>,
-                ]}
-            >
-                <div style={{ padding: '16px 20px', background: '#F8FAFC', borderRadius: 8, fontSize: 13, lineHeight: 1.6 }}>
-                    <div style={{ textAlign: 'center', borderBottom: '2px solid #0F172A', paddingBottom: 14, marginBottom: 14 }}>
-                        <div style={{ fontSize: 12, fontWeight: 700, textTransform: 'uppercase' }}>TRƯỜNG ĐẠI HỌC THỦ DẦU MỘT · VIỆN CÔNG NGHỆ SỐ</div>
-                        <div style={{ fontSize: 15, fontWeight: 800, color: 'var(--institutional)', marginTop: 6 }}>
-                            QUYẾT ĐỊNH GIAO ĐỀ TÀI KHÓA LUẬN TỐT NGHIỆP
+            {/* Quyết định giao đề tài A4 thật (fallback modal tóm tắt nếu hồ sơ legacy chưa có decisionId) */}
+            {decisionId ? (
+                bm02ModalOpen && (
+                    <TopicDecisionDetailModal
+                        open={bm02ModalOpen}
+                        decisionId={decisionId}
+                        onClose={() => setBm02ModalOpen(false)}
+                        canManage={false}
+                    />
+                )
+            ) : hasTopicDecision ? (
+                <Modal
+                    title="Quyết định Giao Đề tài Tốt nghiệp"
+                    open={bm02ModalOpen}
+                    onCancel={() => setBm02ModalOpen(false)}
+                    footer={[
+                        decisionFileUrl ? (
+                            <Button
+                                key="scan"
+                                type="primary"
+                                icon={<FilePdfOutlined />}
+                                href={decisionFileUrl}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                            >
+                                Mở bản scan đính kèm
+                            </Button>
+                        ) : null,
+                        <Button key="close" icon={<CloseOutlined />} onClick={() => setBm02ModalOpen(false)}>
+                            Đóng
+                        </Button>,
+                    ].filter(Boolean)}
+                >
+                    <div style={{ padding: '16px 20px', background: '#F8FAFC', borderRadius: 8, fontSize: 13, lineHeight: 1.6 }}>
+                        <div style={{ textAlign: 'center', borderBottom: '2px solid #0F172A', paddingBottom: 14, marginBottom: 14 }}>
+                            <div style={{ fontSize: 12, fontWeight: 700, textTransform: 'uppercase' }}>TRƯỜNG ĐẠI HỌC THỦ DẦU MỘT · VIỆN CÔNG NGHỆ SỐ</div>
+                            <div style={{ fontSize: 15, fontWeight: 800, color: 'var(--institutional)', marginTop: 6 }}>
+                                QUYẾT ĐỊNH GIAO ĐỀ TÀI KHÓA LUẬN TỐT NGHIỆP
+                            </div>
+                            <div style={{ fontSize: 12, color: 'var(--muted)', marginTop: 2 }}>
+                                Số: <strong>{decisionNumber || 'Chưa cập nhật'}</strong> · Ngày ký: {decisionDate ? dayjs(decisionDate).format('DD/MM/YYYY') : 'Chưa cập nhật'}
+                            </div>
                         </div>
-                        <div style={{ fontSize: 12, color: 'var(--muted)', marginTop: 2 }}>
-                            Số: <strong>{currentRegistration?.decisionNumber || 'Chưa cập nhật'}</strong> · Ngày ký: {currentRegistration?.decisionDate ? dayjs(currentRegistration.decisionDate).format('DD/MM/YYYY') : 'Chưa cập nhật'}
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                            <p>Tên đề tài: <strong>{currentRegistration?.adjustedTitle || currentRegistration?.topic?.title}</strong></p>
+                            <p>Sinh viên thực hiện: <strong>{user?.fullName} — MSSV: {user?.code}</strong></p>
+                            <p>Cán bộ hướng dẫn: <strong>{mentorDisplayName}</strong></p>
+                            <p>Quy chuẩn đào tạo: Khóa {user?.studentProfile?.academicYear || 'Chưa cập nhật'} · {currentRegistration?.semester?.name || currentRegistration?.topic?.semesterName || activeSemester?.name || 'Chưa cập nhật'}</p>
                         </div>
                     </div>
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                        <p>Tên đề tài: <strong>{currentRegistration?.topic?.title}</strong></p>
-                        <p>Sinh viên thực hiện: <strong>{user?.fullName} — MSSV: {user?.code}</strong></p>
-                        <p>Cán bộ hướng dẫn: <strong>{mentorDisplayName}</strong></p>
-                        <p>Quy chuẩn đào tạo: Khóa {user?.studentProfile?.academicYear || 'Chưa cập nhật'} · {currentRegistration?.semester?.name || currentRegistration?.topic?.semesterName || activeSemester?.name || 'Chưa cập nhật'}</p>
-                    </div>
-                </div>
-            </Modal>
+                </Modal>
+            ) : null}
 
             {/* Title Adjustment Modal */}
             <TitleAdjustmentModal
                 open={titleModalOpen}
                 onClose={() => setTitleModalOpen(false)}
-                registrationId={currentRegistration?.id}
+                registration={currentRegistration}
+                registrationId={regId}
                 currentTitle={currentRegistration?.adjustedTitle || currentRegistration?.topic?.title}
-                decisionDate={currentRegistration?.decisionDate}
+                decisionDate={decisionDate}
+                decisionPublishedAt={decisionPublishedAt}
                 onSuccess={() => studentDashboardQuery.refetch()}
             />
 

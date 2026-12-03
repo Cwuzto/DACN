@@ -8,6 +8,8 @@ import {
     CheckCircleOutlined,
     ClockCircleOutlined,
     EditOutlined,
+    EyeOutlined,
+    FileProtectOutlined,
     FileTextOutlined,
     PrinterOutlined,
     SafetyCertificateOutlined,
@@ -39,6 +41,7 @@ import BM02APrintSheet from '../../components/prints/BM02APrintSheet';
 import BM03PrintSheet from '../../components/prints/BM03PrintSheet';
 import BM04PrintSheet from '../../components/prints/BM04PrintSheet';
 import BM05PrintSheet from '../../components/prints/BM05PrintSheet';
+import TopicDecisionDetailModal from '../../components/decisions/TopicDecisionDetailModal';
 
 const FALLBACK_TEXT = 'Chưa cập nhật';
 
@@ -203,6 +206,7 @@ export default function LecturerStudentGuidancePage({ mode: modeProp }) {
         formCode: '',
         title: '',
     });
+    const [decisionModalOpen, setDecisionModalOpen] = useState(false);
 
     const [searchParams, setSearchParams] = useSearchParams();
     const rawFocusedFormCode = searchParams.get('focus') || null;
@@ -655,6 +659,37 @@ export default function LecturerStudentGuidancePage({ mode: modeProp }) {
     const progressPercent = forms.length > 0 ? Math.round((completedFormsCount / forms.length) * 100) : 0;
     const archiveDossier = dossierQuery.data?.data || null;
 
+    const topicDecisionInfo = (() => {
+        const source = registration?.topicDecision || workspace?.topicDecision || null;
+        const decisionId = source?.decisionId ?? registration?.decisionId ?? workspace?.decisionId ?? null;
+        const decisionNumber = source?.decisionNumber ?? registration?.decisionNumber ?? workspace?.decisionNumber ?? null;
+        if (!decisionId && !decisionNumber) return null;
+
+        const decisionDate = source?.decisionDate ?? registration?.decisionDate ?? workspace?.decisionDate ?? null;
+        const decisionPublishedAt =
+            source?.decisionPublishedAt ?? registration?.decisionPublishedAt ?? workspace?.decisionPublishedAt ?? null;
+        const anchor = decisionPublishedAt || decisionDate;
+        const rawDeadline =
+            source?.titleAdjustmentDeadline ?? registration?.titleAdjustmentDeadline ?? workspace?.titleAdjustmentDeadline ?? null;
+        const adjustmentDeadline = rawDeadline
+            ? dayjs(rawDeadline)
+            : (anchor ? dayjs(anchor).add(168, 'hour') : null);
+        const isAdjustmentOpen = Boolean(adjustmentDeadline && !dayjs().isAfter(adjustmentDeadline));
+        const adjustmentDaysRemaining = adjustmentDeadline
+            ? Math.max(0, Math.ceil(adjustmentDeadline.diff(dayjs(), 'day', true)))
+            : 0;
+
+        return {
+            decisionId,
+            decisionNumber,
+            decisionDate,
+            decisionPublishedAt,
+            adjustmentDeadline,
+            isAdjustmentOpen,
+            adjustmentDaysRemaining,
+        };
+    })();
+
     return (
         <div className="mx-auto max-w-6xl space-y-5 pb-10">
             {/* Hero Header Card — Nordic Precision / Pine Teal */}
@@ -758,6 +793,82 @@ export default function LecturerStudentGuidancePage({ mode: modeProp }) {
                     dossier={archiveDossier}
                     registrationStatus={registration.status}
                 />
+            )}
+
+            {/* Quyết định giao đề tài tốt nghiệp */}
+            {topicDecisionInfo && (
+                <section
+                    aria-labelledby="topic-decision-card-heading"
+                    className="rounded-2xl border border-[#E2E8F0] bg-[#F8FAFC] p-4 sm:p-5"
+                >
+                    <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                        <div className="flex items-start gap-3 min-w-0">
+                            <span
+                                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-emerald-200 bg-white text-[#059669]"
+                                aria-hidden="true"
+                            >
+                                <FileProtectOutlined className="text-lg" />
+                            </span>
+                            <div className="min-w-0 space-y-1">
+                                <div className="flex flex-wrap items-center gap-2">
+                                    <h2
+                                        id="topic-decision-card-heading"
+                                        className="m-0 font-display text-sm sm:text-base font-bold text-[#1E293B]"
+                                    >
+                                        Quyết định giao đề tài
+                                    </h2>
+                                    <Tag color="success" className="m-0 font-mono text-xs font-semibold">
+                                        {topicDecisionInfo.decisionNumber || 'Đã ban hành'}
+                                    </Tag>
+                                    {topicDecisionInfo.adjustmentDeadline && (
+                                        <Tag
+                                            color={topicDecisionInfo.isAdjustmentOpen ? 'processing' : 'default'}
+                                            className="m-0 text-xs font-medium"
+                                        >
+                                            {topicDecisionInfo.isAdjustmentOpen
+                                                ? `Điều chỉnh tên: còn ${topicDecisionInfo.adjustmentDaysRemaining} ngày`
+                                                : 'Đã qua hạn 07 ngày điều chỉnh tên'}
+                                        </Tag>
+                                    )}
+                                </div>
+                                <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-600">
+                                    <span>
+                                        Ngày ký:{' '}
+                                        <strong className="font-mono tabular-nums text-slate-800">
+                                            {formatDateValue(topicDecisionInfo.decisionDate)}
+                                        </strong>
+                                    </span>
+                                    <span>
+                                        Ngày công bố:{' '}
+                                        <strong className="font-mono tabular-nums text-slate-800">
+                                            {topicDecisionInfo.decisionPublishedAt
+                                                ? dayjs(topicDecisionInfo.decisionPublishedAt).format('DD/MM/YYYY HH:mm')
+                                                : FALLBACK_TEXT}
+                                        </strong>
+                                    </span>
+                                    {topicDecisionInfo.adjustmentDeadline && (
+                                        <span>
+                                            Hạn nộp Phiếu đề nghị điều chỉnh tên đề tài ĐATN (07 ngày):{' '}
+                                            <strong className="font-mono tabular-nums text-slate-800">
+                                                {topicDecisionInfo.adjustmentDeadline.format('DD/MM/YYYY HH:mm')}
+                                            </strong>
+                                        </span>
+                                    )}
+                                </div>
+                            </div>
+                        </div>
+
+                        {topicDecisionInfo.decisionId && (
+                            <Button
+                                icon={<EyeOutlined />}
+                                onClick={() => setDecisionModalOpen(true)}
+                                className="self-start sm:self-center shrink-0 font-medium border-[#CBD5E1] text-[#1E293B] hover:border-[#059669] hover:text-[#059669]"
+                            >
+                                Xem Quyết định &amp; In A4
+                            </Button>
+                        )}
+                    </div>
+                </section>
             )}
 
             {/* Việc cần xử lý — chỉ hiển thị cho chế độ GVHD khi có hành động ưu tiên */}
@@ -955,6 +1066,15 @@ export default function LecturerStudentGuidancePage({ mode: modeProp }) {
                         renderPrintSheet()
                     )}
                 </AcademicFormPrintModal>
+            )}
+            {/* Modal xem & in Quyết định giao đề tài A4 */}
+            {decisionModalOpen && topicDecisionInfo?.decisionId && (
+                <TopicDecisionDetailModal
+                    open={decisionModalOpen}
+                    decisionId={topicDecisionInfo.decisionId}
+                    onClose={() => setDecisionModalOpen(false)}
+                    canManage={false}
+                />
             )}
         </div>
     );

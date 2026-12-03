@@ -22,7 +22,7 @@ const { computeAllowedActions } = require('../services/workflowActionService');
 const { getEffectivePermissions } = require('../auth/capabilityResolver');
 const { normalizePermissionCode } = require('../auth/permissionCatalog');
 const { resolveReportReadScope, matchesReportDepartment } = require('../auth/reportReadScope');
-const { buildGuidanceWorkspace } = require('../services/guidanceWorkspaceService');
+const { buildGuidanceWorkspace, buildTopicDecisionInfo } = require('../services/guidanceWorkspaceService');
 
 const SERIALIZATION_ERROR_CODE = 'P2034';
 const MENTOR_ACTIVE_REGISTRATION_STATUSES = Array.from(new Set([
@@ -498,6 +498,21 @@ const getMyRegistration = async (req, res, next) => {
                 defenseResult: true,
                 bm01Evaluations: { orderBy: { attemptNo: 'desc' }, take: 2 },
                 currentBM02Submission: true,
+                topicAssignmentDecisionItem: {
+                    include: {
+                        decision: {
+                            select: {
+                                id: true,
+                                decisionNumber: true,
+                                decisionDate: true,
+                                decisionPublishedAt: true,
+                                fileUrl: true,
+                                fileName: true,
+                                status: true,
+                            },
+                        },
+                    },
+                },
                 student: {
                     select: {
                         id: true,
@@ -558,7 +573,21 @@ const getMyRegistration = async (req, res, next) => {
         }
 
         const allowedActions = computeAllowedActions(registration, req.user);
-        res.json({ success: true, data: { ...registration, allowedActions } });
+        const topicDecision = buildTopicDecisionInfo(registration);
+        res.json({
+            success: true,
+            data: {
+                ...registration,
+                topicDecision,
+                decisionId: topicDecision?.decisionId ?? null,
+                decisionNumber: topicDecision?.decisionNumber ?? registration.decisionNumber ?? null,
+                decisionDate: topicDecision?.decisionDate ?? registration.decisionDate ?? null,
+                decisionPublishedAt: topicDecision?.decisionPublishedAt ?? registration.decisionPublishedAt ?? null,
+                titleAdjustmentDeadline: topicDecision?.titleAdjustmentDeadline ?? null,
+                decisionFileUrl: topicDecision?.decisionFileUrl ?? null,
+                allowedActions,
+            },
+        });
     } catch (error) {
         next(error);
     }
@@ -733,7 +762,7 @@ const getAllRegistrations = async (req, res, next) => {
                 where.status = { in: ['REGISTERED', 'BM01_SUBMITTED', 'BM01_NEEDS_REVISION', 'APPROVED', 'IN_PROGRESS'] };
             } else {
                 where.defenseCouncilId = null;
-                where.status = 'DEFENSE_READY';
+                where.status = { in: ['DEFENSE_READY', 'DEFENSE_ELIGIBLE', 'ELIGIBLE_BY_INSTITUTE'] };
             }
         }
 
@@ -792,6 +821,21 @@ const getAllRegistrations = async (req, res, next) => {
                 bm04Evaluation: true,
                 titleAdjustments: { orderBy: { requestedAt: 'desc' } },
                 currentBM02Submission: true,
+                topicAssignmentDecisionItem: {
+                    include: {
+                        decision: {
+                            select: {
+                                id: true,
+                                decisionNumber: true,
+                                decisionDate: true,
+                                decisionPublishedAt: true,
+                                fileUrl: true,
+                                fileName: true,
+                                status: true,
+                            },
+                        },
+                    },
+                },
                 assignmentDecisions: {
                     include: {
                         amendments: {
@@ -865,8 +909,17 @@ const getAllRegistrations = async (req, res, next) => {
             const isBm03Finalized = Boolean(reg.bm03Record?.advisorSignedAt) || Boolean(reg.bm04Evaluation);
             const isMeetingWarning = !isFinishedThesis && !isBm03Finalized && daysSinceLastMeeting !== null && daysSinceLastMeeting > 21;
 
+            const topicDecision = buildTopicDecisionInfo(reg);
+
             return {
                 ...reg,
+                topicDecision,
+                decisionId: topicDecision?.decisionId ?? null,
+                decisionNumber: topicDecision?.decisionNumber ?? reg.decisionNumber ?? null,
+                decisionDate: topicDecision?.decisionDate ?? reg.decisionDate ?? null,
+                decisionPublishedAt: topicDecision?.decisionPublishedAt ?? reg.decisionPublishedAt ?? null,
+                titleAdjustmentDeadline: topicDecision?.titleAdjustmentDeadline ?? null,
+                decisionFileUrl: topicDecision?.decisionFileUrl ?? null,
                 allowedActions: computeAllowedActions(reg, req.user),
                 progress,
                 progressPercent: progress,
@@ -2177,6 +2230,21 @@ const getRegistrationById = async (req, res, next) => {
                 bm02Submissions: {
                     orderBy: { versionNo: 'desc' },
                 },
+                topicAssignmentDecisionItem: {
+                    include: {
+                        decision: {
+                            select: {
+                                id: true,
+                                decisionNumber: true,
+                                decisionDate: true,
+                                decisionPublishedAt: true,
+                                fileUrl: true,
+                                fileName: true,
+                                status: true,
+                            },
+                        },
+                    },
+                },
                 submissions: {
                     orderBy: { submittedAt: 'desc' },
                     select: {
@@ -2280,7 +2348,22 @@ const getRegistrationById = async (req, res, next) => {
             req.user,
             { allowedActions, actorPermissions }
         );
-        return res.json({ success: true, data: { ...sanitized, allowedActions, guidanceWorkspace } });
+        const topicDecision = guidanceWorkspace.topicDecision || buildTopicDecisionInfo(sanitized);
+        return res.json({
+            success: true,
+            data: {
+                ...sanitized,
+                topicDecision,
+                decisionId: topicDecision?.decisionId ?? null,
+                decisionNumber: topicDecision?.decisionNumber ?? sanitized.decisionNumber ?? null,
+                decisionDate: topicDecision?.decisionDate ?? sanitized.decisionDate ?? null,
+                decisionPublishedAt: topicDecision?.decisionPublishedAt ?? sanitized.decisionPublishedAt ?? null,
+                titleAdjustmentDeadline: topicDecision?.titleAdjustmentDeadline ?? null,
+                decisionFileUrl: topicDecision?.decisionFileUrl ?? null,
+                allowedActions,
+                guidanceWorkspace,
+            },
+        });
     } catch (error) {
         next(error);
     }

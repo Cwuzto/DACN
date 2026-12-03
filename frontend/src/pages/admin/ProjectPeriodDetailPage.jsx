@@ -39,6 +39,8 @@ import {
     DownloadOutlined,
     EditOutlined,
     ExclamationCircleOutlined,
+    EyeOutlined,
+    FileAddOutlined,
     FileDoneOutlined,
     FilePdfOutlined,
     FileProtectOutlined,
@@ -49,6 +51,7 @@ import {
     SafetyCertificateOutlined,
     ScheduleOutlined,
     SearchOutlined,
+    SendOutlined,
     SolutionOutlined,
     TeamOutlined,
     TrophyOutlined,
@@ -58,10 +61,18 @@ import {
     WarningOutlined,
 } from '@ant-design/icons';
 import dayjs from 'dayjs';
+import { useQueryClient } from '@tanstack/react-query';
 
 import useAuthStore from '../../stores/authStore';
 import { queryKeys } from '../../query/queryKeys';
-import { useSemesterById, useSemesters } from '../../queries/semesterQueries';
+import { requireSuccess, useSemesterById, useSemesters } from '../../queries/semesterQueries';
+import {
+    topicDecisionKeys,
+    useDeleteDraftTopicDecisionMutation,
+    usePublishTopicDecisionMutation,
+    useTopicDecisionsQuery,
+} from '../../queries/topicDecisionQueries';
+import api from '../../services/api';
 import {
     usePeriodMutation,
     usePeriodRegistrations,
@@ -101,6 +112,8 @@ import {
     statusConfig,
 } from '../../components/periods/periodUtils';
 import PeriodFormModal from '../../components/periods/PeriodFormModal';
+import TopicDecisionDetailModal from '../../components/decisions/TopicDecisionDetailModal';
+import TopicDecisionEditorModal from '../../components/decisions/TopicDecisionEditorModal';
 import ProjectEnrollmentPage from './ProjectEnrollmentPage';
 
 const EMPTY_LIST = [];
@@ -117,6 +130,7 @@ const ROADMAP_STAGE_ICONS = {
 };
 
 export default function ProjectPeriodDetailPage() {
+    const queryClient = useQueryClient();
     const { semesterId } = useParams();
     const numericSemesterId = Number(semesterId);
     const isValidSemesterId = Number.isInteger(numericSemesterId) && numericSemesterId > 0;
@@ -252,6 +266,10 @@ export default function ProjectPeriodDetailPage() {
         canAssignAcademic
     );
     const bm02aQueueQuery = useBm02aQueue(scope, isValidSemesterId);
+    const topicDecisionsQuery = useTopicDecisionsQuery(
+        { semesterId: numericSemesterId },
+        { enabled: isValidSemesterId }
+    );
 
     const semester = semesterQuery.data;
     const registrations = useMemo(() => {
@@ -270,6 +288,32 @@ export default function ProjectPeriodDetailPage() {
     const allSemesters = allSemestersQuery.data || EMPTY_LIST;
 
     // Decision list for this semester
+    const topicDecisions = useMemo(
+        () => (Array.isArray(topicDecisionsQuery.data) ? topicDecisionsQuery.data : EMPTY_LIST),
+        [topicDecisionsQuery.data]
+    );
+
+    const decisionIdByNumber = useMemo(() => {
+        const map = new Map();
+        for (const dec of topicDecisions) {
+            if (dec?.decisionNumber && dec?.id) {
+                map.set(dec.decisionNumber, dec.id);
+            }
+        }
+        return map;
+    }, [topicDecisions]);
+
+    const eligibleDecisionCandidates = useMemo(
+        () =>
+            registrations.filter(
+                (reg) =>
+                    reg.status === 'BM02_APPROVED' &&
+                    !reg.decisionNumber &&
+                    !reg.topicAssignmentDecisionItem
+            ),
+        [registrations]
+    );
+
     const periodDecisionList = useMemo(
         () => registrations.filter((reg) => reg.decisionNumber || reg.status === 'DECISION_ISSUED'),
         [registrations]
@@ -277,13 +321,15 @@ export default function ProjectPeriodDetailPage() {
 
     const resolvedDecisionId = useMemo(
         () =>
+            topicDecisions.find((d) => d.status === 'PUBLISHED')?.id ||
+            topicDecisions[0]?.id ||
             semester?.assignmentDecisions?.[0]?.id ||
             semester?.topicAssignmentDecisions?.[0]?.id ||
             periodDecisionList[0]?.assignmentDecisions?.[0]?.id ||
             periodDecisionList[0]?.assignmentDecisionId ||
             periodDecisionList[0]?.decisionId ||
             (semester ? semester.id : null),
-        [semester, periodDecisionList]
+        [topicDecisions, semester, periodDecisionList]
     );
 
     const appendicesQuery = useDecisionAppendices(scope, resolvedDecisionId, Boolean(resolvedDecisionId));
@@ -293,6 +339,8 @@ export default function ProjectPeriodDetailPage() {
     const periodMutation = usePeriodMutation(scope);
     const bm02aMutation = useBm02aMutation(scope, resolvedDecisionId);
     const delegationMutation = useDelegationMutation(scope);
+    const publishDecisionMutation = usePublishTopicDecisionMutation();
+    const deleteDecisionMutation = useDeleteDraftTopicDecisionMutation();
 
     // Derived metrics
     const periodMeta = useMemo(() => {
@@ -409,10 +457,17 @@ export default function ProjectPeriodDetailPage() {
     const [studentStatusFilter, setStudentStatusFilter] = useState('ALL');
     const [stageFilter, setStageFilter] = useState(null);
 
-    // Issue Decision Modal
-    const [decisionModalOpen, setDecisionModalOpen] = useState(false);
-    const [decisionSubmitting, setDecisionSubmitting] = useState(false);
-    const [decisionForm] = Form.useForm();
+    // Topic Decision Editor & Detail Modals
+    const [decisionEditorState, setDecisionEditorState] = useState({
+        open: false,
+        draftDecision: null,
+    });
+    const [decisionDetailState, setDecisionDetailState] = useState({
+        open: false,
+        decisionId: null,
+    });
+    const [decisionBusyId, setDecisionBusyId] = useState(null);
+    const [editingDraftLoadingId, setEditingDraftLoadingId] = useState(null);
 
     // Decision Amendment Modal
     const [amendmentModalOpen, setAmendmentModalOpen] = useState(false);
@@ -438,6 +493,7 @@ export default function ProjectPeriodDetailPage() {
             semesterQuery.refetch(),
             registrationsQuery.refetch(),
             topicsQuery.refetch(),
+            topicDecisionsQuery.refetch(),
             canViewEnrollments ? enrollmentsQuery.refetch() : Promise.resolve(),
             canViewLecturerAssignments ? lecturerAssignmentsQuery.refetch() : Promise.resolve(),
             bm02aQueueQuery.refetch(),
@@ -538,51 +594,58 @@ export default function ProjectPeriodDetailPage() {
         }
     };
 
-    // Issue Decision
+    // Topic Decision handlers
     const handleOpenIssueDecision = () => {
         if (!periodMeta) return;
-        decisionForm.resetFields();
-        decisionForm.setFieldsValue({
-            decisionDate: dayjs(),
-            decisionPublishedAt: dayjs(),
-            decisionNumber: `QĐ-${periodMeta.id}/${dayjs().year()}/QĐ-VIEN`,
-        });
-        setDecisionModalOpen(true);
+        setDecisionEditorState({ open: true, draftDecision: null });
     };
 
-    const handleSubmitIssueDecision = async (values) => {
+    const handleOpenEditDraftDecision = async (decisionOrSummary) => {
+        if (!decisionOrSummary?.id) return;
+        if (Array.isArray(decisionOrSummary.items)) {
+            setDecisionDetailState({ open: false, decisionId: null });
+            setDecisionEditorState({ open: true, draftDecision: decisionOrSummary });
+            return;
+        }
         try {
-            setDecisionSubmitting(true);
-            const pubDate = values.decisionPublishedAt
-                ? values.decisionPublishedAt.toISOString()
-                : new Date().toISOString();
-            const res = await periodMutation.mutateAsync({
-                action: 'issuePeriodDecision',
-                args: [
-                    numericSemesterId,
-                    {
-                        decisionNumber: values.decisionNumber.trim(),
-                        decisionDate: values.decisionDate.toISOString(),
-                        decisionPublishedAt: pubDate,
-                        decisionFileUrl: values.decisionFileUrl?.trim() || undefined,
-                    },
-                ],
+            setEditingDraftLoadingId(decisionOrSummary.id);
+            const fullDecision = await queryClient.fetchQuery({
+                queryKey: topicDecisionKeys.detail(decisionOrSummary.id),
+                queryFn: async () =>
+                    requireSuccess(await api.get(`/topic-decisions/${decisionOrSummary.id}`)).data,
             });
-            if (res.success) {
-                const decId = res.data?.id || res.id || semester?.assignmentDecisions?.[0]?.id;
-                if (decId) {
-                    await periodMutation.mutateAsync({
-                        action: 'publishTopicDecision',
-                        args: [decId, { publishedAt: pubDate }],
-                    });
-                }
-                message.success(res.message || 'Ban hành và công bố Quyết định giao đề tài thành công!');
-                setDecisionModalOpen(false);
-            }
+            setDecisionDetailState({ open: false, decisionId: null });
+            setDecisionEditorState({ open: true, draftDecision: fullDecision });
         } catch (error) {
-            message.error(error?.message || 'Không thể ban hành quyết định');
+            message.error(error?.message || 'Không thể tải chi tiết bản nháp Quyết định.');
         } finally {
-            setDecisionSubmitting(false);
+            setEditingDraftLoadingId(null);
+        }
+    };
+
+    const handlePublishTopicDecision = async (decisionId) => {
+        try {
+            setDecisionBusyId(`publish-${decisionId}`);
+            await publishDecisionMutation.mutateAsync({ decisionId });
+            message.success('Đã ban hành Quyết định giao đề tài và gửi thông báo tới sinh viên, GVHD.');
+            await Promise.all([topicDecisionsQuery.refetch(), registrationsQuery.refetch()]);
+        } catch (error) {
+            message.error(error?.message || 'Không thể ban hành Quyết định giao đề tài.');
+        } finally {
+            setDecisionBusyId(null);
+        }
+    };
+
+    const handleDeleteDraftTopicDecision = async (decisionId) => {
+        try {
+            setDecisionBusyId(`delete-${decisionId}`);
+            await deleteDecisionMutation.mutateAsync(decisionId);
+            message.success('Đã xóa bản nháp Quyết định giao đề tài.');
+            await Promise.all([topicDecisionsQuery.refetch(), registrationsQuery.refetch()]);
+        } catch (error) {
+            message.error(error?.message || 'Không thể xóa bản nháp Quyết định.');
+        } finally {
+            setDecisionBusyId(null);
         }
     };
 
@@ -1057,11 +1120,11 @@ export default function ProjectPeriodDetailPage() {
                             {!isCompleted && canIssueDecision && (
                                 <Button
                                     type="primary"
-                                    icon={<FileDoneOutlined />}
+                                    icon={<FileAddOutlined />}
                                     onClick={handleOpenIssueDecision}
-                                    className="!bg-amber-400 hover:!bg-amber-300 !text-slate-950 !border-amber-300 font-bold shadow-sm"
+                                    className="!bg-amber-400 hover:!bg-amber-300 !text-slate-950 !border-amber-300 font-bold shadow-sm cursor-pointer"
                                 >
-                                    Ban hành Quyết định
+                                    Lập Quyết định giao đề tài
                                 </Button>
                             )}
 
@@ -1555,193 +1618,416 @@ export default function ProjectPeriodDetailPage() {
                             ),
                             children: (
                                 <div className="space-y-4 pt-1">
-                                    {/* Khu vực 1: Quyết định giao đề tài */}
-                                    <div className="bg-white rounded-2xl border border-slate-200/90 shadow-xs overflow-hidden">
-                                        <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-3.5 bg-gradient-to-r from-violet-50/80 via-white to-white border-b border-slate-100">
+                                    {/* Khu vực 1: Quản lý Quyết định giao đề tài */}
+                                    <div className="bg-white rounded-2xl border border-[#E4E5E7] shadow-xs overflow-hidden">
+                                        <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-3.5 bg-[#F8FAFC] border-b border-[#E4E5E7]">
                                             <div className="flex items-center gap-2.5">
-                                                <div className="w-8 h-8 rounded-lg bg-violet-100 text-[#7C3AED] flex items-center justify-center text-sm shrink-0">
+                                                <div className="w-8 h-8 rounded-lg bg-[#2563EB]/10 text-[#2563EB] flex items-center justify-center text-sm shrink-0">
                                                     <FileDoneOutlined aria-hidden="true" />
                                                 </div>
                                                 <div>
-                                                    <h3 className="text-base font-bold text-slate-900 m-0">
-                                                        Quyết định giao đề tài ({periodDecisionList.length})
-                                                    </h3>
-                                                    <p className="text-xs text-slate-500 m-0 mt-0.5">
-                                                        Danh sách sinh viên và đề tài đã được ban hành Quyết định giao đề tài trong đợt này.
+                                                    <div className="flex items-center gap-2 flex-wrap">
+                                                        <h3 className="text-base font-bold text-[#1E293B] m-0">
+                                                            Các đợt Quyết định giao đề tài của học kỳ
+                                                        </h3>
+                                                        <Tag color="blue" className="m-0 font-mono font-semibold">
+                                                            {topicDecisions.length} đợt QĐ
+                                                        </Tag>
+                                                        {eligibleDecisionCandidates.length > 0 && (
+                                                            <Tag color="gold" className="m-0 font-mono font-semibold">
+                                                                {eligibleDecisionCandidates.length} SV chờ lập QĐ
+                                                            </Tag>
+                                                        )}
+                                                    </div>
+                                                    <p className="text-xs text-[#334155] m-0 mt-0.5">
+                                                        Quản lý từng đợt Quyết định giao đề tài (bản nháp &amp; đã ban hành), xem bản in A4 chuẩn hành chính và xuất danh sách Excel.
                                                     </p>
                                                 </div>
                                             </div>
                                             {!isCompleted && canIssueDecision && (
                                                 <Button
                                                     type="primary"
-                                                    icon={<FileDoneOutlined />}
+                                                    icon={<FileAddOutlined />}
                                                     onClick={handleOpenIssueDecision}
-                                                    className="!bg-[#7C3AED] hover:!bg-violet-700 font-medium"
+                                                    style={{ backgroundColor: '#2563EB', borderColor: '#2563EB' }}
+                                                    className="font-semibold cursor-pointer"
                                                 >
-                                                    Ban hành Quyết định
+                                                    Lập Quyết định giao đề tài
                                                 </Button>
                                             )}
                                         </div>
 
-                                        <div className="p-5 space-y-4">
-
-                                        {periodDecisionList.length > 0 ? (
-                                            <div className="bg-purple-50/60 p-3.5 rounded-xl border border-purple-200/80 flex flex-wrap items-center justify-between gap-2 text-xs">
-                                                <div className="space-y-0.5">
-                                                    <p className="text-purple-900 font-semibold m-0">
-                                                        Số Quyết định tiêu biểu:{' '}
-                                                        <span className="font-mono font-bold text-purple-700">
-                                                            {periodDecisionList[0]?.decisionNumber || 'Chưa cập nhật'}
-                                                        </span>
-                                                    </p>
-                                                    <p className="text-purple-700 m-0">
-                                                        Ngày ký ban hành:{' '}
-                                                        {periodDecisionList[0]?.decisionDate
-                                                            ? dayjs(periodDecisionList[0].decisionDate).format('DD/MM/YYYY')
-                                                            : '—'}
-                                                    </p>
-                                                </div>
-                                                <Tag color="green" className="!mr-0">
-                                                    Cửa sổ 7 ngày nộp Phiếu đề nghị điều chỉnh tên đề tài ĐATN
-                                                </Tag>
-                                            </div>
-                                        ) : (
-                                            <Alert
-                                                type="warning"
-                                                showIcon
-                                                message="Chưa có đề tài nào được ban hành Quyết định trong đợt này."
-                                                description="Sau khi sinh viên hoàn tất phê duyệt đề cương và đơn đăng ký, nhấn Ban hành Quyết định để cấp số hiệu chính thức."
-                                            />
-                                        )}
-
-                                        <QueryPanel query={registrationsQuery}>
+                                        <div className="p-5 space-y-5">
+                                            {/* Bảng 1: Các đợt Quyết định giao đề tài */}
                                             <Table
-                                                dataSource={periodDecisionList}
+                                                dataSource={topicDecisions}
                                                 rowKey="id"
-                                                size="small"
+                                                size="middle"
+                                                loading={topicDecisionsQuery.isPending || topicDecisionsQuery.isFetching}
                                                 pagination={{
-                                                    pageSize: 10,
-                                                    showTotal: (total) => `Tổng cộng: ${total} đề tài`,
+                                                    pageSize: 8,
+                                                    hideOnSinglePage: true,
+                                                    showTotal: (total) => `Tổng cộng: ${total} đợt Quyết định`,
                                                 }}
-                                                locale={{ emptyText: 'Chưa có đề tài nào được ban hành Quyết định.' }}
+                                                locale={{
+                                                    emptyText: (
+                                                        <Empty
+                                                            image={Empty.PRESENTED_IMAGE_SIMPLE}
+                                                            description="Chưa có đợt Quyết định giao đề tài nào trong học kỳ này."
+                                                        />
+                                                    ),
+                                                }}
                                                 columns={[
                                                     {
-                                                        title: 'STT',
-                                                        key: 'stt',
-                                                        width: 55,
-                                                        align: 'center',
-                                                        render: (_, __, index) => index + 1,
-                                                    },
-                                                    {
-                                                        title: 'Sinh viên',
-                                                        key: 'student',
-                                                        width: 210,
-                                                        render: (_, record) => (
-                                                            <div>
-                                                                <button
-                                                                    type="button"
-                                                                    onClick={() =>
-                                                                        navigate(`/admin/students/${record.id}`)
-                                                                    }
-                                                                    className="font-bold text-slate-900 hover:text-[#0F766E] text-left bg-transparent border-0 p-0 cursor-pointer"
-                                                                >
-                                                                    {record.student?.fullName || 'N/A'}
-                                                                </button>
-                                                                <div className="text-[11px] text-slate-600 font-mono font-medium">
-                                                                    MSSV: {record.student?.code || 'N/A'}
-                                                                </div>
-                                                            </div>
-                                                        ),
-                                                    },
-                                                    {
-                                                        title: 'Tên đề tài',
-                                                        key: 'topic',
-                                                        render: (_, record) => (
-                                                            <div>
-                                                                <div className="font-semibold text-slate-800 leading-snug">
-                                                                    {record.adjustedTitle ||
-                                                                        record.topic?.title ||
-                                                                        'Chưa có tên'}
-                                                                </div>
-                                                                {record.adjustedTitle &&
-                                                                    record.adjustedTitle !== record.topic?.title && (
-                                                                        <div className="text-[11px] text-emerald-600 mt-0.5">
-                                                                            (Đã điều chỉnh từ:{' '}
-                                                                            <em>{record.topic?.title}</em>)
-                                                                        </div>
-                                                                    )}
-                                                            </div>
-                                                        ),
-                                                    },
-                                                    {
-                                                        title: 'GVHD',
-                                                        key: 'mentor',
-                                                        width: 160,
-                                                        render: (_, record) => (
-                                                            <span className="text-xs text-slate-700 font-medium">
-                                                                {record.topic?.mentor?.fullName || 'Chưa phân công'}
-                                                            </span>
-                                                        ),
-                                                    },
-                                                    {
-                                                        title: 'Số QĐ & Ngày',
-                                                        key: 'decisionInfo',
-                                                        width: 160,
-                                                        render: (_, record) => (
-                                                            <div>
-                                                                <div className="font-mono text-xs font-bold text-purple-700">
-                                                                    {record.decisionNumber || '—'}
-                                                                </div>
-                                                                <div className="text-[11px] text-slate-500 font-medium">
-                                                                    {record.decisionDate
-                                                                        ? dayjs(record.decisionDate).format('DD/MM/YYYY')
-                                                                        : '—'}
-                                                                </div>
-                                                            </div>
+                                                        title: 'Số Quyết định',
+                                                        dataIndex: 'decisionNumber',
+                                                        key: 'decisionNumber',
+                                                        width: 220,
+                                                        render: (decisionNumber, record) => (
+                                                            <button
+                                                                type="button"
+                                                                onClick={() =>
+                                                                    setDecisionDetailState({
+                                                                        open: true,
+                                                                        decisionId: record.id,
+                                                                    })
+                                                                }
+                                                                className="font-mono font-semibold text-sm text-[#1E293B] hover:text-[#2563EB] bg-transparent border-0 p-0 text-left cursor-pointer transition-colors"
+                                                            >
+                                                                {decisionNumber || `QĐ #${record.id}`}
+                                                            </button>
                                                         ),
                                                     },
                                                     {
                                                         title: 'Trạng thái',
                                                         dataIndex: 'status',
                                                         key: 'status',
-                                                        width: 155,
-                                                        align: 'center',
-                                                        render: (status, record) => {
-                                                            const item = getStatusTagConfig(status || record?.status);
-                                                            return <Tag color={item.color}>{item.label}</Tag>;
+                                                        width: 140,
+                                                        render: (status) => {
+                                                            const isPublished = status === 'PUBLISHED';
+                                                            return (
+                                                                <Tag
+                                                                    color={isPublished ? 'success' : 'warning'}
+                                                                    className="m-0 font-semibold"
+                                                                >
+                                                                    {isPublished ? 'Đã ban hành' : 'Bản nháp'}
+                                                                </Tag>
+                                                            );
                                                         },
                                                     },
                                                     {
-                                                        title: 'Hành động',
-                                                        key: 'actions',
-                                                        width: 155,
+                                                        title: 'Số SV',
+                                                        dataIndex: 'itemCount',
+                                                        key: 'itemCount',
+                                                        width: 100,
                                                         align: 'center',
-                                                        render: (_, record) => (
-                                                            <Space direction="vertical" size={2} align="center">
-                                                                <Button
-                                                                    type="primary"
-                                                                    size="small"
-                                                                    ghost
-                                                                    icon={<EditOutlined />}
-                                                                    className="!text-purple-700 !border-purple-300 hover:!border-purple-500 text-xs font-medium"
-                                                                    onClick={() => handleOpenAmendmentModal(record)}
-                                                                >
-                                                                    Lập QĐ Điều chỉnh
-                                                                </Button>
-                                                                {record.assignmentDecisions?.[0]?.amendments?.length >
-                                                                    0 && (
-                                                                    <Tag color="geekblue" className="!mr-0 text-[10px]">
-                                                                        Đã có{' '}
-                                                                        {record.assignmentDecisions[0].amendments.length}{' '}
-                                                                        lần ĐC
-                                                                    </Tag>
-                                                                )}
-                                                            </Space>
+                                                        render: (count) => (
+                                                            <span className="font-mono font-semibold text-[#1E293B] tabular-nums">
+                                                                {Number(count ?? 0)} SV
+                                                            </span>
                                                         ),
+                                                    },
+                                                    {
+                                                        title: 'Ngày ký',
+                                                        dataIndex: 'decisionDate',
+                                                        key: 'decisionDate',
+                                                        width: 125,
+                                                        render: (val) => (
+                                                            <span className="font-mono text-xs text-[#334155]">
+                                                                {val ? dayjs(val).format('DD/MM/YYYY') : '—'}
+                                                            </span>
+                                                        ),
+                                                    },
+                                                    {
+                                                        title: 'Ngày công bố',
+                                                        dataIndex: 'decisionPublishedAt',
+                                                        key: 'decisionPublishedAt',
+                                                        width: 155,
+                                                        render: (val) => (
+                                                            <span className="font-mono text-xs text-[#334155]">
+                                                                {val
+                                                                    ? dayjs(val).format('DD/MM/YYYY HH:mm')
+                                                                    : 'Chưa công bố'}
+                                                            </span>
+                                                        ),
+                                                    },
+                                                    {
+                                                        title: 'Thao tác',
+                                                        key: 'actions',
+                                                        width: 310,
+                                                        align: 'right',
+                                                        render: (_, record) => {
+                                                            const isDraft = record.status === 'DRAFT';
+                                                            const canManageRow = canIssueDecision && !isCompleted;
+                                                            return (
+                                                                <Space size="small" wrap className="justify-end">
+                                                                    <Button
+                                                                        size="small"
+                                                                        icon={<EyeOutlined />}
+                                                                        onClick={() =>
+                                                                            setDecisionDetailState({
+                                                                                open: true,
+                                                                                decisionId: record.id,
+                                                                            })
+                                                                        }
+                                                                        className="cursor-pointer font-medium text-[#1E293B] border-[#CBD5E1]"
+                                                                    >
+                                                                        Xem QĐ
+                                                                    </Button>
+                                                                    {canManageRow && isDraft && (
+                                                                        <>
+                                                                            <Button
+                                                                                size="small"
+                                                                                icon={<EditOutlined />}
+                                                                                loading={editingDraftLoadingId === record.id}
+                                                                                onClick={() =>
+                                                                                    handleOpenEditDraftDecision(record)
+                                                                                }
+                                                                                className="cursor-pointer text-[#334155]"
+                                                                            >
+                                                                                Chỉnh sửa
+                                                                            </Button>
+                                                                            <Popconfirm
+                                                                                title="Ban hành Quyết định giao đề tài?"
+                                                                                description="Quyết định sẽ chính thức có hiệu lực và gửi thông báo tới tất cả sinh viên, GVHD."
+                                                                                okText="Ban hành"
+                                                                                cancelText="Hủy"
+                                                                                okButtonProps={{
+                                                                                    style: {
+                                                                                        backgroundColor: '#2563EB',
+                                                                                        borderColor: '#2563EB',
+                                                                                    },
+                                                                                }}
+                                                                                onConfirm={() =>
+                                                                                    handlePublishTopicDecision(record.id)
+                                                                                }
+                                                                            >
+                                                                                <Button
+                                                                                    type="primary"
+                                                                                    size="small"
+                                                                                    icon={<SendOutlined />}
+                                                                                    loading={
+                                                                                        decisionBusyId ===
+                                                                                        `publish-${record.id}`
+                                                                                    }
+                                                                                    style={{
+                                                                                        backgroundColor: '#2563EB',
+                                                                                        borderColor: '#2563EB',
+                                                                                    }}
+                                                                                    className="cursor-pointer font-medium"
+                                                                                >
+                                                                                    Ban hành
+                                                                                </Button>
+                                                                            </Popconfirm>
+                                                                            <Popconfirm
+                                                                                title="Xóa bản nháp Quyết định?"
+                                                                                description="Bản nháp sẽ bị xóa vĩnh viễn và các sinh viên sẽ trở lại danh sách chờ lập QĐ."
+                                                                                okText="Xóa"
+                                                                                cancelText="Hủy"
+                                                                                okButtonProps={{ danger: true }}
+                                                                                onConfirm={() =>
+                                                                                    handleDeleteDraftTopicDecision(
+                                                                                        record.id
+                                                                                    )
+                                                                                }
+                                                                            >
+                                                                                <Button
+                                                                                    danger
+                                                                                    size="small"
+                                                                                    icon={<DeleteOutlined />}
+                                                                                    loading={
+                                                                                        decisionBusyId ===
+                                                                                        `delete-${record.id}`
+                                                                                    }
+                                                                                    className="cursor-pointer"
+                                                                                >
+                                                                                    Xóa
+                                                                                </Button>
+                                                                            </Popconfirm>
+                                                                        </>
+                                                                    )}
+                                                                </Space>
+                                                            );
+                                                        },
                                                     },
                                                 ]}
                                             />
-                                        </QueryPanel>
+
+                                            {/* Bảng 2: Danh sách sinh viên đã được giao đề tài */}
+                                            <div className="pt-4 border-t border-[#E4E5E7] space-y-3">
+                                                <div className="flex flex-wrap items-center justify-between gap-2">
+                                                    <div>
+                                                        <h4 className="text-sm font-bold text-[#1E293B] m-0">
+                                                            Danh sách sinh viên đã được giao đề tài ({periodDecisionList.length})
+                                                        </h4>
+                                                        <p className="text-xs text-slate-500 m-0 mt-0.5">
+                                                            Bấm vào Số Quyết định của từng sinh viên để mở trực tiếp bản in A4 của đúng đợt Quyết định đó.
+                                                        </p>
+                                                    </div>
+                                                    {periodDecisionList.length > 0 && (
+                                                        <Tag color="green" className="!mr-0">
+                                                            Cửa sổ 7 ngày nộp Phiếu đề nghị điều chỉnh tên đề tài ĐATN
+                                                        </Tag>
+                                                    )}
+                                                </div>
+
+                                                <QueryPanel query={registrationsQuery}>
+                                                    <Table
+                                                        dataSource={periodDecisionList}
+                                                        rowKey="id"
+                                                        size="small"
+                                                        pagination={{
+                                                            pageSize: 10,
+                                                            showTotal: (total) => `Tổng cộng: ${total} đề tài`,
+                                                        }}
+                                                        locale={{ emptyText: 'Chưa có đề tài nào được ban hành Quyết định.' }}
+                                                        columns={[
+                                                            {
+                                                                title: 'STT',
+                                                                key: 'stt',
+                                                                width: 55,
+                                                                align: 'center',
+                                                                render: (_, __, index) => index + 1,
+                                                            },
+                                                            {
+                                                                title: 'Sinh viên',
+                                                                key: 'student',
+                                                                width: 210,
+                                                                render: (_, record) => (
+                                                                    <div>
+                                                                        <button
+                                                                            type="button"
+                                                                            onClick={() =>
+                                                                                navigate(`/admin/students/${record.id}`)
+                                                                            }
+                                                                            className="font-bold text-slate-900 hover:text-[#0F766E] text-left bg-transparent border-0 p-0 cursor-pointer"
+                                                                        >
+                                                                            {record.student?.fullName || 'N/A'}
+                                                                        </button>
+                                                                        <div className="text-[11px] text-slate-600 font-mono font-medium">
+                                                                            MSSV: {record.student?.code || 'N/A'}
+                                                                        </div>
+                                                                    </div>
+                                                                ),
+                                                            },
+                                                            {
+                                                                title: 'Tên đề tài',
+                                                                key: 'topic',
+                                                                render: (_, record) => (
+                                                                    <div>
+                                                                        <div className="font-semibold text-slate-800 leading-snug">
+                                                                            {record.adjustedTitle ||
+                                                                                record.topic?.title ||
+                                                                                'Chưa có tên'}
+                                                                        </div>
+                                                                        {record.adjustedTitle &&
+                                                                            record.adjustedTitle !== record.topic?.title && (
+                                                                                <div className="text-[11px] text-emerald-600 mt-0.5">
+                                                                                    (Đã điều chỉnh từ:{' '}
+                                                                                    <em>{record.topic?.title}</em>)
+                                                                                </div>
+                                                                            )}
+                                                                    </div>
+                                                                ),
+                                                            },
+                                                            {
+                                                                title: 'GVHD',
+                                                                key: 'mentor',
+                                                                width: 160,
+                                                                render: (_, record) => (
+                                                                    <span className="text-xs text-slate-700 font-medium">
+                                                                        {record.topic?.mentor?.fullName || 'Chưa phân công'}
+                                                                    </span>
+                                                                ),
+                                                            },
+                                                            {
+                                                                title: 'Số QĐ & Ngày',
+                                                                key: 'decisionInfo',
+                                                                width: 175,
+                                                                render: (_, record) => {
+                                                                    const targetDecisionId =
+                                                                        record.topicAssignmentDecisionItem?.decisionId ||
+                                                                        record.assignmentDecisions?.[0]?.id ||
+                                                                        record.assignmentDecisionId ||
+                                                                        record.decisionId ||
+                                                                        decisionIdByNumber.get(record.decisionNumber) ||
+                                                                        null;
+                                                                    return (
+                                                                        <div>
+                                                                            {targetDecisionId && record.decisionNumber ? (
+                                                                                <Tooltip title="Mở chi tiết & bản in A4 Quyết định">
+                                                                                    <button
+                                                                                        type="button"
+                                                                                        onClick={() =>
+                                                                                            setDecisionDetailState({
+                                                                                                open: true,
+                                                                                                decisionId: targetDecisionId,
+                                                                                            })
+                                                                                        }
+                                                                                        className="font-mono text-xs font-bold text-[#2563EB] hover:underline bg-transparent border-0 p-0 text-left cursor-pointer"
+                                                                                    >
+                                                                                        {record.decisionNumber}
+                                                                                    </button>
+                                                                                </Tooltip>
+                                                                            ) : (
+                                                                                <div className="font-mono text-xs font-bold text-[#1E293B]">
+                                                                                    {record.decisionNumber || '—'}
+                                                                                </div>
+                                                                            )}
+                                                                            <div className="text-[11px] text-slate-500 font-medium">
+                                                                                {record.decisionDate
+                                                                                    ? dayjs(record.decisionDate).format('DD/MM/YYYY')
+                                                                                    : '—'}
+                                                                            </div>
+                                                                        </div>
+                                                                    );
+                                                                },
+                                                            },
+                                                            {
+                                                                title: 'Trạng thái',
+                                                                dataIndex: 'status',
+                                                                key: 'status',
+                                                                width: 155,
+                                                                align: 'center',
+                                                                render: (status, record) => {
+                                                                    const item = getStatusTagConfig(status || record?.status);
+                                                                    return <Tag color={item.color}>{item.label}</Tag>;
+                                                                },
+                                                            },
+                                                            {
+                                                                title: 'Hành động',
+                                                                key: 'actions',
+                                                                width: 155,
+                                                                align: 'center',
+                                                                render: (_, record) => (
+                                                                    <Space direction="vertical" size={2} align="center">
+                                                                        {canIssueDecision && !isCompleted && (
+                                                                            <Button
+                                                                                type="primary"
+                                                                                size="small"
+                                                                                ghost
+                                                                                icon={<EditOutlined />}
+                                                                                className="!text-purple-700 !border-purple-300 hover:!border-purple-500 text-xs font-medium cursor-pointer"
+                                                                                onClick={() => handleOpenAmendmentModal(record)}
+                                                                            >
+                                                                                Lập QĐ Điều chỉnh
+                                                                            </Button>
+                                                                        )}
+                                                                        {record.assignmentDecisions?.[0]?.amendments?.length >
+                                                                            0 && (
+                                                                            <Tag color="geekblue" className="!mr-0 text-[10px]">
+                                                                                Đã có{' '}
+                                                                                {record.assignmentDecisions[0].amendments.length}{' '}
+                                                                                lần ĐC
+                                                                            </Tag>
+                                                                        )}
+                                                                    </Space>
+                                                                ),
+                                                            },
+                                                        ]}
+                                                    />
+                                                </QueryPanel>
+                                            </div>
                                         </div>
                                     </div>
 
@@ -2359,75 +2645,37 @@ export default function ProjectPeriodDetailPage() {
                     onClose={() => setPeriodFormState((prev) => ({ ...prev, open: false }))}
                 />
 
-                {/* Modal Ban hành Quyết định giao đề tài */}
-                <Modal
-                    title={
-                        <div className="flex items-center gap-2">
-                            <FileDoneOutlined className="text-purple-600 text-lg" />
-                            <span>Ban hành Quyết định giao đề tài ({periodMeta?.name})</span>
-                        </div>
+                {/* Modal Lập / Chỉnh sửa Quyết định giao đề tài */}
+                <TopicDecisionEditorModal
+                    open={decisionEditorState.open}
+                    semester={
+                        periodMeta
+                            ? { id: periodMeta.id, name: periodMeta.name, code: periodMeta.code }
+                            : semester
                     }
-                    open={decisionModalOpen}
-                    onCancel={() => setDecisionModalOpen(false)}
-                    footer={null}
-                    centered
-                    destroyOnHidden
-                    width={560}
-                >
-                    <div className="my-3 space-y-3">
-                        <div className="bg-purple-50 p-3 rounded-lg border border-purple-200 text-xs text-purple-900 leading-relaxed">
-                            <strong>Quy chuẩn học vụ:</strong> Quyết định giao đề tài được ký bởi Trưởng Viện / Ban Giám Hiệu kèm danh sách sinh viên đã hoàn thành nộp đề cương. Sau khi ban hành, hệ thống sẽ kích hoạt <strong>cửa sổ 7 ngày</strong> cho phép sinh viên nộp đơn xin điều chỉnh tên đề tài.
-                        </div>
+                    candidates={eligibleDecisionCandidates}
+                    draftDecision={decisionEditorState.draftDecision}
+                    currentUser={user}
+                    onClose={() => setDecisionEditorState({ open: false, draftDecision: null })}
+                    onSuccess={async () => {
+                        await Promise.all([topicDecisionsQuery.refetch(), registrationsQuery.refetch()]);
+                    }}
+                />
 
-                        <Form form={decisionForm} layout="vertical" onFinish={handleSubmitIssueDecision}>
-                            <Form.Item
-                                name="decisionNumber"
-                                label="Số Quyết định ban hành"
-                                rules={[{ required: true, message: 'Vui lòng nhập số quyết định' }]}
-                            >
-                                <Input placeholder="Ví dụ: 125/QĐ-ĐHBK" />
-                            </Form.Item>
-
-                            <Form.Item
-                                name="decisionDate"
-                                label="Ngày ký ban hành Quyết định"
-                                rules={[{ required: true, message: 'Vui lòng chọn ngày ban hành' }]}
-                            >
-                                <DatePicker format="DD/MM/YYYY" style={{ width: '100%' }} />
-                            </Form.Item>
-
-                            <Form.Item
-                                name="decisionPublishedAt"
-                                label="Thời điểm công bố Quyết định (Kích hoạt cửa sổ 168h Phiếu đề nghị điều chỉnh tên đề tài ĐATN)"
-                                rules={[{ required: true, message: 'Vui lòng chọn thời điểm công bố' }]}
-                            >
-                                <DatePicker showTime format="DD/MM/YYYY HH:mm" style={{ width: '100%' }} />
-                            </Form.Item>
-
-                            <Form.Item
-                                name="decisionFileUrl"
-                                label="Đường dẫn văn bản scan Quyết định (URL / Tùy chọn)"
-                            >
-                                <Input placeholder="https://drive.google.com/... hoặc link lưu trữ văn bản" />
-                            </Form.Item>
-
-                            <div className="flex justify-end gap-2 pt-3 border-t border-slate-100">
-                                <Button onClick={() => setDecisionModalOpen(false)} disabled={decisionSubmitting}>
-                                    Hủy bỏ
-                                </Button>
-                                <Button
-                                    type="primary"
-                                    htmlType="submit"
-                                    loading={decisionSubmitting}
-                                    icon={<FileDoneOutlined />}
-                                    className="!bg-purple-600 hover:!bg-purple-700 font-medium"
-                                >
-                                    Ký Ban Hành Quyết Định
-                                </Button>
-                            </div>
-                        </Form>
-                    </div>
-                </Modal>
+                {/* Modal Xem & In A4 Quyết định giao đề tài */}
+                <TopicDecisionDetailModal
+                    open={decisionDetailState.open}
+                    decisionId={decisionDetailState.decisionId}
+                    canManage={canIssueDecision && !isCompleted}
+                    onClose={() => setDecisionDetailState({ open: false, decisionId: null })}
+                    onEditDraft={(decision) => handleOpenEditDraftDecision(decision)}
+                    onPublished={async () => {
+                        await Promise.all([topicDecisionsQuery.refetch(), registrationsQuery.refetch()]);
+                    }}
+                    onDeleted={async () => {
+                        await Promise.all([topicDecisionsQuery.refetch(), registrationsQuery.refetch()]);
+                    }}
+                />
 
                 {/* Modal Ban hành Quyết định Điều chỉnh */}
                 <Modal
