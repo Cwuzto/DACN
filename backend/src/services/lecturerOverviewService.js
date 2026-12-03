@@ -12,8 +12,14 @@ const SEMESTER_SELECT = {
     name: true,
     status: true,
     startDate: true,
+    registrationOpen: true,
     registrationDeadline: true,
+    outlineSubmissionOpenAt: true,
     outlineSubmissionDeadline: true,
+    midtermReportDate: true,
+    bm03MidtermEvaluationOpenAt: true,
+    bm03FinalizationOpenAt: true,
+    defenseDate: true,
     endDate: true,
 };
 

@@ -512,8 +512,8 @@ function buildAdminSemesterRoadmap({ semester, semesterId: semId, statusCounts =
 
     const stage1Count = sumStatuses(['PENDING', 'APPROVED', 'REGISTERED']);
     const stage2Count = sumStatuses(['BM01_SUBMITTED', 'BM01_NEEDS_REVISION', 'BM01_RESUBMITTED', 'BM01_PASSED']);
-    const stage3Count = sumStatuses(['BM02_OPEN', 'BM02_SUBMITTED', 'BM02_NEEDS_REVISION', 'BM02_REVISION_REQUIRED', 'BM02_RESUBMITTED', 'BM02_APPROVED', 'BM02_EXCEPTION_REVIEW', 'DECISION_ISSUED']);
-    const stage4Count = sumStatuses(['IN_PROGRESS', 'IN_PROGRESS_BM03', 'BM03_SIGNATURE_PENDING', 'CHECKPOINT_SIGNATURE_APPEAL_OPEN', 'CHECKPOINT_SIGNATURE_APPEAL_SUBMITTED', 'CHECKPOINT_SIGNATURE_APPEAL_REVIEW', 'SIGNATURE_APPEAL_RESOLVED', 'BM03_PASSED']);
+    const stage3Count = sumStatuses(['BM02_OPEN', 'BM02_SUBMITTED', 'BM02_NEEDS_REVISION', 'BM02_REVISION_REQUIRED', 'BM02_RESUBMITTED', 'BM02_APPROVED', 'BM02_EXCEPTION_REVIEW']);
+    const stage4Count = sumStatuses(['DECISION_ISSUED', 'IN_PROGRESS', 'IN_PROGRESS_BM03', 'BM03_SIGNATURE_PENDING', 'CHECKPOINT_SIGNATURE_APPEAL_OPEN', 'CHECKPOINT_SIGNATURE_APPEAL_SUBMITTED', 'CHECKPOINT_SIGNATURE_APPEAL_REVIEW', 'SIGNATURE_APPEAL_RESOLVED', 'BM03_PASSED']);
     const stage5Count = sumStatuses(['BM04_REVIEW', 'DEFENSE_READY', 'DEFENSE_ELIGIBLE', 'ELIGIBLE_BY_INSTITUTE']);
     const stage6Count = sumStatuses(['AWAITING_SCORES', 'AWAITING_FINAL_APPROVAL', 'DEFENDED', 'DEFENSE_PASSED', 'PENDING_INSTITUTE_SIGNATURE', 'ARCHIVE_INCOMPLETE', 'ARCHIVE_REJECTED', 'COMPLETED']);
 
@@ -566,8 +566,8 @@ function buildAdminSemesterRoadmap({ semester, semesterId: semId, statusCounts =
             step: 3,
             key: 'BM02_DECISION',
             title: '3. Giao đề tài & Quyết định',
-            date: null,
-            datePrefix: 'Mốc',
+            date: semester?.outlineSubmissionDeadline || null,
+            datePrefix: 'Sau',
             count: stage3Count,
             state: deriveState(3),
             target: `/admin/project-enrollments?semesterId=${semId}`,

@@ -193,15 +193,15 @@ export default function StudentDashboardPage() {
     const isBm02aPending = ['PENDING_ADVISOR', 'PENDING_DEPARTMENT_APPROVAL'].includes(bm02aStatus);
     const isBm02aReturned = bm02aStatus === 'RETURNED_FOR_CORRECTION';
     const isBm02aRejected = bm02aStatus === 'REJECTED_FINAL';
-    const hasSubmittedBm02a = Boolean(latestBm02a && bm02aStatus !== 'STUDENT_PREPARING');
     const canRequestTitleAdjustment = Boolean(
         titleAdjustmentOpen &&
+        isTitleAdjustmentEligibleStatus &&
         !isBm02aApproved &&
         !isBm02aPending &&
         !isBm02aRejected &&
         (
             allowedActions.includes('REQUEST_TITLE_CHANGE') ||
-            (hasTopicDecision && isTitleAdjustmentEligibleStatus)
+            hasTopicDecision
         )
     );
     const meetingLogsCount = dashboardData?.meetingLogsCount ?? 0;
@@ -702,31 +702,7 @@ export default function StudentDashboardPage() {
                                         {currentRegistration?.status === 'CHECKPOINT_SIGNATURE_APPEAL_OPEN' ? 'Khiếu nại biên bản tiến độ' : 'Ký biên bản tiến độ ngay'}
                                     </Button>
                                 )}
-                                {isBm02aApproved ? (
-                                    <Button
-                                        size="small"
-                                        icon={<CheckCircleOutlined />}
-                                        onClick={() => setTitleModalOpen(true)}
-                                    >
-                                        Xem phiếu điều chỉnh tên
-                                    </Button>
-                                ) : isBm02aPending ? (
-                                    <Button
-                                        size="small"
-                                        icon={<ClockCircleOutlined />}
-                                        onClick={() => setTitleModalOpen(true)}
-                                    >
-                                        Theo dõi phiếu điều chỉnh tên
-                                    </Button>
-                                ) : isBm02aRejected ? (
-                                    <Button
-                                        size="small"
-                                        icon={<EyeOutlined />}
-                                        onClick={() => setTitleModalOpen(true)}
-                                    >
-                                        Xem kết quả điều chỉnh tên
-                                    </Button>
-                                ) : canRequestTitleAdjustment ? (
+                                {canRequestTitleAdjustment ? (
                                     <Button
                                         type="primary"
                                         size="small"
@@ -741,14 +717,6 @@ export default function StudentDashboardPage() {
                                         {isBm02aReturned
                                             ? 'Chỉnh sửa phiếu điều chỉnh tên'
                                             : `Đề nghị điều chỉnh tên (${titleAdjustmentDaysRemaining} ngày)`}
-                                    </Button>
-                                ) : hasSubmittedBm02a ? (
-                                    <Button
-                                        size="small"
-                                        icon={<EyeOutlined />}
-                                        onClick={() => setTitleModalOpen(true)}
-                                    >
-                                        Xem phiếu điều chỉnh tên
                                     </Button>
                                 ) : null}
                                 {canWithdraw && (
