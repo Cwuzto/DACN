@@ -1,6 +1,7 @@
 const prisma = require('../config/database');
 const { generateImmutableAcademicPdf } = require('./academicPdfService');
 const { resolveSystemActor } = require('./systemActorService');
+const { safeNotifyMany } = require('./notificationService');
 
 const SWEEP_ADVISORY_LOCK_ID = 108032602;
 
@@ -51,6 +52,7 @@ async function runBm02ToBm04SweepJobs(input = {}, options = {}) {
         let autoTerminatedStopReviewsCount = 0;
         let autoCompletedStudentAcksCount = 0;
         let autoFinalizedDefenseReviewsCount = 0;
+        const pendingNotifications = [];
 
         // -------------------------------------------------------------
         // Job 1: Close BM02-A window after 168h from decisionPublishedAt
@@ -77,7 +79,16 @@ async function runBm02ToBm04SweepJobs(input = {}, options = {}) {
                     status: { in: ['STUDENT_PREPARING', 'RETURNED_FOR_CORRECTION'] },
                     titleAdjustmentDeadline: { lt: now },
                 },
-                select: { id: true },
+                select: {
+                    id: true,
+                    registrationId: true,
+                    registration: {
+                        select: {
+                            studentId: true,
+                            topic: { select: { title: true } },
+                        },
+                    },
+                },
             });
 
             if (overdueRequests.length > 0) {
@@ -87,6 +98,22 @@ async function runBm02ToBm04SweepJobs(input = {}, options = {}) {
                     data: { status: 'EXPIRED' },
                 });
                 expiredBm02ARequestsCount = updateRes.count;
+
+                if (updateRes.count > 0) {
+                    for (const req of overdueRequests) {
+                        const studentId = req.registration?.studentId;
+                        if (studentId) {
+                            pendingNotifications.push({
+                                userId: studentId,
+                                type: 'TASK_REMINDER',
+                                title: 'Yêu cầu điều chỉnh tên đề tài BM02-A đã hết hạn',
+                                content: `Yêu cầu điều chỉnh tên đề tài "${req.registration?.topic?.title || 'đề tài tốt nghiệp'}" đã tự động chuyển sang trạng thái EXPIRED do quá thời hạn nộp.`,
+                                referenceUrl: '/student/submissions?work=BM02A',
+                                dedupeKey: `sweep:bm02a:${req.registrationId || req.id}:EXPIRED`,
+                            });
+                        }
+                    }
+                }
             }
         }
 
@@ -98,6 +125,14 @@ async function runBm02ToBm04SweepJobs(input = {}, options = {}) {
                 where: {
                     status: { in: ['STOP_REVIEW_PENDING', 'MORE_INFO_REQUIRED'] },
                     stopReviewDeadline: { lt: now },
+                },
+                include: {
+                    registration: {
+                        select: {
+                            studentId: true,
+                            topic: { select: { title: true } },
+                        },
+                    },
                 },
             });
 
@@ -136,6 +171,18 @@ async function runBm02ToBm04SweepJobs(input = {}, options = {}) {
                             data: {
                                 status: 'AUTO_TERMINATED',
                             },
+                        });
+                    }
+
+                    const studentId = sr.registration?.studentId;
+                    if (studentId) {
+                        pendingNotifications.push({
+                            userId: studentId,
+                            type: 'SYSTEM',
+                            title: 'Đề tài đã tự động dừng do quá hạn thẩm định',
+                            content: `Đề tài "${sr.registration?.topic?.title || 'đề tài tốt nghiệp'}" đã tự động chuyển sang trạng thái AUTO_TERMINATED do quá thời hạn thẩm định của Viện.`,
+                            referenceUrl: '/student/submissions?work=BM03',
+                            dedupeKey: `sweep:stop-review:${sr.registrationId}:AUTO_TERMINATED`,
                         });
                     }
                 }
@@ -229,6 +276,18 @@ async function runBm02ToBm04SweepJobs(input = {}, options = {}) {
 
                 autoCompletedStudentAcksCount += 1;
 
+                const ackStudentId = record.registration?.studentId || record.registration?.student?.id;
+                if (ackStudentId) {
+                    pendingNotifications.push({
+                        userId: ackStudentId,
+                        type: 'TASK_REMINDER',
+                        title: 'Biên bản tiến độ BM03 đã quá hạn xác nhận',
+                        content: `Biên bản tiến độ BM03 cho đề tài "${record.effectiveTitleSnapshot || record.registration?.topic?.title || 'đề tài tốt nghiệp'}" đã tự động chốt với trạng thái ACKNOWLEDGEMENT_TIMEOUT do quá thời hạn 48 giờ xác nhận.`,
+                        referenceUrl: '/student/submissions?work=BM03',
+                        dedupeKey: `sweep:bm03-ack:${record.registrationId}:ACKNOWLEDGEMENT_TIMEOUT`,
+                    });
+                }
+
                 // If finalConclusion is CONTINUE_TO_BM04 -> transitions registration to BM03_PASSED & opens Task(BM04)
                 if (record.finalConclusion === 'CONTINUE_TO_BM04') {
                     if (tx.topicRegistration?.update) {
@@ -276,6 +335,14 @@ async function runBm02ToBm04SweepJobs(input = {}, options = {}) {
                     status: 'PENDING_INSTITUTE_REVIEW',
                     reviewDeadlineAt: { lt: now },
                 },
+                include: {
+                    registration: {
+                        select: {
+                            studentId: true,
+                            topic: { select: { title: true } },
+                        },
+                    },
+                },
             });
 
             for (const dr of overdueDefenseReviews) {
@@ -310,6 +377,18 @@ async function runBm02ToBm04SweepJobs(input = {}, options = {}) {
                             data: { status: 'AUTO_NOT_ELIGIBLE' },
                         });
                     }
+
+                    const studentId = dr.registration?.studentId;
+                    if (studentId) {
+                        pendingNotifications.push({
+                            userId: studentId,
+                            type: 'SYSTEM',
+                            title: 'Hồ sơ xét điều kiện bảo vệ quá hạn thẩm định',
+                            content: `Đề tài "${dr.registration?.topic?.title || 'đề tài tốt nghiệp'}" đã tự động chuyển sang trạng thái AUTO_NOT_ELIGIBLE do quá thời hạn thẩm định của Viện.`,
+                            referenceUrl: '/student/submissions?work=BM03',
+                            dedupeKey: `sweep:defense-review:${dr.registrationId}:AUTO_NOT_ELIGIBLE`,
+                        });
+                    }
                 }
             }
         }
@@ -320,13 +399,22 @@ async function runBm02ToBm04SweepJobs(input = {}, options = {}) {
             autoTerminatedStopReviewsCount,
             autoCompletedStudentAcksCount,
             autoFinalizedDefenseReviewsCount,
+            _pendingNotifications: pendingNotifications,
         };
     };
 
     if (options.tx) {
-        return execute(options.tx);
+        const txResult = await execute(options.tx);
+        const { _pendingNotifications, ...report } = txResult;
+        return report;
     }
-    return db.$transaction(execute);
+
+    const txResult = await db.$transaction(execute);
+    const { _pendingNotifications = [], ...report } = txResult;
+    if (_pendingNotifications.length > 0) {
+        await safeNotifyMany(_pendingNotifications, 'bm02ToBm04SweepJobs');
+    }
+    return report;
 }
 
 let isSweepRunning = false;

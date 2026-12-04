@@ -62,6 +62,14 @@ export const semesterService = {
         }
     },
 
+    complete: async (id, data = {}) => {
+        try {
+            return await api.post(`/semesters/${id}/complete`, data);
+        } catch (error) {
+            throw wrapServiceError(error, 'Đã xảy ra lỗi khi kết thúc đợt đồ án');
+        }
+    },
+
     delete: async (id) => {
         try {
             return await api.delete(`/semesters/${id}`);

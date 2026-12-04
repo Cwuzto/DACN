@@ -719,6 +719,223 @@ async function generateAcademicFeedback(payload = {}, options = {}) {
   };
 }
 
+/**
+ * Format strict JSON prompt for local Ollama archival dossier cross-check.
+ */
+function formatArchivalCrossCheckPrompt(registrationData = {}, dossierFiles = []) {
+  const {
+    effectiveOfficialTitle = '',
+    studentCode = '',
+    studentName = '',
+    mentorName = '',
+  } = registrationData;
+
+  const filesTextBlock = (dossierFiles || [])
+    .map((f, idx) => {
+      const docType = f.documentType || f.type || 'OTHER';
+      const metaParts = [
+        `Tệp ${idx + 1} [${docType}]`,
+        `Tên tệp: ${f.fileName || 'N/A'}`,
+        f.pageCount ? `Số trang: ${f.pageCount}` : null,
+        f.extractedTitle ? `Tiêu đề trích xuất sẵn: "${f.extractedTitle}"` : null,
+        f.extractedStudentName ? `SV trích xuất sẵn: "${f.extractedStudentName}"` : null,
+        f.extractedStudentCode ? `MSSV trích xuất sẵn: "${f.extractedStudentCode}"` : null,
+        f.extractedMentorName ? `GVHD trích xuất sẵn: "${f.extractedMentorName}"` : null,
+      ].filter(Boolean);
+
+      const contentSnippet = f.extractedText
+        ? `\nNội dung trang bìa/mở đầu (${f.extractedText.length} ký tự):\n"""\n${f.extractedText.slice(0, 2600)}\n"""`
+        : f.extractWarning
+        ? `\nGhi chú đọc tệp: ${f.extractWarning}`
+        : '';
+
+      return `${metaParts.join(' | ')}${contentSnippet}`;
+    })
+    .join('\n\n');
+
+  return `Bạn là Chuyên viên Lưu chiểu Hồ sơ Tốt nghiệp TDMU. Hãy đối soát thông tin trích xuất từ tệp nộp với Dữ liệu Pháp lý Chính thức.
+
+DỮ LIỆU PHÁP LÝ CHÍNH THỨC:
+- Tên đề tài chính thức: "${effectiveOfficialTitle}"
+- Họ tên sinh viên: "${studentName}"
+- Mã số sinh viên (MSSV): "${studentCode}"
+- Giảng viên hướng dẫn: "${mentorName}"
+- Đơn vị chuẩn: "Trường Đại học Thủ Dầu Một - Viện Công nghệ Số"
+
+TỆP HỒ SƠ LƯU CHIỂU:
+${filesTextBlock || '(Không có tệp)'}
+
+YÊU CẦU ĐẦU RA JSON NGHIÊM NGẶT (ngắn gọn, đầy đủ, thống nhất, tiếng Việt chuẩn):
+{
+  "overallStatus": "MATCHED" hoặc "MISMATCH",
+  "extracted": {
+    "topicTitle": "Tên đề tài bóc tách từ bìa tệp (hoặc 'Chưa tìm thấy trong nội dung tệp')",
+    "studentName": "Họ tên SV bóc tách từ bìa tệp (hoặc 'Chưa tìm thấy')",
+    "studentCode": "MSSV bóc tách từ bìa tệp (hoặc 'Chưa tìm thấy')",
+    "mentorName": "Tên GVHD bóc tách từ bìa tệp (hoặc 'Chưa tìm thấy')",
+    "unitAndYear": "Tên trường/viện & năm học trên bìa (tối đa 80 ký tự)",
+    "completenessNote": "Tóm tắt ngắn cấu trúc & độ đồng bộ giữa các tệp (tối đa 100 ký tự)"
+  },
+  "checks": {
+    "topicTitleMatch": true/false,
+    "studentNameMatch": true/false,
+    "studentCodeMatch": true/false,
+    "mentorNameMatch": true/false,
+    "unitAndYearValid": true/false,
+    "completenessValid": true/false
+  },
+  "discrepancies": ["Tối đa 4 dòng ngắn gọn nêu rõ điểm lệch, mỗi dòng <= 100 ký tự. Để [] nếu khớp hết."],
+  "academicAffairsGuidance": "Đúng 1-2 câu ngắn gọn kết luận tình trạng hồ sơ và hành động tiếp theo."
+}
+
+QUY TẮC:
+- Nếu nội dung trang bìa là tài liệu không liên quan (ví dụ cheat sheet, tài liệu khác) hoặc thiếu thông tin đề tài/SV/GVHD, đặt false cho mục tương ứng và ghi rõ trong discrepancies.
+- Không bịa thông tin không có trong tệp. Trả về JSON thuần túy.`;
+}
+
+function clampShortText(value, maxLen = 140, fallback = 'Chưa nhận diện được') {
+  const cleaned = stripThinking(String(value || ''))
+    .replace(/\s+/g, ' ')
+    .trim();
+  if (!cleaned) return fallback;
+  return cleaned.length > maxLen ? `${cleaned.slice(0, maxLen - 1)}…` : cleaned;
+}
+
+/**
+ * Normalize raw Ollama JSON into a consistent, concise ArchivalCrossCheckModal payload.
+ */
+function normalizeArchivalCrossCheckResult(rawParsed = {}, registrationData = {}, dossierFiles = [], meta = {}) {
+  const {
+    effectiveOfficialTitle = '',
+    studentCode = '',
+    studentName = '',
+    mentorName = '',
+  } = registrationData;
+
+  const extracted = rawParsed?.extracted || {};
+  const checks = rawParsed?.checks || {};
+
+  const docTypesPresent = Array.from(
+    new Set((dossierFiles || []).map((f) => f.documentType || f.type).filter(Boolean))
+  );
+  const fileSummaryParts = (dossierFiles || []).map((f) => {
+    const t = f.documentType || f.type || 'FILE';
+    return f.pageCount ? `${t} (${f.pageCount} tr.)` : t;
+  });
+
+  const isTopicMatch = checks.topicTitleMatch === true;
+  const isStudentMatch = checks.studentNameMatch === true;
+  const isCodeMatch = checks.studentCodeMatch === true;
+  const isMentorMatch = checks.mentorNameMatch === true;
+  const isUnitValid = checks.unitAndYearValid !== false;
+  const isCompleteValid = checks.completenessValid !== false && docTypesPresent.length > 0;
+
+  const checklist = [
+    {
+      field: 'Tên đề tài chính thức',
+      expected: effectiveOfficialTitle || '—',
+      extracted: clampShortText(extracted.topicTitle, 160),
+      status: isTopicMatch ? 'EXACT_MATCH' : 'MISMATCH',
+    },
+    {
+      field: 'Họ tên sinh viên',
+      expected: studentName || '—',
+      extracted: clampShortText(extracted.studentName, 100),
+      status: isStudentMatch ? 'EXACT_MATCH' : 'MISMATCH',
+    },
+    {
+      field: 'Mã số sinh viên (MSSV)',
+      expected: studentCode || '—',
+      extracted: clampShortText(extracted.studentCode, 60),
+      status: isCodeMatch ? 'EXACT_MATCH' : 'MISMATCH',
+    },
+    {
+      field: 'Giảng viên hướng dẫn',
+      expected: mentorName || '—',
+      extracted: clampShortText(extracted.mentorName, 100),
+      status: isMentorMatch ? 'EXACT_MATCH' : 'MISMATCH',
+    },
+    {
+      field: 'Đơn vị & Năm học trên bìa',
+      expected: 'ĐH Thủ Dầu Một · Viện Công nghệ Số',
+      extracted: clampShortText(extracted.unitAndYear, 100, 'Không ghi nhận trên bìa'),
+      status: isUnitValid ? 'EXACT_MATCH' : 'MISMATCH',
+    },
+    {
+      field: 'Tính đầy đủ & đồng bộ hồ sơ',
+      expected: 'Đủ thành phần & cấu trúc báo cáo hợp lệ',
+      extracted: clampShortText(
+        extracted.completenessNote || fileSummaryParts.join(', '),
+        120,
+        fileSummaryParts.join(', ') || 'Chưa có tệp'
+      ),
+      status: isCompleteValid ? 'CONSISTENT' : 'MISMATCH',
+    },
+  ];
+
+  const rawDiscrepancies = Array.isArray(rawParsed?.discrepancies) ? rawParsed.discrepancies : [];
+  const discrepancies = Array.from(
+    new Set(
+      rawDiscrepancies
+        .map((d) => clampShortText(d, 130, ''))
+        .filter(Boolean)
+    )
+  ).slice(0, 5);
+
+  const hasMismatchRow = checklist.some((row) => row.status === 'MISMATCH');
+  const overallStatus = !hasMismatchRow && discrepancies.length === 0 ? 'MATCHED' : 'MISMATCH';
+
+  const defaultGuidance =
+    overallStatus === 'MATCHED'
+      ? 'Thông tin bìa và hồ sơ lưu chiểu khớp hoàn toàn với dữ liệu pháp lý. Đủ điều kiện duyệt thủ tục.'
+      : 'Phát hiện sai lệch hoặc thiếu thông tin so với hồ sơ pháp lý. Cần kiểm tra lại tệp báo cáo trước khi duyệt.';
+
+  return {
+    overallStatus,
+    effectiveOfficialTitle: effectiveOfficialTitle || '',
+    checklist,
+    discrepancies,
+    academicAffairsGuidance: clampShortText(rawParsed?.academicAffairsGuidance, 240, defaultGuidance),
+    provider: 'ollama',
+    model: meta.model || DEFAULT_BM01_MODEL,
+  };
+}
+
+/**
+ * Cross-check archival dossier files against legal registration data using local Ollama.
+ */
+async function crossCheckArchivalDossier(registrationData = {}, dossierFiles = [], options = {}) {
+  const chatModel = options.model || process.env.OLLAMA_CHAT_MODEL || 'qwen2.5:3b';
+  const timeoutMs =
+    options.timeoutMs !== undefined
+      ? options.timeoutMs
+      : Number(process.env.OLLAMA_TIMEOUT_MS) || 120000;
+
+  const prompt = formatArchivalCrossCheckPrompt(registrationData, dossierFiles);
+
+  const response = await chatWithOllama({
+    messages: [{ role: 'user', content: prompt }],
+    systemInstruction:
+      'Bạn là trợ lý đối soát hồ sơ học vụ. Chỉ trả về JSON hợp lệ theo đúng schema, ngắn gọn, chính xác, tiếng Việt.',
+    model: chatModel,
+    format: 'json',
+    temperature: options.temperature !== undefined ? options.temperature : 0.15,
+    timeoutMs,
+    numCtx: options.numCtx || 8192,
+    baseUrl: options.baseUrl,
+    fetchFn: options.fetchFn,
+  });
+
+  const parsed = parseJsonSafe(response.reply);
+  if (!parsed || typeof parsed !== 'object') {
+    throw new Error('Ollama returned invalid JSON for archival cross-check');
+  }
+
+  return normalizeArchivalCrossCheckResult(parsed, registrationData, dossierFiles, {
+    model: response.model || chatModel,
+  });
+}
+
 module.exports = {
   DEFAULT_BASE_URL,
   DEFAULT_CHAT_MODEL,
@@ -735,4 +952,7 @@ module.exports = {
   analyzeBM01Outline,
   formatAcademicFeedbackPrompt,
   generateAcademicFeedback,
+  formatArchivalCrossCheckPrompt,
+  normalizeArchivalCrossCheckResult,
+  crossCheckArchivalDossier,
 };

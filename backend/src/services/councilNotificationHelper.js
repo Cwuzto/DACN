@@ -1,4 +1,4 @@
-const { safeNotify } = require('./notificationService');
+const { safeNotify, safeNotifyMany } = require('./notificationService');
 
 const COUNCIL_ROLE_LABELS = Object.freeze({
     CHAIRMAN: 'Chủ tịch Hội đồng',
@@ -88,8 +88,7 @@ async function notifyCouncilMembersAssigned({ council, members = [], actionText 
         const scheduleDetails = buildScheduleDetails(council);
         const title = `Bạn được phân công tham gia ${councilTypeLabel}: ${council.name}`;
 
-        let notifiedCount = 0;
-        for (const member of uniqueMembers) {
+        const rows = uniqueMembers.map((member) => {
             const roleLabel = getCouncilRoleLabel(member.roleInCouncil);
             const contentParts = [
                 actionText && String(actionText).trim()
@@ -100,23 +99,17 @@ async function notifyCouncilMembersAssigned({ council, members = [], actionText 
             if (scheduleDetails) {
                 contentParts.push(`${scheduleDetails}.`);
             }
+            return {
+                userId: member.lecturerId,
+                title,
+                content: contentParts.join(' '),
+                type: 'DEFENSE',
+                referenceUrl,
+            };
+        });
 
-            const res = await safeNotify(
-                {
-                    userId: member.lecturerId,
-                    title,
-                    content: contentParts.join(' '),
-                    type: 'DEFENSE',
-                    referenceUrl,
-                },
-                'councilNotificationHelper:assigned'
-            );
-            if (res?.ok) {
-                notifiedCount += 1;
-            }
-        }
-
-        return { ok: true, notifiedCount };
+        const res = await safeNotifyMany(rows, 'councilNotificationHelper:assigned');
+        return { ok: Boolean(res?.ok), notifiedCount: res?.count || 0 };
     } catch (error) {
         console.error('[councilNotificationHelper] notifyCouncilMembersAssigned failed:', error?.message || error);
         return { ok: false, notifiedCount: 0, error: error?.message || 'unknown_error' };
@@ -172,8 +165,7 @@ async function notifyOutlineSchedulePublished({ council, members = [] } = {}) {
         const scheduleDetails = buildScheduleDetails(council);
         const title = `Công bố lịch ${councilTypeLabel}: ${council.name}`;
 
-        let notifiedCount = 0;
-        for (const member of uniqueMembers) {
+        const rows = uniqueMembers.map((member) => {
             const roleLabel = getCouncilRoleLabel(member.roleInCouncil);
             const contentParts = [
                 `Lịch họp ${councilTypeLabel} "${council.name}" đã được công bố.`,
@@ -182,25 +174,47 @@ async function notifyOutlineSchedulePublished({ council, members = [] } = {}) {
             if (scheduleDetails) {
                 contentParts.push(`${scheduleDetails}.`);
             }
+            return {
+                userId: member.lecturerId,
+                title,
+                content: contentParts.join(' '),
+                type: 'DEFENSE',
+                referenceUrl: '/lecturer/outline-evaluations',
+            };
+        });
 
-            const res = await safeNotify(
-                {
-                    userId: member.lecturerId,
-                    title,
-                    content: contentParts.join(' '),
-                    type: 'DEFENSE',
-                    referenceUrl: '/lecturer/outline-evaluations',
-                },
-                'councilNotificationHelper:outlineSchedulePublished'
-            );
-            if (res?.ok) {
-                notifiedCount += 1;
-            }
-        }
-
-        return { ok: true, notifiedCount };
+        const res = await safeNotifyMany(rows, 'councilNotificationHelper:outlineSchedulePublished');
+        return { ok: Boolean(res?.ok), notifiedCount: res?.count || 0 };
     } catch (error) {
         console.error('[councilNotificationHelper] notifyOutlineSchedulePublished failed:', error?.message || error);
+        return { ok: false, notifiedCount: 0, error: error?.message || 'unknown_error' };
+    }
+}
+
+/**
+ * Gửi thông báo cho sinh viên khi công bố lịch Hội đồng Xét duyệt Đề cương.
+ */
+async function notifyOutlineSchedulePublishedToStudents({ council, registrations = [] } = {}) {
+    try {
+        if (!council || !council.name || !Array.isArray(registrations) || registrations.length === 0) {
+            return { ok: true, notifiedCount: 0 };
+        }
+        const scheduleDetails = buildScheduleDetails(council);
+        const uniqueStudentIds = Array.from(new Set(registrations.map((r) => Number(r?.studentId)).filter((id) => Number.isInteger(id) && id > 0)));
+        if (uniqueStudentIds.length === 0) {
+            return { ok: true, notifiedCount: 0 };
+        }
+        const rows = uniqueStudentIds.map((studentId) => ({
+            userId: studentId,
+            title: `Lịch xét duyệt Đề cương (BM01): ${council.name}`,
+            content: `Lịch họp Hội đồng Xét duyệt Đề cương "${council.name}" đã được công bố.${scheduleDetails ? ` ${scheduleDetails}.` : ''}`,
+            type: 'DEFENSE',
+            referenceUrl: '/student/submissions?work=BM01',
+        }));
+        const res = await safeNotifyMany(rows, 'councilNotificationHelper:outlineScheduleStudents');
+        return { ok: Boolean(res?.ok), notifiedCount: res?.count || 0 };
+    } catch (error) {
+        console.error('[councilNotificationHelper] notifyOutlineSchedulePublishedToStudents failed:', error?.message || error);
         return { ok: false, notifiedCount: 0, error: error?.message || 'unknown_error' };
     }
 }
@@ -214,4 +228,5 @@ module.exports = {
     notifyCouncilMembersAssigned,
     notifyCouncilMemberRemoved,
     notifyOutlineSchedulePublished,
+    notifyOutlineSchedulePublishedToStudents,
 };

@@ -14,7 +14,8 @@ const {
     signBM02Department,
     getBM02Verification,
 } = require('../services/bm02SignatureService');
-const { safeNotify } = require('../services/notificationService');
+const { safeNotify, safeNotifyMany } = require('../services/notificationService');
+const { resolveBM02ReviewRecipients } = require('../services/notificationRoutingService');
 const { auditLog } = require('../services/auditLogService');
 const { PERMISSIONS } = require('../constants/permissions');
 
@@ -123,7 +124,8 @@ const submitBM02Application = async (req, res, next) => {
                     userId: regInfo.topic.mentorId,
                     title: 'Sinh viên đã nộp Đơn đăng ký đề tài ĐATN',
                     content: `${studentLabel} đã nộp Đơn đăng ký đề tài ĐATN cho đề tài "${regInfo.topic.title || ''}". Vui lòng kiểm tra và ký xác nhận.`,
-                    type: 'INFO',
+                    type: 'SUBMISSION',
+                    referenceUrl: '/lecturer/approvals',
                 }, 'submitBM02Application');
             }
         }
@@ -169,6 +171,20 @@ const requestBM02Revision = async (req, res, next) => {
                 { registrationId, issues },
                 req.ip || null,
             );
+            const regInfo = await prisma.topicRegistration.findUnique({
+                where: { id: registrationId },
+                select: { studentId: true, topic: { select: { title: true } } },
+            });
+            if (regInfo?.studentId) {
+                await safeNotify({
+                    userId: regInfo.studentId,
+                    title: 'Đơn đăng ký đề tài ĐATN (BM02) cần chỉnh sửa',
+                    content: `Đơn BM02 cho đề tài "${regInfo.topic?.title || ''}" đã được trả lại để chỉnh sửa và nộp lại.`,
+                    type: 'APPROVAL',
+                    referenceUrl: '/student/submissions?work=BM02',
+                    dedupeKey: `bm02-revision:${result.submission.id}`,
+                }, 'requestBM02Revision');
+            }
         }
 
         return res.json({
@@ -215,6 +231,24 @@ const resubmitBM02Application = async (req, res, next) => {
                 { registrationId, versionNo: submission.versionNo },
                 req.ip || null,
             );
+            const regInfo = await prisma.topicRegistration.findUnique({
+                where: { id: registrationId },
+                select: {
+                    student: { select: { fullName: true, code: true } },
+                    topic: { select: { title: true, mentorId: true } },
+                },
+            });
+            if (regInfo?.topic?.mentorId) {
+                const studentLabel = regInfo.student?.fullName || regInfo.student?.code || 'Sinh viên';
+                await safeNotify({
+                    userId: regInfo.topic.mentorId,
+                    title: 'Sinh viên đã nộp lại Đơn đăng ký đề tài ĐATN (BM02)',
+                    content: `${studentLabel} đã chỉnh sửa và nộp lại Đơn đăng ký BM02 cho đề tài "${regInfo.topic.title || ''}". Vui lòng kiểm tra và ký xác nhận.`,
+                    type: 'SUBMISSION',
+                    referenceUrl: '/lecturer/approvals',
+                    dedupeKey: `bm02-resubmit:${submission.id}`,
+                }, 'resubmitBM02Application');
+            }
         }
 
         return res.status(201).json({
@@ -258,6 +292,20 @@ const approveBM02Application = async (req, res, next) => {
                 { registrationId },
                 req.ip || null,
             );
+            const regInfo = await prisma.topicRegistration.findUnique({
+                where: { id: registrationId },
+                select: { studentId: true, topic: { select: { title: true } } },
+            });
+            if (regInfo?.studentId) {
+                await safeNotify({
+                    userId: regInfo.studentId,
+                    title: 'Đơn đăng ký đề tài ĐATN đã được Viện chấp thuận',
+                    content: `Đơn đăng ký đề tài ĐATN cho đề tài "${regInfo.topic?.title || ''}" đã được Viện xác nhận và chấp thuận.`,
+                    type: 'APPROVAL',
+                    referenceUrl: '/student/submissions?work=BM02',
+                    dedupeKey: `bm02-approved:${result.submission.id}`,
+                }, 'approveBM02Application');
+            }
         }
 
         return res.json({
@@ -515,42 +563,29 @@ const advisorSignBM02Application = async (req, res, next) => {
                 const regInfo = await prisma.topicRegistration.findUnique({
                     where: { id: result.submission.registrationId },
                     select: {
+                        semesterId: true,
                         student: { select: { fullName: true, code: true } },
-                        topic: { select: { title: true } },
+                        topic: { select: { title: true, mentor: { select: { department: true } } } },
                     },
                 });
-                const reviewers = await prisma.user.findMany({
-                    where: {
-                        isActive: true,
-                        id: { not: req.user.id },
-                        permissionGroups: {
-                            some: {
-                                permissionGroup: {
-                                    OR: [
-                                        { code: 'VIEN_TRUONG' },
-                                        {
-                                            permissions: {
-                                                some: {
-                                                    permission: { code: { in: ['BM02_REVIEW', 'BM02_DEPARTMENT_SIGN'] } },
-                                                },
-                                            },
-                                        },
-                                    ],
-                                },
-                            },
-                        },
-                    },
-                    select: { id: true },
+                const reviewerIds = await resolveBM02ReviewRecipients({
+                    department: regInfo?.topic?.mentor?.department || null,
+                    semesterId: regInfo?.semesterId || null,
+                    excludeUserIds: [req.user.id],
                 });
                 const studentLabel = regInfo?.student?.fullName || regInfo?.student?.code || 'Sinh viên';
                 const topicTitle = regInfo?.topic?.title || '';
-                for (const reviewer of reviewers || []) {
-                    await safeNotify({
-                        userId: reviewer.id,
-                        title: 'Đơn đăng ký đề tài ĐATN chờ Viện thẩm định',
-                        content: `GVHD đã xác nhận Đơn đăng ký đề tài ĐATN của ${studentLabel} ("${topicTitle}"). Hồ sơ đã sẵn sàng để Viện thẩm định.`,
-                        type: 'INFO',
-                    }, 'advisorSignBM02Application');
+                if (reviewerIds.length > 0) {
+                    await safeNotifyMany(
+                        reviewerIds.map((userId) => ({
+                            userId,
+                            title: 'Đơn đăng ký đề tài ĐATN chờ Viện thẩm định',
+                            content: `GVHD đã xác nhận Đơn đăng ký đề tài ĐATN của ${studentLabel} ("${topicTitle}"). Hồ sơ đã sẵn sàng để Viện thẩm định.`,
+                            type: 'APPROVAL',
+                            referenceUrl: '/lecturer/institute',
+                        })),
+                        'advisorSignBM02Application',
+                    );
                 }
             }
         }
@@ -598,6 +633,22 @@ const departmentSignBM02Application = async (req, res, next) => {
                 { registrationId: result.submission?.registrationId, eventId: result.signatureEvent?.id },
                 req.ip || null,
             );
+            if (result.submission?.registrationId) {
+                const regInfo = await prisma.topicRegistration.findUnique({
+                    where: { id: result.submission.registrationId },
+                    select: { studentId: true, topic: { select: { title: true } } },
+                });
+                if (regInfo?.studentId) {
+                    await safeNotify({
+                        userId: regInfo.studentId,
+                        title: 'Phụ trách bộ môn đã ký xác nhận đơn BM02',
+                        content: `Đơn đăng ký đề tài ĐATN cho đề tài "${regInfo.topic?.title || ''}" đã đủ 3 chữ ký xác nhận.`,
+                        type: 'APPROVAL',
+                        referenceUrl: '/student/submissions?work=BM02',
+                        dedupeKey: `bm02-dept-signed:${submissionId}`,
+                    }, 'departmentSignBM02Application');
+                }
+            }
         }
 
         return res.json({
@@ -735,6 +786,8 @@ const batchApproveBM02Applications = async (req, res, next) => {
                             title: 'Đơn đăng ký đề tài ĐATN đã được Viện chấp thuận',
                             content: `Đơn đăng ký đề tài ĐATN cho đề tài "${sub.registration?.topic?.title || ''}" đã được Viện xác nhận và chấp thuận.`,
                             type: 'APPROVAL',
+                            referenceUrl: '/student/submissions?work=BM02',
+                            dedupeKey: `bm02-approved:${submissionId}`,
                         }, 'batchApproveBM02Applications');
                     }
                 }

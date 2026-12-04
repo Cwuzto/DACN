@@ -544,6 +544,30 @@ export default function ProjectPeriodDetailPage() {
         executeToggleRegistration(checked);
     };
 
+    const handleCompletePeriod = () => {
+        Modal.confirm({
+            title: 'Xác nhận kết thúc đợt đồ án',
+            content:
+                'Sau khi kết thúc, toàn bộ dữ liệu hội đồng, điểm số và hồ sơ trong đợt sẽ chuyển sang chế độ chỉ đọc (Read-only) để bảo toàn dữ liệu học vụ.',
+            okText: 'Kết thúc đợt',
+            cancelText: 'Hủy',
+            centered: true,
+            onOk: async () => {
+                try {
+                    const response = await periodMutation.mutateAsync({
+                        action: 'complete',
+                        args: [numericSemesterId],
+                    });
+                    if (response.success) {
+                        message.success(response.message || 'Đã kết thúc đợt đồ án thành công');
+                    }
+                } catch (err) {
+                    message.error(err?.message || 'Không thể kết thúc đợt đồ án');
+                }
+            },
+        });
+    };
+
     const handleDeletePeriod = () => {
         Modal.confirm({
             title: 'Xác nhận xóa đợt đồ án',
@@ -932,6 +956,12 @@ export default function ProjectPeriodDetailPage() {
                     label: 'Chỉnh sửa đợt',
                     icon: <EditOutlined />,
                     onClick: () => setPeriodFormState({ open: true, mode: 'edit' }),
+                });
+                items.push({
+                    key: 'complete',
+                    label: 'Kết thúc đợt đồ án',
+                    icon: <CheckCircleOutlined />,
+                    onClick: handleCompletePeriod,
                 });
             }
             items.push({

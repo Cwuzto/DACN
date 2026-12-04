@@ -65,6 +65,7 @@ import {
     getStageDateText,
     computeRoadmapProgressPercent,
 } from '../../utils/academicRoadmap';
+import { formatAcademicTitle, formatMentorDisplayName } from '../../utils/academicTitle';
 
 const ACTIVE_FLOW_STATUSES = [
     'APPROVED',
@@ -167,11 +168,31 @@ export default function StudentDashboardPage() {
     const outlineCouncil = outlineData?.outlineCouncil || currentRegistration?.outlineCouncil;
     const canWithdraw = hasAnyRegistration && allowedActions.includes('CANCEL_REGISTRATION');
     const nearestDeadline = upcomingDeadlines && upcomingDeadlines.length > 0 ? upcomingDeadlines[0] : null;
-    const decisionId = currentRegistration?.decisionId || currentRegistration?.topicDecision?.decisionId || null;
-    const decisionNumber = currentRegistration?.decisionNumber || currentRegistration?.topicDecision?.decisionNumber || null;
-    const decisionDate = currentRegistration?.decisionDate || currentRegistration?.topicDecision?.decisionDate || null;
-    const decisionPublishedAt = currentRegistration?.decisionPublishedAt || currentRegistration?.topicDecision?.decisionPublishedAt || null;
-    const decisionFileUrl = currentRegistration?.decisionFileUrl || currentRegistration?.topicDecision?.decisionFileUrl || null;
+    const decisionId = currentRegistration?.decisionId
+        || currentRegistration?.topicDecision?.decisionId
+        || currentRegistration?.topicDecision?.id
+        || dashboardData?.registration?.topicAssignmentDecisionItem?.decision?.id
+        || dashboardData?.registration?.topicAssignmentDecisionItem?.decisionId
+        || null;
+    const decisionNumber = currentRegistration?.decisionNumber
+        || currentRegistration?.topicDecision?.decisionNumber
+        || dashboardData?.registration?.topicAssignmentDecisionItem?.decision?.decisionNumber
+        || dashboardData?.registration?.decisionNumber
+        || null;
+    const decisionDate = currentRegistration?.decisionDate
+        || currentRegistration?.topicDecision?.decisionDate
+        || dashboardData?.registration?.topicAssignmentDecisionItem?.decision?.decisionDate
+        || dashboardData?.registration?.decisionDate
+        || null;
+    const decisionPublishedAt = currentRegistration?.decisionPublishedAt
+        || currentRegistration?.topicDecision?.decisionPublishedAt
+        || dashboardData?.registration?.topicAssignmentDecisionItem?.decision?.decisionPublishedAt
+        || dashboardData?.registration?.decisionPublishedAt
+        || null;
+    const decisionFileUrl = currentRegistration?.decisionFileUrl
+        || currentRegistration?.topicDecision?.decisionFileUrl
+        || dashboardData?.registration?.topicAssignmentDecisionItem?.decision?.fileUrl
+        || null;
     const hasTopicDecision = Boolean(decisionId || decisionNumber);
     const decisionAdjustmentAnchor = decisionPublishedAt || decisionDate;
     const titleAdjustmentDeadline = currentRegistration?.titleAdjustmentDeadline
@@ -215,9 +236,17 @@ export default function StudentDashboardPage() {
         bm03Record?.finalPdfFileUrl
     );
 
-    const mentorDisplayName = dashboardData?.mentorFullName || currentRegistration?.topic?.mentor?.user?.fullName || currentRegistration?.topic?.mentorName || 'Chưa phân công';
-    const mentorEmail = dashboardData?.registration?.topic?.mentor?.email || currentRegistration?.topic?.mentor?.email || 'Chưa cập nhật';
-    const mentorDepartment = dashboardData?.registration?.topic?.mentor?.department || currentRegistration?.topic?.mentor?.department || 'Chưa cập nhật';
+    const mentorInfo = currentRegistration?.mentor
+        || currentRegistration?.topic?.mentor
+        || dashboardData?.mentor
+        || dashboardData?.registration?.topic?.mentor
+        || null;
+    const mentorAcademicTitleLabel = formatAcademicTitle(mentorInfo?.academicTitle);
+    const mentorDisplayName = mentorInfo?.fullName
+        ? formatMentorDisplayName(mentorInfo)
+        : (dashboardData?.mentorFullName || currentRegistration?.topic?.mentor?.user?.fullName || currentRegistration?.topic?.mentorName || 'Chưa phân công');
+    const mentorEmail = mentorInfo?.email || 'Chưa cập nhật';
+    const mentorDepartment = mentorInfo?.department || 'Chưa cập nhật';
     const activeSemester = dashboardData?.activeSemester || currentRegistration?.semester || null;
 
     const milestones = useMemo(() => {
@@ -544,7 +573,41 @@ export default function StudentDashboardPage() {
                         : '#FFFFFF',
                 }}
             >
-                {nextAction ? (
+                {currentRegistration?.status === 'COMPLETED' || nextAction?.kind === 'VIEW_GRADES_CERTIFICATE' ? (
+                    <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+                        <div className="min-w-0 flex-1">
+                            <div className="flex items-center gap-2 flex-wrap mb-1.5">
+                                <span
+                                    id="student-next-action-heading"
+                                    className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-emerald-700"
+                                >
+                                    <TrophyOutlined />
+                                    <span>Chúc mừng hoàn thành</span>
+                                </span>
+                                <span className="tag green inline-flex items-center gap-1">
+                                    <CheckCircleOutlined />
+                                    <span>Đã hoàn tất Đồ án tốt nghiệp</span>
+                                </span>
+                            </div>
+                            <h2 className="text-base sm:text-lg font-bold text-slate-900 m-0">
+                                Chúc mừng bạn đã hoàn thành xuất sắc Đồ án tốt nghiệp!
+                            </h2>
+                            <p className="text-sm text-slate-600 mt-1 mb-0 leading-relaxed">
+                                Hồ sơ lưu chiểu đã được nghiệm thu và Giấy xác nhận hoàn thành ĐATN đã sẵn sàng. Bạn có thể xem bảng điểm chính thức và tải giấy xác nhận ngay bây giờ.
+                            </p>
+                        </div>
+                        <div className="shrink-0">
+                            <Button
+                                type="primary"
+                                size="large"
+                                icon={<TrophyOutlined />}
+                                onClick={() => navigate('/student/grades')}
+                            >
+                                Xem kết quả
+                            </Button>
+                        </div>
+                    </div>
+                ) : nextAction ? (
                     <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
                         <div className="min-w-0 flex-1">
                             <div className="flex items-center gap-2 flex-wrap mb-1.5">
@@ -1021,23 +1084,33 @@ export default function StudentDashboardPage() {
                     <div>
                         <div className="sd-kpi-label">Điểm đánh giá GVHD</div>
                         {(() => {
-                            const rawMentorScore = dashboardData?.mentorScore;
+                            const rawMentorScore = dashboardData?.mentorScore ?? currentRegistration?.mentorScore;
                             const hasNumericScore = rawMentorScore !== null
                                 && rawMentorScore !== undefined
                                 && rawMentorScore !== ''
                                 && Number.isFinite(Number(rawMentorScore));
-                            const rawConclusion = dashboardData?.mentorConclusion || bm04Record?.conclusion || bm04Record?.decision || null;
+                            const isOfficialBm04 = Boolean(bm04Record && bm04Record.status !== 'DRAFT');
+                            const rawConclusion = dashboardData?.mentorConclusion
+                                || currentRegistration?.mentorConclusion
+                                || (isOfficialBm04 ? (bm04Record?.conclusion || bm04Record?.decision) : null)
+                                || null;
                             const conclusionLabelMap = {
-                                ELIGIBLE: 'Đủ điều kiện BV',
-                                DEFENSE_ELIGIBLE: 'Đủ điều kiện BV',
-                                APPROVED: 'Đủ điều kiện BV',
-                                ALLOW_DEFENSE: 'Đủ điều kiện BV',
-                                NOT_ELIGIBLE: 'Chưa đủ điều kiện',
-                                REJECTED: 'Chưa đủ điều kiện',
+                                AGREED_FOR_DEFENSE: 'Đồng ý cho bảo vệ',
+                                NOT_AGREED: 'Không đồng ý cho bảo vệ',
+                                NOT_AGREED_FOR_DEFENSE: 'Không đồng ý cho bảo vệ',
+                                ELIGIBLE: 'Đồng ý cho bảo vệ',
+                                DEFENSE_ELIGIBLE: 'Đồng ý cho bảo vệ',
+                                APPROVED: 'Đồng ý cho bảo vệ',
+                                ALLOW_DEFENSE: 'Đồng ý cho bảo vệ',
+                                NOT_ELIGIBLE: 'Không đồng ý cho bảo vệ',
+                                REJECTED: 'Không đồng ý cho bảo vệ',
+                                PASS_PROGRAM_OUTCOME: 'Đạt chuẩn đầu ra',
+                                FAIL_PROGRAM_OUTCOME: 'Chưa đạt chuẩn đầu ra',
                             };
-                            const displayConclusion = rawConclusion
-                                ? (conclusionLabelMap[rawConclusion] || String(rawConclusion))
-                                : (bm04Record?.status === 'SIGNED_APPROVED' || bm04Record?.status === 'COMPLETED' ? 'Đã nhận xét' : 'Chưa có');
+                            const normalizedConclusionKey = rawConclusion ? String(rawConclusion).trim().toUpperCase() : null;
+                            const displayConclusion = normalizedConclusionKey
+                                ? (conclusionLabelMap[normalizedConclusionKey] || 'Đã nhận xét')
+                                : (isOfficialBm04 ? 'Đã nhận xét' : 'Chưa có');
                             return (
                                 <div className="sd-kpi-value" style={{ fontSize: hasNumericScore ? 22 : 16 }}>
                                     {hasNumericScore ? `${Number(rawMentorScore).toFixed(1)} / 10` : displayConclusion}
@@ -1068,8 +1141,11 @@ export default function StudentDashboardPage() {
                                     GVHD
                                 </div>
                                 <div style={{ flex: 1 }}>
-                                    <div style={{ fontSize: 15, fontWeight: 700, color: '#0F172A' }}>
-                                        {mentorDisplayName}
+                                    <div style={{ fontSize: 15, fontWeight: 700, color: '#0F172A', display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                                        <span>{mentorDisplayName}</span>
+                                        {mentorAcademicTitleLabel && (
+                                            <span className="tag blue">{mentorAcademicTitleLabel}</span>
+                                        )}
                                     </div>
                                     <div style={{ fontSize: 12.5, color: '#475569', marginTop: 2 }}>
                                         {mentorDepartment} · Email: <strong>{mentorEmail}</strong>
@@ -1203,14 +1279,12 @@ export default function StudentDashboardPage() {
 
             {/* Quyết định giao đề tài A4 thật (fallback modal tóm tắt nếu hồ sơ legacy chưa có decisionId) */}
             {decisionId ? (
-                bm02ModalOpen && (
-                    <TopicDecisionDetailModal
-                        open={bm02ModalOpen}
-                        decisionId={decisionId}
-                        onClose={() => setBm02ModalOpen(false)}
-                        canManage={false}
-                    />
-                )
+                <TopicDecisionDetailModal
+                    open={bm02ModalOpen}
+                    decisionId={decisionId}
+                    onClose={() => setBm02ModalOpen(false)}
+                    canManage={false}
+                />
             ) : hasTopicDecision ? (
                 <Modal
                     title="Quyết định Giao Đề tài Tốt nghiệp"

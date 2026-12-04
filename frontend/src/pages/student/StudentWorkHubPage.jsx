@@ -1,13 +1,12 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { Spin, Alert, Tag, Button, Tooltip, message } from 'antd';
+import { Spin, Alert, Tag, Button, Tooltip, Progress, message } from 'antd';
 import {
     CalendarOutlined,
     ClockCircleOutlined,
     CheckCircleOutlined,
-    CheckCircleFilled,
+    EditOutlined,
     ExclamationCircleOutlined,
-    HistoryOutlined,
     HourglassOutlined,
     InfoCircleOutlined,
     ReloadOutlined,
@@ -30,7 +29,7 @@ import { useMyOutline } from '../../queries/outlineQueries';
 import { useRegistrationBm02aRequests } from '../../queries/bm02aQueries';
 import { useQueryClient } from '@tanstack/react-query';
 import StudentWorkActions from '../../components/student/work/StudentWorkActions';
-import SubmittedFormsManager from '../../components/student/SubmittedFormsManager';
+import DoneWorkItemsSection from '../../components/student/work/DoneWorkItemsSection';
 import { getStatusTagConfig } from '../../components/common/statusMap';
 import dayjs from 'dayjs';
 import './student-work-hub.css';
@@ -62,6 +61,15 @@ const formatDateTime = (dateValue) => {
  */
 const getItemUrgencyBadge = (item) => {
     if (!item) return null;
+    if (item.isOptional) {
+        return {
+            type: 'optional',
+            color: 'default',
+            label: 'Tùy chọn (Không bắt buộc)',
+            className: 'badge-normal',
+            icon: <InfoCircleOutlined />,
+        };
+    }
     const now = dayjs();
     const due = item.dueAt ? dayjs(item.dueAt) : null;
     const isOverdue = Boolean(due && due.isBefore(now));
@@ -102,6 +110,21 @@ const getItemUrgencyBadge = (item) => {
         className: 'badge-normal',
         icon: <CalendarOutlined />,
     };
+};
+
+const WORK_KIND_ALIASES = {
+    BM02A: ['BM02A', 'BM02_A'],
+    BM02_A: ['BM02_A', 'BM02A'],
+    BM01: ['BM01', 'BM01_INITIAL', 'BM01_RESUBMIT'],
+    BM03: ['BM03', 'BM03_VIEW', 'BM03_ACK', 'BM03_APPEAL'],
+};
+
+const matchesWorkTarget = (item, targetKind) => {
+    if (!item || !targetKind) return false;
+    if (item.kind === targetKind || item.id === targetKind) return true;
+    const aliases = WORK_KIND_ALIASES[targetKind];
+    if (aliases && aliases.includes(item.kind)) return true;
+    return Boolean(item.kind?.includes(targetKind));
 };
 
 /**
@@ -231,10 +254,68 @@ export default function StudentWorkHubPage() {
         dossierQuery.data,
     ]);
 
-    // 1. Vùng Cần làm ngay: việc có bucket READY
+    // 1. Vùng Cần làm ngay: việc có bucket READY (tách việc chính vs việc tùy chọn)
     const readyItems = useMemo(() => {
         return (rawWorkItems || []).filter((item) => item.bucket === 'READY');
     }, [rawWorkItems]);
+
+    const primaryReadyItems = useMemo(
+        () => readyItems.filter((item) => !item.isOptional),
+        [readyItems]
+    );
+    const optionalReadyItems = useMemo(
+        () => readyItems.filter((item) => Boolean(item.isOptional)),
+        [readyItems]
+    );
+
+    // Tiến độ tài liệu cho thẻ PRE_DEFENSE / SUBMIT_ARCHIVE ngay ngoài danh sách Cần làm ngay
+    const archiveProgressMeta = useMemo(() => {
+        if (
+            selectedReadyItem?.kind !== 'PRE_DEFENSE' &&
+            selectedReadyItem?.kind !== 'SUBMIT_ARCHIVE'
+        ) {
+            return null;
+        }
+        const docs = Array.isArray(sources?.dossier?.documents) ? sources.dossier.documents : [];
+        const arch = sources?.archive || null;
+        const hasPdf = Boolean(
+            docs.some((d) => d.documentType === 'REPORT_PDF') || arch?.reportPdfFileUrl || arch?.reportPdfUrl
+        );
+        const hasWord = Boolean(
+            docs.some((d) => d.documentType === 'REPORT_WORD') || arch?.reportWordFileUrl || arch?.reportWordUrl
+        );
+        const hasSlide = Boolean(
+            docs.some((d) => d.documentType === 'SLIDE_PPTX' || d.documentType === 'SLIDE') || arch?.slideFileUrl || arch?.slideUrl
+        );
+        const hasVideo = Boolean(
+            docs.some((d) => d.documentType === 'DEMO_VIDEO' && (d.demoVideoExternalUrl || d.fileUrl)) || arch?.demoVideoUrl
+        );
+        const hasSource = Boolean(arch?.sourceCodeUrl);
+
+        const checks = selectedReadyItem.kind === 'PRE_DEFENSE'
+            ? [
+                { key: 'REPORT_PDF', label: 'Báo cáo tốt nghiệp (PDF)', done: hasPdf },
+                { key: 'REPORT_WORD', label: 'Báo cáo tốt nghiệp (Word)', done: hasWord },
+            ]
+            : [
+                { key: 'REPORT_PDF', label: 'Báo cáo tốt nghiệp (PDF)', done: hasPdf },
+                { key: 'REPORT_WORD', label: 'Báo cáo tốt nghiệp (Word)', done: hasWord },
+                { key: 'SLIDE_PPTX', label: 'Slide thuyết trình', done: hasSlide },
+                { key: 'DEMO_VIDEO', label: 'Video Demo', done: hasVideo },
+                { key: 'SOURCE_CODE', label: 'Mã nguồn', done: hasSource },
+            ];
+
+        const completedCount = checks.filter((c) => c.done).length;
+        const missingLabels = checks.filter((c) => !c.done).map((c) => c.label);
+        const percent = checks.length > 0 ? Math.round((completedCount / checks.length) * 100) : 0;
+
+        return {
+            total: checks.length,
+            completedCount,
+            missingLabels,
+            percent,
+        };
+    }, [selectedReadyItem?.kind, sources?.dossier, sources?.archive]);
 
     // 2. Vùng Sắp tới (trong 7 ngày): việc có bucket UPCOMING
     const upcomingItems = useMemo(() => {
@@ -245,6 +326,27 @@ export default function StudentWorkHubPage() {
     const doneItems = useMemo(() => {
         return (rawWorkItems || []).filter((item) => item.bucket === 'DONE');
     }, [rawWorkItems]);
+
+    const activeBm03Meetings = useMemo(() => {
+        const fromRecord = Array.isArray(sources.bm03Record?.meetings)
+            ? sources.bm03Record.meetings
+            : (Array.isArray(sources.bm03Record?.meetingEntries) ? sources.bm03Record.meetingEntries : []);
+        const raw = fromRecord.length > 0 ? fromRecord : (sources.meetingLogs || []);
+        return raw
+            .filter((entry) => !entry?.supersededBy && !entry?.isSuperseded)
+            .sort((a, b) => {
+                const dateDiff = new Date(a?.meetingDate || 0) - new Date(b?.meetingDate || 0);
+                if (dateDiff !== 0) return dateDiff;
+                return (a?.id || 0) - (b?.id || 0);
+            });
+    }, [sources.bm03Record, sources.meetingLogs]);
+
+    // Khi "Sắp tới (trong 7 ngày)" trống nhưng đã có buổi gặp hướng dẫn, ưu tiên thế chỗ bằng card Buổi gặp BM03
+    const showMeetingsInLeftColumn = upcomingItems.length === 0 && activeBm03Meetings.length > 0;
+    const bm03ReadyItem = useMemo(
+        () => readyItems.find((i) => ['BM03_VIEW', 'BM03_ACK', 'BM03'].includes(i.kind)) || null,
+        [readyItems]
+    );
 
     // Xử lý deep link `?work=<KIND>` và route cũ `?tab=archive`
     useEffect(() => {
@@ -260,9 +362,7 @@ export default function StudentWorkHubPage() {
         }
 
         // 1. Tìm trong readyItems
-        const matchReady = readyItems.find(
-            (i) => i.kind === targetKind || i.id === targetKind || i.kind?.includes(targetKind)
-        );
+        const matchReady = readyItems.find((i) => matchesWorkTarget(i, targetKind));
         if (matchReady) {
             setSelectedReadyItem(matchReady);
             setDeeplinkNotice(null);
@@ -270,9 +370,7 @@ export default function StudentWorkHubPage() {
         }
 
         // 2. Tìm trong doneItems
-        const matchDone = doneItems.find(
-            (i) => i.kind === targetKind || i.id === targetKind || i.kind?.includes(targetKind)
-        );
+        const matchDone = doneItems.find((i) => matchesWorkTarget(i, targetKind));
         if (matchDone) {
             setExpandedDoneKey(matchDone.id);
             setDeeplinkNotice({
@@ -286,9 +384,7 @@ export default function StudentWorkHubPage() {
         }
 
         // 3. Tìm trong upcomingItems
-        const matchUpcoming = upcomingItems.find(
-            (i) => i.kind === targetKind || i.id === targetKind || i.kind?.includes(targetKind)
-        );
+        const matchUpcoming = upcomingItems.find((i) => matchesWorkTarget(i, targetKind));
         if (matchUpcoming) {
             setDeeplinkNotice({
                 type: 'warning',
@@ -331,10 +427,22 @@ export default function StudentWorkHubPage() {
                 }
                 return;
             }
-            // Thông báo xem lại ở mục Biểu mẫu đã nộp bên dưới
+            // Thông báo xem lại ở mục Đã hoàn thành bên dưới
             setDeeplinkNotice({
                 type: 'info',
-                message: 'Phiếu theo dõi tiến độ hiện không còn ở trạng thái chờ xác nhận. Bạn có thể xem lại chi tiết ở mục Biểu mẫu đã nộp bên dưới.',
+                message: 'Phiếu theo dõi tiến độ hiện không còn ở trạng thái chờ xác nhận. Bạn có thể xem lại chi tiết ở mục Đã hoàn thành bên dưới.',
+            });
+            if (readyItems.length > 0 && !selectedReadyItem) {
+                setSelectedReadyItem(readyItems[0]);
+            }
+            return;
+        }
+
+        // 3.6. Fallback cho BM04 nếu không nằm trong ready/done/upcoming (xem tại Đã hoàn thành bên dưới)
+        if (targetKind === 'BM04') {
+            setDeeplinkNotice({
+                type: 'info',
+                message: 'Phiếu nhận xét (BM04) chưa hoàn tất ký xác nhận hoặc có thể xem chi tiết tại mục Đã hoàn thành bên dưới.',
             });
             if (readyItems.length > 0 && !selectedReadyItem) {
                 setSelectedReadyItem(readyItems[0]);
@@ -516,9 +624,13 @@ export default function StudentWorkHubPage() {
                                     <Tag color={activeUrgency?.color} icon={activeUrgency?.icon}>
                                         {activeUrgency?.label}
                                     </Tag>
-                                    <Tag color="default">
-                                        Nhiệm vụ {readyItems.indexOf(selectedReadyItem) + 1} / {readyItems.length}
-                                    </Tag>
+                                    {selectedReadyItem.isOptional && primaryReadyItems.length > 0 ? (
+                                        <Tag color="default">Tác vụ tùy chọn</Tag>
+                                    ) : (
+                                        <Tag color="default">
+                                            Nhiệm vụ {(primaryReadyItems.length > 0 ? primaryReadyItems : readyItems).indexOf(selectedReadyItem) + 1} / {(primaryReadyItems.length > 0 ? primaryReadyItems : readyItems).length}
+                                        </Tag>
+                                    )}
                                 </div>
                                 <h2 className="work-hero-title">{selectedReadyItem.title}</h2>
                             </div>
@@ -526,15 +638,17 @@ export default function StudentWorkHubPage() {
                             {selectedReadyItem.dueAt && (
                                 <div className={`work-hero-due ${activeUrgency?.type === 'overdue' ? 'overdue' : activeUrgency?.type === 'urgent' ? 'urgent' : ''}`}>
                                     <ClockCircleOutlined />
-                                    <span>Hạn chót: {formatDateTime(selectedReadyItem.dueAt)}</span>
+                                    <span>
+                                        {selectedReadyItem.isOptional ? 'Hạn đề xuất tùy chọn' : 'Hạn chót'}: {formatDateTime(selectedReadyItem.dueAt)}
+                                    </span>
                                 </div>
                             )}
                         </div>
 
-                        {/* Danh sách chọn nếu có nhiều việc READY đồng thời */}
-                        {readyItems.length > 1 && (
+                        {/* Danh sách chọn chỉ hiện các việc chính (tách việc tùy chọn xuống thanh phụ bên dưới) */}
+                        {(primaryReadyItems.length > 1 || (selectedReadyItem.isOptional && primaryReadyItems.length > 0)) && (
                             <div className="work-ready-pills">
-                                {readyItems.map((item) => {
+                                {primaryReadyItems.map((item) => {
                                     const isSelected = selectedReadyItem?.id === item.id;
                                     const badge = getItemUrgencyBadge(item);
                                     return (
@@ -557,6 +671,40 @@ export default function StudentWorkHubPage() {
                         )}
 
                         <p className="work-hero-desc">{selectedReadyItem.description}</p>
+                        {archiveProgressMeta && (
+                            <div className="mb-3 rounded-xl border border-slate-200 bg-slate-50/90 px-3.5 py-2.5 space-y-1.5">
+                                <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                                    <span className="font-semibold text-slate-700">
+                                        Tiến độ tài liệu: {archiveProgressMeta.completedCount}/{archiveProgressMeta.total} tệp bắt buộc
+                                    </span>
+                                    {archiveProgressMeta.missingLabels.length > 0 ? (
+                                        <Tag color="warning" className="m-0">
+                                            Còn thiếu: {archiveProgressMeta.missingLabels.join(', ')}
+                                        </Tag>
+                                    ) : (
+                                        <Tag color="success" className="m-0">
+                                            Đã đủ {archiveProgressMeta.total}/{archiveProgressMeta.total} tệp bắt buộc
+                                        </Tag>
+                                    )}
+                                </div>
+                                <Progress
+                                    percent={archiveProgressMeta.percent}
+                                    size="small"
+                                    status={archiveProgressMeta.missingLabels.length === 0 ? 'success' : 'active'}
+                                    strokeColor={archiveProgressMeta.missingLabels.length === 0 ? '#16a34a' : '#0f766e'}
+                                    showInfo={false}
+                                />
+                            </div>
+                        )}
+                        {selectedReadyItem.isOptional && (
+                            <Alert
+                                className="mb-3"
+                                type="info"
+                                showIcon
+                                title="Nhiệm vụ tùy chọn — bạn không cần nộp nếu giữ nguyên tên đề tài"
+                                description="Việc thực hiện đề tài và theo dõi tiến độ vẫn diễn ra bình thường mà không phụ thuộc vào phiếu đề nghị điều chỉnh này."
+                            />
+                        )}
 
                         {/* Nhúng component xử lý nghiệp vụ cho việc đang chọn */}
                         <div className="work-hero-action-box">
@@ -567,6 +715,39 @@ export default function StudentWorkHubPage() {
                                 onCompleted={handleActionCompleted}
                             />
                         </div>
+
+                        {/* Thanh thao tác tùy chọn thu gọn khi có nhiệm vụ chính */}
+                        {primaryReadyItems.length > 0 && optionalReadyItems.length > 0 && (
+                            <div className="mt-4 pt-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
+                                <span>Thao tác bổ sung (không bắt buộc):</span>
+                                <div className="flex flex-wrap items-center gap-2">
+                                    {optionalReadyItems.map((optItem) => {
+                                        const isOptSelected = selectedReadyItem?.id === optItem.id;
+                                        return (
+                                            <Button
+                                                key={optItem.id}
+                                                size="small"
+                                                type={isOptSelected ? 'primary' : 'default'}
+                                                ghost={isOptSelected}
+                                                icon={<EditOutlined />}
+                                                onClick={() => handleSelectReadyItem(optItem)}
+                                            >
+                                                {optItem.title}
+                                            </Button>
+                                        );
+                                    })}
+                                    {selectedReadyItem.isOptional && (
+                                        <Button
+                                            size="small"
+                                            type="link"
+                                            onClick={() => handleSelectReadyItem(primaryReadyItems[0])}
+                                        >
+                                            Quay lại việc chính
+                                        </Button>
+                                    )}
+                                </div>
+                            </div>
+                        )}
                     </div>
                 ) : waitingStatus ? (
                     /* Trạng thái chờ trang nhã khi không có việc READY và có waitingStatus */
@@ -591,111 +772,129 @@ export default function StudentWorkHubPage() {
                 )}
             </section>
 
-            {/* BỐ CỤC PHỤ: VÙNG 2 (SẮP TỚI) & VÙNG 3 (ĐÃ HOÀN THÀNH) */}
+            {/* BỐ CỤC PHỤ: LƯỚI 2 CỘT THÍCH ỨNG (SẮP TỚI hoặc NHẬT KÝ BUỔI GẶP) & ĐÃ HOÀN THÀNH */}
             <div className="work-hub-secondary-grid">
-                {/* VÙNG 2: SẮP TỚI (UPCOMING - TRONG 7 NGÀY) */}
-                <section className="region-upcoming" id="region-upcoming">
-                    <div className="region-header">
-                        <h3 className="region-title upcoming">
-                            <CalendarOutlined /> Sắp tới (trong 7 ngày)
-                        </h3>
-                        {upcomingItems.length > 0 && (
-                            <Tag color="blue">{upcomingItems.length} mốc</Tag>
-                        )}
-                    </div>
-
-                    {upcomingItems.length > 0 ? (
-                        upcomingItems.map((item) => (
-                            <div key={item.id} className="upcoming-item-card">
-                                <div className="upcoming-item-header">
-                                    <h4 className="upcoming-item-title">{item.title}</h4>
-                                    <Tag color="blue" icon={<InfoCircleOutlined />}>
-                                        Chưa mở cổng
-                                    </Tag>
-                                </div>
-
-                                <p className="upcoming-item-desc">{item.description}</p>
-
-                                <div className="upcoming-item-meta">
-                                    {item.openAt && (
-                                        <span>
-                                            Dự kiến mở: <strong>{formatDateTime(item.openAt)}</strong>
-                                        </span>
-                                    )}
-                                    {item.dueAt && (
-                                        <span>
-                                            Hạn nộp: <strong>{formatDateTime(item.dueAt)}</strong>
-                                        </span>
-                                    )}
-                                </div>
-                            </div>
-                        ))
-                    ) : (
-                        <div className="upcoming-empty-note">
-                            Không có mốc nào sắp mở trong 7 ngày tới.
-                        </div>
-                    )}
-                </section>
-
-                {/* VÙNG 3: ĐÃ HOÀN THÀNH (DONE / HISTORY) */}
-                <section className="region-done" id="region-done">
-                    <div className="region-header">
-                        <h3 className="region-title done">
-                            <HistoryOutlined /> Đã hoàn thành
-                        </h3>
-                        {doneItems.length > 0 && (
-                            <Tag color="success">{doneItems.length} mục</Tag>
-                        )}
-                    </div>
-
-                    {doneItems.length > 0 ? (
-                        <div className="done-items-list">
-                            {doneItems.map((item) => {
-                                const isHighlighted = expandedDoneKey === item.id;
-                                return (
-                                    <div
-                                        key={item.id}
-                                        className={`done-item-card ${isHighlighted ? 'highlighted' : ''}`}
+                {showMeetingsInLeftColumn ? (
+                    <section className="region-meetings" id="region-meetings">
+                        <div className="region-header">
+                            <h3 className="region-title meetings">
+                                <CalendarOutlined /> Nhật ký buổi gặp hướng dẫn
+                            </h3>
+                            <div className="flex items-center gap-2">
+                                <Tag color="cyan">{activeBm03Meetings.length} buổi</Tag>
+                                {bm03ReadyItem && !['BM03_VIEW', 'BM03_ACK'].includes(selectedReadyItem?.kind) && (
+                                    <Button
+                                        size="small"
+                                        type="link"
+                                        onClick={() => handleSelectReadyItem(bm03ReadyItem)}
                                     >
-                                        <div className="done-item-header">
-                                            <h4 className="done-item-title">
-                                                <CheckCircleFilled style={{ color: '#16a34a' }} />
-                                                <span>{item.title}</span>
-                                            </h4>
-                                            <Tag color="success">Đã hoàn thành</Tag>
-                                        </div>
+                                        Mở ở vùng làm việc
+                                    </Button>
+                                )}
+                            </div>
+                        </div>
 
-                                        <p className="done-item-desc">{item.description}</p>
-
-                                        <div className="done-item-footer">
-                                            <span>
-                                                {item.completedAt
-                                                    ? `Thời điểm: ${formatDateTime(item.completedAt)}`
-                                                    : 'Đã hoàn tất'}
-                                            </span>
+                        <div className="meeting-summary-list">
+                            {activeBm03Meetings.map((entry, idx) => {
+                                const isSigned = Boolean(entry.advisorSignedAt || entry.isLocked);
+                                return (
+                                    <div key={entry.id || `m-${idx}`} className="meeting-summary-card">
+                                        <div className="meeting-summary-header">
+                                            <div className="flex items-center gap-2 flex-wrap">
+                                                <Tag color="cyan" className="m-0 font-semibold">
+                                                    Buổi {entry.sessionNumber || idx + 1}
+                                                </Tag>
+                                                <span className="text-xs font-medium text-slate-600 tabular-nums">
+                                                    {entry.meetingDate ? formatDate(entry.meetingDate) : '---'}
+                                                </span>
+                                            </div>
+                                            <Tag color={isSigned ? 'success' : 'warning'} className="m-0">
+                                                {isSigned ? 'Đã ký khóa' : 'Chưa ký'}
+                                            </Tag>
                                         </div>
+                                        <p className="meeting-summary-content">
+                                            {entry.discussionContent || entry.studentCompletedWork || entry.content || '---'}
+                                        </p>
+                                        {entry.nextTasks && (
+                                            <div className="meeting-summary-next">
+                                                <strong>Nhiệm vụ tiếp theo: </strong>
+                                                {entry.nextTasks}
+                                            </div>
+                                        )}
                                     </div>
                                 );
                             })}
                         </div>
-                    ) : (
-                        <div className="done-empty-note">
-                            Chưa có mốc nào được ghi nhận hoàn thành.
+                    </section>
+                ) : (
+                    /* VÙNG 2: SẮP TỚI (UPCOMING - TRONG 7 NGÀY) */
+                    <section className="region-upcoming" id="region-upcoming">
+                        <div className="region-header">
+                            <h3 className="region-title upcoming">
+                                <CalendarOutlined /> Sắp tới (trong 7 ngày)
+                            </h3>
+                            {upcomingItems.length > 0 && (
+                                <Tag color="blue">{upcomingItems.length} mốc</Tag>
+                            )}
                         </div>
-                    )}
-                </section>
+
+                        {upcomingItems.length > 0 ? (
+                            upcomingItems.map((item) => (
+                                <div key={item.id} className="upcoming-item-card">
+                                    <div className="upcoming-item-header">
+                                        <h4 className="upcoming-item-title">{item.title}</h4>
+                                        <Tag color="blue" icon={<InfoCircleOutlined />}>
+                                            Chưa mở cổng
+                                        </Tag>
+                                    </div>
+
+                                    <p className="upcoming-item-desc">{item.description}</p>
+
+                                    <div className="upcoming-item-meta">
+                                        {item.openAt && (
+                                            <span>
+                                                Dự kiến mở: <strong>{formatDateTime(item.openAt)}</strong>
+                                            </span>
+                                        )}
+                                        {item.dueAt && (
+                                            <span>
+                                                Hạn nộp: <strong>{formatDateTime(item.dueAt)}</strong>
+                                            </span>
+                                        )}
+                                    </div>
+                                </div>
+                            ))
+                        ) : (
+                            <div className="upcoming-empty-note">
+                                Không có mốc nào sắp mở trong 7 ngày tới.
+                            </div>
+                        )}
+                    </section>
+                )}
+
+                {/* VÙNG 3: ĐÃ HOÀN THÀNH (DONE / HISTORY) */}
+                <DoneWorkItemsSection
+                    doneItems={doneItems}
+                    expandedDoneKey={expandedDoneKey}
+                    registration={effectiveRegistration}
+                    sources={sources}
+                    formatDateTime={formatDateTime}
+                />
             </div>
 
-            {/* KHU VỰC QUẢN LÝ BIỂU MẪU ĐÃ NỘP */}
-            <section
-                id="region-submitted-forms"
-                className="mt-6 bg-white rounded-2xl border border-slate-200 p-5 shadow-sm"
-            >
-                <SubmittedFormsManager
-                    registration={effectiveRegistration}
-                    scope={scope}
-                />
-            </section>
+            {showMeetingsInLeftColumn && (
+                <section className="region-upcoming region-upcoming-compact" id="region-upcoming">
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600">
+                        <span className="inline-flex items-center gap-2 font-semibold text-slate-700">
+                            <CalendarOutlined className="text-sky-600" />
+                            Sắp tới (trong 7 ngày)
+                        </span>
+                        <Tag color="default" className="m-0">
+                            Chưa mở cổng mới trong 7 ngày tới
+                        </Tag>
+                    </div>
+                </section>
+            )}
         </div>
     );
 }

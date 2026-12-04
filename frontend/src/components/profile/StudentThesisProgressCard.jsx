@@ -17,6 +17,7 @@ import {
 import { useNavigate } from 'react-router-dom';
 import { useStudentRegistration } from '../../queries/registrationQueries';
 import { getStatusTagConfig } from '../common/statusMap';
+import { formatAcademicTitle } from '../../utils/academicTitle';
 
 function getStepCurrent(status) {
     switch (status) {
@@ -163,7 +164,7 @@ function StudentThesisProgressCard({ user, scope }) {
                                     <span>{mentor?.fullName || 'Chưa phân công'}</span>
                                     {mentor?.academicTitle && (
                                         <Tag color="blue" className="text-[10px] m-0 font-semibold">
-                                            {mentor.academicTitle}
+                                            {formatAcademicTitle(mentor.academicTitle)}
                                         </Tag>
                                     )}
                                 </div>

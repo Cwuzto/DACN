@@ -145,7 +145,10 @@ router.post(
         body('targetSize').optional().isInt({ min: 1, max: 30 }).withMessage('targetSize phải từ 1 đến 30.'),
         validateRequest,
     ],
-    authorizeRole('ADMIN', 'GIAO_VU'),
+    authorizeRoleOrPermission(
+        ['ADMIN', 'GIAO_VU'],
+        [PERMISSIONS.DEFENSE_COUNCIL_MANAGE, PERMISSIONS.VIEW_DEFENSE_ASSIGNMENTS, PERMISSIONS.VIEW_COUNCIL_ASSIGNMENTS]
+    ),
     councilController.getDefenseAssignmentPreview
 );
 
@@ -404,6 +407,16 @@ router.post(
     ],
     authorizePermission(PERMISSIONS.DEFENSE_COUNCIL_MANAGE),
     councilController.publishDefenseEligibleList
+);
+
+router.post(
+    '/:id/confirm-assignment',
+    [
+        param('id').isInt({ min: 1 }).withMessage('id phải là số nguyên dương.'),
+        validateRequest,
+    ],
+    authorizeCouncilById,
+    councilController.confirmSingleDefenseCouncilAssignment
 );
 
 router.post(

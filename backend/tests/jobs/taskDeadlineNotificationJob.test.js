@@ -48,6 +48,7 @@ describe('taskDeadlineNotificationJob', () => {
         expect(result).toEqual({
             scanned: 1,
             mentorUpcoming: 1,
+            studentUpcoming: 1,
             mentorOverdue: 0,
             studentOverdue: 0,
         });
@@ -58,7 +59,15 @@ describe('taskDeadlineNotificationJob', () => {
                 }),
             }),
         );
-        expect(safeNotify).toHaveBeenCalledWith(
+        expect(prisma.notification.findFirst).toHaveBeenCalledWith(
+            expect.objectContaining({
+                where: expect.objectContaining({
+                    dedupeKey: `task-deadline:upcoming-student:11:${dueSoon.toISOString()}`,
+                }),
+            }),
+        );
+        expect(safeNotify).toHaveBeenNthCalledWith(
+            1,
             expect.objectContaining({
                 userId: 301,
                 type: 'TASK_REMINDER',
@@ -66,6 +75,16 @@ describe('taskDeadlineNotificationJob', () => {
                 dedupeKey: `task-deadline:upcoming:11:${dueSoon.toISOString()}`,
             }),
             'taskDeadlineUpcomingMentor',
+        );
+        expect(safeNotify).toHaveBeenNthCalledWith(
+            2,
+            expect.objectContaining({
+                userId: 201,
+                type: 'TASK_REMINDER',
+                referenceUrl: '/student/submissions',
+                dedupeKey: `task-deadline:upcoming-student:11:${dueSoon.toISOString()}`,
+            }),
+            'taskDeadlineUpcomingStudent',
         );
     });
 
@@ -92,6 +111,7 @@ describe('taskDeadlineNotificationJob', () => {
         expect(result).toEqual({
             scanned: 1,
             mentorUpcoming: 0,
+            studentUpcoming: 0,
             mentorOverdue: 0,
             studentOverdue: 0,
         });
@@ -166,6 +186,7 @@ describe('taskDeadlineNotificationJob', () => {
         expect(result).toEqual({
             scanned: 2,
             mentorUpcoming: 0,
+            studentUpcoming: 0,
             mentorOverdue: 2,
             studentOverdue: 2,
         });

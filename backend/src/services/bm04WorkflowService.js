@@ -6,42 +6,13 @@ const { computeCanonicalPayloadHash, recordSignatureEvent } = require('./electro
 const { generateImmutableAcademicPdf } = require('./academicPdfService');
 const { validateAcademicScope } = require('./academicScopeService');
 const { safeNotify, safeNotifyMany } = require('./notificationService');
+const { resolveDefenseRejectionReviewRecipients } = require('./notificationRoutingService');
 
 async function findInstituteDefenseReviewerUserIds(db, excludeUserId = null) {
-    if (typeof db?.user?.findMany !== 'function') {
-        return [];
-    }
-    try {
-        const users = await db.user.findMany({
-            where: {
-                isActive: true,
-                OR: [
-                    { role: 'ADMIN' },
-                    {
-                        permissionGroups: {
-                            some: {
-                                permissionGroup: {
-                                    permissions: {
-                                        some: {
-                                            permission: {
-                                                code: { in: ['BM04_REJECTION_REVIEW', 'BM04_REVIEW', 'INSTITUTE_OPERATIONS_MANAGE'] },
-                                            },
-                                        },
-                                    },
-                                },
-                            },
-                        },
-                    },
-                ],
-            },
-            select: { id: true },
-            take: 30,
-        });
-        const uniqueIds = Array.from(new Set((users || []).map((u) => u.id).filter(Boolean)));
-        return excludeUserId ? uniqueIds.filter((id) => id !== excludeUserId) : uniqueIds;
-    } catch (_) {
-        return [];
-    }
+    return resolveDefenseRejectionReviewRecipients({
+        excludeUserIds: excludeUserId ? [excludeUserId] : [],
+        db,
+    });
 }
 
 const BM04_SUBMIT_SCOPE = 'bm04-submit-command';

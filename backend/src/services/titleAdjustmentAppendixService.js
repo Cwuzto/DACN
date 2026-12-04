@@ -1,5 +1,6 @@
 const prisma = require('../config/database');
 const { BM02AWorkflowError } = require('./bm02aWorkflowService');
+const { safeNotifyMany } = require('./notificationService');
 
 /**
  * Creates a TitleAdjustmentAppendix in DRAFT status with initial BM02-A requests.
@@ -289,6 +290,7 @@ async function issueAppendix({ appendixId, issuedById, signedDate, idempotencyKe
             include: { items: true },
         });
 
+        const notifyRows = [];
         // Transition each item's BM02A request to ADJUSTMENT_ISSUED
         for (const item of appendix.items) {
             await tx.bM02AAdjustmentRequest.update({
@@ -308,12 +310,32 @@ async function issueAppendix({ appendixId, issuedById, signedDate, idempotencyKe
                 if (tx.topic?.update && tx.topicRegistration?.findUnique) {
                     const reg = await tx.topicRegistration.findUnique({
                         where: { id: item.registrationId },
-                        select: { topicId: true },
+                        select: { topicId: true, studentId: true, topic: { select: { mentorId: true } } },
                     });
                     if (reg?.topicId) {
                         await tx.topic.update({
                             where: { id: reg.topicId },
                             data: { title: item.newTitle },
+                        });
+                    }
+                    if (reg?.studentId) {
+                        notifyRows.push({
+                            userId: reg.studentId,
+                            title: `Ban hành Phụ lục điều chỉnh tên đề tài (${updated.appendixNumber})`,
+                            content: `Phụ lục điều chỉnh số ${updated.appendixNumber} đã được ban hành. Tên đề tài chính thức của bạn được cập nhật thành: "${item.newTitle}".`,
+                            type: 'APPROVAL',
+                            referenceUrl: '/student/submissions?work=BM02A',
+                            dedupeKey: `appendix-issued:${updated.id}:stu:${reg.studentId}`,
+                        });
+                    }
+                    if (reg?.topic?.mentorId) {
+                        notifyRows.push({
+                            userId: reg.topic.mentorId,
+                            title: `Phụ lục điều chỉnh tên đề tài (${updated.appendixNumber}) đã ban hành`,
+                            content: `Đề tài bạn hướng dẫn vừa được cập nhật tên chính thức theo Phụ lục số ${updated.appendixNumber}: "${item.newTitle}".`,
+                            type: 'APPROVAL',
+                            referenceUrl: '/lecturer/students',
+                            dedupeKey: `appendix-issued:${updated.id}:adv:${reg.topic.mentorId}:reg:${item.registrationId}`,
                         });
                     }
                 }
@@ -327,13 +349,14 @@ async function issueAppendix({ appendixId, issuedById, signedDate, idempotencyKe
             }
         }
 
-        return updated;
+        return { updated, notifyRows };
     };
 
-    if (options.tx) {
-        return executeIssue(options.tx);
+    const { updated, notifyRows } = options.tx ? await executeIssue(options.tx) : await prisma.$transaction(executeIssue);
+    if (Array.isArray(notifyRows) && notifyRows.length > 0) {
+        await safeNotifyMany(notifyRows, 'issueAppendix');
     }
-    return prisma.$transaction(executeIssue);
+    return updated;
 }
 
 /**

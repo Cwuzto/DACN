@@ -176,6 +176,7 @@ const runPendingRegistrationAutoRejectJob = async () => {
 
         rejected += 1;
 
+        const mentorId = registration.topic?.mentorId;
         const notifyResults = await Promise.all([
             safeNotify(
                 {
@@ -183,16 +184,20 @@ const runPendingRegistrationAutoRejectJob = async () => {
                     title: 'Đăng ký đề tài đã được tự động từ chối',
                     content: `Đăng ký đề tài "${registration.topic?.title || 'N/A'}" đã được hệ thống tự động từ chối. Lý do: ${rejectReason}`,
                     type: 'APPROVAL',
+                    referenceUrl: '/student/topics',
+                    dedupeKey: `pending-auto-reject:${registration.id}:stu:${registration.studentId}`,
                 },
                 'pendingRegistrationAutoRejectJob_student',
             ),
-            registration.topic?.mentorId
+            mentorId
                 ? safeNotify(
                     {
-                        userId: registration.topic.mentorId,
+                        userId: mentorId,
                         title: 'Hệ thống đã tự động từ chối đăng ký chờ duyệt quá hạn',
                         content: `Đăng ký của sinh viên ${registration.student?.fullName || 'N/A'} (${registration.student?.code || 'N/A'}) cho đề tài "${registration.topic?.title || 'N/A'}" đã bị tự động từ chối. Lý do: ${rejectReason}`,
                         type: 'REGISTRATION',
+                        referenceUrl: LECTURER_APPROVALS_URL,
+                        dedupeKey: `pending-auto-reject:${registration.id}:adv:${mentorId}`,
                     },
                     'pendingRegistrationAutoRejectJob_mentor',
                 )

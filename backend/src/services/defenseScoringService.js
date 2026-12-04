@@ -3,6 +3,7 @@ const prisma = require('../config/database');
 const { transitionRegistration, WorkflowTransitionError } = require('./registrationTransitionService');
 const { roundDefenseScoreOneDecimal } = require('../utils/defenseTimeWindowUtils');
 const { safeNotify, safeNotifyMany } = require('./notificationService');
+const { resolveDefenseResultApproverUserIds } = require('./notificationRoutingService');
 const rubricService = require('./rubricService');
 const { normalizeRubricLevelPolicy } = require('./rubricLevelPolicy');
 
@@ -142,43 +143,11 @@ async function shouldLockCouncilScoreBook(tx, councilId, justLockedRegistrationI
 }
 
 async function findResultApproverUserIds(db, excludeUserId = null) {
-    if (typeof db?.user?.findMany !== 'function') {
-        return [];
+    const ids = await resolveDefenseResultApproverUserIds({ db });
+    if (excludeUserId && ids.length > 1) {
+        return ids.filter((id) => id !== excludeUserId);
     }
-    try {
-        const users = await db.user.findMany({
-            where: {
-                isActive: true,
-                OR: [
-                    { role: 'ADMIN' },
-                    {
-                        permissionGroups: {
-                            some: {
-                                permissionGroup: {
-                                    permissions: {
-                                        some: {
-                                            permission: {
-                                                code: { in: ['RESULT_APPROVE', 'RESULT_PUBLISH', 'DEFENSE_RESULT_APPROVE'] },
-                                            },
-                                        },
-                                    },
-                                },
-                            },
-                        },
-                    },
-                ],
-            },
-            select: { id: true },
-            take: 30,
-        });
-        const uniqueIds = Array.from(new Set((users || []).map((u) => u.id).filter(Boolean)));
-        if (excludeUserId && uniqueIds.length > 1) {
-            return uniqueIds.filter((id) => id !== excludeUserId);
-        }
-        return uniqueIds;
-    } catch (_) {
-        return [];
-    }
+    return ids;
 }
 
 const round2 = (value) => {
@@ -571,7 +540,8 @@ async function saveMemberScoreSheet(input, options = {}) {
 
     const effectiveComment = generalComment !== undefined ? generalComment : comments;
 
-    return await db.$transaction(async (tx) => {
+    let postCommitNotifyRows = [];
+    const txResult = await db.$transaction(async (tx) => {
         const registration = await tx.topicRegistration.findUnique({
             where: { id: registrationId },
             include: REGISTRATION_SCORING_INCLUDE,
@@ -1168,7 +1138,8 @@ async function markStudentAbsentByChairman(input, options = {}) {
         throw new WorkflowTransitionError('ABSENT_MINUTES_REQUIRED', 400, 'Biên bản xác nhận sinh viên vắng mặt là bắt buộc.');
     }
 
-    return await db.$transaction(async (tx) => {
+    let postCommitNotifyRows = [];
+    const txResult = await db.$transaction(async (tx) => {
         const registration = await tx.topicRegistration.findUnique({
             where: { id: registrationId },
             include: {
@@ -1538,7 +1509,7 @@ async function lockDefenseScoreBookByChairman(input, options = {}) {
             title: 'Hội đồng đã khóa sổ điểm - Chờ phê duyệt kết quả',
             content: `${councilName} đã khóa sổ điểm cho sinh viên ${studentName}${studentCode}${isAbsent ? ' (vắng mặt)' : ''}. Vui lòng kiểm tra và phê duyệt kết quả bảo vệ.`,
             type: 'DEFENSE',
-            referenceUrl: '/admin/grading',
+            referenceUrl: '/lecturer/institute',
             dedupeKey: `defense-scorebook-locked-${registration.id}-v${registration.stateVersion || 0}`,
         };
 
@@ -1599,7 +1570,8 @@ async function returnScoreBookBeforePublication(input, options = {}) {
         );
     }
 
-    return await db.$transaction(async (tx) => {
+    let postCommitNotifyRows = [];
+    const txResult = await db.$transaction(async (tx) => {
         const registration = await tx.topicRegistration.findUnique({
             where: { id: registrationId },
             include: {
@@ -1738,20 +1710,18 @@ async function returnScoreBookBeforePublication(input, options = {}) {
             }
         }
 
-        const memberUserIds = (councilMembers || [])
+        const memberUserIds = Array.from(new Set((councilMembers || [])
             .map((m) => m.userId || m.lecturerId)
-            .filter(Boolean);
+            .filter(Boolean)));
 
         if (memberUserIds.length > 0) {
-            await safeNotifyMany(
-                memberUserIds.map((userId) => ({
-                    userId,
-                    title: 'Sổ điểm hội đồng đã được hoàn trả để rà soát',
-                    content: `Sổ điểm bảo vệ sinh viên ${registration.student?.fullName || ''} đã được Quản trị viên hoàn trả về hội đồng. Lý do: ${reason.trim()}`,
-                    type: 'DEFENSE',
-                })),
-                'returnScoreBookBeforePublication'
-            );
+            postCommitNotifyRows = memberUserIds.map((userId) => ({
+                userId,
+                title: 'Sổ điểm hội đồng đã được hoàn trả để rà soát',
+                content: `Sổ điểm bảo vệ sinh viên ${registration.student?.fullName || ''} đã được Viện/Quản trị hoàn trả về hội đồng. Lý do: ${reason.trim()}`,
+                type: 'DEFENSE',
+                referenceUrl: '/lecturer/grading',
+            }));
         }
 
         return {
@@ -1760,6 +1730,12 @@ async function returnScoreBookBeforePublication(input, options = {}) {
             transitionResult,
         };
     });
+
+    if (postCommitNotifyRows.length > 0) {
+        await safeNotifyMany(postCommitNotifyRows, 'returnScoreBookBeforePublication');
+    }
+
+    return txResult;
 }
 
 /**
@@ -1778,7 +1754,8 @@ async function lockDefenseScores(input, options = {}) {
 
     const lockState = action === 'LOCK';
 
-    return await db.$transaction(async (tx) => {
+    let postCommitNotifyRows = [];
+    const txResult = await db.$transaction(async (tx) => {
         let permissions = actorPermissions;
         if (!permissions && actorId && typeof tx?.userPermissionGroup?.findMany === 'function') {
             const userGroups = await tx.userPermissionGroup.findMany({

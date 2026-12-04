@@ -350,7 +350,13 @@ const getCouncilById = async (req, res, next) => {
         const council = await prisma.council.findUnique({
             where: { id: parseInt(id, 10) },
             include: {
-                semester: { select: { name: true } },
+                semester: {
+                    select: {
+                        name: true,
+                        lockedDefenseRubricVersionId: true,
+                        defenseEligibleListPublishedAt: true,
+                    },
+                },
                 members: {
                     include: {
                         lecturer: { select: { id: true, fullName: true, avatarUrl: true, code: true } },
@@ -1550,7 +1556,9 @@ const EXCLUDED_DEFENSE_ELIGIBLE_STATUSES = [
     'DEFENSE_PASSED',
     'COMPLETED',
     'DROPPED',
-    'CANCELLED',
+    'WITHDRAWN',
+    'REJECTED',
+    'AUTO_TERMINATED',
     'TERMINATED_FAILED_PROGRESS',
     'TERMINATED_BM04',
     'NOT_ELIGIBLE_FOR_DEFENSE',
@@ -2451,6 +2459,92 @@ const getDefenseAssignmentPreview = async (req, res, next) => {
     }
 };
 
+const confirmSingleDefenseCouncilAssignment = async (req, res, next) => {
+    try {
+        const councilId = Number.parseInt(req.params.id, 10);
+        if (!Number.isInteger(councilId) || councilId <= 0) {
+            return res.status(400).json({
+                success: false,
+                code: 'INVALID_COUNCIL_ID',
+                message: 'ID hội đồng không hợp lệ.',
+            });
+        }
+
+        const council = await prisma.council.findFirst({
+            where: { id: councilId, deletedAt: null },
+            include: {
+                members: true,
+                defenseRegistrations: { select: { id: true } },
+                registrations: { select: { id: true } },
+            },
+        });
+
+        if (!council) {
+            return res.status(404).json({
+                success: false,
+                code: 'COUNCIL_NOT_FOUND',
+                message: 'Không tìm thấy hội đồng bảo vệ.',
+            });
+        }
+
+        if (council.councilType !== 'DEFENSE_COUNCIL') {
+            return res.status(400).json({
+                success: false,
+                code: 'INVALID_COUNCIL_TYPE',
+                message: 'Chỉ áp dụng xác nhận phân công cho Hội đồng bảo vệ.',
+            });
+        }
+
+        if ((council.members || []).length < 3) {
+            return res.status(400).json({
+                success: false,
+                code: 'INSUFFICIENT_MEMBERS',
+                message: 'Hội đồng bảo vệ cần tối thiểu 3 thành viên trước khi xác nhận phân công.',
+            });
+        }
+
+        const totalStudents = new Set([
+            ...(council.defenseRegistrations || []).map((r) => r.id),
+            ...(council.registrations || []).map((r) => r.id),
+        ]).size;
+
+        if (totalStudents === 0) {
+            return res.status(400).json({
+                success: false,
+                code: 'NO_ASSIGNED_STUDENTS',
+                message: 'Hội đồng chưa có sinh viên nào được gán.',
+            });
+        }
+
+        const now = new Date();
+        const updated = await prisma.council.update({
+            where: { id: councilId },
+            data: {
+                assignmentConfirmedAt: council.assignmentConfirmedAt || now,
+                assignmentConfirmedById: council.assignmentConfirmedById || req.user.id,
+            },
+        });
+
+        await auditLog(
+            req.user.id,
+            'CONFIRM_DEFENSE_COUNCIL_ASSIGNMENT',
+            'Council',
+            councilId,
+            {
+                summary: `Xác nhận phân công hội đồng bảo vệ ${council.name} (${totalStudents} sinh viên)`,
+            }
+        );
+
+        return res.status(200).json({
+            success: true,
+            message: 'Đã xác nhận phân công hội đồng bảo vệ thành công!',
+            data: updated,
+        });
+    } catch (error) {
+        next(error);
+    }
+};
+
 const confirmDefenseAssignmentPlan = async (req, res, next) => {
     try {
         const { semesterId, fingerprint, councils, date, rooms, targetSize, orderedRegistrationIds } = req.body;
@@ -2498,6 +2592,7 @@ module.exports = {
     getDefenseEligibleList,
     publishDefenseEligibleList,
     confirmAndPublishDefenseSchedule,
+    confirmSingleDefenseCouncilAssignment,
     adjustStudentDefenseSchedule,
     replaceDefenseCouncilMember,
     getScheduleAdjustments,

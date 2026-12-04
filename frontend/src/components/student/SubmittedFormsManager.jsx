@@ -104,8 +104,8 @@ const PASSED_REGISTRATION_FORM_STATUSES = new Set([
 ]);
 
 const DOSSIER_DOC_LABELS = {
-    REPORT_PDF: 'Hồ sơ báo cáo toàn văn (PDF)',
-    REPORT_WORD: 'Hồ sơ báo cáo toàn văn (Word)',
+    REPORT_PDF: 'Báo cáo tốt nghiệp (PDF)',
+    REPORT_WORD: 'Báo cáo tốt nghiệp (Word)',
     SLIDE_PPTX: 'Bài trình bày bảo vệ (Slide)',
     DEMO_VIDEO: 'Video minh họa sản phẩm',
 };
@@ -232,6 +232,19 @@ export default function SubmittedFormsManager({
         () => (Array.isArray(meetingLogsQuery.data) ? meetingLogsQuery.data : []),
         [meetingLogsQuery.data]
     );
+    const effectiveProgressMeetings = useMemo(() => {
+        const fromRecord = Array.isArray(progressRecord?.meetings)
+            ? progressRecord.meetings
+            : (Array.isArray(progressRecord?.meetingEntries) ? progressRecord.meetingEntries : []);
+        const raw = fromRecord.length > 0 ? fromRecord : meetingLogs;
+        return (raw || [])
+            .filter((entry) => !entry?.supersededBy && !entry?.isSuperseded)
+            .sort((a, b) => {
+                const dateDiff = new Date(a?.meetingDate || 0) - new Date(b?.meetingDate || 0);
+                if (dateDiff !== 0) return dateDiff;
+                return (a?.id || 0) - (b?.id || 0);
+            });
+    }, [progressRecord, meetingLogs]);
     const checkpoints = useMemo(
         () => (Array.isArray(checkpointsQuery.data) ? checkpointsQuery.data : []),
         [checkpointsQuery.data]
@@ -364,7 +377,7 @@ export default function SubmittedFormsManager({
 
         // 4. Phiếu theo dõi tiến độ
         const hasProgressData =
-            meetingLogs.length > 0 ||
+            effectiveProgressMeetings.length > 0 ||
             checkpoints.length > 0 ||
             Boolean(
                 progressRecord?.finalizedAt ||
@@ -391,21 +404,22 @@ export default function SubmittedFormsManager({
             }
 
             const progressPdfUrl = progressRecord?.finalPdfFileUrl || dossierRecord?.bm03Record?.finalPdfFileUrl || null;
-            const latestMeetingDate = meetingLogs[0]?.meetingDate || meetingLogs[0]?.createdAt || null;
+            const latestMeeting = effectiveProgressMeetings[effectiveProgressMeetings.length - 1] || null;
+            const latestMeetingDate = latestMeeting?.meetingDate || latestMeeting?.createdAt || null;
 
             rows.push({
                 key: 'progress-log-form',
                 kind: 'PROGRESS_LOG',
                 formName: 'Phiếu theo dõi tiến độ',
-                versionLabel: `${meetingLogs.length} buổi gặp`,
+                versionLabel: `${effectiveProgressMeetings.length} buổi gặp`,
                 fileName: checkpoints.length > 0 ? `${checkpoints.length} mốc đánh giá` : 'Nhật ký hướng dẫn',
                 submittedAt: progressRecord?.advisorSignedAt || progressRecord?.updatedAt || latestMeetingDate || null,
                 statusCategory,
                 statusLabel,
                 feedback:
-                    progressRecord?.finalStageEvaluation ||
+                    progressRecord?.finalStageEvaluation?.comments ||
                     progressRecord?.advisorComment ||
-                    progressRecord?.midtermEvaluation ||
+                    progressRecord?.midtermStageEvaluation?.comments ||
                     '',
                 assetId: null,
                 fileUrl: progressPdfUrl,
@@ -416,7 +430,7 @@ export default function SubmittedFormsManager({
                     : 'Phiếu theo dõi tiến độ chỉ có thể in bản A4 sau khi giảng viên hướng dẫn chốt cuối kỳ.',
                 detailData: {
                     progressRecord,
-                    meetingLogs,
+                    meetingLogs: effectiveProgressMeetings,
                     checkpoints,
                     progressFinalized,
                 },
@@ -542,7 +556,7 @@ export default function SubmittedFormsManager({
         outlineData,
         adjustmentRequests,
         progressRecord,
-        meetingLogs,
+        effectiveProgressMeetings,
         checkpoints,
         evaluationRecord,
         archiveRecord,
@@ -650,7 +664,7 @@ export default function SubmittedFormsManager({
                 type: 'PROGRESS_LOG',
                 title: 'Phiếu theo dõi tiến độ',
                 payload: {
-                    meetingLogs,
+                    meetingLogs: effectiveProgressMeetings,
                     checkpoints,
                     bm03Record: progressRecord,
                 },
@@ -992,12 +1006,61 @@ export default function SubmittedFormsManager({
                                 </Tag>
                             </Descriptions.Item>
                             <Descriptions.Item label="Đánh giá cuối kỳ" span={2}>
-                                {detailModal.item.detailData?.progressRecord?.finalStageEvaluation || 'Chưa có đánh giá cuối kỳ'}
+                                {detailModal.item.detailData?.progressRecord?.finalStageEvaluation?.comments ||
+                                    detailModal.item.detailData?.progressRecord?.finalStageEvaluation?.decision ||
+                                    'Chưa có đánh giá cuối kỳ'}
                             </Descriptions.Item>
                             <Descriptions.Item label="Nhận xét của GVHD" span={2}>
                                 {detailModal.item.detailData?.progressRecord?.advisorComment || '—'}
                             </Descriptions.Item>
                         </Descriptions>
+                        {Array.isArray(detailModal.item.detailData?.meetingLogs) && detailModal.item.detailData.meetingLogs.length > 0 && (
+                            <Table
+                                size="small"
+                                rowKey={(r, idx) => r.id || `m-${idx}`}
+                                pagination={false}
+                                dataSource={detailModal.item.detailData.meetingLogs}
+                                columns={[
+                                    {
+                                        title: 'Buổi',
+                                        key: 'idx',
+                                        width: 70,
+                                        render: (_, r, idx) => `Buổi ${r.sessionNumber || idx + 1}`,
+                                    },
+                                    {
+                                        title: 'Ngày gặp',
+                                        key: 'date',
+                                        width: 105,
+                                        render: (_, r) => (r.meetingDate ? dayjs(r.meetingDate).format('DD/MM/YYYY') : '—'),
+                                    },
+                                    {
+                                        title: 'Nội dung & Kết quả',
+                                        key: 'content',
+                                        render: (_, r) => (
+                                            <div className="space-y-1 text-xs">
+                                                <div>{r.discussionContent || '—'}</div>
+                                                {r.studentCompletedWork && (
+                                                    <div className="text-slate-500">Đã làm: {r.studentCompletedWork}</div>
+                                                )}
+                                                {r.nextTasks && (
+                                                    <div className="text-slate-500">Tiếp theo: {r.nextTasks}</div>
+                                                )}
+                                            </div>
+                                        ),
+                                    },
+                                    {
+                                        title: 'Trạng thái',
+                                        key: 'signed',
+                                        width: 100,
+                                        render: (_, r) => (
+                                            <Tag color={r.advisorSignedAt || r.isLocked ? 'success' : 'warning'}>
+                                                {r.advisorSignedAt || r.isLocked ? 'Đã ký khóa' : 'Chưa ký'}
+                                            </Tag>
+                                        ),
+                                    },
+                                ]}
+                            />
+                        )}
                         {!detailModal.item.canPrintA4 && (
                             <Alert
                                 type="info"

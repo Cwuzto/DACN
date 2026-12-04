@@ -155,6 +155,12 @@ export default function TopicListPage() {
         if (!currentSemester) {
             return { canRegister: false, reason: 'Chưa có học kỳ hoạt động để đăng ký.' };
         }
+        if (currentSemester.status && currentSemester.status !== 'REGISTRATION') {
+            return {
+                canRegister: false,
+                reason: 'Học kỳ hiện tại không ở giai đoạn đăng ký đề tài.',
+            };
+        }
         if (!currentSemester.registrationOpen) {
             return { canRegister: false, reason: 'Học kỳ này hiện đang đóng đăng ký đề tài.' };
         }
@@ -165,8 +171,14 @@ export default function TopicListPage() {
         if (currentSemester.registrationDeadline && now > new Date(currentSemester.registrationDeadline)) {
             return { canRegister: false, reason: 'Đợt đăng ký đề tài đã kết thúc.' };
         }
+        if (myRegistration?.status && !['PENDING', 'APPROVED', 'REJECTED'].includes(myRegistration.status)) {
+            return {
+                canRegister: false,
+                reason: 'Hồ sơ của bạn đã chuyển sang giai đoạn thực hiện đề tài, không thể tìm hoặc đăng ký lại.',
+            };
+        }
         return { canRegister: true, reason: '' };
-    }, [currentSemester]);
+    }, [currentSemester, myRegistration?.status]);
 
     // Filter logic
     const filteredTopics = useMemo(() => {
@@ -405,9 +417,9 @@ export default function TopicListPage() {
                         {hasExistingRegistration && (
                             <Button
                                 icon={<FileTextOutlined />}
-                                onClick={() => navigate('/student/work-hub')}
+                                onClick={() => navigate('/student/submissions')}
                             >
-                                Không gian đồ án
+                                Công việc & Nộp bài
                             </Button>
                         )}
                     </div>

@@ -228,6 +228,7 @@ function App() {
                                 <Route element={<ProtectedRoute featureKey="dev-date-adjuster" requiredAnyPermissions={['SEMESTER_MANAGE']} />}>
                                     <Route path="dev-date-adjuster" element={<DevDateAdjusterPage />} />
                                 </Route>
+                                <Route path="my-notifications" element={<NotificationsPage />} />
                                 <Route path="profile" element={<ProfilePage />} />
                             </Route>
 

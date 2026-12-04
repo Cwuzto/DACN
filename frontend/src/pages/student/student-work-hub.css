@@ -482,7 +482,72 @@
   border-radius: var(--hub-radius-md);
 }
 
-/* Region 3: Đã hoàn thành (History/Done) */
+/* Region 3: Đã hoàn thành (History/Done) & Nhật ký buổi gặp */
+.region-meetings {
+  background: var(--hub-slate-50);
+  border: 1px solid var(--hub-slate-200);
+  border-radius: var(--hub-radius-xl);
+  padding: 22px 24px;
+}
+
+.region-title.meetings {
+  color: var(--hub-teal-700);
+}
+
+.meeting-summary-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.meeting-summary-card {
+  background: #ffffff;
+  border: 1px solid var(--hub-slate-200);
+  border-left: 4px solid var(--hub-teal-600);
+  border-radius: var(--hub-radius-md);
+  padding: 14px 16px;
+  box-shadow: var(--hub-shadow-sm);
+  transition: all 0.18s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.meeting-summary-card:hover {
+  transform: translateY(-1px);
+  box-shadow: var(--hub-shadow-md);
+  border-color: var(--hub-teal-500);
+}
+
+.meeting-summary-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 6px;
+  flex-wrap: wrap;
+}
+
+.meeting-summary-content {
+  font-size: 13px;
+  color: var(--hub-slate-700);
+  line-height: 1.5;
+  margin: 0;
+}
+
+.meeting-summary-next {
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: 1px dashed var(--hub-slate-200);
+  font-size: 12px;
+  color: var(--hub-slate-600);
+}
+
+.region-upcoming-compact {
+  margin-top: 16px;
+  padding: 12px 18px;
+  border-radius: var(--hub-radius-md);
+  background: var(--hub-slate-50);
+  border: 1px dashed var(--hub-slate-300);
+}
+
 .region-done {
   background: #ffffff;
   border: 1px solid var(--hub-slate-200);

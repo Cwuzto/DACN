@@ -88,6 +88,7 @@ export default function StudentArchiveActions({
     // Pre-defense form state
     const [reportFileUrl, setReportFileUrl] = useState('');
     const [reportFileName, setReportFileName] = useState('');
+    const [reportWordFileUrl, setReportWordFileUrl] = useState('');
     const [slideFileUrl, setSlideFileUrl] = useState('');
     const [slideFileName, setSlideFileName] = useState('');
     const [sourceCodeUrl, setSourceCodeUrl] = useState('');
@@ -112,8 +113,9 @@ export default function StudentArchiveActions({
     useEffect(() => {
         const sourceArchive = archiveData || registration?.archive || null;
         if (sourceArchive) {
-            setReportFileUrl(sourceArchive.reportFileUrl || '');
-            setReportFileName(sourceArchive.reportFileName || '');
+            setReportFileUrl(sourceArchive.reportPdfFileUrl || sourceArchive.reportFileUrl || '');
+            setReportFileName(sourceArchive.reportPdfFileName || sourceArchive.reportFileName || '');
+            setReportWordFileUrl(sourceArchive.reportWordFileUrl || '');
             setSlideFileUrl(sourceArchive.slideFileUrl || '');
             setSlideFileName(sourceArchive.slideFileName || '');
             setSourceCodeUrl(sourceArchive.sourceCodeUrl || '');
@@ -174,8 +176,8 @@ export default function StudentArchiveActions({
 
     // Handler: Submit pre-defense archive dossier
     const handleSubmitPreDefense = async () => {
-        if (!reportFileUrl.trim()) {
-            message.warning('Bắt buộc phải cung cấp đường dẫn tệp Báo cáo (PDF hoặc Word) trước buổi bảo vệ. Slide và Mã nguồn có thể bổ sung sau.');
+        if (!reportFileUrl.trim() || !reportWordFileUrl.trim()) {
+            message.warning('Bắt buộc phải cung cấp đầy đủ cả tệp Báo cáo PDF và Báo cáo Word trước buổi bảo vệ.');
             return;
         }
 
@@ -188,10 +190,14 @@ export default function StudentArchiveActions({
         try {
             setSubmittingPreDefense(true);
             const payload = {
-                reportFileUrl: reportFileUrl.trim() || null,
-                reportFileName: reportFileName.trim() || (reportFileUrl ? 'Bản thảo báo cáo khóa luận' : null),
+                reportFileUrl: reportFileUrl.trim(),
+                reportFileName: reportFileName.trim() || 'Bao_cao_khoa_luan.pdf',
+                reportPdfFileUrl: reportFileUrl.trim(),
+                reportPdfFileName: reportFileName.trim() || 'Bao_cao_khoa_luan.pdf',
+                reportWordFileUrl: reportWordFileUrl.trim(),
+                reportWordFileName: 'Bao_cao_khoa_luan.docx',
                 slideFileUrl: slideFileUrl.trim() || null,
-                slideFileName: slideFileName.trim() || (slideFileUrl ? 'Slide thuyết trình bảo vệ' : null),
+                slideFileName: slideFileUrl ? 'Slide thuyết trình bảo vệ' : null,
                 sourceCodeUrl: sourceCodeUrl.trim() || null,
                 notes: notes.trim() || null,
                 summary: notes.trim() || null,
@@ -215,8 +221,13 @@ export default function StudentArchiveActions({
 
     // Handler: Submit 4 final archive files
     const handleSubmitFinalArchive = async () => {
-        if (!finalReportFileUrl && !finalSourceCodeUrl) {
-            message.warning('Báo cáo hoàn chỉnh và mã nguồn là bắt buộc để nộp lưu chiểu.');
+        if (
+            !finalReportFileUrl.trim() ||
+            !finalSourceCodeUrl.trim() ||
+            !finalSlideFileUrl.trim() ||
+            !finalDemoVideoUrl.trim()
+        ) {
+            message.warning('Vui lòng cung cấp đầy đủ 4 thành phần bắt buộc: Báo cáo hoàn chỉnh, Mã nguồn, Slide bảo vệ và Video demo.');
             return;
         }
 
@@ -381,61 +392,81 @@ export default function StudentArchiveActions({
                     </div>
                 }
                 width={680}
+                centered
                 destroyOnHidden
             >
                 <div className="space-y-4 pt-2">
                     <Alert
                         type="info"
                         showIcon
-                        title="Yêu cầu nộp tài liệu trước buổi bảo vệ"
-                        description="Bắt buộc nộp đường dẫn tệp Báo cáo (PDF hoặc Word) trước buổi bảo vệ. Slide thuyết trình và Mã nguồn là tùy chọn, có thể nộp sớm hoặc bổ sung sau buổi báo cáo."
+                        title="Yêu cầu bắt buộc trước buổi bảo vệ"
+                        description="Cần cung cấp đầy đủ cả 2 bản Báo cáo (PDF và Word). Slide thuyết trình và Mã nguồn có thể nộp sớm hoặc bổ sung sau bảo vệ."
                     />
 
-                    <div className="space-y-3">
+                    <div className="space-y-3 rounded-xl border border-slate-200 bg-slate-50/70 p-4">
                         <div>
-                            <label className="font-semibold block text-slate-800 mb-1">
-                                Đường dẫn tệp Báo cáo khóa luận (PDF hoặc Word) (* bắt buộc):
+                            <label htmlFor="pre-report-pdf" className="font-semibold block text-slate-800 mb-1 text-xs">
+                                1. Đường dẫn tệp Báo cáo PDF (.pdf) <span className="text-rose-600">*</span>
                             </label>
                             <Input
-                                placeholder="https://drive.google.com/... hoặc đường dẫn tệp báo cáo"
+                                id="pre-report-pdf"
+                                placeholder="https://drive.google.com/.../bao-cao.pdf"
                                 value={reportFileUrl}
                                 onChange={(e) => setReportFileUrl(e.target.value)}
-                                prefix={<FileWordOutlined className="text-slate-400" />}
+                                prefix={<FilePdfOutlined className="text-rose-500" />}
                             />
                         </div>
 
                         <div>
-                            <label className="font-semibold block text-slate-800 mb-1">
-                                Đường dẫn Slide thuyết trình (tùy chọn — có thể bổ sung sau bảo vệ):
+                            <label htmlFor="pre-report-word" className="font-semibold block text-slate-800 mb-1 text-xs">
+                                2. Đường dẫn tệp Báo cáo Word (.docx) <span className="text-rose-600">*</span>
                             </label>
                             <Input
+                                id="pre-report-word"
+                                placeholder="https://drive.google.com/.../bao-cao.docx"
+                                value={reportWordFileUrl}
+                                onChange={(e) => setReportWordFileUrl(e.target.value)}
+                                prefix={<FileWordOutlined className="text-blue-600" />}
+                            />
+                        </div>
+
+                        <div>
+                            <label htmlFor="pre-slide" className="font-semibold block text-slate-800 mb-1 text-xs">
+                                3. Đường dẫn Slide thuyết trình (tùy chọn — có thể bổ sung sau bảo vệ)
+                            </label>
+                            <Input
+                                id="pre-slide"
                                 placeholder="https://drive.google.com/... hoặc slide thuyết trình"
                                 value={slideFileUrl}
                                 onChange={(e) => setSlideFileUrl(e.target.value)}
-                                prefix={<FilePptOutlined className="text-slate-400" />}
+                                prefix={<FilePptOutlined className="text-amber-500" />}
                             />
                         </div>
 
                         <div>
-                            <label className="font-semibold block text-slate-800 mb-1">
-                                Đường dẫn Mã nguồn dự án (tùy chọn — có thể bổ sung sau bảo vệ):
+                            <label htmlFor="pre-source" className="font-semibold block text-slate-800 mb-1 text-xs">
+                                4. Đường dẫn Mã nguồn dự án (tùy chọn — có thể bổ sung sau bảo vệ)
                             </label>
                             <Input
+                                id="pre-source"
                                 placeholder="https://github.com/..."
                                 value={sourceCodeUrl}
                                 onChange={(e) => setSourceCodeUrl(e.target.value)}
+                                prefix={<LinkOutlined className="text-slate-400" />}
                             />
                         </div>
 
                         <div>
-                            <label className="font-semibold block text-slate-800 mb-1">
-                                Ghi chú / Tóm tắt nội dung gửi GVHD:
+                            <label htmlFor="pre-notes" className="font-semibold block text-slate-800 mb-1 text-xs">
+                                Ghi chú / Tóm tắt nội dung gửi GVHD
                             </label>
                             <Input.TextArea
+                                id="pre-notes"
                                 rows={3}
                                 placeholder="Tóm tắt các điểm chính đã hoàn thiện..."
                                 value={notes}
                                 onChange={(e) => setNotes(e.target.value)}
+                                style={{ borderRadius: 8, resize: 'none' }}
                             />
                         </div>
                     </div>
@@ -469,6 +500,7 @@ export default function StudentArchiveActions({
                     </div>
                 }
                 width={720}
+                centered
                 destroyOnHidden
             >
                 <div className="space-y-4 pt-2">
@@ -504,10 +536,11 @@ export default function StudentArchiveActions({
                         </div>
 
                         <div>
-                            <label className="font-semibold block text-slate-800 mb-1">
-                                3. Slide báo cáo bảo vệ trước Hội đồng:
+                            <label htmlFor="final-slide" className="font-semibold block text-slate-800 mb-1">
+                                3. Slide báo cáo bảo vệ trước Hội đồng (* bắt buộc):
                             </label>
                             <Input
+                                id="final-slide"
                                 placeholder="Link slide thuyết trình (PPTX/PDF)"
                                 value={finalSlideFileUrl}
                                 onChange={(e) => setFinalSlideFileUrl(e.target.value)}
@@ -516,10 +549,11 @@ export default function StudentArchiveActions({
                         </div>
 
                         <div>
-                            <label className="font-semibold block text-slate-800 mb-1">
-                                4. Video demo vận hành sản phẩm thực tế:
+                            <label htmlFor="final-video" className="font-semibold block text-slate-800 mb-1">
+                                4. Video demo vận hành sản phẩm thực tế (* bắt buộc):
                             </label>
                             <Input
+                                id="final-video"
                                 placeholder="Link video demo (YouTube / Drive / MP4)"
                                 value={finalDemoVideoUrl}
                                 onChange={(e) => setFinalDemoVideoUrl(e.target.value)}
@@ -528,14 +562,16 @@ export default function StudentArchiveActions({
                         </div>
 
                         <div>
-                            <label className="font-semibold block text-slate-800 mb-1">
+                            <label htmlFor="final-notes" className="font-semibold block text-slate-800 mb-1">
                                 Tóm tắt kết quả và ghi chú bổ sung:
                             </label>
                             <Input.TextArea
+                                id="final-notes"
                                 rows={2}
                                 placeholder="Ghi chú thêm về hồ sơ nộp lưu chiểu..."
                                 value={finalNotes}
                                 onChange={(e) => setFinalNotes(e.target.value)}
+                                style={{ borderRadius: 8, resize: 'none' }}
                             />
                         </div>
                     </div>
@@ -569,6 +605,7 @@ export default function StudentArchiveActions({
                     </div>
                 }
                 width={700}
+                centered
                 destroyOnHidden
             >
                 {resolvedArchive ? (

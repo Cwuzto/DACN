@@ -611,4 +611,35 @@ describe('studentWorkItemService - buildStudentWorkState', () => {
         expect(doneItem).toBeDefined();
         expect(doneItem.sourceStatus).toBe('ADJUSTMENT_ISSUED');
     });
+
+    test('DECISION_ISSUED with active BM03 meetings prioritizes BM03_VIEW before optional BM02_A', () => {
+        const publishedAt = new Date('2026-10-08T10:00:00.000Z'); // 2 days before now
+        const state = buildStudentWorkState({
+            registration: {
+                id: 33,
+                status: 'DECISION_ISSUED',
+                decisionPublishedAt: publishedAt,
+                bm02aRequests: [],
+            },
+            semester: baseSemester,
+            tasks: [],
+            bm03Record: {
+                id: 1,
+                meetings: [
+                    { id: 1, meetingDate: new Date('2026-10-09T10:00:00.000Z'), advisorSignedAt: now },
+                    { id: 2, meetingDate: new Date('2026-10-10T08:00:00.000Z'), advisorSignedAt: now },
+                ],
+            },
+            allowedActions: ['REQUEST_TITLE_CHANGE'],
+            now,
+        });
+
+        const readyItems = state.workItems.filter((w) => w.bucket === 'READY');
+        expect(readyItems.length).toBe(2);
+        expect(readyItems[0].kind).toBe('BM03_VIEW');
+        expect(readyItems[0].target).toBe('/student/submissions?work=BM03');
+        expect(readyItems[1].kind).toBe('BM02_A');
+        expect(readyItems[1].isOptional).toBe(true);
+        expect(state.nextAction?.kind).toBe('BM03_VIEW');
+    });
 });

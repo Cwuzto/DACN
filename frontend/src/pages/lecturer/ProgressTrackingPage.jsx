@@ -384,16 +384,12 @@ export default function ProgressTrackingPage() {
         if (!studentCompletedWork.trim()) {
             errors.studentCompletedWork = 'Vui lòng nhập khối lượng công việc sinh viên đã thực hiện';
         }
-        if (!nextTasks.trim()) {
-            errors.nextTasks = 'Vui lòng nhập nhiệm vụ giao cho kỳ tiếp theo';
-        }
 
         if (Object.keys(errors).length > 0) {
             setMeetingErrors(errors);
             const firstKey = Object.keys(errors)[0];
             if (firstKey === 'meetingContent') meetingContentRef.current?.focus();
             else if (firstKey === 'studentCompletedWork') studentCompletedWorkRef.current?.focus();
-            else if (firstKey === 'nextTasks') nextTasksRef.current?.focus();
             message.warning('Vui lòng điền đầy đủ các thông tin bắt buộc.');
             return;
         }
@@ -411,7 +407,7 @@ export default function ProgressTrackingPage() {
                     discussionContent: meetingContent.trim(),
                     studentCompletedWork: studentCompletedWork.trim(),
                     remainingIssues: remainingIssues.trim() || undefined,
-                    nextTasks: nextTasks.trim(),
+                    nextTasks: nextTasks.trim() || '',
                     progressRating,
                     supersedesEntryId: editingMeetingId || undefined,
                 }],
@@ -1037,6 +1033,7 @@ export default function ProgressTrackingPage() {
                                                                         value={midtermComments}
                                                                         onChange={(e) => setMidtermComments(e.target.value)}
                                                                         placeholder="Nhận xét chi tiết khối lượng thực hiện, tiến độ và năng lực của sinh viên..."
+                                                                        style={{ borderRadius: 8, resize: 'none' }}
                                                                     />
                                                                 </div>
                                                                 <Button
@@ -1120,6 +1117,7 @@ export default function ProgressTrackingPage() {
                                                                         value={finalComments}
                                                                         onChange={(e) => setFinalComments(e.target.value)}
                                                                         placeholder="Tổng kết toàn bộ quá trình thực hiện đồ án của sinh viên..."
+                                                                        style={{ borderRadius: 8, resize: 'none' }}
                                                                     />
                                                                 </div>
                                                                 <Button
@@ -1353,7 +1351,7 @@ export default function ProgressTrackingPage() {
                                                 <thead>
                                                     <tr>
                                                         <th>Thành phần hồ sơ (4 tệp)</th>
-                                                        <th>Tên tệp & Mã kiểm tra SHA-256</th>
+                                                        <th>Tên tệp đính kèm</th>
                                                         <th>Phiên bản / Ngày nộp</th>
                                                         <th style={{ textAlign: 'right' }}>Thao tác</th>
                                                     </tr>
@@ -1384,11 +1382,6 @@ export default function ProgressTrackingPage() {
                                                                             <span style={{ fontSize: 12.5, fontWeight: 600 }}>
                                                                                 {doc?.fileName || (item.key === 'DEMO_VIDEO' ? resolvedUrl : 'Tệp đính kèm')}
                                                                             </span>
-                                                                            {checksum && (
-                                                                                <div style={{ fontSize: 10.5, fontFamily: 'monospace', color: 'var(--muted)' }}>
-                                                                                    SHA-256: {checksum.substring(0, 16)}...
-                                                                                </div>
-                                                                            )}
                                                                         </div>
                                                                     ) : (
                                                                         <span style={{ color: 'var(--muted)', fontSize: 12 }}>Chưa có tệp</span>
@@ -1459,6 +1452,7 @@ export default function ProgressTrackingPage() {
                                                 placeholder="Ghi nhận xét về báo cáo chỉnh sửa, tài liệu minh chứng, hoặc chỉ rõ các điểm sinh viên cần nộp lại..."
                                                 value={mentorReviewNotes}
                                                 onChange={(e) => setMentorReviewNotes(e.target.value)}
+                                                style={{ borderRadius: 8, resize: 'none' }}
                                             />
                                             <div style={{ marginTop: 12, display: 'flex', justifyContent: 'flex-end', gap: 10 }}>
                                                 <Button
@@ -1841,7 +1835,7 @@ export default function ProgressTrackingPage() {
                                         if (meetingErrors.meetingContent) setMeetingErrors(prev => ({ ...prev, meetingContent: undefined }));
                                     }}
                                     placeholder="Sinh viên báo cáo công việc thực hiện, kết quả đạt được, định hướng tuần tiếp theo..."
-                                    style={{ borderRadius: 8 }}
+                                    style={{ borderRadius: 8, resize: 'none' }}
                                 />
                                 {meetingErrors.meetingContent && (
                                     <div style={{ color: '#EF4444', fontSize: 12, marginTop: 4 }}>
@@ -1866,7 +1860,7 @@ export default function ProgressTrackingPage() {
                                         if (meetingErrors.studentCompletedWork) setMeetingErrors(prev => ({ ...prev, studentCompletedWork: undefined }));
                                     }}
                                     placeholder="Mô tả cụ thể module/tính năng/kết quả đã xong..."
-                                    style={{ borderRadius: 8 }}
+                                    style={{ borderRadius: 8, resize: 'none' }}
                                 />
                                 {meetingErrors.studentCompletedWork && (
                                     <div style={{ color: '#EF4444', fontSize: 12, marginTop: 4 }}>
@@ -1885,33 +1879,24 @@ export default function ProgressTrackingPage() {
                                     value={remainingIssues}
                                     onChange={(e) => setRemainingIssues(e.target.value)}
                                     placeholder="Khó khăn, lỗi kỹ thuật hoặc vướng mắc cần giải quyết..."
-                                    style={{ borderRadius: 8 }}
+                                    style={{ borderRadius: 8, resize: 'none' }}
                                 />
                             </div>
 
-                            {/* Next Tasks */}
+                            {/* Next Tasks (không bắt buộc) */}
                             <div>
                                 <label style={{ fontWeight: 600, fontSize: 13, color: '#334155', display: 'block', marginBottom: 6 }}>
-                                    Nhiệm vụ giao kỳ tiếp theo <span style={{ color: '#EF4444' }}>*</span>:
+                                    Nhiệm vụ giao kỳ tiếp theo:
                                 </label>
                                 <Input.TextArea
                                     ref={nextTasksRef}
                                     id="bm03-nexttasks"
                                     rows={2}
                                     value={nextTasks}
-                                    status={meetingErrors.nextTasks ? 'error' : ''}
-                                    onChange={(e) => {
-                                        setNextTasks(e.target.value);
-                                        if (meetingErrors.nextTasks) setMeetingErrors(prev => ({ ...prev, nextTasks: undefined }));
-                                    }}
-                                    placeholder="Các đầu việc sinh viên cần thực hiện cho buổi hướng dẫn kế tiếp..."
-                                    style={{ borderRadius: 8 }}
+                                    onChange={(e) => setNextTasks(e.target.value)}
+                                    placeholder="Các đầu việc sinh viên cần thực hiện cho buổi hướng dẫn kế tiếp (không bắt buộc)..."
+                                    style={{ borderRadius: 8, resize: 'none' }}
                                 />
-                                {meetingErrors.nextTasks && (
-                                    <div style={{ color: '#EF4444', fontSize: 12, marginTop: 4 }}>
-                                        {meetingErrors.nextTasks}
-                                    </div>
-                                )}
                             </div>
                         </div>
 

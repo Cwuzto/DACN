@@ -639,10 +639,27 @@ const getStudentDashboard = async (req, res, next) => {
         }
 
         const registrationInclude = {
-            student: { select: { id: true, fullName: true, code: true } },
+            student: {
+                select: {
+                    id: true,
+                    fullName: true,
+                    code: true,
+                    studentProfile: { select: { className: true, academicYear: true } },
+                },
+            },
             topic: {
                 include: {
-                    mentor: { select: { fullName: true } },
+                    mentor: {
+                        select: {
+                            id: true,
+                            fullName: true,
+                            email: true,
+                            academicTitle: true,
+                            department: true,
+                            phone: true,
+                            avatarUrl: true,
+                        },
+                    },
                 },
             },
             tasks: {
@@ -667,7 +684,18 @@ const getStudentDashboard = async (req, res, next) => {
                     },
                 },
             },
-            bm03Record: true,
+            bm03Record: {
+                include: {
+                    meetings: {
+                        orderBy: [{ meetingDate: 'asc' }, { id: 'asc' }],
+                        include: {
+                            supersededBy: { select: { id: true } },
+                        },
+                    },
+                    midtermStageEvaluation: true,
+                    finalStageEvaluation: true,
+                },
+            },
             currentBM02Submission: true,
             bm02aRequests: {
                 orderBy: { createdAt: 'desc' },
@@ -802,7 +830,7 @@ const getStudentDashboard = async (req, res, next) => {
             }
         }
 
-        // 3. mentorScore: Lấy điểm số thực tế (nếu có) và mentorConclusion từ BM04Evaluation
+        // 3. mentorScore: Lấy điểm số thực tế (nếu có) và mentorConclusion từ BM04Evaluation (chỉ khi đã lập/ký chính thức)
         let mentorScore = null;
         let mentorConclusion = null;
         const bm04 = registration.bm04Evaluation || (
@@ -810,7 +838,8 @@ const getStudentDashboard = async (req, res, next) => {
                 ? await prisma.bM04Evaluation.findUnique({ where: { registrationId: registration.id } })
                 : null
         );
-        if (bm04) {
+        const isOfficialBm04 = Boolean(bm04 && bm04.status !== 'DRAFT');
+        if (isOfficialBm04) {
             if (typeof bm04.score === 'number' && Number.isFinite(bm04.score)) {
                 mentorScore = bm04.score;
             } else if (typeof bm04.finalScore === 'number' && Number.isFinite(bm04.finalScore)) {
@@ -823,8 +852,20 @@ const getStudentDashboard = async (req, res, next) => {
             mentorConclusion = bm04.conclusion || bm04.programOutcome || null;
         }
 
-        // 4. mentorFullName
-        const mentorFullName = registration.topic?.mentor?.fullName || null;
+        // 4. mentor info
+        const rawMentor = registration.topic?.mentor || null;
+        const mentorFullName = rawMentor?.fullName || null;
+        const mentorInfo = rawMentor
+            ? {
+                id: rawMentor.id ?? null,
+                fullName: rawMentor.fullName || null,
+                email: rawMentor.email || null,
+                academicTitle: rawMentor.academicTitle || null,
+                department: rawMentor.department || null,
+                phone: rawMentor.phone || null,
+                avatarUrl: rawMentor.avatarUrl || null,
+            }
+            : null;
 
         const tasks = formattedTasks;
         const now = new Date();
@@ -978,7 +1019,37 @@ const getStudentDashboard = async (req, res, next) => {
             now,
         });
         const nextAction = workState.nextAction;
-        const topicDecision = buildTopicDecisionInfo(registration);
+        let topicDecision = buildTopicDecisionInfo(registration);
+        if (
+            !topicDecision?.decisionId
+            && registration.decisionNumber
+            && typeof prisma.topicAssignmentDecision?.findFirst === 'function'
+        ) {
+            const matchedDecision = await prisma.topicAssignmentDecision.findFirst({
+                where: {
+                    semesterId: registration.semesterId,
+                    decisionNumber: registration.decisionNumber,
+                    status: 'PUBLISHED',
+                    items: { some: { registrationId: registration.id } },
+                },
+                select: {
+                    id: true,
+                    decisionNumber: true,
+                    decisionDate: true,
+                    decisionPublishedAt: true,
+                    fileUrl: true,
+                },
+            });
+            if (matchedDecision) {
+                topicDecision = buildTopicDecisionInfo({
+                    ...registration,
+                    topicAssignmentDecisionItem: {
+                        decisionId: matchedDecision.id,
+                        decision: matchedDecision,
+                    },
+                });
+            }
+        }
 
         res.json({
             success: true,
@@ -1000,11 +1071,12 @@ const getStudentDashboard = async (req, res, next) => {
                     decisionPublishedAt: topicDecision?.decisionPublishedAt ?? registration.decisionPublishedAt ?? null,
                     titleAdjustmentDeadline: topicDecision?.titleAdjustmentDeadline ?? null,
                     decisionFileUrl: topicDecision?.decisionFileUrl ?? null,
-                    bm04SignedAt: bm04 && bm04.status !== 'DRAFT' ? (bm04.signedAt || bm04.createdAt || null) : null,
+                    bm04SignedAt: isOfficialBm04 ? (bm04.signedAt || bm04.createdAt || null) : null,
                     adjustedTitle: registration.adjustedTitle,
                     mentorScore,
                     mentorConclusion,
                     mentorFullName,
+                    mentor: mentorInfo,
                     meetingLogsCount,
                     tasks: formattedTasks,
                     topic: registration.topic
@@ -1012,6 +1084,7 @@ const getStudentDashboard = async (req, res, next) => {
                             title: registration.adjustedTitle || registration.topic.title,
                             originalTitle: registration.topic.title,
                             mentorName: mentorFullName || 'Chưa rõ',
+                            mentor: mentorInfo,
                             topicCode: `DT-${String(registration.topic.id).padStart(3, '0')}`,
                         }
                         : null,
@@ -1040,7 +1113,9 @@ const getStudentDashboard = async (req, res, next) => {
                 tasks: formattedTasks,
                 meetingLogsCount,
                 mentorScore,
+                mentorConclusion,
                 mentorFullName,
+                mentor: mentorInfo,
             },
         });
     } catch (error) {

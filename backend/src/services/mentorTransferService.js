@@ -1,6 +1,7 @@
 const crypto = require('crypto');
 const prisma = require('../config/database');
 const { WorkflowTransitionError } = require('./registrationTransitionService');
+const { safeNotifyMany } = require('./notificationService');
 
 const TRANSFER_SCOPE = 'mentor-transfer-command';
 
@@ -67,7 +68,8 @@ async function transferMentor(input, options = {}) {
         actorId: input.actorId,
     });
 
-    return await db.$transaction(async (tx) => {
+    let postCommitMeta = null;
+    const response = await db.$transaction(async (tx) => {
         const retry = await findReceipt(tx, TRANSFER_SCOPE, key, commandHash);
         if (retry) return retry;
 
@@ -75,6 +77,7 @@ async function transferMentor(input, options = {}) {
             where: { id: input.registrationId },
             include: {
                 topic: true,
+                student: { select: { id: true, fullName: true, code: true } },
                 bm04Evaluation: true,
             },
         });
@@ -158,8 +161,69 @@ async function transferMentor(input, options = {}) {
             response,
         });
 
+        postCommitMeta = {
+            transferId: transferRecord.id,
+            registrationId: registration.id,
+            studentId: registration.studentId || registration.student?.id,
+            studentLabel: registration.student?.fullName || registration.student?.code || 'Sinh viên',
+            topicTitle: registration.topic?.title || '',
+            previousMentorId,
+            newMentorId,
+            newMentorName: newMentor.fullName,
+            reason: String(input.reason).trim(),
+        };
+
         return response;
     });
+
+    if (postCommitMeta) {
+        const {
+            transferId,
+            studentId,
+            studentLabel,
+            topicTitle,
+            previousMentorId: prevId,
+            newMentorId: nextId,
+            newMentorName,
+            reason,
+        } = postCommitMeta;
+        const rows = [];
+        if (studentId) {
+            rows.push({
+                userId: studentId,
+                title: 'Thay đổi Giảng viên hướng dẫn đồ án',
+                content: `Đề tài "${topicTitle}" của bạn đã được chuyển sang giảng viên hướng dẫn mới: ${newMentorName}. Lý do: ${reason}.`,
+                type: 'REGISTRATION',
+                referenceUrl: '/student/topics',
+                dedupeKey: `mentor-transfer:${transferId}:stu:${studentId}`,
+            });
+        }
+        if (prevId) {
+            rows.push({
+                userId: prevId,
+                title: 'Chuyển giao sinh viên hướng dẫn',
+                content: `Sinh viên ${studentLabel} (đề tài "${topicTitle}") đã được chuyển sang GVHD ${newMentorName}. Lý do: ${reason}.`,
+                type: 'REGISTRATION',
+                referenceUrl: '/lecturer/students',
+                dedupeKey: `mentor-transfer:${transferId}:prev:${prevId}`,
+            });
+        }
+        if (nextId) {
+            rows.push({
+                userId: nextId,
+                title: 'Được phân công tiếp nhận sinh viên hướng dẫn',
+                content: `Bạn được điều chuyển hướng dẫn sinh viên ${studentLabel} với đề tài "${topicTitle}". Lý do: ${reason}.`,
+                type: 'REGISTRATION',
+                referenceUrl: '/lecturer/students',
+                dedupeKey: `mentor-transfer:${transferId}:next:${nextId}`,
+            });
+        }
+        if (rows.length > 0) {
+            await safeNotifyMany(rows, 'transferMentor');
+        }
+    }
+
+    return response;
 }
 
 module.exports = {

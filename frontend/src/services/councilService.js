@@ -201,6 +201,14 @@ const councilService = {
         }
     },
 
+    confirmSingleCouncilAssignment: async (councilId) => {
+        try {
+            return await api.post(`/councils/${councilId}/confirm-assignment`);
+        } catch (error) {
+            throw wrapServiceError(error, 'Lỗi khi xác nhận phân công hội đồng bảo vệ');
+        }
+    },
+
     confirmAndPublishDefenseSchedule: async (councilId, data = {}) => {
         try {
             return await api.post(`/councils/${councilId}/confirm-and-publish-schedule`, data);

@@ -10,7 +10,11 @@ const {
 const { resolveEffectiveTopicTitle } = require('./topicTitleResolverService');
 const { recordSignatureEvent, computeCanonicalPayloadHash } = require('./electronicSignatureService');
 const { generateImmutableAcademicPdf } = require('./academicPdfService');
-const { safeNotify } = require('./notificationService');
+const { safeNotify, safeNotifyMany } = require('./notificationService');
+const {
+    resolveAcademicAffairsArchiveReviewers,
+    resolveClearanceCertificateSigners,
+} = require('./notificationRoutingService');
 
 // Only an approved defense outcome can enter the post-defense archive flow.
 // DEFENDED remains as a read-only legacy compatibility status; score alone is
@@ -540,43 +544,97 @@ async function reviewArchiveByMentor(input, options = {}) {
         });
 
         const studentId = registration.studentId || registration.student?.id;
+        let postCommitMeta = null;
         if (studentId) {
-            if (status === 'APPROVED') {
-                await safeNotify({
-                    userId: studentId,
-                    title: 'GVHD đã duyệt chuyên môn hồ sơ lưu chiểu',
-                    content: nextArchiveStatus === 'PENDING_INSTITUTE_SIGNATURE'
-                        ? 'Hồ sơ lưu chiểu của bạn đã được cả GVHD và Giáo vụ phê duyệt, đang chờ Viện trưởng ký Giấy xác nhận hoàn thành.'
-                        : 'GVHD đã phê duyệt chuyên môn hồ sơ lưu chiểu (tầng 1). Hồ sơ đang chờ Giáo vụ kiểm tra thủ tục.',
-                    type: 'APPROVAL',
-                    referenceUrl: '/student/grades',
-                }, 'reviewArchiveByMentor:APPROVED');
-            } else if (status === 'REVISION_REQUIRED') {
-                await safeNotify({
-                    userId: studentId,
-                    title: 'Hồ sơ lưu chiểu cần chỉnh sửa bổ sung',
-                    content: notes ? `Hồ sơ lưu chiểu cần chỉnh sửa bổ sung. Ghi chú: ${notes}` : 'Hồ sơ lưu chiểu cần chỉnh sửa bổ sung theo yêu cầu của GVHD.',
-                    type: 'SUBMISSION',
-                    referenceUrl: '/student/grades',
-                }, 'reviewArchiveByMentor:REVISION_REQUIRED');
-            } else if (status === 'REJECTED') {
-                await safeNotify({
-                    userId: studentId,
-                    title: 'Hồ sơ lưu chiểu chuyên môn bị từ chối',
-                    content: notes ? `Hồ sơ lưu chiểu chuyên môn bị từ chối. Ghi chú: ${notes}` : 'Hồ sơ lưu chiểu chuyên môn bị từ chối bởi GVHD.',
-                    type: 'SUBMISSION',
-                    referenceUrl: '/student/grades',
-                }, 'reviewArchiveByMentor:REJECTED');
-            }
+            postCommitMeta = {
+                studentId,
+                registrationId: registration.id,
+                semesterId: registration.semesterId,
+                studentLabel: registration.student?.fullName || registration.student?.code || 'Sinh viên',
+                topicTitle: registration.topic?.title || '',
+                stateVersion: registration.stateVersion || 0,
+            };
         }
 
-        return updatedArchive;
+        return { updatedArchive, postCommitMeta };
     };
 
-    if (options.tx) {
-        return execute(options.tx);
+    const { updatedArchive, postCommitMeta } = options.tx
+        ? await execute(options.tx)
+        : await db.$transaction(execute);
+
+    if (postCommitMeta) {
+        const { studentId, registrationId, semesterId, studentLabel, topicTitle, stateVersion } = postCommitMeta;
+        if (status === 'APPROVED') {
+            await safeNotify({
+                userId: studentId,
+                title: 'GVHD đã duyệt chuyên môn hồ sơ lưu chiểu',
+                content: updatedArchive.status === 'PENDING_INSTITUTE_SIGNATURE'
+                    ? 'Hồ sơ lưu chiểu của bạn đã được cả GVHD và Giáo vụ phê duyệt, đang chờ Viện trưởng ký Giấy xác nhận hoàn thành.'
+                    : 'GVHD đã phê duyệt chuyên môn hồ sơ lưu chiểu (tầng 1). Hồ sơ đang chờ Giáo vụ kiểm tra thủ tục.',
+                type: 'APPROVAL',
+                referenceUrl: '/student/grades',
+            }, 'reviewArchiveByMentor:APPROVED');
+
+            if (updatedArchive.status === 'MENTOR_APPROVED') {
+                const aaIds = await resolveAcademicAffairsArchiveReviewers({
+                    semesterId,
+                    excludeUserIds: [mentorId],
+                    db,
+                });
+                if (aaIds.length > 0) {
+                    await safeNotifyMany(
+                        aaIds.map((userId) => ({
+                            userId,
+                            title: 'Hồ sơ lưu chiểu chờ Giáo vụ duyệt thủ tục (Tầng 2)',
+                            content: `GVHD đã duyệt chuyên môn hồ sơ lưu chiểu của ${studentLabel}${topicTitle ? ` ("${topicTitle}")` : ''}. Vui lòng kiểm tra thủ tục và thành phần hồ sơ.`,
+                            type: 'APPROVAL',
+                            referenceUrl: '/lecturer/institute',
+                            dedupeKey: `archive-tier2-ready:${registrationId}:v${stateVersion}:u:${userId}`,
+                        })),
+                        'reviewArchiveByMentor:notifyAcademicAffairs',
+                    );
+                }
+            } else if (updatedArchive.status === 'PENDING_INSTITUTE_SIGNATURE') {
+                const signerIds = await resolveClearanceCertificateSigners({
+                    semesterId,
+                    excludeUserIds: [mentorId],
+                    db,
+                });
+                if (signerIds.length > 0) {
+                    await safeNotifyMany(
+                        signerIds.map((userId) => ({
+                            userId,
+                            title: 'Hồ sơ lưu chiểu chờ Viện trưởng ký Giấy xác nhận',
+                            content: `Hồ sơ lưu chiểu của ${studentLabel}${topicTitle ? ` ("${topicTitle}")` : ''} đã đủ 4 thành phần và qua cả GVHD lẫn Giáo vụ, sẵn sàng ký Giấy xác nhận hoàn thành.`,
+                            type: 'APPROVAL',
+                            referenceUrl: '/lecturer/institute',
+                            dedupeKey: `archive-cert-ready:${registrationId}:v${stateVersion}:u:${userId}`,
+                        })),
+                        'reviewArchiveByMentor:notifyDirector',
+                    );
+                }
+            }
+        } else if (status === 'REVISION_REQUIRED') {
+            await safeNotify({
+                userId: studentId,
+                title: 'Hồ sơ lưu chiểu cần chỉnh sửa bổ sung',
+                content: notes ? `Hồ sơ lưu chiểu cần chỉnh sửa bổ sung. Ghi chú: ${notes}` : 'Hồ sơ lưu chiểu cần chỉnh sửa bổ sung theo yêu cầu của GVHD.',
+                type: 'SUBMISSION',
+                referenceUrl: '/student/grades',
+            }, 'reviewArchiveByMentor:REVISION_REQUIRED');
+        } else if (status === 'REJECTED') {
+            await safeNotify({
+                userId: studentId,
+                title: 'Hồ sơ lưu chiểu chuyên môn bị từ chối',
+                content: notes ? `Hồ sơ lưu chiểu chuyên môn bị từ chối. Ghi chú: ${notes}` : 'Hồ sơ lưu chiểu chuyên môn bị từ chối bởi GVHD.',
+                type: 'SUBMISSION',
+                referenceUrl: '/student/grades',
+            }, 'reviewArchiveByMentor:REJECTED');
+        }
     }
-    return db.$transaction(execute);
+
+    return updatedArchive;
 }
 
 /**
@@ -721,43 +779,78 @@ async function reviewArchiveByAcademicAffairs(input, options = {}) {
         });
 
         const studentId = registration.studentId || registration.student?.id;
+        let postCommitMeta = null;
         if (studentId) {
-            if (status === 'APPROVED') {
-                await safeNotify({
-                    userId: studentId,
-                    title: 'Giáo vụ đã duyệt thủ tục hồ sơ lưu chiểu',
-                    content: nextArchiveStatus === 'PENDING_INSTITUTE_SIGNATURE'
-                        ? 'Hồ sơ lưu chiểu của bạn đã được cả GVHD và Giáo vụ phê duyệt, đang chờ Viện trưởng ký Giấy xác nhận hoàn thành.'
-                        : 'Giáo vụ đã phê duyệt thủ tục hồ sơ lưu chiểu (tầng 2). Hồ sơ đang chờ GVHD xác nhận chuyên môn.',
-                    type: 'APPROVAL',
-                    referenceUrl: '/student/grades',
-                }, 'reviewArchiveByAcademicAffairs:APPROVED');
-            } else if (status === 'REVISION_REQUIRED') {
-                await safeNotify({
-                    userId: studentId,
-                    title: 'Hồ sơ lưu chiểu cần bổ sung thủ tục (Giáo vụ)',
-                    content: notes ? `Hồ sơ lưu chiểu cần bổ sung thủ tục (Giáo vụ). Ghi chú: ${notes}` : 'Hồ sơ lưu chiểu cần bổ sung thủ tục theo yêu cầu của Giáo vụ.',
-                    type: 'SUBMISSION',
-                    referenceUrl: '/student/grades',
-                }, 'reviewArchiveByAcademicAffairs:REVISION_REQUIRED');
-            } else if (status === 'REJECTED') {
-                await safeNotify({
-                    userId: studentId,
-                    title: 'Hồ sơ lưu chiểu bị từ chối (Giáo vụ)',
-                    content: notes ? `Hồ sơ lưu chiểu bị từ chối (Giáo vụ). Ghi chú: ${notes}` : 'Hồ sơ lưu chiểu bị từ chối bởi Giáo vụ.',
-                    type: 'SUBMISSION',
-                    referenceUrl: '/student/grades',
-                }, 'reviewArchiveByAcademicAffairs:REJECTED');
-            }
+            postCommitMeta = {
+                studentId,
+                registrationId: registration.id,
+                semesterId: registration.semesterId,
+                studentLabel: registration.student?.fullName || registration.student?.code || 'Sinh viên',
+                topicTitle: registration.topic?.title || '',
+                stateVersion: registration.stateVersion || 0,
+            };
         }
 
-        return updatedArchive;
+        return { updatedArchive, postCommitMeta };
     };
 
-    if (options.tx) {
-        return execute(options.tx);
+    const { updatedArchive, postCommitMeta } = options.tx
+        ? await execute(options.tx)
+        : await db.$transaction(execute);
+
+    if (postCommitMeta) {
+        const { studentId, registrationId, semesterId, studentLabel, topicTitle, stateVersion } = postCommitMeta;
+        if (status === 'APPROVED') {
+            await safeNotify({
+                userId: studentId,
+                title: 'Giáo vụ đã duyệt thủ tục hồ sơ lưu chiểu',
+                content: updatedArchive.status === 'PENDING_INSTITUTE_SIGNATURE'
+                    ? 'Hồ sơ lưu chiểu của bạn đã được cả GVHD và Giáo vụ phê duyệt, đang chờ Viện trưởng ký Giấy xác nhận hoàn thành.'
+                    : 'Giáo vụ đã phê duyệt thủ tục hồ sơ lưu chiểu (tầng 2). Hồ sơ đang chờ GVHD xác nhận chuyên môn.',
+                type: 'APPROVAL',
+                referenceUrl: '/student/grades',
+            }, 'reviewArchiveByAcademicAffairs:APPROVED');
+
+            if (updatedArchive.status === 'PENDING_INSTITUTE_SIGNATURE') {
+                const signerIds = await resolveClearanceCertificateSigners({
+                    semesterId,
+                    excludeUserIds: [reviewerId],
+                    db,
+                });
+                if (signerIds.length > 0) {
+                    await safeNotifyMany(
+                        signerIds.map((userId) => ({
+                            userId,
+                            title: 'Hồ sơ lưu chiểu chờ Viện trưởng ký Giấy xác nhận',
+                            content: `Hồ sơ lưu chiểu của ${studentLabel}${topicTitle ? ` ("${topicTitle}")` : ''} đã đủ 4 thành phần và qua cả GVHD lẫn Giáo vụ, sẵn sàng ký Giấy xác nhận hoàn thành.`,
+                            type: 'APPROVAL',
+                            referenceUrl: '/lecturer/institute',
+                            dedupeKey: `archive-cert-ready:${registrationId}:v${stateVersion}:u:${userId}`,
+                        })),
+                        'reviewArchiveByAcademicAffairs:notifyDirector',
+                    );
+                }
+            }
+        } else if (status === 'REVISION_REQUIRED') {
+            await safeNotify({
+                userId: studentId,
+                title: 'Hồ sơ lưu chiểu cần bổ sung thủ tục (Giáo vụ)',
+                content: notes ? `Hồ sơ lưu chiểu cần bổ sung thủ tục (Giáo vụ). Ghi chú: ${notes}` : 'Hồ sơ lưu chiểu cần bổ sung thủ tục theo yêu cầu của Giáo vụ.',
+                type: 'SUBMISSION',
+                referenceUrl: '/student/grades',
+            }, 'reviewArchiveByAcademicAffairs:REVISION_REQUIRED');
+        } else if (status === 'REJECTED') {
+            await safeNotify({
+                userId: studentId,
+                title: 'Hồ sơ lưu chiểu bị từ chối (Giáo vụ)',
+                content: notes ? `Hồ sơ lưu chiểu bị từ chối (Giáo vụ). Ghi chú: ${notes}` : 'Hồ sơ lưu chiểu bị từ chối bởi Giáo vụ.',
+                type: 'SUBMISSION',
+                referenceUrl: '/student/grades',
+            }, 'reviewArchiveByAcademicAffairs:REJECTED');
+        }
     }
-    return db.$transaction(execute);
+
+    return updatedArchive;
 }
 
 /**
@@ -995,27 +1088,29 @@ async function signClearanceCertificateByInstituteDirector(input, options = {}) 
         }, { tx, uploadService: options.uploadService });
 
         const studentId = registration.studentId || registration.student?.id;
-        if (studentId) {
-            await safeNotify({
-                userId: studentId,
-                title: 'Giấy xác nhận hoàn thành đồ án tốt nghiệp đã được cấp',
-                content: `Chúc mừng bạn đã hoàn thành xuất sắc đồ án tốt nghiệp! Viện trưởng đã ký Giấy xác nhận hoàn thành số ${certificateNumber}. Bạn có thể tải giấy xác nhận PDF chính thức ngay bây giờ.`,
-                type: 'SYSTEM',
-            }, 'signClearanceCertificateByInstituteDirector');
-        }
 
         return {
             archive: updatedArchive,
             registration: updatedRegistration,
             signatureEvent: sigEvent,
             certificatePdf: pdfResult,
+            _notifyStudentId: studentId,
+            _certNumber: certificateNumber,
         };
     };
 
-    if (options.tx) {
-        return execute(options.tx);
+    const txOut = options.tx ? await execute(options.tx) : await db.$transaction(execute);
+    const { _notifyStudentId, _certNumber, ...cleanResult } = txOut;
+    if (_notifyStudentId) {
+        await safeNotify({
+            userId: _notifyStudentId,
+            title: 'Giấy xác nhận hoàn thành đồ án tốt nghiệp đã được cấp',
+            content: `Chúc mừng bạn đã hoàn thành xuất sắc đồ án tốt nghiệp! Viện trưởng đã ký Giấy xác nhận hoàn thành số ${_certNumber}. Bạn có thể tải giấy xác nhận PDF chính thức ngay bây giờ.`,
+            type: 'APPROVAL',
+            referenceUrl: '/student/grades',
+        }, 'signClearanceCertificateByInstituteDirector');
     }
-    return db.$transaction(execute);
+    return cleanResult;
 }
 
 module.exports = {

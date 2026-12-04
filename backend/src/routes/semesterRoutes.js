@@ -21,6 +21,12 @@ router.patch(
     semesterController.toggleSemesterRegistration
 );
 router.post(
+    '/:id/complete',
+    authenticate,
+    authorizePermission(PERMISSIONS.SEMESTER_MANAGE),
+    semesterController.completeSemester
+);
+router.post(
     ['/:id/issue-decision', '/:id/decisions'],
     authenticate,
     authorizePermission(PERMISSIONS.PROJECT_ASSIGNMENT_PUBLISH),

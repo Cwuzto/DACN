@@ -101,7 +101,9 @@ function checkAssignment(assignment, user, permSet, context = {}) {
     if (type === 'outlineCouncil' || assignment.requiresOutlineCouncil) {
         return Boolean(
             user?.hasOutlineCouncilAssignment ||
-            context?.hasOutlineCouncilAssignment
+            context?.hasOutlineCouncilAssignment ||
+            permSet.has('OUTLINE_COUNCIL_MANAGE') ||
+            permSet.has('VIEW_COUNCIL_ASSIGNMENTS')
         );
     }
 

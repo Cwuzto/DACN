@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import {
     AutoComplete,
     Button,
@@ -159,6 +160,7 @@ const TEMPLATE_ACCENT_STYLES = [
 ];
 
 function NotificationCenterPage() {
+    const navigate = useNavigate();
     const user = useAuthStore((state) => state.user);
     const scope = queryKeys.scope(user);
 
@@ -473,7 +475,14 @@ function NotificationCenterPage() {
                         </div>
                     </div>
 
-                    <div className="flex items-center gap-2 shrink-0">
+                    <div className="flex items-center gap-2 shrink-0 flex-wrap">
+                        <Button
+                            icon={<BellOutlined />}
+                            onClick={() => navigate('/admin/my-notifications')}
+                            className="!bg-white/15 hover:!bg-white/25 !text-white !border-white/30 !rounded-xl !font-medium !shadow-none"
+                        >
+                            Hộp thư cá nhân
+                        </Button>
                         <Button
                             icon={<ReloadOutlined />}
                             loading={historyQuery.isFetching || templatesQuery.isFetching}
@@ -1078,7 +1087,7 @@ function NotificationCenterPage() {
                 <div className="bg-teal-50 text-teal-900 p-3 rounded-xl mb-4 text-xs border border-teal-200 flex gap-2.5">
                     <InfoCircleOutlined className="text-teal-600 mt-0.5 shrink-0" />
                     <p className="m-0">
-                        Mẫu thông báo được hệ thống kích hoạt tự động theo các sự kiện học vụ (gán hội đồng, duyệt đề tài, mở đăng ký, nhắc hạn).
+                        Mẫu thông báo được tác vụ nền của hệ thống tự động sử dụng khi nhắc nhiệm vụ sắp đến hạn và cảnh báo nhiệm vụ quá hạn cho sinh viên, giảng viên hướng dẫn.
                     </p>
                 </div>
                 <Form form={templateForm} layout="vertical">

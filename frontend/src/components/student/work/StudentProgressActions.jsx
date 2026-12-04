@@ -2,15 +2,13 @@ import React, { useState, useMemo } from 'react';
 import {
     Button,
     Modal,
-    Drawer,
+    Collapse,
     Alert,
     message,
     Tag,
     Radio,
     Input,
     Space,
-    Divider,
-    Table,
 } from 'antd';
 import {
     FileDoneOutlined,
@@ -23,10 +21,13 @@ import {
     AuditOutlined,
     CloseOutlined,
     ClockCircleOutlined,
-    InfoCircleOutlined,
     CalendarOutlined,
+    EnvironmentOutlined,
+    VideoCameraOutlined,
+    DownOutlined,
+    UpOutlined,
+    MessageOutlined,
     UserOutlined,
-    ReloadOutlined,
 } from '@ant-design/icons';
 import dayjs from 'dayjs';
 import { useQueryClient } from '@tanstack/react-query';
@@ -81,10 +82,11 @@ export default function StudentProgressActions({
     const [bm03AckModalOpen, setBm03AckModalOpen] = useState(false);
     const [bm03AckAction, setBm03AckAction] = useState('ACKNOWLEDGED');
     const [bm03AckComment, setBm03AckComment] = useState('');
+    const [bm03AckTouched, setBm03AckTouched] = useState(false);
     const [ackSubmitting, setAckSubmitting] = useState(false);
 
-    // State for BM03 Diary / Meeting Entries Drawer
-    const [meetingDrawerOpen, setMeetingDrawerOpen] = useState(false);
+    // State for Inline BM03 Meeting Timeline (Bento Collapse — no Drawer)
+    const [expandedSessionKeys, setExpandedSessionKeys] = useState(null);
 
     // State for Checkpoint Signing / Appeal Modal
     const [checkpointSignModalOpen, setCheckpointSignModalOpen] = useState(false);
@@ -115,6 +117,22 @@ export default function StudentProgressActions({
                 return (a?.id || 0) - (b?.id || 0);
             });
     }, [bm03Record, meetingLogs]);
+
+    const allSessionKeys = useMemo(
+        () => activeMeetingLogs.map((entry, idx) => String(entry.id || `meeting-${idx}`)),
+        [activeMeetingLogs]
+    );
+
+    const effectiveExpandedKeys = useMemo(() => {
+        if (Array.isArray(expandedSessionKeys)) return expandedSessionKeys;
+        if (allSessionKeys.length === 0) return [];
+        if (allSessionKeys.length <= 2) return allSessionKeys;
+        // Mặc định mở buổi mới nhất để sinh viên đọc ngay, tránh che màn hình
+        return [allSessionKeys[allSessionKeys.length - 1]];
+    }, [expandedSessionKeys, allSessionKeys]);
+
+    const isAllExpanded =
+        allSessionKeys.length > 0 && effectiveExpandedKeys.length === allSessionKeys.length;
 
     // Check BM03 data existence (hide View/Print buttons when no progress data exists)
     const hasBm03Data = Boolean(
@@ -186,6 +204,7 @@ export default function StudentProgressActions({
     const handleStudentAckBM03 = async (actionToSubmit) => {
         const action = actionToSubmit || bm03AckAction;
         if (action === 'DECLINED_TO_ACKNOWLEDGE' && !bm03AckComment.trim()) {
+            setBm03AckTouched(true);
             message.warning('Bắt buộc nhập lý do khi từ chối ký xác nhận.');
             return;
         }
@@ -209,6 +228,7 @@ export default function StudentProgressActions({
                 message.success('Đã gửi phản hồi xác nhận Phiếu theo dõi tiến độ thành công!');
                 setBm03AckModalOpen(false);
                 setBm03AckComment('');
+                setBm03AckTouched(false);
                 await handleSuccessCallback();
             } else {
                 message.error(res.message || 'Không thể gửi phản hồi xác nhận Phiếu theo dõi tiến độ.');
@@ -283,7 +303,33 @@ export default function StudentProgressActions({
     };
 
     return (
-        <div className="student-progress-actions py-2" data-testid="student-progress-actions">
+        <div className="student-progress-actions py-2 space-y-3" data-testid="student-progress-actions">
+            {hasBm03Data && (
+                <div className="p-3.5 rounded-xl border border-slate-200 bg-slate-50/80 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-700">
+                    <div className="flex flex-wrap items-center gap-2">
+                        <Tag color="cyan" className="m-0 font-semibold">
+                            {activeMeetingLogs.length} buổi hướng dẫn
+                        </Tag>
+                        <Tag color="success" className="m-0">
+                            {activeMeetingLogs.filter((m) => Boolean(m?.advisorSignedAt || m?.isLocked)).length} buổi đã ký khóa
+                        </Tag>
+                        {bm03Record?.midtermStageEvaluation?.decision && (
+                            <Tag color={bm03Record.midtermStageEvaluation.decision === 'PASS' ? 'processing' : 'error'} className="m-0">
+                                Giữa kỳ: {bm03Record.midtermStageEvaluation.decision === 'PASS' ? 'Đạt' : 'Cần lưu ý'}
+                            </Tag>
+                        )}
+                        {bm03Record?.finalStageEvaluation?.decision && (
+                            <Tag color={bm03Record.finalStageEvaluation.decision === 'PASS' ? 'purple' : 'error'} className="m-0">
+                                Cuối kỳ: {bm03Record.finalStageEvaluation.decision === 'PASS' ? 'Đạt' : 'Cần lưu ý'}
+                            </Tag>
+                        )}
+                    </div>
+                    <span className="text-slate-500">
+                        Nhấp vào từng buổi bên dưới để xem đầy đủ nội dung GVHD ghi nhận.
+                    </span>
+                </div>
+            )}
+
             {/* Action Bar */}
             <Space orientation="horizontal" size="small" wrap>
                 {/* BM03 48h Ack Button */}
@@ -298,17 +344,23 @@ export default function StudentProgressActions({
                     </Button>
                 )}
 
-                {/* BM03 Meeting Log & Print Buttons (chỉ hiển thị khi đã có dữ liệu tiến độ) */}
+                {/* BM03 Inline Toggle & Print Buttons */}
                 {hasBm03Data && (
                     <>
-                        <Button
-                            icon={<EyeOutlined />}
-                            onClick={() => setMeetingDrawerOpen(true)}
-                        >
-                            Xem nhật ký tiến độ
-                        </Button>
+                        {activeMeetingLogs.length > 0 && (
+                            <Button
+                                type={!isBm03AckPending ? 'default' : 'default'}
+                                icon={isAllExpanded ? <UpOutlined /> : <DownOutlined />}
+                                onClick={() =>
+                                    setExpandedSessionKeys(isAllExpanded ? [] : allSessionKeys)
+                                }
+                            >
+                                {isAllExpanded ? 'Thu gọn tất cả buổi' : `Mở tất cả (${activeMeetingLogs.length} buổi)`}
+                            </Button>
+                        )}
 
                         <Button
+                            type={!isBm03AckPending ? 'primary' : 'default'}
                             icon={<PrinterOutlined />}
                             onClick={handleOpenBM03Print}
                         >
@@ -348,108 +400,358 @@ export default function StudentProgressActions({
                 )}
             </Space>
 
-            {/* Modal Xác Nhận BM03 48 Giờ */}
+            {/* Inline Bento Session Accordion (không dùng Drawer che màn hình) */}
+            {hasBm03Data && activeMeetingLogs.length > 0 && (
+                <div className="pt-1">
+                    <Collapse
+                        activeKey={effectiveExpandedKeys}
+                        onChange={(keys) => setExpandedSessionKeys(Array.isArray(keys) ? keys : [keys].filter(Boolean))}
+                        ghost
+                        className="bm03-inline-collapse"
+                        items={activeMeetingLogs.map((entry, idx) => {
+                            const sessionKey = String(entry.id || `meeting-${idx}`);
+                            const sessionNo = entry.sessionNumber || idx + 1;
+                            const isOnline = entry.meetingMode === 'ONLINE';
+                            const isSigned = Boolean(entry.advisorSignedAt || entry.isLocked);
+                            const ratingLabel =
+                                entry.progressRating === 'ON_TRACK'
+                                    ? 'Đúng tiến độ'
+                                    : entry.progressRating === 'AT_RISK'
+                                    ? 'Có nguy cơ chậm'
+                                    : entry.progressRating === 'BEHIND_SCHEDULE' || entry.progressRating === 'OFF_TRACK'
+                                    ? 'Chậm tiến độ'
+                                    : null;
+                            const ratingColor =
+                                entry.progressRating === 'ON_TRACK'
+                                    ? 'success'
+                                    : entry.progressRating === 'AT_RISK'
+                                    ? 'warning'
+                                    : 'error';
+
+                            return {
+                                key: sessionKey,
+                                className:
+                                    'mb-2.5 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xs',
+                                label: (
+                                    <div className="flex flex-wrap items-center justify-between gap-2 pr-2">
+                                        <div className="flex flex-wrap items-center gap-2">
+                                            <span className="inline-flex items-center justify-center rounded-lg bg-teal-50 px-2.5 py-0.5 text-xs font-bold text-teal-800 border border-teal-200">
+                                                Buổi {sessionNo}
+                                            </span>
+                                            <span className="inline-flex items-center gap-1 text-xs font-semibold text-slate-700 tabular-nums">
+                                                <CalendarOutlined className="text-slate-400" />
+                                                {entry.meetingDate ? dayjs(entry.meetingDate).format('DD/MM/YYYY') : '---'}
+                                            </span>
+                                            {entry.locationOrLink && (
+                                                <span className="inline-flex items-center gap-1 text-xs text-slate-500">
+                                                    {isOnline ? <VideoCameraOutlined /> : <EnvironmentOutlined />}
+                                                    {isOnline ? 'Trực tuyến' : 'Trực tiếp'}: {entry.locationOrLink}
+                                                </span>
+                                            )}
+                                        </div>
+                                        <div className="flex flex-wrap items-center gap-1.5">
+                                            {ratingLabel && (
+                                                <Tag color={ratingColor} className="m-0 text-[11px]">
+                                                    {ratingLabel}
+                                                </Tag>
+                                            )}
+                                            <Tag color={isSigned ? 'success' : 'warning'} className="m-0 text-[11px]">
+                                                {isSigned ? 'Đã ký khóa' : 'Chưa ký'}
+                                            </Tag>
+                                        </div>
+                                    </div>
+                                ),
+                                children: (
+                                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3 pt-1 text-xs text-slate-700">
+                                        <div className="space-y-2 rounded-lg bg-slate-50 p-3 border border-slate-100">
+                                            <div>
+                                                <div className="font-semibold text-slate-500 uppercase tracking-wide text-[11px] mb-0.5">
+                                                    Nội dung trao đổi
+                                                </div>
+                                                <div className="text-slate-800 whitespace-pre-wrap">
+                                                    {entry.discussionContent || entry.content || '---'}
+                                                </div>
+                                            </div>
+                                            {entry.studentCompletedWork && (
+                                                <div className="pt-1 border-t border-slate-200/70">
+                                                    <div className="font-semibold text-slate-500 uppercase tracking-wide text-[11px] mb-0.5">
+                                                        Kết quả sinh viên đã làm
+                                                    </div>
+                                                    <div className="text-slate-800 whitespace-pre-wrap">
+                                                        {entry.studentCompletedWork}
+                                                    </div>
+                                                </div>
+                                            )}
+                                        </div>
+                                        <div className="space-y-2 rounded-lg bg-teal-50/40 p-3 border border-teal-100">
+                                            <div>
+                                                <div className="font-semibold text-teal-800 uppercase tracking-wide text-[11px] mb-0.5">
+                                                    Nhiệm vụ kế tiếp
+                                                </div>
+                                                <div className="text-slate-800 whitespace-pre-wrap">
+                                                    {entry.nextTasks || entry.nextPlan || entry.studentTasks || '---'}
+                                                </div>
+                                                {entry.expectedDeadline && (
+                                                    <div className="mt-1 inline-flex items-center gap-1 text-[11px] text-teal-700 font-medium">
+                                                        <ClockCircleOutlined />
+                                                        Hạn dự kiến: {dayjs(entry.expectedDeadline).format('DD/MM/YYYY')}
+                                                    </div>
+                                                )}
+                                            </div>
+                                            {entry.remainingIssues && (
+                                                <div className="pt-1 border-t border-teal-200/60">
+                                                    <div className="font-semibold text-amber-700 uppercase tracking-wide text-[11px] mb-0.5">
+                                                        Vấn đề còn tồn đọng
+                                                    </div>
+                                                    <div className="text-slate-800 whitespace-pre-wrap">
+                                                        {entry.remainingIssues}
+                                                    </div>
+                                                </div>
+                                            )}
+                                        </div>
+                                    </div>
+                                ),
+                            };
+                        })}
+                    />
+                </div>
+            )}
+
+            {/* Modal Xác Nhận BM03 48 Giờ (Bento Trust Card + Interactive Choice Cards + Fixed-size Input) */}
             <Modal
                 title={
-                    <div className="flex items-center gap-2 font-semibold text-slate-800">
-                        <FileDoneOutlined className="text-teal-700" />
-                        <span>Xác Nhận Đã Biết Phiếu Theo Dõi Tiến Độ</span>
+                    <div className="flex items-center gap-2.5">
+                        <span className="inline-flex h-8 w-8 items-center justify-center rounded-xl bg-teal-50 text-teal-700 border border-teal-200">
+                            <FileDoneOutlined />
+                        </span>
+                        <div>
+                            <div className="font-bold text-slate-900 leading-tight">
+                                Xác Nhận Phiếu Theo Dõi Tiến Độ
+                            </div>
+                            <div className="text-xs font-normal text-slate-500">
+                                Ký xác nhận điện tử trong thời hạn 48 giờ kể từ khi GVHD hoàn tất
+                            </div>
+                        </div>
                     </div>
                 }
                 open={bm03AckModalOpen}
-                onCancel={() => setBm03AckModalOpen(false)}
+                onCancel={() => {
+                    setBm03AckModalOpen(false);
+                    setBm03AckTouched(false);
+                }}
                 footer={null}
-                width={640}
+                width={660}
+                centered
                 destroyOnHidden
             >
-                <div className="space-y-4 pt-2">
-                    <Alert
-                        type="info"
-                        showIcon
-                        title="Thời hạn phản hồi: 48 giờ"
-                        description={`Phiếu theo dõi tiến độ đã được GVHD hoàn tất và ký số lúc ${
-                            bm03Record?.advisorSignedAt
-                                ? dayjs(bm03Record.advisorSignedAt).format('DD/MM/YYYY HH:mm')
-                                : '---'
-                        }. Sinh viên vui lòng đọc kỹ nội dung và chọn hình thức phản hồi dưới đây.`}
-                    />
-
-                    {bm03Record?.finalPdfFileUrl && (
-                        <div>
-                            <Button
-                                type="link"
-                                icon={<FilePdfOutlined />}
-                                href={bm03Record.finalPdfFileUrl}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="p-0 text-teal-700"
-                            >
-                                Tải PDF Phiếu theo dõi tiến độ để kiểm tra trước khi xác nhận
-                            </Button>
+                <div className="space-y-4 pt-3">
+                    {/* Bento Metadata Summary Card */}
+                    <div className="rounded-xl border border-slate-200 bg-slate-50/90 p-3.5 space-y-2.5">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
+                            <div className="flex items-start gap-2">
+                                <UserOutlined className="text-teal-700 mt-0.5" />
+                                <div>
+                                    <div className="text-slate-500">GVHD đã ký chốt</div>
+                                    <div className="font-semibold text-slate-800">
+                                        {bm03Record?.advisorSignedBy?.fullName ||
+                                            registration?.topic?.mentor?.fullName ||
+                                            'Giảng viên hướng dẫn'}
+                                    </div>
+                                    <div className="text-[11px] text-slate-500 tabular-nums">
+                                        Lúc:{' '}
+                                        {bm03Record?.advisorSignedAt
+                                            ? dayjs(bm03Record.advisorSignedAt).format('DD/MM/YYYY HH:mm')
+                                            : '---'}
+                                    </div>
+                                </div>
+                            </div>
+                            <div className="flex items-start gap-2">
+                                <ClockCircleOutlined className="text-amber-600 mt-0.5" />
+                                <div>
+                                    <div className="text-slate-500">Hạn phản hồi (48 giờ)</div>
+                                    <div className="font-semibold text-slate-800 tabular-nums">
+                                        {bm03Record?.studentAckDeadlineAt
+                                            ? dayjs(bm03Record.studentAckDeadlineAt).format('DD/MM/YYYY HH:mm')
+                                            : 'Trong 48 giờ tới'}
+                                    </div>
+                                    <div className="flex flex-wrap items-center gap-1.5 mt-1">
+                                        <Tag color="cyan" className="m-0 text-[11px]">
+                                            {activeMeetingLogs.length} buổi gặp
+                                        </Tag>
+                                        {bm03Record?.finalStageEvaluation?.decision && (
+                                            <Tag
+                                                color={bm03Record.finalStageEvaluation.decision === 'PASS' || bm03Record.finalStageEvaluation.decision === 'CONTINUE_TO_BM04' ? 'success' : 'error'}
+                                                className="m-0 text-[11px]"
+                                            >
+                                                {bm03Record.finalStageEvaluation.decision === 'PASS' || bm03Record.finalStageEvaluation.decision === 'CONTINUE_TO_BM04'
+                                                    ? 'Đạt cuối kỳ'
+                                                    : 'Cần xem xét'}
+                                            </Tag>
+                                        )}
+                                    </div>
+                                </div>
+                            </div>
                         </div>
-                    )}
 
+                        {bm03Record?.finalPdfFileUrl && (
+                            <div className="pt-2 border-t border-slate-200/80 flex items-center justify-between gap-2 flex-wrap">
+                                <span className="text-[11px] text-slate-500">
+                                    Vui lòng kiểm tra kỹ nội dung bản PDF trước khi xác nhận điện tử:
+                                </span>
+                                <Button
+                                    size="small"
+                                    icon={<FilePdfOutlined />}
+                                    href={bm03Record.finalPdfFileUrl}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                >
+                                    Mở bản PDF
+                                </Button>
+                            </div>
+                        )}
+                    </div>
+
+                    {/* Interactive Selection Cards */}
                     <div className="space-y-2">
-                        <label className="font-semibold block text-slate-800">
-                            Lựa chọn phản hồi của sinh viên:
-                        </label>
+                        <div className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+                            Chọn hình thức phản hồi
+                        </div>
                         <Radio.Group
                             value={bm03AckAction}
-                            onChange={(e) => setBm03AckAction(e.target.value)}
-                            className="w-full space-y-2"
+                            onChange={(e) => {
+                                setBm03AckAction(e.target.value);
+                                setBm03AckTouched(false);
+                            }}
+                            className="w-full"
                         >
-                            <div className="p-3 border rounded-lg hover:bg-slate-50 cursor-pointer flex items-start gap-2.5">
-                                <Radio value="ACKNOWLEDGED" />
-                                <div>
-                                    <div className="font-bold text-slate-800">Ký xác nhận đã biết</div>
-                                    <div className="text-xs text-slate-500">
-                                        Đồng thuận và xác nhận đã biết đầy đủ kết quả Phiếu theo dõi tiến độ của GVHD.
-                                    </div>
-                                </div>
-                            </div>
-                            <div className="p-3 border rounded-lg hover:bg-slate-50 cursor-pointer flex items-start gap-2.5">
-                                <Radio value="ACKNOWLEDGED_WITH_COMMENT" />
-                                <div>
-                                    <div className="font-bold text-slate-800">Xác nhận kèm ý kiến</div>
-                                    <div className="text-xs text-slate-500">
-                                        Xác nhận đã biết và gửi thêm ý kiến phản hồi tới GVHD và Viện.
-                                    </div>
-                                </div>
-                            </div>
-                            <div className="p-3 border rounded-lg hover:bg-rose-50 border-rose-200 cursor-pointer flex items-start gap-2.5">
-                                <Radio value="DECLINED_TO_ACKNOWLEDGE" />
-                                <div>
-                                    <div className="font-bold text-rose-700">Từ chối ký</div>
-                                    <div className="text-xs text-rose-600">
-                                        Từ chối ký xác nhận (bắt buộc nhập lý do cụ thể để Viện xem xét).
-                                    </div>
-                                </div>
+                            <div className="space-y-2.5">
+                                {[
+                                    {
+                                        value: 'ACKNOWLEDGED',
+                                        title: 'Ký xác nhận đồng ý',
+                                        desc: 'Ký xác nhận sinh viên đồng ý với kết quả Phiếu theo dõi tiến độ của GVHD.',
+                                        icon: <CheckCircleOutlined />,
+                                        activeCls: 'border-teal-600 bg-teal-50/70 ring-2 ring-teal-500/20',
+                                        iconCls: 'bg-teal-100 text-teal-700',
+                                        titleCls: 'text-slate-900',
+                                    },
+                                    {
+                                        value: 'ACKNOWLEDGED_WITH_COMMENT',
+                                        title: 'Xác nhận kèm ý kiến',
+                                        desc: 'Xác nhận đã biết và gửi kèm ghi chú hoặc ý kiến bổ sung tới GVHD và Viện.',
+                                        icon: <MessageOutlined />,
+                                        activeCls: 'border-sky-600 bg-sky-50/70 ring-2 ring-sky-500/20',
+                                        iconCls: 'bg-sky-100 text-sky-700',
+                                        titleCls: 'text-slate-900',
+                                    },
+                                    {
+                                        value: 'DECLINED_TO_ACKNOWLEDGE',
+                                        title: 'Từ chối ký xác nhận',
+                                        desc: 'Không đồng thuận với nội dung đánh giá; bắt buộc nêu rõ lý do để Viện xem xét.',
+                                        icon: <CloseCircleOutlined />,
+                                        activeCls: 'border-rose-600 bg-rose-50/70 ring-2 ring-rose-500/20',
+                                        iconCls: 'bg-rose-100 text-rose-700',
+                                        titleCls: 'text-rose-800',
+                                    },
+                                ].map((option) => {
+                                    const isSelected = bm03AckAction === option.value;
+                                    return (
+                                        <div
+                                            key={option.value}
+                                            role="button"
+                                            tabIndex={0}
+                                            onClick={() => {
+                                                setBm03AckAction(option.value);
+                                                setBm03AckTouched(false);
+                                            }}
+                                            onKeyDown={(e) => {
+                                                if (e.key === 'Enter' || e.key === ' ') {
+                                                    e.preventDefault();
+                                                    setBm03AckAction(option.value);
+                                                    setBm03AckTouched(false);
+                                                }
+                                            }}
+                                            className={`w-full rounded-xl border p-3.5 transition-all duration-150 cursor-pointer flex items-start justify-between gap-3 ${
+                                                isSelected
+                                                    ? option.activeCls
+                                                    : 'border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50/60'
+                                            }`}
+                                        >
+                                            <div className="flex items-start gap-3">
+                                                <span className={`inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-sm ${option.iconCls}`}>
+                                                    {option.icon}
+                                                </span>
+                                                <div>
+                                                    <div className={`text-sm font-bold leading-snug ${option.titleCls}`}>
+                                                        {option.title}
+                                                    </div>
+                                                    <div className="text-xs text-slate-600 mt-0.5 leading-relaxed">
+                                                        {option.desc}
+                                                    </div>
+                                                </div>
+                                            </div>
+                                            <Radio value={option.value} className="mt-1 shrink-0" />
+                                        </div>
+                                    );
+                                })}
                             </div>
                         </Radio.Group>
                     </div>
 
                     {(bm03AckAction === 'ACKNOWLEDGED_WITH_COMMENT' || bm03AckAction === 'DECLINED_TO_ACKNOWLEDGE') && (
-                        <div className="space-y-1">
-                            <label className="font-semibold block text-slate-800">
+                        <div className="space-y-1.5 rounded-xl border border-slate-200 bg-slate-50/70 p-3.5">
+                            <label htmlFor="bm03-ack-comment" className="text-xs font-semibold block text-slate-800">
                                 {bm03AckAction === 'DECLINED_TO_ACKNOWLEDGE'
                                     ? 'Lý do từ chối ký (* bắt buộc):'
                                     : 'Ý kiến phản hồi bổ sung:'}
                             </label>
                             <Input.TextArea
+                                id="bm03-ack-comment"
                                 rows={3}
+                                maxLength={1000}
+                                showCount
                                 value={bm03AckComment}
+                                status={
+                                    bm03AckAction === 'DECLINED_TO_ACKNOWLEDGE' &&
+                                    bm03AckTouched &&
+                                    !bm03AckComment.trim()
+                                        ? 'error'
+                                        : ''
+                                }
+                                onBlur={() => setBm03AckTouched(true)}
                                 onChange={(e) => setBm03AckComment(e.target.value)}
                                 placeholder={
                                     bm03AckAction === 'DECLINED_TO_ACKNOWLEDGE'
-                                        ? 'Nêu rõ lý do từ chối ký xác nhận...'
-                                        : 'Nhập ý kiến của bạn...'
+                                        ? 'Nêu rõ lý do từ chối ký xác nhận để Viện và GVHD kiểm tra...'
+                                        : 'Nhập ý kiến góp ý hoặc ghi chú của bạn...'
+                                }
+                                style={{ borderRadius: 8, resize: 'none' }}
+                                aria-describedby={
+                                    bm03AckAction === 'DECLINED_TO_ACKNOWLEDGE' &&
+                                    bm03AckTouched &&
+                                    !bm03AckComment.trim()
+                                        ? 'bm03-ack-comment-error'
+                                        : undefined
                                 }
                             />
+                            {bm03AckAction === 'DECLINED_TO_ACKNOWLEDGE' &&
+                                bm03AckTouched &&
+                                !bm03AckComment.trim() && (
+                                    <div id="bm03-ack-comment-error" className="text-xs text-rose-600 pt-1">
+                                        Vui lòng nhập lý do cụ thể trước khi từ chối ký xác nhận.
+                                    </div>
+                                )}
                         </div>
                     )}
 
-                    <div className="flex justify-end gap-2 pt-3 border-t border-slate-100">
-                        <Button icon={<CloseOutlined />} onClick={() => setBm03AckModalOpen(false)}>
+                    <div className="flex justify-end gap-2 pt-3 border-t border-slate-200">
+                        <Button
+                            icon={<CloseOutlined />}
+                            onClick={() => {
+                                setBm03AckModalOpen(false);
+                                setBm03AckTouched(false);
+                            }}
+                        >
                             Đóng
                         </Button>
                         {bm03AckAction === 'ACKNOWLEDGED' && (
@@ -477,93 +779,17 @@ export default function StudentProgressActions({
                         {bm03AckAction === 'DECLINED_TO_ACKNOWLEDGE' && (
                             <Button
                                 danger
+                                type="primary"
                                 icon={<CloseCircleOutlined />}
                                 loading={ackSubmitting}
                                 onClick={() => handleStudentAckBM03('DECLINED_TO_ACKNOWLEDGE')}
                             >
-                                Từ chối ký
+                                Xác nhận từ chối ký
                             </Button>
                         )}
                     </div>
                 </div>
             </Modal>
-
-            {/* Drawer Xem Nhật Ký Các Buổi Gặp BM03 */}
-            <Drawer
-                title="Nhật Ký Các Buổi Gặp Hướng Dẫn"
-                open={meetingDrawerOpen}
-                onClose={() => setMeetingDrawerOpen(false)}
-                size={720}
-                extra={
-                    <Button
-                        size="small"
-                        icon={<PrinterOutlined />}
-                        onClick={handleOpenBM03Print}
-                        disabled={activeMeetingLogs.length === 0 && !bm03Record}
-                    >
-                        In biểu mẫu
-                    </Button>
-                }
-            >
-                {activeMeetingLogs.length === 0 ? (
-                    <Alert
-                        type="info"
-                        showIcon
-                        title="Chưa có nhật ký buổi gặp"
-                        description="Giảng viên hướng dẫn sẽ ghi nhận nội dung các buổi làm việc tiến độ vào hệ thống."
-                    />
-                ) : (
-                    <div className="space-y-4">
-                        <Table
-                            dataSource={activeMeetingLogs}
-                            rowKey={(record, index) => record.id || `meeting-${index}`}
-                            pagination={false}
-                            size="small"
-                            columns={[
-                                {
-                                    title: 'Buổi',
-                                    key: 'sessionNumber',
-                                    width: 70,
-                                    render: (_, r, idx) => `Buổi ${r.sessionNumber || idx + 1}`,
-                                },
-                                {
-                                    title: 'Thời gian',
-                                    key: 'meetingDate',
-                                    width: 120,
-                                    render: (_, r) =>
-                                        r.meetingDate ? dayjs(r.meetingDate).format('DD/MM/YYYY') : '---',
-                                },
-                                {
-                                    title: 'Nội dung trao đổi',
-                                    key: 'content',
-                                    render: (_, r) =>
-                                        r.discussionContent ||
-                                        r.studentCompletedWork ||
-                                        r.studentWorkSummary ||
-                                        r.content ||
-                                        '---',
-                                },
-                                {
-                                    title: 'Nhiệm vụ sinh viên',
-                                    key: 'studentTasks',
-                                    render: (_, r) =>
-                                        r.nextTasks || r.nextPlan || r.studentTasks || '---',
-                                },
-                                {
-                                    title: 'Trạng thái',
-                                    key: 'status',
-                                    width: 100,
-                                    render: (_, r) => (
-                                        <Tag color={r.advisorSignedAt ? 'success' : 'warning'}>
-                                            {r.advisorSignedAt ? 'Đã ký số' : 'Chưa ký'}
-                                        </Tag>
-                                    ),
-                                },
-                            ]}
-                        />
-                    </div>
-                )}
-            </Drawer>
 
             {/* Checkpoint Sign / Appeal Modal */}
             {checkpointSignModalOpen && selectedCheckpoint && (

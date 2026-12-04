@@ -315,8 +315,8 @@ const BM02A_STATUS_MAP = {
     RETURNED_FOR_CORRECTION: { status: 'NEEDS_REVISION', statusLabel: 'Cần sửa', nextActor: 'Sinh viên' },
     PENDING_DEPARTMENT_APPROVAL: { status: 'PENDING_DEPARTMENT', statusLabel: 'Chờ bộ môn duyệt', nextActor: 'Bộ môn / Khoa' },
     APPROVED_PENDING_APPENDIX: { status: 'APPROVED', statusLabel: 'Đã duyệt (chờ phụ lục)', nextActor: 'Phòng Đào tạo / Khoa' },
-    ASSIGNED_TO_APPENDIX: { status: 'APPROVED', statusLabel: 'Đã duyệt (chờ phụ lục)', nextActor: 'Phòng Đào tạo / Khoa' },
-    ADJUSTMENT_ISSUED: { status: 'ISSUED', statusLabel: 'Đã ban hành điều chỉnh', nextActor: null },
+    ASSIGNED_TO_APPENDIX: { status: 'APPROVED', statusLabel: 'Đã đưa vào phụ lục (chờ ban hành)', nextActor: 'Viện / Phòng Đào tạo' },
+    ADJUSTMENT_ISSUED: { status: 'ISSUED', statusLabel: 'Đã ban hành phụ lục', nextActor: null },
     REJECTED_FINAL: { status: 'REJECTED', statusLabel: 'Từ chối', nextActor: null },
     EXPIRED: { status: 'EXPIRED', statusLabel: 'Hết hạn', nextActor: null },
 };
@@ -333,11 +333,31 @@ const buildBM02ASummary = (registration, ctx) => {
             || (b?.id || 0) - (a?.id || 0)
     );
     const latest = sorted[0];
-    const mapped = BM02A_STATUS_MAP[latest.status] || {
+    let mapped = BM02A_STATUS_MAP[latest.status] || {
         status: 'IN_PROGRESS',
         statusLabel: 'Đang xử lý',
         nextActor: null,
     };
+
+    const linkedAppendices = Array.isArray(latest.appendixItems)
+        ? latest.appendixItems.map((item) => item?.appendix).filter(Boolean)
+        : [];
+    const hasIssuedAppendix = linkedAppendices.some((app) => app.status === 'ISSUED');
+    const hasDraftAppendix = linkedAppendices.some((app) => app.status === 'DRAFT');
+
+    if (hasIssuedAppendix) {
+        mapped = {
+            status: 'ISSUED',
+            statusLabel: 'Đã ban hành phụ lục',
+            nextActor: null,
+        };
+    } else if (hasDraftAppendix && latest.status === 'APPROVED_PENDING_APPENDIX') {
+        mapped = {
+            status: 'APPROVED',
+            statusLabel: 'Đã đưa vào phụ lục (chờ ban hành)',
+            nextActor: 'Viện / Phòng Đào tạo',
+        };
+    }
 
     const actions = [
         {

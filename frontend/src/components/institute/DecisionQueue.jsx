@@ -1099,8 +1099,8 @@ export default function DecisionQueue({
                             onChange={(e) => setApprovalOutcome(e.target.value)}
                         >
                             <Space direction="vertical">
-                                <Radio value="PASSED">Đạt (PASSED)</Radio>
-                                <Radio value="FAILED">Không đạt (FAILED)</Radio>
+                                <Radio value="PASSED">Đạt</Radio>
+                                <Radio value="FAILED">Không đạt</Radio>
                             </Space>
                         </Radio.Group>
                     </div>

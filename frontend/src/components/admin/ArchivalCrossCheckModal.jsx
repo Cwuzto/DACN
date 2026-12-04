@@ -97,7 +97,11 @@ export default function ArchivalCrossCheckModal({
                         </div>
                     </Space>
                     <Tag color={isFallback ? 'default' : 'cyan'} className="font-mono text-[11px]">
-                        {isFallback ? 'Quy tắc nội bộ (Offline)' : 'Gemini 2.0 Flash'}
+                        {isFallback
+                            ? 'Quy tắc nội bộ (Offline)'
+                            : provider === 'ollama'
+                                ? `AI Nội bộ (${data?.model || 'Qwen 2.5'})`
+                                : 'Gemini 2.0 Flash'}
                     </Tag>
                 </Flex>
             )}

@@ -1,6 +1,6 @@
 const prisma = require('../config/database');
 const { auditLog } = require('../services/auditLogService');
-const { safeNotify } = require('../services/notificationService');
+const { safeNotify, safeNotifyMany } = require('../services/notificationService');
 const UploadService = require('../services/uploadService');
 const { generateScoreSheetPdfBuffer } = require('../services/scoreSheetPdfService');
 const { reviewBM01, submitBM01Initial, submitBM01Revision } = require('../services/bm01WorkflowService');
@@ -1048,18 +1048,18 @@ const remindDefenseGrading = async (req, res, next) => {
                 continue;
             }
 
-            for (const lecturerId of uniqueLecturers) {
-                await safeNotify(
-                    {
-                        userId: lecturerId,
-                        title: 'Nhắc nhập điểm bảo vệ',
-                        content: `Vui lòng nhập điểm cho sinh viên ${reg.student?.fullName || 'N/A'} (${reg.student?.code || 'N/A'}) - đề tài "${reg.topic?.title || 'N/A'}" tại hội đồng ${effectiveCouncil.name}.`,
-                        type: 'DEFENSE',
-                        referenceUrl: `defense-center:registration:${reg.id}`,
-                    },
-                    'remindDefenseGrading',
-                );
-            }
+            const dayKey = new Date().toISOString().slice(0, 10);
+            await safeNotifyMany(
+                uniqueLecturers.map((lecturerId) => ({
+                    userId: lecturerId,
+                    title: 'Nhắc nhập điểm bảo vệ',
+                    content: `Vui lòng nhập điểm cho sinh viên ${reg.student?.fullName || 'N/A'} (${reg.student?.code || 'N/A'}) - đề tài "${reg.topic?.title || 'N/A'}" tại hội đồng ${effectiveCouncil.name}.`,
+                    type: 'DEFENSE',
+                    referenceUrl: '/lecturer/grading',
+                    dedupeKey: `remind-defense-grading:${reg.id}:u:${lecturerId}:${dayKey}`,
+                })),
+                'remindDefenseGrading',
+            );
 
             sent += 1;
         }

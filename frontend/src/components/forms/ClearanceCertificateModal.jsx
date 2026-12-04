@@ -14,9 +14,9 @@ import {
     SafetyCertificateOutlined,
     CheckCircleOutlined,
     DownloadOutlined,
-    QrcodeOutlined,
 } from '@ant-design/icons';
 import { getAssetDownloadUrl } from '../../services/resumableUploadService';
+import { formatAcademicTitle } from '../../utils/academicTitle';
 
 const { Text, Title } = Typography;
 
@@ -38,7 +38,6 @@ export default function ClearanceCertificateModal({
 
     const {
         certificateNumber = 'XN-2026-001',
-        verificationHash = '',
         issueDate = new Date(),
         pdfUrl = '',
         certificatePdfUrl = '',
@@ -139,15 +138,14 @@ export default function ClearanceCertificateModal({
                 {/* Header TDMU */}
                 <div className="flex justify-between items-start border-b-2 border-slate-800 pb-4 mb-6">
                     <div className="text-center w-5/12">
-                        <div className="text-xs font-bold uppercase tracking-wider text-slate-700">ỦY BAN NHÂN DÂN TỈNH BÌNH DƯƠNG</div>
-                        <div className="text-sm font-black uppercase text-blue-900 mt-0.5">TRƯỜNG ĐẠI HỌC THỦ DẦU MỘT</div>
+                        <div className="text-sm font-black uppercase text-blue-900">TRƯỜNG ĐẠI HỌC THỦ DẦU MỘT</div>
                         <div className="text-[11px] font-semibold text-slate-600 mt-0.5">VIỆN CÔNG NGHỆ SỐ</div>
                     </div>
                     <div className="text-center w-6/12">
                         <div className="text-xs font-bold uppercase text-slate-800">CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM</div>
                         <div className="text-xs font-bold text-slate-800 underline mt-0.5">Độc lập - Tự do - Hạnh phúc</div>
                         <div className="text-[11px] italic text-slate-500 mt-2">
-                            Bình Dương, ngày {new Date(issueDate).getDate()} tháng {new Date(issueDate).getMonth() + 1} năm {new Date(issueDate).getFullYear()}
+                            TP. HCM, ngày {new Date(issueDate).getDate()} tháng {new Date(issueDate).getMonth() + 1} năm {new Date(issueDate).getFullYear()}
                         </div>
                     </div>
                 </div>
@@ -184,7 +182,7 @@ export default function ClearanceCertificateModal({
                             Tên đề tài: <b className="text-slate-950">{finalTopicTitle}</b>
                         </div>
                         <div>
-                            Giảng viên hướng dẫn: <b>{mentor.fullName}</b> {mentor.academicTitle ? `— ${mentor.academicTitle}` : ''}
+                            Giảng viên hướng dẫn: <b>{mentor.fullName}</b>{mentor.academicTitle ? ` — ${formatAcademicTitle(mentor.academicTitle)}` : ''}
                         </div>
                     </div>
 
@@ -194,7 +192,7 @@ export default function ClearanceCertificateModal({
                             <CheckCircleOutlined className="text-emerald-600" />
                             KẾT QUẢ BẢO VỆ TRƯỚC HỘI ĐỒNG & NGHIỆM THU LƯU CHIỂU
                         </div>
-                        <div className="grid grid-cols-1 md:grid-cols-3 gap-3 pt-1">
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-3 pt-1">
                             <div>
                                 <span className="text-slate-500">Hội đồng chấm:</span>
                                 <div className="font-semibold text-slate-800">{council.name || 'Hội đồng chuyên môn'}</div>
@@ -203,12 +201,6 @@ export default function ClearanceCertificateModal({
                                 <span className="text-slate-500">Điểm tổng kết:</span>
                                 <div className="font-black text-base text-emerald-700">
                                     {displayFinalScore} / 10
-                                </div>
-                            </div>
-                            <div>
-                                <span className="text-slate-500">Xếp loại học vụ:</span>
-                                <div className="font-bold text-blue-800">
-                                    Thang điểm chữ {evaluation.letterGrade || '--'}{evaluation.rankingText ? ` — ${evaluation.rankingText}` : ''}
                                 </div>
                             </div>
                         </div>
@@ -220,13 +212,8 @@ export default function ClearanceCertificateModal({
                 </div>
 
                 {/* Signatures */}
-                <div className="grid grid-cols-2 gap-6 mt-8 pt-6 text-center text-xs">
-                    <div>
-                        <div className="font-bold uppercase text-slate-800">GIẢNG VIÊN HƯỚNG DẪN</div>
-                        <div className="text-[11px] text-slate-500 italic mb-14 font-medium">(Ký và ghi rõ họ tên)</div>
-                        <div className="font-bold text-slate-900 text-sm">{archive.reviewerName || mentor.fullName}</div>
-                    </div>
-                    <div>
+                <div className="flex justify-end mt-8 pt-6 text-center text-xs">
+                    <div className="w-6/12 sm:w-5/12">
                         <div className="font-bold uppercase text-slate-800">VIỆN TRƯỞNG VIỆN CÔNG NGHỆ SỐ</div>
                         <div className="text-[11px] text-slate-500 italic mb-6 font-medium">(Đã ký số điện tử)</div>
                         <div className="inline-block px-3 py-1 rounded border border-emerald-300 bg-emerald-50 text-emerald-700 font-bold text-[11px] mb-2">
@@ -243,17 +230,8 @@ export default function ClearanceCertificateModal({
                     </div>
                 </div>
 
-                {/* Footer verification note */}
-                <div className="mt-8 pt-3 border-t border-slate-200 flex justify-between items-center text-[10px] text-slate-600 font-medium">
-                    <div className="flex items-center gap-1.5">
-                        <QrcodeOutlined />
-                        <span>Hệ thống Quản lý Đồ án Tốt nghiệp TDMU • Xác thực điện tử</span>
-                        {verificationHash && (
-                            <span className="font-mono text-[9px] text-slate-500 bg-slate-100 px-1.5 py-0.5 rounded border border-slate-200">
-                                SHA256: {verificationHash.slice(0, 16).toUpperCase()}...
-                            </span>
-                        )}
-                    </div>
+                {/* Footer note */}
+                <div className="mt-8 pt-3 border-t border-slate-200 flex justify-end items-center text-[10px] text-slate-600 font-medium">
                     <div>Thời điểm nghiệm thu: {new Date(issueDate).toLocaleString('vi-VN')}</div>
                 </div>
             </div>

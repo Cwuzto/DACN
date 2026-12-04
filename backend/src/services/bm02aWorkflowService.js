@@ -2,7 +2,11 @@ const prisma = require('../config/database');
 const { computeCanonicalPayloadHash, recordSignatureEvent } = require('./electronicSignatureService');
 const { generateImmutableAcademicPdf } = require('./academicPdfService');
 const { validateAcademicScope } = require('./academicScopeService');
-const { safeNotify } = require('./notificationService');
+const { safeNotify, safeNotifyMany } = require('./notificationService');
+const {
+    resolveBM02AFinalReviewRecipients,
+    resolveAppendixIssuerRecipients,
+} = require('./notificationRoutingService');
 
 class BM02AWorkflowError extends Error {
     constructor(message, code, statusCode = 400) {
@@ -381,6 +385,26 @@ async function advisorSignBM02A({
         }, 'advisorSignBM02A');
     }
 
+    const finalReviewerIds = await resolveBM02AFinalReviewRecipients({
+        department: request.registration?.topic?.mentor?.department || null,
+        semesterId: request.registration?.semesterId || null,
+        excludeUserIds: [advisorId],
+    });
+    if (finalReviewerIds.length > 0) {
+        const stuLabel = request.registration?.student?.fullName || request.registration?.student?.code || 'Sinh viên';
+        await safeNotifyMany(
+            finalReviewerIds.map((userId) => ({
+                userId,
+                title: 'Đơn điều chỉnh tên đề tài (BM02-A) chờ Bộ môn/Viện phê duyệt',
+                content: `GVHD đã ký xác nhận đơn điều chỉnh tên đề tài BM02-A của ${stuLabel} sang "${currentVersion.proposedTitle}". Vui lòng xem xét ký phê duyệt.`,
+                type: 'APPROVAL',
+                referenceUrl: '/lecturer/institute',
+                dedupeKey: `bm02a-adv-signed:${request.id}:v${currentVersion.versionNumber}:u:${userId}`,
+            })),
+            'advisorSignBM02A:notifyFinalApprovers',
+        );
+    }
+
     return result;
 }
 
@@ -541,6 +565,25 @@ async function departmentSignBM02A({
             type: 'APPROVAL',
             referenceUrl: '/student/submissions?work=BM02A',
         }, 'departmentSignBM02A');
+    }
+
+    const issuerIds = await resolveAppendixIssuerRecipients({
+        semesterId: request.registration?.semesterId || null,
+        excludeUserIds: [departmentHeadId],
+    });
+    if (issuerIds.length > 0) {
+        const stuLabel = request.registration?.student?.fullName || request.registration?.student?.code || 'Sinh viên';
+        await safeNotifyMany(
+            issuerIds.map((userId) => ({
+                userId,
+                title: 'Đơn BM02-A đã duyệt - Chờ lập Phụ lục điều chỉnh đề tài',
+                content: `Đơn điều chỉnh tên đề tài BM02-A của ${stuLabel} sang "${currentVersion.proposedTitle}" đã đủ chữ ký và sẵn sàng đưa vào Phụ lục điều chỉnh.`,
+                type: 'APPROVAL',
+                referenceUrl: '/lecturer/institute',
+                dedupeKey: `bm02a-ready-appendix:${request.id}:u:${userId}`,
+            })),
+            'departmentSignBM02A:notifyAppendixIssuers',
+        );
     }
 
     return result;

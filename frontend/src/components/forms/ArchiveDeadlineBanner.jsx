@@ -371,8 +371,8 @@ export default function ArchiveDeadlineBanner({
                         <span>Hạn sơ bộ (trước BV 3 ngày):</span>
                         <strong className="text-slate-900">{softDeadlineText}</strong>
                     </span>
-                    <span className="inline-flex items-center gap-1.5 whitespace-nowrap shrink-0">
-                        <FieldTimeOutlined className="text-rose-600" />
+                    <span className="inline-flex flex-wrap items-center gap-1.5 min-w-0">
+                        <FieldTimeOutlined className="text-rose-600 shrink-0" />
                         <span>Hạn chót đóng cổng (14 ngày sau BV):</span>
                         <strong className={countdown.isClosed ? 'text-rose-700' : 'text-slate-900'}>
                             {closeDeadlineText}
@@ -471,8 +471,8 @@ export default function ArchiveDeadlineBanner({
                         <span>Hạn sơ bộ (trước BV 3 ngày):</span>
                         <strong className="text-slate-900">{softDeadlineText}</strong>
                     </span>
-                    <span className="inline-flex items-center gap-1.5 whitespace-nowrap shrink-0">
-                        <FieldTimeOutlined className="text-emerald-700" />
+                    <span className="inline-flex flex-wrap items-center gap-1.5 min-w-0">
+                        <FieldTimeOutlined className="text-emerald-700 shrink-0" />
                         <span>Hạn chót đóng cổng chỉnh sửa (14 ngày sau BV):</span>
                         <strong className="text-slate-900">{closeDeadlineText}</strong>
                     </span>
@@ -630,8 +630,8 @@ export default function ArchiveDeadlineBanner({
                         {softDeadlineText}
                     </strong>
                 </span>
-                <span className="inline-flex items-center gap-1.5 whitespace-nowrap shrink-0">
-                    <FieldTimeOutlined className="text-rose-600" />
+                <span className="inline-flex flex-wrap items-center gap-1.5 min-w-0">
+                    <FieldTimeOutlined className="text-rose-600 shrink-0" />
                     <span>Hạn chót đóng cổng (14 ngày sau BV):</span>
                     <strong className={countdown.isClosed || isHighAlert ? 'text-rose-700' : 'text-slate-900'}>
                         {closeDeadlineText}

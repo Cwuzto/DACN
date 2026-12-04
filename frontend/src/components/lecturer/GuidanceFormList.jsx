@@ -136,9 +136,10 @@ const FORM_STATUS_LABELS = {
     NO_RESULT: { label: 'Chưa có kết quả', color: 'default' },
     PROCESSING: { label: 'Đang xử lý', color: 'blue' },
     PUBLISHED: { label: 'Đã công bố', color: 'green' },
+    ISSUED: { label: 'Đã ban hành phụ lục', color: 'green' },
 };
 
-const COMPLETED_STATUSES = new Set(['APPROVED', 'FINALIZED', 'SIGNED', 'PUBLISHED']);
+const COMPLETED_STATUSES = new Set(['APPROVED', 'FINALIZED', 'SIGNED', 'PUBLISHED', 'ISSUED']);
 const IN_PROGRESS_STATUSES = new Set(['SUBMITTED', 'PENDING_REVIEW', 'IN_PROGRESS', 'PENDING_SIGNATURE', 'PROCESSING']);
 const UNSUBMITTED_BM02A_STATUSES = new Set(['STUDENT_PREPARING', 'NOT_STARTED', 'NOT_SUBMITTED', 'NOT_CREATED']);
 const READONLY_ACTION_CODES = new Set(['VIEW', 'VIEW_PRINT']);

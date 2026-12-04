@@ -182,6 +182,7 @@ const isWithinRegistrationWindow = (semester, now = new Date()) => {
 };
 
 const calculateStatus = (semester) => {
+    if (semester?.status === 'COMPLETED') return 'COMPLETED';
     const now = new Date();
     const start = new Date(semester.startDate);
     const registrationDeadline = semester.registrationDeadline ? new Date(semester.registrationDeadline) : null;
@@ -1141,7 +1142,7 @@ const amendAssignmentDecision = async (req, res, next) => {
             amendmentNumber,
             reason,
             changes,
-            effectiveAt: effectiveAt ? new Date(effectiveAt) : new Date(),
+            effectiveAt: effectiveAt ? new Date(effectiveAt) : undefined,
             idempotencyKey: req.get('Idempotency-Key'),
         });
 
@@ -1168,6 +1169,85 @@ const amendAssignmentDecision = async (req, res, next) => {
     }
 };
 
+const completeSemester = async (req, res, next) => {
+    try {
+        const id = Number.parseInt(req.params.id, 10);
+        if (!Number.isInteger(id) || id <= 0) {
+            return res.status(400).json({ success: false, message: 'ID học kỳ không hợp lệ.' });
+        }
+
+        const semester = await prisma.semester.findUnique({ where: { id } });
+        if (!semester) {
+            return res.status(404).json({ success: false, message: 'Không tìm thấy đợt đồ án.' });
+        }
+
+        if (semester.status === 'COMPLETED') {
+            return res.status(200).json({
+                success: true,
+                message: 'Đợt đồ án đã ở trạng thái kết thúc.',
+                data: semester,
+            });
+        }
+
+        const unfinishedCount = await prisma.topicRegistration.count({
+            where: {
+                semesterId: id,
+                status: {
+                    notIn: [
+                        'COMPLETED',
+                        'REJECTED',
+                        'DROPPED',
+                        'WITHDRAWN',
+                        'TERMINATED_FAILED_PROGRESS',
+                        'TERMINATED_BM01',
+                        'TERMINATED_BM02',
+                        'TERMINATED_BM04',
+                        'AUTO_TERMINATED',
+                        'DEFENSE_FAILED',
+                    ],
+                },
+            },
+        });
+
+        if (unfinishedCount > 0 && !req.body?.force) {
+            return res.status(409).json({
+                success: false,
+                code: 'UNFINISHED_REGISTRATIONS',
+                message: `Còn ${unfinishedCount} hồ sơ sinh viên chưa hoàn tất quy trình. Vui lòng hoàn tất hoặc xác nhận kết thúc đợt.`,
+                unfinishedCount,
+            });
+        }
+
+        const updated = await prisma.semester.update({
+            where: { id },
+            data: {
+                status: 'COMPLETED',
+                registrationOpen: false,
+            },
+        });
+
+        await auditLog(
+            req.user.id,
+            'COMPLETE_SEMESTER',
+            'Semester',
+            id,
+            {
+                summary: `Kết thúc đợt đồ án ${semester.name} (${semester.code})`,
+                unfinishedCount,
+            },
+            req.ip || null,
+        );
+
+        return res.status(200).json({
+            success: true,
+            message: 'Đã kết thúc đợt đồ án thành công. Dữ liệu đợt được chuyển sang chế độ chỉ đọc.',
+            data: updated,
+        });
+    } catch (error) {
+        next(error);
+    }
+};
+
 module.exports = {
     getAllSemesters,
     getSemesterReadiness,
@@ -1175,6 +1255,7 @@ module.exports = {
     createSemester,
     updateSemester,
     toggleSemesterRegistration,
+    completeSemester,
     deleteSemester,
     issuePeriodDecision,
     issueTopicAssignmentDecisions: issuePeriodDecision,

@@ -3,6 +3,7 @@ import { useCouncilDetail, useCouncilLogs, useCouncilAdjustments, useCouncilLect
 import { usePeriodRegistrations } from '../../queries/periodQueries';
 import { queryKeys } from '../../query/queryKeys';
 import QueryPanel from '../../components/common/QueryPanel';
+import { getStatusTagConfig } from '../../components/common/statusMap';
 import AuthorizedAction from '../../components/common/AuthorizedAction';
 import { canPerformFeatureAction } from '../../auth/policyEvaluator';
 import { useMemo, useState } from 'react';
@@ -29,6 +30,7 @@ import {
 } from 'antd';
 import {
     ArrowLeftOutlined,
+    ArrowRightOutlined,
     EditOutlined,
     ReloadOutlined,
     TeamOutlined,
@@ -179,25 +181,28 @@ export default function CouncilDetailPage({ forcedCouncilType }) {
                 }
                 return !reg.defenseCouncilId && !reg.councilId;
             })
-            .map((reg) => ({
-                value: reg.id,
-                label: `${reg.student?.fullName || 'N/A'} - ${reg.student?.code || 'N/A'} (${reg.status})`,
-                desc: (
-                    <div>
-                        <div className="flex items-center justify-between">
-                            <span className="font-bold text-slate-800">
-                                {reg.student?.fullName || 'N/A'} - {reg.student?.code || 'N/A'}
-                            </span>
-                            <span className="text-xs text-slate-500 font-medium">
-                                {reg.status}
+            .map((reg) => {
+                const st = getStatusTagConfig(reg.status);
+                return {
+                    value: reg.id,
+                    label: `${reg.student?.fullName || 'N/A'} - ${reg.student?.code || 'N/A'}`,
+                    desc: (
+                        <div>
+                            <div className="flex items-center justify-between gap-2">
+                                <span className="font-bold text-slate-800">
+                                    {reg.student?.fullName || 'N/A'} - {reg.student?.code || 'N/A'}
+                                </span>
+                                <Tag color={st.color} className="m-0 text-[11px]">
+                                    {st.label}
+                                </Tag>
+                            </div>
+                            <span className="text-xs text-slate-500">
+                                {reg.adjustedTitle || reg.topic?.title || 'Không có đề tài'}
                             </span>
                         </div>
-                        <span className="text-xs text-slate-500">
-                            {reg.adjustedTitle || reg.topic?.title || 'Không có đề tài'}
-                        </span>
-                    </div>
-                ),
-            }));
+                    ),
+                };
+            });
     }, [unassignedRegistrations, effectiveCouncilType]);
 
     // Edit Council Handlers
@@ -322,6 +327,26 @@ export default function CouncilDetailPage({ forcedCouncilType }) {
             }
         } catch (err) {
             message.error(err?.message || 'Lỗi khi gỡ sinh viên');
+        } finally {
+            setSubmitLoading(false);
+        }
+    };
+
+    // Confirm Single Defense Council Assignment
+    const handleConfirmCouncilAssignment = async () => {
+        try {
+            setSubmitLoading(true);
+            const res = await councilMutation.mutateAsync({
+                action: 'confirmSingleCouncilAssignment',
+                args: [council.id],
+            });
+            if (res.success !== false) {
+                message.success(res.message || 'Đã xác nhận phân công hội đồng bảo vệ thành công!');
+            } else {
+                message.error(res.message || 'Không thể xác nhận phân công hội đồng');
+            }
+        } catch (err) {
+            message.error(err?.message || 'Lỗi khi xác nhận phân công hội đồng bảo vệ');
         } finally {
             setSubmitLoading(false);
         }
@@ -468,89 +493,98 @@ export default function CouncilDetailPage({ forcedCouncilType }) {
     const openLogModal = () => setIsLogModalVisible(true);
     const handleOpenAdjustmentsModal = () => setIsAdjustmentsModalVisible(true);
 
+    const formatShiftPill = (shift, order) => {
+        if (!shift) {
+            return <Tag color="default" className="m-0">Chưa xếp ca</Tag>;
+        }
+        const isMorning = shift === 'MORNING';
+        return (
+            <Tag color={isMorning ? 'gold' : 'blue'} className="m-0 font-medium">
+                {isMorning ? 'Ca Sáng' : 'Ca Chiều'} #{order || '—'}
+            </Tag>
+        );
+    };
+
     const adjustmentColumns = [
         {
             title: 'STT',
             key: 'index',
-            width: 50,
+            width: 54,
             align: 'center',
-            render: (_t, _r, index) => <span className="text-slate-600 font-medium">{index + 1}</span>,
+            render: (_t, _r, index) => (
+                <span className="inline-flex h-6 w-6 items-center justify-center rounded-full bg-slate-100 text-xs font-semibold text-slate-600">
+                    {index + 1}
+                </span>
+            ),
         },
         {
-            title: 'Sinh viên',
+            title: 'Sinh viên & Đề tài',
             key: 'student',
-            width: 200,
+            width: 260,
             render: (_text, item) => (
-                <div>
-                    <span className="font-bold text-slate-800">
-                        {item.registration?.student?.fullName || 'N/A'}
-                    </span>
-                    <span className="text-slate-500 text-xs ml-1">
-                        - {item.registration?.student?.studentCode || item.registration?.student?.code || 'N/A'}
-                    </span>
+                <div className="space-y-0.5 min-w-0">
+                    <div className="flex items-center gap-1.5 flex-wrap">
+                        <span className="font-semibold text-slate-900 text-xs">
+                            {item.registration?.student?.fullName || 'N/A'}
+                        </span>
+                        <span className="font-mono text-[11px] text-slate-500 bg-slate-100 px-1.5 py-0.5 rounded">
+                            {item.registration?.student?.studentCode || item.registration?.student?.code || 'N/A'}
+                        </span>
+                    </div>
+                    <Tooltip title={item.registration?.topic?.title || 'Không có đề tài'}>
+                        <div className="text-[11px] text-slate-500 truncate max-w-[240px]">
+                            {item.registration?.topic?.title || 'Không có đề tài'}
+                        </div>
+                    </Tooltip>
                 </div>
             ),
         },
         {
-            title: 'Đề tài',
-            key: 'topic',
-            render: (_text, item) => (
-                <span className="text-slate-700 text-xs font-medium">
-                    {item.registration?.topic?.title || 'Không có đề tài'}
-                </span>
-            ),
-        },
-        {
-            title: 'Ca thi & Thứ tự',
+            title: 'Thay đổi ca thi',
             key: 'shifts',
-            width: 250,
+            width: 240,
             render: (_text, item) => (
-                <span className="text-xs font-medium text-slate-700">
-                    {`Ca cũ: ${item.oldShift || 'Chưa xếp'} (STT: ${item.oldOrderInShift || '-'}) → Ca mới: ${item.newShift} (STT: ${item.newOrderInShift})`}
-                </span>
+                <div className="flex items-center gap-1.5 flex-wrap">
+                    {formatShiftPill(item.oldShift, item.oldOrderInShift)}
+                    <ArrowRightOutlined className="text-slate-400 text-[11px]" />
+                    {formatShiftPill(item.newShift, item.newOrderInShift)}
+                </div>
             ),
         },
         {
-            title: 'Lý do',
+            title: 'Lý do điều chỉnh',
             dataIndex: 'reason',
             key: 'reason',
-            render: (reason) => <span className="text-slate-600 text-xs">{reason || '—'}</span>,
-        },
-        {
-            title: 'Người thực hiện',
-            key: 'adjustedBy',
-            width: 150,
-            render: (_text, item) => (
-                <span className="text-slate-800 font-medium text-xs">
-                    {item.adjustedBy?.fullName || '—'}
-                </span>
+            render: (reason) => (
+                <div className="rounded-lg bg-slate-50 border border-slate-200/70 px-2.5 py-1.5 text-xs text-slate-700 leading-relaxed">
+                    {reason || '—'}
+                </div>
             ),
         },
         {
-            title: 'Thời gian',
-            dataIndex: 'createdAt',
-            key: 'createdAt',
-            width: 140,
-            render: (createdAt) => (
-                <span className="text-slate-500 text-xs">
-                    {createdAt ? dayjs(createdAt).format('DD/MM/YYYY HH:mm') : '—'}
-                </span>
+            title: 'Người thực hiện & Thời gian',
+            key: 'adjustedBy',
+            width: 175,
+            render: (_text, item) => (
+                <div className="space-y-0.5">
+                    <div className="text-xs font-semibold text-slate-800">
+                        {item.adjustedBy?.fullName || '—'}
+                    </div>
+                    <div className="text-[11px] text-slate-500 font-mono">
+                        {item.createdAt ? dayjs(item.createdAt).format('DD/MM/YYYY HH:mm') : '—'}
+                    </div>
+                </div>
             ),
         },
     ];
 
     const renderStatusTag = (status) => {
-        const colorMap = {
-            APPROVED: 'green',
-            PASSED: 'success',
-            DEFENSE_READY: 'blue',
-            PENDING: 'gold',
-            OUTLINE_REVIEWING: 'processing',
-            REVISION_REQUIRED: 'orange',
-            FAILED: 'error',
-            REJECTED: 'red',
-        };
-        return <Tag color={colorMap[status] || 'default'}>{status || 'Chưa cập nhật'}</Tag>;
+        const cfg = getStatusTagConfig(status);
+        return (
+            <Tag color={cfg.color} className="m-0 font-medium">
+                {cfg.label}
+            </Tag>
+        );
     };
 
     // Member assignments lookup (chỉ lấy thành viên đang hoạt động isActive !== false)
@@ -809,12 +843,69 @@ export default function CouncilDetailPage({ forcedCouncilType }) {
                                     </Tag>
                                 )}
                             </div>
+                            {effectiveCouncilType === 'DEFENSE_COUNCIL' && !isSchedulePublished && (
+                                <div className="mt-2.5 flex flex-wrap items-center gap-2 rounded-xl border border-slate-200/80 bg-slate-50/90 px-3 py-2 text-xs">
+                                    <span className="font-semibold text-slate-600">Điều kiện công bố lịch:</span>
+                                    <Tag
+                                        color={council?.semester?.lockedDefenseRubricVersionId ? 'success' : 'warning'}
+                                        icon={council?.semester?.lockedDefenseRubricVersionId ? <CheckCircleOutlined /> : <ClockCircleOutlined />}
+                                        className="m-0"
+                                    >
+                                        1. Rubric {council?.semester?.lockedDefenseRubricVersionId ? 'đã khóa' : 'chưa khóa'}
+                                    </Tag>
+                                    {!council?.semester?.lockedDefenseRubricVersionId && (
+                                        <Button
+                                            size="small"
+                                            type="link"
+                                            className="p-0 h-auto text-xs"
+                                            onClick={() => navigate('/admin/rubric-management')}
+                                        >
+                                            Khóa ngay
+                                        </Button>
+                                    )}
+                                    <Tag
+                                        color={council?.semester?.defenseEligibleListPublishedAt ? 'success' : 'warning'}
+                                        icon={council?.semester?.defenseEligibleListPublishedAt ? <CheckCircleOutlined /> : <ClockCircleOutlined />}
+                                        className="m-0"
+                                    >
+                                        2. DS đủ ĐK {council?.semester?.defenseEligibleListPublishedAt ? 'đã công bố' : 'chưa công bố'}
+                                    </Tag>
+                                    {!council?.semester?.defenseEligibleListPublishedAt && (
+                                        <Button
+                                            size="small"
+                                            type="link"
+                                            className="p-0 h-auto text-xs"
+                                            onClick={() => navigate('/admin/defense-councils')}
+                                        >
+                                            Công bố DS
+                                        </Button>
+                                    )}
+                                    <Tag
+                                        color={isAssignmentConfirmed ? 'success' : 'warning'}
+                                        icon={isAssignmentConfirmed ? <CheckCircleOutlined /> : <ClockCircleOutlined />}
+                                        className="m-0"
+                                    >
+                                        3. Phân công {isAssignmentConfirmed ? 'đã xác nhận' : 'chưa xác nhận'}
+                                    </Tag>
+                                </div>
+                            )}
                         </div>
                     </div>
 
                     {/* Right: Compact Action Cluster */}
                     <div className="flex items-center gap-2 flex-wrap xl:justify-end shrink-0">
-                        {effectiveCouncilType === 'DEFENSE_COUNCIL' && canManageCouncil && !isSchedulePublished && (
+                        {effectiveCouncilType === 'DEFENSE_COUNCIL' && canManageCouncil && !isSchedulePublished && !isAssignmentConfirmed && (
+                            <Button
+                                type="primary"
+                                icon={<CheckCircleOutlined />}
+                                onClick={handleConfirmCouncilAssignment}
+                                loading={submitLoading}
+                                disabled={isSemesterCompleted}
+                            >
+                                Xác nhận phân công hội đồng
+                            </Button>
+                        )}
+                        {effectiveCouncilType === 'DEFENSE_COUNCIL' && canManageCouncil && !isSchedulePublished && isAssignmentConfirmed && (
                             <Button
                                 type="primary"
                                 icon={<CalendarOutlined />}
@@ -1309,10 +1400,20 @@ export default function CouncilDetailPage({ forcedCouncilType }) {
 
             {/* Modal Nhật ký đổi ca */}
             <Modal
+                centered
                 title={
-                    <div className="flex items-center gap-2 text-slate-800 font-bold">
-                        <HistoryOutlined className="text-teal-700" />
-                        <span>Nhật ký điều chỉnh ca thi Hội đồng: {council.name}</span>
+                    <div className="flex items-center gap-3 pr-6">
+                        <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-teal-50 border border-teal-200 text-teal-700">
+                            <HistoryOutlined />
+                        </div>
+                        <div>
+                            <div className="text-sm font-bold text-slate-900">
+                                Nhật ký điều chỉnh ca thi
+                            </div>
+                            <div className="text-xs font-normal text-slate-500">
+                                {council.name}
+                            </div>
+                        </div>
                     </div>
                 }
                 open={isAdjustmentsModalVisible}
@@ -1322,25 +1423,46 @@ export default function CouncilDetailPage({ forcedCouncilType }) {
                         Đóng
                     </Button>,
                 ]}
-                width={950}
+                width={980}
                 destroyOnHidden
             >
                 <QueryPanel query={adjustmentsQuery}>
-                {defenseScheduleAdjustmentLogs.length === 0 && !loadingAdjustments ? (
-                    <Empty description="Chưa có lượt điều chỉnh ca thi nào" className="my-8" />
-                ) : (
-                    <Table
-                        columns={adjustmentColumns}
-                        dataSource={defenseScheduleAdjustmentLogs}
-                        rowKey="id"
-                        loading={loadingAdjustments}
-                        pagination={{ pageSize: 8, showSizeChanger: true }}
-                        size="small"
-                        className="mt-2"
-                        locale={{ emptyText: <Empty description="Chưa có lượt điều chỉnh ca thi nào" /> }}
-                    />
-                )}
-            </QueryPanel>
+                    <div className="space-y-3 pt-1">
+                        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50/90 px-4 py-2.5 text-xs">
+                            <div className="flex items-center gap-2 text-slate-700">
+                                <span className="font-semibold">Tổng số lượt điều chỉnh:</span>
+                                <Tag color="blue" className="m-0 font-semibold">
+                                    {defenseScheduleAdjustmentLogs.length} lượt
+                                </Tag>
+                            </div>
+                            {defenseScheduleAdjustmentLogs[0]?.createdAt && (
+                                <span className="text-slate-500">
+                                    Cập nhật gần nhất:{' '}
+                                    <strong className="text-slate-700">
+                                        {dayjs(defenseScheduleAdjustmentLogs[0].createdAt).format('DD/MM/YYYY HH:mm')}
+                                    </strong>
+                                </span>
+                            )}
+                        </div>
+
+                        {defenseScheduleAdjustmentLogs.length === 0 && !loadingAdjustments ? (
+                            <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50/50 py-10">
+                                <Empty description="Chưa có lượt điều chỉnh ca thi nào trong hội đồng này" />
+                            </div>
+                        ) : (
+                            <Table
+                                columns={adjustmentColumns}
+                                dataSource={defenseScheduleAdjustmentLogs}
+                                rowKey="id"
+                                loading={loadingAdjustments}
+                                pagination={{ pageSize: 8, showSizeChanger: true, hideOnSinglePage: true }}
+                                size="middle"
+                                scroll={{ x: 820 }}
+                                locale={{ emptyText: <Empty description="Chưa có lượt điều chỉnh ca thi nào" /> }}
+                            />
+                        )}
+                    </div>
+                </QueryPanel>
             </Modal>
 
             {/* Modal Điều chỉnh Ca & Thứ tự bảo vệ */}

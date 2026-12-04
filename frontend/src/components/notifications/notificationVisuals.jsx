@@ -302,17 +302,41 @@ export const extractStudentTopicModalIntent = (notification, userRole) => {
     return null;
 };
 
-export const resolveNotificationTarget = (notification, userRole) => {
+const readGroupCodes = (user) => (user?.permissionGroups || [])
+    .map((group) => (typeof group === 'string' ? group : group?.code))
+    .filter(Boolean);
+
+const normalizeSubmissionReferenceUrl = (rawRef) => {
+    if (
+        rawRef === '/student/defense/dossier' ||
+        rawRef.startsWith('/student/defense/dossier?') ||
+        rawRef.startsWith('/student/defense/dossier/')
+    ) {
+        return '/student/submissions?work=SUBMIT_ARCHIVE';
+    }
+    if (rawRef === '/student/submissions/') {
+        return '/student/submissions';
+    }
+    if (rawRef.startsWith('/student/submissions?')) {
+        return rawRef.replace(/([?&]work=)BM02_A\b/g, '$1BM02A');
+    }
+    return rawRef;
+};
+
+export const resolveNotificationTarget = (notification, userOrRole, maybeUser = null) => {
+    const userObj = typeof userOrRole === 'object' && userOrRole !== null ? userOrRole : maybeUser;
+    const userRole = typeof userOrRole === 'string' ? userOrRole : userObj?.role;
     const rawRef = typeof notification?.referenceUrl === 'string' ? notification.referenceUrl.trim() : '';
     const text = `${notification?.title || ''} ${notification?.content || ''}`.toLowerCase();
-    if (rawRef.startsWith('/') && rawRef !== '/student/submissions' && rawRef !== '/student/submissions/') {
-        if (userRole === 'STUDENT' && rawRef === '/student') {
+    if (rawRef.startsWith('/')) {
+        const normalizedRef = normalizeSubmissionReferenceUrl(rawRef);
+        if (userRole === 'STUDENT' && normalizedRef === '/student') {
             return '/student/dashboard';
         }
-        if (userRole === 'STUDENT' && rawRef === '/student/topics' && text.includes('đề tài') && text.includes('từ chối')) {
+        if (userRole === 'STUDENT' && normalizedRef === '/student/topics' && text.includes('đề tài') && text.includes('từ chối')) {
             return '/student/topics?tab=my-proposals&openLatestRejected=1';
         }
-        return rawRef;
+        return normalizedRef;
     }
 
     const type = notification?.type;
@@ -321,18 +345,24 @@ export const resolveNotificationTarget = (notification, userRole) => {
         if (text.includes('quyết định giao đề tài') || text.includes('ban hành quyết định') || text.includes('quyết định số')) {
             return '/student/dashboard';
         }
-        if (text.includes('điều chỉnh tên') || text.includes('đổi tên') || text.includes('phụ lục điều chỉnh')) {
-            return '/student/submissions?work=BM02_A';
+        if (text.includes('điều chỉnh tên') || text.includes('đổi tên') || text.includes('phụ lục điều chỉnh') || text.includes('bm02a') || text.includes('bm02-a')) {
+            return '/student/submissions?work=BM02A';
         }
         if (text.includes('đề xuất đề tài')) return '/student/topics';
         if (text.includes('lưu chiểu') || text.includes('hồ sơ lưu chiểu')) {
             return '/student/submissions?work=SUBMIT_ARCHIVE';
         }
+        if (text.includes('bm04') || text.includes('phiếu nhận xét')) {
+            return '/student/submissions?work=BM04';
+        }
         if (text.includes('bm03') || text.includes('checkpoint') || text.includes('tiến độ')) {
             if (text.includes('khiếu nại') || text.includes('giải trình')) {
                 return '/student/submissions?work=BM03_APPEAL';
             }
-            return '/student/submissions?work=BM03_ACK';
+            if (text.includes('xác nhận') || text.includes('ký') || text.includes('48')) {
+                return '/student/submissions?work=BM03_ACK';
+            }
+            return '/student/submissions?work=BM03';
         }
         if (text.includes('bm02') || text.includes('đơn đăng ký chính thức')) {
             return '/student/submissions?work=BM02';
@@ -341,7 +371,7 @@ export const resolveNotificationTarget = (notification, userRole) => {
             if (text.includes('nộp lại') || text.includes('chỉnh sửa') || text.includes('sửa')) {
                 return '/student/submissions?work=BM01_RESUBMIT';
             }
-            return '/student/submissions?work=BM01_INITIAL';
+            return '/student/submissions?work=BM01';
         }
         if (text.includes('trước bảo vệ') || text.includes('sơ bộ')) {
             return '/student/submissions?work=PRE_DEFENSE';
@@ -353,7 +383,7 @@ export const resolveNotificationTarget = (notification, userRole) => {
                 return '/student/topics';
             case 'TASK_REMINDER':
             case 'SUBMISSION':
-                return '/student/submissions?work=BM01_INITIAL';
+                return '/student/submissions?work=BM01';
             case 'DEFENSE':
             case 'DEFENSE_SCHEDULE_PUBLISHED':
             case 'DEFENSE_SCHEDULE_ADJUSTED':
@@ -364,6 +394,22 @@ export const resolveNotificationTarget = (notification, userRole) => {
     }
 
     if (userRole === 'LECTURER') {
+        const groupCodes = readGroupCodes(userObj);
+        const isInstituteOfficer = groupCodes.includes('VIEN_TRUONG') || groupCodes.includes('GIAO_VU');
+        if (
+            isInstituteOfficer &&
+            (
+                text.includes('viện') ||
+                (text.includes('thẩm định') && !text.includes('đề cương') && !text.includes('bm01')) ||
+                text.includes('phụ lục') ||
+                text.includes('dừng đề tài') ||
+                text.includes('lưu chiểu') ||
+                text.includes('giấy xác nhận') ||
+                text.includes('kết quả bảo vệ')
+            )
+        ) {
+            return '/lecturer/institute';
+        }
         if (text.includes('đổi tên') || text.includes('bm02-a') || text.includes('bm02a')) {
             return '/lecturer/title-adjustments';
         }
@@ -397,7 +443,7 @@ export const resolveNotificationTarget = (notification, userRole) => {
         case 'REGISTRATION':
             return coordinationTarget;
         case 'APPROVAL':
-            return '/admin/approvals';
+            return text.includes('đề tài') ? '/admin/topics' : '/admin/oversight';
         case 'TASK_REMINDER':
         case 'SUBMISSION':
             return '/admin/oversight';

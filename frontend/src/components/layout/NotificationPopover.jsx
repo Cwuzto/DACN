@@ -87,7 +87,7 @@ function NotificationPopover({ basePath }) {
             });
             return;
         }
-        const target = resolveNotificationTarget(notification, user?.role);
+        const target = resolveNotificationTarget(notification, user?.role, user);
         if (target) {
             navigate(target);
         }
@@ -95,7 +95,11 @@ function NotificationPopover({ basePath }) {
 
     const handleViewAll = () => {
         setOpen(false);
-        navigate(`${basePath}/notifications`);
+        const allNotificationsPath =
+            user?.role === 'ADMIN' || basePath === '/admin'
+                ? '/admin/my-notifications'
+                : `${basePath}/notifications`;
+        navigate(allNotificationsPath);
     };
 
     const popoverContent = (

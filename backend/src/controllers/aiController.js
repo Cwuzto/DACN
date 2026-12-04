@@ -8,6 +8,7 @@ const prisma = require('../config/database');
 const aiProviderService = require('../services/ai/aiProviderService');
 const aiCache = require('../services/ai/aiCache');
 const bm01PdfExtractor = require('../services/ai/bm01PdfExtractor');
+const { enrichDossierFilesWithText } = require('../services/ai/archivalFileExtractor');
 const { resolveEffectiveTopicTitle } = require('../services/topicTitleResolverService');
 
 /**
@@ -424,6 +425,7 @@ async function crossCheckArchive(req, res, next) {
         dossierFiles = docVersions.map((doc) => ({
           fileName: doc.fileName,
           fileUrl: doc.fileUrl,
+          assetId: doc.assetId || null,
           documentType: doc.documentType,
           extractedTitle: doc.extractedTitle,
           extractedStudentName: doc.extractedStudentName,
@@ -437,6 +439,7 @@ async function crossCheckArchive(req, res, next) {
           dossierFiles.push({
             fileName: reportName,
             fileUrl: reportUrl,
+            assetId: archive.reportPdfAssetId || archive.reportWordAssetId || archive.assetId || null,
             documentType: 'REPORT',
             extractedTitle: archive.reportTitle || undefined,
           });
@@ -471,7 +474,12 @@ async function crossCheckArchive(req, res, next) {
       mentorName: registration.topic?.mentor?.fullName || '',
     };
 
-    const rawResult = await aiProviderService.crossCheckArchivalDossier(registrationData, dossierFiles);
+    const enrichedFiles = await enrichDossierFilesWithText(dossierFiles, {
+      actor: req.user,
+      registration,
+    });
+
+    const rawResult = await aiProviderService.crossCheckArchivalDossier(registrationData, enrichedFiles);
 
     const isReadyForArchiving =
       rawResult.overallStatus === 'MATCHED' &&

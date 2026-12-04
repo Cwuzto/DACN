@@ -9,6 +9,7 @@ const {
     recordStudentBM02Signature,
     verifyBM02SignatureChain,
 } = require('./bm02SignatureService');
+const { canonicalize } = require('./electronicSignatureService');
 
 function commandKey(prefix, key) {
     if (!key || key.length < 8) throw new WorkflowTransitionError('IDEMPOTENCY_KEY_REQUIRED', 400);
@@ -155,13 +156,16 @@ async function submitBM02({ registrationId, studentId, bm02ProposedTitle, titleC
         }
 
         const nextVersionNo = (prior?.versionNo || 0) + 1;
+        const serializedContent = typeof content === 'string'
+            ? content
+            : (content && typeof content === 'object' ? JSON.stringify(content) : null);
         const payloadHash = computeBM02PayloadHash({
             registrationId,
             versionNo: nextVersionNo,
             bm01ApprovedTitle: bm01ApprovedTitle || '',
             bm02ProposedTitle: proposedTitle || '',
             titleChangeReason: normalizedReason || '',
-            content: content || '',
+            content: serializedContent || '',
         });
 
         const createdSubmission = await tx.bM02Submission.create({
@@ -170,7 +174,7 @@ async function submitBM02({ registrationId, studentId, bm02ProposedTitle, titleC
                 versionNo: nextVersionNo,
                 attemptNo: isRevision ? 2 : 1,
                 supersedesId: isRevision ? prior.id : null,
-                content: content || null,
+                content: serializedContent,
                 fileUrl: fileUrl || null,
                 fileName: fileName || null,
                 assetId: assetId || null,
@@ -193,7 +197,7 @@ async function submitBM02({ registrationId, studentId, bm02ProposedTitle, titleC
                 bm01ApprovedTitle: bm01ApprovedTitle || null,
                 bm02ProposedTitle: proposedTitle || null,
                 titleChangeReason: normalizedReason,
-                content: content || null,
+                content: serializedContent,
                 payloadHash,
             },
             studentId,
@@ -325,7 +329,7 @@ async function createDecisionAmendment({
     amendmentNumber,
     reason,
     changes,
-    effectiveAt = new Date(),
+    effectiveAt,
     idempotencyKey,
 }, options = {}) {
     const db = options.db || prisma;
@@ -337,20 +341,26 @@ async function createDecisionAmendment({
         throw new WorkflowTransitionError('DECISION_AMENDMENT_INPUT_INVALID', 400);
     }
 
+    const hasExplicitEffectiveAt = effectiveAt !== undefined && effectiveAt !== null && effectiveAt !== '';
+    const resolvedEffectiveAt = hasExplicitEffectiveAt ? new Date(effectiveAt) : new Date();
+    if (Number.isNaN(resolvedEffectiveAt.getTime())) {
+        throw new WorkflowTransitionError('DECISION_AMENDMENT_INPUT_INVALID', 400);
+    }
+
     const normalized = {
         assignmentDecisionId,
         signedById,
         amendmentNumber: String(amendmentNumber).trim(),
         reason: String(reason).trim(),
         changes,
-        effectiveAt: new Date(effectiveAt),
+        effectiveAt: resolvedEffectiveAt,
     };
     const matches = (existing) => existing.assignmentDecisionId === normalized.assignmentDecisionId
         && existing.signedById === normalized.signedById
         && existing.amendmentNumber === normalized.amendmentNumber
         && existing.reason === normalized.reason
-        && JSON.stringify(existing.changes) === JSON.stringify(normalized.changes)
-        && new Date(existing.effectiveAt).getTime() === normalized.effectiveAt.getTime();
+        && JSON.stringify(canonicalize(existing.changes)) === JSON.stringify(canonicalize(normalized.changes))
+        && (!hasExplicitEffectiveAt || new Date(existing.effectiveAt).getTime() === normalized.effectiveAt.getTime());
 
     try {
         return await db.$transaction(async (tx) => {

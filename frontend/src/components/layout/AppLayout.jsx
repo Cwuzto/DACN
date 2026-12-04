@@ -307,7 +307,7 @@ function AppLayout({ role }) {
     const basePath = currentRole === 'ADMIN' ? '/admin' : currentRole === 'LECTURER' ? '/lecturer' : '/student';
     const dashboardPath = `${basePath}/dashboard`;
     const profilePath = `${basePath}/profile`;
-    const notificationsPath = `${basePath}/notifications`;
+    const notificationsPath = currentRole === 'ADMIN' ? '/admin/my-notifications' : `${basePath}/notifications`;
 
     // Dynamic visible navigation groups derived from capability matrix
     const visibleGroups = useMemo(() => {

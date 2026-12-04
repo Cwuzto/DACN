@@ -1,3 +1,4 @@
+const crypto = require('crypto');
 const prisma = require('../config/database');
 const notificationTemplateService = require('../services/notificationTemplateService');
 const { safeNotifyMany } = require('../services/notificationService');
@@ -54,16 +55,21 @@ const getMyNotifications = async (req, res, next) => {
         const where = { userId };
         if (unreadOnly === 'true') where.isRead = false;
 
-        const notifications = await prisma.notification.findMany({
-            where,
-            orderBy: { createdAt: 'desc' },
-            take: 100,
-        });
+        const [notifications, unreadCount] = await Promise.all([
+            prisma.notification.findMany({
+                where,
+                orderBy: { createdAt: 'desc' },
+                take: 100,
+            }),
+            prisma.notification.count({
+                where: { userId, isRead: false },
+            }),
+        ]);
 
         res.json({
             success: true,
             data: notifications,
-            unreadCount: notifications.filter((item) => !item.isRead).length,
+            unreadCount,
         });
     } catch (error) {
         next(error);
@@ -130,11 +136,24 @@ const deleteMyNotification = async (req, res, next) => {
     }
 };
 
+const parseBroadcastDedupeKey = (dedupeKey) => {
+    if (typeof dedupeKey !== 'string' || !dedupeKey.startsWith('broadcast:')) return null;
+    const parts = dedupeKey.split(':');
+    if (parts.length < 5) return null;
+    return {
+        batchId: parts[1],
+        audience: parts[2],
+    };
+};
+
 const getNotificationHistory = async (req, res, next) => {
     try {
         const rows = await prisma.notification.findMany({
+            where: {
+                dedupeKey: { startsWith: 'broadcast:' },
+            },
             orderBy: { createdAt: 'desc' },
-            take: 300,
+            take: 500,
             include: {
                 user: {
                     select: {
@@ -148,7 +167,8 @@ const getNotificationHistory = async (req, res, next) => {
         const groups = new Map();
 
         rows.forEach((row) => {
-            const key = `${row.title}__${row.content}__${row.type}__${row.createdAt.toISOString()}`;
+            const parsed = parseBroadcastDedupeKey(row.dedupeKey);
+            const key = parsed ? `broadcast:${parsed.batchId}` : `${row.title}__${row.content}__${row.type}__${row.createdAt.toISOString()}`;
             if (!groups.has(key)) {
                 groups.set(key, {
                     id: key,
@@ -156,6 +176,7 @@ const getNotificationHistory = async (req, res, next) => {
                     content: row.content,
                     type: row.type,
                     sentAt: row.createdAt,
+                    explicitAudience: parsed?.audience || null,
                     recipients: new Set(),
                     readCount: 0,
                     roles: [],
@@ -175,7 +196,7 @@ const getNotificationHistory = async (req, res, next) => {
                 content: item.content,
                 type: item.type,
                 sentAt: item.sentAt,
-                audience: deriveAudience(item.roles),
+                audience: item.explicitAudience || deriveAudience(item.roles),
                 readCount: item.readCount,
                 totalAudience: item.recipients.size,
             }))
@@ -413,12 +434,14 @@ const sendBroadcastNotification = async (req, res, next) => {
         }
 
         const now = new Date();
+        const batchId = `${now.getTime()}-${crypto.randomBytes(3).toString('hex')}`;
         await safeNotifyMany(
             uniqueRecipientIds.map((userId) => ({
                 userId,
                 title: String(title).trim(),
                 content: String(content).trim(),
                 type: resolvedType,
+                dedupeKey: `broadcast:${batchId}:${resolvedAudience}:u:${userId}`,
                 ...(referenceUrl !== undefined ? { referenceUrl } : {}),
             })),
             'sendBroadcastNotification',
@@ -563,24 +586,19 @@ const sendLecturerBroadcast = async (req, res, next) => {
 
         const title = (subject || '').trim() || 'Thông báo từ Giảng viên hướng dẫn';
         const trimmedContent = content.trim();
+        const lecBatchId = `${Date.now()}-${crypto.randomBytes(3).toString('hex')}`;
 
-        const notifications = studentIds.map((studentId) => ({
-            userId: studentId,
-            title,
-            content: trimmedContent,
-            type: 'SYSTEM',
-            isRead: false,
-        }));
-
-        await prisma.notification.createMany({
-            data: notifications,
-        });
-        const { emitNotificationToUsers } = require('../services/realtimeNotificationHub');
-        emitNotificationToUsers(studentIds, {
-            title,
-            content: trimmedContent,
-            type: 'SYSTEM',
-        });
+        await safeNotifyMany(
+            studentIds.map((studentId) => ({
+                userId: studentId,
+                title,
+                content: trimmedContent,
+                type: 'SYSTEM',
+                referenceUrl: '/student/notifications',
+                dedupeKey: `lecturer-broadcast:${lecBatchId}:u:${studentId}`,
+            })),
+            'sendLecturerBroadcast',
+        );
 
         return res.status(200).json({
             success: true,

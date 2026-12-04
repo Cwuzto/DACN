@@ -185,13 +185,14 @@ export default function DefenseResultPublicationModal({
     return (
         <Modal
             open={open}
+            centered
             onCancel={onClose}
             footer={null}
-            width={940}
+            width={960}
             destroyOnHidden
             forceRender
             title={
-                <div className="flex items-center gap-3">
+                <div className="flex items-center gap-3 pr-6">
                     <div className="w-10 h-10 rounded-xl bg-teal-50 border border-teal-200/80 text-[#0F766E] grid place-items-center text-lg shrink-0">
                         <SafetyCertificateOutlined />
                     </div>
@@ -206,7 +207,7 @@ export default function DefenseResultPublicationModal({
                 </div>
             }
         >
-            <div className="flex flex-col gap-4 mt-3">
+            <div className="flex flex-col gap-4 mt-3 max-h-[75vh] overflow-y-auto pr-1">
                 <ContentRefreshIndicator
                     refreshing={(Boolean(previewQuery.data) && previewQuery.isFetching) || (Boolean(historyQuery.data) && historyQuery.isFetching)}
                 />
@@ -290,31 +291,46 @@ export default function DefenseResultPublicationModal({
                                 </Form.Item>
                             )}
 
-                            <div className="grid grid-cols-3 gap-3 mb-3.5">
-                                <div className="bg-teal-50/70 border border-teal-200/80 px-3.5 py-2.5 rounded-xl">
-                                    <div className="text-[11px] text-[#0F766E] font-bold uppercase tracking-wider">
-                                        Tổng hồ sơ công bố
+                            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-3.5">
+                                <div className="flex items-center justify-between bg-slate-50 border border-slate-200/90 px-4 py-3 rounded-xl">
+                                    <div>
+                                        <div className="text-[11px] text-slate-500 font-bold uppercase tracking-wider">
+                                            Tổng hồ sơ công bố
+                                        </div>
+                                        <div className="text-xl font-bold text-slate-900 font-mono tabular-nums mt-0.5">
+                                            {summaryStats.total} SV
+                                        </div>
                                     </div>
-                                    <div className="text-xl font-bold text-[#0F766E] font-mono tabular-nums mt-0.5">
-                                        {summaryStats.total} SV
-                                    </div>
-                                </div>
-
-                                <div className="bg-emerald-50/70 border border-emerald-200/80 px-3.5 py-2.5 rounded-xl">
-                                    <div className="text-[11px] text-emerald-700 font-bold uppercase tracking-wider">
-                                        Kết quả đạt
-                                    </div>
-                                    <div className="text-xl font-bold text-emerald-700 font-mono tabular-nums mt-0.5">
-                                        {summaryStats.passed} SV
+                                    <div className="w-9 h-9 rounded-lg bg-white border border-slate-200 text-[#0F766E] grid place-items-center text-base">
+                                        <SafetyCertificateOutlined />
                                     </div>
                                 </div>
 
-                                <div className="bg-rose-50/70 border border-rose-200/80 px-3.5 py-2.5 rounded-xl">
-                                    <div className="text-[11px] text-rose-700 font-bold uppercase tracking-wider">
-                                        Không đạt
+                                <div className="flex items-center justify-between bg-emerald-50/70 border border-emerald-200/80 px-4 py-3 rounded-xl">
+                                    <div>
+                                        <div className="text-[11px] text-emerald-700 font-bold uppercase tracking-wider">
+                                            Kết quả đạt
+                                        </div>
+                                        <div className="text-xl font-bold text-emerald-800 font-mono tabular-nums mt-0.5">
+                                            {summaryStats.passed} SV
+                                        </div>
                                     </div>
-                                    <div className="text-xl font-bold text-rose-700 font-mono tabular-nums mt-0.5">
-                                        {summaryStats.failed} SV
+                                    <div className="w-9 h-9 rounded-lg bg-white border border-emerald-200 text-emerald-600 grid place-items-center text-base">
+                                        <CheckCircleOutlined />
+                                    </div>
+                                </div>
+
+                                <div className="flex items-center justify-between bg-rose-50/70 border border-rose-200/80 px-4 py-3 rounded-xl">
+                                    <div>
+                                        <div className="text-[11px] text-rose-700 font-bold uppercase tracking-wider">
+                                            Không đạt
+                                        </div>
+                                        <div className="text-xl font-bold text-rose-800 font-mono tabular-nums mt-0.5">
+                                            {summaryStats.failed} SV
+                                        </div>
+                                    </div>
+                                    <div className="w-9 h-9 rounded-lg bg-white border border-rose-200 text-rose-600 grid place-items-center text-base">
+                                        <CloseCircleOutlined />
                                     </div>
                                 </div>
                             </div>

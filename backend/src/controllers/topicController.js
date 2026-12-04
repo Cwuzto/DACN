@@ -356,6 +356,21 @@ const createTopic = async (req, res, next) => {
             },
         });
 
+        if (topicStatus === 'PENDING' && finalMentorId && finalMentorId !== userId) {
+            const stuLabel = topic.proposedBy?.fullName || topic.proposedBy?.code || 'Sinh viên';
+            await safeNotifyMany(
+                [{
+                    userId: finalMentorId,
+                    title: 'Sinh viên đề xuất đề tài mới cần duyệt',
+                    content: `${stuLabel} đã đề xuất đề tài "${topic.title}" và mời bạn làm Giảng viên hướng dẫn.`,
+                    type: 'REGISTRATION',
+                    referenceUrl: '/lecturer/approvals',
+                    dedupeKey: `topic-proposed:${topic.id}:m:${finalMentorId}`,
+                }],
+                'createTopic:studentProposal',
+            );
+        }
+
         res.status(201).json({
             success: true,
             message: topicStatus === 'DRAFT' ? 'Đã lưu bản nháp.'

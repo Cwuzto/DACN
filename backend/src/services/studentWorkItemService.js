@@ -230,6 +230,10 @@ function buildStudentWorkState({
         ? bm02aRequests
         : (Array.isArray(registration?.bm02aRequests) ? registration.bm02aRequests : []);
     const activeBm03 = bm03Record || registration?.bm03Record || null;
+    const rawBm03Meetings = Array.isArray(activeBm03?.meetings)
+        ? activeBm03.meetings
+        : (Array.isArray(activeBm03?.meetingEntries) ? activeBm03.meetingEntries : []);
+    const activeBm03Meetings = rawBm03Meetings.filter((m) => !m?.supersededBy && !m?.isSuperseded);
     const activeBm04 = bm04Record || registration?.bm04Evaluation || null;
     const activeArchive = archive || registration?.archive || null;
 
@@ -752,6 +756,34 @@ function buildStudentWorkState({
                 sourceStatus: status,
                 completedAt: null,
             });
+        } else if (
+            activeBm03Meetings.length > 0 ||
+            activeBm03?.midtermStageEvaluation ||
+            activeBm03?.finalStageEvaluation ||
+            activeBm03?.advisorSignedAt
+        ) {
+            const signedCount = activeBm03Meetings.filter((m) => Boolean(m?.advisorSignedAt)).length;
+            readyItems.push({
+                id: 'work-bm03-view',
+                kind: 'BM03_VIEW',
+                title: 'Phiếu theo dõi tiến độ ĐATN',
+                description:
+                    activeBm03Meetings.length > 0
+                        ? `Giảng viên hướng dẫn đã ghi nhận ${activeBm03Meetings.length} buổi hướng dẫn (${signedCount} buổi đã ký khóa). Xem nhật ký trao đổi và nhiệm vụ từng buổi.`
+                        : 'Theo dõi kết quả đánh giá tiến độ và nhật ký hướng dẫn của giảng viên hướng dẫn.',
+                bucket: 'READY',
+                openAt: decisionBaseDate || semester?.startDate || null,
+                dueAt: semester?.defenseDate || semester?.endDate || null,
+                target: '/student/submissions?work=BM03',
+                canAct: true,
+                bm03RecordId: activeBm03?.id || null,
+                sourceStatus: status,
+                completedAt: null,
+                meta: {
+                    meetingCount: activeBm03Meetings.length,
+                    signedCount,
+                },
+            });
         }
 
         // Xử lý giải trình khiếu nại chữ ký BM03
@@ -862,13 +894,25 @@ function buildStudentWorkState({
         const preDefenseDocVersions = Array.isArray(registration?.documentVersions)
             ? registration.documentVersions
             : (Array.isArray(dossier?.versionHistory) ? dossier.versionHistory : []);
-        const hasPreDefenseReport = Boolean(
+        const hasPdfReport = Boolean(
             activeArchive?.reportPdfFileUrl
-            || activeArchive?.reportWordFileUrl
-            || activeArchive?.reportFileUrl
             || dossier?.currentFiles?.REPORT_PDF
+            || preDefenseDocVersions.some((v) => v.documentType === 'REPORT_PDF'),
+        );
+        const hasWordReport = Boolean(
+            activeArchive?.reportWordFileUrl
             || dossier?.currentFiles?.REPORT_WORD
-            || preDefenseDocVersions.some((v) => v.documentType === 'REPORT_PDF' || v.documentType === 'REPORT_WORD'),
+            || preDefenseDocVersions.some((v) => v.documentType === 'REPORT_WORD'),
+        );
+        const hasLegacySingleReportOnly = Boolean(
+            activeArchive?.reportFileUrl
+            && !activeArchive?.reportPdfFileUrl
+            && !activeArchive?.reportWordFileUrl
+            && !dossier?.currentFiles?.REPORT_PDF
+            && !dossier?.currentFiles?.REPORT_WORD,
+        );
+        const hasPreDefenseReport = Boolean(
+            (hasPdfReport && hasWordReport) || hasLegacySingleReportOnly,
         );
 
         if (status === 'BM03_PASSED' && !hasPreDefenseReport) {
@@ -1201,8 +1245,13 @@ function buildStudentWorkState({
         return Boolean(hasRealisticDate && (item.openAt || item.dueAt));
     });
 
-    // 6. Sắp xếp READY: Quá hạn -> Gần hạn / 48h (BM03_ACK) / sửa nộp lại (BM01_RESUBMIT) -> thường theo dueAt
+    // 6. Sắp xếp READY: Việc chính (không phải tùy chọn) -> Quá hạn -> Gần hạn / 48h (BM03_ACK) / sửa nộp lại -> thường theo dueAt
     readyItems.sort((a, b) => {
+        const aOptional = Boolean(a?.isOptional);
+        const bOptional = Boolean(b?.isOptional);
+        if (!aOptional && bOptional) return -1;
+        if (aOptional && !bOptional) return 1;
+
         const aDue = a.dueAt ? toValidDate(a.dueAt) : null;
         const bDue = b.dueAt ? toValidDate(b.dueAt) : null;
         const aOverdue = Boolean(aDue && aDue < currentNow);

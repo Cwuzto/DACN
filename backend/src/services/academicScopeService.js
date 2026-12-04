@@ -80,11 +80,13 @@ async function validateAcademicScope(tx, { actorId, registrationId, capabilityCo
     })
     : null;
 
-  const registration = typeof tx?.topicRegistration?.findUnique === 'function'
+    const registration = typeof tx?.topicRegistration?.findUnique === 'function'
     ? await tx.topicRegistration.findUnique({
       where: { id: registrationId },
       select: {
         id: true,
+        outlineCouncilId: true,
+        councilId: true,
         topic: {
           select: {
             mentor: { select: { department: true } },
@@ -116,10 +118,35 @@ async function validateAcademicScope(tx, { actorId, registrationId, capabilityCo
       actor?.role === 'ADMIN' ||
       groupCodes.includes('VIEN_TRUONG') ||
       groupCodes.includes('INSTITUTE_DIRECTOR');
+    const isInstituteAcademicAffairs =
+      actor?.role === 'GIAO_VU' ||
+      groupCodes.includes('GIAO_VU');
 
-    if (isInstituteDirector) {
-      if (!actor?.department || isDepartmentUnderInstitute(actor.department, authoritativeDepartment)) {
+    if (isInstituteDirector || isInstituteAcademicAffairs) {
+      const bothUnderCsIt = Boolean(
+        actor?.department
+        && CS_IT_DEPARTMENTS.some((d) => normalizeText(actor.department).includes(d) || d.includes(normalizeText(actor.department)))
+        && CS_IT_DEPARTMENTS.some((d) => normalizeText(authoritativeDepartment).includes(d) || d.includes(normalizeText(authoritativeDepartment)))
+      );
+      if (!actor?.department || isDepartmentUnderInstitute(actor.department, authoritativeDepartment) || bothUnderCsIt) {
         return { authoritativeDepartment, grantedVia: 'INSTITUTE_SCOPE' };
+      }
+    }
+
+    if (capabilityCode === 'OUTLINE_REVIEW' && typeof tx?.councilMember?.findFirst === 'function') {
+      const councilIds = [registration.outlineCouncilId, registration.councilId].filter(Boolean);
+      if (councilIds.length > 0) {
+        const activeCouncilMember = await tx.councilMember.findFirst({
+          where: {
+            councilId: { in: councilIds },
+            lecturerId: actorId,
+            isActive: true,
+          },
+          select: { id: true },
+        });
+        if (activeCouncilMember) {
+          return { authoritativeDepartment, grantedVia: 'OUTLINE_COUNCIL_MEMBERSHIP' };
+        }
       }
     }
 

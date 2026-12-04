@@ -1,6 +1,17 @@
 const prisma = require('../config/database');
 const { emitNotificationToUser, emitNotificationToUsers } = require('./realtimeNotificationHub');
 
+const VALID_NOTIFICATION_TYPES = new Set([
+    'SYSTEM',
+    'TASK_REMINDER',
+    'APPROVAL',
+    'REGISTRATION',
+    'SUBMISSION',
+    'DEFENSE',
+    'DEFENSE_SCHEDULE_PUBLISHED',
+    'DEFENSE_SCHEDULE_ADJUSTED',
+]);
+
 const isStudentRecipient = async (userId) => {
     if (!userId || !prisma.user?.findUnique) return false;
     try {
@@ -36,11 +47,15 @@ const sanitizeInternalReferenceUrl = (referenceUrl) => {
 
 const sanitizeNotificationData = (data) => {
     const { userId, title, content, type = 'SYSTEM', referenceUrl, dedupeKey } = data || {};
+    const normalizedType = VALID_NOTIFICATION_TYPES.has(type) ? type : 'SYSTEM';
+    if (type !== undefined && !VALID_NOTIFICATION_TYPES.has(type)) {
+        console.warn(`[notify] Invalid NotificationType "${type}", normalized to "SYSTEM".`);
+    }
     const sanitized = {
         userId: Number(userId),
         title: String(title),
         content: String(content),
-        type,
+        type: normalizedType,
     };
     if (referenceUrl !== undefined) {
         sanitized.referenceUrl = sanitizeInternalReferenceUrl(referenceUrl);
@@ -112,15 +127,29 @@ const safeNotifyMany = async (rows, context = 'unknown') => {
             ...(hasDedupeKey ? { skipDuplicates: true } : {}),
         });
         if ((result?.count ?? validRows.length) > 0) {
-            emitNotificationToUsers(
-                validRows.map((row) => row.userId),
-                {
-                    title: validRows[0]?.title,
-                    content: validRows[0]?.content,
-                    type: validRows[0]?.type,
-                    referenceUrl: validRows[0]?.referenceUrl || null,
+            const payloadGroups = new Map();
+            for (const row of validRows) {
+                const payloadKey = `${row.title}\u0000${row.content}\u0000${row.type}\u0000${row.referenceUrl || ''}`;
+                if (!payloadGroups.has(payloadKey)) {
+                    payloadGroups.set(payloadKey, {
+                        userIds: [],
+                        payload: {
+                            title: row.title,
+                            content: row.content,
+                            type: row.type,
+                            referenceUrl: row.referenceUrl || null,
+                        },
+                    });
                 }
-            );
+                payloadGroups.get(payloadKey).userIds.push(row.userId);
+            }
+            for (const { userIds, payload } of payloadGroups.values()) {
+                if (userIds.length === 1) {
+                    emitNotificationToUser(userIds[0], { userId: userIds[0], ...payload });
+                } else {
+                    emitNotificationToUsers(userIds, payload);
+                }
+            }
         }
         return { ok: true, count: result?.count || 0 };
     } catch (error) {

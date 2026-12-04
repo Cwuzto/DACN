@@ -15,6 +15,7 @@ import {
     DeleteOutlined,
     ReloadOutlined,
     SearchOutlined,
+    SendOutlined,
 } from '@ant-design/icons';
 import dayjs from 'dayjs';
 
@@ -103,11 +104,16 @@ function NotificationsPage() {
             });
             return;
         }
-        const target = resolveNotificationTarget(notification, user?.role);
+        const target = resolveNotificationTarget(notification, user?.role, user);
         if (target) {
             navigate(target);
         }
     };
+
+    const canManageNotifications = useMemo(
+        () => ['VIEW_NOTIFICATIONS', 'NOTIFICATION_MANAGE'].some((perm) => (user?.permissions || []).includes(perm)),
+        [user?.permissions]
+    );
 
     const filteredNotifications = useMemo(() => {
         const activeGroup = NOTIFICATION_FILTER_GROUPS.find((g) => g.key === typeGroup);
@@ -172,6 +178,15 @@ function NotificationsPage() {
                     </div>
 
                     <div className="flex items-center gap-2 flex-wrap">
+                        {user?.role === 'ADMIN' && canManageNotifications && (
+                            <Button
+                                icon={<SendOutlined />}
+                                onClick={() => navigate('/admin/notifications')}
+                                className="!bg-white/15 hover:!bg-white/25 !text-white !border-white/30 !rounded-xl !font-medium !shadow-none"
+                            >
+                                Trung tâm điều phối
+                            </Button>
+                        )}
                         <Button
                             icon={<ReloadOutlined />}
                             loading={notificationsQuery.isFetching}

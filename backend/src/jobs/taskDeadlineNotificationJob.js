@@ -5,6 +5,16 @@ const notificationTemplateService = require('../services/notificationTemplateSer
 const NOT_COMPLETED_STATUSES = ['OPEN', 'IN_PROGRESS', 'REVISION', 'OVERDUE'];
 const BM01_INITIAL_TASK_TYPES = ['BM01', 'BM01_INITIAL_SUBMISSION'];
 const BM01_INITIAL_TASK_TYPE_SET = new Set(BM01_INITIAL_TASK_TYPES);
+const ACTIVE_REGISTRATION_STATUSES = [
+    'APPROVED',
+    'IN_PROGRESS',
+    'SUBMITTED',
+    'BM01_PASSED',
+    'BM02_SUBMITTED',
+    'DECISION_ISSUED',
+    'IN_PROGRESS_BM03',
+    'BM03_PASSED',
+];
 
 const readPositiveInt = (value, fallback) => {
     const parsed = Number.parseInt(value, 10);
@@ -81,7 +91,7 @@ const processDeadlineNotifications = async () => {
             dueDate: { not: null },
             taskType: { notIn: BM01_INITIAL_TASK_TYPES },
             registration: {
-                status: { in: ['APPROVED', 'IN_PROGRESS', 'SUBMITTED'] },
+                status: { in: ACTIVE_REGISTRATION_STATUSES },
             },
         },
         include: {
@@ -101,6 +111,7 @@ const processDeadlineNotifications = async () => {
     const eligibleTasks = tasks.filter((task) => !BM01_INITIAL_TASK_TYPE_SET.has(task.taskType));
 
     let mentorUpcoming = 0;
+    let studentUpcoming = 0;
     let mentorOverdue = 0;
     let studentOverdue = 0;
 
@@ -136,6 +147,28 @@ const processDeadlineNotifications = async () => {
                 'taskDeadlineUpcomingMentor',
             );
             if (sent) mentorUpcoming += 1;
+
+            const studentMessage = resolveTemplate(
+                'TASK_UPCOMING_STUDENT',
+                {
+                    title: 'Nhiệm vụ sắp đến hạn',
+                    content: 'Nhiệm vụ "{TASK_TITLE}" sắp đến hạn vào {DUE_AT}. Vui lòng hoàn thành và nộp bài đúng hạn.',
+                },
+                vars,
+            );
+            const dedupeKeyStudent = buildDedupeKey('upcoming-student', task.id, dueDate.toISOString());
+            const studentSent = await notifyOnce(
+                {
+                    userId: studentId,
+                    title: studentMessage.title,
+                    content: studentMessage.content,
+                    type: 'TASK_REMINDER',
+                    referenceUrl: '/student/submissions',
+                    dedupeKey: dedupeKeyStudent,
+                },
+                'taskDeadlineUpcomingStudent',
+            );
+            if (studentSent) studentUpcoming += 1;
             continue;
         }
 
@@ -193,6 +226,7 @@ const processDeadlineNotifications = async () => {
     return {
         scanned: eligibleTasks.length,
         mentorUpcoming,
+        studentUpcoming,
         mentorOverdue,
         studentOverdue,
     };
@@ -207,10 +241,10 @@ const startTaskDeadlineNotificationScheduler = () => {
     const run = async () => {
         try {
             const result = await processDeadlineNotifications();
-            const totalSent = result.mentorUpcoming + result.mentorOverdue + result.studentOverdue;
+            const totalSent = result.mentorUpcoming + result.studentUpcoming + result.mentorOverdue + result.studentOverdue;
             if (totalSent > 0) {
                 console.log(
-                    `[jobs] Task deadline tick: scanned=${result.scanned}, mentorUpcoming=${result.mentorUpcoming}, mentorOverdue=${result.mentorOverdue}, studentOverdue=${result.studentOverdue}`,
+                    `[jobs] Task deadline tick: scanned=${result.scanned}, mentorUpcoming=${result.mentorUpcoming}, studentUpcoming=${result.studentUpcoming}, mentorOverdue=${result.mentorOverdue}, studentOverdue=${result.studentOverdue}`,
                 );
             }
         } catch (error) {

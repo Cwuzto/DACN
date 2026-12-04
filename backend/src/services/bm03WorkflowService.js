@@ -4,6 +4,7 @@ const { computeCanonicalPayloadHash, recordSignatureEvent } = require('./electro
 const { generateImmutableAcademicPdf } = require('./academicPdfService');
 const { validateAcademicScope } = require('./academicScopeService');
 const { safeNotify, safeNotifyMany } = require('./notificationService');
+const { resolveStopReviewRecipients } = require('./notificationRoutingService');
 
 const BLOCKED_BM03_MEETING_STATUSES = new Set([
     'PENDING',
@@ -28,40 +29,10 @@ function isBlockedBM03MeetingStatus(status) {
 }
 
 async function findInstituteStopReviewerUserIds(db, excludeUserId = null) {
-    if (typeof db?.user?.findMany !== 'function') {
-        return [];
-    }
-    try {
-        const users = await db.user.findMany({
-            where: {
-                isActive: true,
-                OR: [
-                    { role: 'ADMIN' },
-                    {
-                        permissionGroups: {
-                            some: {
-                                permissionGroup: {
-                                    permissions: {
-                                        some: {
-                                            permission: {
-                                                code: { in: ['BM03_STOP_REVIEW', 'INSTITUTE_OPERATIONS_MANAGE'] },
-                                            },
-                                        },
-                                    },
-                                },
-                            },
-                        },
-                    },
-                ],
-            },
-            select: { id: true },
-            take: 30,
-        });
-        const uniqueIds = Array.from(new Set((users || []).map((u) => u.id).filter(Boolean)));
-        return excludeUserId ? uniqueIds.filter((id) => id !== excludeUserId) : uniqueIds;
-    } catch (_) {
-        return [];
-    }
+    return resolveStopReviewRecipients({
+        excludeUserIds: excludeUserId ? [excludeUserId] : [],
+        db,
+    });
 }
 
 class BM03WorkflowError extends Error {
@@ -409,9 +380,6 @@ async function createBM03Meeting(input, options = {}) {
         if (!studentCompletedWork || !String(studentCompletedWork).trim()) {
             throw new BM03WorkflowError('Khối lượng công việc sinh viên đã thực hiện là bắt buộc.', 'MISSING_STUDENT_COMPLETED_WORK', 400);
         }
-        if (!nextTasks || !String(nextTasks).trim()) {
-            throw new BM03WorkflowError('Nhiệm vụ giao tiếp theo là bắt buộc.', 'MISSING_NEXT_TASKS', 400);
-        }
 
         const validRatings = ['ON_TRACK', 'AT_RISK', 'BEHIND', 'NO_PROGRESS'];
         if (!progressRating || !validRatings.includes(progressRating)) {
@@ -451,7 +419,7 @@ async function createBM03Meeting(input, options = {}) {
                 discussionContent: String(discussionContent).trim(),
                 studentCompletedWork: String(studentCompletedWork).trim(),
                 remainingIssues: remainingIssues ? String(remainingIssues).trim() : null,
-                nextTasks: String(nextTasks).trim(),
+                nextTasks: nextTasks ? String(nextTasks).trim() : '',
                 expectedDeadline: expectedDeadline ? new Date(expectedDeadline) : null,
                 progressRating,
                 evidenceFileUrl: evidenceFileUrl ? String(evidenceFileUrl) : null,

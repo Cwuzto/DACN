@@ -313,6 +313,26 @@ async function checkTopicSimilarity(newTopic, existingTopics = [], options = {})
  * @returns {Promise<object>}
  */
 async function crossCheckArchivalDossier(registrationData, dossierFiles = [], options = {}) {
+  const configuredProvider = (process.env.AI_PROVIDER || '').trim().toLowerCase();
+  const hasOllamaConfig = Boolean(process.env.OLLAMA_BASE_URL || process.env.OLLAMA_CHAT_MODEL);
+  const aiProviderMode = configuredProvider || (hasOllamaConfig ? 'ollama' : 'gemini');
+
+  const isTestEnvironment = process.env.NODE_ENV === 'test';
+  const isOllamaMockedInTest = Boolean(
+    ollamaProvider.crossCheckArchivalDossier && ollamaProvider.crossCheckArchivalDossier._isMockFunction
+  );
+  const allowOllama = !isTestEnvironment || isOllamaMockedInTest || Boolean(options.allowOllamaInTest);
+
+  if ((aiProviderMode === 'ollama' || aiProviderMode === 'hybrid') && allowOllama && !options.forceGemini) {
+    try {
+      return await ollamaProvider.crossCheckArchivalDossier(registrationData, dossierFiles, options);
+    } catch (err) {
+      console.warn(
+        `[AIProviderService] Ollama crossCheckArchivalDossier failed (${err.message}). Engaging fallback.`
+      );
+    }
+  }
+
   return executeWithFallback('crossCheckArchivalDossier', [registrationData, dossierFiles], options);
 }
 

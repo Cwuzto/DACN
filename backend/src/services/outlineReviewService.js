@@ -10,7 +10,7 @@ const {
 } = require('../utils/errors');
 const { storedAssetService, StoredAssetServiceError } = require('./storedAssetService');
 const { safeNotify, safeNotifyMany } = require('./notificationService');
-const { notifyOutlineSchedulePublished } = require('./councilNotificationHelper');
+const { notifyOutlineSchedulePublished, notifyOutlineSchedulePublishedToStudents } = require('./councilNotificationHelper');
 
 const BM01_MAX_FILE_BYTES = 20 * 1024 * 1024; // 20 MB
 
@@ -385,6 +385,7 @@ async function publishCouncilSchedule(councilId, scheduleData, actorId, options 
     const cId = Number(councilId);
     const aId = Number(actorId);
     let membersToNotify = [];
+    let registrationsToNotify = [];
 
     const updatedCouncil = await db.$transaction(async (tx) => {
         const authorizedMember = await tx.councilMember.findFirst({
@@ -496,6 +497,17 @@ async function publishCouncilSchedule(councilId, scheduleData, actorId, options 
             }
         }
 
+        if (typeof tx.topicRegistration?.findMany === 'function') {
+            try {
+                registrationsToNotify = await tx.topicRegistration.findMany({
+                    where: { OR: [{ outlineCouncilId: cId }, { councilId: cId }] },
+                    select: { id: true, studentId: true },
+                });
+            } catch (_) {
+                registrationsToNotify = [];
+            }
+        }
+
         return updated;
     });
 
@@ -503,6 +515,12 @@ async function publishCouncilSchedule(councilId, scheduleData, actorId, options 
         await notifyOutlineSchedulePublished({
             council: updatedCouncil,
             members: membersToNotify,
+        });
+    }
+    if (Array.isArray(registrationsToNotify) && registrationsToNotify.length > 0) {
+        await notifyOutlineSchedulePublishedToStudents({
+            council: updatedCouncil,
+            registrations: registrationsToNotify,
         });
     }
 

@@ -8,6 +8,7 @@ import {
     Tag,
     Divider,
     Input,
+    Progress,
     message,
 } from 'antd';
 import {
@@ -22,6 +23,9 @@ import {
     ScanOutlined,
     LinkOutlined,
     ExportOutlined,
+    CheckCircleOutlined,
+    ExclamationCircleOutlined,
+    SendOutlined,
 } from '@ant-design/icons';
 import { useQueryClient } from '@tanstack/react-query';
 import uploadService from '../../services/uploadService';
@@ -53,7 +57,7 @@ const DOCUMENT_TYPE_LABELS = {
 const REPORT_DOCUMENT_TYPES = [
     {
         key: 'REPORT_PDF',
-        title: 'Báo cáo Đồ án tốt nghiệp (PDF)',
+        title: 'Báo cáo tốt nghiệp (PDF)',
         ext: '.pdf',
         accept: '.pdf,application/pdf',
         icon: <FilePdfOutlined className="text-rose-600 text-xl" />,
@@ -61,7 +65,7 @@ const REPORT_DOCUMENT_TYPES = [
     },
     {
         key: 'REPORT_WORD',
-        title: 'Báo cáo Đồ án tốt nghiệp (Word)',
+        title: 'Báo cáo tốt nghiệp (Word)',
         ext: '.doc,.docx',
         accept: '.doc,.docx,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document',
         icon: <FileWordOutlined className="text-blue-600 text-xl" />,
@@ -160,10 +164,102 @@ export default function ArchiveSubmissionModal({
     const existingDemoUrl = existingDemoDoc?.demoVideoExternalUrl || existingDemoDoc?.fileUrl || '';
     const existingSourceCodeUrl = archiveRecord?.sourceCodeUrl || '';
 
+    const hasReportPdf = Boolean(docs.some((d) => d.documentType === 'REPORT_PDF') || archiveRecord?.reportPdfFileUrl);
+    const hasReportWord = Boolean(docs.some((d) => d.documentType === 'REPORT_WORD') || archiveRecord?.reportWordFileUrl);
+    const hasSlide = Boolean(docs.some((d) => d.documentType === 'SLIDE_PPTX') || archiveRecord?.slideFileUrl);
+    const hasDemoVideo = Boolean(existingDemoUrl || archiveRecord?.demoVideoUrl);
+    const hasSourceCode = Boolean(existingSourceCodeUrl);
+
+    const requiredChecklist = isPreDefense
+        ? [
+            { key: 'REPORT_PDF', label: 'Báo cáo PDF (.pdf)', done: hasReportPdf },
+            { key: 'REPORT_WORD', label: 'Báo cáo Word (.docx)', done: hasReportWord },
+        ]
+        : [
+            { key: 'REPORT_PDF', label: 'Báo cáo PDF (.pdf)', done: hasReportPdf },
+            { key: 'REPORT_WORD', label: 'Báo cáo Word (.docx)', done: hasReportWord },
+            { key: 'SLIDE_PPTX', label: 'Slide thuyết trình', done: hasSlide },
+            { key: 'DEMO_VIDEO', label: 'Video Demo (HTTPS)', done: hasDemoVideo },
+            { key: 'SOURCE_CODE', label: 'Đường dẫn Mã nguồn', done: hasSourceCode },
+        ];
+    const completedRequiredCount = requiredChecklist.filter((c) => c.done).length;
+    const missingRequiredItems = requiredChecklist.filter((c) => !c.done);
+    const completionPercent = requiredChecklist.length > 0
+        ? Math.round((completedRequiredCount / requiredChecklist.length) * 100)
+        : 0;
+    const [finalizing, setFinalizing] = useState(false);
+    const [finalizedSuccess, setFinalizedSuccess] = useState(false);
+
+    const handleFinalizeSubmission = async () => {
+        if (uploadDisabled) {
+            message.error('Chưa thể nộp hồ sơ. Vui lòng kiểm tra trạng thái đề tài và cửa sổ nộp.');
+            return;
+        }
+        if (missingRequiredItems.length > 0) {
+            message.warning(`Vui lòng hoàn thành đủ các tệp bắt buộc: ${missingRequiredItems.map((m) => m.label).join(', ')}`);
+            return;
+        }
+        try {
+            setFinalizing(true);
+            const pdfDoc = docs.find((d) => d.documentType === 'REPORT_PDF');
+            const wordDoc = docs.find((d) => d.documentType === 'REPORT_WORD');
+            const slideDoc = docs.find((d) => d.documentType === 'SLIDE_PPTX');
+            let res;
+            if (isPreDefense) {
+                res = await archiveService.submitPreDefenseArchive(regId, {
+                    reportFileUrl: pdfDoc?.fileUrl || archiveRecord?.reportPdfFileUrl || wordDoc?.fileUrl || archiveRecord?.reportWordFileUrl,
+                    reportFileName: pdfDoc?.fileName || archiveRecord?.reportPdfFileName || 'Bao_cao_DATN.pdf',
+                    reportPdfFileUrl: pdfDoc?.fileUrl || archiveRecord?.reportPdfFileUrl || undefined,
+                    reportPdfFileName: pdfDoc?.fileName || archiveRecord?.reportPdfFileName || undefined,
+                    reportWordFileUrl: wordDoc?.fileUrl || archiveRecord?.reportWordFileUrl || undefined,
+                    reportWordFileName: wordDoc?.fileName || archiveRecord?.reportWordFileName || undefined,
+                    slideFileUrl: slideDoc?.fileUrl || archiveRecord?.slideFileUrl || undefined,
+                    slideFileName: slideDoc?.fileName || archiveRecord?.slideFileName || undefined,
+                    sourceCodeUrl: existingSourceCodeUrl || undefined,
+                    demoVideoUrl: existingDemoUrl || undefined,
+                });
+            } else {
+                res = await archiveService.submitArchive(regId, {
+                    reportFileUrl: pdfDoc?.fileUrl || archiveRecord?.reportPdfFileUrl,
+                    reportPdfFileUrl: pdfDoc?.fileUrl || archiveRecord?.reportPdfFileUrl,
+                    reportWordFileUrl: wordDoc?.fileUrl || archiveRecord?.reportWordFileUrl,
+                    slideFileUrl: slideDoc?.fileUrl || archiveRecord?.slideFileUrl,
+                    sourceCodeUrl: existingSourceCodeUrl,
+                    demoVideoUrl: existingDemoUrl,
+                });
+            }
+            if (res?.success) {
+                setFinalizedSuccess(true);
+                message.success(
+                    isPreDefense
+                        ? 'Đã hoàn tất nộp đủ tài liệu bắt buộc trước bảo vệ!'
+                        : 'Đã hoàn tất nộp đủ hồ sơ lưu chiểu chính thức!'
+                );
+                await Promise.all([
+                    queryClient.invalidateQueries({ queryKey: queryKeys.archives.detail(scope, regId), exact: true }),
+                    queryClient.invalidateQueries({ queryKey: queryKeys.archives.dossier(scope, regId), exact: true }),
+                    queryClient.invalidateQueries({ queryKey: queryKeys.registrations.all(scope) }),
+                ]);
+                if (onSuccess) onSuccess();
+                if (!isPreDefense && handleClose) {
+                    handleClose();
+                }
+            } else {
+                message.error(res?.message || 'Không thể xác nhận hoàn tất nộp hồ sơ.');
+            }
+        } catch (err) {
+            message.error(err?.message || 'Có lỗi khi xác nhận nộp hồ sơ.');
+        } finally {
+            setFinalizing(false);
+        }
+    };
+
     useEffect(() => {
         if (isOpen) {
             setDemoVideoUrlInput(existingDemoUrl);
             setSourceCodeUrlInput(existingSourceCodeUrl);
+        } else {
+            setFinalizedSuccess(false);
         }
     }, [isOpen, existingDemoUrl, existingSourceCodeUrl]);
 
@@ -329,7 +425,13 @@ export default function ArchiveSubmissionModal({
         return (
             <div
                 key={dt.key}
-                className="p-3.5 border border-slate-200 rounded-xl bg-slate-50/50 hover:bg-white hover:border-teal-500 transition-all flex flex-col justify-between"
+                className={`p-3.5 border rounded-xl transition-all flex flex-col justify-between ${
+                    latestDoc
+                        ? 'border-emerald-300 bg-emerald-50/30 hover:border-emerald-400'
+                        : badgeMeta.missingColor === 'error'
+                        ? 'border-rose-200 bg-white hover:border-rose-300'
+                        : 'border-slate-200 bg-slate-50/60 hover:bg-white hover:border-teal-500'
+                }`}
             >
                 <div>
                     <div className="flex items-start justify-between gap-2">
@@ -361,9 +463,8 @@ export default function ArchiveSubmissionModal({
                             <div className="font-medium text-slate-800 truncate" title={latestDoc.fileName}>
                                 {latestDoc.fileName || latestDoc.fileUrl}
                             </div>
-                            <div className="flex items-center justify-between text-slate-500 font-mono text-[10px]">
-                                <span>SHA-256: {latestDoc.checksum ? `${latestDoc.checksum.slice(0, 12)}...` : 'Chưa băm'}</span>
-                                <span>{latestDoc.uploadedAt ? new Date(latestDoc.uploadedAt).toLocaleDateString('vi-VN') : ''}</span>
+                            <div className="flex items-center justify-end text-slate-500 font-mono text-[10px]">
+                                <span>{latestDoc.uploadedAt ? `Đã tải: ${new Date(latestDoc.uploadedAt).toLocaleDateString('vi-VN')}` : ''}</span>
                             </div>
                             {gvhdFeedback && (
                                 <div className="text-amber-800 font-sans text-[11px] pt-1">
@@ -489,6 +590,7 @@ export default function ArchiveSubmissionModal({
             open={isOpen}
             onCancel={handleClose}
             width={900}
+            centered
             title={(
                 <Flex align="center" gap={8}>
                     <CloudUploadOutlined className="text-teal-700 text-xl" />
@@ -519,6 +621,17 @@ export default function ArchiveSubmissionModal({
                 >
                     Làm mới hồ sơ
                 </Button>,
+                <Button
+                    key="finalize"
+                    type="primary"
+                    icon={<SendOutlined />}
+                    loading={finalizing}
+                    disabled={uploadDisabled || Boolean(uploadingType)}
+                    onClick={handleFinalizeSubmission}
+                    className="bg-teal-700 hover:bg-teal-800"
+                >
+                    {missingRequiredItems.length === 0 ? 'Xác nhận hoàn tất nộp hồ sơ' : `Còn thiếu ${missingRequiredItems.length} mục bắt buộc`}
+                </Button>,
             ]}
             destroyOnHidden
         >
@@ -529,6 +642,14 @@ export default function ArchiveSubmissionModal({
                 {dossier && <>
                 <ContentRefreshIndicator refreshing={dossierQuery.isFetching} />
                 {ineligible && <Alert type="warning" showIcon title="Trạng thái đề tài chưa đủ điều kiện nộp hồ sơ lưu chiểu." />}
+                {finalizedSuccess && missingRequiredItems.length === 0 && (
+                    <Alert
+                        type="success"
+                        showIcon
+                        title={isPreDefense ? 'Đã ghi nhận đủ tài liệu trước bảo vệ' : 'Đã ghi nhận đủ hồ sơ lưu chiểu chính thức'}
+                        description="Hệ thống đã lưu đầy đủ các mục bắt buộc. Bạn có thể xem lại danh sách tệp bên dưới hoặc nhấn Đóng khi xong."
+                    />
+                )}
                 {/* Time Windows, Countdown & Missing Documents Banner */}
                 <ArchiveDeadlineBanner
                     dossier={dossier}
@@ -538,11 +659,44 @@ export default function ArchiveSubmissionModal({
                     showAction={false}
                 />
 
+                {/* Bento Required Files Checklist Header */}
+                <div className="rounded-xl border border-slate-200 bg-slate-50/80 p-3.5 space-y-2.5">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="text-xs font-bold text-slate-800">
+                            {isPreDefense
+                                ? 'Tiến độ tài liệu bắt buộc trước bảo vệ'
+                                : 'Tiến độ tài liệu bắt buộc lưu chiểu chính thức'}
+                        </span>
+                        <Tag color={missingRequiredItems.length === 0 ? 'success' : 'processing'} className="m-0 font-semibold">
+                            {completedRequiredCount} / {requiredChecklist.length} mục bắt buộc
+                        </Tag>
+                    </div>
+                    <Progress
+                        percent={completionPercent}
+                        size="small"
+                        status={missingRequiredItems.length === 0 ? 'success' : 'active'}
+                        strokeColor={missingRequiredItems.length === 0 ? '#16a34a' : '#0f766e'}
+                        showInfo={false}
+                    />
+                    <div className="flex flex-wrap gap-1.5">
+                        {requiredChecklist.map((item) => (
+                            <Tag
+                                key={item.key}
+                                icon={item.done ? <CheckCircleOutlined /> : <ExclamationCircleOutlined />}
+                                color={item.done ? 'success' : 'error'}
+                                className="m-0 text-[11px]"
+                            >
+                                {item.label}
+                            </Tag>
+                        ))}
+                    </div>
+                </div>
+
                 {/* Group 1: Mandatory Pre-Defense Reports (PDF & Word) */}
                 <div className="space-y-3">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                         <div className="font-bold text-slate-900 text-sm">
-                            1. Tài liệu bắt buộc trước buổi báo cáo — Báo cáo Đồ án tốt nghiệp (PDF & Word)
+                            1. Tài liệu bắt buộc trước buổi báo cáo — Báo cáo tốt nghiệp (PDF & Word)
                         </div>
                         <Tag color="blue" className="m-0 font-semibold">
                             Bắt buộc trước bảo vệ

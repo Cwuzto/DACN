@@ -34,6 +34,7 @@ import {
     isScoredValue,
     roundScore2,
 } from '../../utils/rubricLevelPolicy';
+import { formatAcademicTitle } from '../../utils/academicTitle';
 
 const ROLE_LABELS = {
     CHAIRMAN: 'Chủ tịch Hội đồng',
@@ -478,9 +479,9 @@ export default function LecturerGradingSheetPage() {
 
     return (
         <QueryPanel query={scoreSheetQuery}>
-            <section id="view-grading-sheet" className="view-pane active">
+            <section id="view-grading-sheet" className="view-pane active space-y-5">
                 {/* Top Action Bar */}
-                <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 mb-5">
+                <div className="sticky top-2 z-20 flex flex-col lg:flex-row lg:items-center justify-between gap-3 rounded-2xl border border-slate-200/90 bg-white/95 backdrop-blur px-4 py-3 shadow-sm">
                     <div className="flex items-center gap-2 flex-wrap">
                         <Button
                             icon={<ArrowLeftOutlined />}
@@ -544,7 +545,7 @@ export default function LecturerGradingSheetPage() {
 
                 {/* Locked Warning */}
                 {scoreLocked && (
-                    <div className="bg-amber-50 border border-amber-200 rounded-lg px-4 py-3 mb-5 flex items-start gap-3 text-amber-900">
+                    <div className="bg-amber-50/90 border border-amber-200 rounded-2xl px-4 py-3 flex items-start gap-3 text-amber-900">
                         <LockOutlined className="text-amber-600 text-base mt-0.5 shrink-0" />
                         <div className="text-xs sm:text-sm leading-relaxed">
                             <strong>Đã nộp và khóa phiếu chấm cá nhân:</strong> Điểm số đã nộp vào biên bản Hội đồng và không thể thay đổi trực tiếp.
@@ -552,61 +553,65 @@ export default function LecturerGradingSheetPage() {
                     </div>
                 )}
 
-                {/* Student & Topic Banner */}
-                <div className="card mb-5" style={{ background: 'white', borderLeft: '4px solid var(--primary)' }}>
-                    <div className="p-4 sm:p-5 flex flex-col md:flex-row md:items-center justify-between gap-4">
-                        <div className="space-y-1.5 min-w-0">
+                {/* Student & Topic Bento Banner */}
+                <div className="rounded-2xl border border-slate-200 bg-white shadow-sm overflow-hidden">
+                    <div className="h-1.5 w-full bg-gradient-to-r from-teal-600 via-teal-500 to-sky-500" />
+                    <div className="p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-5">
+                        <div className="space-y-2 min-w-0">
                             <div className="flex items-center gap-2 flex-wrap">
-                                <h2 className="text-lg font-bold text-slate-900 m-0" id="sheet-student-name">
+                                <h2 className="text-xl font-bold text-slate-900 m-0" id="sheet-student-name">
                                     {registration?.student?.fullName || 'Sinh viên'}
                                 </h2>
-                                <span className="mono text-xs text-slate-600 bg-slate-100 px-2 py-0.5 rounded border border-slate-200" id="sheet-student-mssv">
+                                <span className="mono text-xs font-semibold text-slate-700 bg-slate-100 px-2.5 py-0.5 rounded-md border border-slate-200" id="sheet-student-mssv">
                                     MSSV: {registration?.student?.code || '—'}
                                 </span>
                                 {registration?.student?.studentProfile?.className && (
-                                    <span className="text-xs text-slate-600">
+                                    <span className="text-xs text-slate-600 bg-slate-50 px-2 py-0.5 rounded-md border border-slate-200/80">
                                         Lớp: <strong>{registration.student.studentProfile.className}</strong>
                                     </span>
                                 )}
                                 {registration?.student?.department && (
-                                    <span className="text-xs text-slate-600">
+                                    <span className="text-xs text-slate-500">
                                         · {registration.student.department}
                                     </span>
                                 )}
                             </div>
 
-                            <div className="text-sm font-semibold text-slate-900 leading-snug" id="sheet-topic-title">
+                            <div className="text-sm font-semibold text-slate-800 leading-relaxed" id="sheet-topic-title">
                                 {effectiveTitle}
                             </div>
 
-                            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-600 pt-0.5">
-                                <Tag color="blue" style={{ marginInlineEnd: 0 }}>
+                            <div className="flex flex-wrap items-center gap-2 text-xs text-slate-600 pt-1">
+                                <Tag color="blue" className="m-0 font-medium">
                                     {councilInfo.name} · Phòng: {councilInfo.location}
                                     {councilInfo.defenseDate ? ` · ${dayjs(councilInfo.defenseDate).format('DD/MM/YYYY')}` : ''}
                                 </Tag>
-                                <span>
-                                    Vai trò: <strong className="text-teal-700">{ROLE_LABELS[currentEvaluator?.roleInCouncil] || currentEvaluator?.roleInCouncil || 'Thành viên Hội đồng'}</strong>
-                                </span>
+                                <Tag color="cyan" className="m-0 font-medium">
+                                    Vai trò: {ROLE_LABELS[currentEvaluator?.roleInCouncil] || currentEvaluator?.roleInCouncil || 'Thành viên Hội đồng'}
+                                </Tag>
                                 {registration?.topic?.mentor?.fullName && (
-                                    <span>
-                                        · GVHD: <strong>
-                                            {registration.topic.mentor.academicTitle ? `${registration.topic.mentor.academicTitle} ` : ''}
+                                    <span className="inline-flex items-center gap-1 rounded-md bg-slate-50 border border-slate-200/80 px-2.5 py-0.5 text-slate-700">
+                                        GVHD:{' '}
+                                        <strong>
+                                            {registration.topic.mentor.academicTitle
+                                                ? `${formatAcademicTitle(registration.topic.mentor.academicTitle)} `
+                                                : ''}
                                             {registration.topic.mentor.fullName}
                                         </strong>
                                     </span>
                                 )}
-                                <span>
-                                    · Tiến độ HĐ: <strong>{lockedScorerCount}/{activeScorerCount}</strong> thành viên đã khóa
+                                <span className="inline-flex items-center gap-1 rounded-md bg-slate-50 border border-slate-200/80 px-2.5 py-0.5 text-slate-700">
+                                    Tiến độ HĐ: <strong>{lockedScorerCount}/{activeScorerCount}</strong> thành viên đã khóa
                                 </span>
                             </div>
                         </div>
 
-                        <div className="text-left md:text-right bg-teal-50 px-4 py-3 rounded-lg border border-teal-200 shrink-0 min-w-[170px]">
-                            <div className="text-[11px] font-bold text-teal-800 uppercase tracking-wide">Tổng Điểm Đánh Giá</div>
-                            <div className="mono text-3xl font-black text-teal-800 leading-tight" id="sheet-total-score">
+                        <div className="text-left lg:text-right bg-gradient-to-br from-teal-50 to-emerald-50/70 px-5 py-3.5 rounded-xl border border-teal-200/90 shrink-0 min-w-[195px]">
+                            <div className="text-[11px] font-bold text-teal-800 uppercase tracking-wider">Tổng Điểm Đánh Giá</div>
+                            <div className="mono text-3xl font-black text-teal-800 leading-tight mt-0.5" id="sheet-total-score">
                                 {totalScore.toFixed(2)}
                             </div>
-                            <div className="text-xs font-bold mt-0.5" style={{ color: gradeInfo.color }} id="sheet-grade-text">
+                            <div className="text-xs font-bold mt-1" style={{ color: gradeInfo.color }} id="sheet-grade-text">
                                 XẾP LOẠI: {gradeInfo.label}
                             </div>
                         </div>
@@ -614,17 +619,17 @@ export default function LecturerGradingSheetPage() {
                 </div>
 
                 {/* Tiêu Chí Đánh Giá Khóa Luận */}
-                <div className="card mb-5">
-                    <div className="card-head flex-wrap gap-2">
+                <div className="rounded-2xl border border-slate-200 bg-white shadow-sm overflow-hidden">
+                    <div className="px-5 py-4 bg-slate-50/80 border-b border-slate-200 flex items-center justify-between flex-wrap gap-2">
                         <div>
-                            <div className="card-title">Phiếu Đánh Giá Điểm Bảo Vệ Theo Tiêu Chí</div>
-                            <div className="card-subtitle">Chọn mức đánh giá nhanh hoặc nhập điểm trực tiếp (0.01đ) cho từng tiêu chí</div>
+                            <div className="text-sm font-bold text-slate-900">Phiếu Đánh Giá Điểm Bảo Vệ Theo Tiêu Chí</div>
+                            <div className="text-xs text-slate-500 mt-0.5">Chọn mức đánh giá nhanh hoặc nhập điểm trực tiếp (0.01đ) cho từng tiêu chí</div>
                         </div>
                         <div className="flex items-center gap-2 flex-wrap">
                             <span className="tag teal" id="rubric-total-scale-tag">
                                 Thang điểm chuẩn Viện: {rubricInfo?.totalMaxScore || 10.0}đ
                             </span>
-                            <Tag icon={<SafetyCertificateOutlined />} className="m-0 text-slate-600 bg-slate-50 border-slate-200">
+                            <Tag icon={<SafetyCertificateOutlined />} className="m-0 text-slate-600 bg-white border-slate-200">
                                 Tiêu chí chuẩn do Quản trị viên ban hành
                             </Tag>
                         </div>
@@ -642,7 +647,7 @@ export default function LecturerGradingSheetPage() {
                         />
 
                         {/* General Comment */}
-                        <div className="mt-5">
+                        <div className="mt-5 pt-4 border-t border-slate-200/80">
                             <div className="flex justify-between items-center mb-2 flex-wrap gap-2">
                                 <label className="block font-semibold text-xs sm:text-sm text-slate-800 m-0">
                                     Nhận xét chung của Giám khảo đối với Khóa luận & Buổi bảo vệ:
@@ -660,9 +665,9 @@ export default function LecturerGradingSheetPage() {
                                 </Button>
                             </div>
                             <textarea
-                                className="input-field"
+                                className="input-field rounded-xl border-slate-300 focus:border-teal-600"
                                 rows={3}
-                                style={{ width: '100%', resize: 'vertical' }}
+                                style={{ width: '100%', resize: 'none' }}
                                 placeholder="Nhập nhận xét về tính thực tiễn, ưu nhược điểm, phong cách thuyết trình..."
                                 value={generalComment}
                                 disabled={scoreLocked}
@@ -673,11 +678,11 @@ export default function LecturerGradingSheetPage() {
                 </div>
 
                 {/* Gợi ý câu hỏi phản biện AI */}
-                <div className="card mb-5">
-                    <div className="card-head flex justify-between items-center flex-wrap gap-2">
+                <div className="rounded-2xl border border-slate-200 bg-white shadow-sm overflow-hidden">
+                    <div className="px-5 py-4 bg-slate-50/80 border-b border-slate-200 flex justify-between items-center flex-wrap gap-2">
                         <div>
-                            <div className="card-title">Gợi ý câu hỏi phản biện AI</div>
-                            <div className="card-subtitle">Hỗ trợ Cán bộ chấm thi đặt câu hỏi chất vấn sinh viên theo 3 cấp độ tư duy</div>
+                            <div className="text-sm font-bold text-slate-900">Gợi ý câu hỏi phản biện AI</div>
+                            <div className="text-xs text-slate-500 mt-0.5">Hỗ trợ Cán bộ chấm thi đặt câu hỏi chất vấn sinh viên theo 3 cấp độ tư duy</div>
                         </div>
                         <Button
                             size="small"

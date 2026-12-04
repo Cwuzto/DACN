@@ -1,5 +1,5 @@
 import { useState, useMemo, useEffect } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
     Card,
     Tabs,
@@ -20,6 +20,7 @@ import {
     ReloadOutlined,
     CalendarOutlined,
     ClockCircleOutlined,
+    FolderOpenOutlined,
 } from '@ant-design/icons';
 import dayjs from 'dayjs';
 import { useQueryClient } from '@tanstack/react-query';
@@ -118,6 +119,7 @@ export function resolveMappedTab(rawTab) {
 }
 
 export default function InstituteOperationsPage() {
+    const navigate = useNavigate();
     const queryClient = useQueryClient();
     const [searchParams, setSearchParams] = useSearchParams();
     const user = useAuthStore((state) => state.user);
@@ -469,6 +471,14 @@ export default function InstituteOperationsPage() {
                                 onClick={handleOpenDelegations}
                             >
                                 Ủy quyền chuyên môn
+                            </Button>
+                        )}
+                        {effectivePermissions.has('ARCHIVE_ACADEMIC_AFFAIRS_REVIEW') && (
+                            <Button
+                                icon={<FolderOpenOutlined />}
+                                onClick={() => navigate('/admin/oversight?tab=archival')}
+                            >
+                                Kho lưu chiểu
                             </Button>
                         )}
                         <Button

@@ -9,6 +9,8 @@ const DEFAULT_DB_POOL_IDLE_TIMEOUT = 10000;
 const DEFAULT_DB_POOL_CONNECTION_TIMEOUT = 15000;
 const DEFAULT_DB_STATEMENT_TIMEOUT = 30000;
 const DEFAULT_DB_QUERY_TIMEOUT = 35000;
+const DEFAULT_DB_TX_MAX_WAIT = 10000;
+const DEFAULT_DB_TX_TIMEOUT = 30000;
 
 function readPositiveInt(value, fallback) {
     const parsed = Number.parseInt(value, 10);
@@ -28,6 +30,8 @@ const dbPoolIdleTimeout = readPositiveInt(process.env.DB_POOL_IDLE_TIMEOUT_MS, D
 const dbPoolConnectionTimeout = readPositiveInt(process.env.DB_POOL_CONNECTION_TIMEOUT_MS, DEFAULT_DB_POOL_CONNECTION_TIMEOUT);
 const dbStatementTimeout = readPositiveInt(process.env.DB_STATEMENT_TIMEOUT_MS, DEFAULT_DB_STATEMENT_TIMEOUT);
 const dbQueryTimeout = readPositiveInt(process.env.DB_QUERY_TIMEOUT_MS, DEFAULT_DB_QUERY_TIMEOUT);
+const dbTxMaxWait = readPositiveInt(process.env.DB_TX_MAX_WAIT_MS, DEFAULT_DB_TX_MAX_WAIT);
+const dbTxTimeout = readPositiveInt(process.env.DB_TX_TIMEOUT_MS, DEFAULT_DB_TX_TIMEOUT);
 const dbUseSsl = readBoolean(process.env.DB_USE_SSL, true);
 const dbSslRejectUnauthorized = readBoolean(process.env.DB_SSL_REJECT_UNAUTHORIZED, false);
 const rawConnectionString = process.env.DATABASE_URL || '';
@@ -151,6 +155,10 @@ const adapter = new PrismaPg(pool, {
 
 const prisma = new PrismaClient({
     adapter,
+    transactionOptions: {
+        maxWait: dbTxMaxWait,
+        timeout: dbTxTimeout,
+    },
     log: process.env.NODE_ENV === 'development' ? ['error', 'warn'] : ['error'],
 });
 

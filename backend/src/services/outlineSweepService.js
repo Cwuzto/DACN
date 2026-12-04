@@ -1,4 +1,5 @@
 const prisma = require('../config/database');
+const { safeNotifyMany } = require('./notificationService');
 
 /**
  * Check if a council's resubmission deadline has passed.
@@ -24,7 +25,7 @@ async function runOutlineOverdueSweep(options = {}) {
     const db = options.db || prisma;
     const now = options.now ? new Date(options.now) : new Date();
 
-    return db.$transaction(async (tx) => {
+    const txResult = await db.$transaction(async (tx) => {
         const candidates = await tx.topicRegistration.findMany({
             where: {
                 status: 'BM01_NEEDS_REVISION',
@@ -36,6 +37,7 @@ async function runOutlineOverdueSweep(options = {}) {
             },
             include: {
                 outlineCouncil: true,
+                topic: { select: { title: true } },
                 bm01Evaluations: {
                     orderBy: { attemptNo: 'desc' },
                     take: 1,
@@ -55,7 +57,11 @@ async function runOutlineOverdueSweep(options = {}) {
         });
 
         if (overdueRegistrations.length === 0) {
-            return { terminatedCount: 0, affectedRegistrationIds: [] };
+            return {
+                terminatedCount: 0,
+                affectedRegistrationIds: [],
+                notifications: [],
+            };
         }
 
         const regIds = overdueRegistrations.map((r) => r.id);
@@ -88,11 +94,32 @@ async function runOutlineOverdueSweep(options = {}) {
             });
         }
 
+        const notifications = overdueRegistrations
+            .filter((reg) => Boolean(reg.studentId))
+            .map((reg) => ({
+                userId: reg.studentId,
+                type: 'TASK_REMINDER',
+                title: 'Đề tài bị dừng do quá hạn nộp lại đề cương BM01',
+                content: `Đề tài "${reg.topic?.title || 'đề tài tốt nghiệp'}" đã tự động chuyển sang trạng thái TERMINATED_BM01 do quá hạn nộp lại đề cương chỉnh sửa.`,
+                referenceUrl: '/student/submissions?work=BM01',
+                dedupeKey: `sweep:outline:${reg.id}:TERMINATED_BM01`,
+            }));
+
         return {
             terminatedCount: regIds.length,
             affectedRegistrationIds: regIds,
+            notifications,
         };
     });
+
+    if (txResult.notifications.length > 0) {
+        await safeNotifyMany(txResult.notifications, 'outlineSweep:TERMINATED_BM01');
+    }
+
+    return {
+        terminatedCount: txResult.terminatedCount,
+        affectedRegistrationIds: txResult.affectedRegistrationIds,
+    };
 }
 
 module.exports = {

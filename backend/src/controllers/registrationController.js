@@ -1121,7 +1121,13 @@ const dropRegistration = async (req, res, next) => {
             return res.status(404).json({ success: false, message: 'Không tìm thấy đăng ký.' });
         }
 
-        if (role === 'LECTURER' && reg.topic.mentorId !== userId) {
+        const permissions = Array.isArray(req.user?.permissions) ? req.user.permissions : [];
+        const groups = Array.isArray(req.user?.permissionGroups) ? req.user.permissionGroups : [];
+        const hasAdjustAuthority = role === 'ADMIN'
+            || permissions.includes('MENTOR_ASSIGNMENT_ADJUST')
+            || groups.includes('VIEN_TRUONG');
+
+        if (!hasAdjustAuthority && role === 'LECTURER' && reg.topic.mentorId !== userId) {
             return res.status(403).json({ success: false, message: 'Bạn không có quyền drop đăng ký này.' });
         }
 
@@ -1199,7 +1205,13 @@ const withdrawRegistration = async (req, res, next) => {
             return res.status(404).json({ success: false, message: 'Không tìm thấy đăng ký.' });
         }
 
-        const canAccess = role === 'ADMIN'
+        const permissions = Array.isArray(req.user?.permissions) ? req.user.permissions : [];
+        const groups = Array.isArray(req.user?.permissionGroups) ? req.user.permissionGroups : [];
+        const hasAdjustAuthority = role === 'ADMIN'
+            || permissions.includes('MENTOR_ASSIGNMENT_ADJUST')
+            || groups.includes('VIEN_TRUONG');
+
+        const canAccess = hasAdjustAuthority
             || (role === 'STUDENT' && reg.studentId === userId)
             || (role === 'LECTURER' && reg.topic.mentorId === userId);
 
@@ -1561,7 +1573,8 @@ const submitBM02 = async (req, res, next) => {
                     userId: regInfo.topic.mentorId,
                     title: 'Sinh viên đã nộp Đơn đăng ký đề tài ĐATN',
                     content: `${studentLabel} đã nộp Đơn đăng ký đề tài ĐATN cho đề tài "${regInfo.topic.title || ''}".`,
-                    type: 'INFO',
+                    type: 'SUBMISSION',
+                    referenceUrl: '/lecturer/approvals',
                 }, 'submitBM02');
             }
         }
@@ -2277,6 +2290,19 @@ const getRegistrationById = async (req, res, next) => {
                         currentVersionNumber: true,
                         createdAt: true,
                         updatedAt: true,
+                        appendixItems: {
+                            select: {
+                                id: true,
+                                appendix: {
+                                    select: {
+                                        id: true,
+                                        appendixNumber: true,
+                                        status: true,
+                                        signedDate: true,
+                                    },
+                                },
+                            },
+                        },
                     },
                 },
                 bm03Record: true,

@@ -51,7 +51,7 @@ export default function SimulatedDocumentViewer({
                                 {fileName}
                             </h3>
                             <span className="inline-flex items-center text-[11px] font-medium text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200">
-                                Dấu mộc số & Ký SHA-256
+                                Đã ký số xác thực
                             </span>
                         </div>
                     </div>
