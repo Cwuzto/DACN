@@ -1419,7 +1419,7 @@ function UserManagementPage() {
                                 <Alert
                                     type="info"
                                     showIcon
-                                    message="Không có nhóm quyền nào trong thẩm quyền thao tác của bạn cho tài khoản này."
+                                    title="Không có nhóm quyền nào trong thẩm quyền thao tác của bạn cho tài khoản này."
                                 />
                             ) : (
                                 <div className="space-y-2 max-h-[320px] overflow-y-auto">

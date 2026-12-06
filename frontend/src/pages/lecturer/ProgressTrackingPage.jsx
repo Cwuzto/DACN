@@ -257,7 +257,6 @@ export default function ProgressTrackingPage() {
     const [bm04ModalOpen, setBm04ModalOpen] = useState(false);
     const [bm03PrintOpen, setBm03PrintOpen] = useState(false);
     const [bm04PrintOpen, setBm04PrintOpen] = useState(false);
-    const [certModalOpen, setCertModalOpen] = useState(false);
     const [timelineOpen, setTimelineOpen] = useState(false);
 
     // New Task Form
@@ -2030,16 +2029,6 @@ export default function ProgressTrackingPage() {
                             queryClient.invalidateQueries({ queryKey: queryKeys.registrations.all(scope) }),
                         ]);
                     }}
-                />
-            )}
-
-            {/* CLEARANCE CERTIFICATE MODAL */}
-            {certModalOpen && reg && (
-                <ClearanceCertificateModal
-                    visible={certModalOpen}
-                    onClose={() => setCertModalOpen(false)}
-                    registration={reg}
-                    archiveData={archiveData}
                 />
             )}
 

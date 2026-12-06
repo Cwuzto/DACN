@@ -1,8 +1,12 @@
+import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { Alert } from 'antd';
 import { ArrowLeftOutlined, MailOutlined } from '@ant-design/icons';
 
 function ForgotPasswordPage() {
     const navigate = useNavigate();
+    const [submittedEmail, setSubmittedEmail] = useState('');
+    const [emailInput, setEmailInput] = useState('');
 
     return (
         <div className="bg-background-light dark:bg-background-dark font-display min-h-screen flex flex-col overflow-x-hidden">
@@ -45,34 +49,52 @@ function ForgotPasswordPage() {
                         </div>
                     </div>
                     {/* Form Section */}
-                    <form className="flex flex-col gap-5" onSubmit={(e) => { e.preventDefault(); alert('Chức năng gửi email khôi phục mật khẩu đang phát triển!'); }}>
+                    <form
+                        className="flex flex-col gap-5"
+                        onSubmit={(e) => {
+                            e.preventDefault();
+                            setSubmittedEmail(emailInput.trim());
+                        }}
+                    >
+                        {submittedEmail && (
+                            <Alert
+                                type="info"
+                                showIcon
+                                title="Hỗ trợ khôi phục mật khẩu"
+                                description={`Tính năng gửi email tự động cho ${submittedEmail} chưa được kích hoạt. Vui lòng liên hệ Giáo vụ hoặc Quản trị viên Viện Công nghệ Số để được cấp lại mật khẩu.`}
+                            />
+                        )}
                         <div className="flex flex-col gap-2">
-                            <label className="text-slate-700 dark:text-slate-300 text-sm font-semibold">
+                            <label htmlFor="forgot-email" className="text-slate-700 dark:text-slate-300 text-sm font-semibold">
                                 Địa chỉ Email
                             </label>
                             <div className="relative flex items-center">
                                 <MailOutlined className="absolute left-3 text-slate-500 text-base pointer-events-none" />
-                                <input 
-                                    className="w-full pl-10 pr-4 py-3 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 focus:ring-2 focus:ring-primary focus:border-transparent transition-all outline-none" 
-                                    placeholder="example@email.com" 
-                                    required 
+                                <input
+                                    id="forgot-email"
+                                    value={emailInput}
+                                    onChange={(e) => setEmailInput(e.target.value)}
+                                    className="w-full pl-10 pr-4 py-3 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 focus:ring-2 focus:ring-primary focus:border-transparent transition-all outline-none"
+                                    placeholder="example@email.com"
+                                    required
                                     type="email"
                                 />
                             </div>
                         </div>
                         <button className="w-full h-12 flex items-center justify-center rounded-lg bg-primary text-white text-base font-bold transition-colors hover:bg-primary/90 shadow-lg shadow-primary/20" type="submit">
-                            Gửi mã xác nhận
+                            Gửi yêu cầu khôi phục
                         </button>
                     </form>
                     {/* Back Link */}
                     <div className="text-center">
-                        <a 
-                            className="inline-flex items-center gap-2 min-h-[40px] px-2 text-primary dark:text-primary/80 text-sm font-semibold hover:underline cursor-pointer" 
-                            onClick={(e) => { e.preventDefault(); navigate('/login'); }}
+                        <button
+                            type="button"
+                            className="inline-flex items-center gap-2 min-h-[40px] px-2 bg-transparent border-0 text-primary dark:text-primary/80 text-sm font-semibold hover:underline cursor-pointer"
+                            onClick={() => navigate('/login')}
                         >
                             <ArrowLeftOutlined className="text-sm" />
                             Quay lại đăng nhập
-                        </a>
+                        </button>
                     </div>
                 </div>
             </main>

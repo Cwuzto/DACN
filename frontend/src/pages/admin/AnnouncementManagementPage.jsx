@@ -594,6 +594,8 @@ function AnnouncementManagementPage({ embedded = false }) {
                                         type="text"
                                         size="small"
                                         icon={<CloseOutlined />}
+                                        aria-label="Xóa tệp đính kèm"
+                                        title="Xóa tệp đính kèm"
                                         onClick={() => setUploadedFile(null)}
                                         className="text-slate-500 hover:text-rose-600 ml-1"
                                     />

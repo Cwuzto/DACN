@@ -434,14 +434,16 @@ export default function OutlineCouncilGradingCard({ council, onRefreshParent }) 
                             </strong>
                         </span>
                         {effectiveCouncil?.schedulePublishedAt && (
-                            <span className="text-emerald-700">
-                                ✓ Đã công bố lịch lúc{' '}
+                            <span className="inline-flex items-center gap-1 text-emerald-700">
+                                <CheckCircleOutlined aria-hidden="true" />
+                                Đã công bố lịch lúc{' '}
                                 {dayjs(effectiveCouncil.schedulePublishedAt).format('DD/MM/YYYY HH:mm')}
                             </span>
                         )}
                         {effectiveCouncil?.revisionSubmissionDeadline && (
-                            <span className="text-amber-700">
-                                ⏱ Hạn nộp lại đề cương:{' '}
+                            <span className="inline-flex items-center gap-1 text-amber-700">
+                                <ClockCircleOutlined aria-hidden="true" />
+                                Hạn nộp lại đề cương:{' '}
                                 {dayjs(effectiveCouncil.revisionSubmissionDeadline).format('DD/MM/YYYY HH:mm')}
                             </span>
                         )}
@@ -562,9 +564,10 @@ export default function OutlineCouncilGradingCard({ council, onRefreshParent }) 
                                     href={effectiveCouncil.meetingUrl}
                                     target="_blank"
                                     rel="noreferrer"
-                                    className="ml-2 text-teal-600 underline font-semibold"
+                                    className="ml-2 inline-flex items-center gap-1 text-teal-600 underline font-semibold"
                                 >
-                                    Vào Teams ↗
+                                    <LinkOutlined aria-hidden="true" />
+                                    Vào Teams
                                 </a>
                             )}
                         </span>
@@ -666,8 +669,9 @@ export default function OutlineCouncilGradingCard({ council, onRefreshParent }) 
                                     className={meta.isMissingFailComment ? 'border-rose-500' : ''}
                                 />
                                 {meta.isMissingFailComment && (
-                                    <div className="text-[11px] text-rose-600 font-medium">
-                                        ⚠️ Bắt buộc nhận xét khi chọn Không đạt
+                                    <div className="inline-flex items-center gap-1 text-[11px] text-rose-600 font-medium">
+                                        <ExclamationCircleOutlined aria-hidden="true" />
+                                        Bắt buộc nhận xét khi chọn Không đạt
                                     </div>
                                 )}
 
@@ -684,8 +688,9 @@ export default function OutlineCouncilGradingCard({ council, onRefreshParent }) 
                                             className={meta.isMissingRevisionReq ? 'border-rose-500 bg-rose-50/30' : 'bg-amber-50/30'}
                                         />
                                         {meta.isMissingRevisionReq && (
-                                            <div className="text-[11px] text-rose-600 font-medium">
-                                                ⚠️ Bắt buộc nêu rõ yêu cầu sửa đổi
+                                            <div className="inline-flex items-center gap-1 text-[11px] text-rose-600 font-medium">
+                                                <ExclamationCircleOutlined aria-hidden="true" />
+                                                Bắt buộc nêu rõ yêu cầu sửa đổi
                                             </div>
                                         )}
                                     </>
@@ -716,7 +721,7 @@ export default function OutlineCouncilGradingCard({ council, onRefreshParent }) 
                                     rel="noreferrer"
                                     className="inline-flex items-center gap-1 text-teal-700 font-semibold"
                                 >
-                                    <FileTextOutlined /> File v2 ↗
+                                    <FileTextOutlined aria-hidden="true" /> File v2
                                 </a>
                                 <div>
                                     <Tag color={meta.revisionStatusInfo.color} className="text-[10px]">
@@ -1086,7 +1091,7 @@ export default function OutlineCouncilGradingCard({ council, onRefreshParent }) 
                                         rel="noreferrer"
                                         className="font-bold text-teal-800 underline"
                                     >
-                                        Tải file Đề cương v2 PDF ↗
+                                        Tải file Đề cương v2 PDF
                                     </a>
                                 </div>
                             ) : (

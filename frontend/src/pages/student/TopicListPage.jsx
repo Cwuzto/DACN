@@ -8,7 +8,7 @@ import {
     Tabs,
     message,
 } from 'antd';
-import { PlusOutlined, DeleteOutlined, AppstoreOutlined, BulbOutlined, ReloadOutlined, LockOutlined, ArrowLeftOutlined, FileTextOutlined } from '@ant-design/icons';
+import { PlusOutlined, DeleteOutlined, AppstoreOutlined, BulbOutlined, ReloadOutlined, LockOutlined, ArrowLeftOutlined, FileTextOutlined, ExclamationCircleOutlined, ClockCircleOutlined } from '@ant-design/icons';
 import dayjs from 'dayjs';
 import { topicService } from '../../services/topicService';
 import registrationService from '../../services/registrationService';
@@ -463,7 +463,13 @@ export default function TopicListPage() {
                             fontWeight: 700,
                         }}
                     >
-                        {isRegistrationRejected ? '⚠️' : myPendingProposal ? '📝' : '⏱'}
+                        {isRegistrationRejected ? (
+                            <ExclamationCircleOutlined style={{ fontSize: 18 }} aria-hidden="true" />
+                        ) : myPendingProposal ? (
+                            <FileTextOutlined style={{ fontSize: 18 }} aria-hidden="true" />
+                        ) : (
+                            <ClockCircleOutlined style={{ fontSize: 18 }} aria-hidden="true" />
+                        )}
                     </div>
                     <div>
                         <div style={{ fontWeight: 700, fontSize: 14, color: isRegistrationRejected ? '#DC2626' : myPendingProposal ? '#B45309' : '#0F766E' }}>
@@ -988,7 +994,8 @@ export default function TopicListPage() {
                     </div>
                     {myPendingProposal && (
                         <p style={{ color: '#B45309', background: '#FFFBEB', padding: '8px 12px', borderRadius: 6, border: '1px solid #FCD34D', marginTop: 10 }}>
-                            ⚠️ Lưu ý: Bạn đang có đề tài tự đề xuất <strong>"{myPendingProposal.title}"</strong>. Khi xác nhận đăng ký đề tài này, đề xuất cũ sẽ tự động được thu hồi.
+                            <ExclamationCircleOutlined style={{ marginRight: 6 }} aria-hidden="true" />
+                            Lưu ý: Bạn đang có đề tài tự đề xuất <strong>"{myPendingProposal.title}"</strong>. Khi xác nhận đăng ký đề tài này, đề xuất cũ sẽ tự động được thu hồi.
                         </p>
                     )}
                     <p style={{ color: '#D97706', background: '#FFFBEB', padding: '8px 12px', borderRadius: 6, border: '1px solid #FDE68A', marginTop: 10 }}>

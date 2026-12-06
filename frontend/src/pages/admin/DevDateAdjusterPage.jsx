@@ -412,7 +412,7 @@ export default function DevDateAdjusterPage() {
                 type="warning"
                 showIcon
                 className="!rounded-2xl !border-amber-300 !bg-amber-50/90"
-                message={
+                title={
                     <span className="font-semibold text-amber-900">
                         Công cụ tạm thời (Dev / Demo Date Adjuster)
                     </span>

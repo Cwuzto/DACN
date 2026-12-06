@@ -802,7 +802,7 @@ export default function LecturerGradingSheetPage() {
                 <Drawer
                     title="Tài liệu Báo cáo & Phiếu nhận xét GVHD"
                     placement="right"
-                    width="min(860px, 100vw)"
+                    size={isMobile ? '100vw' : 860}
                     styles={{ body: { padding: isMobile ? 12 : 24 } }}
                     open={dossierDrawerOpen}
                     onClose={() => setDossierDrawerOpen(false)}
@@ -810,7 +810,9 @@ export default function LecturerGradingSheetPage() {
                 >
                     {dossierFallbackLoading ? (
                         <div className="py-12 text-center">
-                            <Spin tip="Đang tải hồ sơ tài liệu bảo vệ..." />
+                            <Spin description="Đang tải hồ sơ tài liệu bảo vệ...">
+                                <div className="h-12" />
+                            </Spin>
                         </div>
                     ) : (
                         <div className="space-y-5 text-xs">

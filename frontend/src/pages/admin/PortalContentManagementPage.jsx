@@ -19,6 +19,7 @@ import useMobileViewport from '../../hooks/useMobileViewport';
 import useAuthStore from '../../stores/authStore';
 import { queryKeys } from '../../query/queryKeys';
 import { canPerformFeatureAction, getEffectivePermissions } from '../../auth/policyEvaluator';
+import { getRoleHomePath } from '../../utils/authRedirect';
 
 const ALL_PORTAL_TABS = [
     { key: 'ANNOUNCEMENTS', label: 'Bản tin công khai', icon: <NotificationOutlined /> },
@@ -82,7 +83,7 @@ export default function PortalContentManagementPage() {
                             <div className="flex flex-wrap items-center justify-center gap-2">
                                 <Button
                                     icon={<ArrowLeftOutlined />}
-                                    onClick={() => navigate('/admin/dashboard')}
+                                    onClick={() => navigate(getRoleHomePath(user))}
                                 >
                                     Về bảng điều khiển
                                 </Button>

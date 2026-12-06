@@ -59,7 +59,7 @@ export default function TopicApprovalPage() {
     useEffect(() => {
         if (tabParam === 'proposals') {
             setActiveTab('proposals');
-        } else if (tabParam === 'registrations') {
+        } else if (tabParam === 'registrations' || tabParam === 'mentor') {
             setActiveTab('registrations');
         }
     }, [tabParam]);

@@ -459,7 +459,7 @@ export default function LecturerStudentGuidancePage({ mode: modeProp }) {
 
         if (formCode === 'BM02') {
             if (action.code === 'REVIEW') {
-                navigate(`/lecturer/dashboard?registrationId=${regId}`);
+                navigate(`/lecturer/institute-operations?tab=review&registrationId=${regId}`);
                 return;
             }
             if (!hasPrintableData('BM02', registration, isBm05Published)) {

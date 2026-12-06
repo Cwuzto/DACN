@@ -500,7 +500,6 @@ export default function StudentSubmissionActions({ item, registration, sources =
             {submitModalOpen && (
                 <HybridBMFormModal
                     open={submitModalOpen}
-                    visible={submitModalOpen}
                     onClose={() => setSubmitModalOpen(false)}
                     onSubmit={handleSubmitForm}
                     task={activeFormTask}

@@ -1,8 +1,12 @@
 import { Button } from 'antd';
 import { useNavigate } from 'react-router-dom';
+import useAuthStore from '../../stores/authStore';
 
 function RouteErrorPage({ path }) {
     const navigate = useNavigate();
+    const user = useAuthStore((state) => state.user);
+    const targetPath = user ? '/dashboard' : '/login';
+    const buttonLabel = user ? 'Về bảng điều khiển' : 'Về trang đăng nhập';
 
     return (
         <div className="min-h-screen bg-slate-50 flex items-center justify-center px-4">
@@ -14,8 +18,8 @@ function RouteErrorPage({ path }) {
                 <div className="mb-6 rounded-lg border border-slate-200 bg-slate-50 p-3 text-sm text-slate-700 break-all">
                     {path}
                 </div>
-                <Button type="primary" onClick={() => navigate('/login', { replace: true })}>
-                    Về trang đăng nhập
+                <Button type="primary" onClick={() => navigate(targetPath, { replace: true })}>
+                    {buttonLabel}
                 </Button>
             </div>
         </div>

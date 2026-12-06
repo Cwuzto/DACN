@@ -1256,6 +1256,8 @@ export default function RubricManagementPage() {
                                                     size="small"
                                                     danger
                                                     icon={<DeleteOutlined />}
+                                                    aria-label="Xóa nhóm tiêu chí"
+                                                    title="Xóa nhóm tiêu chí"
                                                 />
                                             </Popconfirm>
                                         </div>

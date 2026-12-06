@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Checkbox, Empty, Pagination, Spin, Table } from 'antd';
 import useMobileViewport from '../../hooks/useMobileViewport';
 
@@ -31,14 +31,20 @@ export default function ResponsiveTable({
     ...restProps
 }) {
     const { isMobile } = useMobileViewport();
+    const [internalPage, setInternalPage] = useState(1);
 
     if (isMobile && typeof mobileCardRender === 'function') {
         const list = Array.isArray(dataSource) ? dataSource : [];
         const selectedSet = new Set(rowSelection?.selectedRowKeys || []);
 
-        const currentPage = pagination && typeof pagination === 'object' ? (pagination.current || 1) : 1;
-        const pageSize = pagination && typeof pagination === 'object' ? (pagination.pageSize || 10) : list.length || 10;
-        const pagedItems = pagination && typeof pagination === 'object' && list.length > pageSize
+        const isPaginationObject = Boolean(pagination && typeof pagination === 'object');
+        const pageSize = isPaginationObject ? (pagination.pageSize || 10) : list.length || 10;
+        const totalCount = isPaginationObject ? (pagination.total ?? list.length) : list.length;
+        const maxPage = Math.max(1, Math.ceil(totalCount / Math.max(1, pageSize)));
+        const isControlledPage = isPaginationObject && pagination.current !== undefined;
+        const rawPage = isControlledPage ? pagination.current : internalPage;
+        const currentPage = Math.min(Math.max(1, rawPage || 1), maxPage);
+        const pagedItems = isPaginationObject && list.length > pageSize
             ? list.slice((currentPage - 1) * pageSize, currentPage * pageSize)
             : list;
 
@@ -89,14 +95,19 @@ export default function ResponsiveTable({
                             );
                         })}
 
-                        {pagination && typeof pagination === 'object' && list.length > pageSize && (
+                        {isPaginationObject && totalCount > pageSize && (
                             <div className="flex justify-center pt-2">
                                 <Pagination
                                     simple
                                     current={currentPage}
                                     pageSize={pageSize}
-                                    total={pagination.total ?? list.length}
-                                    onChange={(page, nextSize) => pagination.onChange?.(page, nextSize)}
+                                    total={totalCount}
+                                    onChange={(page, nextSize) => {
+                                        if (!isControlledPage) {
+                                            setInternalPage(page);
+                                        }
+                                        pagination.onChange?.(page, nextSize);
+                                    }}
                                 />
                             </div>
                         )}

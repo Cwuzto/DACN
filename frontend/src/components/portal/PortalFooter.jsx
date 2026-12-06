@@ -209,7 +209,7 @@ export default function PortalFooter({
                             </h3>
                             <ul className="mt-4 space-y-2.5 list-none p-0 m-0 text-[14px]">
                                 {quickLinks.map((link) => {
-                                    const href = link.url || '#';
+                                    const href = link.href || link.url || '#';
                                     const isExternal = /^https?:\/\//i.test(href) || Boolean(link.openInNewTab);
                                     return (
                                         <li key={link.id || link.label}>
@@ -235,7 +235,7 @@ export default function PortalFooter({
                                 </h3>
                                 <ul className="mt-4 space-y-2.5 list-none p-0 m-0 text-[14px]">
                                     {legalLinks.map((link) => {
-                                        const href = link.url || '#';
+                                        const href = link.href || link.url || '#';
                                         const isExternal = /^https?:\/\//i.test(href) || Boolean(link.openInNewTab);
                                         return (
                                             <li key={link.id || link.label}>

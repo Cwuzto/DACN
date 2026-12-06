@@ -644,7 +644,7 @@ export default function MasterDataPage() {
                 <Alert
                     type="error"
                     showIcon
-                    message="Không thể tải đầy đủ dữ liệu danh mục chuẩn"
+                    title="Không thể tải đầy đủ dữ liệu danh mục chuẩn"
                     description="Vui lòng kiểm tra kết nối máy chủ hoặc bấm Làm mới để thử lại."
                 />
             )}

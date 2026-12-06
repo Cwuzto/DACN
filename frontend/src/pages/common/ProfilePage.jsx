@@ -42,7 +42,7 @@ function ProfilePage() {
     const [tempProfile, setTempProfile] = useState({});
 
     useEffect(() => {
-        if (user) {
+        if (user && !editing) {
             setTempProfile({
                 name: user.fullName || '',
                 email: user.email || '',
@@ -54,14 +54,10 @@ function ProfilePage() {
                 className: user.studentProfile?.className || user.className || '',
                 major: user.studentProfile?.major || user.major || '',
                 academicYear: user.studentProfile?.academicYear || user.academicYear || '',
-                researchInterests: user.researchInterests || [
-                    'Kỹ thuật phần mềm (Software Engineering)',
-                    'Kiến trúc Microservices & Cloud',
-                    'Trí tuệ nhân tạo (AI)',
-                ],
+                researchInterests: Array.isArray(user.researchInterests) ? user.researchInterests : [],
             });
         }
-    }, [user]);
+    }, [user, editing]);
 
     const hasProfileChanges = useMemo(() => {
         if (!user) return false;
@@ -140,11 +136,7 @@ function ProfilePage() {
                 className: user.studentProfile?.className || user.className || '',
                 major: user.studentProfile?.major || user.major || '',
                 academicYear: user.studentProfile?.academicYear || user.academicYear || '',
-                researchInterests: user.researchInterests || [
-                    'Kỹ thuật phần mềm (Software Engineering)',
-                    'Kiến trúc Microservices & Cloud',
-                    'Trí tuệ nhân tạo (AI)',
-                ],
+                researchInterests: Array.isArray(user.researchInterests) ? user.researchInterests : [],
             });
         }
         setEditing(false);

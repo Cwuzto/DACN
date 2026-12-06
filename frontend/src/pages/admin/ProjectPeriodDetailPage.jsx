@@ -2765,7 +2765,7 @@ export default function ProjectPeriodDetailPage() {
                         )}
 
                         <Alert
-                            message="Quy chuẩn Học vụ về Quyết định Điều chỉnh"
+                            title="Quy chuẩn Học vụ về Quyết định Điều chỉnh"
                             description="Quyết định gốc giữ nguyên tính toàn vẹn. Khi có thay đổi về tên đề tài, thông tin sinh viên hoặc người hướng dẫn, Viện trưởng ký ban hành Quyết định điều chỉnh bổ sung."
                             type="info"
                             showIcon
@@ -2986,7 +2986,7 @@ export default function ProjectPeriodDetailPage() {
                             <Alert
                                 type="info"
                                 showIcon
-                                message="Chính sách ủy quyền chuyên môn"
+                                title="Chính sách ủy quyền chuyên môn"
                                 description="Việc ủy quyền chỉ áp dụng cho giảng viên thuộc cùng khoa/viện và có hiệu lực trong khoảng thời gian xác định. Mọi hành động được thực hiện qua ủy quyền sẽ ghi nhận đầy đủ Audit Log."
                             />
                         </div>

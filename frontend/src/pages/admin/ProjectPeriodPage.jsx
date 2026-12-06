@@ -799,7 +799,7 @@ function ProjectPeriodPage() {
                             <Alert
                                 type="info"
                                 showIcon
-                                message="Chính sách ủy quyền chuyên môn"
+                                title="Chính sách ủy quyền chuyên môn"
                                 description="Việc ủy quyền chỉ áp dụng cho giảng viên thuộc cùng khoa/viện và có hiệu lực trong khoảng thời gian xác định. Mọi hành động được thực hiện qua ủy quyền sẽ ghi nhận đầy đủ Audit Log."
                             />
                         </div>

@@ -155,7 +155,8 @@ function NavContent({
                         alt="Đại học Thủ Dầu Một"
                         className={isSidebarCollapsed ? "w-9 h-9 object-contain" : "h-9 w-auto object-contain max-w-[140px]"}
                         onError={(e) => {
-                            e.currentTarget.src = '/assets/tdmu-logo.svg';
+                            e.currentTarget.onerror = null;
+                            e.currentTarget.style.display = 'none';
                         }}
                     />
                 </button>

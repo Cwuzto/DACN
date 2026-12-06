@@ -82,9 +82,6 @@ const academicPineTheme = {
 
 // Layouts
 import AppLayout from './components/layout/AppLayout';
-import AdminLayout from './components/layout/AdminLayout';
-import LecturerLayout from './components/layout/LecturerLayout';
-import StudentLayout from './components/layout/StudentLayout';
 import ProtectedRoute from './components/common/ProtectedRoute';
 import PublicOnlyRoute from './components/common/PublicOnlyRoute';
 import RoleDashboardRedirect from './components/common/RoleDashboardRedirect';
@@ -93,7 +90,6 @@ import RouteContentBoundary from './components/common/RouteContentBoundary';
 import ContentSkeleton from './components/common/ContentSkeleton';
 import AppQueryProvider from './providers/AppQueryProvider';
 
-const LoginPage = lazy(() => import('./pages/auth/LoginPage'));
 const ForgotPasswordPage = lazy(() => import('./pages/auth/ForgotPasswordPage'));
 const HomePage = lazy(() => import('./pages/common/HomePage'));
 
@@ -111,7 +107,6 @@ const GradingDefensePage = lazy(() => import('./pages/admin/GradingDefensePage')
 const NotificationCenterPage = lazy(() => import('./pages/admin/NotificationCenterPage'));
 const ProjectEnrollmentPage = lazy(() => import('./pages/admin/ProjectEnrollmentPage'));
 const PermissionGroupPage = lazy(() => import('./pages/admin/PermissionGroupPage'));
-const AnnouncementManagementPage = lazy(() => import('./pages/admin/AnnouncementManagementPage'));
 const RubricManagementPage = lazy(() => import('./pages/admin/RubricManagementPage'));
 const PortalContentManagementPage = lazy(() => import('./pages/admin/PortalContentManagementPage'));
 const MasterDataPage = lazy(() => import('./pages/admin/MasterDataPage'));

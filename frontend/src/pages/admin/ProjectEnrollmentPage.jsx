@@ -420,7 +420,14 @@ export function ProjectEnrollmentPage({ embeddedSemesterId = null } = {}) {
                             cancelText="Hủy"
                             okButtonProps={{ danger: true }}
                         >
-                            <Button danger type="text" size="small" icon={<DeleteOutlined />} />
+                            <Button
+                                danger
+                                type="text"
+                                size="small"
+                                icon={<DeleteOutlined />}
+                                aria-label="Gỡ sinh viên khỏi đợt đồ án"
+                                title="Gỡ sinh viên khỏi đợt đồ án"
+                            />
                         </Popconfirm>
                     ),
                 },

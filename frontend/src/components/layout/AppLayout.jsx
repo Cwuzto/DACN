@@ -4,12 +4,9 @@ import { Button } from 'antd';
 import { MenuOutlined } from '@ant-design/icons';
 import useAuthStore from '../../stores/authStore';
 import authService from '../../services/authService';
-import { semesterService } from '../../services/semesterService';
-import { getClosestSemester, resolveCurrentSemester } from '../../utils/semesterDisplay';
-import registrationService from '../../services/registrationService';
+import { resolveCurrentSemester } from '../../utils/semesterDisplay';
 import { getVisibleNavigation, isNavigationItemActive } from '../../auth/policyEvaluator';
 import { isInstituteDirector, getUserDisplayRole } from '../../utils/authRedirect';
-import NavIcon from './NavIcon';
 import NavContent from './NavContent';
 import NotificationPopover from './NotificationPopover';
 import OpenDrawer from '../common/OpenDrawer';
@@ -184,8 +181,12 @@ function AppLayout({ role }) {
             }
         };
 
+        const handleWindowFocus = () => {
+            handleSync(false, { reason: 'window_focus' });
+        };
+
         if (typeof window !== 'undefined') {
-            window.addEventListener('focus', () => handleSync(false, { reason: 'window_focus' }));
+            window.addEventListener('focus', handleWindowFocus);
         }
         if (typeof document !== 'undefined') {
             document.addEventListener('visibilitychange', handleVisibilityChange);
@@ -221,7 +222,7 @@ function AppLayout({ role }) {
         return () => {
             isMounted = false;
             if (typeof window !== 'undefined') {
-                window.removeEventListener('focus', handleSync);
+                window.removeEventListener('focus', handleWindowFocus);
             }
             if (typeof document !== 'undefined') {
                 document.removeEventListener('visibilitychange', handleVisibilityChange);

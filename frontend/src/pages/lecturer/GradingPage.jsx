@@ -369,16 +369,34 @@ export default function GradingPage() {
                     </p>
                 </div>
                 <div className="flex flex-col sm:flex-row sm:items-center gap-2 w-full lg:w-auto">
-                    <div className="segmented-tabs flex-col sm:flex-row w-full sm:w-auto max-w-full">
+                    <div className="segmented-tabs flex-col sm:flex-row w-full sm:w-auto max-w-full" role="tablist">
                         <div
+                            role="tab"
+                            tabIndex={0}
+                            aria-selected={activeStage === 'defense'}
                             className={`seg-tab text-center sm:text-left min-h-[40px] sm:min-h-0 flex items-center justify-center sm:justify-start ${activeStage === 'defense' ? 'active' : ''}`}
                             onClick={() => setActiveStage('defense')}
+                            onKeyDown={(e) => {
+                                if (e.key === 'Enter' || e.key === ' ') {
+                                    e.preventDefault();
+                                    setActiveStage('defense');
+                                }
+                            }}
                         >
                             Hội đồng Khóa luận tốt nghiệp ({defenseCouncils.length} Hội đồng)
                         </div>
                         <div
+                            role="tab"
+                            tabIndex={0}
+                            aria-selected={activeStage === 'outline'}
                             className={`seg-tab text-center sm:text-left min-h-[40px] sm:min-h-0 flex items-center justify-center sm:justify-start ${activeStage === 'outline' ? 'active' : ''}`}
                             onClick={() => setActiveStage('outline')}
+                            onKeyDown={(e) => {
+                                if (e.key === 'Enter' || e.key === ' ') {
+                                    e.preventDefault();
+                                    setActiveStage('outline');
+                                }
+                            }}
                         >
                             Hội đồng Thẩm định Đề cương ({outlineCouncils.length} Hội đồng)
                         </div>
@@ -909,7 +927,9 @@ export default function GradingPage() {
             >
                 {dossierLoading ? (
                     <div className="p-10 text-center">
-                        <Spin tip="Đang tải hồ sơ tài liệu bảo vệ..." />
+                        <Spin description="Đang tải hồ sơ tài liệu bảo vệ...">
+                            <div className="h-12" />
+                        </Spin>
                     </div>
                 ) : viewingDossier ? (
                     <div className="space-y-4 py-2 text-xs">

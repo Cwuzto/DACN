@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import {
     Alert,
     Card,
@@ -178,7 +179,20 @@ const LIFECYCLE_STATUS_OPTIONS = {
     ],
 };
 
+function resolveOversightTabFromParam(rawTab) {
+    const normalized = String(rawTab || '').trim().toLowerCase();
+    if (!normalized) return 'TOPIC_OVERSIGHT';
+    if (normalized === 'archival' || normalized === 'archive' || normalized === 'archive_repository') {
+        return 'ARCHIVE_REPOSITORY';
+    }
+    if (normalized === 'manual' || normalized === 'manual_reviews' || normalized === 'appeals') {
+        return 'MANUAL_REVIEWS';
+    }
+    return 'TOPIC_OVERSIGHT';
+}
+
 function ProjectOversightPage() {
+    const [searchParams] = useSearchParams();
     const user = useAuthStore((state) => state.user);
     const scope = queryKeys.scope(user);
     const userPermissions = user?.permissions || [];
@@ -197,7 +211,11 @@ function ProjectOversightPage() {
     const [searchText, setSearchText] = useState('');
     const [mentorFilter, setMentorFilter] = useState(null);
     const [statusFilter, setStatusFilter] = useState(null);
-    const [semesterFilter, setSemesterFilter] = useState(null);
+    const [semesterFilter, setSemesterFilter] = useState(() => {
+        const raw = searchParams.get('semesterId');
+        const parsed = raw ? Number(raw) : null;
+        return Number.isInteger(parsed) && parsed > 0 ? parsed : null;
+    });
     const [projectNameFilter, setProjectNameFilter] = useState(null);
 
     // Queries: Overview
@@ -229,7 +247,21 @@ function ProjectOversightPage() {
     const progressLoading = progressTasksQuery.isPending && progressTasksQuery.fetchStatus !== 'idle';
 
     // Gói 2: Archive & Health Radar queries
-    const [activeMainTab, setActiveMainTab] = useState('TOPIC_OVERSIGHT');
+    const [activeMainTab, setActiveMainTab] = useState(() => resolveOversightTabFromParam(searchParams.get('tab')));
+
+    useEffect(() => {
+        const rawSem = searchParams.get('semesterId');
+        if (rawSem) {
+            const parsed = Number(rawSem);
+            if (Number.isInteger(parsed) && parsed > 0) {
+                setSemesterFilter(parsed);
+            }
+        }
+        const rawTab = searchParams.get('tab');
+        if (rawTab) {
+            setActiveMainTab(resolveOversightTabFromParam(rawTab));
+        }
+    }, [searchParams]);
     const [archiveStatusFilter, setArchiveStatusFilter] = useState('ALL');
     const [archiveSearchText, setArchiveSearchText] = useState('');
     const [isHealthModalOpen, setIsHealthModalOpen] = useState(false);
@@ -2392,11 +2424,11 @@ function ProjectOversightPage() {
                                             children: (
                                                 <div className="bg-white rounded-xl border border-slate-200/80 shadow-sm p-4 lg:p-6 space-y-4">
                                                     <div className="flex flex-wrap items-center justify-between gap-3">
-                                                        <div className="flex items-center gap-3">
+                                                        <div className="flex flex-wrap items-center gap-3 w-full sm:w-auto">
                                                             <Select
                                                                 value={appealStatusFilter}
                                                                 onChange={(val) => setAppealStatusFilter(val)}
-                                                                style={{ width: 220 }}
+                                                                className="w-full sm:w-[220px]"
                                                                 options={[
                                                                     { label: 'Tất cả trạng thái', value: 'ALL' },
                                                                     { label: 'Chờ thẩm định', value: 'SUBMITTED' },
@@ -2517,11 +2549,11 @@ function ProjectOversightPage() {
                                             children: (
                                                 <div className="bg-white rounded-xl border border-slate-200/80 shadow-sm p-4 lg:p-6 space-y-4">
                                                     <div className="flex flex-wrap items-center justify-between gap-3">
-                                                        <div className="flex items-center gap-3">
+                                                        <div className="flex flex-wrap items-center gap-3 w-full sm:w-auto">
                                                             <Select
                                                                 value={manualReviewStatusFilter}
                                                                 onChange={(val) => setManualReviewStatusFilter(val)}
-                                                                style={{ width: 220 }}
+                                                                className="w-full sm:w-[220px]"
                                                                 options={[
                                                                     { label: 'Chờ thẩm định', value: 'OPEN' },
                                                                     { label: 'Đã giải quyết', value: 'RESOLVED' },

@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useEffect, useState, useMemo } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { message, Tag, Button, Modal, Input, Descriptions, Alert, Space } from 'antd';
@@ -18,6 +18,7 @@ import {
 import bm02aService from '../../services/bm02aService';
 import RegistrationTimelineDrawer from '../../components/common/RegistrationTimelineDrawer';
 import BM02APrintSheet from '../../components/prints/BM02APrintSheet';
+import ResponsiveA4Preview from '../../components/prints/ResponsiveA4Preview';
 import useAuthStore from '../../stores/authStore';
 import { queryKeys } from '../../query/queryKeys';
 import { useBm02aQueue, useBm02aMutation, bm02aKeys } from '../../queries/bm02aQueries';
@@ -72,6 +73,9 @@ export default function TitleAdjustmentPage() {
     const rawRequestId = searchParams.get('requestId');
     const parsedRequestId = rawRequestId ? Number(rawRequestId) : null;
     const hasValidRequestId = Boolean(parsedRequestId && Number.isInteger(parsedRequestId) && parsedRequestId > 0);
+    const rawRegistrationId = searchParams.get('registrationId');
+    const parsedRegistrationId = rawRegistrationId ? Number(rawRegistrationId) : null;
+    const hasValidRegistrationId = Boolean(parsedRegistrationId && Number.isInteger(parsedRegistrationId) && parsedRegistrationId > 0);
 
     const effectivePerms = useMemo(() => getEffectivePermissions(currentUser), [currentUser]);
     const canAdvisorSign = effectivePerms.has('BM02A_ADVISOR_SIGN');
@@ -81,6 +85,19 @@ export default function TitleAdjustmentPage() {
 
     const bm02aQueueQuery = useBm02aQueue(scope);
     const bm02aRequests = bm02aQueueQuery.data || [];
+
+    useEffect(() => {
+        if (hasValidRequestId || !hasValidRegistrationId || bm02aRequests.length === 0) return;
+        const matched = bm02aRequests.find(
+            (item) => Number(item?.registrationId ?? item?.registration?.id) === parsedRegistrationId
+        );
+        if (matched?.id) {
+            const nextParams = new URLSearchParams(searchParams);
+            nextParams.set('requestId', String(matched.id));
+            nextParams.delete('registrationId');
+            setSearchParams(nextParams, { replace: true });
+        }
+    }, [hasValidRequestId, hasValidRegistrationId, parsedRegistrationId, bm02aRequests, searchParams, setSearchParams]);
 
     const detailQueryKey = useMemo(
         () => [...scope, 'bm02a', 'detail', parsedRequestId],
@@ -615,17 +632,26 @@ export default function TitleAdjustmentPage() {
                 title="Bản in Phiếu Đề Nghị Điều Chỉnh Tên Đề Tài ĐATN"
                 open={Boolean(printSheetRequest)}
                 onCancel={() => setPrintSheetRequest(null)}
-                width={isMobile ? 'calc(100vw - 16px)' : 850}
+                width={isMobile ? 'calc(100vw - 16px)' : 920}
+                centered
                 footer={[
                     <Button key="close" onClick={() => setPrintSheetRequest(null)}>
                         Đóng
                     </Button>,
+                    <Button
+                        key="print"
+                        type="primary"
+                        icon={<FileDoneOutlined />}
+                        onClick={() => window.print()}
+                    >
+                        In phiếu
+                    </Button>,
                 ]}
             >
                 {printSheetRequest && (
-                    <div className="overflow-auto max-h-[75vh] p-2 sm:p-4 bg-slate-100/60 rounded">
+                    <ResponsiveA4Preview className="max-h-[75vh]">
                         <BM02APrintSheet adjustment={printSheetRequest} />
-                    </div>
+                    </ResponsiveA4Preview>
                 )}
             </Modal>
         </section>
