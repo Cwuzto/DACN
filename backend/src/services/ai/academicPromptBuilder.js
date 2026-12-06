@@ -12,6 +12,8 @@
 const { studentKnowledge } = require('./knowledge/studentKnowledge');
 const { lecturerKnowledge } = require('./knowledge/lecturerKnowledge');
 const { adminKnowledge } = require('./knowledge/adminKnowledge');
+const { hasAnyCapability } = require('../../auth/capabilityResolver');
+const { PERMISSIONS } = require('../../constants/permissions');
 
 /**
  * Wraps user message inside XML data boundary tags to prevent prompt injection.
@@ -88,9 +90,15 @@ function buildAcademicSystemInstruction(userOrOptions = null, options = {}) {
   const permissionGroups = Array.isArray(safeUser.permissionGroups) ? safeUser.permissionGroups : [];
 
   const isSuperOrAcademic =
-    safeUser.role === 'ADMIN' ||
+    hasAnyCapability(safeUser, [
+      PERMISSIONS.PROJECT_OVERSIGHT_MANAGE,
+      PERMISSIONS.VIEW_PROJECT_OVERSIGHT,
+      PERMISSIONS.ARCHIVE_ACADEMIC_AFFAIRS_REVIEW,
+      PERMISSIONS.SEMESTER_MANAGE,
+    ]) ||
     permissionGroups.includes('GIAO_VU') ||
-    permissionGroups.includes('PROJECT_OVERSIGHT_MANAGE');
+    permissionGroups.includes('VIEN_TRUONG') ||
+    permissionGroups.includes('QUAN_TRI_VIEN');
 
   let permittedRole = 'STUDENT';
   let knowledgeTier = 'STUDENT';

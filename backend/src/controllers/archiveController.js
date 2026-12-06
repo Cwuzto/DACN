@@ -1,5 +1,6 @@
 const prisma = require('../config/database');
 const { PERMISSIONS } = require('../constants/permissions');
+const { hasAnyCapability } = require('../auth/capabilityResolver');
 const { auditLog } = require('../services/auditLogService');
 const { safeNotify } = require('../services/notificationService');
 const defenseDossierService = require('../services/defenseDossierService');
@@ -1005,7 +1006,11 @@ const uploadDocumentVersion = async (req, res, next) => {
         const actorId = req.user.id;
         const isOwner = req.user.role === 'STUDENT' && registration.studentId === actorId;
         const isMentor = registration.topic?.mentorId === actorId;
-        const hasAdminOrReviewScope = req.user.role === 'ADMIN' || hasPermission(req.user, PERMISSIONS.FINAL_DOCUMENT_REVIEW);
+        const hasAdminOrReviewScope = hasAnyCapability(req.user, [
+            PERMISSIONS.FINAL_DOCUMENT_REVIEW,
+            PERMISSIONS.ARCHIVE_ACADEMIC_AFFAIRS_REVIEW,
+            PERMISSIONS.PROJECT_OVERSIGHT_MANAGE,
+        ]);
 
         if (req.user.role === 'STUDENT' && !isOwner) {
             return res.status(403).json({
@@ -1163,12 +1168,12 @@ const getDefenseDossier = async (req, res, next) => {
             return res.status(400).json({ success: false, code: 'INVALID_REGISTRATION_ID', message: 'registrationId không hợp lệ.' });
         }
 
-        const userPermissions = req.user?.permissions || [];
-        const hasAdminOrAcademicScope = req.user?.role === 'ADMIN' || [
+        const hasAdminOrAcademicScope = hasAnyCapability(req.user, [
             PERMISSIONS.ARCHIVE_ACADEMIC_AFFAIRS_REVIEW,
             PERMISSIONS.FINAL_DOCUMENT_REVIEW,
             PERMISSIONS.VIEW_PROJECT_OVERSIGHT,
-        ].some((p) => userPermissions.includes(p));
+            PERMISSIONS.PROJECT_OVERSIGHT_MANAGE,
+        ]);
 
         if (!hasAdminOrAcademicScope) {
             const registration = await prisma.topicRegistration.findUnique({

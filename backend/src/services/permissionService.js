@@ -172,6 +172,21 @@ const updateGroup = async (id, data, actor) => {
         removedCodes,
         targetGroups: [existingGroup],
       });
+
+      if (removedCodes.includes('PERMISSION_GROUP_MANAGE') && tx.permissionGroupPermission?.count) {
+        const remainingManageGroups = await tx.permissionGroupPermission.count({
+          where: {
+            permissionGroupId: { not: idInt },
+            permission: { code: 'PERMISSION_GROUP_MANAGE' },
+          },
+        });
+        if (remainingManageGroups === 0) {
+          const error = new Error('Không thể gỡ PERMISSION_GROUP_MANAGE khỏi tất cả nhóm quyền.');
+          error.statusCode = 409;
+          error.code = 'CANNOT_REMOVE_LAST_PERMISSION_GROUP_MANAGER';
+          throw error;
+        }
+      }
     }
 
     const updateData = {};

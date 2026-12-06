@@ -57,7 +57,13 @@ const getAuthCacheStats = () => ({
     misses: cacheMisses,
 });
 
-if (process.env.NODE_ENV === 'test' && typeof afterEach === 'function') {
+const isInsideRunningJestTest = () => (
+    typeof expect === 'function'
+    && typeof expect.getState === 'function'
+    && Boolean(expect.getState()?.currentTestName)
+);
+
+if (process.env.NODE_ENV === 'test' && typeof afterEach === 'function' && !isInsideRunningJestTest()) {
     afterEach(() => {
         clearAuthCache();
     });
@@ -301,9 +307,45 @@ const getEffectivePermissions = (identity, { semesterId, department } = {}) => {
     return effective;
 };
 
+/**
+ * Kiểm tra người dùng có ít nhất một capability hợp lệ (hỗ trợ canonical code & alias).
+ * @param {Object|null|undefined} identity - req.user hoặc ResolvedIdentity
+ * @param {string|string[]} permissionCodes - Một hoặc nhiều mã quyền cần kiểm tra
+ * @param {Object} [scope] - Phạm vi tùy chọn ({ semesterId, department }) để đánh giá delegation
+ * @returns {boolean}
+ */
+const hasAnyCapability = (identity, permissionCodes, scope) => {
+    if (!identity || !permissionCodes) return false;
+    const rawList = Array.isArray(permissionCodes) ? permissionCodes : [permissionCodes];
+    const required = rawList
+        .map((code) => normalizePermissionCode(code) || code)
+        .filter(Boolean);
+    if (required.length === 0) return false;
+
+    if (scope && (scope.semesterId !== undefined || scope.department !== undefined)) {
+        const effective = getEffectivePermissions(identity, scope);
+        return required.some((code) => effective.has(code));
+    }
+
+    const combined = new Set();
+    const rawUserPerms = [
+        ...(Array.isArray(identity.basePermissions) ? identity.basePermissions : []),
+        ...(Array.isArray(identity.permissions) ? identity.permissions : []),
+    ];
+    for (const code of rawUserPerms) {
+        if (!code) continue;
+        combined.add(code);
+        const canonical = normalizePermissionCode(code);
+        if (canonical) combined.add(canonical);
+    }
+
+    return required.some((code) => combined.has(code));
+};
+
 module.exports = {
     resolveUserCapabilities,
     getEffectivePermissions,
+    hasAnyCapability,
     clearAuthCache,
     getAuthCacheStats,
     getAuthCacheTtl,

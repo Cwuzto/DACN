@@ -15,6 +15,8 @@ const {
     getStorageTusEndpoint,
 } = require('../config/storageConfig');
 const { auditLog } = require('./auditLogService');
+const { hasAnyCapability } = require('../auth/capabilityResolver');
+const { PERMISSIONS } = require('../constants/permissions');
 
 class StoredAssetServiceError extends Error {
     constructor(message, code = 'STORED_ASSET_ERROR', statusCode = 400) {
@@ -501,7 +503,11 @@ class StoredAssetService {
         }
 
         // Ownership authorization
-        if (session.actorId && actor && session.actorId !== actor.id && actor.role !== 'ADMIN') {
+        const canManageOtherSession = hasAnyCapability(actor, [
+            PERMISSIONS.PROJECT_OVERSIGHT_MANAGE,
+            PERMISSIONS.USER_MANAGE,
+        ]);
+        if (session.actorId && actor && session.actorId !== actor.id && !canManageOtherSession) {
             throw new StoredAssetServiceError('You do not have permission to finalize this session', 'ASSET_SESSION_FORBIDDEN', 403);
         }
 
@@ -647,7 +653,11 @@ class StoredAssetService {
             throw new StoredAssetServiceError('Upload session not found', 'ASSET_SESSION_NOT_FOUND', 404);
         }
 
-        if (session.actorId && actor && session.actorId !== actor.id && actor.role !== 'ADMIN') {
+        const canAbortOtherSession = hasAnyCapability(actor, [
+            PERMISSIONS.PROJECT_OVERSIGHT_MANAGE,
+            PERMISSIONS.USER_MANAGE,
+        ]);
+        if (session.actorId && actor && session.actorId !== actor.id && !canAbortOtherSession) {
             throw new StoredAssetServiceError('You do not have permission to abort this session', 'ASSET_SESSION_FORBIDDEN', 403);
         }
 

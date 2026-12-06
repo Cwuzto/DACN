@@ -20,6 +20,8 @@ const {
     notifyCouncilMembersAssigned,
     notifyCouncilMemberRemoved,
 } = require('../services/councilNotificationHelper');
+const { hasAnyCapability } = require('../auth/capabilityResolver');
+const { PERMISSIONS } = require('../constants/permissions');
 
 const splitConfirmedStudentsIntoShifts = (registrationIds = []) => {
     if (!Array.isArray(registrationIds)) return [];
@@ -411,13 +413,14 @@ const getCouncilById = async (req, res, next) => {
             : (council.defenseRegistrations?.length > 0 ? council.defenseRegistrations : council.registrations);
 
         const myMember = council.members?.find((m) => m.lecturerId === req.user.id);
-        const userPerms = req.user?.permissions || [];
-        const hasBroadAccess = req.user?.role === 'ADMIN'
-            || userPerms.includes('VIEW_COUNCIL_ASSIGNMENTS')
-            || userPerms.includes('NOTIFICATION_MANAGE')
-            || userPerms.includes('PROJECT_OVERSIGHT_MANAGE')
-            || (council.councilType === 'OUTLINE_REVIEW' && userPerms.includes('OUTLINE_COUNCIL_MANAGE'))
-            || (council.councilType === 'DEFENSE_COUNCIL' && userPerms.includes('DEFENSE_COUNCIL_MANAGE'));
+        const hasBroadAccess = hasAnyCapability(req.user, [
+            PERMISSIONS.VIEW_DEFENSE_ASSIGNMENTS,
+            PERMISSIONS.NOTIFICATION_MANAGE,
+            PERMISSIONS.PROJECT_OVERSIGHT_MANAGE,
+            council.councilType === 'OUTLINE_REVIEW'
+                ? PERMISSIONS.OUTLINE_COUNCIL_MANAGE
+                : PERMISSIONS.DEFENSE_COUNCIL_MANAGE,
+        ]);
 
         if (!hasBroadAccess && !myMember) {
             return res.status(403).json({
@@ -1603,16 +1606,15 @@ const getDefenseEligibleList = async (req, res, next) => {
             return res.status(404).json({ success: false, message: 'Không tìm thấy học kỳ.' });
         }
 
-        const role = req.user?.role;
-        const permissions = Array.isArray(req.user?.permissions) ? req.user.permissions : [];
-        const canPreviewUnpublished = role === 'ADMIN'
-            || role === 'GIAO_VU'
-            || permissions.includes('DEFENSE_COUNCIL_MANAGE')
-            || permissions.includes('VIEW_DEFENSE_ASSIGNMENTS')
-            || permissions.includes('VIEW_COUNCIL_ASSIGNMENTS')
-            || permissions.includes('SEMESTER_MANAGE')
-            || permissions.includes('INSTITUTE_OPERATIONS_MANAGE')
-            || permissions.includes('PROJECT_OVERSIGHT_MANAGE');
+        const canPreviewUnpublished = hasAnyCapability(req.user, [
+            PERMISSIONS.DEFENSE_COUNCIL_MANAGE,
+            PERMISSIONS.VIEW_DEFENSE_ASSIGNMENTS,
+            PERMISSIONS.SEMESTER_MANAGE,
+            PERMISSIONS.PROJECT_OVERSIGHT_MANAGE,
+            PERMISSIONS.VIEW_PROJECT_OVERSIGHT,
+            PERMISSIONS.RESULT_PUBLICATION_PUBLISH,
+            PERMISSIONS.DEFENSE_RESULT_APPROVE,
+        ]);
 
         const isPublished = Boolean(semester.defenseEligibleListPublishedAt);
 
@@ -2398,12 +2400,10 @@ const getScheduleAdjustments = async (req, res, next) => {
 
         const userId = req.user?.userId || req.user?.id;
         const isMember = council.members?.some((m) => m.lecturerId === userId);
-        const userPerms = req.user?.permissions || [];
-        const hasPermission = req.user?.role === 'ADMIN'
-            || isMember
-            || userPerms.includes('VIEW_COUNCIL_ASSIGNMENTS')
-            || userPerms.includes('VIEW_DEFENSE_ASSIGNMENTS')
-            || userPerms.includes('DEFENSE_COUNCIL_MANAGE');
+        const hasPermission = isMember || hasAnyCapability(req.user, [
+            PERMISSIONS.VIEW_DEFENSE_ASSIGNMENTS,
+            PERMISSIONS.DEFENSE_COUNCIL_MANAGE,
+        ]);
 
         if (!hasPermission) {
             return res.status(403).json({
@@ -2550,7 +2550,7 @@ const confirmDefenseAssignmentPlan = async (req, res, next) => {
         const { semesterId, fingerprint, councils, date, rooms, targetSize, orderedRegistrationIds } = req.body;
         const result = await confirmDefenseCouncilPlan(
             { semesterId, fingerprint, councils, date, rooms, targetSize, orderedRegistrationIds },
-            { db: prisma, actorId: req.user.id }
+            { db: prisma, actorId: req.user.id, actorPermissions: req.user.permissions }
         );
         return res.status(200).json(result);
     } catch (error) {

@@ -18,6 +18,7 @@ const { safeNotify, safeNotifyMany } = require('../services/notificationService'
 const { resolveBM02ReviewRecipients } = require('../services/notificationRoutingService');
 const { auditLog } = require('../services/auditLogService');
 const { PERMISSIONS } = require('../constants/permissions');
+const { hasAnyCapability } = require('../auth/capabilityResolver');
 
 const DECISION_SUPER_SCOPE_PERMISSIONS = [
     PERMISSIONS.TOPIC_ASSIGNMENT_DECISION_ISSUE,
@@ -32,11 +33,7 @@ const DECISION_SUPER_SCOPE_PERMISSIONS = [
 
 function isDecisionSuperScope(user) {
     if (!user) return false;
-    if (user.role === 'ADMIN') return true;
-    const groups = Array.isArray(user.permissionGroups) ? user.permissionGroups : [];
-    if (groups.includes('VIEN_TRUONG') || groups.includes('ADMIN')) return true;
-    const perms = Array.isArray(user.permissions) ? user.permissions : [];
-    return DECISION_SUPER_SCOPE_PERMISSIONS.some((code) => perms.includes(code));
+    return hasAnyCapability(user, DECISION_SUPER_SCOPE_PERMISSIONS);
 }
 
 function getIdempotencyKey(req, prefix = 'bm02-cmd') {

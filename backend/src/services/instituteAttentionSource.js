@@ -1,6 +1,8 @@
 const prisma = require('../config/database');
 const { validateAcademicScope } = require('./academicScopeService');
 const { computePriority } = require('./lecturerOverviewService');
+const { hasAnyCapability } = require('../auth/capabilityResolver');
+const { PERMISSIONS } = require('../constants/permissions');
 
 const PRIORITY_RANK = {
     URGENT: 0,
@@ -17,13 +19,13 @@ const INSTITUTE_PUBLICATION_CAPS = ['DEFENSE_RESULT_APPROVE', 'RESULT_PUBLICATIO
 
 const hasAnyCap = (actor, caps) => {
     if (!actor) return false;
-    if (actor.role === 'ADMIN') return true;
-    const perms = Array.isArray(actor.permissions) ? actor.permissions : [];
-    return caps.some((c) => perms.includes(c));
+    return hasAnyCapability(actor, caps);
 };
 
 const checkRegistrationScope = async (db, { actor, registrationId, capabilityCode, now }) => {
-    if (actor.role === 'ADMIN') return true;
+    if (hasAnyCapability(actor, [PERMISSIONS.PROJECT_OVERSIGHT_MANAGE])) {
+        return true;
+    }
     try {
         await validateAcademicScope(db, {
             actorId: actor.id,

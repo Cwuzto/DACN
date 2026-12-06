@@ -138,11 +138,10 @@ export default function ProjectPeriodDetailPage() {
     const [searchParams, setSearchParams] = useSearchParams();
     const { user } = useAuthStore();
 
-    const isAdmin = user?.role === 'ADMIN';
     const userPermissions = useMemo(() => user?.permissions || [], [user?.permissions]);
     const canManageSemester = useMemo(
-        () => isAdmin || userPermissions.includes('SEMESTER_MANAGE'),
-        [isAdmin, userPermissions]
+        () => userPermissions.includes('SEMESTER_MANAGE'),
+        [userPermissions]
     );
     const canViewDelegations = useMemo(
         () =>
@@ -156,11 +155,10 @@ export default function ProjectPeriodDetailPage() {
     );
     const canIssueDecision = useMemo(
         () =>
-            isAdmin ||
             userPermissions.includes('TOPIC_ASSIGNMENT_DECISION_ISSUE') ||
             userPermissions.includes('PROJECT_ASSIGNMENT_PUBLISH') ||
             userPermissions.includes('SEMESTER_MANAGE'),
-        [isAdmin, userPermissions]
+        [userPermissions]
     );
     const canViewEnrollments = useMemo(
         () =>
@@ -186,7 +184,6 @@ export default function ProjectPeriodDetailPage() {
     );
     const canCoordinate = useMemo(
         () =>
-            isAdmin ||
             [
                 'VIEW_PROJECT_ENROLLMENTS',
                 'ENROLLMENT_MANAGE',
@@ -196,7 +193,7 @@ export default function ProjectPeriodDetailPage() {
                 'VIEW_PROJECT_CATALOGS',
                 'PROJECT_ASSIGNMENT_PUBLISH',
             ].some((perm) => userPermissions.includes(perm)),
-        [isAdmin, userPermissions]
+        [userPermissions]
     );
 
     const scope = queryKeys.scope(user);
@@ -1134,7 +1131,7 @@ export default function ProjectPeriodDetailPage() {
                                     aria-label="Bật tắt cổng đăng ký đề tài"
                                     checked={Boolean(semester?.registrationOpen)}
                                     loading={updatingToggle}
-                                    disabled={isCompleted || (!isAdmin && !userPermissions.includes('SEMESTER_MANAGE'))}
+                                    disabled={isCompleted || !canManageSemester}
                                     onChange={handleRegistrationToggle}
                                 />
                             </div>

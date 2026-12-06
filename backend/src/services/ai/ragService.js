@@ -18,6 +18,8 @@ const { studentKnowledge } = require('./knowledge/studentKnowledge');
 const { lecturerKnowledge } = require('./knowledge/lecturerKnowledge');
 const { adminKnowledge } = require('./knowledge/adminKnowledge');
 const { loadChunksFromDocs } = require('./knowledge/knowledgeParser');
+const { hasAnyCapability } = require('../../auth/capabilityResolver');
+const { PERMISSIONS } = require('../../constants/permissions');
 
 const DEFAULT_INDEX_PATH = path.resolve(__dirname, 'knowledge', 'knowledgeVectorIndex.json');
 
@@ -207,11 +209,15 @@ function filterChunksByRole(chunks, userRole) {
     const permissions = Array.isArray(userRole.permissions) ? userRole.permissions : [];
 
     const isAdminTier =
-      role === 'ADMIN' ||
-      role === 'VIEN_TRUONG' ||
+      hasAnyCapability(userRole, [
+        PERMISSIONS.PROJECT_OVERSIGHT_MANAGE,
+        PERMISSIONS.VIEW_PROJECT_OVERSIGHT,
+        PERMISSIONS.ARCHIVE_ACADEMIC_AFFAIRS_REVIEW,
+        PERMISSIONS.SEMESTER_MANAGE,
+      ]) ||
       permissionGroups.includes('GIAO_VU') ||
       permissionGroups.includes('VIEN_TRUONG') ||
-      permissions.includes('PROJECT_OVERSIGHT_MANAGE');
+      permissionGroups.includes('QUAN_TRI_VIEN');
 
     if (isAdminTier) {
       normalizedRole = 'ADMIN';

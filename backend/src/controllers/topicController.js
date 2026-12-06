@@ -11,6 +11,8 @@ const { auditLog } = require('../services/auditLogService');
 const { safeNotifyMany } = require('../services/notificationService');
 const { hasCompletedGraduationProject, STUDENT_RESTRICTION_MESSAGE } = require('../utils/studentAccountRestriction');
 const { getDefaultSemester } = require('../utils/semesterResolver');
+const { hasAnyCapability } = require('../auth/capabilityResolver');
+const { PERMISSIONS } = require('../constants/permissions');
 
 const TOPIC_STATUS_VALUES = ['DRAFT', 'PENDING', 'APPROVED', 'REJECTED', 'CANCELLED'];
 const getRequestIp = (req) => req.ip || req.headers['x-forwarded-for'] || null;
@@ -76,7 +78,13 @@ const getAllTopics = async (req, res, next) => {
             }
         }
 
-        if (role === 'ADMIN') {
+        const canOversightTopics = hasAnyCapability(req.user, [
+            PERMISSIONS.TOPIC_REVIEW,
+            PERMISSIONS.PROJECT_OVERSIGHT_MANAGE,
+            PERMISSIONS.VIEW_PROJECT_OVERSIGHT,
+        ]);
+
+        if (canOversightTopics && role !== 'LECTURER' && role !== 'STUDENT') {
             if (status) {
                 conditions.push({ status });
             }
@@ -399,7 +407,12 @@ const updateTopic = async (req, res, next) => {
             return res.status(404).json({ success: false, message: 'Không tìm thấy đề tài.' });
         }
 
-        if (role === 'LECTURER' && existing.proposedById !== userId) {
+        const canManageAnyTopic = hasAnyCapability(req.user, [
+            PERMISSIONS.TOPIC_REVIEW,
+            PERMISSIONS.PROJECT_OVERSIGHT_MANAGE,
+        ]);
+
+        if (!canManageAnyTopic && existing.proposedById !== userId) {
             return res.status(403).json({ success: false, message: 'Bạn chỉ có thể sửa đề tài do mình tạo.' });
         }
 
@@ -408,7 +421,7 @@ const updateTopic = async (req, res, next) => {
         if (description !== undefined) updateData.description = description;
         updateData.maxStudents = 1;
 
-        if (role === 'ADMIN' && mentorId) {
+        if (canManageAnyTopic && mentorId) {
             const mentorIdInt = parseInt(mentorId, 10);
             if (!Number.isInteger(mentorIdInt)) {
                 return res.status(400).json({ success: false, message: 'GVHD không hợp lệ.' });
@@ -436,11 +449,11 @@ const updateTopic = async (req, res, next) => {
         }
 
         if (status) {
-            if (role === 'LECTURER') {
+            if (canManageAnyTopic) {
+                updateData.status = status;
+            } else if (role === 'LECTURER') {
                 if (status === 'APPROVED' && existing.status === 'DRAFT') updateData.status = 'APPROVED';
                 else if (status === 'DRAFT') updateData.status = 'DRAFT';
-            } else if (role === 'ADMIN') {
-                updateData.status = status;
             }
         }
 
@@ -514,7 +527,12 @@ const deleteTopic = async (req, res, next) => {
             return res.status(404).json({ success: false, message: 'Không tìm thấy đề tài.' });
         }
 
-        if (role !== 'ADMIN' && existing.proposedById !== userId) {
+        const canManageAnyTopic = hasAnyCapability(req.user, [
+            PERMISSIONS.TOPIC_REVIEW,
+            PERMISSIONS.PROJECT_OVERSIGHT_MANAGE,
+        ]);
+
+        if (!canManageAnyTopic && existing.proposedById !== userId) {
             return res.status(403).json({ success: false, message: 'Bạn chỉ có thể xóa đề tài do mình tạo.' });
         }
 
@@ -982,10 +1000,11 @@ const getRegistrationHistory = async (req, res, next) => {
                 });
             }
         } else if (
-            role === 'ADMIN' ||
-            permissions.includes('TOPIC_REVIEW') ||
-            permissions.includes('VIEW_TOPIC_REVIEWS') ||
-            permissions.includes('PROJECT_OVERSIGHT_MANAGE')
+            hasAnyCapability(req.user, [
+                PERMISSIONS.TOPIC_REVIEW,
+                PERMISSIONS.VIEW_PROJECT_OVERSIGHT,
+                PERMISSIONS.PROJECT_OVERSIGHT_MANAGE,
+            ])
         ) {
             // Quản trị viên/Giáo vụ được phép truy cập
         } else {
@@ -1020,15 +1039,13 @@ const getCloneableTopics = async (req, res, next) => {
         const role = req.user?.role;
         const currentUserId = req.user?.id || req.user?.userId;
 
-        if (role === 'STUDENT') {
-            return res.status(403).json({
-                success: false,
-                code: 'FORBIDDEN',
-                message: 'Bạn không có quyền xem danh sách đề tài có thể sao chép.',
-            });
-        }
+        const canManageAnyTopic = hasAnyCapability(req.user, [
+            PERMISSIONS.TOPIC_REVIEW,
+            PERMISSIONS.PROJECT_OVERSIGHT_MANAGE,
+        ]);
+        const canCloneTopics = role === 'LECTURER' || canManageAnyTopic || hasAnyCapability(req.user, [PERMISSIONS.TOPIC_CREATE]);
 
-        if (role !== 'LECTURER' && role !== 'ADMIN') {
+        if (role === 'STUDENT' || !canCloneTopics) {
             return res.status(403).json({
                 success: false,
                 code: 'FORBIDDEN',
@@ -1051,13 +1068,15 @@ const getCloneableTopics = async (req, res, next) => {
             where.semesterId = { not: activeSemester.id };
         }
 
-        if (role === 'LECTURER') {
+        if (role === 'LECTURER' && !canManageAnyTopic) {
             where.mentorId = currentUserId;
-        } else if (role === 'ADMIN' && req.query.mentorId) {
+        } else if (canManageAnyTopic && req.query.mentorId) {
             const parsedMentorId = parseInt(req.query.mentorId, 10);
             if (!Number.isNaN(parsedMentorId)) {
                 where.mentorId = parsedMentorId;
             }
+        } else if (role === 'LECTURER') {
+            where.mentorId = currentUserId;
         }
 
         const topics = await prisma.topic.findMany({
@@ -1090,7 +1109,13 @@ const cloneTopics = async (req, res, next) => {
         const role = req.user?.role;
         const currentUserId = req.user?.id || req.user?.userId;
 
-        if (role === 'STUDENT' || (role !== 'LECTURER' && role !== 'ADMIN')) {
+        const canCloneTopics = role === 'LECTURER' || hasAnyCapability(req.user, [
+            PERMISSIONS.TOPIC_CREATE,
+            PERMISSIONS.TOPIC_REVIEW,
+            PERMISSIONS.PROJECT_OVERSIGHT_MANAGE,
+        ]);
+
+        if (role === 'STUDENT' || !canCloneTopics) {
             return res.status(403).json({
                 success: false,
                 code: 'FORBIDDEN',

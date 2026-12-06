@@ -1,5 +1,7 @@
 // src/controllers/meetingLogController.js
 const prisma = require('../config/database');
+const { PERMISSIONS } = require('../constants/permissions');
+const { hasAnyCapability } = require('../auth/capabilityResolver');
 const { auditLog } = require('../services/auditLogService');
 const { safeNotify } = require('../services/notificationService');
 
@@ -109,14 +111,13 @@ const getMeetingStats = async (req, res, next) => {
         }
 
         const userId = req.user?.id || req.user?.userId;
-        const role = req.user?.role;
-        const permissions = Array.isArray(req.user?.permissions) ? req.user.permissions : [];
-        const isAdminOrManager = role === 'ADMIN'
-            || permissions.includes('PROJECT_OVERSIGHT_MANAGE')
-            || permissions.includes('VIEW_ALL_REGISTRATIONS')
-            || permissions.includes('DEFENSE_COUNCIL_MANAGE')
-            || permissions.includes('OUTLINE_COUNCIL_MANAGE')
-            || permissions.includes('INSTITUTE_OPERATIONS_MANAGE');
+        const isAdminOrManager = hasAnyCapability(req.user, [
+            PERMISSIONS.PROJECT_OVERSIGHT_MANAGE,
+            PERMISSIONS.VIEW_PROJECT_OVERSIGHT,
+            PERMISSIONS.DEFENSE_COUNCIL_MANAGE,
+            PERMISSIONS.OUTLINE_COUNCIL_MANAGE,
+            PERMISSIONS.BM03_REVIEW,
+        ]);
         const isOwnerStudent = registration.studentId === userId;
         const isMentor = registration.topic?.mentorId === userId;
         const isCouncilMember = [
@@ -218,7 +219,7 @@ const createMeetingLog = async (req, res, next) => {
             return res.status(404).json({ success: false, message: 'Đăng ký đề tài không tồn tại.' });
         }
 
-        if (role !== 'ADMIN' && registration.topic?.mentorId !== userId) {
+        if (registration.topic?.mentorId !== userId) {
             return res.status(403).json({ success: false, message: 'Chỉ Giảng viên hướng dẫn mới có quyền tạo Nhật ký gặp gỡ.' });
         }
 
@@ -304,7 +305,7 @@ const updateMeetingLog = async (req, res, next) => {
             return res.status(404).json({ success: false, message: 'Nhật ký không tồn tại.' });
         }
 
-        if (role !== 'ADMIN' && existing.registration?.topic?.mentorId !== userId && existing.createdBy !== userId) {
+        if (existing.registration?.topic?.mentorId !== userId && existing.createdBy !== userId) {
             return res.status(403).json({ success: false, message: 'Bạn không có quyền chỉnh sửa nhật ký này.' });
         }
 
@@ -361,7 +362,7 @@ const deleteMeetingLog = async (req, res, next) => {
             return res.status(404).json({ success: false, message: 'Nhật ký không tồn tại.' });
         }
 
-        if (role !== 'ADMIN' && existing.registration?.topic?.mentorId !== userId && existing.createdBy !== userId) {
+        if (existing.registration?.topic?.mentorId !== userId && existing.createdBy !== userId) {
             return res.status(403).json({ success: false, message: 'Bạn không có quyền xóa nhật ký này.' });
         }
 

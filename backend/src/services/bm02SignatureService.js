@@ -23,6 +23,8 @@ const VIEW_CAPABILITIES = [
     'PROJECT_ASSIGNMENT_PUBLISH',
     'VIEW_TOPIC_ASSIGNMENT_DECISIONS',
     'VIEW_ASSIGNMENT_DECISIONS',
+    'VIEW_PROJECT_OVERSIGHT',
+    'PROJECT_OVERSIGHT_MANAGE',
 ];
 
 function requireIdempotencyKey(prefix, key) {
@@ -561,14 +563,11 @@ async function getBM02Verification({ submissionId, actorId }, options = {}) {
             throw new WorkflowTransitionError('FORBIDDEN_VIEW_BM02', 403, 'Bạn không có quyền xem thông tin xác thực BM02 này.');
         }
 
-        const isAdmin = identity.role === 'ADMIN';
-        if (!isAdmin) {
-            const { semesterId, department } = getRegistrationScope(registration);
-            const effective = getEffectivePermissions(identity, { semesterId, department });
-            const hasViewCap = VIEW_CAPABILITIES.some((cap) => effective.has(cap));
-            if (!hasViewCap) {
-                throw new WorkflowTransitionError('FORBIDDEN_VIEW_BM02', 403, 'Bạn không có quyền xem thông tin xác thực BM02 này.');
-            }
+        const { semesterId, department } = getRegistrationScope(registration);
+        const effective = getEffectivePermissions(identity, { semesterId, department });
+        const hasViewCap = VIEW_CAPABILITIES.some((cap) => effective.has(cap));
+        if (!hasViewCap) {
+            throw new WorkflowTransitionError('FORBIDDEN_VIEW_BM02', 403, 'Bạn không có quyền xem thông tin xác thực BM02 này.');
         }
     }
 

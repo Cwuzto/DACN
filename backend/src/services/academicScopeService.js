@@ -110,19 +110,15 @@ async function validateAcademicScope(tx, { actorId, registrationId, capabilityCo
     }
 
     const groupCodes = (actor?.permissionGroups || [])
-      .map((g) => g.permissionGroup?.code)
+      .map((g) => g.permissionGroup?.code || (typeof g === 'string' ? g : null))
       .filter(Boolean);
-    const isInstituteDirector =
-      actor?.role === 'INSTITUTE_DIRECTOR' ||
-      actor?.role === 'VIEN_TRUONG' ||
-      actor?.role === 'ADMIN' ||
+    const isInstituteScopeGroup =
       groupCodes.includes('VIEN_TRUONG') ||
-      groupCodes.includes('INSTITUTE_DIRECTOR');
-    const isInstituteAcademicAffairs =
-      actor?.role === 'GIAO_VU' ||
-      groupCodes.includes('GIAO_VU');
+      groupCodes.includes('INSTITUTE_DIRECTOR') ||
+      groupCodes.includes('GIAO_VU') ||
+      groupCodes.includes('QUAN_TRI_VIEN');
 
-    if (isInstituteDirector || isInstituteAcademicAffairs) {
+    if (isInstituteScopeGroup) {
       const bothUnderCsIt = Boolean(
         actor?.department
         && CS_IT_DEPARTMENTS.some((d) => normalizeText(actor.department).includes(d) || d.includes(normalizeText(actor.department)))

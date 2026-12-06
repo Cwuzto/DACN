@@ -1,5 +1,7 @@
 const prisma = require('../config/database');
 const { safeNotifyMany } = require('../services/notificationService');
+const { hasAnyCapability } = require('../auth/capabilityResolver');
+const { PERMISSIONS } = require('../constants/permissions');
 
 const notifyUsersForPublicAnnouncement = async (announcement) => {
     if (!announcement?.id || !announcement?.isPublished) return 0;
@@ -41,8 +43,13 @@ const getAnnouncements = async (req, res, next) => {
 
         const where = {};
 
-        // Nếu không phải ADMIN yêu cầu lấy 'all', chỉ hiển thị các bài isPublished = true
-        if (all !== 'true' || req.user?.role !== 'ADMIN') {
+        const canManageAnnouncements = hasAnyCapability(req.user, [
+            PERMISSIONS.PUBLIC_ANNOUNCEMENT_MANAGE,
+            PERMISSIONS.PORTAL_CONTENT_MANAGE,
+        ]);
+
+        // Nếu không có quyền quản lý thông báo yêu cầu lấy 'all', chỉ hiển thị các bài isPublished = true
+        if (all !== 'true' || !canManageAnnouncements) {
             where.isPublished = true;
         }
 
@@ -130,7 +137,12 @@ const getAnnouncementById = async (req, res, next) => {
             });
         }
 
-        if (!announcement.isPublished && req.user?.role !== 'ADMIN') {
+        const canManageAnnouncements = hasAnyCapability(req.user, [
+            PERMISSIONS.PUBLIC_ANNOUNCEMENT_MANAGE,
+            PERMISSIONS.PORTAL_CONTENT_MANAGE,
+        ]);
+
+        if (!announcement.isPublished && !canManageAnnouncements) {
             return res.status(403).json({
                 success: false,
                 message: 'Thông báo này chưa được công khai.',

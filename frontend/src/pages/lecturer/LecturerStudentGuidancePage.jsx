@@ -286,7 +286,6 @@ export default function LecturerStudentGuidancePage({ mode: modeProp }) {
         if (isAdminMode) return false;
         const hasOutlineCouncil = Boolean(registration?.outlineCouncilId || registration?.outlineCouncil?.id);
         if (!hasOutlineCouncil) return false;
-        if (user?.role === 'ADMIN') return true;
         const members = Array.isArray(registration?.outlineCouncil?.members)
             ? registration.outlineCouncil.members
             : null;

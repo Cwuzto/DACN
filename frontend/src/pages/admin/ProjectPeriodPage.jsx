@@ -154,12 +154,10 @@ function ProjectPeriodPage() {
     const { user } = useAuthStore();
     const navigate = useNavigate();
     const [searchParams, setSearchParams] = useSearchParams();
-    const isAdmin = user?.role === 'ADMIN';
-
     const userPermissions = useMemo(() => user?.permissions || [], [user?.permissions]);
     const canManageSemester = useMemo(
-        () => isAdmin || userPermissions.includes('SEMESTER_MANAGE'),
-        [isAdmin, userPermissions]
+        () => userPermissions.includes('SEMESTER_MANAGE'),
+        [userPermissions]
     );
     const canViewDelegations = useMemo(
         () =>

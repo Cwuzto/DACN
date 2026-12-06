@@ -114,10 +114,17 @@ describe('workflowActionService', () => {
             expect(actions).toContain('ISSUE_DECISION');
         });
 
-        test('Admin có quyền điều chuyển GVHD và mở/khóa điểm', () => {
+        test('Người dùng có quyền RBAC điều chuyển GVHD và khóa điểm nhận đúng allowedActions (không bypass role ADMIN)', () => {
             const registration = { id: 1, studentId: 10, status: 'DEFENSE_READY', topic: { mentorId: 20 } };
-            const adminUser = { id: 1, role: 'ADMIN' };
-            const actions = computeAllowedActions(registration, adminUser);
+            const adminWithoutPerms = { id: 1, role: 'ADMIN', permissions: [] };
+            expect(computeAllowedActions(registration, adminWithoutPerms)).toEqual([]);
+
+            const managerWithPerms = {
+                id: 1,
+                role: 'ADMIN',
+                permissions: ['MENTOR_ASSIGNMENT_ADJUST', 'RESULT_LOCK'],
+            };
+            const actions = computeAllowedActions(registration, managerWithPerms);
             expect(actions).toContain('TRANSFER_MENTOR');
             expect(actions).toContain('LOCK_DEFENSE_SCORES');
         });

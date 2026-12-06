@@ -9,6 +9,8 @@ const planningService = require('./defenseCouncilPlanningService');
 const { getEligibleDefenseRegistrations } = require('./defenseCouncilEligibilityService');
 const { normalizeExpertiseAreas } = require('./lecturerExpertiseService');
 const { notifyCouncilMembersAssigned } = require('./councilNotificationHelper');
+const { resolveUserCapabilities, hasAnyCapability } = require('../auth/capabilityResolver');
+const { PERMISSIONS } = require('../constants/permissions');
 
 /**
  * Tạo đối tượng lỗi với mã HTTP status và error code
@@ -36,9 +38,9 @@ function createError(statusCode, code, message) {
  */
 async function confirmDefenseCouncilPlan(
     { semesterId, fingerprint, councils, date, rooms, targetSize, orderedRegistrationIds },
-    { db = prisma, actorId } = {}
+    { db = prisma, actorId, actorPermissions } = {}
 ) {
-    // 1. Kiểm tra actor thực hiện thao tác (chỉ ADMIN)
+    // 1. Kiểm tra actor thực hiện thao tác theo quyền DEFENSE_COUNCIL_MANAGE
     if (!actorId) {
         throw createError(403, 'FORBIDDEN', 'Chưa xác thực người dùng thực hiện thao tác.');
     }
@@ -48,11 +50,27 @@ async function confirmDefenseCouncilPlan(
         select: { id: true, role: true, isActive: true },
     });
 
-    if (!actor || actor.role !== 'ADMIN' || !actor.isActive) {
+    if (!actor || !actor.isActive) {
         throw createError(
             403,
             'FORBIDDEN',
-            'Chỉ Quản trị viên (ADMIN) mới có quyền xác nhận phương án phân công hội đồng bảo vệ.'
+            'Tài khoản không hợp lệ hoặc đã bị vô hiệu hóa.'
+        );
+    }
+
+    let hasConfirmCapability = false;
+    if (Array.isArray(actorPermissions)) {
+        hasConfirmCapability = hasAnyCapability({ permissions: actorPermissions }, [PERMISSIONS.DEFENSE_COUNCIL_MANAGE]);
+    } else {
+        const resolvedActor = await resolveUserCapabilities({ userId: actorId, db, bypassCache: true });
+        hasConfirmCapability = hasAnyCapability(resolvedActor, [PERMISSIONS.DEFENSE_COUNCIL_MANAGE]);
+    }
+
+    if (!hasConfirmCapability) {
+        throw createError(
+            403,
+            'FORBIDDEN',
+            'Bạn không có quyền xác nhận phương án phân công hội đồng bảo vệ.'
         );
     }
 

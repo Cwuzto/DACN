@@ -120,13 +120,15 @@ describe('ragService.js - Academic Knowledge RAG Engine', () => {
       const lecturerUser = { role: 'LECTURER' };
       const giaoVuUser = { role: 'LECTURER', permissionGroups: ['GIAO_VU'] };
       const oversightUser = { role: 'LECTURER', permissions: ['PROJECT_OVERSIGHT_MANAGE'] };
-      const vienTruongUser = { role: 'VIEN_TRUONG' };
+      const vienTruongUser = { role: 'LECTURER', permissionGroups: ['VIEN_TRUONG'] };
+      const adminWithoutPerms = { role: 'ADMIN', permissions: [], permissionGroups: [] };
 
       expect(ragService.filterChunksByRole(sampleChunks, studentUser).map((c) => c.id)).toEqual(['s1', 's2']);
       expect(ragService.filterChunksByRole(sampleChunks, lecturerUser).map((c) => c.id)).toEqual(['s1', 's2', 'l1', 'l2']);
       expect(ragService.filterChunksByRole(sampleChunks, giaoVuUser).map((c) => c.id)).toEqual(['s1', 's2', 'l1', 'l2', 'a1', 'a2']);
       expect(ragService.filterChunksByRole(sampleChunks, oversightUser).map((c) => c.id)).toEqual(['s1', 's2', 'l1', 'l2', 'a1', 'a2']);
       expect(ragService.filterChunksByRole(sampleChunks, vienTruongUser).map((c) => c.id)).toEqual(['s1', 's2', 'l1', 'l2', 'a1', 'a2']);
+      expect(ragService.filterChunksByRole(sampleChunks, adminWithoutPerms).map((c) => c.id)).toEqual(['s1', 's2']);
     });
 
     it('should default to STUDENT scope for unknown or missing role (least privilege)', () => {

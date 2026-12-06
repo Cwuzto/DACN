@@ -1,6 +1,6 @@
 # Trạng thái dự án DACN
 
-> Cập nhật tài liệu: 06/12/2026 (đồng bộ theo `CLAUDE.md` 04/12/2026 và mã nguồn hiện tại trên nhánh `develop`). Trạng thái chạy thực tế luôn cần xác nhận lại khi vận hành. Nhật ký lịch sử nằm tại [lịch sử phiên](sessions/2026-12-session-history.md).
+> Cập nhật tài liệu: 07/12/2026 (đồng bộ theo `CLAUDE.md` và mã nguồn hiện tại trên nhánh `develop`). Trạng thái chạy thực tế luôn cần xác nhận lại khi vận hành. Nhật ký lịch sử nằm tại [lịch sử phiên](sessions/2026-12-session-history.md).
 
 ## Phạm vi hiện có
 
@@ -17,7 +17,7 @@
 | Backend API | Nhật ký 21/11 ghi không đổi cấu trúc backend trong phiên đó; API nghiệp vụ và phân quyền đã được triển khai qua các phiên trước. | Khởi động API và chạy lại test khi sửa backend. |
 | Frontend | Mã nguồn có lộ trình 6 mốc, trang thẩm định riêng và điều hướng trang chủ mới. | Kiểm tra trình duyệt với dữ liệu thật, desktop/mobile và từng vai trò. |
 | Storage/MCP | Có tài liệu [vận hành Supabase Storage](operations/supabase-storage-rollout.md); trạng thái kết nối MCP phụ thuộc phiên làm việc. | Kiểm tra kết nối trước khi thao tác dữ liệu. |
-| Test/build | E2E toàn tuyến 4 vai trò (`DATN-HK1-2026-27` → `COMPLETED`), Jest trọng tâm (`defensePublicationImmutability` 7/7) & Vitest (`archivalCrossCheckUi` 5/5), `vite build` (3.424 modules) đạt ngày 04/12/2026. | Chạy lại kiểm thử và rà soát 12 controller còn kiểm tra `role === 'ADMIN'` nếu mở rộng RBAC. |
+| Test/build | E2E toàn tuyến 4 vai trò (`DATN-HK1-2026-27` → `COMPLETED`, 04/12/2026); đã chuyển toàn bộ check cứng `role === 'ADMIN'` ở Backend/Frontend sang RBAC capability + anti-lockout (`noHardcodedAdminBypass.contract.test.js`, `permissionUsage.contract.test.js`, `rbacAdminSlice1And2.test.js`, `rbacAdminSlice3.test.js` — 8/8 suites, 89/89 tests PASS) & `vite build` đạt ngày 07/12/2026. | Chạy lại kiểm thử và đồng bộ các test assertion cũ nếu mở rộng RBAC. |
 
 ## Ưu tiên tiếp theo
 

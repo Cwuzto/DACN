@@ -1,4 +1,6 @@
 const prisma = require('../config/database');
+const { PERMISSIONS } = require('../constants/permissions');
+const { hasAnyCapability } = require('../auth/capabilityResolver');
 const {
     getBM04Record,
     saveBM04Draft,
@@ -53,15 +55,16 @@ const getBM04RecordController = async (req, res, next) => {
         const registration = record.registration;
         const studentId = registration?.studentId || registration?.student?.id;
         const mentorId = registration?.topic?.mentorId || registration?.topic?.mentor?.id;
-        const permissions = user?.permissions || [];
-
-        const hasPrivilegedPermission = permissions.some((p) =>
-            ['BM04_REVIEW', 'BM04_REJECTION_REVIEW', 'VIEW_PROJECT_OVERSIGHT'].includes(p)
-        );
+        const hasPrivilegedPermission = hasAnyCapability(user, [
+            PERMISSIONS.BM04_REVIEW,
+            PERMISSIONS.BM04_REJECTION_REVIEW,
+            PERMISSIONS.VIEW_PROJECT_OVERSIGHT,
+            PERMISSIONS.PROJECT_OVERSIGHT_MANAGE,
+        ]);
 
         let isAuthorized = false;
 
-        if (user?.role === 'ADMIN' || hasPrivilegedPermission) {
+        if (hasPrivilegedPermission) {
             isAuthorized = true;
         } else if (user?.role === 'STUDENT') {
             if (studentId && Number(studentId) === Number(user?.id)) {

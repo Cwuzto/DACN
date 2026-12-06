@@ -26,6 +26,8 @@ const {
     returnScoreBookBeforePublication,
 } = require('../services/defenseScoringService');
 const { approveDefenseResult, createResultPublication, getEligibleApprovals, listResultPublications, getDefenseResultApproval, getStudentPublishedResult } = require('../services/defenseResultPublicationService');
+const { hasAnyCapability } = require('../auth/capabilityResolver');
+const { PERMISSIONS } = require('../constants/permissions');
 
 const getRequestIp = (req) => req.ip || req.headers['x-forwarded-for'] || null;
 const getIdempotencyKey = (req) => req.get?.('Idempotency-Key') || req.headers?.['idempotency-key'];
@@ -688,13 +690,14 @@ const getScoreSheet = async (req, res, next) => {
         const activeScoringLecturerIds = new Set(activeScoringMembers.map((m) => m.lecturerId));
         const activeScorerCount = activeScoringMembers.length;
 
-        const userPerms = req.user.permissions || [];
-        const hasGlobalGradingOversight = req.user.role === 'ADMIN'
-            || userPerms.includes('DEFENSE_COUNCIL_MANAGE')
-            || userPerms.includes('RESULT_APPROVE')
-            || userPerms.includes('RESULT_PUBLISH')
-            || userPerms.includes('RESULT_LOCK')
-            || userPerms.includes('PROJECT_OVERSIGHT_MANAGE');
+        const hasGlobalGradingOversight = hasAnyCapability(req.user, [
+            PERMISSIONS.DEFENSE_COUNCIL_MANAGE,
+            PERMISSIONS.DEFENSE_SCORE_VIEW,
+            PERMISSIONS.DEFENSE_RESULT_APPROVE,
+            PERMISSIONS.RESULT_PUBLICATION_PUBLISH,
+            PERMISSIONS.RESULT_LOCK,
+            PERMISSIONS.PROJECT_OVERSIGHT_MANAGE,
+        ]);
 
         const isActiveCouncilMember = effectiveMembers.some(
             (m) => m.lecturerId === req.user.id && m.isActive !== false,
@@ -859,7 +862,7 @@ const saveScoreSheet = async (req, res, next) => {
         const { scores, criterionScores, generalComment, comments, targetRubricVersion } = req.body;
         const targetEvaluatorId = parsePositiveInt(req.body?.evaluatorId);
 
-        if (req.user.role !== 'ADMIN' && targetEvaluatorId && targetEvaluatorId !== req.user.id) {
+        if (targetEvaluatorId && targetEvaluatorId !== req.user.id) {
             return res.status(403).json({
                 success: false,
                 code: 'CANNOT_EDIT_OTHER_EVALUATOR_SCORE',
@@ -867,7 +870,7 @@ const saveScoreSheet = async (req, res, next) => {
             });
         }
 
-        const evaluatorId = req.user.role === 'ADMIN' && targetEvaluatorId ? targetEvaluatorId : req.user.id;
+        const evaluatorId = req.user.id;
         const evaluatorRole = req.user.role;
 
         const saved = await saveMemberScoreSheet({
@@ -1383,7 +1386,13 @@ const exportScoreSheetPdf = async (req, res, next) => {
 
         const effectiveCouncil = registration.defenseCouncil || registration.council;
         const adminFallbackEvaluatorId = registration.memberScores?.[0]?.evaluatorId || null;
-        const evaluatorId = req.user.role === 'ADMIN'
+        const canExportOtherEvaluator = hasAnyCapability(req.user, [
+            PERMISSIONS.DEFENSE_SCORE_VIEW,
+            PERMISSIONS.DEFENSE_COUNCIL_MANAGE,
+            PERMISSIONS.DEFENSE_RESULT_APPROVE,
+            PERMISSIONS.PROJECT_OVERSIGHT_MANAGE,
+        ]);
+        const evaluatorId = canExportOtherEvaluator
             ? (requestedEvaluatorId || adminFallbackEvaluatorId)
             : req.user.id;
         const memberScore = (registration.memberScores || []).find((row) => row.evaluatorId === evaluatorId);
@@ -1769,7 +1778,12 @@ const getBM04Evaluation = async (req, res, next) => {
             return res.status(404).json({ success: false, message: 'Chưa có phiếu đánh giá BM04 cho đề tài này.' });
         }
 
-        const canView = req.user.role === 'ADMIN'
+        const canView = hasAnyCapability(req.user, [
+            PERMISSIONS.BM04_REVIEW,
+            PERMISSIONS.VIEW_PROJECT_OVERSIGHT,
+            PERMISSIONS.PROJECT_OVERSIGHT_MANAGE,
+            PERMISSIONS.DEFENSE_COUNCIL_MANAGE,
+        ])
             || (req.user.role === 'STUDENT' && evaluation.studentId === req.user.id)
             || (req.user.role === 'LECTURER' && evaluation.lecturerId === req.user.id);
 
@@ -1971,14 +1985,13 @@ const getCheckpointEvaluations = async (req, res, next) => {
         }
 
         const userId = req.user?.id || req.user?.userId;
-        const role = req.user?.role;
-        const permissions = Array.isArray(req.user?.permissions) ? req.user.permissions : [];
-        const isAdminOrManager = role === 'ADMIN'
-            || permissions.includes('PROJECT_OVERSIGHT_MANAGE')
-            || permissions.includes('VIEW_ALL_REGISTRATIONS')
-            || permissions.includes('DEFENSE_COUNCIL_MANAGE')
-            || permissions.includes('OUTLINE_COUNCIL_MANAGE')
-            || permissions.includes('INSTITUTE_OPERATIONS_MANAGE');
+        const isAdminOrManager = hasAnyCapability(req.user, [
+            PERMISSIONS.PROJECT_OVERSIGHT_MANAGE,
+            PERMISSIONS.VIEW_PROJECT_OVERSIGHT,
+            PERMISSIONS.DEFENSE_COUNCIL_MANAGE,
+            PERMISSIONS.OUTLINE_COUNCIL_MANAGE,
+            PERMISSIONS.BM03_REVIEW,
+        ]);
         const isOwnerStudent = registration.studentId === userId;
         const isMentor = registration.topic?.mentorId === userId;
         const isCouncilMember = [
@@ -2037,11 +2050,11 @@ const getScoreBookReturnLogs = async (req, res, next) => {
 
         const userId = req.user?.userId || req.user?.id;
         const isMember = council.members?.some((m) => m.lecturerId === userId);
-        const userPerms = req.user?.permissions || [];
-        const hasPermission = req.user?.role === 'ADMIN'
-            || isMember
-            || userPerms.includes('VIEW_DEFENSE_ASSIGNMENTS')
-            || userPerms.includes('DEFENSE_COUNCIL_MANAGE');
+        const hasPermission = isMember || hasAnyCapability(req.user, [
+            PERMISSIONS.VIEW_DEFENSE_ASSIGNMENTS,
+            PERMISSIONS.DEFENSE_COUNCIL_MANAGE,
+            PERMISSIONS.VIEW_RESULT_LOCKS,
+        ]);
 
         if (!hasPermission) {
             return res.status(403).json({

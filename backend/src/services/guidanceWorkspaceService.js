@@ -5,6 +5,8 @@
  * strictly from persisted TopicRegistration records, enum states, and actor permissions.
  */
 
+const { hasAnyCapability } = require('../auth/capabilityResolver');
+
 const BM01_TASK_TYPES = new Set(['BM01', 'BM01_INITIAL_SUBMISSION', 'BM01_RESUBMISSION']);
 
 const POST_BM01_STATUSES = new Set([
@@ -87,8 +89,8 @@ const createContext = (registration, actor, options = {}) => {
     const permSet = options.actorPermissions
         ? toSet(options.actorPermissions)
         : toSet(actor?.permissions);
-    const isAdmin = actor?.role === 'ADMIN';
-    const isMentor = (actor?.role === 'LECTURER' || isAdmin)
+    const permList = Array.from(permSet);
+    const isMentor = actor?.role !== 'STUDENT'
         && registration?.topic?.mentorId != null
         && Number(registration.topic.mentorId) === Number(actor?.id);
 
@@ -96,9 +98,9 @@ const createContext = (registration, actor, options = {}) => {
         actorId: actor?.id ?? null,
         registrationId: registration?.id ?? null,
         regStatus: registration?.status || null,
-        isAdmin,
+        isAdmin: false,
         isMentor,
-        hasPerm: (code) => isAdmin || permSet.has(code),
+        hasPerm: (code) => hasAnyCapability({ permissions: permList }, code),
         hasAction: (code) => allowedSet.has(code),
     };
 };

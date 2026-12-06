@@ -13,6 +13,24 @@ const { normalizeBM01Input } = require('./bm01Normalizer');
 const ragService = require('./ragService');
 const { buildAcademicSystemInstruction, wrapUserMessage } = require('./academicPromptBuilder');
 const liveContextService = require('./liveContextService');
+const { hasAnyCapability } = require('../../auth/capabilityResolver');
+const { PERMISSIONS } = require('../../constants/permissions');
+
+const isAcademicOversightTier = (user) => {
+  if (!user) return false;
+  const groups = Array.isArray(user.permissionGroups) ? user.permissionGroups : [];
+  return (
+    hasAnyCapability(user, [
+      PERMISSIONS.PROJECT_OVERSIGHT_MANAGE,
+      PERMISSIONS.VIEW_PROJECT_OVERSIGHT,
+      PERMISSIONS.ARCHIVE_ACADEMIC_AFFAIRS_REVIEW,
+      PERMISSIONS.SEMESTER_MANAGE,
+    ]) ||
+    groups.includes('GIAO_VU') ||
+    groups.includes('VIEN_TRUONG') ||
+    groups.includes('QUAN_TRI_VIEN')
+  );
+};
 
 const DEFAULT_TIMEOUT_MS = parseInt(process.env.GEMINI_TIMEOUT_MS, 10) || 15000;
 
@@ -447,10 +465,7 @@ function normalizeHistoryItem(item) {
  * Fallback quick questions according to user's knowledge tier
  */
 function getSuggestedQuickQuestionsForUser(user) {
-  const isSuperOrAcademic =
-    user?.role === 'ADMIN' ||
-    (Array.isArray(user?.permissionGroups) &&
-      (user.permissionGroups.includes('GIAO_VU') || user.permissionGroups.includes('PROJECT_OVERSIGHT_MANAGE')));
+  const isSuperOrAcademic = isAcademicOversightTier(user);
 
   if (isSuperOrAcademic) {
     return [
@@ -482,10 +497,7 @@ function getSuggestedQuickQuestionsForUser(user) {
  * Fallback regulations according to user's knowledge tier
  */
 function getSuggestedRegulationsForUser(user) {
-  const isSuperOrAcademic =
-    user?.role === 'ADMIN' ||
-    (Array.isArray(user?.permissionGroups) &&
-      (user.permissionGroups.includes('GIAO_VU') || user.permissionGroups.includes('PROJECT_OVERSIGHT_MANAGE')));
+  const isSuperOrAcademic = isAcademicOversightTier(user);
 
   if (isSuperOrAcademic) {
     return [

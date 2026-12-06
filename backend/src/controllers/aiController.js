@@ -10,31 +10,25 @@ const aiCache = require('../services/ai/aiCache');
 const bm01PdfExtractor = require('../services/ai/bm01PdfExtractor');
 const { enrichDossierFilesWithText } = require('../services/ai/archivalFileExtractor');
 const { resolveEffectiveTopicTitle } = require('../services/topicTitleResolverService');
+const { hasAnyCapability } = require('../auth/capabilityResolver');
+const { PERMISSIONS } = require('../constants/permissions');
 
 /**
- * Check if the user has Admin or Academic Affairs (Giáo vụ) privileges.
+ * Check if the user has Admin or Academic Affairs (Giáo vụ) privileges via RBAC capabilities.
  * @param {object} user
  * @returns {boolean}
  */
 function isAdminOrAcademicAffairs(user) {
   if (!user) return false;
-  if (user.role === 'ADMIN') return true;
-
-  const groups = user.permissionGroups || [];
-  if (groups.includes('GIAO_VU') || groups.includes('ADMIN_GROUP')) {
-    return true;
-  }
-
-  const perms = user.permissions || [];
-  const affairsPermissions = [
-    'ARCHIVE_ACADEMIC_AFFAIRS_REVIEW',
-    'PROJECT_OVERSIGHT_MANAGE',
-    'TOPIC_ASSIGNMENT_DECISION_ISSUE',
-    'TITLE_ADJUSTMENT_APPENDIX_ISSUE',
-    'VIEW_ALL_TOPICS',
-  ];
-
-  return affairsPermissions.some((p) => perms.includes(p));
+  return hasAnyCapability(user, [
+    PERMISSIONS.ARCHIVE_ACADEMIC_AFFAIRS_REVIEW,
+    PERMISSIONS.PROJECT_OVERSIGHT_MANAGE,
+    PERMISSIONS.VIEW_PROJECT_OVERSIGHT,
+    PERMISSIONS.TOPIC_ASSIGNMENT_DECISION_ISSUE,
+    PERMISSIONS.TITLE_ADJUSTMENT_APPENDIX_ISSUE,
+    PERMISSIONS.VIEW_ALL_TOPICS,
+    PERMISSIONS.SEMESTER_MANAGE,
+  ]);
 }
 
 /**
@@ -709,10 +703,7 @@ async function regulationChat(req, res, next) {
     const normalizedPromptMessage = aiCache.normalizePromptText(cleanMessage, { lowercase: true });
     const historyList = Array.isArray(history) ? history : [];
 
-    const isSuperOrAcademic =
-      req.user?.role === 'ADMIN' ||
-      (Array.isArray(req.user?.permissionGroups) &&
-        (req.user.permissionGroups.includes('GIAO_VU') || req.user.permissionGroups.includes('PROJECT_OVERSIGHT_MANAGE')));
+    const isSuperOrAcademic = isAdminOrAcademicAffairs(req.user);
 
     // User-Isolated Cache Key: prevent cross-user and cross-role data leaks between users
     const cacheKeyPayload = {

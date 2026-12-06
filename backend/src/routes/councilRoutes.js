@@ -3,11 +3,10 @@ const { body, param } = require('express-validator');
 const prisma = require('../config/database');
 const {
     authenticate,
-    authorizeRole,
     authorizePermission,
     authorizeResolvedPermissions,
-    authorizeRoleOrPermission,
     requireCouncilRole,
+    requireCouncilRoleOrPermission,
 } = require('../middlewares/auth');
 const { PERMISSIONS } = require('../constants/permissions');
 const { validateRequest } = require('../middlewares/validate');
@@ -145,9 +144,9 @@ router.post(
         body('targetSize').optional().isInt({ min: 1, max: 30 }).withMessage('targetSize phải từ 1 đến 30.'),
         validateRequest,
     ],
-    authorizeRoleOrPermission(
-        ['ADMIN', 'GIAO_VU'],
-        [PERMISSIONS.DEFENSE_COUNCIL_MANAGE, PERMISSIONS.VIEW_DEFENSE_ASSIGNMENTS, PERMISSIONS.VIEW_COUNCIL_ASSIGNMENTS]
+    authorizePermission(
+        PERMISSIONS.DEFENSE_COUNCIL_MANAGE,
+        PERMISSIONS.VIEW_DEFENSE_ASSIGNMENTS
     ),
     councilController.getDefenseAssignmentPreview
 );
@@ -160,7 +159,7 @@ router.post(
         body('councils').isArray({ min: 1 }).withMessage('councils phải là một mảng không rỗng.'),
         validateRequest,
     ],
-    authorizeRole('ADMIN'),
+    authorizePermission(PERMISSIONS.DEFENSE_COUNCIL_MANAGE),
     councilController.confirmDefenseAssignmentPlan
 );
 
@@ -358,7 +357,7 @@ router.post(
 router.post(
     '/:id/finalize-resubmissions',
     [param('id').isInt({ min: 1 }).withMessage('id phải là số nguyên dương.'), validateRequest],
-    requireCouncilRole('CHAIRMAN', 'ADMIN'),
+    requireCouncilRoleOrPermission(['CHAIRMAN'], [PERMISSIONS.OUTLINE_COUNCIL_MANAGE]),
     councilController.finalizeResubmissions
 );
 

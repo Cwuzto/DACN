@@ -119,8 +119,8 @@ const getConflictingMentors = (council) => {
 function CouncilAssignmentPage({ forcedCouncilType }) {
     const navigate = useNavigate();
     const user = useAuthStore((state) => state.user);
-    const canManageOutline = (user?.permissions || []).includes('OUTLINE_COUNCIL_MANAGE') || user?.role === 'ADMIN';
-    const canManageDefense = (user?.permissions || []).includes('DEFENSE_COUNCIL_MANAGE') || user?.role === 'ADMIN';
+    const canManageOutline = (user?.permissions || []).includes('OUTLINE_COUNCIL_MANAGE');
+    const canManageDefense = (user?.permissions || []).includes('DEFENSE_COUNCIL_MANAGE');
     const canManageCouncil = forcedCouncilType === 'OUTLINE_REVIEW'
         ? canManageOutline
         : forcedCouncilType === 'DEFENSE_COUNCIL'

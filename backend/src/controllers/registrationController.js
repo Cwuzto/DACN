@@ -19,7 +19,8 @@ const { reviewBM01 } = require('../services/bm01WorkflowService');
 const { reviewBM02 } = require('../services/bm02ReviewService');
 const { transferMentor } = require('../services/mentorTransferService');
 const { computeAllowedActions } = require('../services/workflowActionService');
-const { getEffectivePermissions } = require('../auth/capabilityResolver');
+const { getEffectivePermissions, hasAnyCapability } = require('../auth/capabilityResolver');
+const { PERMISSIONS } = require('../constants/permissions');
 const { normalizePermissionCode } = require('../auth/permissionCatalog');
 const { resolveReportReadScope, matchesReportDepartment } = require('../auth/reportReadScope');
 const { buildGuidanceWorkspace, buildTopicDecisionInfo } = require('../services/guidanceWorkspaceService');
@@ -678,19 +679,20 @@ const getAllRegistrations = async (req, res, next) => {
 
         const where = {};
 
-        const hasInstituteAuthority =
-            role === 'ADMIN' ||
-            permissionGroups.includes('VIEN_TRUONG') ||
-            permissions.includes('BM02_REVIEW') ||
-            permissions.includes('VIEW_BM02_REVIEWS') ||
-            permissions.includes('SEMESTER_MANAGE') ||
-            permissions.includes('VIEW_PROJECT_PERIODS') ||
-            permissions.includes('PROJECT_ASSIGNMENT_PUBLISH') ||
-            permissions.includes('VIEW_ASSIGNMENT_DECISIONS') ||
-            permissions.includes('PERMISSION_ASSIGN_ACADEMIC') ||
-            permissions.includes('OUTLINE_COUNCIL_MANAGE') ||
-            permissions.includes('DEFENSE_COUNCIL_MANAGE') ||
-            permissions.includes('VIEW_COUNCIL_ASSIGNMENTS');
+        const hasInstituteAuthority = hasAnyCapability(req.user, [
+            PERMISSIONS.BM02_REVIEW,
+            PERMISSIONS.VIEW_BM02_REVIEWS,
+            PERMISSIONS.SEMESTER_MANAGE,
+            PERMISSIONS.VIEW_PROJECT_PERIODS,
+            PERMISSIONS.PROJECT_ASSIGNMENT_PUBLISH,
+            PERMISSIONS.VIEW_ASSIGNMENT_DECISIONS,
+            PERMISSIONS.PERMISSION_ASSIGN_ACADEMIC,
+            PERMISSIONS.OUTLINE_COUNCIL_MANAGE,
+            PERMISSIONS.DEFENSE_COUNCIL_MANAGE,
+            PERMISSIONS.VIEW_DEFENSE_ASSIGNMENTS,
+            PERMISSIONS.PROJECT_OVERSIGHT_MANAGE,
+            PERMISSIONS.VIEW_PROJECT_OVERSIGHT,
+        ]);
 
         const shouldViewInstituteScope =
             (asInstituteDirector === 'true' || scope === 'all' || scope === 'institute') && hasInstituteAuthority;
@@ -1121,13 +1123,13 @@ const dropRegistration = async (req, res, next) => {
             return res.status(404).json({ success: false, message: 'Không tìm thấy đăng ký.' });
         }
 
-        const permissions = Array.isArray(req.user?.permissions) ? req.user.permissions : [];
-        const groups = Array.isArray(req.user?.permissionGroups) ? req.user.permissionGroups : [];
-        const hasAdjustAuthority = role === 'ADMIN'
-            || permissions.includes('MENTOR_ASSIGNMENT_ADJUST')
-            || groups.includes('VIEN_TRUONG');
+        const hasAdjustAuthority = hasAnyCapability(req.user, [
+            PERMISSIONS.MENTOR_ASSIGNMENT_ADJUST,
+            PERMISSIONS.PROJECT_OVERSIGHT_MANAGE,
+            PERMISSIONS.ENROLLMENT_MANAGE,
+        ]);
 
-        if (!hasAdjustAuthority && role === 'LECTURER' && reg.topic.mentorId !== userId) {
+        if (!hasAdjustAuthority && reg.topic.mentorId !== userId) {
             return res.status(403).json({ success: false, message: 'Bạn không có quyền drop đăng ký này.' });
         }
 
@@ -1205,11 +1207,11 @@ const withdrawRegistration = async (req, res, next) => {
             return res.status(404).json({ success: false, message: 'Không tìm thấy đăng ký.' });
         }
 
-        const permissions = Array.isArray(req.user?.permissions) ? req.user.permissions : [];
-        const groups = Array.isArray(req.user?.permissionGroups) ? req.user.permissionGroups : [];
-        const hasAdjustAuthority = role === 'ADMIN'
-            || permissions.includes('MENTOR_ASSIGNMENT_ADJUST')
-            || groups.includes('VIEN_TRUONG');
+        const hasAdjustAuthority = hasAnyCapability(req.user, [
+            PERMISSIONS.MENTOR_ASSIGNMENT_ADJUST,
+            PERMISSIONS.PROJECT_OVERSIGHT_MANAGE,
+            PERMISSIONS.ENROLLMENT_MANAGE,
+        ]);
 
         const canAccess = hasAdjustAuthority
             || (role === 'STUDENT' && reg.studentId === userId)
@@ -1969,7 +1971,12 @@ const getPendingTitleAdjustments = async (req, res, next) => {
         // Also include pending BM02-A requests (status: PENDING_ADVISOR)
         if (prisma.bM02AAdjustmentRequest?.findMany) {
             const bm02aWhere = { status: 'PENDING_ADVISOR' };
-            if (req.user.role !== 'ADMIN') {
+            const canViewAllPendingTitleAdjustments = hasAnyCapability(req.user, [
+                PERMISSIONS.BM02A_FINAL_APPROVE,
+                PERMISSIONS.PROJECT_OVERSIGHT_MANAGE,
+                PERMISSIONS.VIEW_PROJECT_OVERSIGHT,
+            ]);
+            if (!canViewAllPendingTitleAdjustments) {
                 bm02aWhere.registration = { topic: { mentorId: lecturerId } };
             }
 
@@ -2091,6 +2098,9 @@ const UNPUBLISHED_DEFENSE_READ_CAPABILITIES = new Set([
     'RESULT_PUBLISH',
     'RESULT_PUBLICATION_PUBLISH',
     'PROJECT_OVERSIGHT_MANAGE',
+    'DEFENSE_SCORE_VIEW',
+    'VIEW_RESULT_LOCKS',
+    'VIEW_RESULT_PUBLICATIONS',
 ]);
 
 /**
@@ -2119,7 +2129,6 @@ const resolveActorEffectivePermissions = (actor, registration) => {
 const canAccessRegistrationDetail = async (registration, actor) => {
     if (!registration || !actor) return false;
 
-    if (actor.role === 'ADMIN') return true;
     if (actor.role === 'STUDENT') {
         return Number(registration.studentId) === Number(actor.id);
     }
@@ -2135,11 +2144,6 @@ const canAccessRegistrationDetail = async (registration, actor) => {
     const isDefenseMember = Array.isArray(registration.defenseCouncil?.members)
         && registration.defenseCouncil.members.some((m) => Number(m.lecturerId) === Number(actor.id));
     if (isDefenseMember) return true;
-
-    const groupCodes = Array.isArray(actor.permissionGroups) ? actor.permissionGroups : [];
-    if (groupCodes.some((code) => GLOBAL_OVERSIGHT_GROUPS.has(code))) {
-        return true;
-    }
 
     const effectivePerms = resolveActorEffectivePermissions(actor, registration);
     for (const cap of DETAIL_OVERSIGHT_CAPABILITIES) {
@@ -2177,7 +2181,6 @@ const isDefenseResultPublished = (registration) => {
 
 const canViewUnpublishedDefenseResult = (registration, actor) => {
     if (!actor) return false;
-    if (actor.role === 'ADMIN') return true;
     if (actor.role === 'STUDENT') return false;
 
     const effectivePerms = resolveActorEffectivePermissions(actor, registration);

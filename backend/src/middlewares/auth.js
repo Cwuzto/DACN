@@ -12,6 +12,7 @@ const userHasPermission = (userPermissions, code) => {
 const {
     resolveUserCapabilities,
     getEffectivePermissions,
+    hasAnyCapability,
     clearAuthCache,
     getAuthCacheStats,
     getAuthCacheTtl,
@@ -347,6 +348,67 @@ const requireCouncilRole = (...allowedRoles) => {
     return middleware;
 };
 
+/**
+ * Middleware requireCouncilRoleOrPermission - cho phép người dùng có bất kỳ capability nào
+ * trong permissionCodes HOẶC có vai trò tương ứng trong hội đồng (params.id hoặc params.councilId).
+ * Không kiểm tra cứng req.user.role === 'ADMIN'.
+ */
+const requireCouncilRoleOrPermission = (allowedRoles = [], permissionCodes = []) => {
+    if (permissionCodes.length > 0) validatePermissionCodes(permissionCodes);
+    const rolesOnly = allowedRoles.filter((r) => r !== 'ADMIN');
+    const middleware = async (req, res, next) => {
+        try {
+            if (!req.user) {
+                return res.status(401).json({ success: false, message: 'Chưa xác thực.' });
+            }
+
+            if (permissionCodes.length > 0 && hasAnyCapability(req.user, permissionCodes)) {
+                return next();
+            }
+
+            const councilId = parseInt(req.params.id || req.params.councilId, 10);
+            if (!Number.isInteger(councilId) || councilId <= 0) {
+                return res.status(400).json({ success: false, message: 'ID hội đồng không hợp lệ.' });
+            }
+
+            let member = null;
+            if (prisma.councilMember?.findFirst) {
+                member = await prisma.councilMember.findFirst({
+                    where: {
+                        councilId,
+                        lecturerId: req.user.id,
+                    },
+                });
+            }
+
+            if (!member) {
+                return res.status(403).json({
+                    success: false,
+                    message: 'Bạn không phải là thành viên của hội đồng này.',
+                });
+            }
+
+            if (rolesOnly.length > 0 && !rolesOnly.includes(member.roleInCouncil)) {
+                return res.status(403).json({
+                    success: false,
+                    message: `Chức năng này yêu cầu vai trò ${rolesOnly.join(' hoặc ')} trong hội đồng.`,
+                });
+            }
+
+            req.councilMember = member;
+            next();
+        } catch (error) {
+            next(error);
+        }
+    };
+    middleware.authorizationPolicy = {
+        mode: 'COUNCIL_ROLE_OR_PERMISSION',
+        roles: [...rolesOnly],
+        permissions: [...permissionCodes],
+    };
+    return middleware;
+};
+
 module.exports = {
     authenticate,
     authenticateToken: authenticate,
@@ -359,11 +421,13 @@ module.exports = {
     authorizeResolvedPermissions,
     authorizeRoleOrPermission,
     requireCouncilRole,
+    requireCouncilRoleOrPermission,
     clearAuthCache,
     getAuthCacheStats,
     getAuthCacheTtl,
     resolveUserCapabilities,
     getEffectivePermissions,
+    hasAnyCapability,
     authorizeScopedPermission,
 };
 

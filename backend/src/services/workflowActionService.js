@@ -7,6 +7,9 @@
  * - Ràng buộc quyền hạn và xung đột lợi ích (INV-11, INV-20, INV-26, etc.)
  */
 
+const { hasAnyCapability } = require('../auth/capabilityResolver');
+const { PERMISSIONS } = require('../constants/permissions');
+
 const TITLE_CHANGE_ALLOWED_STATUSES = ['DECISION_ISSUED', 'IN_PROGRESS', 'IN_PROGRESS_BM03'];
 const TITLE_CHANGE_WINDOW_MS = 168 * 60 * 60 * 1000;
 
@@ -43,9 +46,7 @@ function computeAllowedActions(registration, user, options = {}) {
     const actions = new Set();
     const status = registration.status;
     const isStudent = user.role === 'STUDENT' && user.id === registration.studentId;
-    const isMentor = (user.role === 'LECTURER' || user.role === 'ADMIN') && registration.topic?.mentorId === user.id;
-    const isAdmin = user.role === 'ADMIN';
-    const isDean = user.role === 'LECTURER' && (user.permissions || []).includes('PROJECT_ASSIGNMENT_PUBLISH');
+    const isMentor = user.role !== 'STUDENT' && registration.topic?.mentorId === user.id;
 
     // 1. STUDENT ACTIONS
     if (isStudent) {
@@ -142,42 +143,52 @@ function computeAllowedActions(registration, user, options = {}) {
         actions.add('GRADE_DEFENSE');
     }
 
-    // 4. ADMIN & DEAN (VIỆN TRƯỞNG) ACTIONS
-    if (isAdmin || isDean) {
+    // 4. CAPABILITY-BASED ACADEMIC & OVERSIGHT ACTIONS (không bypass theo role === 'ADMIN')
+    if (hasAnyCapability(user, [PERMISSIONS.PROJECT_ASSIGNMENT_PUBLISH])) {
         // Ban hành Quyết định giao đề tài
         if (status === 'BM02_SUBMITTED') {
             actions.add('ISSUE_DECISION');
         }
+    }
 
+    if (hasAnyCapability(user, [PERMISSIONS.SIGNATURE_APPEAL_REVIEW])) {
         // Thẩm định khiếu nại chữ ký Checkpoint (Cấm GVHD thẩm định đơn SV mình)
         if (status === 'CHECKPOINT_SIGNATURE_APPEAL_SUBMITTED' && registration.topic?.mentorId !== user.id) {
             actions.add('REVIEW_CHECKPOINT_APPEAL');
         }
     }
 
-    if (isAdmin) {
+    if (hasAnyCapability(user, [PERMISSIONS.MENTOR_ASSIGNMENT_ADJUST, PERMISSIONS.ENROLLMENT_MANAGE])) {
         // Điều chuyển GVHD (chỉ cho phép trước khi BM04 khóa)
         if (!['TERMINATED_BM01', 'TERMINATED_FAILED_PROGRESS', 'TERMINATED_BM04', 'COMPLETED', 'WITHDRAWN', 'DROPPED', 'REJECTED'].includes(status)) {
             actions.add('TRANSFER_MENTOR');
         }
+    }
 
+    if (hasAnyCapability(user, [PERMISSIONS.DEFENSE_COUNCIL_MANAGE])) {
         // Xếp Hội đồng bảo vệ
         if (['DEFENSE_READY', 'DEFENDED'].includes(status)) {
             actions.add('ASSIGN_DEFENSE_COUNCIL');
         }
+    }
 
+    if (hasAnyCapability(user, [PERMISSIONS.RESULT_LOCK])) {
         // Khóa / Mở khóa điểm Hội đồng
         if (status === 'DEFENSE_READY') {
             actions.add('LOCK_DEFENSE_SCORES');
         } else if (status === 'DEFENDED') {
             actions.add('UNLOCK_DEFENSE_SCORES');
         }
+    }
 
-        // Nghiệm thu lưu chiểu cấp Admin
+    if (hasAnyCapability(user, [PERMISSIONS.ARCHIVE_ACADEMIC_AFFAIRS_REVIEW, PERMISSIONS.FINAL_DOCUMENT_REVIEW])) {
+        // Nghiệm thu lưu chiểu cấp Viện / Giáo vụ
         if (['DEFENDED', 'COMPLETED'].includes(status) && registration.archive) {
             actions.add('REVIEW_ARCHIVE');
         }
+    }
 
+    if (hasAnyCapability(user, [PERMISSIONS.PROJECT_OVERSIGHT_MANAGE])) {
         // Thẩm định hồ sơ legacy
         if (registration.manualReviewCases?.some((c) => c.status === 'OPEN')) {
             actions.add('RESOLVE_MANUAL_REVIEW');
