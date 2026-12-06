@@ -105,9 +105,10 @@ test('Task 7: GradeViewPage completely removes mock appeals, shows published rou
     assert.match(gradeViewSrc, /ClearanceCertificateModal/);
 });
 
-test('Task 7: ArchiveSubmissionModal & SubmissionPage render 4 independent upload slots, linked BM03/BM04 and closing window check', () => {
+test('Task 7: ArchiveSubmissionModal, StudentWorkHubPage & StudentArchiveActions render 4 independent upload slots, linked BM03/BM04 and closing window check', () => {
     const archiveModalSrc = read('frontend/src/components/forms/ArchiveSubmissionModal.jsx');
-    const submissionPageSrc = read('frontend/src/pages/student/SubmissionPage.jsx');
+    const workHubSrc = read('frontend/src/pages/student/StudentWorkHubPage.jsx');
+    const archiveActionsSrc = read('frontend/src/components/student/work/StudentArchiveActions.jsx');
 
     assert.match(archiveModalSrc, /REPORT_WORD/);
     assert.match(archiveModalSrc, /REPORT_PDF/);
@@ -116,7 +117,8 @@ test('Task 7: ArchiveSubmissionModal & SubmissionPage render 4 independent uploa
     assert.match(archiveModalSrc, /BM03/);
     assert.match(archiveModalSrc, /BM04/);
 
-    assert.match(submissionPageSrc, /REPORT_WORD|REPORT_PDF/);
+    assert.match(workHubSrc, /REPORT_WORD|REPORT_PDF/);
+    assert.match(archiveActionsSrc, /ArchiveSubmissionModal/);
 });
 
 test('Task 7: Two-stage archival review and clearance certificate signing queues in ProgressTrackingPage & ProjectOversightPage', () => {
@@ -146,7 +148,8 @@ test('Task 7: Rule 2.6 Button text integrity across all modified frontend files'
         'frontend/src/pages/lecturer/GradingPage.jsx',
         'frontend/src/pages/lecturer/LecturerGradingSheetPage.jsx',
         'frontend/src/pages/lecturer/ProgressTrackingPage.jsx',
-        'frontend/src/pages/student/SubmissionPage.jsx',
+        'frontend/src/pages/student/StudentWorkHubPage.jsx',
+        'frontend/src/components/student/work/StudentArchiveActions.jsx',
         'frontend/src/pages/student/StudentDashboardPage.jsx',
         'frontend/src/pages/student/GradeViewPage.jsx',
         'frontend/src/components/forms/ArchiveSubmissionModal.jsx',

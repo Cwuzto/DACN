@@ -762,7 +762,7 @@ export default function RubricManagementPage() {
                                     }
                                 }}
                             >
-                                Kích hoạt &amp; Khóa cho học kỳ
+                                Kích hoạt &amp; Khóa
                             </Button>
                         </AuthorizedAction>
                     </>
@@ -851,7 +851,7 @@ export default function RubricManagementPage() {
                         <div>
                     {/* High Privilege Admin Notice Banner */}
                     <div className="rounded-2xl bg-gradient-to-r from-teal-50/90 via-white to-emerald-50/50 border border-teal-200/80 p-4 mb-5 flex justify-between items-center gap-3.5 flex-wrap shadow-sm">
-                        <div className="flex gap-3 items-start flex-1 min-w-[260px]">
+                        <div className="flex gap-3 items-start flex-1 min-w-0 sm:min-w-[260px]">
                             <div className="w-9 h-9 rounded-xl bg-teal-100/90 border border-teal-200 text-teal-700 grid place-items-center shrink-0">
                                 <SettingOutlined className="text-base" />
                             </div>
@@ -949,8 +949,8 @@ export default function RubricManagementPage() {
                             marginBottom: 20,
                         }}
                     >
-                        <div style={{ display: 'grid', gridTemplateColumns: '2fr 3fr', gap: 16 }}>
-                            <div>
+                        <div className="grid grid-cols-1 lg:grid-cols-5 gap-4">
+                            <div className="lg:col-span-2">
                                 <label style={{ fontSize: 12, fontWeight: 700, color: 'var(--muted)', textTransform: 'uppercase' }}>
                                     Tên Barem / Phiên bản
                                 </label>
@@ -962,7 +962,7 @@ export default function RubricManagementPage() {
                                     style={{ width: '100%', marginTop: 6, fontWeight: 600 }}
                                 />
                             </div>
-                            <div>
+                            <div className="lg:col-span-3">
                                 <label style={{ fontSize: 12, fontWeight: 700, color: 'var(--muted)', textTransform: 'uppercase' }}>
                                     Mô tả Quy chế Áp dụng
                                 </label>
@@ -1048,7 +1048,7 @@ export default function RubricManagementPage() {
                                             icon={<ReloadOutlined />}
                                             onClick={handleResetDefaultPolicy}
                                         >
-                                            Khôi phục ngưỡng mặc định
+                                            Khôi phục mặc định
                                         </Button>
                                     </AuthorizedAction>
                                 ) : (
@@ -1091,13 +1091,7 @@ export default function RubricManagementPage() {
                             </div>
                         )}
 
-                        <div
-                            style={{
-                                display: 'grid',
-                                gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
-                                gap: 12,
-                            }}
-                        >
+                        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3">
                             {SCORE_LEVEL_META.map((level) => {
                                 const levelPolicy = formScoreLevelPolicy?.[level.key] || DEFAULT_SCORE_LEVEL_POLICY[level.key];
                                 return (
@@ -1120,7 +1114,7 @@ export default function RubricManagementPage() {
                                             </span>
                                         </div>
 
-                                        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 8 }}>
+                                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                                             <div>
                                                 <label
                                                     htmlFor={`policy-${level.key}-min`}
@@ -1204,20 +1198,20 @@ export default function RubricManagementPage() {
 
                             return (
                                 <div className="rubric-admin-group" key={cat.id || catIdx}>
-                                    <div className="rubric-admin-group-header">
-                                        <div style={{ display: 'flex', alignItems: 'center', gap: 12, flex: 1 }}>
+                                    <div className="rubric-admin-group-header flex-wrap">
+                                        <div className="flex items-center gap-3 flex-1 min-w-0 sm:min-w-[200px]">
                                             <span style={{ fontWeight: 800, color: 'var(--primary)', fontFamily: 'var(--font-mono)' }}>
                                                 {cat.code || `CAT_${catIdx + 1}`}
                                             </span>
                                             <input
                                                 type="text"
-                                                className="input-field"
+                                                className="input-field min-w-0"
                                                 value={cat.name}
                                                 onChange={(e) => handleUpdateCategory(catIdx, 'name', e.target.value)}
                                                 style={{ fontWeight: 700, fontSize: 14, flex: 1, maxWidth: 480 }}
                                             />
                                         </div>
-                                        <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+                                        <div className="flex flex-wrap items-center gap-3">
                                             <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 13 }}>
                                                 <span style={{ color: 'var(--muted)' }}>Điểm nhóm:</span>
                                                 <input
@@ -1271,16 +1265,8 @@ export default function RubricManagementPage() {
                                     <div>
                                         {(cat.criteria || []).map((cri, criIdx) => (
                                             <div
-                                                className="rubric-admin-row"
+                                                className="grid grid-cols-1 lg:grid-cols-[140px_1fr_140px_40px] gap-3 items-start px-4 py-3 border-b border-slate-100 last:border-b-0 hover:bg-slate-50/70 transition-colors"
                                                 key={cri.id || criIdx}
-                                                style={{
-                                                    display: 'grid',
-                                                    gridTemplateColumns: '140px 1fr 140px 40px',
-                                                    gap: 12,
-                                                    alignItems: 'start',
-                                                    padding: '12px 0',
-                                                    borderBottom: '1px solid var(--border-light, #f1f5f9)',
-                                                }}
                                             >
                                                 <div>
                                                     <input
@@ -1317,7 +1303,7 @@ export default function RubricManagementPage() {
                                                         placeholder="Hướng dẫn chấm điểm cho giám khảo..."
                                                         style={{ fontSize: 12, color: 'var(--muted)', width: '100%', marginBottom: 6 }}
                                                     />
-                                                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 6 }}>
+                                                    <div className="grid grid-cols-1 sm:grid-cols-4 gap-1.5">
                                                         <div>
                                                             <span style={{ fontSize: 10, fontWeight: 700, color: '#16a34a', display: 'block' }}>
                                                                 {`Tốt (${formScoreLevelPolicy.good.minPercent}-${formScoreLevelPolicy.good.maxPercent}%):`}
@@ -1376,7 +1362,7 @@ export default function RubricManagementPage() {
                                                         </div>
                                                     </div>
                                                 </div>
-                                                <div style={{ display: 'flex', alignItems: 'center', gap: 6, justifyContent: 'flex-end', paddingTop: 4 }}>
+                                                <div className="flex items-center gap-1.5 justify-start lg:justify-end pt-1">
                                                     <span style={{ fontSize: 12, color: 'var(--muted)' }}>Tối đa:</span>
                                                     <input
                                                         type="number"
@@ -1416,7 +1402,7 @@ export default function RubricManagementPage() {
             {activeTab === 'history' && (
                 <QueryPanel query={versionsQuery}>
                     <div className="card" style={{ padding: 20 }}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
+                    <div className="flex flex-wrap justify-between items-center gap-2 mb-4">
                         <h3 className="h3">Nhật Ký Phiên Bản & Ban Hành Rubric</h3>
                         <span className="meta">{versions.length} phiên bản trong cơ sở dữ liệu</span>
                     </div>
@@ -1607,7 +1593,7 @@ export default function RubricManagementPage() {
                         <div style={{ fontSize: 12, fontWeight: 700, color: '#334155', marginBottom: 6 }}>
                             Chính sách mức điểm kế thừa từ phiên bản gốc:
                         </div>
-                        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 6, fontSize: 12 }}>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 text-xs">
                             {SCORE_LEVEL_META.map((level) => (
                                 <div key={level.key} style={{ color: level.color, fontWeight: 600 }}>
                                     {level.label}: {formatPolicyRangeText(level, cloneSourcePolicy?.[level.key])}

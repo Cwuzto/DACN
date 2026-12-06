@@ -40,10 +40,12 @@ function NotificationPopover({ basePath }) {
         [notificationsQuery.data]
     );
 
-    const unreadCount = useMemo(
-        () => notifications.filter((item) => !item.isRead).length,
-        [notifications]
-    );
+    const unreadCount = useMemo(() => {
+        if (typeof notificationsQuery.data?.unreadCount === 'number') {
+            return notificationsQuery.data.unreadCount;
+        }
+        return notifications.filter((item) => !item.isRead).length;
+    }, [notificationsQuery.data, notifications]);
 
     const visibleItems = useMemo(() => {
         const list = filterMode === 'unread'
@@ -116,7 +118,12 @@ function NotificationPopover({ basePath }) {
                                 <span className="font-bold text-sm tracking-tight text-white">
                                     Thông báo
                                 </span>
-                                <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-white/20 text-white border border-white/25 tabular-nums">
+                                <span
+                                    role="status"
+                                    aria-live="polite"
+                                    aria-atomic="true"
+                                    className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-white/20 text-white border border-white/25 tabular-nums"
+                                >
                                     {unreadCount} mới
                                 </span>
                             </div>
@@ -250,7 +257,7 @@ function NotificationPopover({ basePath }) {
                                                     size="small"
                                                     icon={<CheckOutlined />}
                                                     onClick={(e) => handleMarkRead(e, item.id)}
-                                                    className="!opacity-0 group-hover:!opacity-100 focus:!opacity-100 !transition-opacity !text-teal-700 hover:!bg-teal-50 !h-6 !w-6 !p-0"
+                                                    className="!opacity-100 lg:!opacity-0 lg:group-hover:!opacity-100 focus:!opacity-100 !transition-opacity !text-teal-700 hover:!bg-teal-50 !h-9 !w-9 sm:!h-7 sm:!w-7 !p-0"
                                                     aria-label="Đánh dấu đã đọc"
                                                 />
                                             </Tooltip>
@@ -306,7 +313,7 @@ function NotificationPopover({ basePath }) {
                 <Badge count={unreadCount} overflowCount={99} size="small" offset={[-2, 2]}>
                     <button
                         type="button"
-                        className={`btn btn-secondary btn-sm transition-colors ${
+                        className={`btn btn-secondary btn-sm !min-h-[40px] !min-w-[40px] lg:!min-h-[34px] lg:!min-w-0 justify-center transition-colors ${
                             open ? '!border-teal-500 !text-teal-700 !bg-teal-50/70' : ''
                         }`}
                         title={unreadCount > 0 ? `Có ${unreadCount} thông báo chưa đọc` : 'Thông báo hệ thống'}

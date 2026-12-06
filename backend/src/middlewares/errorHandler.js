@@ -17,10 +17,18 @@ const errorHandler = (err, req, res, next) => {
         });
     }
 
-    console.error('❌ Error:', err);
-
     const statusCode = err.statusCode || err.status || 500;
     const message = err.message || 'Đã xảy ra lỗi từ máy chủ.';
+
+    if (statusCode === 403 && typeof err.message === 'string' && err.message.startsWith('Not allowed by CORS')) {
+        return res.status(403).json({
+            success: false,
+            error: 'CORS_ORIGIN_NOT_ALLOWED',
+            message,
+        });
+    }
+
+    console.error('❌ Error:', err);
 
     res.status(statusCode).json({
         success: false,

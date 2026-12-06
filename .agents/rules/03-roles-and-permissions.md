@@ -22,22 +22,20 @@ Hệ thống có 3 vai trò cơ sở:
 3. **`STUDENT` (Sinh viên)**:
    - Xem thông báo, hướng nghiên cứu và danh sách GVHD trên Trang chủ.
    - Đăng ký đề tài với GVHD (1 sinh viên / 1 đề tài).
-   - Nộp đề cương (BM01), đơn đăng ký chính thức (BM02), báo cáo tiến độ (BM03), nhận xét (BM04) và nộp lưu chiểu sau bảo vệ.
-   - Xem kết quả đánh giá, điểm số hội đồng.
+   - Nộp đề cương (BM01), đơn đăng ký chính thức (BM02), đơn xin đổi tên (BM02-A), ký xác nhận tiến độ (BM03) và nộp lưu chiểu trước/sau bảo vệ.
+   - Xem kết quả đánh giá, điểm số hội đồng và tải Giấy xác nhận hoàn thành.
 
 ---
 
-## 2. Nhóm quyền Chức vụ (Permission Groups)
+## 2. Nhóm quyền Chức vụ (5 Default Groups trong `permissions.js`)
 
-Bên cạnh vai trò cơ sở, một Giảng viên có thể được gán thêm nhóm quyền để thực hiện các nghiệp vụ quản trị chuyên biệt:
+Bên cạnh vai trò cơ sở, `backend/src/constants/permissions.js` định nghĩa 5 nhóm quyền mặc định (`PERMISSION_CATALOG` gồm 106 mã: 95 quyền chuẩn + 11 alias):
 
-- **`VIEN_TRUONG` (Viện trưởng / Phó Viện trưởng)**:
-  - Có toàn quyền xem và điều phối phân công đề tài/GVHD khi cần thiết.
-  - Phê duyệt danh sách giao đề tài, danh sách hội đồng.
-- **`GVHD` (Giảng viên hướng dẫn)**:
-  - Các quyền tiêu chuẩn của giảng viên hướng dẫn đồ án.
-- **`QUAN_TRI_VIEN`**:
-  - Nhóm quyền quản trị hệ thống.
+- **`SYSTEM_STUDENT_BASE` (14 quyền)**: Nhóm quyền mặc định của Sinh viên.
+- **`GVHD` (24 quyền)**: Nhóm quyền mặc định của Giảng viên hướng dẫn đồ án.
+- **`GIAO_VU` (30 quyền)**: Nhóm quyền Giáo vụ phụ trách theo dõi BM02, phụ lục điều chỉnh tên, duyệt lưu chiểu vòng 2 và xử lý hồ sơ học vụ.
+- **`VIEN_TRUONG` (71 quyền)**: Bao gồm quyền GVHD cùng thẩm quyền điều phối, phê duyệt giao đề tài, thẩm định dừng/BM04, phê duyệt & công bố điểm, ký Giấy xác nhận hoàn thành và ủy quyền học vụ.
+- **`QUAN_TRI_VIEN` (31 quyền)**: Quản trị người dùng, nhóm quyền RBAC, đợt đồ án, danh mục, cổng thông tin, quản lý Rubric và phân công Hội đồng (không có quyền chấm điểm hay phê duyệt điểm thay Viện trưởng/Hội đồng).
 
 ---
 

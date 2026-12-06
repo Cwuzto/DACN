@@ -18,7 +18,7 @@ test('NAVIGATION_REGISTRY is derived from FEATURE_POLICY_LIST without a second m
 
     const expectedMenuPolicies = FEATURE_POLICY_LIST.filter((p) => Boolean(p.menu));
     assert.equal(NAVIGATION_REGISTRY.length, expectedMenuPolicies.length);
-    assert.equal(NAVIGATION_REGISTRY.length, 27, 'Registry must contain exactly 27 workflow menu entries');
+    assert.equal(NAVIGATION_REGISTRY.length, 26, 'Registry must contain exactly 26 workflow menu entries');
 
     const expectedKeys = new Set(expectedMenuPolicies.map((p) => p.key));
     const seenKeys = new Set();
@@ -42,7 +42,7 @@ test('NAVIGATION_REGISTRY is derived from FEATURE_POLICY_LIST without a second m
         seenKeys.add(item.key);
     }
 
-    assert.equal(seenKeys.size, 27);
+    assert.equal(seenKeys.size, 26);
 });
 
 test('NAVIGATION_GROUPS defines the 9 workflow domain groups in strict business order', () => {
@@ -246,8 +246,7 @@ test('System administrator / Academic staff sees separated workflow groups and l
     assert.deepEqual(
         nav.find((g) => g.group === 'Nội dung & hệ thống').items.map((i) => ({ key: i.key, label: i.label })),
         [
-            { key: 'announcements', label: 'Bản tin công khai' },
-            { key: 'portal-content', label: 'Biểu mẫu & nội dung' },
+            { key: 'portal-content', label: 'Cổng thông tin (Portal)' },
             { key: 'notifications', label: 'Thông báo tài khoản' },
             { key: 'users', label: 'Người dùng' },
             { key: 'permissions', label: 'Phân quyền' },

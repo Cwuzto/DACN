@@ -7,10 +7,7 @@ import {
     Alert,
     Progress,
     Card,
-    Table,
-    List,
     Button,
-    Divider,
     Spin,
     Flex,
 } from 'antd';
@@ -23,8 +20,10 @@ import {
     CheckOutlined,
     BookOutlined,
 } from '@ant-design/icons';
+import ResponsiveTable from '../common/ResponsiveTable';
+import useMobileViewport from '../../hooks/useMobileViewport';
 
-const { Title, Text, Paragraph } = Typography;
+const { Paragraph } = Typography;
 
 export default function TopicSimilarityModal({
     open,
@@ -33,6 +32,7 @@ export default function TopicSimilarityModal({
     loading = false,
     onSelectTitle,
 }) {
+    const { isCompact } = useMobileViewport();
     const similarityScore = typeof data?.maxSimilarityPercentage === 'number' ? data.maxSimilarityPercentage : 0;
     const riskLevel = data?.riskLevel || 'NOVEL';
     const verdict = data?.verdict || '';
@@ -111,7 +111,7 @@ export default function TopicSimilarityModal({
         <Modal
             open={open}
             onCancel={onClose}
-            width={780}
+            width={isCompact ? 'calc(100vw - 24px)' : 780}
             title={(
                 <Flex align="center" justify="space-between" wrap="wrap" gap={8}>
                     <Space size="middle">
@@ -133,7 +133,7 @@ export default function TopicSimilarityModal({
                 </Flex>
             )}
             footer={[
-                <Button key="close" onClick={onClose}>
+                <Button key="close" className="min-h-[40px] sm:min-h-0" onClick={onClose}>
                     Đóng
                 </Button>,
             ]}
@@ -178,7 +178,7 @@ export default function TopicSimilarityModal({
                                     <BookOutlined className="text-teal-700" />
                                     <span>Các đề tài có điểm tương đồng trong kho CSDL ({matchedTopics.length})</span>
                                 </div>
-                                <Table
+                                <ResponsiveTable
                                     size="small"
                                     dataSource={matchedTopics}
                                     columns={matchedColumns}
@@ -186,6 +186,39 @@ export default function TopicSimilarityModal({
                                     pagination={false}
                                     bordered
                                     className="bg-white"
+                                    mobileCardRender={(row) => (
+                                        <div className="space-y-2 text-xs">
+                                            <div className="flex items-start justify-between gap-2">
+                                                <div className="font-semibold text-slate-900 leading-snug">
+                                                    {row.title}
+                                                </div>
+                                                <Tag
+                                                    color={row.similarityPercentage >= 70 ? 'error' : row.similarityPercentage >= 40 ? 'warning' : 'success'}
+                                                    className="font-bold text-xs m-0 shrink-0"
+                                                >
+                                                    {row.similarityPercentage}%
+                                                </Tag>
+                                            </div>
+                                            {(row.mentorName || row.semester) && (
+                                                <div className="text-[11px] text-slate-500">
+                                                    {row.mentorName ? `GVHD: ${row.mentorName}` : ''}
+                                                    {row.semester ? ` · ${row.semester}` : ''}
+                                                </div>
+                                            )}
+                                            {row.similarities && (
+                                                <div>
+                                                    <span className="font-semibold text-slate-700">Giống: </span>
+                                                    <span className="text-slate-600">{row.similarities}</span>
+                                                </div>
+                                            )}
+                                            {row.differences && (
+                                                <div>
+                                                    <span className="font-semibold text-teal-700">Khác biệt: </span>
+                                                    <span className="text-slate-600">{row.differences}</span>
+                                                </div>
+                                            )}
+                                        </div>
+                                    )}
                                 />
                             </div>
                         )}
@@ -201,7 +234,7 @@ export default function TopicSimilarityModal({
                                     {suggestions.map((sug, idx) => (
                                         <div
                                             key={idx}
-                                            className="p-3 border border-slate-200 rounded-lg bg-white flex items-center justify-between gap-3 hover:border-teal-400 transition-colors"
+                                            className="p-3 border border-slate-200 rounded-lg bg-white flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 hover:border-teal-400 transition-colors"
                                         >
                                             <div className="text-xs text-slate-800 font-medium">
                                                 <span className="font-bold text-teal-700 mr-2">{idx + 1}.</span>
@@ -213,6 +246,7 @@ export default function TopicSimilarityModal({
                                                     type="primary"
                                                     ghost
                                                     icon={<CheckOutlined />}
+                                                    className="min-h-[40px] sm:min-h-0 self-start sm:self-center shrink-0"
                                                     onClick={() => onSelectTitle(sug)}
                                                 >
                                                     Áp dụng tên này

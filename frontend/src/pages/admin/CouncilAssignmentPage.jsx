@@ -999,7 +999,7 @@ function CouncilAssignmentPage({ forcedCouncilType }) {
                                         type="primary"
                                         ghost
                                     >
-                                        Phân công hội đồng bảo vệ
+                                        Phân công HĐ
                                     </Button>
                                 )
                             )}
@@ -1062,7 +1062,7 @@ function CouncilAssignmentPage({ forcedCouncilType }) {
                                                             loading={submitLoading}
                                                             disabled={!selectedSemester || isSemesterCompleted}
                                                         >
-                                                            Công bố DS đủ ĐK bảo vệ
+                                                            Công bố DS bảo vệ
                                                         </Button>
                                                     </Tooltip>
                                                 </Popconfirm>
@@ -1166,19 +1166,19 @@ function CouncilAssignmentPage({ forcedCouncilType }) {
             {/* Phase Switcher Navigation & Scope Controls */}
             {!forcedCouncilType ? (
                 <div className="bg-white rounded-2xl border border-slate-200/80 shadow-sm px-4 py-3 flex flex-col xl:flex-row xl:items-center justify-between gap-3">
-                    <div className="flex items-center gap-3 flex-wrap">
+                    <div className="flex items-center gap-3 flex-wrap w-full xl:w-auto">
                         <Select
                             aria-label="Chọn loại đồ án"
                             value={selectedProjectName}
                             onChange={setSelectedProjectName}
-                            style={{ width: 170 }}
+                            className="w-full sm:w-[170px]"
                             options={projectOptions}
                         />
                         <Select
                             aria-label="Chọn đợt đồ án"
                             value={selectedSemester}
                             onChange={setSelectedSemester}
-                            style={{ width: 220 }}
+                            className="w-full sm:w-[220px]"
                             options={semesterOptions}
                             loading={semestersQuery.isPending}
                             placeholder={semesters.length === 0 && !semestersQuery.isPending ? "Chưa có đợt đồ án" : "Chọn đợt đồ án"}
@@ -1250,19 +1250,19 @@ function CouncilAssignmentPage({ forcedCouncilType }) {
                 </div>
             ) : (
                 <div className="bg-white rounded-2xl border border-slate-200/80 shadow-sm px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                    <div className="flex items-center gap-3 flex-wrap">
+                    <div className="flex items-center gap-3 flex-wrap w-full sm:w-auto">
                         <Select
                             aria-label="Chọn loại đồ án"
                             value={selectedProjectName}
                             onChange={setSelectedProjectName}
-                            style={{ width: 170 }}
+                            className="w-full sm:w-[170px]"
                             options={projectOptions}
                         />
                         <Select
                             aria-label="Chọn đợt đồ án"
                             value={selectedSemester}
                             onChange={setSelectedSemester}
-                            style={{ width: 220 }}
+                            className="w-full sm:w-[220px]"
                             options={semesterOptions}
                             loading={semestersQuery.isPending}
                             placeholder={semesters.length === 0 && !semestersQuery.isPending ? "Chưa có đợt đồ án" : "Chọn đợt đồ án"}
@@ -1767,6 +1767,7 @@ function CouncilAssignmentPage({ forcedCouncilType }) {
                         pagination={{ pageSize: 10, showSizeChanger: true }}
                         rowKey="id"
                         loading={loading}
+                        scroll={{ x: 'max-content' }}
                         size="middle"
                         locale={{
                             emptyText: (
@@ -2182,8 +2183,8 @@ function CouncilAssignmentPage({ forcedCouncilType }) {
                                         className="text-xs font-semibold"
                                     >
                                         {isExpanded
-                                            ? `Ẩn danh sách sinh viên (${council.registrations?.length || 0})`
-                                            : `Xem danh sách sinh viên (${council.registrations?.length || 0})`}
+                                            ? `Ẩn SV (${council.registrations?.length || 0})`
+                                            : `Xem SV (${council.registrations?.length || 0})`}
                                     </Button>
                                 </div>
 
@@ -2195,6 +2196,7 @@ function CouncilAssignmentPage({ forcedCouncilType }) {
                                             pagination={false}
                                             dataSource={council.registrations || []}
                                             rowKey="id"
+                                            scroll={{ x: 'max-content' }}
                                             columns={[
                                                 {
                                                     title: 'STT',
@@ -2446,6 +2448,7 @@ function CouncilAssignmentPage({ forcedCouncilType }) {
                     dataSource={ineligibleCandidates}
                     rowKey="id"
                     size="small"
+                    scroll={{ x: 'max-content' }}
                     pagination={{ pageSize: 10, showSizeChanger: false }}
                     columns={[
                         {

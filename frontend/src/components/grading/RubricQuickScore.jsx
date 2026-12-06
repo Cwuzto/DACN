@@ -275,6 +275,7 @@ export default function RubricQuickScore({
                                             disabled={disabled}
                                             onClick={() => handleGroupQuickFill(group, groupKey, lvl.code)}
                                             aria-label={`Điền mục chưa chấm mức ${lvl.label} cho nhóm ${group.name}`}
+                                            className="min-h-[44px] min-w-[44px] md:min-h-[28px] md:min-w-0 px-3 md:px-2"
                                             style={{
                                                 borderColor: lvl.borderColor,
                                                 color: disabled ? undefined : lvl.accentColor,
@@ -364,7 +365,8 @@ export default function RubricQuickScore({
                                                     </div>
                                                     <input
                                                         type="number"
-                                                        className="rubric-input r-val mono"
+                                                        inputMode="decimal"
+                                                        className="rubric-input r-val mono min-h-[44px] md:min-h-0"
                                                         min="0"
                                                         max={max}
                                                         step="0.01"
@@ -399,6 +401,7 @@ export default function RubricQuickScore({
                                                     return (
                                                         <label
                                                             key={lvl.code}
+                                                            className="min-h-[44px] min-w-[44px]"
                                                             style={{
                                                                 display: 'flex',
                                                                 flexDirection: 'column',

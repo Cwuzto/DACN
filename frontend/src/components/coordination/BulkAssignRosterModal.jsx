@@ -82,7 +82,7 @@ export default function BulkAssignRosterModal({
                         placeholder={searchPlaceholder}
                         value={searchText}
                         onChange={(e) => setSearchText(e.target.value)}
-                        style={{ maxWidth: 320 }}
+                        className="w-full sm:max-w-[320px]"
                     />
                     <div className="flex items-center gap-2 text-xs">
                         <span className="text-slate-600 font-medium">
@@ -117,7 +117,7 @@ export default function BulkAssignRosterModal({
                     dataSource={filteredItems}
                     columns={columns}
                     pagination={{ pageSize: 8, showSizeChanger: false }}
-                    scroll={{ y: 340 }}
+                    scroll={{ x: 'max-content', y: 340 }}
                     rowSelection={{
                         selectedRowKeys,
                         preserveSelectedRowKeys: true,

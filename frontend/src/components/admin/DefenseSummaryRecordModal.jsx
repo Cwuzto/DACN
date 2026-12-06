@@ -93,7 +93,7 @@ export default function DefenseSummaryRecordModal({
                 </div>
             )}
             footer={(
-                <div className="flex justify-between items-center w-full">
+                <div className="flex flex-wrap justify-between items-center gap-2 w-full">
                     <div className="text-xs text-slate-500 font-mono">
                         Mã lưu trữ: BM05-{registration.registrationId || registration.id || '2026'}
                     </div>
@@ -113,7 +113,7 @@ export default function DefenseSummaryRecordModal({
                 </div>
             )}
         >
-            <div className="simulated-bm05-container bg-slate-100 p-4 sm:p-6 rounded-lg max-h-[75vh] overflow-y-auto">
+            <div className="simulated-bm05-container bg-slate-100 p-2 sm:p-6 rounded-lg max-h-[75vh] overflow-y-auto">
                 <style>{`
                     @media print {
                         body * {
@@ -138,11 +138,10 @@ export default function DefenseSummaryRecordModal({
                 {/* Simulated A4 Paper */}
                 <div
                     ref={printContentRef}
-                    className="simulated-a4-bm05 bg-white p-8 sm:p-12 border border-slate-300 shadow-sm mx-auto text-slate-900 font-serif leading-relaxed text-[13px]"
-                    style={{ maxWidth: '780px' }}
+                    className="simulated-a4-bm05 bg-white p-4 sm:p-12 border border-slate-300 shadow-sm mx-auto w-full max-w-[780px] text-slate-900 font-serif leading-relaxed text-[13px]"
                 >
                     {/* Header: National Emblem & Institution */}
-                    <div className="grid grid-cols-2 gap-4 pb-4 border-b border-slate-300 text-xs">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pb-4 border-b border-slate-300 text-xs">
                         <div className="text-center">
                             <div className="font-bold uppercase tracking-wider text-slate-800">TRƯỜNG ĐẠI HỌC THỦ DẦU MỘT</div>
                             <div className="font-bold uppercase tracking-wider text-teal-800">VIỆN CÔNG NGHỆ SỐ</div>
@@ -331,7 +330,7 @@ export default function DefenseSummaryRecordModal({
                         <div className="font-bold uppercase text-xs tracking-wider text-slate-800 mb-2 border-b border-slate-200 pb-1">
                             V. KÝ TÊN XÁC NHẬN
                         </div>
-                        <div className="grid grid-cols-2 gap-6 pt-4 text-xs text-center">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 pt-4 text-xs text-center">
                         <div>
                             <div className="font-bold uppercase text-slate-800">THƯ KÝ HỘI ĐỒNG</div>
                             <div className="italic text-[11px] text-slate-500 mb-12">(Ký và ghi rõ họ tên)</div>

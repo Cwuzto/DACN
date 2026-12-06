@@ -682,7 +682,7 @@ describe('Event-Driven Academic Notification Triggers & SEC-12 Verification', ()
                     userId: 101,
                     title: 'Giấy xác nhận hoàn thành đồ án tốt nghiệp đã được cấp',
                     content: expect.stringContaining('Viện trưởng đã ký Giấy xác nhận hoàn thành số XNHT-20261112-60'),
-                    type: 'SYSTEM',
+                    type: 'APPROVAL',
                 }),
             })
         );

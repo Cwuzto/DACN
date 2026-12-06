@@ -230,7 +230,7 @@ export default function GradeViewPage() {
     ];
 
     return (
-        <div className="p-4 sm:p-6 lg:p-7 space-y-5 max-w-[1440px] mx-auto" data-od-id="view-grades">
+        <div className="p-3 sm:p-6 lg:p-7 space-y-5 max-w-[1440px] mx-auto" data-od-id="view-grades">
             {/* Multi-registration selector if student has more than 1 registration history */}
             {registrations.length > 1 && (
                 <div className="flex items-center gap-2.5 flex-wrap">
@@ -304,8 +304,8 @@ export default function GradeViewPage() {
                         </p>
                     </div>
 
-                    <div className="flex items-center gap-3 shrink-0 self-start md:self-center">
-                        <div className="rounded-2xl bg-white/15 backdrop-blur-sm border border-white/25 px-5 py-3 text-center min-w-[100px]">
+                    <div className="flex items-center gap-3 shrink-0 self-stretch sm:self-start md:self-center">
+                        <div className="flex-1 sm:flex-none rounded-2xl bg-white/15 backdrop-blur-sm border border-white/25 px-5 py-3 text-center min-w-[100px]">
                             <div className="text-[10px] font-bold uppercase tracking-wider text-teal-100">
                                 Điểm số
                             </div>
@@ -313,7 +313,7 @@ export default function GradeViewPage() {
                                 {compositeScore}
                             </div>
                         </div>
-                        <div className="rounded-2xl bg-white text-teal-800 px-5 py-3 text-center min-w-[78px] shadow-sm">
+                        <div className="flex-1 sm:flex-none rounded-2xl bg-white text-teal-800 px-5 py-3 text-center min-w-[78px] shadow-sm">
                             <div className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
                                 Điểm chữ
                             </div>
@@ -339,7 +339,35 @@ export default function GradeViewPage() {
                         </Tag>
                     </div>
 
-                    <div className="overflow-x-auto">
+                    {/* Mobile Card Breakdown */}
+                    <div className="md:hidden divide-y divide-slate-100">
+                        {councilRoleRows.map((row) => (
+                            <div key={row.key} className="p-4 space-y-1.5">
+                                <div className="flex items-center justify-between gap-2 flex-wrap">
+                                    <span className="font-semibold text-slate-900 text-xs">
+                                        {row.roleLabel}
+                                    </span>
+                                    <Tag color="geekblue" className="m-0 font-medium text-xs">
+                                        {row.memberName}
+                                    </Tag>
+                                </div>
+                                <div className="text-xs text-slate-500 leading-relaxed">
+                                    {row.desc}
+                                </div>
+                            </div>
+                        ))}
+                        <div className="p-4 bg-teal-50/80 border-t-2 border-teal-200/70 flex items-center justify-between gap-3">
+                            <div className="font-bold text-teal-900 text-xs">
+                                ĐIỂM TRUNG BÌNH CỘNG HỘI ĐỒNG
+                            </div>
+                            <div className="font-mono font-extrabold text-teal-800 text-base shrink-0">
+                                {compositeScore !== '—' ? `${compositeScore} / 10` : '—'}
+                            </div>
+                        </div>
+                    </div>
+
+                    {/* Desktop Table */}
+                    <div className="hidden md:block overflow-x-auto">
                         <table className="w-full border-collapse text-left">
                             <thead>
                                 <tr className="bg-slate-50/60 border-b border-slate-200 text-xs font-semibold text-slate-600">
@@ -432,7 +460,7 @@ export default function GradeViewPage() {
                         <div className="flex flex-wrap items-center gap-2.5 pt-1">
                             <Button
                                 icon={<CloudUploadOutlined />}
-                                className="flex-1 min-w-[140px]"
+                                className="flex-1 min-w-[140px] min-h-[40px] sm:min-h-0"
                                 onClick={() => setArchiveModalOpen(true)}
                                 disabled={isCompleted}
                             >
@@ -441,7 +469,7 @@ export default function GradeViewPage() {
                             <Button
                                 type="primary"
                                 icon={<FileDoneOutlined />}
-                                className="flex-1 min-w-[140px]"
+                                className="flex-1 min-w-[140px] min-h-[40px] sm:min-h-0"
                                 onClick={handleOpenCertificate}
                                 loading={certLoading}
                             >

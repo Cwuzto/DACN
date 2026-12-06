@@ -35,7 +35,7 @@ User ──► Topic ──► TopicRegistration ──► Task (BM01, BM02, BM0
 
 ### 3. `Task` & `Submission` (Mô hình Biểu mẫu Hybrid)
 - **`Task`**:
-  - `taskType`: Enum `[BM01, BM02, BM03_CHECKPOINT, BM04, GENERIC]`.
+  - `taskType`: Enum 10 giá trị `[BM01, BM01_INITIAL_SUBMISSION, BM01_RESUBMISSION, BM02, BM03_CHECKPOINT_1, BM03_CHECKPOINT_2, BM03_CHECKPOINT, REPORT_DRAFT, BM04, GENERIC]`.
   - `status`: `OPEN`, `IN_PROGRESS`, `SUBMITTED`, `REVISION`, `COMPLETED`, `OVERDUE`.
 - **`Submission`**:
   - `content`: Dữ liệu dạng text/JSON có cấu trúc phục vụ thống kê, kiểm tra điều kiện tự động.
@@ -44,7 +44,7 @@ User ──► Topic ──► TopicRegistration ──► Task (BM01, BM02, BM0
 ### 4. `Council` & `CouncilMember`
 - **`Council`**:
   - `councilType`: Enum `[OUTLINE_REVIEW, DEFENSE_COUNCIL]`.
-  - Thành phần: Đúng 3 thành viên (`CHAIRMAN`, `SECRETARY`, `REVIEWER`).
+  - Thành phần: 3 vai trò chính (`CHAIRMAN`, `SECRETARY`, `REVIEWER`) và tùy chọn thành viên thứ 4 (`MEMBER` khi bật `allowFourthScoringMember`).
   - Ràng buộc: Không được trùng GVHD của sinh viên trong hội đồng.
 - **`DefenseMemberScore`**:
   - Lưu phiếu chấm điểm riêng của từng thành viên hội đồng cho từng sinh viên.
@@ -55,5 +55,5 @@ User ──► Topic ──► TopicRegistration ──► Task (BM01, BM02, BM0
 ## 3. Cấu hình Kết nối CSDL
 
 - **Database**: PostgreSQL trên Supabase.
-- **Connection Mode**: Session Pooler (port `6543`) được cấu hình trong `backend/src/config/database.js` qua `@prisma/adapter-pg`.
-- **MCP Server**: Được cấu hình tại `.agents/mcp_config.json` sử dụng `@modelcontextprotocol/server-postgres`.
+- **Connection Mode**: Kết nối ứng dụng đọc từ `DATABASE_URL` trong `backend/.env` thông qua `pg.Pool`, `@prisma/adapter-pg` và lớp bọc `ResilientPgClient` tại `backend/src/config/database.js`.
+- **MCP Server**: Được cấu hình tại `.agents/mcp_config.json` sử dụng `@modelcontextprotocol/server-postgres` (cổng Transaction Pooler `6543` trên Supabase).

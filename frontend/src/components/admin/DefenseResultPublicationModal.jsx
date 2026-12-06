@@ -349,6 +349,7 @@ export default function DefenseResultPublicationModal({
                                     size="small"
                                     columns={columns}
                                     dataSource={eligibleList}
+                                    scroll={{ x: 'max-content' }}
                                     pagination={{ pageSize: 5 }}
                                     locale={{ emptyText: 'Không có hồ sơ nào chờ công bố trong học kỳ này' }}
                                 />
@@ -383,7 +384,7 @@ export default function DefenseResultPublicationModal({
                                         className="!bg-[#0F766E] hover:!bg-[#115E59] font-semibold"
                                         icon={<SafetyCertificateOutlined />}
                                     >
-                                        Ký và ban hành công bố
+                                        Ký &amp; công bố
                                     </Button>
                                 )}
                             </div>

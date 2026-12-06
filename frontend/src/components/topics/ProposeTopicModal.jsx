@@ -23,6 +23,7 @@ import {
     BookOutlined,
     InfoCircleOutlined,
 } from '@ant-design/icons';
+import useMobileViewport from '../../hooks/useMobileViewport';
 
 const ACADEMIC_TITLE_LABELS = {
     PHO_GIAO_SU: 'PGS.TS',
@@ -110,6 +111,7 @@ export default function ProposeTopicModal({
     mentorsLoading = false,
     semesterName = '',
 }) {
+    const { isCompact } = useMobileViewport();
     const [title, setTitle] = useState('');
     const [description, setDescription] = useState('');
     const [projectCatalogId, setProjectCatalogId] = useState(defaultCatalogId || undefined);
@@ -235,14 +237,14 @@ export default function ProposeTopicModal({
             footer={null}
             closable={false}
             centered
-            width={940}
+            width={isCompact ? 'calc(100vw - 24px)' : 940}
             styles={{
                 content: { padding: 0, overflow: 'hidden', borderRadius: 16 },
                 body: { padding: 0 },
             }}
         >
             {/* Header Banner Gradient */}
-            <div className="bg-gradient-to-r from-[#0F766E] via-[#0D9488] to-[#0E7490] px-6 py-5 text-white">
+            <div className="bg-gradient-to-r from-[#0F766E] via-[#0D9488] to-[#0E7490] px-4 sm:px-6 py-4 sm:py-5 text-white">
                 <div className="flex items-start justify-between gap-4">
                     <div className="flex items-start gap-3.5">
                         <div className="w-11 h-11 rounded-xl bg-white/15 border border-white/25 flex items-center justify-center shrink-0 text-xl backdrop-blur-sm">
@@ -278,11 +280,11 @@ export default function ProposeTopicModal({
             </div>
 
             {/* 2-Column Body */}
-            <div className="p-5 sm:p-6 bg-slate-50/80">
+            <div className="p-3.5 sm:p-6 bg-slate-50/80">
                 <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
                     {/* Left Column: Topic Details + Selected Mentor Preview */}
                     <div className="lg:col-span-6 space-y-4">
-                        <div className="bg-white rounded-xl border border-slate-200/90 p-5 shadow-sm space-y-4">
+                        <div className="bg-white rounded-xl border border-slate-200/90 p-3.5 sm:p-5 shadow-sm space-y-4">
                             <div className="flex items-center gap-2 pb-2 border-b border-slate-100">
                                 <BookOutlined className="text-[#0F766E] text-base" />
                                 <h3 className="text-sm font-bold text-slate-800 m-0">
@@ -447,7 +449,7 @@ export default function ProposeTopicModal({
                     </div>
 
                     {/* Right Column: Mentor Picker by Expertise */}
-                    <div className="lg:col-span-6 bg-white rounded-xl border border-slate-200/90 p-5 shadow-sm flex flex-col">
+                    <div className="lg:col-span-6 bg-white rounded-xl border border-slate-200/90 p-3.5 sm:p-5 shadow-sm flex flex-col">
                         <div className="flex items-center justify-between gap-2 pb-2 border-b border-slate-100 mb-3">
                             <div className="flex items-center gap-2">
                                 <TeamOutlined className="text-[#0F766E] text-base" />
@@ -508,7 +510,7 @@ export default function ProposeTopicModal({
                                                     : 'border-slate-200 bg-white hover:border-teal-300 hover:bg-slate-50/50 cursor-pointer'
                                             }`}
                                         >
-                                            <div className="flex items-start justify-between gap-2.5">
+                                            <div className="flex flex-wrap sm:flex-nowrap items-start justify-between gap-2.5">
                                                 <div className="flex items-start gap-3 min-w-0">
                                                     <Avatar
                                                         size={40}
@@ -579,7 +581,7 @@ export default function ProposeTopicModal({
             </div>
 
             {/* Footer */}
-            <div className="px-6 py-4 bg-white border-t border-slate-200 flex flex-wrap items-center justify-between gap-3">
+            <div className="px-4 sm:px-6 py-3.5 sm:py-4 bg-white border-t border-slate-200 flex flex-wrap items-center justify-between gap-3">
                 <div className="text-xs text-slate-500">
                     {selectedMentor ? (
                         <span>
@@ -589,13 +591,14 @@ export default function ProposeTopicModal({
                         <span>Vui lòng điền tên đề tài và chọn Giảng viên hướng dẫn trước khi gửi.</span>
                     )}
                 </div>
-                <div className="flex items-center gap-2.5">
-                    <Button onClick={handleClose} disabled={submitting}>
+                <div className="flex items-center justify-end gap-2.5 w-full sm:w-auto">
+                    <Button className="min-h-[40px] sm:min-h-0" onClick={handleClose} disabled={submitting}>
                         Hủy
                     </Button>
                     <Button
                         type="primary"
                         icon={<SendOutlined />}
+                        className="min-h-[40px] sm:min-h-0"
                         loading={submitting}
                         onClick={handleFormSubmit}
                         style={{ backgroundColor: '#0F766E', borderColor: '#0F766E' }}

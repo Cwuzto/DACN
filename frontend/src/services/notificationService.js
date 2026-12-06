@@ -62,6 +62,14 @@ const notificationService = {
         }
     },
 
+    previewAudience: async (data) => {
+        try {
+            return await api.post('/notifications/preview-audience', data);
+        } catch (error) {
+            throw wrapServiceError(error, 'Đã xảy ra lỗi khi ước tính số người nhận');
+        }
+    },
+
     sendBroadcast: async (data) => {
         try {
             return await api.post('/notifications/broadcast', data);

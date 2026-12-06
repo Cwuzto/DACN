@@ -706,6 +706,7 @@ async function regulationChat(req, res, next) {
     }
 
     const cleanMessage = message.trim();
+    const normalizedPromptMessage = aiCache.normalizePromptText(cleanMessage, { lowercase: true });
     const historyList = Array.isArray(history) ? history : [];
 
     const isSuperOrAcademic =
@@ -715,7 +716,7 @@ async function regulationChat(req, res, next) {
 
     // User-Isolated Cache Key: prevent cross-user and cross-role data leaks between users
     const cacheKeyPayload = {
-      message: cleanMessage,
+      message: normalizedPromptMessage,
       history: historyList,
       role: req.user?.role || 'STUDENT',
       userId: req.user?.id || 'anonymous',

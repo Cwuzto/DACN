@@ -90,6 +90,7 @@
   margin: 0 auto;
   padding: 24px 20px 48px;
   box-sizing: border-box;
+  overflow-x: hidden;
   color: var(--hub-slate-900);
 }
 
@@ -106,11 +107,14 @@
   align-items: flex-start;
   gap: 20px;
   flex-wrap: wrap;
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
 }
 
 .work-hub-header-main {
-  flex: 1;
-  min-width: 280px;
+  flex: 1 1 280px;
+  min-width: 0;
 }
 
 .work-hub-eyebrow {
@@ -140,6 +144,8 @@
   color: var(--hub-slate-900);
   line-height: 1.4;
   margin: 0 0 12px 0;
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 
 .work-hub-meta-grid {
@@ -213,6 +219,8 @@
   color: var(--hub-teal-700);
   margin: 0 0 8px 0;
   line-height: 1.35;
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 
 .work-hero-desc {
@@ -221,12 +229,16 @@
   line-height: 1.6;
   margin: 0 0 16px 0;
   max-width: 860px;
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 
 .work-hero-due {
   display: inline-flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 8px;
+  max-width: 100%;
   padding: 6px 14px;
   background: #ffffff;
   border: 1px solid var(--hub-teal-200);
@@ -388,12 +400,17 @@
   border: 1px solid var(--hub-slate-200);
   border-radius: var(--hub-radius-xl);
   padding: 22px 24px;
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
 }
 
 .region-header {
   display: flex;
   justify-content: space-between;
   align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
   margin-bottom: 16px;
 }
 
@@ -450,6 +467,8 @@
   color: var(--hub-slate-900);
   margin: 0;
   line-height: 1.4;
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 
 .upcoming-item-desc {
@@ -457,6 +476,8 @@
   color: var(--hub-slate-600);
   line-height: 1.5;
   margin: 0 0 10px 0;
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 
 .upcoming-item-meta {
@@ -488,6 +509,9 @@
   border: 1px solid var(--hub-slate-200);
   border-radius: var(--hub-radius-xl);
   padding: 22px 24px;
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
 }
 
 .region-title.meetings {
@@ -530,6 +554,8 @@
   color: var(--hub-slate-700);
   line-height: 1.5;
   margin: 0;
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 
 .meeting-summary-next {
@@ -538,6 +564,8 @@
   border-top: 1px dashed var(--hub-slate-200);
   font-size: 12px;
   color: var(--hub-slate-600);
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 
 .region-upcoming-compact {
@@ -553,6 +581,9 @@
   border: 1px solid var(--hub-slate-200);
   border-radius: var(--hub-radius-xl);
   padding: 22px 24px;
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
 }
 
 .done-items-list {
@@ -597,6 +628,9 @@
   display: flex;
   align-items: center;
   gap: 8px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 
 .done-item-desc {
@@ -604,6 +638,8 @@
   color: var(--hub-slate-600);
   line-height: 1.5;
   margin: 0 0 10px 0;
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 
 .done-item-footer {
@@ -685,18 +721,39 @@
     gap: 16px;
   }
 
+  .work-hub-header-main {
+    min-width: 0;
+    width: 100%;
+  }
+
   .work-hub-header-actions {
     width: 100%;
     justify-content: flex-start;
+  }
+
+  .work-hub-header-actions .ant-btn,
+  .work-hero-action-box .ant-btn,
+  .done-item-footer .ant-btn {
+    min-height: 40px;
   }
 
   .work-hero-card {
     padding: 20px;
   }
 
+  .work-hero-action-box {
+    padding: 16px;
+  }
+
   .work-hero-header {
     flex-direction: column;
     align-items: flex-start;
+  }
+
+  .work-waiting-card {
+    padding: 18px 20px;
+    flex-direction: column;
+    gap: 12px;
   }
 
   .work-ready-pills {
@@ -705,13 +762,24 @@
 
   .work-item-pill {
     width: 100%;
+    min-height: 44px;
     justify-content: center;
   }
 }
 
 @media (max-width: 480px) {
   .student-work-hub-container {
-    padding: 12px 10px 28px;
+    padding: 12px 12px 28px;
+  }
+
+  .work-hub-header {
+    padding: 16px;
+    margin-bottom: 16px;
+    border-radius: var(--hub-radius-lg);
+  }
+
+  .work-hub-header-actions .ant-btn {
+    width: 100%;
   }
 
   .work-hub-topic-title {
@@ -724,10 +792,46 @@
 
   .work-hero-card {
     padding: 16px;
+    border-radius: var(--hub-radius-lg);
+  }
+
+  .work-hero-action-box {
+    padding: 14px;
+    margin-top: 12px;
+  }
+
+  .work-empty-card {
+    padding: 24px 16px;
+    border-radius: var(--hub-radius-lg);
   }
 
   .region-upcoming,
-  .region-done {
+  .region-done,
+  .region-meetings {
     padding: 16px;
+    border-radius: var(--hub-radius-lg);
+  }
+
+  .upcoming-item-card,
+  .done-item-card,
+  .meeting-summary-card {
+    padding: 14px;
+  }
+
+  .upcoming-item-header,
+  .done-item-header {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 8px;
+  }
+
+  .done-item-footer {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+  }
+
+  .done-item-footer .ant-btn {
+    width: 100%;
   }
 }

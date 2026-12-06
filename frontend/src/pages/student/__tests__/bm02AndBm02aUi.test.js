@@ -122,7 +122,8 @@ test('Task 4: Strict Button standards (Rule 2.6) in all modified frontend compon
     const files = [
         'frontend/src/components/forms/HybridBMFormModal.jsx',
         'frontend/src/components/student/TitleAdjustmentModal.jsx',
-        'frontend/src/pages/student/SubmissionPage.jsx',
+        'frontend/src/pages/student/StudentWorkHubPage.jsx',
+        'frontend/src/components/student/work/StudentSubmissionActions.jsx',
         'frontend/src/pages/student/StudentDashboardPage.jsx',
         'frontend/src/pages/lecturer/TopicApprovalPage.jsx',
         'frontend/src/pages/admin/ProjectPeriodPage.jsx',

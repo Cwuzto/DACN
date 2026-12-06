@@ -13,6 +13,7 @@ import {
     TrophyOutlined,
     CompassOutlined,
 } from '@ant-design/icons';
+import useMobileViewport from '../../hooks/useMobileViewport';
 
 const STAGE_ICONS = [
     FileSearchOutlined,
@@ -32,6 +33,7 @@ export default function PortalRoadmapSection({
     stages = [],
     activeStep = 1,
 }) {
+    const { isMobile } = useMobileViewport();
     const [selectedStage, setSelectedStage] = useState(null);
 
     const totalStages = stages.length || 6;
@@ -42,7 +44,7 @@ export default function PortalRoadmapSection({
 
     return (
         <section id="roadmap" className="scroll-mt-[72px] bg-white py-10 lg:py-14 border-b border-slate-200/80">
-            <div className="max-w-[1440px] mx-auto px-5 sm:px-8 lg:px-12">
+            <div className="max-w-[1440px] mx-auto px-4 sm:px-8 lg:px-12">
                 {/* Centered Section Header */}
                 <div className="text-center max-w-3xl mx-auto mb-7 lg:mb-8">
                     <div className="text-[12.5px] font-semibold uppercase tracking-wider text-[#0D9488]">
@@ -141,7 +143,7 @@ export default function PortalRoadmapSection({
                                 key={stage.id || stepNum}
                                 type="button"
                                 onClick={() => setSelectedStage(stage)}
-                                className={`group relative overflow-hidden portal-card-interactive text-left rounded-2xl p-5 sm:p-6 border flex flex-col justify-between cursor-pointer ${
+                                className={`group relative overflow-hidden portal-card-interactive text-left rounded-2xl p-4 sm:p-6 border flex flex-col justify-between cursor-pointer ${
                                     isCurrent
                                         ? 'border-[#0D9488] ring-1 ring-[#0D9488]/25 bg-[#F0FDFA]'
                                         : 'border-slate-200/90 bg-white'
@@ -241,7 +243,7 @@ export default function PortalRoadmapSection({
                 open={Boolean(selectedStage)}
                 onCancel={() => setSelectedStage(null)}
                 footer={null}
-                width={620}
+                width={isMobile ? 'calc(100vw - 24px)' : 620}
                 centered
                 title={
                     selectedStage ? (

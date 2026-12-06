@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
-    Table,
     Tag,
     Button,
     Space,
@@ -32,6 +31,8 @@ import { useQueryClient } from '@tanstack/react-query';
 import ClearanceCertificateModal from '../forms/ClearanceCertificateModal';
 import TopicDecisionDetailModal from '../decisions/TopicDecisionDetailModal';
 import TopicDecisionEditorModal from '../decisions/TopicDecisionEditorModal';
+import ResponsiveTable from '../common/ResponsiveTable';
+import useMobileViewport from '../../hooks/useMobileViewport';
 import { invalidateInstituteOperations } from '../../queries/instituteOperationsQueries';
 import { useApproveDefenseResult } from '../../queries/gradingQueries';
 import { oversightKeys } from '../../queries/oversightQueries';
@@ -108,6 +109,7 @@ export default function DecisionQueue({
     selectedResourceId,
 }) {
     const queryClient = useQueryClient();
+    const { isMobile } = useMobileViewport();
     const approveDefenseMutation = useApproveDefenseResult(scope, semesterId);
     const publishDecisionMutation = usePublishTopicDecisionMutation();
     const deleteDecisionMutation = useDeleteDraftTopicDecisionMutation();
@@ -383,6 +385,28 @@ export default function DecisionQueue({
         }
     };
 
+    const renderEligibleAction = (record, isMobileCard = false) => {
+        const canIssueRow = canManageDecisions
+            && (!Array.isArray(record.allowedActions)
+                || record.allowedActions.length === 0
+                || record.allowedActions.includes('ISSUE_TOPIC_DECISION'));
+        if (!canIssueRow) {
+            return <Text type="secondary">Chỉ xem</Text>;
+        }
+        return (
+            <Button
+                type="primary"
+                size={isMobileCard ? 'middle' : 'small'}
+                icon={<FileAddOutlined />}
+                style={{ backgroundColor: '#2563EB', borderColor: '#2563EB' }}
+                className={`cursor-pointer font-medium ${isMobileCard ? 'min-h-[40px] w-full' : ''}`}
+                onClick={() => handleOpenCreateEditor([record.registrationId])}
+            >
+                Lập QĐ
+            </Button>
+        );
+    };
+
     const eligibleColumns = [
         {
             title: 'Sinh viên',
@@ -434,29 +458,86 @@ export default function DecisionQueue({
             key: 'actions',
             width: 140,
             align: 'right',
-            render: (_, record) => {
-                const canIssueRow = canManageDecisions
-                    && (!Array.isArray(record.allowedActions)
-                        || record.allowedActions.length === 0
-                        || record.allowedActions.includes('ISSUE_TOPIC_DECISION'));
-                if (!canIssueRow) {
-                    return <Text type="secondary">Chỉ xem</Text>;
-                }
-                return (
-                    <Button
-                        type="primary"
-                        size="small"
-                        icon={<FileAddOutlined />}
-                        style={{ backgroundColor: '#2563EB', borderColor: '#2563EB' }}
-                        className="cursor-pointer font-medium"
-                        onClick={() => handleOpenCreateEditor([record.registrationId])}
-                    >
-                        Lập QĐ
-                    </Button>
-                );
-            },
+            render: (_, record) => renderEligibleAction(record, false),
         },
     ];
+
+    const renderDecisionListActions = (record, isMobileCard = false) => {
+        const isDraft = record.status === 'DRAFT';
+        const isPublishing = busyId === `publish-${record.id}`;
+        const isDeleting = busyId === `delete-${record.id}`;
+        const isLoadingEdit = editingDraftLoadingId === record.id;
+        const btnSize = isMobileCard ? 'middle' : 'small';
+        const touchClass = isMobileCard ? 'min-h-[40px]' : '';
+
+        return (
+            <Space size="small" wrap className={isMobileCard ? 'w-full' : 'justify-end'}>
+                <Button
+                    size={btnSize}
+                    icon={<EyeOutlined />}
+                    onClick={() => setDetailState({ open: true, decisionId: record.id })}
+                    className={`cursor-pointer font-medium text-[#1E293B] border-[#CBD5E1] ${touchClass}`}
+                >
+                    Xem &amp; In A4
+                </Button>
+
+                {canManageDecisions && isDraft && (
+                    <>
+                        <Button
+                            size={btnSize}
+                            icon={<EditOutlined />}
+                            loading={isLoadingEdit}
+                            onClick={() => handleOpenEditDraft(record)}
+                            className={`cursor-pointer text-[#334155] ${touchClass}`}
+                        >
+                            Chỉnh sửa
+                        </Button>
+
+                        <Popconfirm
+                            title="Ban hành Quyết định giao đề tài?"
+                            description="Quyết định sẽ chính thức có hiệu lực, gửi thông báo tới sinh viên & GVHD và kích hoạt hạn 07 ngày điều chỉnh tên đề tài."
+                            okText="Ban hành"
+                            cancelText="Hủy"
+                            okButtonProps={{
+                                style: { backgroundColor: '#2563EB', borderColor: '#2563EB' },
+                            }}
+                            onConfirm={() => handlePublishDecision(record.id)}
+                        >
+                            <Button
+                                type="primary"
+                                size={btnSize}
+                                icon={<SendOutlined />}
+                                loading={isPublishing}
+                                style={{ backgroundColor: '#2563EB', borderColor: '#2563EB' }}
+                                className={`cursor-pointer font-medium ${touchClass}`}
+                            >
+                                Ban hành
+                            </Button>
+                        </Popconfirm>
+
+                        <Popconfirm
+                            title="Xóa bản nháp Quyết định?"
+                            description="Bản nháp sẽ bị xóa vĩnh viễn và các sinh viên sẽ trở lại danh sách chờ lập Quyết định."
+                            okText="Xóa"
+                            cancelText="Hủy"
+                            okButtonProps={{ danger: true }}
+                            onConfirm={() => handleDeleteDraftDecision(record.id)}
+                        >
+                            <Button
+                                danger
+                                size={btnSize}
+                                icon={<DeleteOutlined />}
+                                loading={isDeleting}
+                                className={`cursor-pointer ${touchClass}`}
+                            >
+                                Xóa
+                            </Button>
+                        </Popconfirm>
+                    </>
+                )}
+            </Space>
+        );
+    };
 
     const decisionListColumns = [
         {
@@ -540,82 +621,159 @@ export default function DecisionQueue({
             key: 'actions',
             width: 310,
             align: 'right',
-            render: (_, record) => {
-                const isDraft = record.status === 'DRAFT';
-                const isPublishing = busyId === `publish-${record.id}`;
-                const isDeleting = busyId === `delete-${record.id}`;
-                const isLoadingEdit = editingDraftLoadingId === record.id;
-
-                return (
-                    <Space size="small" wrap className="justify-end">
-                        <Button
-                            size="small"
-                            icon={<EyeOutlined />}
-                            onClick={() => setDetailState({ open: true, decisionId: record.id })}
-                            className="cursor-pointer font-medium text-[#1E293B] border-[#CBD5E1]"
-                        >
-                            Xem &amp; In A4
-                        </Button>
-
-                        {canManageDecisions && isDraft && (
-                            <>
-                                <Button
-                                    size="small"
-                                    icon={<EditOutlined />}
-                                    loading={isLoadingEdit}
-                                    onClick={() => handleOpenEditDraft(record)}
-                                    className="cursor-pointer text-[#334155]"
-                                >
-                                    Chỉnh sửa
-                                </Button>
-
-                                <Popconfirm
-                                    title="Ban hành Quyết định giao đề tài?"
-                                    description="Quyết định sẽ chính thức có hiệu lực, gửi thông báo tới sinh viên & GVHD và kích hoạt hạn 07 ngày điều chỉnh tên đề tài."
-                                    okText="Ban hành"
-                                    cancelText="Hủy"
-                                    okButtonProps={{
-                                        style: { backgroundColor: '#2563EB', borderColor: '#2563EB' },
-                                    }}
-                                    onConfirm={() => handlePublishDecision(record.id)}
-                                >
-                                    <Button
-                                        type="primary"
-                                        size="small"
-                                        icon={<SendOutlined />}
-                                        loading={isPublishing}
-                                        style={{ backgroundColor: '#2563EB', borderColor: '#2563EB' }}
-                                        className="cursor-pointer font-medium"
-                                    >
-                                        Ban hành
-                                    </Button>
-                                </Popconfirm>
-
-                                <Popconfirm
-                                    title="Xóa bản nháp Quyết định?"
-                                    description="Bản nháp sẽ bị xóa vĩnh viễn và các sinh viên sẽ trở lại danh sách chờ lập Quyết định."
-                                    okText="Xóa"
-                                    cancelText="Hủy"
-                                    okButtonProps={{ danger: true }}
-                                    onConfirm={() => handleDeleteDraftDecision(record.id)}
-                                >
-                                    <Button
-                                        danger
-                                        size="small"
-                                        icon={<DeleteOutlined />}
-                                        loading={isDeleting}
-                                        className="cursor-pointer"
-                                    >
-                                        Xóa
-                                    </Button>
-                                </Popconfirm>
-                            </>
-                        )}
-                    </Space>
-                );
-            },
+            render: (_, record) => renderDecisionListActions(record, false),
         },
     ];
+
+    const renderOtherQueueActions = (record, isMobileCard = false) => {
+        const actions = Array.isArray(record.allowedActions) ? record.allowedActions : [];
+        const isBusy = busyId === record.id;
+        const btnSize = isMobileCard ? 'middle' : 'small';
+        const touchClass = isMobileCard ? 'min-h-[40px]' : '';
+
+        return (
+            <Space wrap size="small" className={isMobileCard ? 'w-full' : undefined}>
+                {record.kind === 'CLEARANCE_CERTIFICATE' && record.registrationId && (
+                    <Button
+                        size={btnSize}
+                        icon={<EyeOutlined />}
+                        className={touchClass}
+                        onClick={() => handleOpenCertificate(record)}
+                    >
+                        Xem giấy
+                    </Button>
+                )}
+
+                {actions.includes('APPROVE_BM02A_DEPARTMENT') && (
+                    <Popconfirm
+                        title="Phê duyệt Phiếu đề nghị điều chỉnh tên đề tài ĐATN?"
+                        okText="Phê duyệt"
+                        cancelText="Hủy"
+                        onConfirm={() =>
+                            runAction(
+                                record.id,
+                                () => bm02aService.departmentSign(record.resourceId, { decision: 'APPROVED' }),
+                                'Đã phê duyệt Phiếu đề nghị điều chỉnh tên đề tài ĐATN',
+                            )
+                        }
+                    >
+                        <Button
+                            type="primary"
+                            size={btnSize}
+                            icon={<CheckCircleOutlined />}
+                            loading={isBusy}
+                            className={touchClass}
+                        >
+                            Duyệt Phiếu điều chỉnh
+                        </Button>
+                    </Popconfirm>
+                )}
+
+                {actions.includes('CREATE_APPENDIX_DRAFT') && (
+                    <Popconfirm
+                        title="Tạo dự thảo phụ lục điều chỉnh tên đề tài?"
+                        okText="Tạo dự thảo"
+                        cancelText="Hủy"
+                        onConfirm={() =>
+                            runAction(
+                                record.id,
+                                () =>
+                                    bm02aService.createAppendix({
+                                        decisionId: record.decisionId,
+                                        appendixNumber: record.appendixNumber || `PL-${record.resourceId}`,
+                                        bm02aRequestIds: [record.resourceId],
+                                        signedDate: new Date().toISOString(),
+                                    }),
+                                'Đã tạo dự thảo phụ lục',
+                            )
+                        }
+                    >
+                        <Button
+                            type="primary"
+                            size={btnSize}
+                            icon={<PlusOutlined />}
+                            loading={isBusy}
+                            className={touchClass}
+                        >
+                            Tạo dự thảo phụ lục
+                        </Button>
+                    </Popconfirm>
+                )}
+
+                {actions.includes('ISSUE_APPENDIX') && (
+                    <Popconfirm
+                        title="Ban hành Phụ lục điều chỉnh tên đề tài?"
+                        okText="Ban hành"
+                        cancelText="Hủy"
+                        onConfirm={() =>
+                            runAction(
+                                record.id,
+                                () =>
+                                    bm02aService.issueAppendix(record.resourceId, {
+                                        signedDate: new Date().toISOString(),
+                                    }),
+                                'Đã ban hành phụ lục điều chỉnh',
+                            )
+                        }
+                    >
+                        <Button
+                            type="primary"
+                            size={btnSize}
+                            icon={<FileProtectOutlined />}
+                            loading={isBusy}
+                            className={touchClass}
+                        >
+                            Ban hành phụ lục
+                        </Button>
+                    </Popconfirm>
+                )}
+
+                {actions.includes('SIGN_CLEARANCE_CERTIFICATE') && (
+                    <Popconfirm
+                        title="Ký số Giấy xác nhận hoàn thành đồ án?"
+                        okText="Ký xác nhận"
+                        cancelText="Hủy"
+                        onConfirm={() =>
+                            runAction(
+                                record.id,
+                                () => archiveService.signClearanceCertificate(record.resourceId),
+                                'Đã ký Giấy xác nhận hoàn thành',
+                            )
+                        }
+                    >
+                        <Button
+                            type="primary"
+                            size={btnSize}
+                            icon={<SafetyCertificateOutlined />}
+                            loading={isBusy}
+                            className={touchClass}
+                        >
+                            Ký giấy xác nhận
+                        </Button>
+                    </Popconfirm>
+                )}
+
+                {actions.includes('APPROVE_DEFENSE_RESULT') && (
+                    <Button
+                        type="primary"
+                        size={btnSize}
+                        icon={<CheckCircleOutlined />}
+                        className={touchClass}
+                        onClick={() => {
+                            setApprovalOutcome('PASSED');
+                            setApprovalModal({ open: true, item: record });
+                        }}
+                    >
+                        Phê duyệt kết quả
+                    </Button>
+                )}
+
+                {actions.length === 0 && record.kind !== 'CLEARANCE_CERTIFICATE' && (
+                    <Text type="secondary">Chỉ xem</Text>
+                )}
+            </Space>
+        );
+    };
 
     const otherQueueColumns = [
         {
@@ -679,147 +837,7 @@ export default function DecisionQueue({
             title: 'Thao tác',
             key: 'actions',
             width: 260,
-            render: (_, record) => {
-                const actions = Array.isArray(record.allowedActions) ? record.allowedActions : [];
-                const isBusy = busyId === record.id;
-
-                return (
-                    <Space wrap size="small">
-                        {record.kind === 'CLEARANCE_CERTIFICATE' && record.registrationId && (
-                            <Button
-                                size="small"
-                                icon={<EyeOutlined />}
-                                onClick={() => handleOpenCertificate(record)}
-                            >
-                                Xem giấy
-                            </Button>
-                        )}
-
-                        {actions.includes('APPROVE_BM02A_DEPARTMENT') && (
-                            <Popconfirm
-                                title="Phê duyệt Phiếu đề nghị điều chỉnh tên đề tài ĐATN?"
-                                okText="Phê duyệt"
-                                cancelText="Hủy"
-                                onConfirm={() =>
-                                    runAction(
-                                        record.id,
-                                        () => bm02aService.departmentSign(record.resourceId, { decision: 'APPROVED' }),
-                                        'Đã phê duyệt Phiếu đề nghị điều chỉnh tên đề tài ĐATN',
-                                    )
-                                }
-                            >
-                                <Button
-                                    type="primary"
-                                    size="small"
-                                    icon={<CheckCircleOutlined />}
-                                    loading={isBusy}
-                                >
-                                    Duyệt Phiếu điều chỉnh
-                                </Button>
-                            </Popconfirm>
-                        )}
-
-                        {actions.includes('CREATE_APPENDIX_DRAFT') && (
-                            <Popconfirm
-                                title="Tạo dự thảo phụ lục điều chỉnh tên đề tài?"
-                                okText="Tạo dự thảo"
-                                cancelText="Hủy"
-                                onConfirm={() =>
-                                    runAction(
-                                        record.id,
-                                        () =>
-                                            bm02aService.createAppendix({
-                                                decisionId: record.decisionId,
-                                                appendixNumber: record.appendixNumber || `PL-${record.resourceId}`,
-                                                bm02aRequestIds: [record.resourceId],
-                                                signedDate: new Date().toISOString(),
-                                            }),
-                                        'Đã tạo dự thảo phụ lục',
-                                    )
-                                }
-                            >
-                                <Button
-                                    type="primary"
-                                    size="small"
-                                    icon={<PlusOutlined />}
-                                    loading={isBusy}
-                                >
-                                    Tạo dự thảo phụ lục
-                                </Button>
-                            </Popconfirm>
-                        )}
-
-                        {actions.includes('ISSUE_APPENDIX') && (
-                            <Popconfirm
-                                title="Ban hành Phụ lục điều chỉnh tên đề tài?"
-                                okText="Ban hành"
-                                cancelText="Hủy"
-                                onConfirm={() =>
-                                    runAction(
-                                        record.id,
-                                        () =>
-                                            bm02aService.issueAppendix(record.resourceId, {
-                                                signedDate: new Date().toISOString(),
-                                            }),
-                                        'Đã ban hành phụ lục điều chỉnh',
-                                    )
-                                }
-                            >
-                                <Button
-                                    type="primary"
-                                    size="small"
-                                    icon={<FileProtectOutlined />}
-                                    loading={isBusy}
-                                >
-                                    Ban hành phụ lục
-                                </Button>
-                            </Popconfirm>
-                        )}
-
-                        {actions.includes('SIGN_CLEARANCE_CERTIFICATE') && (
-                            <Popconfirm
-                                title="Ký số Giấy xác nhận hoàn thành đồ án?"
-                                okText="Ký xác nhận"
-                                cancelText="Hủy"
-                                onConfirm={() =>
-                                    runAction(
-                                        record.id,
-                                        () => archiveService.signClearanceCertificate(record.resourceId),
-                                        'Đã ký Giấy xác nhận hoàn thành',
-                                    )
-                                }
-                            >
-                                <Button
-                                    type="primary"
-                                    size="small"
-                                    icon={<SafetyCertificateOutlined />}
-                                    loading={isBusy}
-                                >
-                                    Ký giấy xác nhận
-                                </Button>
-                            </Popconfirm>
-                        )}
-
-                        {actions.includes('APPROVE_DEFENSE_RESULT') && (
-                            <Button
-                                type="primary"
-                                size="small"
-                                icon={<CheckCircleOutlined />}
-                                onClick={() => {
-                                    setApprovalOutcome('PASSED');
-                                    setApprovalModal({ open: true, item: record });
-                                }}
-                            >
-                                Phê duyệt kết quả
-                            </Button>
-                        )}
-
-                        {actions.length === 0 && record.kind !== 'CLEARANCE_CERTIFICATE' && (
-                            <Text type="secondary">Chỉ xem</Text>
-                        )}
-                    </Space>
-                );
-            },
+            render: (_, record) => renderOtherQueueActions(record, false),
         },
     ];
 
@@ -852,7 +870,7 @@ export default function DecisionQueue({
                             type="primary"
                             icon={<FileAddOutlined />}
                             style={{ backgroundColor: '#2563EB', borderColor: '#2563EB' }}
-                            className="cursor-pointer font-semibold shrink-0"
+                            className="cursor-pointer font-semibold shrink-0 w-full sm:w-auto min-h-[40px] sm:min-h-0"
                             onClick={() => handleOpenCreateEditor(
                                 selectedRowKeys.length > 0
                                     ? selectedRowKeys
@@ -860,8 +878,8 @@ export default function DecisionQueue({
                             )}
                         >
                             {selectedRowKeys.length > 0
-                                ? `Lập Quyết định giao đề tài (${selectedRowKeys.length})`
-                                : 'Lập Quyết định giao đề tài'}
+                                ? `Lập quyết định (${selectedRowKeys.length})`
+                                : 'Lập quyết định'}
                         </Button>
                     )}
                 </div>
@@ -871,37 +889,37 @@ export default function DecisionQueue({
                         <span className="text-xs font-semibold text-[#1E293B]">
                             Đã chọn <span className="font-mono text-[#2563EB]">{selectedRowKeys.length}</span> / {eligibleItems.length} sinh viên
                         </span>
-                        <Space size="small">
+                        <Space wrap size="small" className="w-full sm:w-auto">
                             <Button
-                                size="small"
+                                size={isMobile ? 'middle' : 'small'}
                                 icon={<CloseOutlined />}
                                 onClick={() => setSelectedRowKeys([])}
-                                className="cursor-pointer"
+                                className="cursor-pointer min-h-[40px] sm:min-h-0"
                             >
                                 Bỏ chọn
                             </Button>
                             <Button
                                 type="primary"
-                                size="small"
+                                size={isMobile ? 'middle' : 'small'}
                                 icon={<FileAddOutlined />}
                                 style={{ backgroundColor: '#2563EB', borderColor: '#2563EB' }}
-                                className="cursor-pointer font-semibold"
+                                className="cursor-pointer font-semibold min-h-[40px] sm:min-h-0"
                                 onClick={() => handleOpenCreateEditor(selectedRowKeys)}
                             >
-                                Lập Quyết định giao đề tài ({selectedRowKeys.length})
+                                Lập quyết định ({selectedRowKeys.length})
                             </Button>
                         </Space>
                     </div>
                 )}
 
-                <div className="p-4">
+                <div className="p-3 sm:p-4">
                     {eligibleItems.length === 0 && !loading ? (
                         <Empty
                             image={Empty.PRESENTED_IMAGE_SIMPLE}
                             description="Hiện chưa có sinh viên nào chờ lập Quyết định giao đề tài trong học kỳ này."
                         />
                     ) : (
-                        <Table
+                        <ResponsiveTable
                             rowKey="registrationId"
                             size="middle"
                             columns={eligibleColumns}
@@ -923,6 +941,55 @@ export default function DecisionQueue({
                                 pageSize: 10,
                                 hideOnSinglePage: true,
                                 showSizeChanger: false,
+                            }}
+                            mobileCardRender={(record, { checkbox }) => {
+                                const statusCfg = STATUS_LABELS[record.status] || { text: 'Chờ lập QĐ', color: 'gold' };
+                                const isHighlighted = Boolean(
+                                    selectedKind === 'ASSIGNMENT_DECISION'
+                                    && selectedResourceId
+                                    && String(record.registrationId) === String(selectedResourceId),
+                                );
+                                return (
+                                    <div className={`space-y-2.5 ${isHighlighted ? 'rounded-lg bg-amber-50/70 -m-1 p-1' : ''}`}>
+                                        <div className="flex items-start justify-between gap-2">
+                                            <div className="flex items-start gap-2 min-w-0">
+                                                {checkbox && <span className="pt-0.5 shrink-0">{checkbox}</span>}
+                                                <div className="min-w-0">
+                                                    <div className="font-semibold text-sm text-[#1E293B] break-words">
+                                                        {record.studentName}
+                                                    </div>
+                                                    <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs text-[#334155]">
+                                                        {record.studentCode && record.studentCode !== '—' && (
+                                                            <span className="font-mono text-slate-600">{record.studentCode}</span>
+                                                        )}
+                                                        {record.studentClass && (
+                                                            <Tag className="m-0 text-[11px]">{record.studentClass}</Tag>
+                                                        )}
+                                                        {record.department && (
+                                                            <Tag className="m-0 text-[11px]">{record.department}</Tag>
+                                                        )}
+                                                    </div>
+                                                </div>
+                                            </div>
+                                            <Tag color={statusCfg.color} className="m-0 shrink-0">{statusCfg.text}</Tag>
+                                        </div>
+
+                                        <div className="space-y-1 text-xs">
+                                            <div className="font-medium text-[#1E293B] leading-snug break-words">
+                                                {record.topicTitle}
+                                            </div>
+                                            {record.mentorName && (
+                                                <div className="text-slate-500">
+                                                    GVHD: {record.mentorName}
+                                                </div>
+                                            )}
+                                        </div>
+
+                                        <div className="pt-2 border-t border-slate-100">
+                                            {renderEligibleAction(record, true)}
+                                        </div>
+                                    </div>
+                                );
                             }}
                         />
                     )}
@@ -952,6 +1019,9 @@ export default function DecisionQueue({
                     </div>
 
                     <Segmented
+                        block={isMobile}
+                        size={isMobile ? 'small' : 'middle'}
+                        className={isMobile ? 'w-full' : undefined}
                         value={decisionStatusFilter}
                         onChange={setDecisionStatusFilter}
                         options={[
@@ -962,13 +1032,14 @@ export default function DecisionQueue({
                     />
                 </div>
 
-                <div className="p-4">
-                    <Table
+                <div className="p-3 sm:p-4">
+                    <ResponsiveTable
                         rowKey="id"
                         size="middle"
                         columns={decisionListColumns}
                         dataSource={filteredDecisions}
                         loading={topicDecisionsQuery.isPending || topicDecisionsQuery.isFetching}
+                        mobileEmptyText="Chưa có Quyết định giao đề tài nào phù hợp với bộ lọc."
                         locale={{
                             emptyText: (
                                 <Empty
@@ -988,6 +1059,64 @@ export default function DecisionQueue({
                             pageSize: 10,
                             hideOnSinglePage: true,
                             showSizeChanger: false,
+                        }}
+                        mobileCardRender={(record) => {
+                            const isPublished = record.status === 'PUBLISHED';
+                            const isHighlighted = Boolean(
+                                selectedKind === 'ASSIGNMENT_DECISION'
+                                && selectedResourceId
+                                && String(record.id) === String(selectedResourceId),
+                            );
+                            return (
+                                <div className={`space-y-2.5 ${isHighlighted ? 'rounded-lg bg-amber-50/70 -m-1 p-1' : ''}`}>
+                                    <div className="flex items-start justify-between gap-2">
+                                        <button
+                                            type="button"
+                                            onClick={() => setDetailState({ open: true, decisionId: record.id })}
+                                            className="font-mono font-semibold text-sm text-[#1E293B] hover:text-[#2563EB] bg-transparent border-0 p-0 text-left cursor-pointer break-all"
+                                        >
+                                            {record.decisionNumber || `QĐ #${record.id}`}
+                                        </button>
+                                        <Tag
+                                            color={isPublished ? 'success' : 'warning'}
+                                            className="m-0 font-semibold shrink-0"
+                                        >
+                                            {isPublished ? 'Đã ban hành' : 'Bản nháp'}
+                                        </Tag>
+                                    </div>
+
+                                    <div className="grid grid-cols-2 gap-2 rounded-lg bg-slate-50 px-2.5 py-2 text-xs">
+                                        <div>
+                                            <span className="text-slate-500">Số sinh viên: </span>
+                                            <span className="font-mono font-semibold text-[#1E293B]">
+                                                {Number(record.itemCount ?? 0)} SV
+                                            </span>
+                                        </div>
+                                        <div>
+                                            <span className="text-slate-500">Ngày ký: </span>
+                                            <span className="font-mono text-[#334155]">
+                                                {record.decisionDate ? dayjs(record.decisionDate).format('DD/MM/YYYY') : '—'}
+                                            </span>
+                                        </div>
+                                        <div className="col-span-2">
+                                            <span className="text-slate-500">Công bố: </span>
+                                            <span className="font-mono text-[#334155]">
+                                                {record.decisionPublishedAt ? dayjs(record.decisionPublishedAt).format('DD/MM/YYYY HH:mm') : 'Chưa công bố'}
+                                            </span>
+                                        </div>
+                                        <div className="col-span-2 truncate">
+                                            <span className="text-slate-500">Người ký: </span>
+                                            <span className="font-medium text-[#334155]">
+                                                {formatAcademicName(record.issuedBy) || 'Chưa cập nhật'}
+                                            </span>
+                                        </div>
+                                    </div>
+
+                                    <div className="pt-1">
+                                        {renderDecisionListActions(record, true)}
+                                    </div>
+                                </div>
+                            );
                         }}
                     />
                 </div>
@@ -1011,8 +1140,8 @@ export default function DecisionQueue({
                             </div>
                         </div>
                     </div>
-                    <div className="p-4">
-                        <Table
+                    <div className="p-3 sm:p-4">
+                        <ResponsiveTable
                             rowKey="id"
                             size="middle"
                             columns={otherQueueColumns}
@@ -1038,6 +1167,49 @@ export default function DecisionQueue({
                                       }
                                     : false
                             }
+                            mobileCardRender={(record) => {
+                                const kindCfg = KIND_LABELS[record.kind] || { text: record.kind, color: 'default' };
+                                const statusCfg = STATUS_LABELS[record.status] || { text: record.status, color: 'default' };
+                                const isHighlighted = Boolean(
+                                    selectedKind
+                                    && selectedResourceId
+                                    && record.kind === selectedKind
+                                    && String(record.resourceId) === String(selectedResourceId),
+                                );
+                                const dueParsed = record.dueAt ? dayjs(record.dueAt) : null;
+                                const isOverdue = Boolean(dueParsed && dueParsed.isValid() && dueParsed.isBefore(dayjs()));
+
+                                return (
+                                    <div className={`space-y-2.5 ${isHighlighted ? 'rounded-lg bg-amber-50/70 -m-1 p-1' : ''}`}>
+                                        <div className="flex items-start justify-between gap-2">
+                                            <Tag color={kindCfg.color} className="m-0 whitespace-normal">{kindCfg.text}</Tag>
+                                            <Tag color={statusCfg.color} className="m-0 shrink-0">{statusCfg.text}</Tag>
+                                        </div>
+
+                                        <div className="space-y-1 min-w-0">
+                                            <div className="font-semibold text-sm text-[#1E293B] leading-snug break-words">
+                                                {record.title}
+                                            </div>
+                                            {record.subtitle && (
+                                                <div className="text-xs text-slate-600 break-words">
+                                                    {record.subtitle}
+                                                </div>
+                                            )}
+                                            <div className="flex flex-wrap items-center gap-1.5 pt-0.5 text-xs">
+                                                {record.department && <Tag className="m-0">{record.department}</Tag>}
+                                                {record.councilName && <Tag color="geekblue" className="m-0">{record.councilName}</Tag>}
+                                                <span className={isOverdue ? 'text-red-600 font-medium' : 'text-slate-500'}>
+                                                    Hạn: {record.dueAt ? (dueParsed?.isValid() ? dueParsed.format('DD/MM/YYYY') : record.dueAt) : 'Không giới hạn'}
+                                                </span>
+                                            </div>
+                                        </div>
+
+                                        <div className="pt-2 border-t border-slate-100">
+                                            {renderOtherQueueActions(record, true)}
+                                        </div>
+                                    </div>
+                                );
+                            }}
                         />
                     </div>
                 </section>

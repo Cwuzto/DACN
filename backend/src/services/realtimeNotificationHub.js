@@ -1,5 +1,6 @@
 const { WebSocketServer } = require('ws');
 const jwt = require('jsonwebtoken');
+const { verifyWebSocketOrigin } = require('../config/cors');
 
 const HEARTBEAT_INTERVAL_MS = 30000;
 const WS_PATH = '/ws/notifications';
@@ -105,7 +106,12 @@ const attachRealtimeNotificationServer = (httpServer) => {
         closeRealtimeNotificationServer();
     }
 
-    const wss = new WebSocketServer({ server: httpServer, path: WS_PATH });
+    const wss = new WebSocketServer({
+        server: httpServer,
+        path: WS_PATH,
+        verifyClient: verifyWebSocketOrigin,
+        maxPayload: 64 * 1024,
+    });
     wssInstance = wss;
 
     wss.on('connection', (ws, req) => {

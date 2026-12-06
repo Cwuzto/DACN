@@ -49,8 +49,8 @@ export default function PageHeader({
                     />
                 </div>
             )}
-            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-                <div className="flex items-start gap-3 min-w-[280px] flex-1">
+            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 sm:gap-4">
+                <div className="flex items-start gap-3 min-w-0 w-full lg:w-auto flex-1">
                     {icon && (
                         <div
                             className={`w-10 h-10 rounded-xl border flex items-center justify-center text-lg shrink-0 mt-0.5 shadow-sm ${accentClasses}`}
@@ -86,7 +86,7 @@ export default function PageHeader({
                     </div>
                 </div>
                 {actions && (
-                    <div className="flex items-center flex-wrap gap-2.5 shrink-0">
+                    <div className="flex items-center flex-wrap gap-2 sm:gap-2.5 w-full lg:w-auto shrink-0">
                         {actions}
                     </div>
                 )}

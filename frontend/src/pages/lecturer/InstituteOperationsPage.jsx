@@ -37,6 +37,7 @@ import AcademicDelegationDrawer from '../../components/institute/AcademicDelegat
 import ContentSkeleton from '../../components/common/ContentSkeleton';
 import QueryErrorState from '../../components/common/QueryErrorState';
 import { formatSemesterLabel } from '../../utils/semesterDisplay';
+import useMobileViewport from '../../hooks/useMobileViewport';
 
 const { Title, Text } = Typography;
 
@@ -122,6 +123,7 @@ export default function InstituteOperationsPage() {
     const navigate = useNavigate();
     const queryClient = useQueryClient();
     const [searchParams, setSearchParams] = useSearchParams();
+    const { isMobile } = useMobileViewport();
     const user = useAuthStore((state) => state.user);
     const scope = queryKeys.scope(user);
 
@@ -419,7 +421,9 @@ export default function InstituteOperationsPage() {
     const statusFilterSelect = (
         <Select
             aria-label="Lọc trạng thái"
-            style={{ minWidth: 210 }}
+            size={isMobile ? 'large' : 'middle'}
+            className={isMobile ? 'w-full' : undefined}
+            style={isMobile ? { width: '100%' } : { minWidth: 210 }}
             value={statusFilter}
             onChange={(val) => {
                 setStatusFilter(val);
@@ -430,17 +434,17 @@ export default function InstituteOperationsPage() {
     );
 
     return (
-        <div className="space-y-5">
+        <div className="space-y-4 sm:space-y-5">
             {/* Executive Header */}
             <Card className="overflow-hidden rounded-2xl border-slate-200/80 shadow-sm" styles={{ body: { padding: 0 } }}>
                 <div className="h-1.5 w-full bg-gradient-to-r from-teal-700 via-teal-500 to-emerald-500" />
-                <div className="p-5 sm:p-6 flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-                    <div className="space-y-1.5">
+                <div className="p-4 sm:p-6 flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+                    <div className="space-y-1.5 min-w-0">
                         <Title level={3} className="!mb-0 !text-slate-900">
                             Điều hành học vụ
                         </Title>
                         <div className="flex flex-wrap items-center gap-2.5 text-xs text-slate-500">
-                            <Tag color="teal" icon={<CalendarOutlined />} className="m-0 font-semibold border-teal-200 bg-teal-50 text-teal-800">
+                            <Tag color="teal" icon={<CalendarOutlined />} className="m-0 font-semibold border-teal-200 bg-teal-50 text-teal-800 max-w-full whitespace-normal">
                                 Đợt: {currentSemester?.name || queueData?.semester?.name || 'Đang tải...'}
                             </Tag>
                             {queueData?.generatedAt && (
@@ -452,10 +456,12 @@ export default function InstituteOperationsPage() {
                         </div>
                     </div>
 
-                    <Space wrap size="small">
+                    <div className="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-2 w-full lg:w-auto">
                         <Select
                             aria-label="Chọn học kỳ"
-                            style={{ minWidth: 220 }}
+                            size={isMobile ? 'large' : 'middle'}
+                            className="w-full sm:w-auto"
+                            style={isMobile ? { width: '100%' } : { minWidth: 220 }}
                             value={selectedSemesterId || undefined}
                             placeholder="Chọn học kỳ"
                             loading={semestersQuery.isPending}
@@ -465,42 +471,47 @@ export default function InstituteOperationsPage() {
                                 label: formatSemesterLabel(s),
                             }))}
                         />
-                        {canViewDelegations && (
+                        <div className="flex flex-wrap items-center gap-2">
+                            {canViewDelegations && (
+                                <Button
+                                    icon={<TeamOutlined />}
+                                    onClick={handleOpenDelegations}
+                                    className="min-h-[40px] sm:min-h-0 flex-1 sm:flex-none"
+                                >
+                                    Ủy quyền chuyên môn
+                                </Button>
+                            )}
+                            {effectivePermissions.has('ARCHIVE_ACADEMIC_AFFAIRS_REVIEW') && (
+                                <Button
+                                    icon={<FolderOpenOutlined />}
+                                    onClick={() => navigate('/admin/oversight?tab=archival')}
+                                    className="min-h-[40px] sm:min-h-0 flex-1 sm:flex-none"
+                                >
+                                    Kho lưu chiểu
+                                </Button>
+                            )}
                             <Button
-                                icon={<TeamOutlined />}
-                                onClick={handleOpenDelegations}
+                                icon={<ReloadOutlined />}
+                                loading={operationsQuery.isFetching}
+                                disabled={!canFetchOperations}
+                                className="min-h-[40px] sm:min-h-0 flex-1 sm:flex-none"
+                                onClick={() => {
+                                    if (canFetchOperations) {
+                                        operationsQuery.refetch();
+                                        queryClient.invalidateQueries({ queryKey: topicDecisionKeys.all });
+                                    }
+                                }}
                             >
-                                Ủy quyền chuyên môn
+                                Làm mới
                             </Button>
-                        )}
-                        {effectivePermissions.has('ARCHIVE_ACADEMIC_AFFAIRS_REVIEW') && (
-                            <Button
-                                icon={<FolderOpenOutlined />}
-                                onClick={() => navigate('/admin/oversight?tab=archival')}
-                            >
-                                Kho lưu chiểu
-                            </Button>
-                        )}
-                        <Button
-                            icon={<ReloadOutlined />}
-                            loading={operationsQuery.isFetching}
-                            disabled={!canFetchOperations}
-                            onClick={() => {
-                                if (canFetchOperations) {
-                                    operationsQuery.refetch();
-                                    queryClient.invalidateQueries({ queryKey: topicDecisionKeys.all });
-                                }
-                            }}
-                        >
-                            Làm mới
-                        </Button>
-                    </Space>
+                        </div>
+                    </div>
                 </div>
             </Card>
 
             {/* Interactive 3-Card KPI Strip */}
             {kpiCards.length > 0 && (
-                <div className={`grid grid-cols-1 gap-4 ${kpiCards.length === 2 ? 'md:grid-cols-2' : kpiCards.length >= 3 ? 'md:grid-cols-3' : ''}`}>
+                <div className={`grid grid-cols-1 gap-3 sm:gap-4 ${kpiCards.length === 2 ? 'md:grid-cols-2' : kpiCards.length >= 3 ? 'md:grid-cols-3' : ''}`}>
                     {kpiCards.map((kpi) => {
                         const isActive = activeTab === kpi.key;
                         return (
@@ -508,7 +519,7 @@ export default function InstituteOperationsPage() {
                                 key={kpi.key}
                                 type="button"
                                 onClick={() => handleTabChange(kpi.key)}
-                                className={`text-left rounded-2xl border p-4 transition-all duration-200 cursor-pointer bg-white shadow-sm hover:-translate-y-0.5 hover:shadow-md ${
+                                className={`min-h-[40px] w-full text-left rounded-2xl border p-4 transition-all duration-200 cursor-pointer bg-white shadow-sm hover:-translate-y-0.5 hover:shadow-md ${
                                     isActive
                                         ? kpi.activeRing
                                         : 'border-slate-200/80 hover:border-slate-300'
@@ -537,13 +548,17 @@ export default function InstituteOperationsPage() {
             )}
 
             {/* Main Operations Workspace */}
-            <Card className="rounded-2xl border-slate-200/80 shadow-sm">
+            <Card
+                className="rounded-2xl border-slate-200/80 shadow-sm"
+                styles={{ body: isMobile ? { padding: '12px' } : undefined }}
+            >
                 <Tabs
                     activeKey={activeTab}
                     onChange={handleTabChange}
                     items={tabItems}
-                    tabBarExtraContent={{ right: statusFilterSelect }}
+                    tabBarExtraContent={isMobile ? undefined : { right: statusFilterSelect }}
                 />
+                {isMobile && <div className="mb-3">{statusFilterSelect}</div>}
                 {renderQueueBody()}
             </Card>
 

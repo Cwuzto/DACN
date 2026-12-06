@@ -10,7 +10,7 @@ import useAuthStore from '../src/stores/authStore.js';
 
 import StudentDashboardPage from '../src/pages/student/StudentDashboardPage.jsx';
 import TopicListPage from '../src/pages/student/TopicListPage.jsx';
-import SubmissionPage from '../src/pages/student/SubmissionPage.jsx';
+import StudentWorkHubPage from '../src/pages/student/StudentWorkHubPage.jsx';
 import GradeViewPage from '../src/pages/student/GradeViewPage.jsx';
 
 import dashboardService from '../src/services/dashboardService.js';
@@ -83,6 +83,10 @@ beforeEach(() => {
 
     // Service mocks
     vi.spyOn(dashboardService, 'getStudentStats').mockResolvedValue({
+        success: true,
+        data: mockDashboardStats,
+    });
+    vi.spyOn(dashboardService, 'getStudentDashboard').mockResolvedValue({
         success: true,
         data: mockDashboardStats,
     });
@@ -305,10 +309,10 @@ test('topic availability invalidation after registration', async () => {
     await waitFor(() => expect(topicService.getAll.mock.calls.length).toBeGreaterThan(initialCalls));
 });
 
-test('submission page gates registration-dependent queries on registration id', async () => {
-    mount(<SubmissionPage />);
+test('student work hub gates registration-dependent queries on registration id', async () => {
+    mount(<StudentWorkHubPage />);
 
-    expect(await screen.findByText(/Quy Trình Giao Nộp Biểu Mẫu/i)).toBeInTheDocument();
+    expect(await screen.findByText(/Việc của tôi/i)).toBeInTheDocument();
     await waitFor(() => {
         expect(taskService.getTasksByRegistration).toHaveBeenCalledWith(501);
         expect(meetingLogService.getMeetingLogs).toHaveBeenCalledWith(501);

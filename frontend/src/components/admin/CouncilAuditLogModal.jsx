@@ -316,7 +316,7 @@ export default function CouncilAuditLogModal({
                             {details.students.map((st, idx) => (
                                 <div
                                     key={idx}
-                                    className="text-xs flex items-center justify-between py-1 px-1.5 rounded hover:bg-white border-b border-slate-100 last:border-0"
+                                    className="text-xs flex flex-wrap items-center justify-between gap-1 py-1 px-1.5 rounded hover:bg-white border-b border-slate-100 last:border-0"
                                 >
                                     <span className="font-medium text-slate-800">
                                         {idx + 1}. {st.studentName}{' '}
@@ -499,7 +499,7 @@ export default function CouncilAuditLogModal({
             width={850}
             destroyOnHidden
         >
-            <div className="mb-3 flex items-center justify-between bg-slate-50 p-2.5 rounded-lg border border-slate-200 text-xs">
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2 bg-slate-50 p-2.5 rounded-lg border border-slate-200 text-xs">
                 <div className="flex items-center gap-2 flex-wrap">
                     <span className="font-medium text-slate-600">Hội đồng:</span>
                     <span className="font-bold text-slate-900">{council?.name || '---'}</span>

@@ -99,6 +99,9 @@
  z-index: 20;
  transition: width 0.2s ease;
  }
+ @media (max-width: 1023px) {
+ .sidebar { display: none !important; }
+ }
  .sidebar.is-collapsed { width: 72px; }
  .main-viewport {
  flex: 1;
@@ -1946,7 +1949,7 @@
  /* ─── STYLES: ACADEMIC FORMS & RUBRIC BUILDER ───────────────────── */
  .forms-grid {
  display: grid;
- grid-template-columns: repeat(auto-fill, minmax(400px, 1fr));
+ grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr));
  gap: 16px;
  margin-top: 16px;
  }
@@ -2028,6 +2031,28 @@
  }
  .rubric-admin-row:last-child {
  border-bottom: none;
+ }
+
+ @media (max-width: 640px) {
+ .grid-2,
+ .grid-3,
+ .form-grid-2,
+ .form-grid-3,
+ .council-jury-grid,
+ .rubric-jury-strip,
+ .eval-row,
+ .drawer-field-grid,
+ .jury-assign-grid,
+ .role-checkboxes-grid,
+ .rubric-admin-row {
+  grid-template-columns: 1fr;
+ }
+ .rubric-admin-group-header {
+  flex-wrap: wrap;
+ }
+ .content-area {
+  padding: 12px;
+ }
  }
 
  

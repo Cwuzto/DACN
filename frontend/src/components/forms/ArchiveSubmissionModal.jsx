@@ -490,14 +490,14 @@ export default function ArchiveSubmissionModal({
                             onChange={(e) => setDemoVideoUrlInput(e.target.value)}
                             disabled={uploadDisabled || Boolean(uploadingType)}
                         />
-                        <div className="flex items-center justify-between gap-2">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
                             {(latestDoc?.demoVideoExternalUrl || latestDoc?.fileUrl) ? (
                                 <Button
                                     size="small"
                                     type="link"
                                     icon={<ExportOutlined />}
                                     onClick={() => window.open(latestDoc.demoVideoExternalUrl || latestDoc.fileUrl, '_blank', 'noopener,noreferrer')}
-                                    className="p-0 text-xs"
+                                    className="p-0 text-xs min-h-[36px] sm:min-h-0"
                                 >
                                     Mở link video
                                 </Button>
@@ -509,14 +509,14 @@ export default function ArchiveSubmissionModal({
                                 loading={isCurrentlyUploading}
                                 disabled={uploadDisabled || Boolean(uploadingType)}
                                 onClick={handleSaveDemoVideoUrl}
-                                className="bg-teal-700 hover:bg-teal-800"
+                                className="bg-teal-700 hover:bg-teal-800 min-h-[40px] sm:min-h-0"
                             >
                                 {latestDoc ? 'Cập nhật link' : 'Lưu link video'}
                             </Button>
                         </div>
                     </div>
                 ) : (
-                    <div className="pt-2 flex items-center justify-between gap-2 border-t border-slate-200/80">
+                    <div className="pt-2 flex flex-wrap items-center justify-between gap-2 border-t border-slate-200/80">
                         {(latestDoc?.fileUrl || latestDoc?.assetId) ? (
                             <Button
                                 size="small"
@@ -536,7 +536,7 @@ export default function ArchiveSubmissionModal({
                                         window.open(latestDoc.fileUrl, '_blank');
                                     }
                                 }}
-                                className="p-0 text-xs"
+                                className="p-0 text-xs min-h-[36px] sm:min-h-0"
                             >
                                 Tải về xem
                             </Button>
@@ -553,7 +553,7 @@ export default function ArchiveSubmissionModal({
                                 icon={<CloudUploadOutlined />}
                                 loading={isCurrentlyUploading}
                                 disabled={uploadDisabled || Boolean(uploadingType)}
-                                className="bg-teal-700 hover:bg-teal-800"
+                                className="bg-teal-700 hover:bg-teal-800 min-h-[40px] sm:min-h-0"
                             >
                                 {latestDoc ? 'Nộp phiên bản mới' : 'Tải tệp lên'}
                             </Button>
@@ -605,11 +605,11 @@ export default function ArchiveSubmissionModal({
                     icon={<ScanOutlined />}
                     onClick={handleRunCrossCheck}
                     loading={crossCheckLoading}
-                    className="border-teal-500 text-teal-700 hover:text-teal-800 hover:border-teal-600 font-medium"
+                    className="border-teal-500 text-teal-700 hover:text-teal-800 hover:border-teal-600 font-medium min-h-[40px] sm:min-h-0"
                 >
                     AI Đối soát hồ sơ
                 </Button>,
-                <Button key="close" onClick={handleClose}>
+                <Button key="close" onClick={handleClose} className="min-h-[40px] sm:min-h-0">
                     Đóng
                 </Button>,
                 <Button
@@ -618,6 +618,7 @@ export default function ArchiveSubmissionModal({
                     onClick={fetchDossier}
                     loading={loading}
                     disabled={!canFetchDossier}
+                    className="min-h-[40px] sm:min-h-0"
                 >
                     Làm mới hồ sơ
                 </Button>,
@@ -628,9 +629,9 @@ export default function ArchiveSubmissionModal({
                     loading={finalizing}
                     disabled={uploadDisabled || Boolean(uploadingType)}
                     onClick={handleFinalizeSubmission}
-                    className="bg-teal-700 hover:bg-teal-800"
+                    className="bg-teal-700 hover:bg-teal-800 min-h-[40px] sm:min-h-0"
                 >
-                    {missingRequiredItems.length === 0 ? 'Xác nhận hoàn tất nộp hồ sơ' : `Còn thiếu ${missingRequiredItems.length} mục bắt buộc`}
+                    {missingRequiredItems.length === 0 ? 'Hoàn tất nộp hồ sơ' : `Còn thiếu ${missingRequiredItems.length} mục bắt buộc`}
                 </Button>,
             ]}
             destroyOnHidden
@@ -763,14 +764,14 @@ export default function ArchiveSubmissionModal({
                                     onChange={(e) => setSourceCodeUrlInput(e.target.value)}
                                     disabled={uploadDisabled || Boolean(uploadingType)}
                                 />
-                                <div className="flex items-center justify-between gap-2">
+                                <div className="flex flex-wrap items-center justify-between gap-2">
                                     {existingSourceCodeUrl ? (
                                         <Button
                                             size="small"
                                             type="link"
                                             icon={<ExportOutlined />}
                                             onClick={() => window.open(existingSourceCodeUrl, '_blank', 'noopener,noreferrer')}
-                                            className="p-0 text-xs"
+                                            className="p-0 text-xs min-h-[36px] sm:min-h-0"
                                         >
                                             Mở đường dẫn mã nguồn
                                         </Button>
@@ -782,7 +783,7 @@ export default function ArchiveSubmissionModal({
                                         loading={uploadingType === 'SOURCE_CODE'}
                                         disabled={uploadDisabled || Boolean(uploadingType)}
                                         onClick={handleSaveSourceCodeUrl}
-                                        className="bg-teal-700 hover:bg-teal-800"
+                                        className="bg-teal-700 hover:bg-teal-800 min-h-[40px] sm:min-h-0"
                                     >
                                         {existingSourceCodeUrl ? 'Cập nhật mã nguồn' : 'Lưu đường dẫn mã nguồn'}
                                     </Button>
@@ -802,36 +803,36 @@ export default function ArchiveSubmissionModal({
 
                     <div className={`grid grid-cols-1 ${bm05PdfUrl || bm05Record || registration?.defenseResult ? 'md:grid-cols-3' : 'md:grid-cols-2'} gap-3`}>
                         <div className="p-3 bg-emerald-50/70 border border-emerald-200 rounded-xl text-xs space-y-1">
-                            <div className="flex items-center justify-between">
+                            <div className="flex flex-wrap items-center justify-between gap-1.5">
                                 <span className="font-bold text-emerald-900">Phiếu theo dõi tiến độ</span>
-                                <Tag color={bm03Record?.advisorSignedAt ? 'success' : 'warning'}>{!bm03Record ? 'Chưa có bản ghi' : bm03Record.advisorSignedAt ? 'Đã ký số' : 'Chưa ký số'}</Tag>
+                                <Tag color={bm03Record?.advisorSignedAt ? 'success' : 'warning'} className="m-0">{!bm03Record ? 'Chưa có bản ghi' : bm03Record.advisorSignedAt ? 'Đã ký số' : 'Chưa ký số'}</Tag>
                             </div>
                             <p className="text-slate-600 text-[11px]">
                                 Nhật ký hướng dẫn và tiến độ được liên kết từ Phiếu theo dõi tiến độ trên hệ thống.
                             </p>
                             <div className="pt-1 font-semibold text-emerald-800">
-                                {bm03Record?.finalPdfFileUrl ? <Button type="link" href={bm03Record.finalPdfFileUrl} target="_blank" rel="noopener noreferrer" icon={<DownloadOutlined aria-hidden="true" />}>Tải Phiếu theo dõi tiến độ</Button> : 'Chưa có bản PDF Phiếu theo dõi tiến độ'}
+                                {bm03Record?.finalPdfFileUrl ? <Button type="link" href={bm03Record.finalPdfFileUrl} target="_blank" rel="noopener noreferrer" icon={<DownloadOutlined aria-hidden="true" />} className="px-0 min-h-[36px] sm:min-h-0">Tải phiếu tiến độ</Button> : 'Chưa có bản PDF Phiếu theo dõi tiến độ'}
                             </div>
                         </div>
 
                         <div className="p-3 bg-teal-50/70 border border-teal-200 rounded-xl text-xs space-y-1">
-                            <div className="flex items-center justify-between">
+                            <div className="flex flex-wrap items-center justify-between gap-1.5">
                                 <span className="font-bold text-teal-900">Phiếu nhận xét của GVHD</span>
-                                <Tag color={bm04Record?.signedAt ? 'success' : 'warning'}>{!bm04Record ? 'Chưa có bản ghi' : bm04Record.signedAt ? 'Đã ký số' : 'Chưa ký số'}</Tag>
+                                <Tag color={bm04Record?.signedAt ? 'success' : 'warning'} className="m-0">{!bm04Record ? 'Chưa có bản ghi' : bm04Record.signedAt ? 'Đã ký số' : 'Chưa ký số'}</Tag>
                             </div>
                             <p className="text-slate-600 text-[11px]">
                                 Phiếu nhận xét của GVHD được liên kết từ Phiếu nhận xét trên hệ thống.
                             </p>
                             <div className="pt-1 font-semibold text-teal-800">
-                                {bm04Record?.finalPdfFileUrl ? <Button type="link" href={bm04Record.finalPdfFileUrl} target="_blank" rel="noopener noreferrer" icon={<DownloadOutlined aria-hidden="true" />}>Tải Phiếu nhận xét</Button> : 'Chưa có bản PDF Phiếu nhận xét'}
+                                {bm04Record?.finalPdfFileUrl ? <Button type="link" href={bm04Record.finalPdfFileUrl} target="_blank" rel="noopener noreferrer" icon={<DownloadOutlined aria-hidden="true" />} className="px-0 min-h-[36px] sm:min-h-0">Tải phiếu nhận xét</Button> : 'Chưa có bản PDF Phiếu nhận xét'}
                             </div>
                         </div>
 
                         {(bm05PdfUrl || bm05Record || registration?.defenseResult) && (
                             <div className="p-3 bg-indigo-50/70 border border-indigo-200 rounded-xl text-xs space-y-1">
-                                <div className="flex items-center justify-between">
+                                <div className="flex flex-wrap items-center justify-between gap-1.5">
                                     <span className="font-bold text-indigo-900">Biên bản Hội đồng bảo vệ</span>
-                                    <Tag color={bm05PdfUrl || bm05Record?.lockedAt || registration?.defenseResult?.scoreLocked ? 'success' : 'processing'}>
+                                    <Tag color={bm05PdfUrl || bm05Record?.lockedAt || registration?.defenseResult?.scoreLocked ? 'success' : 'processing'} className="m-0">
                                         {bm05PdfUrl || bm05Record?.lockedAt || registration?.defenseResult?.scoreLocked ? 'Đã chốt sổ' : 'Đang tổng hợp'}
                                     </Tag>
                                 </div>
@@ -840,8 +841,8 @@ export default function ArchiveSubmissionModal({
                                 </p>
                                 <div className="pt-1 font-semibold text-indigo-800">
                                     {bm05PdfUrl ? (
-                                        <Button type="link" href={bm05PdfUrl} target="_blank" rel="noopener noreferrer" icon={<DownloadOutlined aria-hidden="true" />}>
-                                            Tải Biên bản Hội đồng bảo vệ
+                                        <Button type="link" href={bm05PdfUrl} target="_blank" rel="noopener noreferrer" icon={<DownloadOutlined aria-hidden="true" />} className="px-0 min-h-[36px] sm:min-h-0">
+                                            Tải biên bản HĐ
                                         </Button>
                                     ) : 'Chưa xuất bản PDF Biên bản Hội đồng bảo vệ'}
                                 </div>

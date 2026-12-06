@@ -79,8 +79,8 @@ function ProfileIdentityCard({
     return (
         <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden flex flex-col">
             {/* Profile Avatar & Primary Info */}
-            <div className="p-6 relative flex flex-col">
-                <div className="flex items-end justify-between gap-3">
+            <div className="p-4 sm:p-6 relative flex flex-col">
+                <div className="flex flex-wrap items-end justify-between gap-3">
                     <div className="relative inline-block">
                         <Avatar
                             size={96}
@@ -109,17 +109,17 @@ function ProfileIdentityCard({
                                 icon={<EditOutlined />}
                                 onClick={() => setEditing(true)}
                                 disabled={isBusy}
-                                className="rounded-lg font-medium shadow-sm"
+                                className="rounded-lg font-medium shadow-sm min-h-[40px] sm:min-h-0"
                             >
                                 Chỉnh sửa hồ sơ
                             </Button>
                         ) : (
-                            <div className="flex gap-1.5">
+                            <div className="flex flex-wrap gap-1.5">
                                 <Button
                                     icon={<CloseOutlined />}
                                     onClick={onCancel}
                                     disabled={isBusy}
-                                    className="rounded-lg font-medium"
+                                    className="rounded-lg font-medium min-h-[40px] sm:min-h-0"
                                 >
                                     Hủy
                                 </Button>
@@ -129,7 +129,7 @@ function ProfileIdentityCard({
                                     onClick={onSave}
                                     loading={savingProfile}
                                     disabled={!hasChanges || isBusy}
-                                    className="rounded-lg font-medium shadow-sm"
+                                    className="rounded-lg font-medium shadow-sm min-h-[40px] sm:min-h-0"
                                 >
                                     Lưu thay đổi
                                 </Button>

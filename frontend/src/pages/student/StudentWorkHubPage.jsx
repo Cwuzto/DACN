@@ -112,6 +112,8 @@ const getItemUrgencyBadge = (item) => {
     };
 };
 
+const EMPTY_WORK_ITEMS = [];
+
 const WORK_KIND_ALIASES = {
     BM02A: ['BM02A', 'BM02_A'],
     BM02_A: ['BM02_A', 'BM02A'],
@@ -164,7 +166,7 @@ export default function StudentWorkHubPage() {
     const {
         registrationDetails,
         activeSemester,
-        workItems: rawWorkItems = [],
+        workItems: rawWorkItems = EMPTY_WORK_ITEMS,
         waitingStatus = null,
     } = dashboardData || {};
 
@@ -350,6 +352,16 @@ export default function StudentWorkHubPage() {
 
     // Xử lý deep link `?work=<KIND>` và route cũ `?tab=archive`
     useEffect(() => {
+        if (isLoading && !dashboardData) return;
+
+        const updateNotice = (nextNotice) => {
+            setDeeplinkNotice((prev) => {
+                if (!nextNotice) return prev === null ? prev : null;
+                if (prev?.type === nextNotice.type && prev?.message === nextNotice.message) return prev;
+                return nextNotice;
+            });
+        };
+
         const workParam = searchParams.get('work');
         const tabParam = searchParams.get('tab');
         const targetKind = tabParam === 'archive' ? 'SUBMIT_ARCHIVE' : workParam;
@@ -364,8 +376,8 @@ export default function StudentWorkHubPage() {
         // 1. Tìm trong readyItems
         const matchReady = readyItems.find((i) => matchesWorkTarget(i, targetKind));
         if (matchReady) {
-            setSelectedReadyItem(matchReady);
-            setDeeplinkNotice(null);
+            setSelectedReadyItem((prev) => (prev?.id === matchReady.id ? prev : matchReady));
+            updateNotice(null);
             return;
         }
 
@@ -373,7 +385,7 @@ export default function StudentWorkHubPage() {
         const matchDone = doneItems.find((i) => matchesWorkTarget(i, targetKind));
         if (matchDone) {
             setExpandedDoneKey(matchDone.id);
-            setDeeplinkNotice({
+            updateNotice({
                 type: 'info',
                 message: `Nhiệm vụ "${matchDone.title}" đã hoàn tất và đang được hiển thị trong mục Đã hoàn thành.`,
             });
@@ -386,7 +398,7 @@ export default function StudentWorkHubPage() {
         // 3. Tìm trong upcomingItems
         const matchUpcoming = upcomingItems.find((i) => matchesWorkTarget(i, targetKind));
         if (matchUpcoming) {
-            setDeeplinkNotice({
+            updateNotice({
                 type: 'warning',
                 message: `Nhiệm vụ "${matchUpcoming.title}" chưa mở cổng thực hiện (dự kiến mở: ${matchUpcoming.openAt ? formatDate(matchUpcoming.openAt) : 'trong 7 ngày tới'}).`,
             });
@@ -400,14 +412,14 @@ export default function StudentWorkHubPage() {
         if (targetKind === 'BM03_ACK' || targetKind === 'BM03') {
             const matchBm03Ready = readyItems.find((i) => i.kind === 'BM03' || i.kind?.startsWith('BM03'));
             if (matchBm03Ready) {
-                setSelectedReadyItem(matchBm03Ready);
-                setDeeplinkNotice(null);
+                setSelectedReadyItem((prev) => (prev?.id === matchBm03Ready.id ? prev : matchBm03Ready));
+                updateNotice(null);
                 return;
             }
             const matchBm03Done = doneItems.find((i) => i.kind === 'BM03' || i.kind?.startsWith('BM03'));
             if (matchBm03Done) {
                 setExpandedDoneKey(matchBm03Done.id);
-                setDeeplinkNotice({
+                updateNotice({
                     type: 'info',
                     message: `Nhiệm vụ "${matchBm03Done.title}" đã hoàn tất và đang được hiển thị trong mục Đã hoàn thành.`,
                 });
@@ -418,7 +430,7 @@ export default function StudentWorkHubPage() {
             }
             const matchBm03Upcoming = upcomingItems.find((i) => i.kind === 'BM03' || i.kind?.startsWith('BM03'));
             if (matchBm03Upcoming) {
-                setDeeplinkNotice({
+                updateNotice({
                     type: 'warning',
                     message: `Nhiệm vụ "${matchBm03Upcoming.title}" chưa mở cổng thực hiện (dự kiến mở: ${matchBm03Upcoming.openAt ? formatDate(matchBm03Upcoming.openAt) : 'trong 7 ngày tới'}).`,
                 });
@@ -428,7 +440,7 @@ export default function StudentWorkHubPage() {
                 return;
             }
             // Thông báo xem lại ở mục Đã hoàn thành bên dưới
-            setDeeplinkNotice({
+            updateNotice({
                 type: 'info',
                 message: 'Phiếu theo dõi tiến độ hiện không còn ở trạng thái chờ xác nhận. Bạn có thể xem lại chi tiết ở mục Đã hoàn thành bên dưới.',
             });
@@ -440,7 +452,7 @@ export default function StudentWorkHubPage() {
 
         // 3.6. Fallback cho BM04 nếu không nằm trong ready/done/upcoming (xem tại Đã hoàn thành bên dưới)
         if (targetKind === 'BM04') {
-            setDeeplinkNotice({
+            updateNotice({
                 type: 'info',
                 message: 'Phiếu nhận xét (BM04) chưa hoàn tất ký xác nhận hoặc có thể xem chi tiết tại mục Đã hoàn thành bên dưới.',
             });
@@ -451,14 +463,14 @@ export default function StudentWorkHubPage() {
         }
 
         // 4. Không tìm thấy mục hợp lệ
-        setDeeplinkNotice({
+        updateNotice({
             type: 'warning',
             message: 'Yêu cầu công việc trong liên kết không còn hiệu lực hoặc đã thay đổi theo tiến độ hiện tại.',
         });
         if (readyItems.length > 0 && !selectedReadyItem) {
             setSelectedReadyItem(readyItems[0]);
         }
-    }, [searchParams, readyItems, doneItems, upcomingItems, selectedReadyItem]);
+    }, [isLoading, dashboardData, searchParams, readyItems, doneItems, upcomingItems, selectedReadyItem]);
 
     // Khi danh sách readyItems thay đổi hoặc item đang chọn bị xóa sau hoàn thành
     useEffect(() => {
@@ -596,6 +608,7 @@ export default function StudentWorkHubPage() {
                         icon={<ReloadOutlined />}
                         onClick={handleRefetch}
                         loading={isLoading}
+                        className="min-h-[40px] sm:min-h-0"
                     >
                         Làm mới
                     </Button>
@@ -678,11 +691,11 @@ export default function StudentWorkHubPage() {
                                         Tiến độ tài liệu: {archiveProgressMeta.completedCount}/{archiveProgressMeta.total} tệp bắt buộc
                                     </span>
                                     {archiveProgressMeta.missingLabels.length > 0 ? (
-                                        <Tag color="warning" className="m-0">
+                                        <Tag color="warning" className="m-0 !whitespace-normal !h-auto !py-0.5 max-w-full">
                                             Còn thiếu: {archiveProgressMeta.missingLabels.join(', ')}
                                         </Tag>
                                     ) : (
-                                        <Tag color="success" className="m-0">
+                                        <Tag color="success" className="m-0 !whitespace-normal !h-auto !py-0.5 max-w-full">
                                             Đã đủ {archiveProgressMeta.total}/{archiveProgressMeta.total} tệp bắt buộc
                                         </Tag>
                                     )}
@@ -731,6 +744,7 @@ export default function StudentWorkHubPage() {
                                                 ghost={isOptSelected}
                                                 icon={<EditOutlined />}
                                                 onClick={() => handleSelectReadyItem(optItem)}
+                                                className="min-h-[40px] sm:min-h-0"
                                             >
                                                 {optItem.title}
                                             </Button>
@@ -741,6 +755,7 @@ export default function StudentWorkHubPage() {
                                             size="small"
                                             type="link"
                                             onClick={() => handleSelectReadyItem(primaryReadyItems[0])}
+                                            className="min-h-[40px] sm:min-h-0"
                                         >
                                             Quay lại việc chính
                                         </Button>

@@ -203,30 +203,34 @@ function StudentProgressDetailPanel({
                                 children: (
                                     <div className="space-y-3 pt-2">
                                         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-100">
-                                            <div className="flex gap-2 flex-wrap">
-                                                <Segmented
-                                                    size="small"
-                                                    value={weekScopeFilter}
-                                                    onChange={setWeekScopeFilter}
-                                                    options={[
-                                                        { label: 'Mọi tuần', value: 'ALL' },
-                                                        { label: 'Tuần này', value: 'THIS_WEEK' },
-                                                        { label: 'Tuần trước', value: 'LAST_WEEK' },
-                                                    ]}
-                                                />
-                                                <Segmented
-                                                    size="small"
-                                                    value={taskViewerFilter}
-                                                    onChange={setTaskViewerFilter}
-                                                    options={[
-                                                        { label: 'Tất cả', value: 'ALL' },
-                                                        { label: 'Quá hạn', value: 'OVERDUE' },
-                                                        { label: 'Chưa nộp', value: 'NO_SUBMISSION' },
-                                                        { label: 'Mới giao', value: 'OPEN' },
-                                                        { label: 'Đang làm', value: 'IN_PROGRESS' },
-                                                        { label: 'Yêu cầu sửa', value: 'REVISION' },
-                                                    ]}
-                                                />
+                                            <div className="flex gap-2 flex-wrap max-w-full">
+                                                <div className="max-w-full overflow-x-auto pb-0.5">
+                                                    <Segmented
+                                                        size="small"
+                                                        value={weekScopeFilter}
+                                                        onChange={setWeekScopeFilter}
+                                                        options={[
+                                                            { label: 'Mọi tuần', value: 'ALL' },
+                                                            { label: 'Tuần này', value: 'THIS_WEEK' },
+                                                            { label: 'Tuần trước', value: 'LAST_WEEK' },
+                                                        ]}
+                                                    />
+                                                </div>
+                                                <div className="max-w-full overflow-x-auto pb-0.5">
+                                                    <Segmented
+                                                        size="small"
+                                                        value={taskViewerFilter}
+                                                        onChange={setTaskViewerFilter}
+                                                        options={[
+                                                            { label: 'Tất cả', value: 'ALL' },
+                                                            { label: 'Quá hạn', value: 'OVERDUE' },
+                                                            { label: 'Chưa nộp', value: 'NO_SUBMISSION' },
+                                                            { label: 'Mới giao', value: 'OPEN' },
+                                                            { label: 'Đang làm', value: 'IN_PROGRESS' },
+                                                            { label: 'Yêu cầu sửa', value: 'REVISION' },
+                                                        ]}
+                                                    />
+                                                </div>
                                             </div>
                                             <Button
                                                 size="small"
@@ -350,7 +354,7 @@ function StudentProgressDetailPanel({
                                 label: <span className="font-bold text-xs">Sổ Nhật Ký Buổi Gặp Lab ({meetingLogs.length})</span>,
                                 children: (
                                     <div className="space-y-4 pt-2">
-                                        <div className="flex items-center justify-between pb-3 border-b border-slate-100">
+                                        <div className="flex items-center justify-between flex-wrap gap-2 pb-3 border-b border-slate-100">
                                             <div>
                                                 <h4 className="font-bold text-slate-800 text-xs">Lịch sử làm việc & gặp gỡ sinh viên</h4>
                                                 <p className="text-[11px] text-slate-500">Minh chứng cho điều kiện thẩm định Phiếu nhận xét trước khi xét duyệt bảo vệ</p>
@@ -428,7 +432,7 @@ function StudentProgressDetailPanel({
                                 ),
                                 children: (
                                     <div className="space-y-4 pt-2">
-                                        <div className="flex items-center justify-between pb-3 border-b border-slate-100">
+                                        <div className="flex items-center justify-between flex-wrap gap-2 pb-3 border-b border-slate-100">
                                             <div>
                                                 <h4 className="font-bold text-slate-800 text-xs">Hồ sơ lưu chiểu toàn khóa sau bảo vệ</h4>
                                                 <p className="text-[11px] text-slate-500">Kiểm tra bản thuyết minh, slide, video demo và link mã nguồn</p>

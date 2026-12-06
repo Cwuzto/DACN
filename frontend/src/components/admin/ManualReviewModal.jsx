@@ -75,10 +75,10 @@ const ManualReviewModal = ({ open, caseItem, onClose, onSuccess }) => {
                     description="Dữ liệu chuyển đổi từ hệ thống cũ cần Quản trị viên xác nhận tính hợp lệ trước khi cấp phiên bản chính sách học vụ chuẩn."
                 />
 
-                <Descriptions bordered size="small" column={2}>
+                <Descriptions bordered size="small" column={{ xs: 1, sm: 2 }}>
                     <Descriptions.Item label="Mã SV">{student.code || '—'}</Descriptions.Item>
                     <Descriptions.Item label="Họ tên SV">{student.fullName || '—'}</Descriptions.Item>
-                    <Descriptions.Item label="Tên đề tài" span={2}>{topic.title || '—'}</Descriptions.Item>
+                    <Descriptions.Item label="Tên đề tài" span={{ xs: 1, sm: 2 }}>{topic.title || '—'}</Descriptions.Item>
                     <Descriptions.Item label="GVHD">{mentor.fullName || '—'}</Descriptions.Item>
                     <Descriptions.Item label="Học kỳ">{semester.name || semester.code || '—'}</Descriptions.Item>
                     <Descriptions.Item label="Trạng thái hiện tại">
@@ -141,7 +141,7 @@ const ManualReviewModal = ({ open, caseItem, onClose, onSuccess }) => {
                             icon={<CheckCircleOutlined />}
                             style={{ background: '#0F766E', borderColor: '#0F766E' }}
                         >
-                            Xác Nhận Giải Quyết & Áp Dụng Chính Sách
+                            Xác nhận xử lý
                         </Button>
                     </div>
                 </Form>

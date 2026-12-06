@@ -68,12 +68,12 @@ export default function PortalHeader({
                     : 'bg-white/90 border-slate-200/75 shadow-none'
             }`}
         >
-            <div className="max-w-[1440px] mx-auto px-5 sm:px-8 lg:px-12 h-[72px] flex items-center justify-between gap-4">
+            <div className="max-w-[1440px] mx-auto px-4 sm:px-8 lg:px-12 h-[72px] flex items-center justify-between gap-3 sm:gap-4">
                 {/* Brand */}
                 <a
                     href="#top"
                     onClick={handleBrandClick}
-                    className="flex items-center gap-3 min-w-0 group focus-visible:outline-none"
+                    className="flex items-center gap-2.5 sm:gap-3 min-w-0 group focus-visible:outline-none"
                 >
                     <img
                         src={logoSrc}
@@ -83,14 +83,14 @@ export default function PortalHeader({
                                 setLogoSrc('/assets/tdmu-logo.svg');
                             }
                         }}
-                        className="h-9 w-auto max-w-[116px] object-contain shrink-0 transition-transform duration-200 group-hover:scale-[1.02]"
+                        className="h-8 sm:h-9 w-auto max-w-[92px] sm:max-w-[116px] object-contain shrink-0 transition-transform duration-200 group-hover:scale-[1.02]"
                     />
                     <span className="hidden sm:block h-6 w-px bg-slate-200 shrink-0" aria-hidden="true" />
                     <div className="min-w-0 leading-tight">
-                        <div className="text-[14.5px] font-bold text-slate-900 tracking-tight truncate">
+                        <div className="text-[13.5px] sm:text-[14.5px] font-bold text-slate-900 tracking-tight truncate">
                             {configuration?.siteTitle || 'Hệ thống Quản lý Đồ án'}
                         </div>
-                        <div className="text-[12px] text-slate-500 truncate">
+                        <div className="text-[11.5px] sm:text-[12px] text-slate-500 truncate">
                             {configuration?.institutionName || 'Viện Công nghệ Số'}
                         </div>
                     </div>

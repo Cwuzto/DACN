@@ -20,6 +20,7 @@ import BMSubmissionViewer from '../forms/BMSubmissionViewer';
 import { useQueryClient } from '@tanstack/react-query';
 import useAuthStore from '../../stores/authStore';
 import { queryKeys } from '../../query/queryKeys';
+import useMobileViewport from '../../hooks/useMobileViewport';
 
 const { TextArea } = Input;
 
@@ -35,6 +36,7 @@ export default function OutlineReviewModal({
     const [submitting, setSubmitting] = useState(false);
     const [selectedDecision, setSelectedDecision] = useState('PASSED');
     const [aiFeedbackLoading, setAiFeedbackLoading] = useState(false);
+    const { isMobile } = useMobileViewport();
     const user = useAuthStore((state) => state.user);
     const scope = queryKeys.scope(user);
     const queryClient = useQueryClient();
@@ -181,7 +183,7 @@ export default function OutlineReviewModal({
             onCancel={onClose}
             footer={null}
             destroyOnHidden
-            width={720}
+            width={isMobile ? 'calc(100vw - 16px)' : 720}
         >
             <div className="space-y-4 pt-2">
                 <Alert
@@ -288,7 +290,7 @@ export default function OutlineReviewModal({
                             >
                                 <Radio
                                     value="PASSED"
-                                    className="p-3 rounded-lg border border-slate-200 hover:border-emerald-400 bg-emerald-50/20"
+                                    className="p-3 rounded-lg border border-slate-200 hover:border-emerald-400 bg-emerald-50/20 !whitespace-normal"
                                 >
                                     <div className="ml-1">
                                         <div className="font-semibold text-emerald-700 flex items-center gap-1.5">
@@ -302,7 +304,7 @@ export default function OutlineReviewModal({
 
                                 <Radio
                                     value="REVISION_REQUIRED"
-                                    className="p-3 rounded-lg border border-slate-200 hover:border-amber-400 bg-amber-50/20"
+                                    className="p-3 rounded-lg border border-slate-200 hover:border-amber-400 bg-amber-50/20 !whitespace-normal"
                                 >
                                     <div className="ml-1">
                                         <div className="font-semibold text-amber-700 flex items-center gap-1.5">
@@ -316,7 +318,7 @@ export default function OutlineReviewModal({
 
                                 <Radio
                                     value="FAIL"
-                                    className="p-3 rounded-lg border border-slate-200 hover:border-rose-400 bg-rose-50/20"
+                                    className="p-3 rounded-lg border border-slate-200 hover:border-rose-400 bg-rose-50/20 !whitespace-normal"
                                 >
                                     <div className="ml-1">
                                         <div className="font-semibold text-rose-700 flex items-center gap-1.5">
@@ -333,7 +335,7 @@ export default function OutlineReviewModal({
                         <Form.Item
                             name="feedback"
                             label={
-                                <div className="flex items-center justify-between w-full">
+                                <div className="flex flex-wrap items-center justify-between gap-2 w-full">
                                     <span className="text-xs font-semibold text-slate-700">
                                         Ý kiến nhận xét & Hướng dẫn chỉnh sửa của Hội đồng:
                                         {(selectedDecision === 'REVISION_REQUIRED' || selectedDecision === 'FAIL') && (
@@ -374,7 +376,7 @@ export default function OutlineReviewModal({
                             />
                         </Form.Item>
 
-                        <div className="flex justify-end gap-3 pt-3 border-t border-slate-200">
+                        <div className="flex flex-wrap justify-end gap-3 pt-3 border-t border-slate-200">
                             <Button onClick={onClose} disabled={submitting}>
                                 Đóng
                             </Button>

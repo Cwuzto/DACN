@@ -1,5 +1,7 @@
 import api from './api';
 
+const AI_REQUEST_TIMEOUT_MS = 180000;
+
 const wrapServiceError = (error, fallbackMessage) => {
     if (error?.success === false) return error;
     return { success: false, message: fallbackMessage };
@@ -12,7 +14,7 @@ const aiService = {
      */
     analyzeBM01: async (payload) => {
         try {
-            return await api.post('/ai/bm01-copilot', payload, { timeout: 120000 });
+            return await api.post('/ai/bm01-copilot', payload, { timeout: AI_REQUEST_TIMEOUT_MS });
         } catch (error) {
             throw wrapServiceError(error, 'Không thể đánh giá đề cương với AI');
         }
@@ -24,7 +26,7 @@ const aiService = {
      */
     checkTopicSimilarity: async (payload) => {
         try {
-            return await api.post('/ai/topic-similarity', payload);
+            return await api.post('/ai/topic-similarity', payload, { timeout: AI_REQUEST_TIMEOUT_MS });
         } catch (error) {
             throw wrapServiceError(error, 'Không thể kiểm tra tính mới đề tài với AI');
         }
@@ -36,7 +38,7 @@ const aiService = {
      */
     crossCheckArchive: async (registrationId) => {
         try {
-            return await api.post('/ai/cross-check-archive', { registrationId });
+            return await api.post('/ai/cross-check-archive', { registrationId }, { timeout: AI_REQUEST_TIMEOUT_MS });
         } catch (error) {
             throw wrapServiceError(error, 'Không thể đối soát hồ sơ lưu chiểu với AI');
         }
@@ -48,7 +50,7 @@ const aiService = {
      */
     generateFeedback: async (payload) => {
         try {
-            return await api.post('/ai/generate-feedback', payload, { timeout: 120000 });
+            return await api.post('/ai/generate-feedback', payload, { timeout: AI_REQUEST_TIMEOUT_MS });
         } catch (error) {
             throw wrapServiceError(error, 'Không thể tạo gợi ý nhận xét với AI');
         }
@@ -60,7 +62,7 @@ const aiService = {
      */
     generateDefenseQuestions: async (payload) => {
         try {
-            return await api.post('/ai/generate-defense-questions', payload);
+            return await api.post('/ai/generate-defense-questions', payload, { timeout: AI_REQUEST_TIMEOUT_MS });
         } catch (error) {
             throw wrapServiceError(error, 'Không thể tạo câu hỏi phản biện với AI');
         }
@@ -72,7 +74,7 @@ const aiService = {
      */
     chatRegulation: async (payload) => {
         try {
-            return await api.post('/ai/regulation-chat', payload, { timeout: 120000 });
+            return await api.post('/ai/regulation-chat', payload, { timeout: AI_REQUEST_TIMEOUT_MS });
         } catch (error) {
             throw wrapServiceError(error, 'Không thể tra cứu quy chế học vụ với AI');
         }
@@ -84,7 +86,7 @@ const aiService = {
      */
     generateBM04Suggestions: async (payload) => {
         try {
-            return await api.post('/ai/bm04-suggestion', payload);
+            return await api.post('/ai/bm04-suggestion', payload, { timeout: AI_REQUEST_TIMEOUT_MS });
         } catch (error) {
             throw wrapServiceError(error, 'Không thể tạo gợi ý Phiếu nhận xét từ AI');
         }

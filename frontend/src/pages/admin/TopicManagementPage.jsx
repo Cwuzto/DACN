@@ -23,6 +23,7 @@ import { useTopics, useTopicMutation, useProjectCatalogs } from '../../queries/t
 import { useSemesters } from '../../queries/semesterQueries';
 import { usePublicLecturers } from '../../queries/userQueries';
 import QueryPanel from '../../components/common/QueryPanel';
+import useMobileViewport from '../../hooks/useMobileViewport';
 
 const { TextArea } = Input;
 
@@ -38,6 +39,7 @@ function TopicManagementPage() {
     const [searchParams] = useSearchParams();
     const user = useAuthStore((state) => state.user);
     const scope = queryKeys.scope(user);
+    const { isMobile } = useMobileViewport();
 
     const [searchText, setSearchText] = useState('');
     const [statusFilter, setStatusFilter] = useState(() => {
@@ -587,26 +589,26 @@ function TopicManagementPage() {
 
                 {/* Filter Controls Row */}
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-1">
-                    <div className="flex items-center gap-2 flex-wrap sm:flex-nowrap flex-1">
+                    <div className="flex items-center gap-2 flex-wrap sm:flex-nowrap flex-1 w-full sm:w-auto min-w-0">
                         <Input
                             placeholder="Tìm kiếm mã đề tài, tên đề tài, GVHD..."
                             prefix={<SearchOutlined className="text-slate-500" />}
                             value={searchText}
                             onChange={(e) => setSearchText(e.target.value)}
                             allowClear
-                            className="w-full sm:w-72"
+                            className="w-full sm:w-72 min-w-0"
                         />
                         <Select
                             value={effectiveCatalogFilter}
                             onChange={setCatalogFilter}
-                            style={{ minWidth: 190 }}
+                            className="w-full sm:w-[200px] min-w-0"
                             placeholder="Loại đồ án"
                             options={catalogs.map((c) => ({ value: c.id, label: `${c.code} - ${c.name}` }))}
                         />
                         <Select
                             value={semesterFilter}
                             onChange={setSemesterFilter}
-                            style={{ minWidth: 210 }}
+                            className="w-full sm:w-[210px] min-w-0"
                             options={[
                                 { value: 'all', label: 'Tất cả học kỳ' },
                                 ...semesters,
@@ -633,6 +635,7 @@ function TopicManagementPage() {
                             size: 'small',
                         }}
                         size="middle"
+                        scroll={{ x: 'max-content' }}
                         locale={{
                             emptyText: (
                                 <div className="py-12 text-center text-slate-500 font-medium">
@@ -656,7 +659,7 @@ function TopicManagementPage() {
                     </div>
                 }
                 placement="right"
-                size={560}
+                size={isMobile ? '100vw' : 560}
                 onClose={() => setDrawerOpen(false)}
                 open={drawerOpen}
                 extra={
@@ -786,7 +789,7 @@ function TopicManagementPage() {
                                 </div>
                             ) : (
                             <div className="p-4 bg-amber-50/70 border border-amber-200 rounded-xl space-y-3 pt-3">
-                                <div className="flex items-center justify-between">
+                                <div className="flex items-center justify-between flex-wrap gap-2">
                                     <div className="font-bold text-amber-900 text-xs flex items-center gap-1.5">
                                         <CheckCircleOutlined /> Thẩm định chuyên môn đề tài:
                                     </div>
@@ -872,7 +875,7 @@ function TopicManagementPage() {
                     <Form.Item
                         name="title"
                         label={(
-                            <div className="flex items-center justify-between w-full">
+                            <div className="flex items-center justify-between w-full flex-wrap gap-2">
                                 <span>Tên đề tài tiếng Việt</span>
                                 <Button
                                     size="small"

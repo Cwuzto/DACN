@@ -691,9 +691,9 @@ export default function LecturerStudentGuidancePage({ mode: modeProp }) {
     })();
 
     return (
-        <div className="mx-auto max-w-6xl space-y-5 pb-10">
+        <div className="mx-auto max-w-6xl space-y-5 pb-10 min-w-0">
             {/* Hero Header Card — Nordic Precision / Pine Teal */}
-            <header className="rounded-2xl bg-white border border-slate-200/80 shadow-sm p-5">
+            <header className="rounded-2xl bg-white border border-slate-200/80 shadow-sm p-4 sm:p-5">
                 <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
                     <div className="min-w-0 flex-1 space-y-3">
                         <div className="flex flex-wrap items-center gap-2.5">
@@ -701,6 +701,7 @@ export default function LecturerStudentGuidancePage({ mode: modeProp }) {
                                 size="small"
                                 icon={<ArrowLeftOutlined aria-hidden="true" />}
                                 onClick={handleBack}
+                                className="min-h-[40px] sm:min-h-0"
                             >
                                 Quay lại
                             </Button>
@@ -753,13 +754,13 @@ export default function LecturerStudentGuidancePage({ mode: modeProp }) {
 
                     {/* Top-right Action Group */}
                     {(showProgressLogButton || eligiblePrintCodes.length > 0) && (
-                        <div className="flex flex-wrap items-center gap-2.5 shrink-0 lg:pt-0.5">
+                        <div className="flex flex-wrap items-center gap-2.5 shrink-0 w-full lg:w-auto lg:pt-0.5">
                             {showProgressLogButton && (
                                 <Button
                                     type="primary"
                                     icon={<EditOutlined aria-hidden="true" />}
                                     onClick={() => navigate(`/lecturer/progress?registrationId=${registration.id}`)}
-                                    className="!bg-[#0F766E] hover:!bg-[#115E59] font-semibold shadow-xs"
+                                    className="min-h-[40px] sm:min-h-0 !bg-[#0F766E] hover:!bg-[#115E59] font-semibold shadow-xs"
                                 >
                                     Ghi nhật ký
                                 </Button>
@@ -775,6 +776,7 @@ export default function LecturerStudentGuidancePage({ mode: modeProp }) {
                                             title: 'In toàn bộ biểu mẫu đủ điều kiện',
                                         })
                                     }
+                                    className="min-h-[40px] sm:min-h-0"
                                 >
                                     In toàn bộ
                                 </Button>
@@ -862,9 +864,9 @@ export default function LecturerStudentGuidancePage({ mode: modeProp }) {
                             <Button
                                 icon={<EyeOutlined />}
                                 onClick={() => setDecisionModalOpen(true)}
-                                className="self-start sm:self-center shrink-0 font-medium border-[#CBD5E1] text-[#1E293B] hover:border-[#059669] hover:text-[#059669]"
+                                className="self-start sm:self-center shrink-0 min-h-[40px] sm:min-h-0 font-medium border-[#CBD5E1] text-[#1E293B] hover:border-[#059669] hover:text-[#059669]"
                             >
-                                Xem Quyết định &amp; In A4
+                                Xem Quyết định & In A4
                             </Button>
                         )}
                     </div>
@@ -901,7 +903,7 @@ export default function LecturerStudentGuidancePage({ mode: modeProp }) {
                             type="primary"
                             icon={<ArrowRightOutlined aria-hidden="true" />}
                             onClick={() => handleAction(nextAction, formMap.get(nextAction.params?.formCode))}
-                            className="self-start sm:self-center !bg-[#0F766E] hover:!bg-[#115E59] shadow-xs"
+                            className="self-start sm:self-center min-h-[40px] sm:min-h-0 !bg-[#0F766E] hover:!bg-[#115E59] shadow-xs"
                         >
                             Thực hiện ngay
                         </Button>

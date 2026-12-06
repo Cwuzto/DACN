@@ -8,7 +8,6 @@ import {
     Tag,
     Radio,
     Input,
-    Space,
 } from 'antd';
 import {
     FileDoneOutlined,
@@ -331,16 +330,16 @@ export default function StudentProgressActions({
             )}
 
             {/* Action Bar */}
-            <Space orientation="horizontal" size="small" wrap>
+            <div className="flex flex-wrap items-center gap-2">
                 {/* BM03 48h Ack Button */}
                 {isBm03AckPending && (
                     <Button
                         type="primary"
                         icon={<FileDoneOutlined />}
                         onClick={() => setBm03AckModalOpen(true)}
-                        className="bg-teal-700 hover:bg-teal-800"
+                        className="bg-teal-700 hover:bg-teal-800 min-h-[40px] sm:min-h-0"
                     >
-                        Ký xác nhận Phiếu theo dõi tiến độ
+                        Ký xác nhận
                     </Button>
                 )}
 
@@ -354,6 +353,7 @@ export default function StudentProgressActions({
                                 onClick={() =>
                                     setExpandedSessionKeys(isAllExpanded ? [] : allSessionKeys)
                                 }
+                                className="min-h-[40px] sm:min-h-0"
                             >
                                 {isAllExpanded ? 'Thu gọn tất cả buổi' : `Mở tất cả (${activeMeetingLogs.length} buổi)`}
                             </Button>
@@ -363,8 +363,9 @@ export default function StudentProgressActions({
                             type={!isBm03AckPending ? 'primary' : 'default'}
                             icon={<PrinterOutlined />}
                             onClick={handleOpenBM03Print}
+                            className="min-h-[40px] sm:min-h-0"
                         >
-                            In Phiếu theo dõi tiến độ
+                            In phiếu
                         </Button>
                     </>
                 )}
@@ -374,8 +375,9 @@ export default function StudentProgressActions({
                     <Button
                         icon={kind === 'BM03_APPEAL' ? <AuditOutlined /> : <SafetyCertificateOutlined />}
                         onClick={() => handleOpenCheckpoint()}
+                        className="min-h-[40px] sm:min-h-0"
                     >
-                        {kind === 'BM03_APPEAL' ? 'Gửi giải trình checkpoint' : 'Ký biên bản checkpoint'}
+                        {kind === 'BM03_APPEAL' ? 'Gửi giải trình' : 'Ký biên bản'}
                     </Button>
                 )}
 
@@ -386,6 +388,7 @@ export default function StudentProgressActions({
                             icon={<EyeOutlined />}
                             onClick={handleViewBM04}
                             loading={bm04Loading}
+                            className="min-h-[40px] sm:min-h-0"
                         >
                             Xem Phiếu nhận xét
                         </Button>
@@ -393,12 +396,13 @@ export default function StudentProgressActions({
                         <Button
                             icon={<PrinterOutlined />}
                             onClick={handleOpenBM04Print}
+                            className="min-h-[40px] sm:min-h-0"
                         >
                             In Phiếu nhận xét
                         </Button>
                     </>
                 )}
-            </Space>
+            </div>
 
             {/* Inline Bento Session Accordion (không dùng Drawer che màn hình) */}
             {hasBm03Data && activeMeetingLogs.length > 0 && (
@@ -443,7 +447,7 @@ export default function StudentProgressActions({
                                                 {entry.meetingDate ? dayjs(entry.meetingDate).format('DD/MM/YYYY') : '---'}
                                             </span>
                                             {entry.locationOrLink && (
-                                                <span className="inline-flex items-center gap-1 text-xs text-slate-500">
+                                                <span className="inline-flex items-center gap-1 text-xs text-slate-500 break-all">
                                                     {isOnline ? <VideoCameraOutlined /> : <EnvironmentOutlined />}
                                                     {isOnline ? 'Trực tuyến' : 'Trực tiếp'}: {entry.locationOrLink}
                                                 </span>
@@ -744,13 +748,14 @@ export default function StudentProgressActions({
                         </div>
                     )}
 
-                    <div className="flex justify-end gap-2 pt-3 border-t border-slate-200">
+                    <div className="flex flex-wrap justify-end gap-2 pt-3 border-t border-slate-200">
                         <Button
                             icon={<CloseOutlined />}
                             onClick={() => {
                                 setBm03AckModalOpen(false);
                                 setBm03AckTouched(false);
                             }}
+                            className="min-h-[40px] sm:min-h-0"
                         >
                             Đóng
                         </Button>
@@ -760,7 +765,7 @@ export default function StudentProgressActions({
                                 icon={<CheckCircleOutlined />}
                                 loading={ackSubmitting}
                                 onClick={() => handleStudentAckBM03('ACKNOWLEDGED')}
-                                className="bg-teal-700 hover:bg-teal-800"
+                                className="bg-teal-700 hover:bg-teal-800 min-h-[40px] sm:min-h-0"
                             >
                                 Ký xác nhận đã biết
                             </Button>
@@ -771,7 +776,7 @@ export default function StudentProgressActions({
                                 icon={<FileDoneOutlined />}
                                 loading={ackSubmitting}
                                 onClick={() => handleStudentAckBM03('ACKNOWLEDGED_WITH_COMMENT')}
-                                className="bg-teal-700 hover:bg-teal-800"
+                                className="bg-teal-700 hover:bg-teal-800 min-h-[40px] sm:min-h-0"
                             >
                                 Xác nhận kèm ý kiến
                             </Button>
@@ -783,6 +788,7 @@ export default function StudentProgressActions({
                                 icon={<CloseCircleOutlined />}
                                 loading={ackSubmitting}
                                 onClick={() => handleStudentAckBM03('DECLINED_TO_ACKNOWLEDGE')}
+                                className="min-h-[40px] sm:min-h-0"
                             >
                                 Xác nhận từ chối ký
                             </Button>
@@ -816,15 +822,20 @@ export default function StudentProgressActions({
                 open={bm04ViewerOpen}
                 onCancel={() => setBm04ViewerOpen(false)}
                 footer={
-                    <div className="flex justify-between items-center w-full">
+                    <div className="flex flex-wrap justify-between items-center gap-2 w-full">
                         <Button
                             icon={<PrinterOutlined />}
                             onClick={handleOpenBM04Print}
                             disabled={!isBm04Signed}
+                            className="min-h-[40px] sm:min-h-0"
                         >
                             In Phiếu nhận xét
                         </Button>
-                        <Button icon={<CloseOutlined />} onClick={() => setBm04ViewerOpen(false)}>
+                        <Button
+                            icon={<CloseOutlined />}
+                            onClick={() => setBm04ViewerOpen(false)}
+                            className="min-h-[40px] sm:min-h-0"
+                        >
                             Đóng
                         </Button>
                     </div>

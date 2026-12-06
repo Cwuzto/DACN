@@ -398,7 +398,7 @@ export default function HybridBMFormModal({
             className="hybrid-bm-modal"
             centered
         >
-            <div className="py-2 px-1">
+            <div className="py-1 px-0 sm:py-2 sm:px-1">
                 {/* Header */}
                 <div className="border-b border-slate-100 pb-4 mb-5">
                     <div className="inline-flex items-center gap-2 px-2.5 py-1 rounded bg-blue-50 text-blue-700 text-xs font-semibold mb-2">
@@ -552,7 +552,7 @@ export default function HybridBMFormModal({
                         />
                     ) : (
                         <div className="mb-6">
-                            <div className="flex items-center justify-between mb-2">
+                            <div className="flex flex-wrap items-center justify-between gap-1 mb-2">
                                 <span className="font-medium text-slate-700">
                                     Tệp đính kèm minh chứng {config.fileRequired && <span className="text-red-500">*</span>}
                                 </span>
@@ -563,12 +563,12 @@ export default function HybridBMFormModal({
 
                             {uploadedFile ? (
                                 <div className="space-y-3">
-                                    <div className="flex items-center justify-between p-3.5 bg-blue-50/60 border border-blue-200 rounded-lg">
-                                        <div className="flex items-center gap-3 overflow-hidden">
+                                    <div className="flex flex-wrap items-center justify-between gap-2 p-3 sm:p-3.5 bg-blue-50/60 border border-blue-200 rounded-lg">
+                                        <div className="flex items-center gap-3 min-w-0 flex-1 overflow-hidden">
                                             <div className="w-10 h-10 rounded-lg bg-blue-100 flex items-center justify-center text-blue-600 flex-shrink-0">
                                                 <FilePdfOutlined className="text-xl" />
                                             </div>
-                                            <div className="truncate">
+                                            <div className="min-w-0 truncate">
                                                 <div className="text-sm font-medium text-slate-800 truncate">{uploadedFile.name}</div>
                                                 {(previewObjectUrl || uploadedFile.url) && (
                                                     <a
@@ -582,13 +582,14 @@ export default function HybridBMFormModal({
                                                 )}
                                             </div>
                                         </div>
-                                        <Space size="small">
+                                        <Space size="small" wrap>
                                             {isBM01Form && (previewObjectUrl || uploadedFile.url) && (
                                                 <Button
                                                     type="default"
                                                     size="small"
                                                     icon={previewVisible ? <EyeInvisibleOutlined /> : <EyeOutlined />}
                                                     onClick={() => setPreviewVisible((prev) => !prev)}
+                                                    className="min-h-[36px] sm:min-h-0"
                                                 >
                                                     {previewVisible ? 'Ẩn xem trước' : 'Xem trước PDF'}
                                                 </Button>
@@ -602,6 +603,7 @@ export default function HybridBMFormModal({
                                                     revokePreviewObjectUrl();
                                                 }}
                                                 size="small"
+                                                className="min-h-[36px] sm:min-h-0"
                                             >
                                                 Xóa
                                             </Button>
@@ -616,7 +618,7 @@ export default function HybridBMFormModal({
                                             <iframe
                                                 title="Xem trước PDF Đề cương đề tài ĐATN"
                                                 src={`${(previewObjectUrl || uploadedFile.url).split('#')[0]}#navpanes=0&zoom=90`}
-                                                className="w-full h-72 bg-white"
+                                                className="w-full h-56 sm:h-72 bg-white"
                                             />
                                         </div>
                                     )}
@@ -652,23 +654,27 @@ export default function HybridBMFormModal({
                                     icon={<RobotOutlined />}
                                     onClick={handleRunCopilot}
                                     loading={copilotLoading}
-                                    className="border-teal-500 text-teal-700 hover:text-teal-800 hover:border-teal-600 font-medium"
+                                    className="border-teal-500 text-teal-700 hover:text-teal-800 hover:border-teal-600 font-medium min-h-[40px] sm:min-h-0"
                                 >
                                     Đánh giá đề cương với AI
                                 </Button>
                             )}
                         </div>
-                        <div className="flex items-center gap-3">
-                            <Button onClick={onClose} disabled={submitting} className="rounded-lg">
+                        <div className="flex flex-wrap items-center justify-end gap-2 sm:gap-3 w-full sm:w-auto">
+                            <Button
+                                onClick={onClose}
+                                disabled={submitting}
+                                className="rounded-lg min-h-[40px] sm:min-h-0"
+                            >
                                 Hủy bỏ
                             </Button>
                             <Button
                                 type="primary"
                                 htmlType="submit"
                                 loading={submitting || uploading}
-                                className="bg-[#0052a3] hover:bg-[#004080] rounded-lg px-6 font-medium shadow-sm"
+                                className="bg-[#0052a3] hover:bg-[#004080] rounded-lg px-5 sm:px-6 font-medium shadow-sm min-h-[40px] sm:min-h-0"
                             >
-                                {isBM01Form ? 'Xác nhận và nộp' : isBM02Form ? 'Xác nhận và nộp Đơn đăng ký đề tài ĐATN' : 'Nộp biểu mẫu'}
+                                {isBM01Form ? 'Xác nhận và nộp' : isBM02Form ? 'Xác nhận & nộp' : 'Nộp biểu mẫu'}
                             </Button>
                         </div>
                     </div>

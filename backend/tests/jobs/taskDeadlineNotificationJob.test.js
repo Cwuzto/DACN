@@ -197,4 +197,37 @@ describe('taskDeadlineNotificationJob', () => {
         expect(notifiedUserIds).not.toContain(311);
         expect(notifiedUserIds).toEqual(expect.arrayContaining([312, 212, 313, 213]));
     });
+
+    it('skips sending notifications when a template is explicitly disabled (isActive: false)', async () => {
+        const dueSoon = new Date(Date.now() + 2 * 60 * 60 * 1000);
+        prisma.task.findMany.mockResolvedValue([
+            {
+                id: 41,
+                title: 'Nộp báo cáo tuần 6',
+                dueDate: dueSoon,
+                registrationId: 91,
+                registration: { studentId: 221, topic: { mentorId: 321 } },
+            },
+        ]);
+        notificationTemplateService.getTemplateByKey.mockImplementation((key) => {
+            if (key === 'TASK_UPCOMING_DEADLINE') return { key, isActive: false };
+            return { key, isActive: true, title: 'Nhắc {TASK_TITLE}', content: 'Hạn {DUE_AT}' };
+        });
+        safeNotify.mockResolvedValue({ ok: true, created: { id: 12 } });
+
+        const result = await processDeadlineNotifications();
+
+        expect(result).toEqual({
+            scanned: 1,
+            mentorUpcoming: 0,
+            studentUpcoming: 1,
+            mentorOverdue: 0,
+            studentOverdue: 0,
+        });
+        expect(safeNotify).toHaveBeenCalledTimes(1);
+        expect(safeNotify).toHaveBeenCalledWith(
+            expect.objectContaining({ userId: 221 }),
+            'taskDeadlineUpcomingStudent',
+        );
+    });
 });

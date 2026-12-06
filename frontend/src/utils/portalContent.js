@@ -36,10 +36,10 @@ export const DEFAULT_SECTIONS = {
             'Tìm kiếm giảng viên hướng dẫn theo chuyên môn, lĩnh vực nghiên cứu và chỉ tiêu tiếp nhận sinh viên trong học kỳ.',
     },
     templates: {
-        eyebrow: 'Tài nguyên & Biểu mẫu',
-        title: 'Hệ thống các biểu mẫu ĐATN chuẩn',
+        eyebrow: 'Tài nguyên & Hướng dẫn',
+        title: 'Tài liệu & Hướng dẫn Đồ án',
         description:
-            'Tải về đầy đủ các biểu mẫu học vụ chính thức áp dụng thống nhất trong suốt quá trình thực hiện đồ án.',
+            'Tải về mẫu Đề cương BM01, mẫu quyển báo cáo Word, slide thuyết trình và quy chế áp dụng chung. Các biểu mẫu trực tuyến (BM02, BM02-A, BM03, BM04, BM05) được thực hiện trực tiếp trong hệ thống sau khi đăng nhập.',
     },
     announcements: {
         eyebrow: 'Thông báo học vụ',
@@ -64,8 +64,8 @@ export const DEFAULT_CONFIGURATION = {
     heroSlogan: 'Cổng thông tin Đồ án Tốt nghiệp chính thức',
     heroTitle: 'Khởi đầu Đồ án Tốt nghiệp với Quy chuẩn Học thuật Số',
     heroDescription: 'Cổng thông tin chính thức dành cho sinh viên thực hiện Đồ án tốt nghiệp.',
-    primaryCtaLabel: 'Tra cứu Giảng viên & Hướng NC',
-    primaryCtaHref: '#faculty',
+    primaryCtaLabel: 'Đăng nhập hệ thống',
+    primaryCtaHref: '/login',
     secondaryCtaLabel: 'Xem lộ trình 6 chặng',
     secondaryCtaHref: '#roadmap',
     email: 'viencongngheso@tdmu.edu.vn',

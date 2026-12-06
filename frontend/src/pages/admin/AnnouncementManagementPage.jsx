@@ -1,5 +1,5 @@
 // src/pages/admin/AnnouncementManagementPage.jsx
-import { useState, useEffect, useCallback } from 'react';
+import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
     Table,
@@ -9,6 +9,7 @@ import {
     Input,
     Select,
     Switch,
+    Checkbox,
     Space,
     Tag,
     message,
@@ -30,7 +31,6 @@ import {
     NotificationOutlined,
     CheckCircleOutlined,
 } from '@ant-design/icons';
-import { announcementService } from '../../services/announcementService';
 import uploadService from '../../services/uploadService';
 import useAuthStore from '../../stores/authStore';
 import { queryKeys } from '../../query/queryKeys';
@@ -47,7 +47,7 @@ const CATEGORY_OPTIONS = [
     { value: 'NEWS', label: 'Tin tức & Sự kiện' },
 ];
 
-function AnnouncementManagementPage() {
+function AnnouncementManagementPage({ embedded = false }) {
     const navigate = useNavigate();
     const user = useAuthStore((state) => state.user);
     const scope = queryKeys.scope(user);
@@ -73,6 +73,7 @@ function AnnouncementManagementPage() {
     const [editingItem, setEditingItem] = useState(null);
     const [submitting, setSubmitting] = useState(false);
     const [form] = Form.useForm();
+    const watchedIsPublished = Form.useWatch('isPublished', form);
 
     // File upload state
     const [uploading, setUploading] = useState(false);
@@ -94,6 +95,7 @@ function AnnouncementManagementPage() {
             category: 'ANNOUNCEMENT',
             isPinned: false,
             isPublished: true,
+            notifyUsers: false,
         });
         setModalVisible(true);
     };
@@ -107,6 +109,7 @@ function AnnouncementManagementPage() {
             category: record.category || 'ANNOUNCEMENT',
             isPinned: record.isPinned,
             isPublished: record.isPublished,
+            notifyUsers: false,
         });
         setModalVisible(true);
     };
@@ -118,17 +121,28 @@ function AnnouncementManagementPage() {
 
             const payload = {
                 ...values,
+                notifyUsers: Boolean(values.isPublished && values.notifyUsers),
                 fileUrl: uploadedFile?.url || null,
                 fileName: uploadedFile?.name || null,
                 fileAssetId: uploadedFile?.fileAssetId || null,
             };
 
             if (editingItem) {
-                await announcementMutation.mutateAsync({ action: 'updateAnnouncement', args: [editingItem.id, payload] });
-                message.success('Cập nhật thông báo thành công!');
+                const res = await announcementMutation.mutateAsync({ action: 'updateAnnouncement', args: [editingItem.id, payload] });
+                const notifiedCount = res?.meta?.notifiedCount || 0;
+                message.success(
+                    notifiedCount > 0
+                        ? `Cập nhật thành công và đã gửi thông báo tới ${notifiedCount} tài khoản!`
+                        : 'Cập nhật thông báo thành công!'
+                );
             } else {
-                await announcementMutation.mutateAsync({ action: 'createAnnouncement', args: [payload] });
-                message.success('Tạo thông báo thành công!');
+                const res = await announcementMutation.mutateAsync({ action: 'createAnnouncement', args: [payload] });
+                const notifiedCount = res?.meta?.notifiedCount || 0;
+                message.success(
+                    notifiedCount > 0
+                        ? `Tạo bản tin thành công và đã gửi thông báo tới ${notifiedCount} tài khoản!`
+                        : 'Tạo thông báo thành công!'
+                );
             }
 
             setModalVisible(false);
@@ -341,13 +355,15 @@ function AnnouncementManagementPage() {
 
     return (
         <div className="space-y-5">
-            <PageHeader
-                icon={<NotificationOutlined />}
-                accent="rose"
-                title="Bản tin & Quyết định Học vụ Portal"
-                subtitle="Soạn thảo, ghim ưu tiên và công bố thông báo, quyết định học vụ trực tiếp lên trang chủ Portal."
-                actions={
-                    <>
+            {embedded ? (
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                        <h3 className="text-base font-bold text-slate-900">Bản tin &amp; Quyết định học vụ công khai</h3>
+                        <p className="text-xs text-slate-500 mt-0.5">
+                            Soạn thảo, ghim ưu tiên và công bố thông báo, quyết định trực tiếp lên trang chủ Portal.
+                        </p>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2">
                         <Button
                             icon={<ReloadOutlined />}
                             onClick={() => announcementsQuery.refetch()}
@@ -363,31 +379,58 @@ function AnnouncementManagementPage() {
                                 Soạn bản tin Portal
                             </Button>
                         </AuthorizedAction>
-                    </>
-                }
-            />
-
-            {/* Quick Navigation Banner to BM01-BM05 Templates */}
-            <Alert
-                type="info"
-                showIcon
-                className="rounded-2xl border-blue-200/80 bg-blue-50/70"
-                title={
-                    <div className="flex flex-wrap items-center justify-between gap-3">
-                        <div className="text-xs sm:text-sm text-slate-700">
-                            <b>Đang ở: Quản lý Bản tin &amp; Quyết định Portal.</b> Nếu bạn cần tạo, tải lên file Word/PDF hoặc công bố <b>các biểu mẫu ĐATN</b> để sinh viên tải về ở chân trang, hãy chuyển sang khu vực Biểu mẫu Portal.
-                        </div>
-                        <Button
-                            type="primary"
-                            size="small"
-                            onClick={() => navigate('/admin/portal?tab=TEMPLATE')}
-                            className="shrink-0"
-                        >
-                            Quản lý các biểu mẫu ĐATN
-                        </Button>
                     </div>
-                }
-            />
+                </div>
+            ) : (
+                <>
+                    <PageHeader
+                        icon={<NotificationOutlined />}
+                        accent="rose"
+                        title="Bản tin & Quyết định Học vụ Portal"
+                        subtitle="Soạn thảo, ghim ưu tiên và công bố thông báo, quyết định học vụ trực tiếp lên trang chủ Portal."
+                        actions={
+                            <>
+                                <Button
+                                    icon={<ReloadOutlined />}
+                                    onClick={() => announcementsQuery.refetch()}
+                                >
+                                    Làm mới
+                                </Button>
+                                <AuthorizedAction feature="announcements" action="create">
+                                    <Button
+                                        type="primary"
+                                        icon={<PlusOutlined />}
+                                        onClick={openCreateModal}
+                                    >
+                                        Soạn bản tin Portal
+                                    </Button>
+                                </AuthorizedAction>
+                            </>
+                        }
+                    />
+
+                    <Alert
+                        type="info"
+                        showIcon
+                        className="rounded-2xl border-blue-200/80 bg-blue-50/70"
+                        title={
+                            <div className="flex flex-wrap items-center justify-between gap-3">
+                                <div className="text-xs sm:text-sm text-slate-700">
+                                    <b>Đang ở: Quản lý Bản tin &amp; Quyết định Portal.</b> Bạn có thể quản lý toàn bộ giao diện, tài liệu và bản tin Portal trong cùng một màn hình thống nhất.
+                                </div>
+                                <Button
+                                    type="primary"
+                                    size="small"
+                                    onClick={() => navigate('/admin/portal?tab=TEMPLATE')}
+                                    className="shrink-0"
+                                >
+                                    Mở Studio Cổng thông tin
+                                </Button>
+                            </div>
+                        }
+                    />
+                </>
+            )}
 
             {/* 3 KPI Cards */}
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
@@ -427,7 +470,7 @@ function AnnouncementManagementPage() {
             <div className="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-4 lg:p-5 space-y-4">
                 {/* Filter Toolbar */}
                 <div className="flex flex-wrap items-center justify-between gap-3">
-                    <div className="flex flex-wrap items-center gap-3 flex-1">
+                    <div className="flex flex-wrap items-center gap-3 flex-1 min-w-0 w-full sm:w-auto">
                         <Input
                             placeholder="Tìm kiếm theo tiêu đề thông báo..."
                             prefix={<SearchOutlined className="text-slate-500" />}
@@ -435,7 +478,7 @@ function AnnouncementManagementPage() {
                             onChange={(e) => setSearchText(e.target.value)}
                             onPressEnter={handleSearch}
                             allowClear
-                            style={{ maxWidth: 360, minWidth: 240 }}
+                            className="w-full sm:w-[240px] sm:max-w-[360px] sm:flex-1 min-w-0"
                         />
                         <Select
                             placeholder="Tất cả phân loại"
@@ -443,7 +486,7 @@ function AnnouncementManagementPage() {
                             value={filterCategory}
                             onChange={(val) => setFilterCategory(val)}
                             options={CATEGORY_OPTIONS}
-                            style={{ minWidth: 180 }}
+                            className="w-full sm:w-[180px] min-w-0"
                         />
                     </div>
                     <span className="text-xs text-slate-500">
@@ -514,7 +557,7 @@ function AnnouncementManagementPage() {
                             <Select options={CATEGORY_OPTIONS} />
                         </Form.Item>
 
-                        <div className="flex gap-6 items-center pb-5">
+                        <div className="flex flex-wrap gap-6 items-center pb-5">
                             <Form.Item name="isPinned" label="Ghim lên đầu" valuePropName="checked" className="mb-0">
                                 <Switch checkedChildren="Có" unCheckedChildren="Không" />
                             </Form.Item>
@@ -524,9 +567,15 @@ function AnnouncementManagementPage() {
                         </div>
                     </div>
 
+                    <Form.Item name="notifyUsers" valuePropName="checked" className="mb-3">
+                        <Checkbox disabled={!watchedIsPublished}>
+                            Đồng thời gửi thông báo vào tài khoản người dùng (chuông thông báo trong hệ thống)
+                        </Checkbox>
+                    </Form.Item>
+
                     {/* File Attachment */}
                     <Form.Item label="Tài liệu / File đính kèm">
-                        <div className="flex items-center gap-3">
+                        <div className="flex flex-wrap items-center gap-3">
                             <label className="inline-flex items-center gap-2 px-3.5 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg cursor-pointer transition-colors text-xs font-semibold border border-slate-200">
                                 <FileTextOutlined />
                                 <span>{uploading ? 'Đang tải lên...' : 'Chọn file tài liệu'}</span>

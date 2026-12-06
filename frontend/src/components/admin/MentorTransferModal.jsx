@@ -99,19 +99,19 @@ export default function MentorTransferModal({
                 />
 
                 <div className="bg-slate-50 border border-slate-200/80 rounded-lg p-3 text-sm space-y-1">
-                    <div className="flex justify-between">
+                    <div className="flex flex-wrap justify-between gap-1">
                         <span className="text-slate-500">Đề tài:</span>
-                        <span className="font-semibold text-slate-800 text-right max-w-[340px] truncate">
+                        <span className="font-semibold text-slate-800 text-right max-w-full sm:max-w-[340px] truncate">
                             {registration?.effectiveTitleSnapshot || registration?.topic?.title || 'Chưa có tên'}
                         </span>
                     </div>
-                    <div className="flex justify-between">
+                    <div className="flex flex-wrap justify-between gap-1">
                         <span className="text-slate-500">Sinh viên thực hiện:</span>
                         <span className="font-medium text-slate-700">
                             {registration?.student?.fullName} ({registration?.student?.code})
                         </span>
                     </div>
-                    <div className="flex justify-between">
+                    <div className="flex flex-wrap justify-between gap-1">
                         <span className="text-slate-500">GVHD Hiện tại:</span>
                         <span className="font-semibold text-amber-700">
                             {registration?.topic?.mentor?.user?.fullName || registration?.topic?.mentorName || 'Chưa gán'}

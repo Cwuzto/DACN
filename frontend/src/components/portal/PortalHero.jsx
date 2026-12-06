@@ -90,7 +90,7 @@ function HeroAppFrame({
             aria-label="Mô phỏng không gian theo dõi đồ án"
         >
             {/* Window Top Bar */}
-            <div className="px-5 py-3.5 bg-white/[0.04] border-b border-white/10 flex items-center justify-between gap-3">
+            <div className="px-4 sm:px-5 py-3 sm:py-3.5 bg-white/[0.04] border-b border-white/10 flex items-center justify-between gap-2 sm:gap-3">
                 <div className="flex items-center gap-2 min-w-0">
                     <span className="w-2.5 h-2.5 rounded-full bg-white/20 shrink-0" aria-hidden="true" />
                     <span className="w-2.5 h-2.5 rounded-full bg-white/20 shrink-0" aria-hidden="true" />
@@ -109,7 +109,7 @@ function HeroAppFrame({
             </div>
 
             {/* Frame Body */}
-            <div className="p-5 sm:p-6 space-y-5">
+            <div className="p-4 sm:p-6 space-y-4 sm:space-y-5">
                 {/* Mini 6-Stage Diagram */}
                 <div>
                     <div className="flex items-center justify-between gap-2 mb-3">
@@ -121,7 +121,7 @@ function HeroAppFrame({
                         </span>
                     </div>
 
-                    <div className="grid grid-cols-3 sm:grid-cols-6 gap-2">
+                    <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-2">
                         {visibleStages.map((stage, idx) => {
                             const stepNum = idx + 1;
                             const isDone = activeStep > stepNum;
@@ -294,14 +294,6 @@ export default function PortalHero({
             onEnterWorkspace?.();
             return;
         }
-        const href = configuration?.primaryCtaHref || '';
-        if (href.startsWith('#')) {
-            const targetId = href === '#faculty' ? 'lecturers' : href.slice(1);
-            if (targetId && document.getElementById(targetId)) {
-                onNavigateSection?.(targetId);
-                return;
-            }
-        }
         onOpenLogin?.();
     };
 
@@ -357,8 +349,8 @@ export default function PortalHero({
 
             {/* Main Hero Content */}
             <div className="relative z-10 flex-1 flex items-center">
-                <div className="w-full max-w-[1440px] mx-auto px-5 sm:px-8 lg:px-12 py-10 lg:py-12">
-                    <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
+                <div className="w-full max-w-[1440px] mx-auto px-4 sm:px-8 lg:px-12 py-8 sm:py-10 lg:py-12">
+                    <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-center">
                         {/* Left Column */}
                         <div className="lg:col-span-6 min-w-0">
                             {/* Semester / Slogan Pill */}
@@ -369,23 +361,23 @@ export default function PortalHero({
 
                             {/* Main Heading — clean white with subtle shadow, zero line overlap */}
                             <h1
-                                className="portal-enter portal-enter-d1 mt-5 text-3xl sm:text-4xl lg:text-[2.65rem] xl:text-[3rem] font-bold leading-[1.24] tracking-[-0.02em] text-white"
+                                className="portal-enter portal-enter-d1 mt-4 sm:mt-5 text-[1.75rem] sm:text-4xl lg:text-[2.65rem] xl:text-[3rem] font-bold leading-[1.24] tracking-[-0.02em] text-white break-words"
                                 style={{ textShadow: '0 2px 18px rgba(0, 0, 0, 0.22)' }}
                             >
                                 {configuration?.heroTitle || 'Khởi đầu Đồ án Tốt nghiệp với Quy chuẩn Học thuật Số'}
                             </h1>
 
                             {/* Description */}
-                            <p className="portal-enter portal-enter-d2 mt-4 text-[16px] sm:text-[17px] text-teal-50/90 leading-relaxed max-w-[54ch]">
+                            <p className="portal-enter portal-enter-d2 mt-3.5 sm:mt-4 text-[15px] sm:text-[17px] text-teal-50/90 leading-relaxed max-w-[54ch]">
                                 {configuration?.heroDescription || 'Cổng thông tin chính thức dành cho sinh viên và giảng viên thực hiện Đồ án Tốt nghiệp.'}
                             </p>
 
                             {/* CTAs (max 2) */}
-                            <div className="portal-enter portal-enter-d3 mt-7 flex flex-wrap items-center gap-3">
+                            <div className="portal-enter portal-enter-d3 mt-6 sm:mt-7 flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-3">
                                 <button
                                     type="button"
                                     onClick={handlePrimaryAction}
-                                    className="portal-btn inline-flex items-center justify-center gap-2 min-h-[46px] px-5 py-2.5 rounded-xl bg-white text-[#0f5f59] hover:bg-[#f0fdfa] text-[14.5px] font-semibold shadow-[0_8px_24px_rgba(0,0,0,0.18)] border-0 cursor-pointer"
+                                    className="portal-btn w-full sm:w-auto inline-flex items-center justify-center gap-2 min-h-[46px] px-5 py-2.5 rounded-xl bg-white text-[#0f5f59] hover:bg-[#f0fdfa] text-[14.5px] font-semibold shadow-[0_8px_24px_rgba(0,0,0,0.18)] border-0 cursor-pointer"
                                 >
                                     {isAuthenticated && user ? <AppstoreOutlined /> : <LoginOutlined />}
                                     <span>{primaryLabel}</span>
@@ -394,7 +386,7 @@ export default function PortalHero({
                                 <button
                                     type="button"
                                     onClick={handleScrollToRoadmap}
-                                    className="portal-btn inline-flex items-center justify-center gap-2 min-h-[46px] px-5 py-2.5 rounded-xl bg-white/10 text-white border border-white/40 hover:bg-white/20 backdrop-blur-sm text-[14.5px] font-semibold cursor-pointer"
+                                    className="portal-btn w-full sm:w-auto inline-flex items-center justify-center gap-2 min-h-[46px] px-5 py-2.5 rounded-xl bg-white/10 text-white border border-white/40 hover:bg-white/20 backdrop-blur-sm text-[14.5px] font-semibold cursor-pointer"
                                 >
                                     <span>{secondaryLabel}</span>
                                     <ArrowRightOutlined className="text-[13px] text-teal-100" />
@@ -402,7 +394,7 @@ export default function PortalHero({
                             </div>
 
                             {/* Live Metrics Strip with AnimatedCounter */}
-                            <div className="portal-enter portal-enter-d4 mt-9 pt-6 border-t border-white/15 grid grid-cols-2 sm:grid-cols-4 gap-4 sm:gap-0 sm:divide-x sm:divide-white/15">
+                            <div className="portal-enter portal-enter-d4 mt-8 sm:mt-9 pt-5 sm:pt-6 border-t border-white/15 grid grid-cols-2 sm:grid-cols-4 gap-3.5 sm:gap-0 sm:divide-x sm:divide-white/15">
                                 <div className="sm:pr-4 min-w-0">
                                     <div className="text-[12px] font-medium text-slate-300">Học kỳ hiện tại</div>
                                     <div

@@ -4,7 +4,6 @@ import {
     Input,
     Select,
     Button,
-    Table,
     Tag,
     Popconfirm,
     Alert,
@@ -19,6 +18,8 @@ import {
 import { useDelegations, useDelegationMutation } from '../../queries/delegationQueries';
 import { usePublicLecturers } from '../../queries/periodQueries';
 import { LECTURER_DEPARTMENT_OPTIONS } from '../../constants/academicUnits';
+import ResponsiveTable from '../common/ResponsiveTable';
+import useMobileViewport from '../../hooks/useMobileViewport';
 
 const DELEGATABLE_CAPABILITIES = [
     { value: 'BM02_REVIEW', label: 'Thẩm định Đơn đăng ký đề tài ĐATN' },
@@ -41,6 +42,7 @@ export default function AcademicDelegationDrawer({
     canAssignDelegations = false,
 }) {
     const [form] = Form.useForm();
+    const { isMobile } = useMobileViewport();
     const delegationMutation = useDelegationMutation(scope);
     const delegationsQuery = useDelegations(scope, open && canViewDelegations);
     const lecturersQuery = usePublicLecturers(scope, {}, open && canAssignDelegations);
@@ -89,7 +91,7 @@ export default function AcademicDelegationDrawer({
         <Drawer
             open={open && canViewDelegations}
             onClose={onClose}
-            size={640}
+            size={isMobile ? '100vw' : 680}
             title={
                 <Space>
                     <TeamOutlined />
@@ -137,6 +139,7 @@ export default function AcademicDelegationDrawer({
                             htmlType="submit"
                             icon={<PlusOutlined />}
                             loading={delegationMutation.isPending}
+                            className="w-full sm:w-auto min-h-[40px] sm:min-h-0"
                         >
                             Cấp ủy quyền
                         </Button>
@@ -151,12 +154,13 @@ export default function AcademicDelegationDrawer({
                     />
                 )}
 
-                <Table
+                <ResponsiveTable
                     rowKey="id"
                     size="small"
                     loading={delegationsQuery.isFetching}
                     dataSource={delegationsList}
                     pagination={false}
+                    mobileEmptyText="Chưa có ủy quyền chuyên môn nào."
                     columns={[
                         {
                             title: 'Người nhận',
@@ -197,6 +201,53 @@ export default function AcademicDelegationDrawer({
                               ]
                             : []),
                     ]}
+                    mobileCardRender={(d) => {
+                        const delegateeName = d.delegatee?.fullName || d.delegateeName || `#${d.delegateeId}`;
+                        const capOption = DELEGATABLE_CAPABILITIES.find((c) => c.value === d.capabilityCode);
+                        return (
+                            <div className="space-y-2 text-xs">
+                                <div className="flex items-start justify-between gap-2">
+                                    <div className="font-semibold text-sm text-slate-900 break-words">
+                                        {delegateeName}
+                                    </div>
+                                    <Tag color={d.status === 'ACTIVE' ? 'green' : 'default'} className="m-0 shrink-0">
+                                        {d.status}
+                                    </Tag>
+                                </div>
+                                <div className="flex flex-wrap items-center gap-1.5">
+                                    <Tag color="blue" className="m-0">{d.capabilityCode}</Tag>
+                                    {capOption && (
+                                        <span className="text-slate-600">{capOption.label}</span>
+                                    )}
+                                </div>
+                                {(d.department || d.reason) && (
+                                    <div className="text-slate-500 space-y-0.5">
+                                        {d.department && <div>Bộ môn: {d.department}</div>}
+                                        {d.reason && <div>Lý do: {d.reason}</div>}
+                                    </div>
+                                )}
+                                {canAssignDelegations && d.status === 'ACTIVE' && (
+                                    <div className="pt-1">
+                                        <Popconfirm
+                                            title="Thu hồi ủy quyền này?"
+                                            okText="Thu hồi"
+                                            cancelText="Hủy"
+                                            onConfirm={() => handleRevokeDelegation(d.id)}
+                                        >
+                                            <Button
+                                                danger
+                                                size="middle"
+                                                icon={<DeleteOutlined />}
+                                                className="w-full min-h-[40px]"
+                                            >
+                                                Thu hồi
+                                            </Button>
+                                        </Popconfirm>
+                                    </div>
+                                )}
+                            </div>
+                        );
+                    }}
                 />
             </div>
         </Drawer>

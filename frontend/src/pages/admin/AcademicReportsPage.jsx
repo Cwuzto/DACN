@@ -462,12 +462,12 @@ export default function AcademicReportsPage() {
                 <div className="text-xs font-semibold uppercase tracking-wide text-slate-500">
                     Phạm vi phân tích số liệu
                 </div>
-                <div className="flex flex-wrap items-center gap-3">
+                <div className="flex flex-wrap items-center gap-3 w-full sm:w-auto">
                     <Select
                         placeholder="Chọn học kỳ"
                         value={selectedSemesterId}
                         onChange={setSelectedSemesterId}
-                        className="w-60"
+                        className="w-full sm:w-60"
                         options={semesters.map((s) => ({
                             value: s.id,
                             label: `${formatSemesterLabel(s)}${['ONGOING', 'REGISTRATION', 'DEFENSE'].includes(s.status) ? ' (Hiện tại)' : ''}`,
@@ -477,7 +477,7 @@ export default function AcademicReportsPage() {
                     <Select
                         value={selectedMajor}
                         onChange={setSelectedMajor}
-                        className="w-52"
+                        className="w-full sm:w-52"
                         options={[
                             { value: 'ALL', label: 'Tất cả chuyên ngành' },
                             ...availableMajors.map((m) => ({ value: m, label: m })),
@@ -643,6 +643,7 @@ export default function AcademicReportsPage() {
                                         loading={loading}
                                         bordered
                                         size="middle"
+                                        scroll={{ x: 'max-content' }}
                                     />
                                 </div>
                             ) : null,
@@ -757,6 +758,7 @@ export default function AcademicReportsPage() {
                                         loading={loading}
                                         bordered
                                         size="middle"
+                                        scroll={{ x: 'max-content' }}
                                     />
                                 </div>
                             ) : null,
@@ -771,7 +773,7 @@ export default function AcademicReportsPage() {
                                         <p className="text-slate-500 text-sm">
                                             Theo dõi khối lượng hướng dẫn, trạng thái Phiếu nhận xét định tính và điểm Hội đồng bảo vệ BM05 đã công bố
                                         </p>
-                                        <div className="w-72">
+                                        <div className="w-full sm:w-72">
                                             <Input
                                                 prefix={<SearchOutlined className="text-slate-400" />}
                                                 placeholder="Tìm theo tên, email, bộ môn..."
@@ -791,6 +793,7 @@ export default function AcademicReportsPage() {
                                         loading={false}
                                         bordered
                                         size="middle"
+                                        scroll={{ x: 'max-content' }}
                                     />
                                 </div>
                                 </QueryPanel>

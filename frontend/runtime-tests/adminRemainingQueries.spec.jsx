@@ -65,6 +65,7 @@ beforeEach(() => {
     });
     vi.spyOn(userService, 'getUsers').mockResolvedValue({ success: true, data: [{ id: 201, fullName: 'GV Nguyen Van A', code: 'GV01' }] });
     vi.spyOn(topicService, 'getAll').mockResolvedValue({ success: true, data: [{ id: 1, title: 'Hệ thống Quản lý Đồ án', status: 'APPROVED', semesterId: 101 }] });
+    vi.spyOn(topicService, 'getCatalogs').mockResolvedValue({ success: true, data: [] });
     vi.spyOn(registrationService, 'getAllRegistrations').mockResolvedValue({ success: true, data: [] });
     vi.spyOn(rubricService, 'getRubricVersions').mockResolvedValue({ success: true, data: { versions: [{ id: 1, title: 'Barem V1', isActive: true }], systemEditable: true } });
     vi.spyOn(rubricService, 'getRubricById').mockResolvedValue({ success: true, data: { id: 1, title: 'Barem V1', categories: [] } });
@@ -73,6 +74,7 @@ beforeEach(() => {
     vi.spyOn(announcementService, 'getAnnouncements').mockResolvedValue({ success: true, data: [{ id: 1, title: 'Thông báo nộp đồ án', isPublished: true, isPinned: false }], pagination: { page: 1, limit: 10, total: 1 } });
     vi.spyOn(notificationService, 'getHistory').mockResolvedValue({ success: true, data: [{ id: 1, title: 'Nhắc nhở nộp đề cương', audience: 'ALL_STUDENTS', sentAt: new Date().toISOString(), readCount: 10, totalAudience: 10 }] });
     vi.spyOn(notificationService, 'getTemplates').mockResolvedValue({ success: true, data: [{ key: 'TPL_1', name: 'Nhắc nộp', title: 'Nhắc nộp bài', content: 'Nội dung', isActive: true }] });
+    vi.spyOn(notificationService, 'previewAudience').mockResolvedValue({ success: true, data: { recipientCount: 10, sampleUsers: [] } });
     vi.spyOn(archiveService, 'getHealthRadarStats').mockResolvedValue({ success: true, data: { total: 10, completed: 8 } });
     vi.spyOn(archiveService, 'getAllArchives').mockResolvedValue({ success: true, data: { items: [] } });
     vi.spyOn(manualReviewService, 'listCases').mockResolvedValue({ success: true, data: { cases: [], pagination: { total: 0 } } });
@@ -165,18 +167,23 @@ test('oversight queries handle independent failures and render alert rather than
 
 test('portal content query renders distinct error state when listResources fails', async () => {
     portalContentService.listResources.mockRejectedValue({ status: 500, message: 'Portal resources unavailable' });
-    mount(<PortalContentManagementPage />);
+    mount(<PortalContentManagementPage />, '/admin/portal?tab=CONFIGURATION');
 
-    expect(await screen.findByText('Portal resources unavailable', {}, { timeout: 5000 })).toBeInTheDocument();
+    const errNode = await screen.findByText('Portal resources unavailable', {}, { timeout: 5000 });
+    expect(errNode).toBeInTheDocument();
     // Ensure it does not render false empty state title
     expect(screen.queryByText('Chưa có cấu hình nhận diện')).not.toBeInTheDocument();
 });
 
 test('notification center query handles distinct empty vs error states and isolates history from templates', async () => {
+    const userEv = userEvent.setup();
     notificationService.getHistory.mockRejectedValue({ status: 500, message: 'History fetch error' });
     mount(<NotificationCenterPage />);
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('History fetch error');
+    const historyTab = await screen.findByRole('tab', { name: /Lịch sử/i });
+    await userEv.click(historyTab);
+
+    expect(await screen.findByRole('alert', {}, { timeout: 5000 })).toHaveTextContent('History fetch error');
     // Templates still load independently
     await waitFor(() => expect(notificationService.getTemplates).toHaveBeenCalled());
 });

@@ -391,6 +391,7 @@ export default function StudentSubmissionActions({ item, registration, sources =
                                     type="primary"
                                     icon={<UploadOutlined />}
                                     onClick={() => setSubmitModalOpen(true)}
+                                    className="min-h-[40px] sm:min-h-0"
                                 >
                                     Nộp đề cương v1
                                 </Button>
@@ -404,6 +405,7 @@ export default function StudentSubmissionActions({ item, registration, sources =
                                     type="primary"
                                     icon={<UploadOutlined />}
                                     onClick={() => setSubmitModalOpen(true)}
+                                    className="min-h-[40px] sm:min-h-0"
                                 >
                                     Nộp lại đề cương
                                 </Button>
@@ -422,6 +424,7 @@ export default function StudentSubmissionActions({ item, registration, sources =
                                             : [activeBm01Submission]
                                     )
                                 }
+                                className="min-h-[40px] sm:min-h-0"
                             >
                                 Xem bài nộp
                             </Button>
@@ -437,8 +440,9 @@ export default function StudentSubmissionActions({ item, registration, sources =
                                 type="primary"
                                 icon={<UploadOutlined />}
                                 onClick={() => setSubmitModalOpen(true)}
+                                className="min-h-[40px] sm:min-h-0"
                             >
-                                {registration?.status === 'BM02_NEEDS_REVISION' ? 'Nộp lại Đơn đăng ký đề tài ĐATN' : 'Nộp Đơn đăng ký đề tài ĐATN'}
+                                {registration?.status === 'BM02_NEEDS_REVISION' ? 'Nộp lại đơn' : 'Nộp đơn'}
                             </Button>
                         )}
 
@@ -447,15 +451,17 @@ export default function StudentSubmissionActions({ item, registration, sources =
                                 <Button
                                     icon={<EyeOutlined />}
                                     onClick={() => handleOpenViewer(activeBm02Submission, [activeBm02Submission])}
+                                    className="min-h-[40px] sm:min-h-0"
                                 >
-                                    Xem Đơn đăng ký đề tài ĐATN
+                                    Xem đơn
                                 </Button>
 
                                 <Button
                                     icon={<PrinterOutlined />}
                                     onClick={() => handleOpenPrint('BM02')}
+                                    className="min-h-[40px] sm:min-h-0"
                                 >
-                                    In Đơn đăng ký đề tài ĐATN
+                                    In đơn
                                 </Button>
                             </>
                         )}
@@ -465,8 +471,9 @@ export default function StudentSubmissionActions({ item, registration, sources =
                                 icon={<FilePdfOutlined />}
                                 href={activeBm02Submission.fileUrl}
                                 target="_blank"
+                                className="min-h-[40px] sm:min-h-0"
                             >
-                                Tải PDF Đơn đăng ký đề tài ĐATN
+                                Tải PDF
                             </Button>
                         )}
                     </>
@@ -480,10 +487,9 @@ export default function StudentSubmissionActions({ item, registration, sources =
                                 type={latestBm02a ? 'default' : 'primary'}
                                 icon={latestBm02a ? <EyeOutlined /> : <AuditOutlined />}
                                 onClick={() => setTitleAdjustmentOpen(true)}
+                                className="min-h-[40px] sm:min-h-0"
                             >
-                                {latestBm02a
-                                    ? 'Xem Phiếu đề nghị điều chỉnh tên đề tài'
-                                    : 'Nộp Phiếu đề nghị điều chỉnh tên đề tài'}
+                                {latestBm02a ? 'Xem phiếu' : 'Nộp phiếu'}
                             </Button>
                         )}
                     </>
@@ -510,7 +516,11 @@ export default function StudentSubmissionActions({ item, registration, sources =
                     open={viewerOpen}
                     onCancel={() => setViewerOpen(false)}
                     footer={
-                        <Button icon={<CloseOutlined />} onClick={() => setViewerOpen(false)}>
+                        <Button
+                            icon={<CloseOutlined />}
+                            onClick={() => setViewerOpen(false)}
+                            className="min-h-[40px] sm:min-h-0"
+                        >
                             Đóng
                         </Button>
                     }

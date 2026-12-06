@@ -69,19 +69,10 @@ test('Task 3: Integration into StudentDashboardPage, ProgressTrackingPage, and T
     assert.match(progressTrackingSrc, /Lịch sử/, 'ProgressTrackingPage must have button or action to view history');
 
     // TopicApprovalPage integration
-    const approvalLecturerExists = fs.existsSync(path.join(root, 'frontend/src/pages/lecturer/TopicApprovalPage.jsx'));
-    const approvalAdminExists = fs.existsSync(path.join(root, 'frontend/src/pages/admin/TopicApprovalPage.jsx'));
-
-    assert.ok(approvalLecturerExists || approvalAdminExists, 'TopicApprovalPage must exist');
-
-    if (approvalLecturerExists) {
-        const approvalSrc = read('frontend/src/pages/lecturer/TopicApprovalPage.jsx');
-        assert.match(approvalSrc, /RegistrationTimelineDrawer/, 'TopicApprovalPage must import RegistrationTimelineDrawer');
-    }
-    if (approvalAdminExists) {
-        const approvalSrc = read('frontend/src/pages/admin/TopicApprovalPage.jsx');
-        assert.match(approvalSrc, /RegistrationTimelineDrawer/, 'admin/TopicApprovalPage must import RegistrationTimelineDrawer');
-    }
+    const approvalLecturerPath = 'frontend/src/pages/lecturer/TopicApprovalPage.jsx';
+    assert.ok(fs.existsSync(path.join(root, approvalLecturerPath)), 'lecturer/TopicApprovalPage.jsx must exist');
+    const approvalSrc = read(approvalLecturerPath);
+    assert.match(approvalSrc, /RegistrationTimelineDrawer/, 'TopicApprovalPage must import RegistrationTimelineDrawer');
 });
 
 test('Task 3: Strict Button standards (Rule 2.6 in AGENTS.md) across all modified files', () => {
@@ -91,14 +82,8 @@ test('Task 3: Strict Button standards (Rule 2.6 in AGENTS.md) across all modifie
         'frontend/src/components/common/RegistrationTimelineDrawer.jsx',
         'frontend/src/pages/student/StudentDashboardPage.jsx',
         'frontend/src/pages/lecturer/ProgressTrackingPage.jsx',
+        'frontend/src/pages/lecturer/TopicApprovalPage.jsx',
     ];
-
-    if (fs.existsSync(path.join(root, 'frontend/src/pages/lecturer/TopicApprovalPage.jsx'))) {
-        filesToCheck.push('frontend/src/pages/lecturer/TopicApprovalPage.jsx');
-    }
-    if (fs.existsSync(path.join(root, 'frontend/src/pages/admin/TopicApprovalPage.jsx'))) {
-        filesToCheck.push('frontend/src/pages/admin/TopicApprovalPage.jsx');
-    }
 
     for (const relPath of filesToCheck) {
         if (!fs.existsSync(path.join(root, relPath))) continue;

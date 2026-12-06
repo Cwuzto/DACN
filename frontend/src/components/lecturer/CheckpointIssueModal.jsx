@@ -5,6 +5,7 @@ import evaluationService from '../../services/evaluationService';
 import { useQueryClient } from '@tanstack/react-query';
 import useAuthStore from '../../stores/authStore';
 import { queryKeys } from '../../query/queryKeys';
+import useMobileViewport from '../../hooks/useMobileViewport';
 
 const { TextArea } = Input;
 
@@ -18,6 +19,7 @@ export default function CheckpointIssueModal({
 }) {
     const [form] = Form.useForm();
     const [submitting, setSubmitting] = useState(false);
+    const { isMobile } = useMobileViewport();
     const user = useAuthStore((state) => state.user);
     const scope = queryKeys.scope(user);
     const queryClient = useQueryClient();
@@ -74,7 +76,7 @@ export default function CheckpointIssueModal({
             onCancel={onClose}
             footer={null}
             destroyOnHidden
-            width={680}
+            width={isMobile ? 'calc(100vw - 16px)' : 680}
         >
             <div className="space-y-4 pt-2">
                 <Alert
@@ -114,14 +116,14 @@ export default function CheckpointIssueModal({
                             <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                                 <Radio.Button
                                     value={1}
-                                    className="!h-auto !py-2.5 !px-3 !rounded-lg border border-slate-200 text-left hover:border-[#0F766E]"
+                                    className="!h-auto !py-2.5 !px-3 !rounded-lg border border-slate-200 text-left hover:border-[#0F766E] !whitespace-normal"
                                 >
                                     <div className="font-semibold text-slate-800">Đợt 1 (Tuần 6)</div>
                                     <div className="text-xs text-slate-500 mt-0.5">Yêu cầu hoàn thành tối thiểu 50% khối lượng đề tài</div>
                                 </Radio.Button>
                                 <Radio.Button
                                     value={2}
-                                    className="!h-auto !py-2.5 !px-3 !rounded-lg border border-slate-200 text-left hover:border-[#0F766E]"
+                                    className="!h-auto !py-2.5 !px-3 !rounded-lg border border-slate-200 text-left hover:border-[#0F766E] !whitespace-normal"
                                 >
                                     <div className="font-semibold text-slate-800">Đợt 2 (Tuần 11)</div>
                                     <div className="text-xs text-slate-500 mt-0.5">Yêu cầu hoàn thành tối thiểu 85% khối lượng đề tài</div>
@@ -139,7 +141,7 @@ export default function CheckpointIssueModal({
                             <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                                 <Radio.Button
                                     value="ALLOWED_TO_CONTINUE"
-                                    className="!h-auto !py-2.5 !px-3 !rounded-lg border border-emerald-200 bg-emerald-50/30 text-left hover:border-emerald-500"
+                                    className="!h-auto !py-2.5 !px-3 !rounded-lg border border-emerald-200 bg-emerald-50/30 text-left hover:border-emerald-500 !whitespace-normal"
                                 >
                                     <div className="flex items-center gap-1.5 font-bold text-emerald-800">
                                         <CheckCircleOutlined className="text-emerald-600" />
@@ -149,7 +151,7 @@ export default function CheckpointIssueModal({
                                 </Radio.Button>
                                 <Radio.Button
                                     value="NOT_ALLOWED_TO_CONTINUE"
-                                    className="!h-auto !py-2.5 !px-3 !rounded-lg border border-rose-200 bg-rose-50/30 text-left hover:border-rose-500"
+                                    className="!h-auto !py-2.5 !px-3 !rounded-lg border border-rose-200 bg-rose-50/30 text-left hover:border-rose-500 !whitespace-normal"
                                 >
                                     <div className="flex items-center gap-1.5 font-bold text-rose-800">
                                         <CloseCircleOutlined className="text-rose-600" />
@@ -196,7 +198,7 @@ export default function CheckpointIssueModal({
                         />
                     </Form.Item>
 
-                    <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
+                    <div className="flex flex-wrap justify-end gap-2 pt-2 border-t border-slate-100">
                         <button
                             type="button"
                             onClick={onClose}

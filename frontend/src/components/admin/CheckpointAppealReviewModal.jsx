@@ -6,7 +6,6 @@ import {
     Alert,
     Descriptions,
     Tag,
-    Space,
     Typography,
     Divider,
     message,
@@ -23,6 +22,7 @@ import evaluationService from '../../services/evaluationService';
 import useAuthStore from '../../stores/authStore';
 import { useQueryClient } from '@tanstack/react-query';
 import { queryKeys } from '../../query/queryKeys';
+import useMobileViewport from '../../hooks/useMobileViewport';
 
 const { TextArea } = Input;
 const { Text } = Typography;
@@ -35,6 +35,7 @@ export default function CheckpointAppealReviewModal({
     currentUserId: propCurrentUserId,
 }) {
     const authUser = useAuthStore((state) => state.user);
+    const { isMobile } = useMobileViewport();
     const currentUserId = propCurrentUserId || authUser?.id;
     const queryClient = useQueryClient();
     const scope = queryKeys.scope(authUser);
@@ -122,16 +123,17 @@ export default function CheckpointAppealReviewModal({
     return (
         <Modal
             title={
-                <div className="flex items-center gap-2 text-base font-semibold text-slate-800">
-                    <ExclamationCircleOutlined className="text-amber-500" />
-                    <span>Thẩm Định Khiếu Nại Chữ Ký Đánh Giá Tiến Độ</span>
+                <div className="flex items-start sm:items-center gap-2 text-sm sm:text-base font-semibold text-slate-800 pr-6">
+                    <ExclamationCircleOutlined className="text-amber-500 shrink-0 mt-0.5 sm:mt-0" />
+                    <span className="leading-snug">Thẩm Định Khiếu Nại Chữ Ký Đánh Giá Tiến Độ</span>
                 </div>
             }
             open={open}
             onCancel={onClose}
-            width={720}
+            width={isMobile ? 'calc(100vw - 16px)' : 720}
+            centered
             footer={
-                <div className="flex items-center justify-between">
+                <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5">
                     <div>
                         {isProcessed && (
                             <Text type="secondary" className="text-xs">
@@ -139,8 +141,12 @@ export default function CheckpointAppealReviewModal({
                             </Text>
                         )}
                     </div>
-                    <Space>
-                        <Button onClick={onClose} disabled={submitting}>
+                    <div className="flex flex-col-reverse sm:flex-row sm:flex-wrap sm:items-center sm:justify-end gap-2 w-full sm:w-auto">
+                        <Button
+                            onClick={onClose}
+                            disabled={submitting}
+                            className="w-full sm:w-auto min-h-[40px] sm:min-h-0"
+                        >
                             Đóng
                         </Button>
                         <Button
@@ -149,6 +155,7 @@ export default function CheckpointAppealReviewModal({
                             loading={submitting}
                             disabled={isMentorConflict || isProcessed}
                             icon={<CloseCircleOutlined />}
+                            className="w-full sm:w-auto min-h-[40px] sm:min-h-0"
                         >
                             Từ chối đề xuất
                         </Button>
@@ -158,14 +165,20 @@ export default function CheckpointAppealReviewModal({
                             loading={submitting}
                             disabled={isMentorConflict || isProcessed}
                             icon={<CheckCircleOutlined />}
+                            className="w-full sm:w-auto min-h-[40px] sm:min-h-0"
                         >
                             Chấp thuận gia hạn
                         </Button>
-                    </Space>
+                    </div>
                 </div>
             }
+            styles={{
+                body: {
+                    padding: isMobile ? '12px' : undefined,
+                },
+            }}
         >
-            <div className="space-y-4 pt-2">
+            <div className="space-y-4 pt-1 sm:pt-2">
                 {/* Canh bao xung dot loi ich */}
                 {isMentorConflict && (
                     <Alert
@@ -177,21 +190,21 @@ export default function CheckpointAppealReviewModal({
                 )}
 
                 {/* Thong tin chi tiet don khieu nai */}
-                <Descriptions bordered size="small" column={2}>
+                <Descriptions bordered size="small" column={isMobile ? 1 : 2}>
                     <Descriptions.Item label="Mã sinh viên" span={1}>
                         <span className="font-semibold text-slate-800">{studentCode}</span>
                     </Descriptions.Item>
                     <Descriptions.Item label="Họ tên sinh viên" span={1}>
-                        <span className="font-semibold text-slate-800">{studentName}</span>
-                        {studentEmail && <div className="text-xs text-slate-500">{studentEmail}</div>}
+                        <span className="font-semibold text-slate-800 break-words">{studentName}</span>
+                        {studentEmail && <div className="text-xs text-slate-500 break-all">{studentEmail}</div>}
                     </Descriptions.Item>
 
-                    <Descriptions.Item label="Đề tài đồ án" span={2}>
-                        <span className="font-medium text-slate-800">{topicTitle}</span>
+                    <Descriptions.Item label="Đề tài đồ án" span={isMobile ? 1 : 2}>
+                        <span className="font-medium text-slate-800 break-words">{topicTitle}</span>
                     </Descriptions.Item>
 
                     <Descriptions.Item label="Mốc Checkpoint" span={1}>
-                        <Tag color="cyan" className="font-semibold">
+                        <Tag color="cyan" className="font-semibold m-0">
                             Checkpoint {checkpointNo} (Lần {attemptNo})
                         </Tag>
                     </Descriptions.Item>
@@ -206,7 +219,7 @@ export default function CheckpointAppealReviewModal({
                         {appealDeadline ? dayjs(appealDeadline).format('DD/MM/YYYY HH:mm') : '—'}
                     </Descriptions.Item>
 
-                    <Descriptions.Item label="Thời gian nộp đơn" span={2}>
+                    <Descriptions.Item label="Thời gian nộp đơn" span={isMobile ? 1 : 2}>
                         {submittedTime ? dayjs(submittedTime).format('DD/MM/YYYY HH:mm') : '—'}
                     </Descriptions.Item>
                 </Descriptions>
@@ -216,18 +229,18 @@ export default function CheckpointAppealReviewModal({
                     <div className="text-xs font-bold text-amber-900 uppercase tracking-wide">
                         Lý do khiếu nại / giải trình của sinh viên:
                     </div>
-                    <div className="text-sm text-slate-800 whitespace-pre-wrap leading-relaxed">
+                    <div className="text-sm text-slate-800 whitespace-pre-wrap leading-relaxed break-words">
                         {appeal.reason || 'Sinh viên không nhập nội dung giải trình.'}
                     </div>
 
                     {appeal.evidenceUrl && (
-                        <div className="pt-2 border-t border-amber-200/60 flex items-center gap-2">
-                            <LinkOutlined className="text-blue-600" />
+                        <div className="pt-2 border-t border-amber-200/60 flex flex-wrap items-center gap-2">
+                            <LinkOutlined className="text-blue-600 shrink-0" />
                             <a
                                 href={appeal.evidenceUrl}
                                 target="_blank"
                                 rel="noreferrer"
-                                className="text-xs text-blue-600 underline font-medium hover:text-blue-800"
+                                className="text-xs text-blue-600 underline font-medium hover:text-blue-800 break-all"
                             >
                                 Xem minh chứng đính kèm ({appeal.evidenceName || 'Tệp minh chứng'})
                             </a>

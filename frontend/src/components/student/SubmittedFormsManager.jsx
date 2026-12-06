@@ -9,7 +9,6 @@ import {
     Segmented,
     Space,
     Spin,
-    Table,
     Tag,
     Tooltip,
     Typography,
@@ -43,6 +42,7 @@ import { getAssetDownloadUrl } from '../../services/resumableUploadService';
 import registrationService from '../../services/registrationService';
 import BMSubmissionViewer from '../forms/BMSubmissionViewer';
 import AcademicFormPrintModal from '../prints/AcademicFormPrintModal';
+import ResponsiveTable from '../common/ResponsiveTable';
 import BM02PrintSheet from '../prints/BM02PrintSheet';
 import BM02APrintSheet from '../prints/BM02APrintSheet';
 import BM03PrintSheet from '../prints/BM03PrintSheet';
@@ -878,17 +878,19 @@ export default function SubmittedFormsManager({
 
             {/* Filter & Search Toolbar */}
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-slate-50/70 p-3 rounded-xl border border-slate-200/80">
-                <Segmented
-                    size="middle"
-                    value={statusFilter}
-                    onChange={setStatusFilter}
-                    options={[
-                        { label: `Tất cả (${summaryStats.total})`, value: 'ALL' },
-                        { label: `Đã duyệt (${summaryStats.approved})`, value: 'APPROVED' },
-                        { label: `Chờ duyệt (${summaryStats.pending})`, value: 'PENDING' },
-                        { label: `Cần chỉnh sửa (${summaryStats.needsRevision})`, value: 'NEEDS_REVISION' },
-                    ]}
-                />
+                <div className="w-full sm:w-auto overflow-x-auto">
+                    <Segmented
+                        size="middle"
+                        value={statusFilter}
+                        onChange={setStatusFilter}
+                        options={[
+                            { label: `Tất cả (${summaryStats.total})`, value: 'ALL' },
+                            { label: `Đã duyệt (${summaryStats.approved})`, value: 'APPROVED' },
+                            { label: `Chờ duyệt (${summaryStats.pending})`, value: 'PENDING' },
+                            { label: `Cần chỉnh sửa (${summaryStats.needsRevision})`, value: 'NEEDS_REVISION' },
+                        ]}
+                    />
+                </div>
                 <Input
                     allowClear
                     value={searchText}
@@ -900,7 +902,7 @@ export default function SubmittedFormsManager({
             </div>
 
             {/* Submitted Forms Table */}
-            <div className="bg-white rounded-xl border border-slate-200 overflow-hidden">
+            <div className="bg-white rounded-xl border border-slate-200 overflow-hidden p-0 md:p-0">
                 {submittedForms.length === 0 ? (
                     <div className="py-10">
                         <Empty description="Bạn chưa nộp biểu mẫu nào trong học kỳ này" />
@@ -910,13 +912,102 @@ export default function SubmittedFormsManager({
                         <Empty description="Không tìm thấy biểu mẫu phù hợp với bộ lọc hiện tại" />
                     </div>
                 ) : (
-                    <Table
+                    <ResponsiveTable
                         rowKey="key"
                         columns={columns}
                         dataSource={filteredForms}
                         size="middle"
+                        mobileContainerClassName="space-y-3 p-3 bg-slate-50/60"
                         pagination={filteredForms.length > 12 ? { pageSize: 12, hideOnSinglePage: true } : false}
                         scroll={{ x: 760 }}
+                        mobileCardRender={(record) => {
+                            const cfg = STATUS_BADGE_MAP[record.statusCategory] || STATUS_BADGE_MAP.PENDING;
+                            const hasFile = Boolean(record.assetId || record.fileUrl || record.externalUrl);
+                            return (
+                                <div className="space-y-2.5 text-xs">
+                                    <div className="flex items-start justify-between gap-2">
+                                        <div className="min-w-0 space-y-1">
+                                            <div className="flex items-center gap-1.5 flex-wrap">
+                                                <FileTextOutlined className="text-[#0D9488]" />
+                                                <span className="font-semibold text-slate-900 text-sm break-words">
+                                                    {record.formName}
+                                                </span>
+                                                {record.versionLabel && (
+                                                    <Tag className="m-0 text-[11px] font-medium bg-slate-50 border-slate-200 text-slate-600">
+                                                        {record.versionLabel}
+                                                    </Tag>
+                                                )}
+                                            </div>
+                                            {record.fileName && (
+                                                <div className="text-slate-500 break-words">
+                                                    {record.fileName}
+                                                </div>
+                                            )}
+                                        </div>
+                                        <Tag color={cfg.color} className="m-0 shrink-0 font-medium text-xs">
+                                            {record.statusLabel || cfg.defaultLabel}
+                                        </Tag>
+                                    </div>
+
+                                    <div className="flex items-center justify-between gap-2 text-slate-500 tabular-nums">
+                                        <span>Thời gian nộp:</span>
+                                        <span className="font-medium text-slate-700">
+                                            {FORMAT_DATE_TIME(record.submittedAt)}
+                                        </span>
+                                    </div>
+
+                                    {record.feedback && (
+                                        <div className="rounded-lg bg-slate-50 border border-slate-200/80 p-2 text-slate-600 break-words">
+                                            <span className="font-semibold text-slate-700">Phản hồi: </span>
+                                            {record.feedback}
+                                        </div>
+                                    )}
+
+                                    <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-slate-100">
+                                        {record.canViewDetail && (
+                                            <Button
+                                                icon={<EyeOutlined />}
+                                                onClick={() => setDetailModal({ open: true, item: record })}
+                                                className="min-h-[40px] flex-1"
+                                            >
+                                                Xem
+                                            </Button>
+                                        )}
+                                        {hasFile && (
+                                            <Button
+                                                icon={record.externalUrl && !record.assetId && !record.fileUrl ? <LinkOutlined /> : <DownloadOutlined />}
+                                                loading={downloadingId === record.key}
+                                                onClick={() => handleOpenFile(record)}
+                                                className="min-h-[40px] flex-1"
+                                            >
+                                                Mở tệp
+                                            </Button>
+                                        )}
+                                        {record.canPrintA4 ? (
+                                            <Button
+                                                type="primary"
+                                                ghost
+                                                icon={<PrinterOutlined />}
+                                                onClick={() => handleOpenPrint(record)}
+                                                className="min-h-[40px] flex-1"
+                                            >
+                                                In A4
+                                            </Button>
+                                        ) : record.printDisabledReason ? (
+                                            <Tooltip title={record.printDisabledReason}>
+                                                <Button
+                                                    icon={<PrinterOutlined />}
+                                                    disabled
+                                                    className="min-h-[40px] flex-1"
+                                                >
+                                                    In A4
+                                                </Button>
+                                            </Tooltip>
+                                        ) : null}
+                                    </div>
+                                </div>
+                            );
+                        }}
                     />
                 )}
             </div>
@@ -938,11 +1029,16 @@ export default function SubmittedFormsManager({
                                 setDetailModal({ open: false, item: null });
                                 handleOpenPrint(target);
                             }}
+                            className="min-h-[40px] sm:min-h-0"
                         >
                             In bản A4
                         </Button>
                     ) : null,
-                    <Button key="close" onClick={() => setDetailModal({ open: false, item: null })}>
+                    <Button
+                        key="close"
+                        onClick={() => setDetailModal({ open: false, item: null })}
+                        className="min-h-[40px] sm:min-h-0"
+                    >
                         Đóng
                     </Button>,
                 ]}
@@ -993,7 +1089,7 @@ export default function SubmittedFormsManager({
 
                 {detailModal.item?.kind === 'PROGRESS_LOG' && (
                     <div className="space-y-4">
-                        <Descriptions bordered size="small" column={2}>
+                        <Descriptions bordered size="small" column={{ xs: 1, sm: 2 }}>
                             <Descriptions.Item label="Số buổi hướng dẫn">
                                 {detailModal.item.detailData?.meetingLogs?.length || 0} buổi
                             </Descriptions.Item>
@@ -1015,11 +1111,44 @@ export default function SubmittedFormsManager({
                             </Descriptions.Item>
                         </Descriptions>
                         {Array.isArray(detailModal.item.detailData?.meetingLogs) && detailModal.item.detailData.meetingLogs.length > 0 && (
-                            <Table
+                            <ResponsiveTable
                                 size="small"
                                 rowKey={(r, idx) => r.id || `m-${idx}`}
                                 pagination={false}
                                 dataSource={detailModal.item.detailData.meetingLogs}
+                                mobileCardRender={(r, { index }) => {
+                                    const isSigned = Boolean(r.advisorSignedAt || r.isLocked);
+                                    return (
+                                        <div className="space-y-2 text-xs">
+                                            <div className="flex items-center justify-between gap-2 flex-wrap">
+                                                <div className="flex items-center gap-2">
+                                                    <span className="font-bold text-slate-900">
+                                                        Buổi {r.sessionNumber || index + 1}
+                                                    </span>
+                                                    <span className="text-slate-500 tabular-nums">
+                                                        {r.meetingDate ? dayjs(r.meetingDate).format('DD/MM/YYYY') : '—'}
+                                                    </span>
+                                                </div>
+                                                <Tag color={isSigned ? 'success' : 'warning'} className="m-0">
+                                                    {isSigned ? 'Đã ký khóa' : 'Chưa ký'}
+                                                </Tag>
+                                            </div>
+                                            <div className="text-slate-800 whitespace-pre-wrap break-words">
+                                                {r.discussionContent || '—'}
+                                            </div>
+                                            {r.studentCompletedWork && (
+                                                <div className="text-slate-500 break-words">
+                                                    Đã làm: {r.studentCompletedWork}
+                                                </div>
+                                            )}
+                                            {r.nextTasks && (
+                                                <div className="text-slate-500 break-words">
+                                                    Tiếp theo: {r.nextTasks}
+                                                </div>
+                                            )}
+                                        </div>
+                                    );
+                                }}
                                 columns={[
                                     {
                                         title: 'Buổi',

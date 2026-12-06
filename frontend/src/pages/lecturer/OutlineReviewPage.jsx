@@ -11,7 +11,6 @@ import {
     Modal,
     Select,
     Space,
-    Table,
     Tag,
     Tooltip,
     message,
@@ -43,6 +42,7 @@ import { useRegistrations } from '../../queries/registrationQueries';
 import { useCouncilLogs } from '../../queries/councilQueries';
 import QueryPanel from '../../components/common/QueryPanel';
 import ContentSkeleton from '../../components/common/ContentSkeleton';
+import ResponsiveTable from '../../components/common/ResponsiveTable';
 import CouncilAuditLogModal from '../../components/admin/CouncilAuditLogModal';
 import BM01CopilotDrawer from '../../components/student/BM01CopilotDrawer';
 import OutlineReviewModal from '../../components/lecturer/OutlineReviewModal';
@@ -392,6 +392,104 @@ export default function OutlineReviewPage() {
         }
     };
 
+    const renderSubmissionRoundTag = (record) => {
+        const submissionCount = record._count?.submissions || record.submissions?.length || 1;
+        const isResubmission = submissionCount > 1 || record.status === 'BM01_NEEDS_REVISION' || record.status === 'BM01_RESUBMITTED';
+        return isResubmission ? (
+            <Tag color="purple" className="m-0 text-xs font-medium">
+                Lần 2 (Sửa lại)
+            </Tag>
+        ) : (
+            <Tag color="cyan" className="m-0 text-xs font-medium">
+                Lần đầu
+            </Tag>
+        );
+    };
+
+    const renderReviewOutcomeTag = (record) => {
+        const st = record.status;
+        if (st === 'BM01_SUBMITTED') {
+            return (
+                <Tag color="gold" icon={<ClockCircleOutlined />} className="m-0 text-xs font-medium">
+                    Chờ thẩm định
+                </Tag>
+            );
+        }
+        if (st === 'BM01_RESUBMITTED') {
+            return (
+                <Tag color="blue" icon={<ClockCircleOutlined />} className="m-0 text-xs font-medium">
+                    Chờ duyệt bản nộp lại
+                </Tag>
+            );
+        }
+        if (st === 'BM01_NEEDS_REVISION') {
+            return (
+                <Tag color="warning" icon={<ExclamationCircleOutlined />} className="m-0 text-xs font-medium">
+                    Yêu cầu chỉnh sửa
+                </Tag>
+            );
+        }
+        if (st === 'TERMINATED_BM01') {
+            return (
+                <Tag color="error" icon={<CloseCircleOutlined />} className="m-0 text-xs font-medium">
+                    Không đạt
+                </Tag>
+            );
+        }
+        return (
+            <Tag color="success" icon={<CheckCircleOutlined />} className="m-0 text-xs font-medium">
+                Đã đạt
+            </Tag>
+        );
+    };
+
+    const renderRowActions = (record) => {
+        const isReviewable = ['BM01_SUBMITTED', 'BM01_RESUBMITTED'].includes(record.status);
+        return (
+            <Space size="small" wrap>
+                <Tooltip title="Mở tệp PDF đề cương sinh viên đã nộp">
+                    <Button
+                        size="small"
+                        icon={<FilePdfOutlined />}
+                        loading={openingPdfId === record.id}
+                        onClick={() => handleOpenOutlinePdf(record)}
+                    >
+                        Xem đề cương
+                    </Button>
+                </Tooltip>
+
+                <Tooltip title="Phân tích tính khả thi và phạm vi đề cương bằng AI">
+                    <Button
+                        size="small"
+                        icon={<RobotOutlined />}
+                        onClick={() => handleOpenCopilot(record)}
+                    >
+                        Đánh giá AI
+                    </Button>
+                </Tooltip>
+
+                {isChairmanOrSecretary && isReviewable ? (
+                    <Button
+                        type="primary"
+                        size="small"
+                        icon={<CheckSquareOutlined />}
+                        onClick={() => handleOpenReviewModal(record)}
+                    >
+                        {record.status === 'BM01_RESUBMITTED' ? 'Duyệt bản nộp lại' : 'Thẩm định đề cương'}
+                    </Button>
+                ) : (
+                    <Button
+                        size="small"
+                        icon={<EyeOutlined />}
+                        onClick={() => handleOpenReviewModal(record)}
+                    >
+                        {isReviewable ? 'Xem & Góp ý' : 'Xem kết quả'}
+                    </Button>
+                )}
+            </Space>
+        );
+    };
+
     // Bảng sinh viên (đã bỏ cột Trạng thái BM01_SUBMITTED)
     const columns = [
         {
@@ -454,111 +552,19 @@ export default function OutlineReviewPage() {
             title: 'Đợt nộp',
             key: 'submissionRound',
             width: 115,
-            render: (_text, record) => {
-                const submissionCount = record._count?.submissions || record.submissions?.length || 1;
-                const isResubmission = submissionCount > 1 || record.status === 'BM01_NEEDS_REVISION' || record.status === 'BM01_RESUBMITTED';
-                return isResubmission ? (
-                    <Tag color="purple" className="m-0 text-xs font-medium">
-                        Lần 2 (Sửa lại)
-                    </Tag>
-                ) : (
-                    <Tag color="cyan" className="m-0 text-xs font-medium">
-                        Lần đầu
-                    </Tag>
-                );
-            },
+            render: (_text, record) => renderSubmissionRoundTag(record),
         },
         {
             title: 'Kết quả xét duyệt',
             key: 'reviewOutcome',
             width: 175,
-            render: (_text, record) => {
-                const st = record.status;
-                if (st === 'BM01_SUBMITTED') {
-                    return (
-                        <Tag color="gold" icon={<ClockCircleOutlined />} className="m-0 text-xs font-medium">
-                            Chờ thẩm định
-                        </Tag>
-                    );
-                }
-                if (st === 'BM01_RESUBMITTED') {
-                    return (
-                        <Tag color="blue" icon={<ClockCircleOutlined />} className="m-0 text-xs font-medium">
-                            Chờ duyệt bản nộp lại
-                        </Tag>
-                    );
-                }
-                if (st === 'BM01_NEEDS_REVISION') {
-                    return (
-                        <Tag color="warning" icon={<ExclamationCircleOutlined />} className="m-0 text-xs font-medium">
-                            Yêu cầu chỉnh sửa
-                        </Tag>
-                    );
-                }
-                if (st === 'TERMINATED_BM01') {
-                    return (
-                        <Tag color="error" icon={<CloseCircleOutlined />} className="m-0 text-xs font-medium">
-                            Không đạt
-                        </Tag>
-                    );
-                }
-                return (
-                    <Tag color="success" icon={<CheckCircleOutlined />} className="m-0 text-xs font-medium">
-                        Đã đạt
-                    </Tag>
-                );
-            },
+            render: (_text, record) => renderReviewOutcomeTag(record),
         },
         {
             title: 'Thao tác',
             key: 'actions',
             width: 310,
-            render: (_text, record) => {
-                const isReviewable = ['BM01_SUBMITTED', 'BM01_RESUBMITTED'].includes(record.status);
-                return (
-                    <Space size="small" wrap>
-                        <Tooltip title="Mở tệp PDF đề cương sinh viên đã nộp">
-                            <Button
-                                size="small"
-                                icon={<FilePdfOutlined />}
-                                loading={openingPdfId === record.id}
-                                onClick={() => handleOpenOutlinePdf(record)}
-                            >
-                                Xem đề cương
-                            </Button>
-                        </Tooltip>
-
-                        <Tooltip title="Phân tích tính khả thi và phạm vi đề cương bằng AI">
-                            <Button
-                                size="small"
-                                icon={<RobotOutlined />}
-                                onClick={() => handleOpenCopilot(record)}
-                            >
-                                Đánh giá AI
-                            </Button>
-                        </Tooltip>
-
-                        {isChairmanOrSecretary && isReviewable ? (
-                            <Button
-                                type="primary"
-                                size="small"
-                                icon={<CheckSquareOutlined />}
-                                onClick={() => handleOpenReviewModal(record)}
-                            >
-                                {record.status === 'BM01_RESUBMITTED' ? 'Duyệt bản nộp lại' : 'Thẩm định đề cương'}
-                            </Button>
-                        ) : (
-                            <Button
-                                size="small"
-                                icon={<EyeOutlined />}
-                                onClick={() => handleOpenReviewModal(record)}
-                            >
-                                {isReviewable ? 'Xem & Góp ý' : 'Xem kết quả'}
-                            </Button>
-                        )}
-                    </Space>
-                );
-            },
+            render: (_text, record) => renderRowActions(record),
         },
     ];
 
@@ -632,7 +638,7 @@ export default function OutlineReviewPage() {
                             <div className="text-xs font-semibold uppercase tracking-wider text-teal-700">
                                 Hội đồng xét duyệt đề cương
                             </div>
-                            <h1 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight leading-snug m-0 truncate">
+                            <h1 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight leading-snug m-0 break-words">
                                 {activeCouncil?.name || 'Hội đồng xét duyệt đề cương'}
                             </h1>
                             <div className="flex items-center gap-2 flex-wrap text-xs text-slate-600">
@@ -660,7 +666,7 @@ export default function OutlineReviewPage() {
                         </div>
                     </div>
 
-                    <div className="flex items-center gap-2.5 flex-wrap lg:justify-end shrink-0">
+                    <div className="flex items-center gap-2.5 flex-wrap lg:justify-end shrink-0 w-full lg:w-auto">
                         {councilGroups.length > 1 && (
                             <Select
                                 value={activeGroup?.key}
@@ -668,7 +674,7 @@ export default function OutlineReviewPage() {
                                     setSelectedCouncilKey(val);
                                     setSearchText('');
                                 }}
-                                style={{ minWidth: 240 }}
+                                className="w-full sm:w-auto sm:min-w-[240px]"
                                 options={councilGroups.map((group) => ({
                                     value: group.key,
                                     label: `${group.council?.name || 'Hội đồng đề cương'} (${group.registrations.length} SV)`,
@@ -833,14 +839,14 @@ export default function OutlineReviewPage() {
                             value={searchText}
                             onChange={(e) => setSearchText(e.target.value)}
                             allowClear
-                            style={{ maxWidth: 360 }}
+                            className="w-full sm:max-w-[360px]"
                         />
                     </div>
                 }
                 className="shadow-sm border border-slate-200/80 rounded-2xl"
             >
                 <QueryPanel query={councilRegistrationsQuery}>
-                    <Table
+                    <ResponsiveTable
                         columns={columns}
                         dataSource={filteredRegistrations}
                         rowKey="id"
@@ -849,6 +855,53 @@ export default function OutlineReviewPage() {
                             showSizeChanger: true,
                             pageSizeOptions: ['10', '20', '50'],
                             showTotal: (total) => `Tổng cộng ${total} sinh viên`,
+                        }}
+                        mobileEmptyText="Chưa có sinh viên nào được phân công cho hội đồng này."
+                        mobileCardRender={(record, { index }) => {
+                            const title = record.adjustedTitle || record.topic?.title || record.customTopicTitle || 'Chưa cập nhật tên đề tài';
+                            const student = record.student;
+                            const className = student?.studentProfile?.className || student?.class || '';
+                            const mentorName = record.topic?.mentor?.fullName || 'Chưa phân công';
+                            return (
+                                <div className="space-y-2.5">
+                                    <div className="flex items-start justify-between gap-2 flex-wrap">
+                                        <div className="flex items-center gap-1.5 flex-wrap">
+                                            <span className="text-xs font-semibold text-slate-500 tabular-nums">
+                                                #{index + 1}
+                                            </span>
+                                            <span className="bg-teal-50 border border-teal-200 text-teal-900 font-mono text-xs font-bold px-2 py-0.5 rounded">
+                                                {student?.code || 'N/A'}
+                                            </span>
+                                            {renderSubmissionRoundTag(record)}
+                                        </div>
+                                        {renderReviewOutcomeTag(record)}
+                                    </div>
+
+                                    <div>
+                                        <div className="font-semibold text-slate-900 text-sm leading-snug">
+                                            {title}
+                                        </div>
+                                        <div className="text-xs text-slate-600 mt-1 flex flex-wrap items-center gap-1.5">
+                                            <span className="font-semibold text-slate-800">
+                                                {student?.fullName || 'Sinh viên'}
+                                            </span>
+                                            {className && (
+                                                <>
+                                                    <span className="text-slate-300">|</span>
+                                                    <span>Lớp: {className}</span>
+                                                </>
+                                            )}
+                                        </div>
+                                        <div className="text-xs text-slate-500 mt-0.5">
+                                            GVHD: <strong className="text-slate-700">{mentorName}</strong>
+                                        </div>
+                                    </div>
+
+                                    <div className="pt-2 border-t border-slate-100">
+                                        {renderRowActions(record)}
+                                    </div>
+                                </div>
+                            );
                         }}
                         locale={{
                             emptyText: (

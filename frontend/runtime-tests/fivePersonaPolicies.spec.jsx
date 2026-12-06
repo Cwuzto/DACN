@@ -420,7 +420,6 @@ describe('Five-Persona Policy Evaluation Runtime Tests (Task 10)', () => {
             const allItems = nav.flatMap((g) => g.items.map((i) => i.key));
             expect(allItems).toContain('my-registration');
             expect(allItems).toContain('my-submissions');
-            expect(allItems).toContain('my-archive');
             expect(allItems).toContain('my-grades');
             expect(allItems).not.toContain('users');
             expect(allItems).not.toContain('my-topics');
@@ -441,7 +440,6 @@ describe('Five-Persona Policy Evaluation Runtime Tests (Task 10)', () => {
             const nav = getVisibleNavigation(giaoVuPersona);
             const allItems = nav.flatMap((g) => g.items.map((i) => i.key));
             expect(allItems).toContain('project-periods');
-            expect(allItems).toContain('project-enrollments');
             expect(allItems).toContain('all-topics');
             expect(allItems).toContain('outline-councils');
             expect(allItems).toContain('defense-councils');
@@ -455,7 +453,7 @@ describe('Five-Persona Policy Evaluation Runtime Tests (Task 10)', () => {
             const allItems = nav.flatMap((g) => g.items.map((i) => i.key));
             expect(allItems).toContain('users');
             expect(allItems).toContain('permissions');
-            expect(allItems).toContain('announcements');
+            expect(allItems).toContain('portal-content');
             expect(allItems).not.toContain('defense-result-approvals');
             expect(allItems).not.toContain('result-publications');
             expect(allItems).not.toContain('project-periods');

@@ -53,14 +53,17 @@ test('P1.2: StudentDashboardPage.jsx displays 14-day archival countdown banner a
     assert.ok(content.includes('ARCHIVE_INCOMPLETE'), 'Must handle ARCHIVE_INCOMPLETE');
     assert.ok(content.includes('ARCHIVE_REJECTED'), 'Must handle ARCHIVE_REJECTED');
 
-    // Dossier and clearance certificate integration
-    assert.ok(content.includes('archiveService.getDefenseDossier'), 'Must query getDefenseDossier');
-    assert.ok(content.includes('handleDownloadCertificate'), 'Must have handleDownloadCertificate');
-    assert.ok(content.includes('archiveService.getClearanceCertificate'), 'Must call getClearanceCertificate');
+    // Archival deadline banner integration & removal of duplicate buttons/placeholder panels
+    assert.ok(content.includes('useDefenseDossier'), 'Must query defense dossier via useDefenseDossier');
+    assert.ok(content.includes('ArchiveDeadlineBanner'), 'Must render ArchiveDeadlineBanner');
+    assert.ok(!content.includes('Tải Giấy Xác Nhận (PDF)'), 'Duplicate PDF download CTA must be removed');
+    assert.ok(!content.includes('Xem điểm bảo vệ'), 'Duplicate defense grade CTA must be removed');
+    assert.ok(!content.includes('Thông báo học vụ quan trọng'), 'Static announcements panel must be removed');
+    assert.ok(!content.includes('Tài liệu &amp; Biểu mẫu chuẩn'), 'Static template placeholder panel must be removed');
 
-    // Post-Defense Archival & Defense Council Session Banner
-    assert.ok(content.includes('Cửa Sổ Nộp & Hoàn Thiện Hồ Sơ Lưu Chiểu') || content.includes('Cửa Sổ Nộp &amp; Hoàn Thiện Hồ Sơ Lưu Chiểu'), 'Must render archival window banner');
-    assert.ok(content.includes('windowClosesAt'), 'Must calculate time remaining relative to windowClosesAt');
+    // Post-Defense Archival Countdown Banner (via ArchiveDeadlineBanner component)
+    assert.ok(content.includes('ArchiveDeadlineBanner'), 'Must render archival window banner component');
+    assert.ok(content.includes('defenseDossier'), 'Must pass defense dossier data to banner');
 
     // Rule 2.6 Button text integrity
     const buttonMatches = content.match(/<button[^>]*>([\s\S]*?)<\/button>/gi) || [];

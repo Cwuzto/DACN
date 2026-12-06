@@ -26,6 +26,7 @@ import { getEffectivePermissions } from '../../auth/policyEvaluator';
 import QueryPanel from '../../components/common/QueryPanel';
 import ContentSkeleton from '../../components/common/ContentSkeleton';
 import EmptyState from '../../components/common/EmptyState';
+import useMobileViewport from '../../hooks/useMobileViewport';
 
 const { TextArea } = Input;
 
@@ -63,6 +64,7 @@ const formatDateTime = (value) => {
  */
 export default function TitleAdjustmentPage() {
     const { user: currentUser } = useAuthStore();
+    const { isMobile, isCompact } = useMobileViewport();
     const scope = queryKeys.scope(currentUser);
     const queryClient = useQueryClient();
     const [searchParams, setSearchParams] = useSearchParams();
@@ -264,16 +266,16 @@ export default function TitleAdjustmentPage() {
 
         return (
             <div className="card" style={{ marginBottom: 0 }}>
-                <div style={{ padding: '18px 20px' }}>
+                <div className="p-4 sm:p-5">
                     <div
                         style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 12 }}
                         className="flex-wrap gap-3"
                     >
-                        <div>
-                            <div style={{ fontSize: 16, fontWeight: 700, color: 'var(--fg)' }}>
+                        <div className="min-w-0 flex-1">
+                            <div style={{ fontSize: 16, fontWeight: 700, color: 'var(--fg)' }} className="break-words">
                                 Phiếu đề nghị điều chỉnh tên đề tài ĐATN #{req.id} — {student?.fullName || 'Sinh viên'}
                             </div>
-                            <div style={{ fontSize: 13, color: 'var(--muted)', marginTop: 4 }}>
+                            <div style={{ fontSize: 13, color: 'var(--muted)', marginTop: 4 }} className="break-words">
                                 MSSV: <span className="mono">{student?.code || '-'}</span>
                                 {' · '}
                                 GVHD: <strong>{topic?.mentor?.fullName || 'Chưa phân công'}</strong>
@@ -287,7 +289,13 @@ export default function TitleAdjustmentPage() {
                         </Space>
                     </div>
 
-                    <Descriptions size="small" bordered column={1} className="my-3 bg-slate-50/50">
+                    <Descriptions
+                        size="small"
+                        bordered
+                        column={1}
+                        layout={isMobile ? 'vertical' : 'horizontal'}
+                        className="my-3 bg-slate-50/50 break-words"
+                    >
                         <Descriptions.Item label="Tên đề tài đã giao">
                             <span className="text-slate-700">{currentVersion?.registeredTitleSnapshot || topic?.title || '—'}</span>
                         </Descriptions.Item>
@@ -332,10 +340,7 @@ export default function TitleAdjustmentPage() {
                         )}
                     </Descriptions>
 
-                    <div
-                        style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: 14 }}
-                        className="flex-wrap gap-2"
-                    >
+                    <div className="flex flex-wrap justify-between items-center gap-2 mt-3.5">
                         <Button
                             icon={<ArrowLeftOutlined />}
                             onClick={handleClearSelection}
@@ -343,7 +348,7 @@ export default function TitleAdjustmentPage() {
                         >
                             Danh sách phiếu
                         </Button>
-                        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginLeft: 'auto' }} className="flex-wrap">
+                        <div className="flex flex-wrap justify-end gap-2 w-full sm:w-auto sm:ml-auto">
                             {registrationId && (
                                 <Button
                                     icon={<HistoryOutlined />}
@@ -467,7 +472,7 @@ export default function TitleAdjustmentPage() {
 
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
                 {/* Danh sách phiếu BM02-A */}
-                <div className="lg:col-span-5">
+                <div className={`lg:col-span-5 ${isCompact && hasValidRequestId ? 'hidden lg:block' : ''}`}>
                     <QueryPanel
                         query={bm02aQueueQuery}
                         empty={bm02aRequests.length === 0}
@@ -524,7 +529,7 @@ export default function TitleAdjustmentPage() {
                 </div>
 
                 {/* Chi tiết phiếu đang chọn */}
-                <div className="lg:col-span-7">
+                <div className={`lg:col-span-7 ${isCompact && !hasValidRequestId ? 'hidden lg:block' : ''}`}>
                     {hasValidRequestId ? (
                         <QueryPanel
                             query={detailQuery}
@@ -610,7 +615,7 @@ export default function TitleAdjustmentPage() {
                 title="Bản in Phiếu Đề Nghị Điều Chỉnh Tên Đề Tài ĐATN"
                 open={Boolean(printSheetRequest)}
                 onCancel={() => setPrintSheetRequest(null)}
-                width={850}
+                width={isMobile ? 'calc(100vw - 16px)' : 850}
                 footer={[
                     <Button key="close" onClick={() => setPrintSheetRequest(null)}>
                         Đóng
@@ -618,7 +623,7 @@ export default function TitleAdjustmentPage() {
                 ]}
             >
                 {printSheetRequest && (
-                    <div className="overflow-auto max-h-[75vh] p-4 bg-slate-100/60 rounded">
+                    <div className="overflow-auto max-h-[75vh] p-2 sm:p-4 bg-slate-100/60 rounded">
                         <BM02APrintSheet adjustment={printSheetRequest} />
                     </div>
                 )}

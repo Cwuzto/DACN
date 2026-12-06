@@ -8,6 +8,7 @@ import {
     Input,
     Modal,
     Popconfirm,
+    Tabs,
     Tag,
     message,
 } from 'antd';
@@ -15,6 +16,7 @@ import {
     CheckSquareOutlined,
     CloseOutlined,
     FileAddOutlined,
+    FileTextOutlined,
     SaveOutlined,
     SearchOutlined,
     SendOutlined,
@@ -27,6 +29,8 @@ import {
     useUpdateDraftTopicDecisionMutation,
 } from '../../queries/topicDecisionQueries';
 import TopicAssignmentDecisionPrintSheet from '../prints/TopicAssignmentDecisionPrintSheet';
+import ResponsiveA4Preview from '../prints/ResponsiveA4Preview';
+import useMobileViewport from '../../hooks/useMobileViewport';
 
 const ACADEMIC_TITLE_MAP = {
     PHO_GIAO_SU: 'PGS.TS',
@@ -119,6 +123,8 @@ export default function TopicDecisionEditorModal({
     const [selectedIds, setSelectedIds] = useState([]);
     const [searchText, setSearchText] = useState('');
     const [savingAction, setSavingAction] = useState(null);
+    const [compactTab, setCompactTab] = useState('preview');
+    const { isCompact } = useMobileViewport();
 
     const createMutation = useCreateTopicDecisionMutation();
     const updateDraftMutation = useUpdateDraftTopicDecisionMutation();
@@ -156,6 +162,7 @@ export default function TopicDecisionEditorModal({
 
         setSearchText('');
         setSavingAction(null);
+        setCompactTab('preview');
 
         if (draftDecision?.id) {
             form.setFieldsValue({
@@ -324,22 +331,231 @@ export default function TopicDecisionEditorModal({
         || updateDraftMutation.isPending
         || publishMutation.isPending;
 
+    const previewPane = (
+        <ResponsiveA4Preview
+            maxScale={isCompact ? 0.95 : 0.85}
+            minHeight={isCompact ? '52vh' : '66vh'}
+            maxHeight={isCompact ? '68vh' : '78vh'}
+            className="flex-1"
+        >
+            <TopicAssignmentDecisionPrintSheet decision={previewDecision} />
+        </ResponsiveA4Preview>
+    );
+
+    const editorPane = (
+        <div className="flex flex-col gap-4">
+            <div className="rounded-xl border border-[#E4E5E7] bg-white p-4">
+                <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 mb-3">
+                    Thông tin văn bản
+                </div>
+                <Form form={form} layout="vertical" requiredMark="optional">
+                    <Form.Item
+                        name="decisionNumber"
+                        label={<span className="font-medium text-[#1E293B]">Số Quyết định</span>}
+                        rules={[
+                            { required: true, message: 'Vui lòng nhập số Quyết định!' },
+                            {
+                                validator: (_, value) => (
+                                    value && value.trim()
+                                        ? Promise.resolve()
+                                        : Promise.reject(new Error('Số Quyết định không được để trống!'))
+                                ),
+                            },
+                        ]}
+                        className="mb-3"
+                    >
+                        <Input
+                            placeholder="Ví dụ: QĐ-HK22526-01/VCNS"
+                            maxLength={80}
+                            disabled={isBusy}
+                        />
+                    </Form.Item>
+
+                    <Form.Item
+                        name="decisionDate"
+                        label={<span className="font-medium text-[#1E293B]">Ngày ký Quyết định</span>}
+                        rules={[{ required: true, message: 'Vui lòng chọn ngày ký!' }]}
+                        className="mb-3"
+                    >
+                        <DatePicker
+                            format="DD/MM/YYYY"
+                            className="w-full"
+                            allowClear={false}
+                            disabled={isBusy}
+                        />
+                    </Form.Item>
+
+                    <Form.Item
+                        name="fileUrl"
+                        label={<span className="font-medium text-[#1E293B]">Đường dẫn bản scan (tùy chọn)</span>}
+                        className="mb-0"
+                    >
+                        <Input
+                            placeholder="https://... (nếu đã có bản PDF đóng dấu đỏ)"
+                            maxLength={500}
+                            disabled={isBusy}
+                        />
+                    </Form.Item>
+                </Form>
+            </div>
+
+            {/* Danh sách sinh viên trong quyết định */}
+            <div className="rounded-xl border border-[#E4E5E7] bg-white p-4 flex-1 flex flex-col min-h-[260px] max-h-[340px]">
+                <div className="flex items-center justify-between gap-2 mb-2.5">
+                    <div className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-slate-600">
+                        <TeamOutlined />
+                        <span>Danh sách sinh viên</span>
+                    </div>
+                    <span className="text-xs font-semibold text-[#2563EB]">
+                        Đã chọn {selectedIds.length}/{mergedCandidates.length}
+                    </span>
+                </div>
+
+                <div className="flex items-center gap-2 mb-2.5">
+                    <Input
+                        size={isCompact ? 'middle' : 'small'}
+                        prefix={<SearchOutlined className="text-slate-400" />}
+                        placeholder="Tìm MSSV, họ tên, đề tài..."
+                        value={searchText}
+                        onChange={(e) => setSearchText(e.target.value)}
+                        allowClear
+                        disabled={isBusy}
+                    />
+                    <Button
+                        size={isCompact ? 'middle' : 'small'}
+                        icon={<CheckSquareOutlined />}
+                        onClick={
+                            filteredCandidates.every((c) => selectedSet.has(c.registrationId))
+                            && filteredCandidates.length > 0
+                                ? handleClearAllFiltered
+                                : handleSelectAllFiltered
+                        }
+                        disabled={isBusy || filteredCandidates.length === 0}
+                        className="shrink-0 cursor-pointer min-h-[40px] sm:min-h-0"
+                    >
+                        {filteredCandidates.every((c) => selectedSet.has(c.registrationId))
+                        && filteredCandidates.length > 0
+                            ? 'Bỏ chọn'
+                            : 'Chọn hết'}
+                    </Button>
+                </div>
+
+                <div className="flex-1 overflow-y-auto space-y-1.5 pr-1">
+                    {filteredCandidates.length === 0 ? (
+                        <div className="py-6">
+                            <Empty
+                                image={Empty.PRESENTED_IMAGE_SIMPLE}
+                                description="Không có sinh viên phù hợp"
+                            />
+                        </div>
+                    ) : (
+                        filteredCandidates.map((item) => {
+                            const checked = selectedSet.has(item.registrationId);
+                            return (
+                                <label
+                                    key={item.registrationId}
+                                    className={`flex items-start gap-2.5 rounded-lg border px-2.5 py-2 cursor-pointer transition-colors ${
+                                        checked
+                                            ? 'border-[#2563EB]/40 bg-blue-50/50'
+                                            : 'border-[#E4E5E7] bg-white hover:bg-[#F8FAFC]'
+                                    }`}
+                                >
+                                    <Checkbox
+                                        checked={checked}
+                                        disabled={isBusy}
+                                        onChange={() => toggleCandidate(item.registrationId)}
+                                        className="mt-0.5"
+                                    />
+                                    <div className="min-w-0 flex-1">
+                                        <div className="flex items-center justify-between gap-1.5">
+                                            <span className="font-semibold text-xs text-[#1E293B] truncate">
+                                                {item.studentNameSnapshot}
+                                            </span>
+                                            <span className="font-mono text-[11px] text-slate-500 shrink-0">
+                                                {item.studentCodeSnapshot}
+                                            </span>
+                                        </div>
+                                        <div className="text-[11px] text-[#334155] line-clamp-2 mt-0.5 leading-snug">
+                                            {item.approvedTitleSnapshot}
+                                        </div>
+                                        <div className="text-[11px] text-slate-500 mt-0.5 truncate">
+                                            GVHD: {item.mentorNameSnapshot}
+                                        </div>
+                                    </div>
+                                </label>
+                            );
+                        })
+                    )}
+                </div>
+            </div>
+
+            {/* Cụm nút hành động */}
+            <div className="space-y-2">
+                <Popconfirm
+                    title="Lưu và ban hành Quyết định ngay?"
+                    description="Hệ thống sẽ chính thức ban hành Quyết định, gửi thông báo tới tất cả sinh viên & GVHD và kích hoạt thời hạn 07 ngày điều chỉnh tên đề tài."
+                    okText="Ban hành ngay"
+                    cancelText="Hủy"
+                    okButtonProps={{
+                        style: { backgroundColor: '#2563EB', borderColor: '#2563EB' },
+                    }}
+                    onConfirm={() => submitDecision({ publishImmediately: true })}
+                >
+                    <Button
+                        block
+                        type="primary"
+                        size="large"
+                        icon={<SendOutlined />}
+                        loading={savingAction === 'publish'}
+                        disabled={isBusy || selectedIds.length === 0}
+                        style={{ backgroundColor: '#2563EB', borderColor: '#2563EB' }}
+                        className="cursor-pointer font-semibold"
+                    >
+                        Lưu và Ban hành ngay
+                    </Button>
+                </Popconfirm>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    <Button
+                        size="large"
+                        icon={<SaveOutlined />}
+                        loading={savingAction === 'draft'}
+                        disabled={isBusy || selectedIds.length === 0}
+                        onClick={() => submitDecision({ publishImmediately: false })}
+                        className="cursor-pointer font-medium text-[#1E293B] border-[#CBD5E1]"
+                    >
+                        Lưu bản nháp
+                    </Button>
+                    <Button
+                        size="large"
+                        icon={<CloseOutlined />}
+                        disabled={isBusy}
+                        onClick={onClose}
+                        className="cursor-pointer text-[#334155]"
+                    >
+                        Hủy bỏ
+                    </Button>
+                </div>
+            </div>
+        </div>
+    );
+
     return (
         <Modal
             open={open}
             onCancel={isBusy ? undefined : onClose}
-            width={1180}
+            width={isCompact ? 'calc(100vw - 16px)' : 1180}
             centered
             destroyOnHidden
             footer={null}
             title={(
-                <div className="flex items-center justify-between gap-3 pr-8">
+                <div className="flex items-center justify-between gap-2 sm:gap-3 pr-8">
                     <div className="flex items-center gap-2.5 min-w-0">
                         <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#2563EB] text-white">
                             <FileAddOutlined className="text-sm" />
                         </span>
                         <div className="min-w-0">
-                            <div className="font-semibold text-[#1E293B] text-base leading-tight truncate">
+                            <div className="font-semibold text-[#1E293B] text-sm sm:text-base leading-tight truncate">
                                 {isEditingDraft
                                     ? 'Chỉnh sửa bản nháp Quyết định giao đề tài'
                                     : 'Lập Quyết định giao đề tài Đồ án tốt nghiệp'}
@@ -358,217 +574,52 @@ export default function TopicDecisionEditorModal({
             )}
             styles={{
                 body: {
-                    padding: '16px 20px 20px',
+                    padding: isCompact ? '10px 12px 14px' : '16px 20px 20px',
                 },
             }}
         >
-            <div className="flex flex-col lg:flex-row gap-5 items-stretch">
-                {/* Cột trái: Live Preview bản in A4 */}
-                <div className="flex-1 min-w-0 flex flex-col">
-                    <div className="rounded-xl border border-[#E4E5E7] bg-[#F8FAFC] p-4 overflow-y-auto min-h-[68vh] max-h-[78vh]">
-                        <div className="mx-auto origin-top" style={{ zoom: 0.76 }}>
-                            <TopicAssignmentDecisionPrintSheet decision={previewDecision} />
-                        </div>
+            {isCompact ? (
+                <Tabs
+                    activeKey={compactTab}
+                    onChange={setCompactTab}
+                    items={[
+                        {
+                            key: 'preview',
+                            forceRender: true,
+                            label: (
+                                <span className="inline-flex items-center gap-1.5">
+                                    <FileTextOutlined />
+                                    <span>Bản xem A4</span>
+                                </span>
+                            ),
+                            children: previewPane,
+                        },
+                        {
+                            key: 'editor',
+                            forceRender: true,
+                            label: (
+                                <span className="inline-flex items-center gap-1.5">
+                                    <TeamOutlined />
+                                    <span>Danh sách &amp; Ký ban hành</span>
+                                </span>
+                            ),
+                            children: editorPane,
+                        },
+                    ]}
+                />
+            ) : (
+                <div className="flex flex-col lg:flex-row gap-5 items-stretch">
+                    {/* Cột trái: Live Preview bản in A4 */}
+                    <div className="flex-1 min-w-0 flex flex-col">
+                        {previewPane}
+                    </div>
+
+                    {/* Cột phải: Form cấu hình & Danh sách sinh viên */}
+                    <div className="w-full lg:w-[380px] shrink-0 flex flex-col">
+                        {editorPane}
                     </div>
                 </div>
-
-                {/* Cột phải: Form cấu hình & Danh sách sinh viên */}
-                <div className="w-full lg:w-[380px] shrink-0 flex flex-col gap-4">
-                    <div className="rounded-xl border border-[#E4E5E7] bg-white p-4">
-                        <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 mb-3">
-                            Thông tin văn bản
-                        </div>
-                        <Form form={form} layout="vertical" requiredMark="optional">
-                            <Form.Item
-                                name="decisionNumber"
-                                label={<span className="font-medium text-[#1E293B]">Số Quyết định</span>}
-                                rules={[
-                                    { required: true, message: 'Vui lòng nhập số Quyết định!' },
-                                    {
-                                        validator: (_, value) => (
-                                            value && value.trim()
-                                                ? Promise.resolve()
-                                                : Promise.reject(new Error('Số Quyết định không được để trống!'))
-                                        ),
-                                    },
-                                ]}
-                                className="mb-3"
-                            >
-                                <Input
-                                    placeholder="Ví dụ: QĐ-HK22526-01/VCNS"
-                                    maxLength={80}
-                                    disabled={isBusy}
-                                />
-                            </Form.Item>
-
-                            <Form.Item
-                                name="decisionDate"
-                                label={<span className="font-medium text-[#1E293B]">Ngày ký Quyết định</span>}
-                                rules={[{ required: true, message: 'Vui lòng chọn ngày ký!' }]}
-                                className="mb-3"
-                            >
-                                <DatePicker
-                                    format="DD/MM/YYYY"
-                                    className="w-full"
-                                    allowClear={false}
-                                    disabled={isBusy}
-                                />
-                            </Form.Item>
-
-                            <Form.Item
-                                name="fileUrl"
-                                label={<span className="font-medium text-[#1E293B]">Đường dẫn bản scan (tùy chọn)</span>}
-                                className="mb-0"
-                            >
-                                <Input
-                                    placeholder="https://... (nếu đã có bản PDF đóng dấu đỏ)"
-                                    maxLength={500}
-                                    disabled={isBusy}
-                                />
-                            </Form.Item>
-                        </Form>
-                    </div>
-
-                    {/* Danh sách sinh viên trong quyết định */}
-                    <div className="rounded-xl border border-[#E4E5E7] bg-white p-4 flex-1 flex flex-col min-h-[260px] max-h-[340px]">
-                        <div className="flex items-center justify-between gap-2 mb-2.5">
-                            <div className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-slate-600">
-                                <TeamOutlined />
-                                <span>Danh sách sinh viên</span>
-                            </div>
-                            <span className="text-xs font-semibold text-[#2563EB]">
-                                Đã chọn {selectedIds.length}/{mergedCandidates.length}
-                            </span>
-                        </div>
-
-                        <div className="flex items-center gap-2 mb-2.5">
-                            <Input
-                                size="small"
-                                prefix={<SearchOutlined className="text-slate-400" />}
-                                placeholder="Tìm MSSV, họ tên, đề tài..."
-                                value={searchText}
-                                onChange={(e) => setSearchText(e.target.value)}
-                                allowClear
-                                disabled={isBusy}
-                            />
-                            <Button
-                                size="small"
-                                icon={<CheckSquareOutlined />}
-                                onClick={
-                                    filteredCandidates.every((c) => selectedSet.has(c.registrationId))
-                                    && filteredCandidates.length > 0
-                                        ? handleClearAllFiltered
-                                        : handleSelectAllFiltered
-                                }
-                                disabled={isBusy || filteredCandidates.length === 0}
-                                className="shrink-0 cursor-pointer"
-                            >
-                                {filteredCandidates.every((c) => selectedSet.has(c.registrationId))
-                                && filteredCandidates.length > 0
-                                    ? 'Bỏ chọn'
-                                    : 'Chọn hết'}
-                            </Button>
-                        </div>
-
-                        <div className="flex-1 overflow-y-auto space-y-1.5 pr-1">
-                            {filteredCandidates.length === 0 ? (
-                                <div className="py-6">
-                                    <Empty
-                                        image={Empty.PRESENTED_IMAGE_SIMPLE}
-                                        description="Không có sinh viên phù hợp"
-                                    />
-                                </div>
-                            ) : (
-                                filteredCandidates.map((item) => {
-                                    const checked = selectedSet.has(item.registrationId);
-                                    return (
-                                        <label
-                                            key={item.registrationId}
-                                            className={`flex items-start gap-2.5 rounded-lg border px-2.5 py-2 cursor-pointer transition-colors ${
-                                                checked
-                                                    ? 'border-[#2563EB]/40 bg-blue-50/50'
-                                                    : 'border-[#E4E5E7] bg-white hover:bg-[#F8FAFC]'
-                                            }`}
-                                        >
-                                            <Checkbox
-                                                checked={checked}
-                                                disabled={isBusy}
-                                                onChange={() => toggleCandidate(item.registrationId)}
-                                                className="mt-0.5"
-                                            />
-                                            <div className="min-w-0 flex-1">
-                                                <div className="flex items-center justify-between gap-1.5">
-                                                    <span className="font-semibold text-xs text-[#1E293B] truncate">
-                                                        {item.studentNameSnapshot}
-                                                    </span>
-                                                    <span className="font-mono text-[11px] text-slate-500 shrink-0">
-                                                        {item.studentCodeSnapshot}
-                                                    </span>
-                                                </div>
-                                                <div className="text-[11px] text-[#334155] line-clamp-2 mt-0.5 leading-snug">
-                                                    {item.approvedTitleSnapshot}
-                                                </div>
-                                                <div className="text-[11px] text-slate-500 mt-0.5 truncate">
-                                                    GVHD: {item.mentorNameSnapshot}
-                                                </div>
-                                            </div>
-                                        </label>
-                                    );
-                                })
-                            )}
-                        </div>
-                    </div>
-
-                    {/* Cụm nút hành động */}
-                    <div className="space-y-2">
-                        <Popconfirm
-                            title="Lưu và ban hành Quyết định ngay?"
-                            description="Hệ thống sẽ chính thức ban hành Quyết định, gửi thông báo tới tất cả sinh viên & GVHD và kích hoạt thời hạn 07 ngày điều chỉnh tên đề tài."
-                            okText="Ban hành ngay"
-                            cancelText="Hủy"
-                            okButtonProps={{
-                                style: { backgroundColor: '#2563EB', borderColor: '#2563EB' },
-                            }}
-                            onConfirm={() => submitDecision({ publishImmediately: true })}
-                        >
-                            <Button
-                                block
-                                type="primary"
-                                size="large"
-                                icon={<SendOutlined />}
-                                loading={savingAction === 'publish'}
-                                disabled={isBusy || selectedIds.length === 0}
-                                style={{ backgroundColor: '#2563EB', borderColor: '#2563EB' }}
-                                className="cursor-pointer font-semibold"
-                            >
-                                Lưu và Ban hành ngay
-                            </Button>
-                        </Popconfirm>
-
-                        <div className="grid grid-cols-2 gap-2">
-                            <Button
-                                size="large"
-                                icon={<SaveOutlined />}
-                                loading={savingAction === 'draft'}
-                                disabled={isBusy || selectedIds.length === 0}
-                                onClick={() => submitDecision({ publishImmediately: false })}
-                                className="cursor-pointer font-medium text-[#1E293B] border-[#CBD5E1]"
-                            >
-                                Lưu bản nháp
-                            </Button>
-                            <Button
-                                size="large"
-                                icon={<CloseOutlined />}
-                                disabled={isBusy}
-                                onClick={onClose}
-                                className="cursor-pointer text-[#334155]"
-                            >
-                                Hủy bỏ
-                            </Button>
-                        </div>
-                    </div>
-                </div>
-            </div>
+            )}
         </Modal>
     );
 }

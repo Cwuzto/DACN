@@ -1,12 +1,11 @@
 import { useState, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Button, Input, Modal, Alert, Radio, message, Tooltip } from 'antd';
+import { Button, Input, Modal, Alert, Radio, message } from 'antd';
 import {
     ArrowRightOutlined,
     ClockCircleOutlined,
     ExclamationCircleOutlined,
     FileDoneOutlined,
-    DownloadOutlined,
     CloseOutlined,
     FilePdfOutlined,
     CheckCircleOutlined,
@@ -26,7 +25,6 @@ import {
     MessageOutlined,
     EditOutlined,
     EyeOutlined,
-    BellOutlined,
     BookOutlined,
     BankOutlined,
     StarOutlined,
@@ -40,7 +38,6 @@ import dashboardService from '../../services/dashboardService';
 import registrationService from '../../services/registrationService';
 import outlineService from '../../services/outlineService';
 import evaluationService from '../../services/evaluationService';
-import archiveService from '../../services/archiveService';
 import {
     useAllowedActions,
     useBM04Record,
@@ -53,6 +50,7 @@ import { useBM03Record } from '../../queries/meetingQueries';
 import { useDefenseDossier } from '../../queries/archiveQueries';
 import QueryErrorState from '../../components/common/QueryErrorState';
 import ContentSkeleton from '../../components/common/ContentSkeleton';
+import useMobileViewport from '../../hooks/useMobileViewport';
 import TitleAdjustmentModal from '../../components/student/TitleAdjustmentModal';
 import RegistrationTimelineDrawer from '../../components/common/RegistrationTimelineDrawer';
 import AcademicRoadmapStepper from '../../components/common/AcademicRoadmapStepper';
@@ -123,6 +121,7 @@ const formatNextActionDueAt = (dueAt) => {
 
 export default function StudentDashboardPage() {
     const { user } = useAuthStore();
+    const { isMobile } = useMobileViewport();
     const scope = queryKeys.scope(user);
     const navigate = useNavigate();
 
@@ -413,22 +412,6 @@ export default function StudentDashboardPage() {
             ? taskStatus.progressPercent
             : computeRoadmapProgressPercent(milestones);
 
-    const handleDownloadCertificate = async () => {
-        if (!regId) return;
-        try {
-            message.loading({ content: 'Đang tải Giấy xác nhận hoàn thành...', key: 'cert-dl' });
-            const res = await archiveService.getClearanceCertificate(regId);
-            if (res.success && res.data?.pdfUrl) {
-                window.open(res.data.pdfUrl, '_blank');
-                message.success({ content: 'Đã mở Giấy xác nhận hoàn thành', key: 'cert-dl' });
-            } else {
-                message.info({ content: res.message || 'Chưa có file Giấy xác nhận', key: 'cert-dl' });
-            }
-        } catch (err) {
-            message.error({ content: err?.message || 'Không thể tải Giấy xác nhận', key: 'cert-dl' });
-        }
-    };
-
     const handleStudentAckBM03 = async (actionToSubmit) => {
         const action = actionToSubmit || bm03AckAction;
         if (action === 'DECLINED_TO_ACKNOWLEDGE' && !bm03AckComment.trim()) {
@@ -483,7 +466,7 @@ export default function StudentDashboardPage() {
 
     if (studentDashboardQuery.isPending) {
         return (
-            <div style={{ padding: '24px 32px' }} data-od-id="view-dashboard" className="sub-view">
+            <div data-od-id="view-dashboard" className="sub-view sd-page">
                 <ContentSkeleton rows={6} />
             </div>
         );
@@ -491,7 +474,7 @@ export default function StudentDashboardPage() {
 
     if (studentDashboardQuery.isError) {
         return (
-            <div style={{ padding: '24px 32px' }} data-od-id="view-dashboard" className="sub-view">
+            <div data-od-id="view-dashboard" className="sub-view sd-page">
                 <QueryErrorState error={studentDashboardQuery.error} onRetry={() => studentDashboardQuery.refetch()} />
             </div>
         );
@@ -550,9 +533,10 @@ export default function StudentDashboardPage() {
                             <Button
                                 type="primary"
                                 icon={<FileDoneOutlined />}
+                                className="min-h-[40px] sm:min-h-0 self-start sm:self-center"
                                 onClick={() => setBm03AckModalOpen(true)}
                             >
-                                Ký xác nhận đã biết Phiếu theo dõi tiến độ
+                                Ký xác nhận đã biết
                             </Button>
                         </div>
                     }
@@ -668,7 +652,7 @@ export default function StudentDashboardPage() {
                             </h2>
                             <p className="text-sm text-slate-500 mt-1 mb-0">
                                 {hasAnyRegistration
-                                    ? 'Theo dõi thông tin đề tài, lộ trình và thông báo học vụ bên dưới.'
+                                    ? 'Theo dõi thông tin đề tài và lộ trình thực hiện bên dưới.'
                                     : 'Bạn chưa có đăng ký đề tài trong đợt hiện tại.'}
                             </p>
                         </div>
@@ -680,8 +664,8 @@ export default function StudentDashboardPage() {
             {hasAnyRegistration && currentRegistration?.topic ? (
                 <div className="sd-hero-card sd-animate-in" style={{ '--sd-delay': 0 }}>
                     <div className="sd-hero-content">
-                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: 14 }}>
-                            <div style={{ maxWidth: 820 }}>
+                        <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3.5">
+                            <div className="min-w-0 flex-1 max-w-[820px]">
                                 <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
                                     <span className="sd-code-badge">
                                         <span className="sd-code-dot" aria-hidden="true" />
@@ -704,36 +688,40 @@ export default function StudentDashboardPage() {
                                     </span>
                                 </div>
                             </div>
-                            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', justifyContent: 'flex-end', alignItems: 'center' }}>
+                            <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto sm:justify-end">
                                 <Button
                                     icon={<HistoryOutlined />}
+                                    className={isMobile ? 'min-h-[40px]' : undefined}
                                     onClick={() => setTimelineOpen(true)}
                                 >
                                     Lịch sử tiến trình
                                 </Button>
                                 {bm03Record?.finalPdfFileUrl && (
                                     <Button
-                                        size="small"
+                                        size={isMobile ? 'middle' : 'small'}
                                         icon={<FilePdfOutlined />}
+                                        className={isMobile ? 'min-h-[40px]' : undefined}
                                         href={bm03Record.finalPdfFileUrl}
                                         target="_blank"
                                     >
-                                        Tải PDF Phiếu theo dõi tiến độ
+                                        Tải PDF tiến độ
                                     </Button>
                                 )}
                                 {bm04Record?.finalPdfFileUrl && bm04Record?.status !== 'DRAFT' && (
                                     <Button
-                                        size="small"
+                                        size={isMobile ? 'middle' : 'small'}
                                         icon={<FilePdfOutlined />}
+                                        className={isMobile ? 'min-h-[40px]' : undefined}
                                         href={bm04Record.finalPdfFileUrl}
                                         target="_blank"
                                     >
-                                        Tải PDF Phiếu nhận xét
+                                        Tải PDF nhận xét
                                     </Button>
                                 )}
                                 <Button
-                                    size="small"
+                                    size={isMobile ? 'middle' : 'small'}
                                     icon={<MessageOutlined />}
+                                    className={isMobile ? 'min-h-[40px]' : undefined}
                                     onClick={() => {
                                         const el = document.getElementById('mentor-contact-box');
                                         if (el) el.scrollIntoView({ behavior: 'smooth' });
@@ -743,8 +731,9 @@ export default function StudentDashboardPage() {
                                 </Button>
                                 {(decisionId || decisionNumber) ? (
                                     <Button
-                                        size="small"
+                                        size={isMobile ? 'middle' : 'small'}
                                         icon={<EyeOutlined />}
+                                        className={isMobile ? 'min-h-[40px]' : undefined}
                                         onClick={() => setBm02ModalOpen(true)}
                                     >
                                         Xem Quyết định
@@ -753,8 +742,9 @@ export default function StudentDashboardPage() {
                                 {['BM03_SIGNATURE_PENDING', 'CHECKPOINT_SIGNATURE_APPEAL_OPEN'].includes(currentRegistration?.status) && (
                                     <Button
                                         type="primary"
-                                        size="small"
+                                        size={isMobile ? 'middle' : 'small'}
                                         icon={currentRegistration?.status === 'CHECKPOINT_SIGNATURE_APPEAL_OPEN' ? <ExclamationCircleOutlined /> : <FileDoneOutlined />}
+                                        className={isMobile ? 'min-h-[40px]' : undefined}
                                         onClick={() => navigate(currentRegistration?.status === 'CHECKPOINT_SIGNATURE_APPEAL_OPEN' ? '/student/submissions?work=BM03_APPEAL' : '/student/submissions?work=BM03_ACK')}
                                         style={{
                                             background: currentRegistration?.status === 'CHECKPOINT_SIGNATURE_APPEAL_OPEN' ? '#DC2626' : '#2563EB',
@@ -762,14 +752,15 @@ export default function StudentDashboardPage() {
                                             fontWeight: 700,
                                         }}
                                     >
-                                        {currentRegistration?.status === 'CHECKPOINT_SIGNATURE_APPEAL_OPEN' ? 'Khiếu nại biên bản tiến độ' : 'Ký biên bản tiến độ ngay'}
+                                        {currentRegistration?.status === 'CHECKPOINT_SIGNATURE_APPEAL_OPEN' ? 'Khiếu nại tiến độ' : 'Ký tiến độ'}
                                     </Button>
                                 )}
                                 {canRequestTitleAdjustment ? (
                                     <Button
                                         type="primary"
-                                        size="small"
+                                        size={isMobile ? 'middle' : 'small'}
                                         icon={<EditOutlined />}
+                                        className={isMobile ? 'min-h-[40px]' : undefined}
                                         onClick={() => setTitleModalOpen(true)}
                                         style={{
                                             background: isBm02aReturned ? '#D97706' : '#0F766E',
@@ -778,15 +769,16 @@ export default function StudentDashboardPage() {
                                         }}
                                     >
                                         {isBm02aReturned
-                                            ? 'Chỉnh sửa phiếu điều chỉnh tên'
-                                            : `Đề nghị điều chỉnh tên (${titleAdjustmentDaysRemaining} ngày)`}
+                                            ? 'Sửa phiếu đổi tên'
+                                            : `Đổi tên đề tài (${titleAdjustmentDaysRemaining} ngày)`}
                                     </Button>
                                 ) : null}
                                 {canWithdraw && (
                                     <Button
-                                        size="small"
+                                        size={isMobile ? 'middle' : 'small'}
                                         danger
                                         icon={<WarningOutlined />}
+                                        className={isMobile ? 'min-h-[40px]' : undefined}
                                         onClick={() => setWithdrawModalOpen(true)}
                                     >
                                         Xin hoãn/rút
@@ -821,8 +813,9 @@ export default function StudentDashboardPage() {
                                 </span>
                                 <Button
                                     type="primary"
-                                    size="small"
+                                    size={isMobile ? 'middle' : 'small'}
                                     icon={<EditOutlined />}
+                                    className={isMobile ? 'min-h-[40px]' : undefined}
                                     onClick={() => setTitleModalOpen(true)}
                                 >
                                     {isBm02aReturned ? 'Chỉnh sửa phiếu' : 'Nộp phiếu điều chỉnh tên'}
@@ -964,11 +957,12 @@ export default function StudentDashboardPage() {
                                 )}
                             </div>
                         </div>
-                        <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+                        <div className="flex flex-wrap gap-2 items-center">
                             {outlineCouncil.meetingMode === 'MICROSOFT_TEAMS' && outlineCouncil.meetingUrl && (
                                 <Button
                                     type="primary"
-                                    size="small"
+                                    size={isMobile ? 'middle' : 'small'}
+                                    className={isMobile ? 'min-h-[40px]' : undefined}
                                     href={outlineCouncil.meetingUrl}
                                     target="_blank"
                                     rel="noreferrer"
@@ -977,7 +971,8 @@ export default function StudentDashboardPage() {
                                 </Button>
                             )}
                             <Button
-                                size="small"
+                                size={isMobile ? 'middle' : 'small'}
+                                className={isMobile ? 'min-h-[40px]' : undefined}
                                 onClick={() => navigate('/student/submissions?work=BM01_INITIAL')}
                             >
                                 Chi tiết đề cương
@@ -1011,23 +1006,6 @@ export default function StudentDashboardPage() {
                         actionLabel="Vào kho lưu chiểu"
                         showAction={currentRegistration?.status !== 'COMPLETED'}
                     />
-                    {currentRegistration?.status === 'COMPLETED' && (
-                        <div className="flex flex-wrap items-center justify-end gap-2">
-                            <Button
-                                type="primary"
-                                icon={<DownloadOutlined />}
-                                onClick={handleDownloadCertificate}
-                            >
-                                Tải Giấy Xác Nhận (PDF)
-                            </Button>
-                            <Button
-                                icon={<TrophyOutlined />}
-                                onClick={() => navigate('/student/grades')}
-                            >
-                                Xem điểm bảo vệ
-                            </Button>
-                        </div>
-                    )}
                 </div>
             )}
 
@@ -1122,9 +1100,9 @@ export default function StudentDashboardPage() {
                 </div>
             </div>
 
-            {/* Dashboard Split Grid */}
-            <div className="dashboard-split sd-animate-in" style={{ '--sd-delay': 3 }}>
-                {/* Left Column: Mentor & Student Profile with Academic Exchange info */}
+            {/* Mentor & Student Profile Section */}
+            <div className="sd-animate-in" style={{ '--sd-delay': 3, marginBottom: 24 }}>
+                {/* Mentor & Student Profile with Academic Exchange info */}
                 <div>
                     {/* Team & Mentor Card */}
                     <div className="sd-panel" id="mentor-contact-box">
@@ -1136,19 +1114,19 @@ export default function StudentDashboardPage() {
                             <span className="tag teal">1 SV / 1 đề tài</span>
                         </div>
                         <div style={{ padding: '18px 20px', display: 'flex', flexDirection: 'column', gap: 16 }}>
-                            <div style={{ display: 'flex', gap: 16, alignItems: 'center', paddingBottom: 16, borderBottom: '1px solid #F1F5F9' }}>
+                            <div className="flex flex-wrap sm:flex-nowrap gap-4 items-center pb-4 border-b border-slate-100">
                                 <div className="student-avatar" style={{ width: 52, height: 52, fontSize: 15, fontWeight: 700 }}>
                                     GVHD
                                 </div>
-                                <div style={{ flex: 1 }}>
+                                <div className="flex-1 min-w-0">
                                     <div style={{ fontSize: 15, fontWeight: 700, color: '#0F172A', display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
                                         <span>{mentorDisplayName}</span>
                                         {mentorAcademicTitleLabel && (
                                             <span className="tag blue">{mentorAcademicTitleLabel}</span>
                                         )}
                                     </div>
-                                    <div style={{ fontSize: 12.5, color: '#475569', marginTop: 2 }}>
-                                        {mentorDepartment} · Email: <strong>{mentorEmail}</strong>
+                                    <div className="text-[12.5px] text-slate-600 mt-0.5 break-words">
+                                        {mentorDepartment} · Email: <strong className="break-all">{mentorEmail}</strong>
                                     </div>
                                     <div style={{ fontSize: 12, color: '#0F766E', marginTop: 4, fontWeight: 600 }}>
                                         Cán bộ phụ trách hướng dẫn chính
@@ -1195,81 +1173,9 @@ export default function StudentDashboardPage() {
                                             {user?.fullName || 'Sinh viên'}
                                         </span>
                                     </div>
-                                    <div style={{ fontSize: 12, color: '#475569', marginTop: 4 }}>
-                                        MSSV: <strong>{user?.code || '---'}</strong> · Lớp: <strong>{user?.studentProfile?.className || currentRegistration?.student?.studentProfile?.className || user?.className || 'Chưa cập nhật'}</strong> · Email: <strong>{user?.email || '---'}</strong>
+                                    <div className="text-xs text-slate-600 mt-1 break-words">
+                                        MSSV: <strong>{user?.code || '---'}</strong> · Lớp: <strong>{user?.studentProfile?.className || currentRegistration?.student?.studentProfile?.className || user?.className || 'Chưa cập nhật'}</strong> · Email: <strong className="break-all">{user?.email || '---'}</strong>
                                     </div>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-
-                {/* Right Column: Academic Announcements & Forms Download */}
-                <div>
-                    <div className="sd-panel" style={{ marginBottom: 24 }}>
-                        <div className="sd-panel-header">
-                            <div className="sd-panel-title">
-                                <BellOutlined style={{ color: '#D97706', fontSize: 16 }} />
-                                <span>Thông báo học vụ quan trọng</span>
-                            </div>
-                        </div>
-                        <div style={{ padding: '16px 18px', display: 'flex', flexDirection: 'column', gap: 12 }}>
-                            <div className="sd-notice-item is-highlight">
-                                <div style={{ fontWeight: 700, fontSize: 12.5, color: '#0F766E' }}>
-                                    Lưu ý mốc thời gian nộp các biểu mẫu ĐATN
-                                </div>
-                                <div style={{ fontSize: 11.5, color: '#115E59', marginTop: 3 }}>
-                                    Theo dõi sát ngày đến hạn ngay bên dưới từng mốc trên thanh Lộ trình để nộp hồ sơ đúng quy định.
-                                </div>
-                            </div>
-
-                            <div className="sd-notice-item">
-                                <div style={{ fontWeight: 700, fontSize: 12.5, color: '#0F172A' }}>
-                                    Mẫu định dạng Báo cáo toàn văn Đồ án
-                                </div>
-                                <div style={{ fontSize: 11.5, color: '#475569', marginTop: 3 }}>
-                                    Viện Công nghệ Số cập nhật mẫu quyển báo cáo &amp; biểu mẫu chuẩn tại Cổng thông tin học vụ.
-                                </div>
-                            </div>
-
-                            <div className="sd-notice-item">
-                                <div style={{ fontWeight: 700, fontSize: 12.5, color: '#0F172A' }}>
-                                    Kiểm tra liêm chính học thuật &amp; nộp lưu chiểu
-                                </div>
-                                <div style={{ fontSize: 11.5, color: '#475569', marginTop: 3 }}>
-                                    Sinh viên chuẩn bị đầy đủ file mềm, mã nguồn và báo cáo để hoàn tất hồ sơ lưu chiểu sau bảo vệ.
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-
-                    {/* Quick Document Templates Download Card */}
-                    <div className="sd-panel">
-                        <div className="sd-panel-header">
-                            <div className="sd-panel-title">
-                                <DownloadOutlined style={{ color: '#0F766E', fontSize: 16 }} />
-                                <span>Tài liệu &amp; Biểu mẫu chuẩn</span>
-                            </div>
-                        </div>
-                        <div style={{ padding: '16px 18px' }}>
-                            <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-                                <div className="sd-template-item">
-                                    <span>Đề cương đề tài ĐATN</span>
-                                    <Tooltip title="Biểu mẫu chuẩn sẽ được công bố theo thông báo của Nhà trường">
-                                        <Button size="small" disabled icon={<DownloadOutlined />}>Tải về</Button>
-                                    </Tooltip>
-                                </div>
-                                <div className="sd-template-item">
-                                    <span>Phiếu theo dõi tiến độ</span>
-                                    <Tooltip title="Biểu mẫu chuẩn sẽ được công bố theo thông báo của Nhà trường">
-                                        <Button size="small" disabled icon={<DownloadOutlined />}>Tải về</Button>
-                                    </Tooltip>
-                                </div>
-                                <div className="sd-template-item">
-                                    <span>Mẫu Slide báo cáo bảo vệ Hội đồng (.pptx)</span>
-                                    <Tooltip title="Biểu mẫu chuẩn sẽ được công bố theo thông báo của Nhà trường">
-                                        <Button size="small" disabled icon={<DownloadOutlined />}>Tải về</Button>
-                                    </Tooltip>
                                 </div>
                             </div>
                         </div>
@@ -1392,9 +1298,9 @@ export default function StudentDashboardPage() {
                                 icon={<FilePdfOutlined />}
                                 href={bm03Record.finalPdfFileUrl}
                                 target="_blank"
-                                className="p-0 text-teal-700"
+                                className="p-0 text-teal-700 min-h-[40px] sm:min-h-0"
                             >
-                                Tải PDF Phiếu theo dõi tiến độ để kiểm tra trước khi xác nhận
+                                Tải PDF kiểm tra
                             </Button>
                         </div>
                     )}
@@ -1444,14 +1350,15 @@ export default function StudentDashboardPage() {
                         </div>
                     )}
 
-                    <div className="flex justify-end gap-2 pt-3 border-t border-slate-100">
-                        <Button onClick={() => setBm03AckModalOpen(false)}>
+                    <div className="flex flex-wrap justify-end gap-2 pt-3 border-t border-slate-100">
+                        <Button className="min-h-[40px] sm:min-h-0" onClick={() => setBm03AckModalOpen(false)}>
                             Đóng
                         </Button>
                         {bm03AckAction === 'ACKNOWLEDGED' && (
                             <Button
                                 type="primary"
                                 icon={<CheckCircleOutlined />}
+                                className="min-h-[40px] sm:min-h-0"
                                 loading={ackSubmitting}
                                 onClick={() => handleStudentAckBM03('ACKNOWLEDGED')}
                             >
@@ -1462,6 +1369,7 @@ export default function StudentDashboardPage() {
                             <Button
                                 type="primary"
                                 icon={<FileDoneOutlined />}
+                                className="min-h-[40px] sm:min-h-0"
                                 loading={ackSubmitting}
                                 onClick={() => handleStudentAckBM03('ACKNOWLEDGED_WITH_COMMENT')}
                             >
@@ -1472,6 +1380,7 @@ export default function StudentDashboardPage() {
                             <Button
                                 danger
                                 icon={<CloseCircleOutlined />}
+                                className="min-h-[40px] sm:min-h-0"
                                 loading={ackSubmitting}
                                 onClick={() => handleStudentAckBM03('DECLINED_TO_ACKNOWLEDGE')}
                             >

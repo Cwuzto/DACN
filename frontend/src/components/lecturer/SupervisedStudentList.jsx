@@ -6,7 +6,6 @@ import {
     Input,
     Progress,
     Segmented,
-    Table,
     Tag,
     Tooltip,
 } from 'antd';
@@ -25,6 +24,7 @@ import {
 import dayjs from 'dayjs';
 import { getStatusTagConfig } from '../common/statusMap';
 import { getStudentMissingRequirements } from '../../utils/studentMissingRequirements';
+import ResponsiveTable from '../common/ResponsiveTable';
 
 const getSupervisedMissingInfo = (student) =>
     getStudentMissingRequirements({
@@ -113,7 +113,6 @@ const getStudentDecisionBadge = (student) => {
 export default function SupervisedStudentList({
     students = [],
     onOpenGuidance,
-    onOpenMeetingModal,
     onOpenTitleAdjustment,
     bm02aByRegistrationId,
 }) {
@@ -288,7 +287,7 @@ export default function SupervisedStudentList({
     return (
         <Card
             className="rounded-2xl border border-slate-200/90 shadow-xs hover:shadow-md transition-shadow bg-white overflow-hidden"
-            styles={{ body: { padding: '20px 22px' } }}
+            styles={{ body: { padding: '16px 18px' } }}
         >
             {/* Control Bar: Header title, count badge, search, filter tabs & view switch */}
             <div className="flex flex-col gap-4 pb-4 border-b border-slate-100">
@@ -394,8 +393,8 @@ export default function SupervisedStudentList({
                     />
                 </div>
             ) : viewMode === 'table' ? (
-                <div className="pt-4 overflow-x-auto">
-                    <Table
+                <div className="pt-4">
+                    <ResponsiveTable
                         columns={tableColumns}
                         dataSource={filteredStudents}
                         rowKey="registrationId"
@@ -414,6 +413,99 @@ export default function SupervisedStudentList({
                                 }
                             },
                         })}
+                        mobileCardRender={(student, { index }) => {
+                            const statusCfg = getStatusTagConfig(student.status);
+                            const step = getAcademicStep(student.status);
+                            const missingInfo = getSupervisedMissingInfo(student);
+                            const decisionBadge = getStudentDecisionBadge(student);
+                            const bm02aRequestId =
+                                student.bm02aRequestId ??
+                                (bm02aByRegistrationId instanceof Map
+                                    ? bm02aByRegistrationId.get(student.registrationId)
+                                    : bm02aByRegistrationId?.[student.registrationId]) ??
+                                null;
+                            const gradClass = AVATAR_GRADIENTS[index % AVATAR_GRADIENTS.length];
+
+                            return (
+                                <div className="space-y-2.5">
+                                    <div className="flex items-start justify-between gap-2.5">
+                                        <div className="flex items-center gap-2.5 min-w-0">
+                                            <div className={`w-10 h-10 rounded-xl bg-gradient-to-br ${gradClass} text-white flex items-center justify-center font-bold text-xs shadow-xs shrink-0`}>
+                                                {getStudentInitials(student.studentName)}
+                                            </div>
+                                            <div className="min-w-0">
+                                                <div className="font-bold text-slate-900 text-sm break-words">
+                                                    {student.studentName}
+                                                </div>
+                                                <div className="text-xs font-mono tabular-nums text-slate-500">
+                                                    {student.studentCode}
+                                                </div>
+                                            </div>
+                                        </div>
+                                        <Tag color={statusCfg.color} className="m-0 font-medium text-xs shrink-0">
+                                            {statusCfg.label}
+                                        </Tag>
+                                    </div>
+
+                                    <div className="text-xs text-slate-800 font-medium leading-relaxed break-words">
+                                        <BookOutlined className="text-teal-600 mr-1.5" />
+                                        {student.topicTitle || 'Chưa cập nhật đề tài'}
+                                    </div>
+
+                                    {(decisionBadge || missingInfo.primaryMissing || bm02aRequestId) && (
+                                        <div className="flex flex-wrap items-center gap-1.5">
+                                            {decisionBadge && (
+                                                <Tag
+                                                    color="success"
+                                                    icon={<FileProtectOutlined />}
+                                                    className="m-0 font-mono text-[11px] font-medium"
+                                                >
+                                                    {decisionBadge.decisionNumber}
+                                                </Tag>
+                                            )}
+                                            {missingInfo.primaryMissing && (
+                                                <Tag color="warning" className="m-0 text-[11px] font-medium">
+                                                    Thiếu: {missingInfo.primaryMissing.label}
+                                                </Tag>
+                                            )}
+                                            {bm02aRequestId && (
+                                                <Tag
+                                                    color="warning"
+                                                    className="m-0 text-[11px] font-medium border-amber-300 text-amber-800 bg-amber-50 cursor-pointer"
+                                                    onClick={(e) => {
+                                                        if (onOpenTitleAdjustment) {
+                                                            e.stopPropagation();
+                                                            onOpenTitleAdjustment({
+                                                                ...student,
+                                                                bm02aRequestId,
+                                                            });
+                                                        }
+                                                    }}
+                                                >
+                                                    <EditOutlined className="mr-1 text-amber-600" />
+                                                    Đổi tên đề tài
+                                                </Tag>
+                                            )}
+                                        </div>
+                                    )}
+
+                                    <div className="flex items-center justify-between gap-2 pt-2 border-t border-slate-100 text-[11px] text-slate-500">
+                                        <span className="font-mono tabular-nums">
+                                            Chặng {step}/5: <span className="font-sans font-medium text-slate-700">{ACADEMIC_STEPS[step - 1]?.label}</span>
+                                        </span>
+                                    </div>
+
+                                    <Button
+                                        type="primary"
+                                        icon={<RightOutlined />}
+                                        onClick={() => onOpenGuidance?.(student)}
+                                        className="w-full min-h-[40px] bg-teal-600 hover:bg-teal-700 font-medium"
+                                    >
+                                        Xem quá trình
+                                    </Button>
+                                </div>
+                            );
+                        }}
                     />
                 </div>
             ) : (

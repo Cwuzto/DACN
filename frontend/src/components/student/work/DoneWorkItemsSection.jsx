@@ -6,7 +6,6 @@ import {
     Empty,
     Modal,
     Spin,
-    Table,
     Tag,
     Typography,
     message,
@@ -32,6 +31,7 @@ import { getAssetDownloadUrl } from '../../../services/resumableUploadService';
 import registrationService from '../../../services/registrationService';
 import BMSubmissionViewer from '../../forms/BMSubmissionViewer';
 import AcademicFormPrintModal from '../../prints/AcademicFormPrintModal';
+import ResponsiveTable from '../../common/ResponsiveTable';
 import BM02PrintSheet from '../../prints/BM02PrintSheet';
 import BM02APrintSheet from '../../prints/BM02APrintSheet';
 import BM03PrintSheet from '../../prints/BM03PrintSheet';
@@ -617,6 +617,7 @@ export default function DoneWorkItemsSection({
                                         size="small"
                                         icon={<EyeOutlined />}
                                         onClick={() => handleViewDoneItem(item)}
+                                        className="min-h-[40px] sm:min-h-0"
                                     >
                                         Xem
                                     </Button>
@@ -649,11 +650,16 @@ export default function DoneWorkItemsSection({
                                 setDetailModal({ open: false, item: null });
                                 handleOpenPrint(target);
                             }}
+                            className="min-h-[40px] sm:min-h-0"
                         >
                             In bản A4
                         </Button>
                     ) : null,
-                    <Button key="close" onClick={() => setDetailModal({ open: false, item: null })}>
+                    <Button
+                        key="close"
+                        onClick={() => setDetailModal({ open: false, item: null })}
+                        className="min-h-[40px] sm:min-h-0"
+                    >
                         Đóng
                     </Button>,
                 ]}
@@ -695,7 +701,7 @@ export default function DoneWorkItemsSection({
 
                 {detailModal.item?.kind === 'PROGRESS_LOG' && (
                     <div className="space-y-4">
-                        <Descriptions bordered size="small" column={2}>
+                        <Descriptions bordered size="small" column={{ xs: 1, sm: 2 }}>
                             <Descriptions.Item label="Số buổi hướng dẫn">
                                 {detailModal.item.detailData?.meetingLogs?.length || 0} buổi
                             </Descriptions.Item>
@@ -713,11 +719,44 @@ export default function DoneWorkItemsSection({
                         </Descriptions>
                         {Array.isArray(detailModal.item.detailData?.meetingLogs) &&
                             detailModal.item.detailData.meetingLogs.length > 0 && (
-                                <Table
+                                <ResponsiveTable
                                     size="small"
                                     rowKey={(r, idx) => r.id || `m-${idx}`}
                                     pagination={false}
                                     dataSource={detailModal.item.detailData.meetingLogs}
+                                    mobileCardRender={(r, { index }) => {
+                                        const isSigned = Boolean(r.advisorSignedAt || r.isLocked);
+                                        return (
+                                            <div className="space-y-2 text-xs">
+                                                <div className="flex items-center justify-between gap-2 flex-wrap">
+                                                    <div className="flex items-center gap-2">
+                                                        <span className="font-bold text-slate-900">
+                                                            Buổi {r.sessionNumber || index + 1}
+                                                        </span>
+                                                        <span className="text-slate-500 tabular-nums">
+                                                            {r.meetingDate ? dayjs(r.meetingDate).format('DD/MM/YYYY') : '—'}
+                                                        </span>
+                                                    </div>
+                                                    <Tag color={isSigned ? 'success' : 'warning'} className="m-0">
+                                                        {isSigned ? 'Đã ký khóa' : 'Chưa ký'}
+                                                    </Tag>
+                                                </div>
+                                                <div className="text-slate-800 whitespace-pre-wrap break-words">
+                                                    {r.discussionContent || '—'}
+                                                </div>
+                                                {r.studentCompletedWork && (
+                                                    <div className="text-slate-500 break-words">
+                                                        Đã làm: {r.studentCompletedWork}
+                                                    </div>
+                                                )}
+                                                {r.nextTasks && (
+                                                    <div className="text-slate-500 break-words">
+                                                        Tiếp theo: {r.nextTasks}
+                                                    </div>
+                                                )}
+                                            </div>
+                                        );
+                                    }}
                                     columns={[
                                         {
                                             title: 'Buổi',
@@ -831,7 +870,7 @@ export default function DoneWorkItemsSection({
                 }
                 footer={
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                        <div className="flex items-center gap-2">
+                        <div className="flex flex-wrap items-center gap-2">
                             <Button
                                 icon={<LeftOutlined />}
                                 disabled={archiveModal.activeIndex <= 0}
@@ -841,6 +880,7 @@ export default function DoneWorkItemsSection({
                                         activeIndex: Math.max(0, prev.activeIndex - 1),
                                     }))
                                 }
+                                className="min-h-[40px] sm:min-h-0"
                             >
                                 Tệp trước
                             </Button>
@@ -854,6 +894,7 @@ export default function DoneWorkItemsSection({
                                         activeIndex: Math.min(archiveFiles.length - 1, prev.activeIndex + 1),
                                     }))
                                 }
+                                className="min-h-[40px] sm:min-h-0"
                             >
                                 Tệp tiếp theo
                             </Button>
@@ -863,7 +904,10 @@ export default function DoneWorkItemsSection({
                                 </span>
                             )}
                         </div>
-                        <Button onClick={() => setArchiveModal({ open: false, activeIndex: 0 })}>
+                        <Button
+                            onClick={() => setArchiveModal({ open: false, activeIndex: 0 })}
+                            className="min-h-[40px] sm:min-h-0"
+                        >
                             Đóng
                         </Button>
                     </div>
@@ -924,6 +968,7 @@ export default function DoneWorkItemsSection({
                                     icon={<DownloadOutlined />}
                                     loading={resolvingKey === activeArchiveFile.key}
                                     onClick={() => handleOpenArchiveFileExternal(activeArchiveFile)}
+                                    className="min-h-[40px] sm:min-h-0 w-full sm:w-auto"
                                 >
                                     Tải xuống / Mở
                                 </Button>
@@ -933,17 +978,17 @@ export default function DoneWorkItemsSection({
                         {/* Khung xem nội dung tệp */}
                         <div className="overflow-hidden rounded-xl border border-slate-200 bg-slate-50">
                             {resolvingKey === activeArchiveFile?.key && !activePreviewUrl ? (
-                                <div className="flex h-[460px] items-center justify-center">
+                                <div className="flex h-[55vh] sm:h-[460px] items-center justify-center">
                                     <Spin description="Đang tải bản xem trước tệp..." />
                                 </div>
                             ) : isPdfFile(activeArchiveFile) && activePreviewUrl ? (
                                 <iframe
                                     title={activeArchiveFile.fileName}
                                     src={activePreviewUrl}
-                                    className="h-[480px] w-full border-0 bg-white"
+                                    className="h-[60vh] sm:h-[480px] w-full border-0 bg-white"
                                 />
                             ) : isImageFile(activeArchiveFile) && activePreviewUrl ? (
-                                <div className="flex h-[460px] items-center justify-center p-4">
+                                <div className="flex h-[55vh] sm:h-[460px] items-center justify-center p-4">
                                     <img
                                         src={activePreviewUrl}
                                         alt={activeArchiveFile.fileName}

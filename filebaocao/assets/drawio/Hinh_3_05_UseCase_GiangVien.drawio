@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<mxfile host="app.diagrams.net" modified="2026-12-06T00:00:00.000Z" agent="Thesis-Report" version="24.7.0">
+  <diagram id="Hinh_3_05_UseCase_GiangVien" name="Sơ đồ Use Case phân hệ Giảng viên">
+    <mxGraphModel dx="1200" dy="800" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1080" pageHeight="650" math="0" shadow="0">
+      <root>
+        <mxCell id="0"/>
+        <mxCell id="1" parent="0"/>
+        <mxCell id="boundary_box" value="Phân hệ Giảng viên hướng dẫn &amp; Hội đồng" style="rounded=0;whiteSpace=wrap;html=1;verticalAlign=top;fontStyle=1;fontSize=14;fillColor=#f8fafc;strokeColor=#334155;strokeWidth=2;spacingTop=8;" vertex="1" parent="1"><mxGeometry x="240" y="24" width="800" height="600" as="geometry"/></mxCell>
+        <mxCell id="actor_gv" value="Giảng viên" style="shape=umlActor;verticalLabelPosition=bottom;verticalAlign=top;html=1;outlineConnect=0;fontStyle=1;fontSize=12;fillColor=#e0f2fe;strokeColor=#0369a1;" vertex="1" parent="1"><mxGeometry x="90" y="265" width="40" height="70" as="geometry"/></mxCell>
+        <mxCell id="uc_gv1" value="Đề xuất đề tài &amp; Duyệt ĐK (≤10 SV)" style="ellipse;whiteSpace=wrap;html=1;fillColor=#ecfdf5;strokeColor=#0f766e;strokeWidth=1.5;fontSize=12;" vertex="1" parent="boundary_box"><mxGeometry x="55" y="33" width="270" height="50" as="geometry"/></mxCell>
+        <mxCell id="uc_gv2" value="Ký Phiếu đăng ký &amp; Duyệt đổi tên" style="ellipse;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#1e40af;strokeWidth=1.5;fontSize=12;" vertex="1" parent="boundary_box"><mxGeometry x="45" y="103" width="290" height="50" as="geometry"/></mxCell>
+        <mxCell id="uc_gv3" value="Ghi nhận buổi gặp &amp; Ký sổ tiến độ" style="ellipse;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#1e40af;strokeWidth=1.5;fontSize=12;" vertex="1" parent="boundary_box"><mxGeometry x="52.5" y="173" width="275" height="50" as="geometry"/></mxCell>
+        <mxCell id="uc_gv4" value="Đánh giá mốc tiến độ giữa/cuối kỳ" style="ellipse;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#1e40af;strokeWidth=1.5;fontSize=12;" vertex="1" parent="boundary_box"><mxGeometry x="52.5" y="243" width="275" height="50" as="geometry"/></mxCell>
+        <mxCell id="uc_gv4b" value="Đề xuất dừng đề tài lên Viện" style="ellipse;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#1e40af;strokeWidth=1.5;fontSize=12;" vertex="1" parent="boundary_box"><mxGeometry x="502.5" y="244" width="245" height="48" as="geometry"/></mxCell>
+        <mxCell id="uc_gv5" value="Lập &amp; Khóa Phiếu nhận xét GVHD" style="ellipse;whiteSpace=wrap;html=1;fillColor=#ecfdf5;strokeColor=#0f766e;strokeWidth=1.5;fontSize=12;" vertex="1" parent="boundary_box"><mxGeometry x="55" y="316" width="270" height="50" as="geometry"/></mxCell>
+        <mxCell id="uc_gv6" value="Xét duyệt Đề cương (HĐ Đề cương)" style="ellipse;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#1e40af;strokeWidth=1.5;fontSize=12;" vertex="1" parent="boundary_box"><mxGeometry x="50" y="389" width="280" height="50" as="geometry"/></mxCell>
+        <mxCell id="uc_gv7" value="Chấm điểm độc lập (HĐ Bảo vệ)" style="ellipse;whiteSpace=wrap;html=1;fillColor=#ecfdf5;strokeColor=#0f766e;strokeWidth=1.5;fontSize=12;" vertex="1" parent="boundary_box"><mxGeometry x="55" y="459" width="270" height="50" as="geometry"/></mxCell>
+        <mxCell id="uc_gv8" value="Duyệt hồ sơ lưu chiểu vòng 1" style="ellipse;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#1e40af;strokeWidth=1.5;fontSize=12;" vertex="1" parent="boundary_box"><mxGeometry x="60" y="530" width="260" height="48" as="geometry"/></mxCell>
+        <mxCell id="cell_10" value="" style="endArrow=none;html=1;strokeColor=#334155;strokeWidth=1.3;" edge="1" parent="1" source="actor_gv" target="uc_gv1"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="cell_11" value="" style="endArrow=none;html=1;strokeColor=#334155;strokeWidth=1.3;" edge="1" parent="1" source="actor_gv" target="uc_gv2"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="cell_12" value="" style="endArrow=none;html=1;strokeColor=#334155;strokeWidth=1.3;" edge="1" parent="1" source="actor_gv" target="uc_gv3"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="cell_13" value="" style="endArrow=none;html=1;strokeColor=#334155;strokeWidth=1.3;" edge="1" parent="1" source="actor_gv" target="uc_gv4"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="cell_14" value="" style="endArrow=none;html=1;strokeColor=#334155;strokeWidth=1.3;" edge="1" parent="1" source="actor_gv" target="uc_gv5"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="cell_15" value="" style="endArrow=none;html=1;strokeColor=#334155;strokeWidth=1.3;" edge="1" parent="1" source="actor_gv" target="uc_gv6"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="cell_16" value="" style="endArrow=none;html=1;strokeColor=#334155;strokeWidth=1.3;" edge="1" parent="1" source="actor_gv" target="uc_gv7"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="cell_17" value="" style="endArrow=none;html=1;strokeColor=#334155;strokeWidth=1.3;" edge="1" parent="1" source="actor_gv" target="uc_gv8"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="cell_18" value="«extend»" style="endArrow=open;endSize=10;dashed=1;html=1;strokeColor=#64748b;fontSize=11;labelBackgroundColor=#f8fafc;" edge="1" parent="1" source="uc_gv4b" target="uc_gv4"><mxGeometry relative="1" as="geometry"/></mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

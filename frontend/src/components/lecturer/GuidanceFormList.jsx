@@ -376,8 +376,8 @@ export default function GuidanceFormList({ forms = [], onAction, readOnly = fals
                             <div className="flex flex-1 flex-col justify-between space-y-3 p-4 sm:p-5">
                                 <div>
                                     {/* Top Row: Icon, Form Short Label, Status Tag */}
-                                    <div className="flex items-start justify-between gap-2">
-                                        <div className="flex items-center gap-2.5">
+                                    <div className="flex flex-wrap items-start justify-between gap-2">
+                                        <div className="flex items-center gap-2.5 min-w-0">
                                             <div
                                                 className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-base shadow-xs ${theme.iconBg}`}
                                             >
@@ -451,7 +451,7 @@ export default function GuidanceFormList({ forms = [], onAction, readOnly = fals
                                                 size="small"
                                                 icon={meta.icon}
                                                 onClick={() => onAction?.(action, form)}
-                                                className={(isFocused && index === 0) ? 'bg-teal-600 hover:bg-teal-700 border-teal-600 shadow-xs font-medium' : (meta.type === 'primary' ? 'shadow-xs' : '')}
+                                                className={`min-h-[40px] sm:min-h-0 ${(isFocused && index === 0) ? 'bg-teal-600 hover:bg-teal-700 border-teal-600 shadow-xs font-medium' : (meta.type === 'primary' ? 'shadow-xs' : '')}`}
                                             >
                                                 {buttonLabel}
                                             </Button>

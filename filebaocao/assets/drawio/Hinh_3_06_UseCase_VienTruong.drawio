@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<mxfile host="app.diagrams.net" modified="2026-12-06T00:00:00.000Z" agent="Thesis-Report" version="24.7.0">
+  <diagram id="Hinh_3_06_UseCase_VienTruong" name="Sơ đồ Use Case phân hệ Viện trưởng và Giáo vụ">
+    <mxGraphModel dx="1200" dy="800" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="960" pageHeight="590" math="0" shadow="0">
+      <root>
+        <mxCell id="0"/>
+        <mxCell id="1" parent="0"/>
+        <mxCell id="boundary_box" value="Phân hệ Lãnh đạo Viện &amp; Giáo vụ" style="rounded=0;whiteSpace=wrap;html=1;verticalAlign=top;fontStyle=1;fontSize=14;fillColor=#f8fafc;strokeColor=#334155;strokeWidth=2;spacingTop=8;" vertex="1" parent="1"><mxGeometry x="240" y="24" width="680" height="540" as="geometry"/></mxCell>
+        <mxCell id="actor_vt" value="Viện trưởng / Giáo vụ" style="shape=umlActor;verticalLabelPosition=bottom;verticalAlign=top;html=1;outlineConnect=0;fontStyle=1;fontSize=12;fillColor=#e0f2fe;strokeColor=#0369a1;" vertex="1" parent="1"><mxGeometry x="95" y="245" width="40" height="70" as="geometry"/></mxCell>
+        <mxCell id="uc_vt1" value="Duyệt đăng ký &amp; Ban hành QĐ giao đề tài" style="ellipse;whiteSpace=wrap;html=1;fillColor=#ecfdf5;strokeColor=#0f766e;strokeWidth=1.5;fontSize=12;" vertex="1" parent="boundary_box"><mxGeometry x="80" y="36" width="300" height="50" as="geometry"/></mxCell>
+        <mxCell id="uc_vt2" value="Ban hành Phụ lục điều chỉnh tên đề tài" style="ellipse;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#1e40af;strokeWidth=1.5;fontSize=12;" vertex="1" parent="boundary_box"><mxGeometry x="82.5" y="106" width="295" height="50" as="geometry"/></mxCell>
+        <mxCell id="uc_vt3" value="Thẩm định đề xuất dừng theo tiến độ" style="ellipse;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#1e40af;strokeWidth=1.5;fontSize=12;" vertex="1" parent="boundary_box"><mxGeometry x="82.5" y="176" width="295" height="50" as="geometry"/></mxCell>
+        <mxCell id="uc_vt4" value="Thẩm định không cho bảo vệ từ GVHD" style="ellipse;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#1e40af;strokeWidth=1.5;fontSize=12;" vertex="1" parent="boundary_box"><mxGeometry x="82.5" y="246" width="295" height="50" as="geometry"/></mxCell>
+        <mxCell id="uc_vt5" value="Phê duyệt &amp; Công bố kết quả Bảo vệ" style="ellipse;whiteSpace=wrap;html=1;fillColor=#ecfdf5;strokeColor=#0f766e;strokeWidth=1.5;fontSize=12;" vertex="1" parent="boundary_box"><mxGeometry x="82.5" y="316" width="295" height="50" as="geometry"/></mxCell>
+        <mxCell id="uc_vt6" value="Duyệt lưu chiểu vòng 2 &amp; Ký Giấy XN" style="ellipse;whiteSpace=wrap;html=1;fillColor=#ecfdf5;strokeColor=#0f766e;strokeWidth=1.5;fontSize=12;" vertex="1" parent="boundary_box"><mxGeometry x="82.5" y="386" width="295" height="50" as="geometry"/></mxCell>
+        <mxCell id="uc_vt7" value="Ủy quyền học vụ &amp; Điều chuyển GVHD" style="ellipse;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#1e40af;strokeWidth=1.5;fontSize=12;" vertex="1" parent="boundary_box"><mxGeometry x="85" y="456" width="290" height="50" as="geometry"/></mxCell>
+        <mxCell id="uc_vt8" value="Ghi nhận chữ ký xác thực điện tử" style="ellipse;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#1e40af;strokeWidth=1.5;fontSize=12;" vertex="1" parent="boundary_box"><mxGeometry x="427.5" y="209" width="235" height="54" as="geometry"/></mxCell>
+        <mxCell id="cell_10" value="" style="endArrow=none;html=1;strokeColor=#334155;strokeWidth=1.3;" edge="1" parent="1" source="actor_vt" target="uc_vt1"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="cell_11" value="" style="endArrow=none;html=1;strokeColor=#334155;strokeWidth=1.3;" edge="1" parent="1" source="actor_vt" target="uc_vt2"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="cell_12" value="" style="endArrow=none;html=1;strokeColor=#334155;strokeWidth=1.3;" edge="1" parent="1" source="actor_vt" target="uc_vt3"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="cell_13" value="" style="endArrow=none;html=1;strokeColor=#334155;strokeWidth=1.3;" edge="1" parent="1" source="actor_vt" target="uc_vt4"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="cell_14" value="" style="endArrow=none;html=1;strokeColor=#334155;strokeWidth=1.3;" edge="1" parent="1" source="actor_vt" target="uc_vt5"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="cell_15" value="" style="endArrow=none;html=1;strokeColor=#334155;strokeWidth=1.3;" edge="1" parent="1" source="actor_vt" target="uc_vt6"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="cell_16" value="" style="endArrow=none;html=1;strokeColor=#334155;strokeWidth=1.3;" edge="1" parent="1" source="actor_vt" target="uc_vt7"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="cell_17" value="«include»" style="endArrow=open;endSize=10;dashed=1;html=1;strokeColor=#64748b;fontSize=11;labelBackgroundColor=#f8fafc;" edge="1" parent="1" source="uc_vt1" target="uc_vt8"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="cell_18" value="«include»" style="endArrow=open;endSize=10;dashed=1;html=1;strokeColor=#64748b;fontSize=11;labelBackgroundColor=#f8fafc;" edge="1" parent="1" source="uc_vt6" target="uc_vt8"><mxGeometry relative="1" as="geometry"/></mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

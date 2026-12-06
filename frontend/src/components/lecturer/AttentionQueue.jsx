@@ -122,7 +122,7 @@ export default function AttentionQueue({
             styles={{ body: { padding: '16px 18px' } }}
         >
             <div className="flex items-center justify-between gap-2 mb-3">
-                <div>
+                <div className="min-w-0">
                     <h2 className="text-base font-bold text-slate-900 m-0">
                         Cần chú ý và xử lý
                     </h2>
@@ -130,7 +130,7 @@ export default function AttentionQueue({
                         Sắp xếp theo mức ưu tiên và hạn xử lý thực tế
                     </p>
                 </div>
-                <Tag color="blue" className="m-0 font-semibold">
+                <Tag color="blue" className="m-0 font-semibold shrink-0">
                     {items.length} mục
                 </Tag>
             </div>
@@ -271,12 +271,13 @@ export default function AttentionQueue({
                                     </div>
 
                                     {item.target && (
-                                        <div className="shrink-0">
+                                        <div className="shrink-0 w-full sm:w-auto">
                                             <Button
                                                 size="small"
                                                 type={canMutate ? 'primary' : 'default'}
                                                 icon={canMutate ? <CheckOutlined /> : <ArrowRightOutlined />}
                                                 onClick={() => onNavigate?.(item.target, item)}
+                                                className="w-full sm:w-auto min-h-[40px] sm:min-h-0"
                                             >
                                                 {actionLabel}
                                             </Button>

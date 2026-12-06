@@ -5,6 +5,8 @@
  */
 
 const { normalizeBM01Input } = require('./bm01Normalizer');
+const aiCache = require('./aiCache');
+const aiQueue = require('./aiQueue');
 
 const DEFAULT_BASE_URL = process.env.OLLAMA_BASE_URL || 'http://localhost:11434';
 const DEFAULT_CHAT_MODEL = process.env.OLLAMA_CHAT_MODEL || 'qwen3:4b';
@@ -209,46 +211,88 @@ async function chatWithOllama(options = {}) {
     },
   };
 
-  const res = await fetchWithTimeout(
-    url,
-    {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify(payload),
-    },
-    timeoutMs,
-    fetchFn
-  );
-
-  let data;
-  try {
-    data = await res.json();
-  } catch (err) {
-    throw new Error(`Failed to parse Ollama chat JSON response: ${err.message}`);
-  }
-
-  if (!res.ok) {
-    const errorMsg = data?.error || `Ollama chat request failed with status ${res.status}`;
-    throw new Error(errorMsg);
-  }
-
-  const rawReply = data?.message?.content !== undefined && data?.message?.content !== null
-    ? data.message.content
-    : (data?.response || '');
-  if (rawReply === undefined || rawReply === null) {
-    throw new Error('Ollama response did not contain message content');
-  }
-  const reply = options.format === 'json'
-    ? String(rawReply).replace(/<think>[\s\S]*?<\/think>/gi, '').trim()
-    : (stripThinking(rawReply) || rawReply);
-
-  return {
-    reply,
-    provider: 'ollama',
-    model: data.model || model,
+  const promptCachePayload = {
+    model,
+    baseUrl: normalizedBaseUrl,
+    temperature,
+    format: options.format || null,
+    numCtx: options.numCtx || null,
+    numPredict: options.numPredict || null,
+    options: options.options || null,
+    systemInstruction: aiCache.normalizePromptText(systemInstruction),
+    messages: formattedMessages.map((m) => ({
+      role: m.role,
+      content: aiCache.normalizePromptText(typeof m.content === 'string' ? m.content : JSON.stringify(m.content || '')),
+    })),
   };
+
+  const usePromptCache = !options.skipPromptCache && typeof options.fetchFn !== 'function';
+  if (usePromptCache) {
+    const cached = aiCache.get('ollama_prompt', promptCachePayload);
+    if (cached && typeof cached.reply === 'string') {
+      return {
+        reply: cached.reply,
+        provider: cached.provider || 'ollama',
+        model: cached.model || model,
+      };
+    }
+  }
+
+  const executeChat = async () => {
+    const res = await fetchWithTimeout(
+      url,
+      {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(payload),
+      },
+      timeoutMs,
+      fetchFn
+    );
+
+    let data;
+    try {
+      data = await res.json();
+    } catch (err) {
+      throw new Error(`Failed to parse Ollama chat JSON response: ${err.message}`);
+    }
+
+    if (!res.ok) {
+      const errorMsg = data?.error || `Ollama chat request failed with status ${res.status}`;
+      throw new Error(errorMsg);
+    }
+
+    const rawReply = data?.message?.content !== undefined && data?.message?.content !== null
+      ? data.message.content
+      : (data?.response || '');
+    if (rawReply === undefined || rawReply === null) {
+      throw new Error('Ollama response did not contain message content');
+    }
+    const reply = options.format === 'json'
+      ? String(rawReply).replace(/<think>[\s\S]*?<\/think>/gi, '').trim()
+      : (stripThinking(rawReply) || rawReply);
+
+    const responseObj = {
+      reply,
+      provider: 'ollama',
+      model: data.model || model,
+    };
+
+    if (usePromptCache) {
+      aiCache.set('ollama_prompt', promptCachePayload, responseObj);
+    }
+
+    return responseObj;
+  };
+
+  if (!options.skipQueue && typeof options.fetchFn !== 'function') {
+    const dedupKey = usePromptCache ? aiCache.generateKey('ollama_inflight', promptCachePayload) : null;
+    return aiQueue.enqueue(executeChat, { dedupKey });
+  }
+
+  return executeChat();
 }
 
 /**
@@ -277,6 +321,20 @@ async function generateEmbedding(options = {}) {
   }
 
   const normalizedBaseUrl = baseUrl.replace(/\/+$/, '');
+  const normalizedEmbedText = aiCache.normalizePromptText(text);
+  const embedCachePayload = {
+    model,
+    baseUrl: normalizedBaseUrl,
+    text: normalizedEmbedText,
+  };
+  const useEmbedCache = !options.skipPromptCache && typeof options.fetchFn !== 'function';
+  if (useEmbedCache) {
+    const cachedEmbedding = aiCache.get('ollama_embed', embedCachePayload);
+    if (Array.isArray(cachedEmbedding)) {
+      return cachedEmbedding;
+    }
+  }
+
   const embedUrl = `${normalizedBaseUrl}/api/embed`;
 
   const res = await fetchWithTimeout(
@@ -327,6 +385,9 @@ async function generateEmbedding(options = {}) {
     }
 
     if (Array.isArray(legacyData?.embedding)) {
+      if (useEmbedCache) {
+        aiCache.set('ollama_embed', embedCachePayload, legacyData.embedding, 30 * 60 * 1000);
+      }
       return legacyData.embedding;
     }
     throw new Error('Ollama legacy embeddings response did not contain embedding vector array');
@@ -345,6 +406,9 @@ async function generateEmbedding(options = {}) {
   }
 
   if (Array.isArray(data?.embeddings) && Array.isArray(data.embeddings[0])) {
+    if (useEmbedCache) {
+      aiCache.set('ollama_embed', embedCachePayload, data.embeddings[0], 30 * 60 * 1000);
+    }
     return data.embeddings[0];
   }
 

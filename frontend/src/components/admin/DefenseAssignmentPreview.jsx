@@ -287,7 +287,7 @@ export default function DefenseAssignmentPreview({
                                 loading={submitting || loading}
                                 className="bg-teal-700 hover:bg-teal-800"
                             >
-                                Xác nhận phân công hội đồng
+                                Xác nhận phân công
                             </Button>
                         )}
                     </div>
@@ -586,6 +586,7 @@ export default function DefenseAssignmentPreview({
                                             dataSource={morningStudents}
                                             rowKey={(r) => r.id || r.registrationId || r.studentId}
                                             columns={studentColumns}
+                                            scroll={{ x: 'max-content' }}
                                             className="border border-slate-200 rounded-lg overflow-hidden"
                                         />
                                     </div>
@@ -610,6 +611,7 @@ export default function DefenseAssignmentPreview({
                                             dataSource={afternoonStudents}
                                             rowKey={(r) => r.id || r.registrationId || r.studentId}
                                             columns={studentColumns}
+                                            scroll={{ x: 'max-content' }}
                                             className="border border-slate-200 rounded-lg overflow-hidden"
                                         />
                                     </div>

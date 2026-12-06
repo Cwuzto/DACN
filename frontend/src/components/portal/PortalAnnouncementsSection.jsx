@@ -8,6 +8,7 @@ import {
     DownloadOutlined,
     NotificationOutlined,
 } from '@ant-design/icons';
+import useMobileViewport from '../../hooks/useMobileViewport';
 
 const CATEGORY_LABELS = {
     ANNOUNCEMENT: 'Thông báo',
@@ -60,6 +61,7 @@ export default function PortalAnnouncementsSection({
     section,
     announcements = [],
 }) {
+    const { isMobile } = useMobileViewport();
     const [selectedAnnouncement, setSelectedAnnouncement] = useState(null);
 
     const orderedAnnouncements = useMemo(() => {
@@ -79,7 +81,7 @@ export default function PortalAnnouncementsSection({
 
     return (
         <section id="announcements" className="scroll-mt-[72px] bg-[#F2F7F6] portal-dot-bg py-10 lg:py-14">
-            <div className="max-w-[1440px] mx-auto px-5 sm:px-8 lg:px-12">
+            <div className="max-w-[1440px] mx-auto px-4 sm:px-8 lg:px-12">
                 {/* Header */}
                 <div className="max-w-2xl mb-7 lg:mb-8">
                     <div className="text-[12.5px] font-semibold uppercase tracking-wider text-[#0D9488]">
@@ -149,7 +151,7 @@ export default function PortalAnnouncementsSection({
                                     </div>
                                 </div>
 
-                                <div className="lg:col-span-7 p-6 sm:p-7 flex flex-col justify-between">
+                                <div className="lg:col-span-7 p-4 sm:p-7 flex flex-col justify-between min-w-0">
                                     <div>
                                         <div className="flex flex-wrap items-center gap-2.5 text-[12.5px]">
                                             <span className="px-2.5 py-0.5 rounded-full bg-[#F0FDFA] text-[#0F766E] border border-[#99F6E4] font-semibold">
@@ -210,7 +212,7 @@ export default function PortalAnnouncementsSection({
                                                 setSelectedAnnouncement(ann);
                                             }
                                         }}
-                                        className="group portal-card-interactive rounded-2xl bg-white border border-slate-200/90 p-5 flex flex-col justify-between cursor-pointer"
+                                        className="group portal-card-interactive rounded-2xl bg-white border border-slate-200/90 p-4 sm:p-5 flex flex-col justify-between cursor-pointer"
                                     >
                                         <div>
                                             <div className="flex items-center justify-between gap-2 text-[12px]">
@@ -258,7 +260,7 @@ export default function PortalAnnouncementsSection({
                 open={Boolean(selectedAnnouncement)}
                 onCancel={() => setSelectedAnnouncement(null)}
                 footer={null}
-                width={760}
+                width={isMobile ? 'calc(100vw - 24px)' : 760}
                 centered
                 title={
                     selectedAnnouncement ? (

@@ -42,21 +42,23 @@ export default function ArchivalCrossCheckModal({
             title: 'Hạng mục kiểm tra',
             dataIndex: 'field',
             key: 'field',
-            width: 220,
+            width: 175,
             render: (field) => <span className="font-semibold text-xs text-slate-800">{field}</span>,
         },
         {
-            title: 'Dữ liệu pháp lý (Hệ thống / Đơn đăng ký đề tài ĐATN / Phiếu đề nghị điều chỉnh tên đề tài ĐATN)',
+            title: 'Dữ liệu pháp lý trên hệ thống',
             dataIndex: 'expected',
             key: 'expected',
-            render: (val) => <span className="text-xs text-teal-800 font-medium">{val || '—'}</span>,
+            width: 290,
+            render: (val) => <span className="text-xs text-teal-800 font-medium break-words">{val || '—'}</span>,
         },
         {
             title: 'AI bóc tách từ tệp lưu chiểu',
             dataIndex: 'extracted',
             key: 'extracted',
+            width: 270,
             render: (val, row) => (
-                <span className={`text-xs font-medium ${row.status === 'MISMATCH' ? 'text-rose-600 font-bold' : 'text-slate-800'}`}>
+                <span className={`text-xs font-medium break-words ${row.status === 'MISMATCH' ? 'text-rose-600 font-bold' : 'text-slate-800'}`}>
                     {val || '—'}
                 </span>
             ),
@@ -65,7 +67,7 @@ export default function ArchivalCrossCheckModal({
             title: 'Kết quả',
             dataIndex: 'status',
             key: 'status',
-            width: 120,
+            width: 115,
             align: 'center',
             render: (status) => {
                 if (status === 'EXACT_MATCH' || status === 'CONSISTENT') {
@@ -80,9 +82,10 @@ export default function ArchivalCrossCheckModal({
         <Modal
             open={open}
             onCancel={onClose}
-            width={840}
+            width={940}
+            centered
             title={(
-                <Flex align="center" justify="space-between" wrap="wrap" gap={8}>
+                <Flex align="center" justify="space-between" wrap="wrap" gap={8} className="pr-8">
                     <Space size="middle">
                         <div className="w-8 h-8 rounded-lg bg-teal-50 flex items-center justify-center text-teal-700">
                             <ScanOutlined style={{ fontSize: 18 }} />
@@ -113,7 +116,7 @@ export default function ArchivalCrossCheckModal({
         >
             <Spin spinning={loading} description="AI đang đọc và đối soát trang bìa tài liệu...">
                 {data ? (
-                    <div className="py-2 space-y-4 max-h-[70vh] overflow-y-auto pr-1">
+                    <div className="py-2 space-y-3.5 max-h-[75vh] overflow-y-auto pr-1">
                         {/* Status Alert Banner */}
                         {isMatched ? (
                             <Alert
@@ -156,6 +159,7 @@ export default function ArchivalCrossCheckModal({
                                 dataSource={checklist}
                                 columns={columns}
                                 rowKey={(r, idx) => r.field || idx}
+                                tableLayout="fixed"
                                 pagination={false}
                                 bordered
                                 className="bg-white"

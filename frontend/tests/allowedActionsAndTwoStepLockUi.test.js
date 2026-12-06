@@ -18,7 +18,7 @@ test('LecturerGradingSheetPage integrates Step 1 lock with confirmation, rubric 
     const pageSource = read('src/pages/lecturer/LecturerGradingSheetPage.jsx');
 
     // Button label
-    assert.match(pageSource, /Nộp & Khóa phiếu cá nhân/);
+    assert.match(pageSource, /Nộp & Khóa phiếu/);
 
     // Confirmation dialog or Popconfirm
     assert.match(pageSource, /Popconfirm|Modal\.confirm/);

@@ -13,11 +13,11 @@ test('archiveService exports submitPreDefenseArchive calling pre-defense API end
     assert.match(serviceSource, /\/archives\/.*pre-defense/);
 });
 
-test('SubmissionPage provides pre-defense checklist and archival submission when BM03_PASSED', () => {
-    const pageSource = read('src/pages/student/SubmissionPage.jsx');
+test('StudentArchiveActions provides pre-defense checklist and archival submission when BM03_PASSED', () => {
+    const pageSource = read('src/components/student/work/StudentArchiveActions.jsx');
     assert.match(pageSource, /submitPreDefenseArchive/);
     assert.match(pageSource, /BM03_PASSED/);
-    assert.match(pageSource, /Bắt buộc nộp bản thảo báo cáo, slide hoặc mã nguồn trước khi GVHD có thể đánh giá và ký duyệt Phiếu nhận xét/);
+    assert.match(pageSource, /Yêu cầu bắt buộc trước buổi bảo vệ/);
     assert.match(pageSource, /reportFileUrl/);
     assert.match(pageSource, /slideFileUrl/);
     assert.match(pageSource, /sourceCodeUrl/);

@@ -249,15 +249,18 @@ export default function AcademicChatWidget() {
     };
 
     return (
-        <div className="fixed bottom-6 right-6 z-50 flex flex-col items-end pointer-events-auto font-sans">
+        <div
+            className="fixed right-3 sm:right-6 z-50 flex flex-col items-end pointer-events-auto font-sans"
+            style={{ bottom: 'max(12px, env(safe-area-inset-bottom))' }}
+        >
             {/* Chat Window Panel */}
             {isOpen && (
                 <div
                     className={`${
                         isExpanded
-                            ? 'w-[640px] h-[720px] max-w-[calc(100vw-2rem)] max-h-[calc(100vh-4rem)]'
-                            : 'w-[410px] h-[580px] max-w-[calc(100vw-2rem)] max-h-[calc(100vh-5rem)]'
-                    } bg-white/95 backdrop-blur-md rounded-2xl shadow-2xl border border-slate-200/90 flex flex-col overflow-hidden mb-3.5 transition-all duration-300 ease-out ring-1 ring-black/5 animate-in fade-in slide-in-from-bottom-4`}
+                            ? 'w-[calc(100vw-16px)] sm:w-[640px] h-[min(78dvh,720px)] sm:h-[720px] max-w-[calc(100vw-16px)] sm:max-w-[calc(100vw-2rem)] max-h-[calc(100dvh-2rem)] sm:max-h-[calc(100vh-4rem)]'
+                            : 'w-[calc(100vw-16px)] sm:w-[410px] h-[min(78dvh,560px)] sm:h-[580px] max-w-[calc(100vw-16px)] sm:max-w-[calc(100vw-2rem)] max-h-[calc(100dvh-2rem)] sm:max-h-[calc(100vh-5rem)]'
+                    } bg-white/95 backdrop-blur-md rounded-2xl shadow-2xl border border-slate-200/90 flex flex-col overflow-hidden mb-2.5 sm:mb-3.5 transition-all duration-300 ease-out ring-1 ring-black/5 animate-in fade-in slide-in-from-bottom-4`}
                     style={{
                         boxShadow: '0 20px 45px -10px rgba(15, 118, 110, 0.2), 0 10px 20px -5px rgba(0, 0, 0, 0.08)'
                     }}
@@ -314,7 +317,7 @@ export default function AcademicChatWidget() {
                                     aria-label={isExpanded ? 'Thu nhỏ' : 'Mở rộng'}
                                     icon={isExpanded ? <ShrinkOutlined className="text-sm" /> : <ArrowsAltOutlined className="text-sm" />}
                                     onClick={() => setIsExpanded(!isExpanded)}
-                                    className="!w-7 !h-7 !text-teal-100 hover:!text-white hover:!bg-white/20 flex items-center justify-center !border-none"
+                                    className="!hidden sm:!inline-flex !w-7 !h-7 !text-teal-100 hover:!text-white hover:!bg-white/20 items-center justify-center !border-none"
                                 />
                             </Tooltip>
 
@@ -326,7 +329,7 @@ export default function AcademicChatWidget() {
                                     aria-label="Làm mới"
                                     icon={<ClearOutlined className="text-sm" />}
                                     onClick={handleReset}
-                                    className="!w-7 !h-7 !text-teal-100 hover:!text-white hover:!bg-white/20 flex items-center justify-center !border-none"
+                                    className="!w-9 !h-9 sm:!w-7 sm:!h-7 !text-teal-100 hover:!text-white hover:!bg-white/20 flex items-center justify-center !border-none"
                                 />
                             </Tooltip>
 
@@ -338,7 +341,7 @@ export default function AcademicChatWidget() {
                                     aria-label="Đóng"
                                     icon={<CloseOutlined className="text-sm" />}
                                     onClick={() => setIsOpen(false)}
-                                    className="!w-7 !h-7 !text-teal-100 hover:!text-white hover:!bg-white/20 flex items-center justify-center !border-none"
+                                    className="!w-9 !h-9 sm:!w-7 sm:!h-7 !text-teal-100 hover:!text-white hover:!bg-white/20 flex items-center justify-center !border-none"
                                 />
                             </Tooltip>
                         </div>
@@ -533,8 +536,9 @@ export default function AcademicChatWidget() {
                             type="primary"
                             shape="circle"
                             size="large"
-                            icon={<MessageOutlined className="text-xl" />}
-                            className="!w-14 !h-14 shadow-xl !bg-gradient-to-tr !from-teal-800 !to-teal-600 hover:!from-teal-700 hover:!to-teal-500 flex items-center justify-center border-none transition-all duration-200 hover:scale-105 active:scale-95"
+                            icon={<MessageOutlined className="text-lg sm:text-xl" />}
+                            className="!w-12 !h-12 sm:!w-14 sm:!h-14 shadow-xl !bg-gradient-to-tr !from-teal-800 !to-teal-600 hover:!from-teal-700 hover:!to-teal-500 flex items-center justify-center border-none transition-all duration-200 hover:scale-105 active:scale-95"
+                            aria-label="Mở Trợ lý Học vụ"
                             style={{
                                 boxShadow: '0 10px 25px -5px rgba(15, 118, 110, 0.4)'
                             }}

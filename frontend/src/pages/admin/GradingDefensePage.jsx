@@ -46,6 +46,7 @@ import QueryErrorState from '../../components/common/QueryErrorState';
 import ContentRefreshIndicator from '../../components/common/ContentRefreshIndicator';
 import { formatSemesterLabel } from '../../utils/semesterDisplay';
 import useAuthStore from '../../stores/authStore';
+import useMobileViewport from '../../hooks/useMobileViewport';
 import DefenseResultPublicationModal from '../../components/admin/DefenseResultPublicationModal';
 import PublicationHistoryModal from '../../components/admin/PublicationHistoryModal';
 import DefenseSummaryRecordModal from '../../components/admin/DefenseSummaryRecordModal';
@@ -143,6 +144,7 @@ export default function GradingDefensePage() {
     const navigate = useNavigate();
     const location = useLocation();
     const [searchParams, setSearchParams] = useSearchParams();
+    const { isMobile } = useMobileViewport();
     const user = useAuthStore((state) => state.user);
     const permissionSet = useMemo(() => new Set(user?.permissions || []), [user?.permissions]);
     const canSubmitScore = permissionSet.has('DEFENSE_SCORE_SUBMIT');
@@ -1572,7 +1574,12 @@ export default function GradingDefensePage() {
                 aria-hidden={!drawerOpen}
                 className={`side-drawer ${drawerOpen ? 'open' : ''}`}
                 id="rubric-drawer"
-                style={{ width: 740, right: drawerOpen ? 0 : -780, transition: 'right 0.25s ease' }}
+                style={{
+                    width: isMobile ? '100vw' : '740px',
+                    maxWidth: isMobile ? '100vw' : undefined,
+                    right: drawerOpen ? 0 : (isMobile ? '-100vw' : '-780px'),
+                    transition: 'right 0.25s ease',
+                }}
                 data-od-id="rubric-side-drawer"
             >
                 <div className="drawer-header">
@@ -1801,17 +1808,17 @@ export default function GradingDefensePage() {
                     </div>
                 </div>
 
-                <div className="drawer-footer">
+                <div className="drawer-footer flex-wrap gap-2">
                     <button className="btn btn-secondary" onClick={closeRubricDrawer}>
                         Đóng
                     </button>
-                    <div style={{ display: 'flex', gap: 10 }}>
+                    <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
                         <Button
                             icon={<PrinterOutlined />}
                             onClick={handleExportBM05Pdf}
                             loading={isExportingPdf}
                         >
-                            In Biên bản Hội đồng bảo vệ
+                            In biên bản HĐ
                         </Button>
                         <Button
                             icon={<FileTextOutlined />}
@@ -1820,7 +1827,7 @@ export default function GradingDefensePage() {
                                 setSummaryModalOpen(true);
                             }}
                         >
-                            Xem Biên bản Hội đồng bảo vệ
+                            Xem biên bản HĐ
                         </Button>
                         {canSubmitScore && <button
                             type="button"
@@ -1974,6 +1981,7 @@ export default function GradingDefensePage() {
                         rowKey="id"
                         loading={loadingReturnLogs}
                         pagination={{ pageSize: 8, showSizeChanger: true }}
+                        scroll={{ x: 'max-content' }}
                         size="small"
                         className="mt-2"
                         locale={{ emptyText: <Empty description="Chưa có lượt hoàn trả sổ điểm nào" /> }}

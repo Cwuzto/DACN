@@ -264,16 +264,16 @@ function ProfilePage() {
           ];
 
     return (
-        <div className="py-2 space-y-5">
+        <div className="py-2 space-y-4 sm:space-y-5">
             <PageHeader
                 title="Hồ sơ cá nhân"
                 subtitle="Quản lý thông tin tài khoản, danh tính học thuật và bảo mật."
             />
 
             {/* Two-Column Split Layout */}
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-6 items-start">
                 {/* Left Column: Identity & Contact Card (~33%) */}
-                <div className="lg:col-span-4 xl:col-span-4">
+                <div className="lg:col-span-4 xl:col-span-4 min-w-0">
                     <ProfileIdentityCard
                         user={user}
                         editing={editing}
@@ -290,7 +290,7 @@ function ProfilePage() {
                 </div>
 
                 {/* Right Column: Role-Specific Tabbed Panels (~67%) */}
-                <div className="lg:col-span-8 xl:col-span-8 bg-white p-4 sm:p-6 rounded-2xl border border-slate-200 shadow-sm">
+                <div className="lg:col-span-8 xl:col-span-8 min-w-0 bg-white p-3.5 sm:p-6 rounded-2xl border border-slate-200 shadow-sm">
                     <Tabs
                         defaultActiveKey={isLecturer ? 'supervised_topics' : isStudent ? 'student_thesis' : 'admin_info'}
                         items={tabItems}

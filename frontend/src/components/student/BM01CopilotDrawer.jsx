@@ -22,8 +22,9 @@ import {
     SafetyCertificateOutlined,
     FilePdfOutlined,
 } from '@ant-design/icons';
+import useMobileViewport from '../../hooks/useMobileViewport';
 
-const { Title, Text, Paragraph } = Typography;
+const { Paragraph } = Typography;
 
 export default function BM01CopilotDrawer({
     open,
@@ -31,6 +32,7 @@ export default function BM01CopilotDrawer({
     data,
     loading = false,
 }) {
+    const { isMobile } = useMobileViewport();
     const overallScore = typeof data?.overallScore === 'number' ? data.overallScore : null;
     const status = data?.status || 'ACCEPTABLE';
     const dimensions = Array.isArray(data?.dimensions) ? data.dimensions : [];
@@ -67,7 +69,7 @@ export default function BM01CopilotDrawer({
         <Drawer
             open={open}
             onClose={onClose}
-            size={580}
+            size={isMobile ? '100vw' : 580}
             title={(
                 <Space size="middle">
                     <div className="w-8 h-8 rounded-lg bg-teal-50 flex items-center justify-center text-teal-700">
@@ -85,7 +87,7 @@ export default function BM01CopilotDrawer({
             )}
             footer={(
                 <Flex justify="flex-end" gap={8}>
-                    <Button onClick={onClose}>
+                    <Button onClick={onClose} className="min-h-[40px] sm:min-h-0">
                         Đóng
                     </Button>
                 </Flex>
@@ -107,7 +109,7 @@ export default function BM01CopilotDrawer({
 
                         {/* Overall Score & Status */}
                         <Card size="small" className="border-teal-100 bg-teal-50/30">
-                            <Flex align="center" gap={16}>
+                            <Flex align="center" gap={16} vertical={isMobile}>
                                 <div className="text-center">
                                     <Progress
                                         type="circle"
@@ -151,7 +153,7 @@ export default function BM01CopilotDrawer({
                                         <Flex align="flex-start" gap={10}>
                                             <div className="pt-0.5">{getDimensionIcon(dim.status)}</div>
                                             <div className="flex-1">
-                                                <div className="flex items-center justify-between gap-2">
+                                                <div className="flex flex-wrap items-center justify-between gap-2">
                                                     <span className="font-semibold text-xs text-slate-900">
                                                         {dim.name}
                                                     </span>

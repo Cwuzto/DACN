@@ -25,7 +25,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import notificationService from '../../services/notificationService';
 import useAuthStore from '../../stores/authStore';
 import { queryKeys } from '../../query/queryKeys';
-import { getEffectivePermissions, canViewFeature } from '../../auth/policyEvaluator';
+import { canViewFeature } from '../../auth/policyEvaluator';
 import { useSemesters } from '../../queries/semesterQueries';
 import { useBm02aQueue } from '../../queries/bm02aQueries';
 import { useMeetingMutation } from '../../queries/meetingQueries';
@@ -264,10 +264,10 @@ export default function LecturerDashboardPage() {
     }
 
     return (
-        <section id="view-dashboard" className="lecturer-dashboard-scope space-y-5">
+        <section id="view-dashboard" className="lecturer-dashboard-scope space-y-5 min-w-0">
             {/* 1. Tiêu đề và ngữ cảnh đợt */}
             <header className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
-                <div>
+                <div className="min-w-0">
                     <h1 className="text-xl sm:text-2xl font-bold text-slate-900 m-0">
                         Tổng quan giảng viên
                     </h1>
@@ -285,7 +285,7 @@ export default function LecturerDashboardPage() {
                     </div>
                 </div>
 
-                <div className="flex flex-wrap items-center gap-2">
+                <div className="flex flex-col sm:flex-row sm:items-center gap-2 w-full lg:w-auto">
                     {semesterOptions.length > 0 && (
                         <Select
                             aria-label="Chọn đợt đồ án"
@@ -301,7 +301,7 @@ export default function LecturerDashboardPage() {
                                 setSearchParams(nextParams, { replace: true });
                             }}
                             options={semesterOptions}
-                            style={{ minWidth: 210 }}
+                            className="w-full sm:w-[230px]"
                             placeholder="Chọn đợt đồ án"
                         />
                     )}
@@ -309,6 +309,7 @@ export default function LecturerDashboardPage() {
                         icon={<ReloadOutlined />}
                         onClick={() => overviewQuery.refetch()}
                         loading={overviewQuery.isFetching}
+                        className="w-full sm:w-auto min-h-[40px] sm:min-h-0"
                     >
                         Làm mới
                     </Button>
@@ -387,22 +388,24 @@ export default function LecturerDashboardPage() {
                     </div>
 
                     {/* 4. Tác vụ phụ sau nội dung chính */}
-                    <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-slate-200">
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-2 border-t border-slate-200">
                         <div className="flex flex-wrap items-center gap-2">
                             {canViewOutlineReviews && (
                                 <Button
                                     icon={<FileSearchOutlined />}
                                     onClick={() => navigate('/lecturer/outline-evaluations')}
+                                    className="w-full sm:w-auto min-h-[40px] sm:min-h-0"
                                 >
                                     Thẩm định đề cương
                                 </Button>
                             )}
                         </div>
-                        <div className="flex flex-wrap items-center gap-2">
+                        <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-2">
                             <Button
                                 icon={<BellOutlined />}
                                 onClick={() => setBroadcastModalOpen(true)}
                                 disabled={students.filter((s) => s.status !== 'PENDING' && !['TERMINATED_BM01', 'TERMINATED_BM02', 'TERMINATED_BM04', 'TERMINATED_FAILED_PROGRESS', 'AUTO_TERMINATED', 'DEFENSE_FAILED'].includes(s.status)).length === 0}
+                                className="w-full sm:w-auto min-h-[40px] sm:min-h-0"
                             >
                                 Gửi thông báo nhóm
                             </Button>
@@ -411,7 +414,7 @@ export default function LecturerDashboardPage() {
                                 icon={<PlusOutlined />}
                                 onClick={() => setMeetingModalOpen(true)}
                                 disabled={students.length === 0}
-                                className="bg-teal-600 hover:bg-teal-700"
+                                className="w-full sm:w-auto min-h-[40px] sm:min-h-0 bg-teal-600 hover:bg-teal-700"
                             >
                                 Ghi nhật ký buổi gặp
                             </Button>
@@ -423,18 +426,17 @@ export default function LecturerDashboardPage() {
             {/* MODAL 1: GHI NHẬT KÝ BUỔI GẶP HƯỚNG DẪN */}
             {meetingModalOpen && (
                 <div className="modal-overlay open" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                    <div className="modal-box" style={{ maxWidth: 620, width: '92%', borderRadius: 14, overflow: 'hidden' }}>
+                    <div className="modal-box w-full max-w-[620px] rounded-[14px] overflow-hidden">
                         <div
                             className="modal-head"
                             style={{
                                 background: 'linear-gradient(135deg, #0F766E 0%, #0D9488 100%)',
-                                padding: '16px 22px',
                                 display: 'flex',
                                 justifyContent: 'space-between',
                                 alignItems: 'center',
                             }}
                         >
-                            <div style={{ color: '#FFFFFF', fontWeight: 700, fontSize: 16 }}>
+                            <div className="text-white font-bold text-sm sm:text-base min-w-0 pr-2">
                                 Ghi nhận buổi gặp hướng dẫn (Phiếu theo dõi tiến độ)
                             </div>
                             <Button
@@ -442,10 +444,11 @@ export default function LecturerDashboardPage() {
                                 icon={<CloseOutlined style={{ color: '#FFFFFF' }} />}
                                 onClick={() => setMeetingModalOpen(false)}
                                 aria-label="Đóng"
+                                className="min-w-[40px] min-h-[40px] shrink-0"
                             />
                         </div>
 
-                        <div className="modal-body" style={{ padding: '20px 22px', display: 'flex', flexDirection: 'column', gap: 14 }}>
+                        <div className="modal-body flex flex-col gap-3.5">
                             <div>
                                 <label style={{ fontWeight: 700, fontSize: 13, color: '#1E293B', display: 'block', marginBottom: 6 }}>
                                     Sinh viên hướng dẫn:
@@ -462,12 +465,12 @@ export default function LecturerDashboardPage() {
                                     }))}
                                 />
                                 {selectedStudent && (
-                                    <div className="mt-2 p-2.5 rounded-lg bg-slate-50 border border-slate-200 flex items-center justify-between gap-2 text-xs text-slate-600">
-                                        <span className="inline-flex items-center gap-1.5 truncate">
-                                            <BookOutlined className="text-teal-600" />
-                                            {selectedStudent.topicTitle || 'Chưa cập nhật đề tài'}
+                                    <div className="mt-2 p-2.5 rounded-lg bg-slate-50 border border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs text-slate-600">
+                                        <span className="inline-flex items-center gap-1.5 min-w-0">
+                                            <BookOutlined className="text-teal-600 shrink-0" />
+                                            <span className="truncate">{selectedStudent.topicTitle || 'Chưa cập nhật đề tài'}</span>
                                         </span>
-                                        <Tag color="purple" className="m-0">Phiếu theo dõi tiến độ</Tag>
+                                        <Tag color="purple" className="m-0 shrink-0 self-start sm:self-center">Phiếu theo dõi tiến độ</Tag>
                                     </div>
                                 )}
                             </div>
@@ -529,14 +532,14 @@ export default function LecturerDashboardPage() {
                             </div>
                         </div>
 
-                        <div className="modal-foot" style={{ padding: '14px 22px', background: '#F8FAFC', borderTop: '1px solid #E2E8F0', display: 'flex', justifyContent: 'flex-end', gap: 10 }}>
-                            <Button onClick={() => setMeetingModalOpen(false)}>Hủy</Button>
+                        <div className="modal-foot">
+                            <Button onClick={() => setMeetingModalOpen(false)} className="min-h-[40px] sm:min-h-0">Hủy</Button>
                             <Button
                                 type="primary"
                                 icon={<CheckOutlined />}
                                 loading={meetingSubmitting}
                                 onClick={handleCreateMeetingLog}
-                                className="bg-teal-600 hover:bg-teal-700"
+                                className="bg-teal-600 hover:bg-teal-700 min-h-[40px] sm:min-h-0"
                             >
                                 Lưu nhật ký buổi gặp
                             </Button>
@@ -548,14 +551,15 @@ export default function LecturerDashboardPage() {
             {/* MODAL 2: GỬI THÔNG BÁO NHÓM */}
             {broadcastModalOpen && (
                 <div className="modal-overlay open" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                    <div className="modal-box" style={{ maxWidth: 540, width: '92%' }}>
+                    <div className="modal-box w-full max-w-[540px]">
                         <div className="modal-head">
-                            <div className="modal-title">Gửi thông báo cho nhóm sinh viên hướng dẫn</div>
+                            <div className="modal-title text-sm sm:text-base min-w-0 pr-2">Gửi thông báo cho nhóm sinh viên hướng dẫn</div>
                             <Button
                                 type="text"
                                 icon={<CloseOutlined />}
                                 onClick={() => setBroadcastModalOpen(false)}
                                 aria-label="Đóng"
+                                className="min-w-[40px] min-h-[40px] shrink-0"
                             />
                         </div>
                         <div className="modal-body" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
@@ -581,12 +585,13 @@ export default function LecturerDashboardPage() {
                             </div>
                         </div>
                         <div className="modal-foot">
-                            <Button onClick={() => setBroadcastModalOpen(false)}>Hủy</Button>
+                            <Button onClick={() => setBroadcastModalOpen(false)} className="min-h-[40px] sm:min-h-0">Hủy</Button>
                             <Button
                                 type="primary"
                                 icon={<BellOutlined />}
                                 loading={broadcastSubmitting}
                                 onClick={handleSendBroadcast}
+                                className="min-h-[40px] sm:min-h-0"
                             >
                                 Gửi thông báo
                             </Button>

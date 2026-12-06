@@ -40,7 +40,7 @@ export default function GradeDistributionBarChart({ data = [] }) {
 
     return (
         <div className="bg-white p-5 rounded-xl border border-slate-200 shadow-xs">
-            <div className="flex justify-between items-center mb-4">
+            <div className="flex flex-wrap justify-between items-center gap-2 mb-4">
                 <div>
                     <h4 className="font-bold text-slate-800 text-sm uppercase tracking-wide">
                         Phổ Điểm Khóa Luận (Histogram Xếp Loại)
@@ -54,7 +54,7 @@ export default function GradeDistributionBarChart({ data = [] }) {
                 </div>
             </div>
 
-            <div className="w-full overflow-x-auto">
+            <div className="w-full max-w-full overflow-x-auto">
                 <svg
                     viewBox={`0 0 ${chartWidth} ${chartHeight + 10}`}
                     className="w-full max-w-2xl mx-auto block"

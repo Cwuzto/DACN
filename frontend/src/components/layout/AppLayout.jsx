@@ -362,7 +362,7 @@ function AppLayout({ role }) {
         <div className="app-layout">
             {/* Desktop Fixed OpenDesign Sidebar */}
             <aside className={`sidebar hidden lg:flex ${collapsed ? 'is-collapsed' : ''}`}>
-                <NavContent isSidebarCollapsed={collapsed} {...navProps} />
+                <NavContent isSidebarCollapsed={collapsed} isMobileNav={false} {...navProps} />
             </aside>
 
             {/* Mobile Sliding OpenDrawer */}
@@ -370,10 +370,11 @@ function AppLayout({ role }) {
                 open={mobileDrawerOpen}
                 onClose={() => closeMobileDrawer(true)}
                 placement="left"
-                width="280px"
+                width="min(300px, 86vw)"
+                drawerClassName="nav-drawer"
                 ariaLabel="Menu điều hướng"
             >
-                <NavContent isSidebarCollapsed={false} {...navProps} />
+                <NavContent isSidebarCollapsed={false} isMobileNav {...navProps} />
             </OpenDrawer>
 
             {/* Main Application Area */}
@@ -381,6 +382,16 @@ function AppLayout({ role }) {
                 {/* Topbar Header */}
                 <header className="topbar">
                     <div className="topbar-left">
+                        <Button
+                            ref={mobileMenuButtonRef}
+                            type="text"
+                            icon={<MenuOutlined aria-hidden="true" />}
+                            className="lg:!hidden !w-11 !h-11 !min-w-[44px] !min-h-[44px] flex items-center justify-center shrink-0 !rounded-xl !text-slate-700 hover:!bg-slate-100"
+                            onClick={() => setMobileDrawerOpen(true)}
+                            aria-label="Mở menu điều hướng"
+                            aria-expanded={mobileDrawerOpen}
+                        />
+
                         {/* Institutional Period Badge */}
                         <div className={`period-badge ${periodBadge.pillClass}`}>
                             <span
@@ -408,7 +419,7 @@ function AppLayout({ role }) {
                         {/* User Profile Quick Trigger */}
                         <button
                             type="button"
-                            className="btn btn-secondary btn-sm"
+                            className="btn btn-secondary btn-sm !min-h-[40px] !min-w-[40px] lg:!min-h-[34px] lg:!min-w-0 justify-center"
                             onClick={() => navigate(profilePath)}
                             title="Thông tin tài khoản"
                         >
@@ -423,7 +434,7 @@ function AppLayout({ role }) {
                 </header>
 
                 {/* Main Content Area */}
-                <main className="main-area pb-16 lg:pb-0">
+                <main className="main-area">
                     <div className="content-container">
                         <RouteContentBoundary>
                             {/* A new pathname reveals its local fallback during router transitions. */}
@@ -434,19 +445,6 @@ function AppLayout({ role }) {
                     </div>
                 </main>
             </div>
-
-            <Button
-                ref={mobileMenuButtonRef}
-                type="primary"
-                shape="circle"
-                size="large"
-                icon={<MenuOutlined aria-hidden="true" />}
-                className="!fixed !left-4 !z-50 !bg-teal-700 hover:!bg-teal-800 lg:!hidden"
-                style={{ bottom: 'max(16px, env(safe-area-inset-bottom))' }}
-                onClick={() => setMobileDrawerOpen(true)}
-                aria-label="Mở menu điều hướng"
-                aria-expanded={mobileDrawerOpen}
-            />
 
             {/* Academic Regulation AI Assistant Floating Widget */}
             <AcademicChatWidget />

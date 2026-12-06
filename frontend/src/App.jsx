@@ -115,7 +115,10 @@ const AnnouncementManagementPage = lazy(() => import('./pages/admin/Announcement
 const RubricManagementPage = lazy(() => import('./pages/admin/RubricManagementPage'));
 const PortalContentManagementPage = lazy(() => import('./pages/admin/PortalContentManagementPage'));
 const MasterDataPage = lazy(() => import('./pages/admin/MasterDataPage'));
-const DevDateAdjusterPage = lazy(() => import('./pages/admin/DevDateAdjusterPage'));
+const ENABLE_DEV_DATE_ADJUSTER = Boolean(import.meta.env.DEV || import.meta.env.VITE_ENABLE_DEV_TOOLS === 'true');
+const DevDateAdjusterPage = ENABLE_DEV_DATE_ADJUSTER
+    ? lazy(() => import('./pages/admin/DevDateAdjusterPage'))
+    : null;
 
 // Lecturer pages
 const LecturerDashboardPage = lazy(() => import('./pages/lecturer/LecturerDashboardPage'));
@@ -211,9 +214,9 @@ function App() {
                                     <Route path="project-rounds/:roundId/coordination" element={<ProjectEnrollmentPage />} />
                                 </Route>
                                 <Route element={<ProtectedRoute featureKey="announcements" requiredAnyPermissions={['VIEW_ANNOUNCEMENTS', 'PUBLIC_ANNOUNCEMENT_MANAGE']} />}>
-                                    <Route path="announcements" element={<AnnouncementManagementPage />} />
+                                    <Route path="announcements" element={<Navigate to="/admin/portal?tab=ANNOUNCEMENTS" replace />} />
                                 </Route>
-                                <Route element={<ProtectedRoute featureKey="portal-content" requiredAnyPermissions={['VIEW_PORTAL_CONTENT', 'PORTAL_CONTENT_MANAGE']} />}>
+                                <Route element={<ProtectedRoute featureKey="portal-content" requiredAnyPermissions={['VIEW_PORTAL_CONTENT', 'PORTAL_CONTENT_MANAGE', 'VIEW_ANNOUNCEMENTS', 'PUBLIC_ANNOUNCEMENT_MANAGE']} />}>
                                     <Route path="portal" element={<PortalContentManagementPage />} />
                                 </Route>
                                 <Route element={<ProtectedRoute featureKey="permissions" requiredAnyPermissions={['VIEW_PERMISSIONS', 'PERMISSION_GROUP_MANAGE']} />}>
@@ -225,9 +228,11 @@ function App() {
                                 <Route element={<ProtectedRoute featureKey="master-data" requiredAnyPermissions={['PROJECT_CATALOG_MANAGE', 'SEMESTER_MANAGE', 'VIEW_PROJECT_CATALOGS']} />}>
                                     <Route path="master-data" element={<MasterDataPage />} />
                                 </Route>
-                                <Route element={<ProtectedRoute featureKey="dev-date-adjuster" requiredAnyPermissions={['SEMESTER_MANAGE']} />}>
-                                    <Route path="dev-date-adjuster" element={<DevDateAdjusterPage />} />
-                                </Route>
+                                {ENABLE_DEV_DATE_ADJUSTER && DevDateAdjusterPage && (
+                                    <Route element={<ProtectedRoute featureKey="dev-date-adjuster" requiredAnyPermissions={['SEMESTER_MANAGE']} />}>
+                                        <Route path="dev-date-adjuster" element={<DevDateAdjusterPage />} />
+                                    </Route>
+                                )}
                                 <Route path="my-notifications" element={<NotificationsPage />} />
                                 <Route path="profile" element={<ProfilePage />} />
                             </Route>

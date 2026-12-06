@@ -411,13 +411,6 @@ export const FEATURE_POLICIES = Object.freeze({
         key: 'announcements',
         workspace: 'admin',
         route: '/admin/announcements',
-        menu: {
-            label: 'Bản tin công khai',
-            icon: 'feed',
-            group: 'Nội dung & hệ thống',
-            order: 1,
-            requiredPermission: 'VIEW_ANNOUNCEMENTS',
-        },
         viewAnyOf: ['VIEW_ANNOUNCEMENTS', 'PUBLIC_ANNOUNCEMENT_MANAGE'],
         actions: {
             create: 'PUBLIC_ANNOUNCEMENT_MANAGE',
@@ -430,13 +423,19 @@ export const FEATURE_POLICIES = Object.freeze({
         workspace: 'admin',
         route: '/admin/portal',
         menu: {
-            label: 'Biểu mẫu & nội dung',
-            icon: 'file_copy',
+            label: 'Cổng thông tin (Portal)',
+            icon: 'public',
             group: 'Nội dung & hệ thống',
-            order: 2,
+            order: 1,
+            hideOnMobile: true,
             requiredPermission: 'VIEW_PORTAL_CONTENT',
         },
-        viewAnyOf: ['VIEW_PORTAL_CONTENT', 'PORTAL_CONTENT_MANAGE'],
+        viewAnyOf: [
+            'VIEW_PORTAL_CONTENT',
+            'PORTAL_CONTENT_MANAGE',
+            'VIEW_ANNOUNCEMENTS',
+            'PUBLIC_ANNOUNCEMENT_MANAGE',
+        ],
         actions: {
             manage: 'PORTAL_CONTENT_MANAGE',
         },

@@ -237,8 +237,8 @@ export default function TitleAdjustmentModal({
                     />
 
                     {/* Stepper: Approval Process */}
-                    <div className="bg-slate-50 p-4 rounded-xl border border-slate-200">
-                        <div className="flex items-center justify-between mb-3">
+                    <div className="bg-slate-50 p-3 sm:p-4 rounded-xl border border-slate-200">
+                        <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
                             <span className="text-xs uppercase font-bold text-slate-600">
                                 Quy trình xác nhận và phê duyệt
                             </span>
@@ -263,7 +263,7 @@ export default function TitleAdjustmentModal({
                     <Descriptions
                         size="small"
                         bordered
-                        column={2}
+                        column={{ xs: 1, sm: 2 }}
                         className="bg-white rounded-lg overflow-hidden border border-slate-200"
                     >
                         <Descriptions.Item label="Họ và tên" span={1}>
@@ -330,14 +330,19 @@ export default function TitleAdjustmentModal({
                                         <TextArea rows={3} placeholder="Nêu rõ lý do và nội dung tiếp thu..." />
                                     </Form.Item>
 
-                                    <div className="flex justify-end gap-2 pt-2">
+                                    <div className="flex flex-wrap justify-end gap-2 pt-2">
                                         <Button
                                             icon={<PrinterOutlined />}
                                             onClick={() => setPrintModalOpen(true)}
+                                            className="min-h-[40px] sm:min-h-0"
                                         >
-                                            In Phiếu đề nghị điều chỉnh tên đề tài ĐATN
+                                            In phiếu
                                         </Button>
-                                        <Button icon={<CloseCircleOutlined />} onClick={onClose}>
+                                        <Button
+                                            icon={<CloseCircleOutlined />}
+                                            onClick={onClose}
+                                            className="min-h-[40px] sm:min-h-0"
+                                        >
                                             Đóng
                                         </Button>
                                         <Button
@@ -345,7 +350,7 @@ export default function TitleAdjustmentModal({
                                             htmlType="submit"
                                             loading={submitting}
                                             icon={<SendOutlined />}
-                                            className="!bg-[#0052a3]"
+                                            className="!bg-[#0052a3] min-h-[40px] sm:min-h-0"
                                         >
                                             Nộp lại bản sửa v2
                                         </Button>
@@ -366,12 +371,12 @@ export default function TitleAdjustmentModal({
                         </div>
                     ) : latestRequest ? (
                         /* Case 2: Request already exists and in workflow */
-                        <div className="p-4 bg-slate-50 rounded-xl border border-slate-200 space-y-3">
-                            <div className="flex items-center justify-between">
+                        <div className="p-3 sm:p-4 bg-slate-50 rounded-xl border border-slate-200 space-y-3">
+                            <div className="flex flex-wrap items-center justify-between gap-2">
                                 <span className="font-semibold text-slate-800">Thông tin Phiếu đề nghị điều chỉnh tên đề tài ĐATN hiện hành:</span>
                                 <Tag color="blue">Phiên bản v{latestRequest.currentVersionNumber || 1}</Tag>
                             </div>
-                            <div className="text-sm">
+                            <div className="text-sm break-words">
                                 <div><strong>Tên đề xuất mới:</strong> {currentVersion?.proposedTitle}</div>
                                 <div className="mt-1 text-slate-600"><strong>Lý do:</strong> {currentVersion?.reason}</div>
                             </div>
@@ -381,20 +386,25 @@ export default function TitleAdjustmentModal({
                                         href={latestRequest.finalPdfFileUrl}
                                         target="_blank"
                                         rel="noopener noreferrer"
-                                        className="text-blue-600 hover:underline text-xs"
+                                        className="text-blue-600 hover:underline text-xs break-all"
                                     >
                                         Xem tệp PDF Phiếu đề nghị điều chỉnh tên đề tài ĐATN đã hoàn tất 3 chữ ký
                                     </a>
                                 </div>
                             )}
-                            <div className="flex justify-end gap-2 pt-2">
+                            <div className="flex flex-wrap justify-end gap-2 pt-2">
                                 <Button
                                     icon={<PrinterOutlined />}
                                     onClick={() => setPrintModalOpen(true)}
+                                    className="min-h-[40px] sm:min-h-0"
                                 >
-                                    In Phiếu đề nghị điều chỉnh tên đề tài ĐATN
+                                    In phiếu
                                 </Button>
-                                <Button icon={<CloseCircleOutlined />} onClick={onClose}>
+                                <Button
+                                    icon={<CloseCircleOutlined />}
+                                    onClick={onClose}
+                                    className="min-h-[40px] sm:min-h-0"
+                                >
                                     Đóng
                                 </Button>
                             </div>
@@ -432,8 +442,13 @@ export default function TitleAdjustmentModal({
                                 />
                             </Form.Item>
 
-                            <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
-                                <Button icon={<CloseCircleOutlined />} onClick={onClose} disabled={submitting}>
+                            <div className="flex flex-wrap justify-end gap-2 pt-2 border-t border-slate-100">
+                                <Button
+                                    icon={<CloseCircleOutlined />}
+                                    onClick={onClose}
+                                    disabled={submitting}
+                                    className="min-h-[40px] sm:min-h-0"
+                                >
                                     Hủy bỏ
                                 </Button>
                                 <Button
@@ -442,7 +457,7 @@ export default function TitleAdjustmentModal({
                                     loading={submitting}
                                     disabled={isExpired || !regId}
                                     icon={<FileDoneOutlined />}
-                                    className="!bg-[#0052a3] hover:!bg-[#004080]"
+                                    className="!bg-[#0052a3] hover:!bg-[#004080] min-h-[40px] sm:min-h-0"
                                 >
                                     Ký số và nộp đơn
                                 </Button>

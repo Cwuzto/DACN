@@ -101,7 +101,7 @@ export default function CorrectDefenseResultModal({
             }
         >
             <div style={{ display: 'flex', flexDirection: 'column', gap: 16, marginTop: 12 }}>
-                <Descriptions bordered size="small" column={2}>
+                <Descriptions bordered size="small" column={{ xs: 1, sm: 2 }}>
                     <Descriptions.Item label="Mã Sinh viên">
                         <span style={{ fontFamily: 'var(--font-mono)', fontWeight: 600 }}>
                             {registration.student?.code || '—'}
@@ -110,7 +110,7 @@ export default function CorrectDefenseResultModal({
                     <Descriptions.Item label="Họ tên Sinh viên">
                         <strong>{registration.student?.fullName || '—'}</strong>
                     </Descriptions.Item>
-                    <Descriptions.Item label="Tên Đề tài" span={2}>
+                    <Descriptions.Item label="Tên Đề tài" span={{ xs: 1, sm: 2 }}>
                         {registration.topic?.title || '—'}
                     </Descriptions.Item>
                     <Descriptions.Item label="Điểm bảo vệ trung bình">
@@ -153,7 +153,7 @@ export default function CorrectDefenseResultModal({
                         rules={[{ required: true, message: 'Vui lòng chọn kết luận mới' }]}
                     >
                         <Radio.Group>
-                            <Space orientation="horizontal" size={24}>
+                            <Space wrap size={[16, 8]}>
                                 <Radio value="PASSED">
                                     <Tag color="cyan" style={{ fontSize: 13, padding: '4px 10px' }}>
                                         <CheckCircleOutlined style={{ marginRight: 4 }} />
@@ -212,7 +212,7 @@ export default function CorrectDefenseResultModal({
                             }}
                             icon={<SafetyCertificateOutlined />}
                         >
-                            Xác Nhận Ký Điều Chỉnh
+                            Ký điều chỉnh
                         </Button>
                     </div>
                 </Form>

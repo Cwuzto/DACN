@@ -17,6 +17,7 @@ export const NAVIGATION_REGISTRY = Object.freeze(
             icon: policy.menu.icon,
             group: policy.menu.group,
             order: policy.menu.order ?? 999,
+            hideOnMobile: Boolean(policy.menu.hideOnMobile),
             requiredPermission: policy.menu.requiredPermission || policy.viewAnyOf?.[0],
             requiredAnyPermissions: policy.viewAnyOf,
             requiresDefenseCouncil:

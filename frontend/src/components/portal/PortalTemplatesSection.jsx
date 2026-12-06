@@ -64,15 +64,18 @@ export default function PortalTemplatesSection({
         <section id="templates" className="scroll-mt-[72px] bg-white py-10 lg:py-14 border-b border-slate-200/80">
             <div className="max-w-[1440px] mx-auto px-5 sm:px-8 lg:px-12">
                 {/* Header */}
-                <div className="max-w-2xl mb-7 lg:mb-8">
+                <div className="max-w-3xl mb-7 lg:mb-8">
                     <div className="text-[12.5px] font-semibold uppercase tracking-wider text-[#0D9488]">
-                        {section?.eyebrow || 'Tài nguyên & Biểu mẫu'}
+                        {section?.eyebrow || 'Tài nguyên & Hướng dẫn'}
                     </div>
                     <h2 className="mt-2 text-2xl sm:text-3xl font-bold tracking-tight text-slate-900 leading-[1.3]">
-                        {section?.title || 'Hệ thống các biểu mẫu ĐATN chuẩn'}
+                        {section?.title || 'Tài liệu & Hướng dẫn Đồ án'}
                     </h2>
                     <p className="mt-2.5 text-[15px] text-slate-600 leading-relaxed">
-                        {section?.description || 'Tải về đầy đủ các biểu mẫu học vụ chính thức áp dụng thống nhất trong suốt quá trình thực hiện đồ án.'}
+                        {section?.description || 'Tải về mẫu Đề cương BM01, mẫu quyển báo cáo Word, slide thuyết trình và quy chế áp dụng chung. Các biểu mẫu trực tuyến (BM02, BM02-A, BM03, BM04, BM05) được thực hiện trực tiếp trong hệ thống sau khi đăng nhập.'}
+                    </p>
+                    <p className="mt-2 inline-flex items-center gap-2 text-xs font-medium text-teal-800 bg-teal-50 border border-teal-200/80 rounded-lg px-3 py-1.5">
+                        Lưu ý: Sinh viên thực hiện các biểu mẫu BM02, BM02-A, BM03 và BM04 trực tuyến ngay trong tài khoản sau khi đăng nhập.
                     </p>
                 </div>
 

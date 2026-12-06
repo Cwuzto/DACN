@@ -304,7 +304,7 @@ export default function DataTable({
                                     aria-label="Trang trước"
                                     disabled={pagination.page <= 1}
                                     onClick={() => pagination.onPageChange(pagination.page - 1)}
-                                    className="p-1.5 rounded-md border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed"
+                                    className="min-w-[38px] min-h-[38px] sm:min-w-[30px] sm:min-h-[30px] p-1.5 inline-flex items-center justify-center rounded-md border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed"
                                 >
                                     <LeftOutlined className="text-xs" />
                                 </button>
@@ -316,7 +316,7 @@ export default function DataTable({
                                     aria-label="Trang sau"
                                     disabled={pagination.page >= pagination.totalPages}
                                     onClick={() => pagination.onPageChange(pagination.page + 1)}
-                                    className="p-1.5 rounded-md border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed"
+                                    className="min-w-[38px] min-h-[38px] sm:min-w-[30px] sm:min-h-[30px] p-1.5 inline-flex items-center justify-center rounded-md border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed"
                                 >
                                     <RightOutlined className="text-xs" />
                                 </button>
@@ -328,7 +328,10 @@ export default function DataTable({
 
             {/* 4. STICKY BATCH FLOATING BAR */}
             {selectable && selectedRowKeys.length > 0 && batchActions.length > 0 && (
-                <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-40 bg-slate-900 text-white px-5 py-2.5 rounded-2xl shadow-xl flex items-center gap-4 animate-in fade-in slide-in-from-bottom-3 duration-200 border border-slate-700">
+                <div
+                    className="fixed left-1/2 -translate-x-1/2 z-40 w-[calc(100vw-24px)] sm:w-auto max-w-2xl bg-slate-900 text-white px-3.5 sm:px-5 py-2.5 rounded-2xl shadow-xl flex flex-wrap items-center justify-center gap-2 sm:gap-4 animate-in fade-in slide-in-from-bottom-3 duration-200 border border-slate-700"
+                    style={{ bottom: 'max(16px, env(safe-area-inset-bottom))' }}
+                >
                     <div className="text-xs font-semibold flex items-center gap-2">
                         <span className="inline-flex items-center justify-center w-5 h-5 rounded-full bg-teal-500 text-slate-900 font-bold text-[11px]">
                             {selectedRowKeys.length}
@@ -336,15 +339,15 @@ export default function DataTable({
                         <span>Đã chọn</span>
                     </div>
 
-                    <div className="h-4 w-px bg-slate-700" />
+                    <div className="hidden sm:block h-4 w-px bg-slate-700" />
 
-                    <div className="flex items-center gap-2">
+                    <div className="flex flex-wrap items-center justify-center gap-2">
                         {batchActions.map((action) => (
                             <button
                                 key={action.key}
                                 type="button"
                                 onClick={() => action.onClick(selectedRowKeys)}
-                                className={`px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-all ${
+                                className={`min-h-[38px] sm:min-h-0 px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-all ${
                                     action.variant === 'danger'
                                         ? 'bg-rose-600 hover:bg-rose-500 text-white'
                                         : action.variant === 'primary'

@@ -10,6 +10,7 @@ import {
     TrophyOutlined,
     FileTextOutlined,
 } from '@ant-design/icons';
+import useMobileViewport from '../../hooks/useMobileViewport';
 
 const { Text, Title, Paragraph } = Typography;
 
@@ -25,6 +26,7 @@ export default function BM04AiSuggestionDrawer({
     onApplyAll,
     onApplyField,
 }) {
+    const { isMobile } = useMobileViewport();
     if (!suggestion) return null;
 
     const evidence = suggestion.evidenceSummary || {};
@@ -35,9 +37,9 @@ export default function BM04AiSuggestionDrawer({
     return (
         <Drawer
             title={
-                <div className="flex items-center justify-between pr-4">
+                <div className="flex items-center justify-between flex-wrap gap-2 pr-2 sm:pr-4">
                     <div className="flex items-center gap-2 text-slate-800 font-semibold">
-                        <RobotOutlined className="text-teal-700 text-lg" />
+                        <RobotOutlined className="text-teal-700 text-lg shrink-0" />
                         <span>AI Gợi Ý Phiếu Nhận Xét Từ Minh Chứng Phiếu Theo Dõi Tiến Độ</span>
                     </div>
                     <Tag color="cyan" className="font-medium m-0 text-xs">
@@ -47,10 +49,10 @@ export default function BM04AiSuggestionDrawer({
             }
             open={open}
             onClose={onClose}
-            size={640}
+            size={isMobile ? '100vw' : 640}
             destroyOnHidden
             footer={
-                <div className="flex justify-between items-center py-1">
+                <div className="flex flex-wrap justify-between items-center gap-2 py-1">
                     <Button icon={<CloseOutlined />} onClick={onClose}>
                         Đóng
                     </Button>
@@ -99,8 +101,8 @@ export default function BM04AiSuggestionDrawer({
                         size="small"
                         className="border-slate-200 shadow-sm"
                         title={
-                            <div className="flex items-center justify-between text-xs">
-                                <span className="font-semibold text-slate-800">
+                            <div className="flex items-center justify-between flex-wrap gap-2 text-xs">
+                                <span className="font-semibold text-slate-800 whitespace-normal">
                                     1. Hình thức đáp ứng yêu cầu của Báo cáo tốt nghiệp
                                 </span>
                                 <Button
@@ -124,8 +126,8 @@ export default function BM04AiSuggestionDrawer({
                         size="small"
                         className="border-slate-200 shadow-sm"
                         title={
-                            <div className="flex items-center justify-between text-xs">
-                                <span className="font-semibold text-slate-800">
+                            <div className="flex items-center justify-between flex-wrap gap-2 text-xs">
+                                <span className="font-semibold text-slate-800 whitespace-normal">
                                     2. Nội dung nghiên cứu của đề tài
                                 </span>
                                 <Button
@@ -149,8 +151,8 @@ export default function BM04AiSuggestionDrawer({
                         size="small"
                         className="border-slate-200 shadow-sm"
                         title={
-                            <div className="flex items-center justify-between text-xs">
-                                <span className="font-semibold text-slate-800">
+                            <div className="flex items-center justify-between flex-wrap gap-2 text-xs">
+                                <span className="font-semibold text-slate-800 whitespace-normal">
                                     3. Tính ứng dụng và triển vọng phát triển
                                 </span>
                                 <Button
@@ -174,8 +176,8 @@ export default function BM04AiSuggestionDrawer({
                         size="small"
                         className="border-slate-200 shadow-sm"
                         title={
-                            <div className="flex items-center justify-between text-xs">
-                                <span className="font-semibold text-slate-800">
+                            <div className="flex items-center justify-between flex-wrap gap-2 text-xs">
+                                <span className="font-semibold text-slate-800 whitespace-normal">
                                     4. Đánh giá thái độ và ý thức làm việc của sinh viên
                                 </span>
                                 <Button

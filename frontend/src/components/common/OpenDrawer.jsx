@@ -13,6 +13,7 @@ export default function OpenDrawer({
     width = '720px',
     placement = 'right',
     ariaLabel,
+    drawerClassName = '',
 }) {
     // Escape key listener & body scroll lock
     useEffect(() => {
@@ -51,7 +52,7 @@ export default function OpenDrawer({
             aria-label={ariaLabel || (typeof title === 'string' ? title : 'Bảng trượt')}
         >
             <div
-                className="drawer-box"
+                className={`drawer-box ${drawerClassName}`.trim()}
                 style={{
                     width,
                     left: isLeft ? 0 : 'auto',

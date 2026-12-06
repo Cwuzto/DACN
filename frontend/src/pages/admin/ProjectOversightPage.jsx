@@ -1832,7 +1832,7 @@ function ProjectOversightPage() {
                             setIsBm04DecisionModalOpen(true);
                         }}
                     >
-                        Đồng ý không cho bảo vệ
+                        Không cho bảo vệ
                     </Button>
                     <Button
                         size="small"
@@ -2804,6 +2804,7 @@ function ProjectOversightPage() {
                                         dataSource={healthRadarStats?.overdueArchiveStudents || []}
                                         rowKey="registrationId"
                                         size="small"
+                                        scroll={{ x: 'max-content' }}
                                         pagination={{ pageSize: 5 }}
                                         columns={[
                                             {
@@ -2854,6 +2855,7 @@ function ProjectOversightPage() {
                                         dataSource={healthRadarStats?.atRiskInactiveStudents || []}
                                         rowKey="registrationId"
                                         size="small"
+                                        scroll={{ x: 'max-content' }}
                                         pagination={{ pageSize: 5 }}
                                         columns={[
                                             {
@@ -3127,7 +3129,7 @@ function ProjectOversightPage() {
                         icon={<CheckCircleOutlined />}
                         onClick={handleDecideBM04Defense}
                     >
-                        {bm04DecisionType === 'APPROVE_NOT_ELIGIBLE' ? 'Đồng ý không cho bảo vệ' : 'Cho phép ra bảo vệ'}
+                        {bm04DecisionType === 'APPROVE_NOT_ELIGIBLE' ? 'Không cho bảo vệ' : 'Cho phép ra bảo vệ'}
                     </Button>,
                 ]}
                 width={560}

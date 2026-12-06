@@ -1,10 +1,11 @@
-import React, { useRef } from 'react';
+import React, { useRef, useState } from 'react';
 import {
     Alert,
     Button,
     Modal,
     Popconfirm,
     Spin,
+    Tabs,
     Tag,
     message,
 } from 'antd';
@@ -17,6 +18,7 @@ import {
     DownloadOutlined,
     EditOutlined,
     FilePdfOutlined,
+    FileProtectOutlined,
     FileTextOutlined,
     PrinterOutlined,
     SendOutlined,
@@ -31,6 +33,8 @@ import {
     useTopicDecisionDetailQuery,
 } from '../../queries/topicDecisionQueries';
 import TopicAssignmentDecisionPrintSheet from '../prints/TopicAssignmentDecisionPrintSheet';
+import ResponsiveA4Preview from '../prints/ResponsiveA4Preview';
+import useMobileViewport from '../../hooks/useMobileViewport';
 
 const ACADEMIC_TITLE_MAP = {
     PHO_GIAO_SU: 'PGS.TS',
@@ -194,6 +198,8 @@ export default function TopicDecisionDetailModal({
     onDeleted,
 }) {
     const printSheetWrapperRef = useRef(null);
+    const { isCompact } = useMobileViewport();
+    const [compactTab, setCompactTab] = useState('preview');
 
     const detailQuery = useTopicDecisionDetailQuery(decisionId, {
         enabled: open && Boolean(decisionId),
@@ -257,22 +263,273 @@ export default function TopicDecisionDetailModal({
 
     const isMutating = publishMutation.isPending || deleteMutation.isPending;
 
+    const previewPane = (
+        <ResponsiveA4Preview
+            maxScale={isCompact ? 0.95 : 0.85}
+            minHeight={isCompact ? '52vh' : '66vh'}
+            maxHeight={isCompact ? '68vh' : '78vh'}
+            className="flex-1"
+        >
+            <div ref={printSheetWrapperRef}>
+                <TopicAssignmentDecisionPrintSheet decision={decision || {}} />
+            </div>
+        </ResponsiveA4Preview>
+    );
+
+    const detailsPane = (
+        <div className="flex flex-col gap-4">
+            {/* Header metadata */}
+            <div className="rounded-xl border border-[#E4E5E7] bg-white p-4 space-y-3">
+                <div className="flex items-start justify-between gap-2 pb-3 border-b border-[#E4E5E7]">
+                    <div className="min-w-0">
+                        <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+                            Số Quyết định
+                        </div>
+                        <div className="text-base font-bold font-mono text-[#1E293B] mt-0.5 break-words">
+                            {decision?.decisionNumber || 'Chưa cấp số'}
+                        </div>
+                    </div>
+                    <Tag
+                        color={isPublished ? 'success' : 'warning'}
+                        className="m-0 font-semibold text-xs shrink-0"
+                    >
+                        {isPublished ? 'Đã ban hành' : 'Bản nháp'}
+                    </Tag>
+                </div>
+
+                <dl className="space-y-2.5 text-sm m-0">
+                    <div className="flex items-start justify-between gap-3">
+                        <dt className="text-slate-500 flex items-center gap-1.5 shrink-0">
+                            <CalendarOutlined className="text-slate-400" />
+                            <span>Học kỳ</span>
+                        </dt>
+                        <dd className="font-medium text-[#1E293B] text-right m-0">
+                            {decision?.semester?.name || '—'}
+                        </dd>
+                    </div>
+
+                    <div className="flex items-start justify-between gap-3">
+                        <dt className="text-slate-500 flex items-center gap-1.5 shrink-0">
+                            <CalendarOutlined className="text-slate-400" />
+                            <span>Ngày ký</span>
+                        </dt>
+                        <dd className="font-medium text-[#1E293B] text-right m-0">
+                            {decision?.decisionDate
+                                ? dayjs(decision.decisionDate).format('DD/MM/YYYY')
+                                : '—'}
+                        </dd>
+                    </div>
+
+                    <div className="flex items-start justify-between gap-3">
+                        <dt className="text-slate-500 flex items-center gap-1.5 shrink-0">
+                            <CheckCircleOutlined className="text-slate-400" />
+                            <span>Ngày công bố</span>
+                        </dt>
+                        <dd className="font-medium text-[#1E293B] text-right m-0">
+                            {decision?.decisionPublishedAt
+                                ? dayjs(decision.decisionPublishedAt).format('DD/MM/YYYY HH:mm')
+                                : 'Chưa công bố'}
+                        </dd>
+                    </div>
+
+                    <div className="flex items-start justify-between gap-3">
+                        <dt className="text-slate-500 flex items-center gap-1.5 shrink-0">
+                            <ClockCircleOutlined className="text-slate-400" />
+                            <span>Hạn điều chỉnh tên</span>
+                        </dt>
+                        <dd className="text-right m-0">
+                            {adjustmentDeadline ? (
+                                <div className="flex flex-col items-end">
+                                    <span className="font-medium text-[#1E293B]">
+                                        {adjustmentDeadline.format('DD/MM/YYYY HH:mm')}
+                                    </span>
+                                    <span
+                                        className={`text-[11px] font-medium ${
+                                            isDeadlineActive ? 'text-[#059669]' : 'text-slate-500'
+                                        }`}
+                                    >
+                                        {isDeadlineActive ? 'Còn hạn (7 ngày)' : 'Đã hết hạn 7 ngày'}
+                                    </span>
+                                </div>
+                            ) : (
+                                <span className="text-slate-500">Chưa kích hoạt</span>
+                            )}
+                        </dd>
+                    </div>
+
+                    <div className="flex items-start justify-between gap-3">
+                        <dt className="text-slate-500 flex items-center gap-1.5 shrink-0">
+                            <UserOutlined className="text-slate-400" />
+                            <span>Người ký</span>
+                        </dt>
+                        <dd className="font-medium text-[#1E293B] text-right m-0">
+                            {issuerName}
+                        </dd>
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-2.5 pt-2 border-t border-[#E4E5E7]">
+                        <div className="rounded-lg border border-[#E4E5E7] bg-[#F8FAFC] px-3 py-2">
+                            <div className="text-[11px] text-slate-500 flex items-center gap-1">
+                                <TeamOutlined />
+                                <span>Sinh viên</span>
+                            </div>
+                            <div className="text-lg font-bold text-[#1E293B] mt-0.5">
+                                {itemCount}
+                            </div>
+                        </div>
+                        <div className="rounded-lg border border-[#E4E5E7] bg-[#F8FAFC] px-3 py-2">
+                            <div className="text-[11px] text-slate-500 flex items-center gap-1">
+                                <FileTextOutlined />
+                                <span>Phụ lục điều chỉnh</span>
+                            </div>
+                            <div className="text-lg font-bold text-[#1E293B] mt-0.5">
+                                {appendixCount}
+                            </div>
+                        </div>
+                    </div>
+                </dl>
+            </div>
+
+            {/* Cụm nút hành động */}
+            <div className="rounded-xl border border-[#E4E5E7] bg-white p-4 space-y-2.5">
+                <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 mb-1">
+                    Thao tác văn bản
+                </div>
+
+                <Button
+                    block
+                    size="large"
+                    icon={<PrinterOutlined />}
+                    onClick={handlePrint}
+                    className="cursor-pointer font-medium text-[#1E293B] border-[#CBD5E1] hover:border-[#2563EB] hover:text-[#2563EB]"
+                >
+                    In / Lưu PDF
+                </Button>
+
+                <Button
+                    block
+                    size="large"
+                    icon={<DownloadOutlined />}
+                    onClick={handleExportExcel}
+                    disabled={itemCount === 0}
+                    className="cursor-pointer font-medium text-[#1E293B] border-[#CBD5E1] hover:border-[#059669] hover:text-[#059669]"
+                >
+                    Xuất danh sách Excel
+                </Button>
+
+                {decision?.fileUrl && (
+                    <Button
+                        block
+                        size="large"
+                        icon={<FilePdfOutlined />}
+                        href={decision.fileUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="cursor-pointer font-medium text-[#1E293B] border-[#CBD5E1]"
+                    >
+                        Mở bản scan đính kèm
+                    </Button>
+                )}
+
+                {canManage && isDraft && (
+                    <div className="pt-3 mt-2 border-t border-[#E4E5E7] space-y-2.5">
+                        <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+                            Quản trị bản nháp
+                        </div>
+
+                        <Popconfirm
+                            title="Ban hành Quyết định giao đề tài?"
+                            description="Quyết định sẽ chính thức có hiệu lực, gửi thông báo tới tất cả sinh viên & GVHD và kích hoạt thời hạn 07 ngày điều chỉnh tên đề tài."
+                            okText="Ban hành ngay"
+                            cancelText="Hủy"
+                            okButtonProps={{
+                                style: { backgroundColor: '#2563EB', borderColor: '#2563EB' },
+                            }}
+                            onConfirm={handlePublish}
+                        >
+                            <Button
+                                block
+                                type="primary"
+                                size="large"
+                                icon={<SendOutlined />}
+                                loading={publishMutation.isPending}
+                                disabled={isMutating || itemCount === 0}
+                                style={{ backgroundColor: '#2563EB', borderColor: '#2563EB' }}
+                                className="cursor-pointer font-semibold"
+                            >
+                                Ban hành Quyết định
+                            </Button>
+                        </Popconfirm>
+
+                        <Button
+                            block
+                            size="large"
+                            icon={<EditOutlined />}
+                            disabled={isMutating}
+                            onClick={() => onEditDraft?.(decision)}
+                            className="cursor-pointer font-medium text-[#334155]"
+                        >
+                            Chỉnh sửa bản nháp
+                        </Button>
+
+                        <Popconfirm
+                            title="Xóa bản nháp Quyết định?"
+                            description="Bản nháp này sẽ bị xóa vĩnh viễn và các sinh viên sẽ trở lại danh sách chờ lập Quyết định."
+                            okText="Xóa bản nháp"
+                            cancelText="Hủy"
+                            okButtonProps={{ danger: true }}
+                            onConfirm={handleDelete}
+                        >
+                            <Button
+                                block
+                                danger
+                                size="large"
+                                icon={<DeleteOutlined />}
+                                loading={deleteMutation.isPending}
+                                disabled={isMutating}
+                                className="cursor-pointer font-medium"
+                            >
+                                Xóa bản nháp
+                            </Button>
+                        </Popconfirm>
+                    </div>
+                )}
+            </div>
+
+            <div className="mt-auto">
+                <Button
+                    block
+                    size={isCompact ? 'large' : 'middle'}
+                    icon={<CloseOutlined />}
+                    onClick={onClose}
+                    disabled={isMutating}
+                    className="cursor-pointer text-[#334155] min-h-[40px] sm:min-h-0"
+                >
+                    Đóng cửa sổ
+                </Button>
+            </div>
+        </div>
+    );
+
     return (
         <Modal
             open={open}
             onCancel={onClose}
-            width={1180}
+            afterOpenChange={(nextOpen) => {
+                if (nextOpen) setCompactTab('preview');
+            }}
+            width={isCompact ? 'calc(100vw - 16px)' : 1180}
             centered
             destroyOnHidden
             footer={null}
             title={(
-                <div className="flex items-center justify-between gap-3 pr-8">
+                <div className="flex items-center justify-between gap-2 sm:gap-3 pr-8">
                     <div className="flex items-center gap-2.5 min-w-0">
                         <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#1E293B] text-white">
                             <FileTextOutlined className="text-sm" />
                         </span>
                         <div className="min-w-0">
-                            <div className="font-semibold text-[#1E293B] text-base leading-tight truncate">
+                            <div className="font-semibold text-[#1E293B] text-sm sm:text-base leading-tight truncate">
                                 Chi tiết Quyết định giao đề tài
                             </div>
                             <div className="text-xs font-normal text-[#334155] mt-0.5 truncate">
@@ -294,7 +551,7 @@ export default function TopicDecisionDetailModal({
             )}
             styles={{
                 body: {
-                    padding: '16px 20px 20px',
+                    padding: isCompact ? '10px 12px 14px' : '16px 20px 20px',
                 },
             }}
         >
@@ -312,255 +569,54 @@ export default function TopicDecisionDetailModal({
                         description={detailQuery.error?.message || 'Vui lòng thử lại sau.'}
                     />
                     <div className="mt-4 flex justify-end">
-                        <Button icon={<CloseOutlined />} onClick={onClose}>
+                        <Button
+                            icon={<CloseOutlined />}
+                            onClick={onClose}
+                            className="min-h-[40px] sm:min-h-0"
+                        >
                             Đóng
                         </Button>
                     </div>
                 </div>
+            ) : isCompact ? (
+                <Tabs
+                    activeKey={compactTab}
+                    onChange={setCompactTab}
+                    items={[
+                        {
+                            key: 'preview',
+                            forceRender: true,
+                            label: (
+                                <span className="inline-flex items-center gap-1.5">
+                                    <FileTextOutlined />
+                                    <span>Bản xem A4</span>
+                                </span>
+                            ),
+                            children: previewPane,
+                        },
+                        {
+                            key: 'details',
+                            forceRender: true,
+                            label: (
+                                <span className="inline-flex items-center gap-1.5">
+                                    <FileProtectOutlined />
+                                    <span>Thông tin &amp; Ký ban hành</span>
+                                </span>
+                            ),
+                            children: detailsPane,
+                        },
+                    ]}
+                />
             ) : (
                 <div className="flex flex-col lg:flex-row gap-5 items-stretch">
                     {/* Cột trái: Khung cuộn văn bản A4 */}
                     <div className="flex-1 min-w-0 flex flex-col">
-                        <div className="rounded-xl border border-[#E4E5E7] bg-[#F8FAFC] p-4 overflow-y-auto min-h-[68vh] max-h-[78vh]">
-                            <div className="mx-auto origin-top" style={{ zoom: 0.78 }}>
-                                <div ref={printSheetWrapperRef}>
-                                    <TopicAssignmentDecisionPrintSheet decision={decision || {}} />
-                                </div>
-                            </div>
-                        </div>
+                        {previewPane}
                     </div>
 
                     {/* Cột phải: Metadata & Hành động */}
-                    <div className="w-full lg:w-[360px] shrink-0 flex flex-col gap-4">
-                        {/* Header metadata */}
-                        <div className="rounded-xl border border-[#E4E5E7] bg-white p-4 space-y-3">
-                            <div className="flex items-start justify-between gap-2 pb-3 border-b border-[#E4E5E7]">
-                                <div className="min-w-0">
-                                    <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
-                                        Số Quyết định
-                                    </div>
-                                    <div className="text-base font-bold font-mono text-[#1E293B] mt-0.5 break-words">
-                                        {decision?.decisionNumber || 'Chưa cấp số'}
-                                    </div>
-                                </div>
-                                <Tag
-                                    color={isPublished ? 'success' : 'warning'}
-                                    className="m-0 font-semibold text-xs shrink-0"
-                                >
-                                    {isPublished ? 'Đã ban hành' : 'Bản nháp'}
-                                </Tag>
-                            </div>
-
-                            <dl className="space-y-2.5 text-sm m-0">
-                                <div className="flex items-start justify-between gap-3">
-                                    <dt className="text-slate-500 flex items-center gap-1.5 shrink-0">
-                                        <CalendarOutlined className="text-slate-400" />
-                                        <span>Học kỳ</span>
-                                    </dt>
-                                    <dd className="font-medium text-[#1E293B] text-right m-0">
-                                        {decision?.semester?.name || '—'}
-                                    </dd>
-                                </div>
-
-                                <div className="flex items-start justify-between gap-3">
-                                    <dt className="text-slate-500 flex items-center gap-1.5 shrink-0">
-                                        <CalendarOutlined className="text-slate-400" />
-                                        <span>Ngày ký</span>
-                                    </dt>
-                                    <dd className="font-medium text-[#1E293B] text-right m-0">
-                                        {decision?.decisionDate
-                                            ? dayjs(decision.decisionDate).format('DD/MM/YYYY')
-                                            : '—'}
-                                    </dd>
-                                </div>
-
-                                <div className="flex items-start justify-between gap-3">
-                                    <dt className="text-slate-500 flex items-center gap-1.5 shrink-0">
-                                        <CheckCircleOutlined className="text-slate-400" />
-                                        <span>Ngày công bố</span>
-                                    </dt>
-                                    <dd className="font-medium text-[#1E293B] text-right m-0">
-                                        {decision?.decisionPublishedAt
-                                            ? dayjs(decision.decisionPublishedAt).format('DD/MM/YYYY HH:mm')
-                                            : 'Chưa công bố'}
-                                    </dd>
-                                </div>
-
-                                <div className="flex items-start justify-between gap-3">
-                                    <dt className="text-slate-500 flex items-center gap-1.5 shrink-0">
-                                        <ClockCircleOutlined className="text-slate-400" />
-                                        <span>Hạn điều chỉnh tên</span>
-                                    </dt>
-                                    <dd className="text-right m-0">
-                                        {adjustmentDeadline ? (
-                                            <div className="flex flex-col items-end">
-                                                <span className="font-medium text-[#1E293B]">
-                                                    {adjustmentDeadline.format('DD/MM/YYYY HH:mm')}
-                                                </span>
-                                                <span
-                                                    className={`text-[11px] font-medium ${
-                                                        isDeadlineActive ? 'text-[#059669]' : 'text-slate-500'
-                                                    }`}
-                                                >
-                                                    {isDeadlineActive ? 'Còn hạn (7 ngày)' : 'Đã hết hạn 7 ngày'}
-                                                </span>
-                                            </div>
-                                        ) : (
-                                            <span className="text-slate-500">Chưa kích hoạt</span>
-                                        )}
-                                    </dd>
-                                </div>
-
-                                <div className="flex items-start justify-between gap-3">
-                                    <dt className="text-slate-500 flex items-center gap-1.5 shrink-0">
-                                        <UserOutlined className="text-slate-400" />
-                                        <span>Người ký</span>
-                                    </dt>
-                                    <dd className="font-medium text-[#1E293B] text-right m-0">
-                                        {issuerName}
-                                    </dd>
-                                </div>
-
-                                <div className="grid grid-cols-2 gap-2.5 pt-2 border-t border-[#E4E5E7]">
-                                    <div className="rounded-lg border border-[#E4E5E7] bg-[#F8FAFC] px-3 py-2">
-                                        <div className="text-[11px] text-slate-500 flex items-center gap-1">
-                                            <TeamOutlined />
-                                            <span>Sinh viên</span>
-                                        </div>
-                                        <div className="text-lg font-bold text-[#1E293B] mt-0.5">
-                                            {itemCount}
-                                        </div>
-                                    </div>
-                                    <div className="rounded-lg border border-[#E4E5E7] bg-[#F8FAFC] px-3 py-2">
-                                        <div className="text-[11px] text-slate-500 flex items-center gap-1">
-                                            <FileTextOutlined />
-                                            <span>Phụ lục điều chỉnh</span>
-                                        </div>
-                                        <div className="text-lg font-bold text-[#1E293B] mt-0.5">
-                                            {appendixCount}
-                                        </div>
-                                    </div>
-                                </div>
-                            </dl>
-                        </div>
-
-                        {/* Cụm nút hành động */}
-                        <div className="rounded-xl border border-[#E4E5E7] bg-white p-4 space-y-2.5">
-                            <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 mb-1">
-                                Thao tác văn bản
-                            </div>
-
-                            <Button
-                                block
-                                size="large"
-                                icon={<PrinterOutlined />}
-                                onClick={handlePrint}
-                                className="cursor-pointer font-medium text-[#1E293B] border-[#CBD5E1] hover:border-[#2563EB] hover:text-[#2563EB]"
-                            >
-                                In / Lưu PDF
-                            </Button>
-
-                            <Button
-                                block
-                                size="large"
-                                icon={<DownloadOutlined />}
-                                onClick={handleExportExcel}
-                                disabled={itemCount === 0}
-                                className="cursor-pointer font-medium text-[#1E293B] border-[#CBD5E1] hover:border-[#059669] hover:text-[#059669]"
-                            >
-                                Xuất danh sách Excel
-                            </Button>
-
-                            {decision?.fileUrl && (
-                                <Button
-                                    block
-                                    size="large"
-                                    icon={<FilePdfOutlined />}
-                                    href={decision.fileUrl}
-                                    target="_blank"
-                                    rel="noopener noreferrer"
-                                    className="cursor-pointer font-medium text-[#1E293B] border-[#CBD5E1]"
-                                >
-                                    Mở bản scan đính kèm
-                                </Button>
-                            )}
-
-                            {canManage && isDraft && (
-                                <div className="pt-3 mt-2 border-t border-[#E4E5E7] space-y-2.5">
-                                    <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
-                                        Quản trị bản nháp
-                                    </div>
-
-                                    <Popconfirm
-                                        title="Ban hành Quyết định giao đề tài?"
-                                        description="Quyết định sẽ chính thức có hiệu lực, gửi thông báo tới tất cả sinh viên & GVHD và kích hoạt thời hạn 07 ngày điều chỉnh tên đề tài."
-                                        okText="Ban hành ngay"
-                                        cancelText="Hủy"
-                                        okButtonProps={{
-                                            style: { backgroundColor: '#2563EB', borderColor: '#2563EB' },
-                                        }}
-                                        onConfirm={handlePublish}
-                                    >
-                                        <Button
-                                            block
-                                            type="primary"
-                                            size="large"
-                                            icon={<SendOutlined />}
-                                            loading={publishMutation.isPending}
-                                            disabled={isMutating || itemCount === 0}
-                                            style={{ backgroundColor: '#2563EB', borderColor: '#2563EB' }}
-                                            className="cursor-pointer font-semibold"
-                                        >
-                                            Ban hành Quyết định
-                                        </Button>
-                                    </Popconfirm>
-
-                                    <Button
-                                        block
-                                        size="large"
-                                        icon={<EditOutlined />}
-                                        disabled={isMutating}
-                                        onClick={() => onEditDraft?.(decision)}
-                                        className="cursor-pointer font-medium text-[#334155]"
-                                    >
-                                        Chỉnh sửa bản nháp
-                                    </Button>
-
-                                    <Popconfirm
-                                        title="Xóa bản nháp Quyết định?"
-                                        description="Bản nháp này sẽ bị xóa vĩnh viễn và các sinh viên sẽ trở lại danh sách chờ lập Quyết định."
-                                        okText="Xóa bản nháp"
-                                        cancelText="Hủy"
-                                        okButtonProps={{ danger: true }}
-                                        onConfirm={handleDelete}
-                                    >
-                                        <Button
-                                            block
-                                            danger
-                                            size="large"
-                                            icon={<DeleteOutlined />}
-                                            loading={deleteMutation.isPending}
-                                            disabled={isMutating}
-                                            className="cursor-pointer font-medium"
-                                        >
-                                            Xóa bản nháp
-                                        </Button>
-                                    </Popconfirm>
-                                </div>
-                            )}
-                        </div>
-
-                        <div className="mt-auto">
-                            <Button
-                                block
-                                icon={<CloseOutlined />}
-                                onClick={onClose}
-                                disabled={isMutating}
-                                className="cursor-pointer text-[#334155]"
-                            >
-                                Đóng cửa sổ
-                            </Button>
-                        </div>
+                    <div className="w-full lg:w-[360px] shrink-0 flex flex-col">
+                        {detailsPane}
                     </div>
                 </div>
             )}

@@ -110,23 +110,24 @@ export default function BM01WatchList({ items = [], onOpenStudent }) {
                                         </p>
 
                                         <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-1 sm:gap-3 text-xs text-slate-500 pt-0.5">
-                                            <span className="inline-flex items-center gap-1">
-                                                <ClockCircleOutlined />
-                                                Hạn nộp Đề cương đề tài ĐATN: {deadline.dueText}
+                                            <span className="inline-flex items-start sm:items-center gap-1 min-w-0">
+                                                <ClockCircleOutlined className="shrink-0 mt-0.5 sm:mt-0" />
+                                                <span className="break-words">Hạn nộp Đề cương đề tài ĐATN: {deadline.dueText}</span>
                                             </span>
-                                            <span className="inline-flex items-center gap-1">
-                                                <BellOutlined />
-                                                {reminderText}
+                                            <span className="inline-flex items-start sm:items-center gap-1 min-w-0">
+                                                <BellOutlined className="shrink-0 mt-0.5 sm:mt-0" />
+                                                <span className="break-words">{reminderText}</span>
                                             </span>
                                         </div>
                                     </div>
 
-                                    <div className="shrink-0">
+                                    <div className="shrink-0 w-full sm:w-auto">
                                         <Button
                                             size="small"
                                             icon={<FolderOpenOutlined />}
                                             disabled={!item.target}
                                             onClick={() => onOpenStudent?.(item)}
+                                            className="w-full sm:w-auto min-h-[40px] sm:min-h-0"
                                         >
                                             Xem quá trình
                                         </Button>

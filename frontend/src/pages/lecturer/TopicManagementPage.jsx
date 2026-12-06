@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Button, Empty, message, Modal, Popconfirm, Table, Select, Progress, Tag, Tooltip } from 'antd';
+import { Button, Empty, message, Modal, Popconfirm, Select, Progress, Tag, Tooltip } from 'antd';
 import {
     CopyOutlined,
     PlusOutlined,
@@ -30,6 +30,8 @@ import { getEffectivePermissions } from '../../auth/policyEvaluator';
 import QueryPanel from '../../components/common/QueryPanel';
 import ContentSkeleton from '../../components/common/ContentSkeleton';
 import AuthorizedAction from '../../components/common/AuthorizedAction';
+import ResponsiveTable from '../../components/common/ResponsiveTable';
+import useMobileViewport from '../../hooks/useMobileViewport';
 import { formatSemesterLabel } from '../../utils/semesterDisplay';
 
 /**
@@ -42,6 +44,7 @@ import { formatSemesterLabel } from '../../utils/semesterDisplay';
  */
 export default function TopicManagementPage() {
     const user = useAuthStore((s) => s.user);
+    const { isMobile } = useMobileViewport();
     const scope = queryKeys.scope(user);
     const navigate = useNavigate();
 
@@ -534,16 +537,16 @@ export default function TopicManagementPage() {
             {/* Cohort & Filter Toolbar */}
             <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-sm mb-4 space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-3">
-                    <div className="flex flex-wrap items-center gap-3">
+                    <div className="flex flex-wrap items-center gap-3 w-full lg:w-auto">
                         {/* Semester Select */}
-                        <div className="flex items-center gap-2">
-                            <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">
+                        <div className="flex flex-col sm:flex-row sm:items-center gap-1.5 sm:gap-2 w-full sm:w-auto">
+                            <span className="text-xs font-bold text-slate-500 uppercase tracking-wider shrink-0">
                                 Học kỳ:
                             </span>
                             <Select
                                 value={filterSemesterId}
                                 onChange={(val) => setFilterSemesterId(val)}
-                                className="w-56"
+                                className="w-full sm:w-56"
                                 size="middle"
                                 options={[
                                     { value: 'ALL', label: 'Tất cả các học kỳ' },
@@ -556,14 +559,14 @@ export default function TopicManagementPage() {
                         </div>
 
                         {/* Project Catalog Select */}
-                        <div className="flex items-center gap-2">
-                            <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">
+                        <div className="flex flex-col sm:flex-row sm:items-center gap-1.5 sm:gap-2 w-full sm:w-auto">
+                            <span className="text-xs font-bold text-slate-500 uppercase tracking-wider shrink-0">
                                 Loại đồ án:
                             </span>
                             <Select
                                 value={effectiveFilterCatalog}
                                 onChange={(val) => setFilterCatalog(val)}
-                                className="w-56"
+                                className="w-full sm:w-56"
                                 size="middle"
                                 options={catalogs.map((c) => ({
                                     value: c.code,
@@ -573,14 +576,14 @@ export default function TopicManagementPage() {
                         </div>
 
                         {/* Sort Select */}
-                        <div className="flex items-center gap-2">
-                            <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">
+                        <div className="flex flex-col sm:flex-row sm:items-center gap-1.5 sm:gap-2 w-full sm:w-auto">
+                            <span className="text-xs font-bold text-slate-500 uppercase tracking-wider shrink-0">
                                 Sắp xếp:
                             </span>
                             <Select
                                 value={sortBy}
                                 onChange={(val) => setSortBy(val)}
-                                className="w-48 text-xs"
+                                className="w-full sm:w-48 text-xs"
                                 size="middle"
                                 options={[
                                     { value: 'attention', label: 'Cần chú ý trước (Mặc định)' },
@@ -640,7 +643,7 @@ export default function TopicManagementPage() {
                             </span>
                         )}
                     </div>
-                    <div className="w-48">
+                    <div className="w-full sm:w-48">
                         <Progress
                             percent={capacityMetrics.percent}
                             size="small"
@@ -697,222 +700,328 @@ export default function TopicManagementPage() {
                 </div>
 
                 <QueryPanel query={topicsQuery} variant="table">
-                    <div className="table-wrap">
-                    <table id="topics-main-table">
-                        <thead>
-                            <tr>
-                                <th>Mã ĐT</th>
-                                <th>Tên Đề tài Nghiên cứu</th>
-                                <th>Loại đồ án</th>
-                                <th>Đợt đồ án</th>
-                                <th>Sinh viên thực hiện</th>
-                                <th>Chỉ tiêu hướng dẫn</th>
-                                <th>Trạng thái Học vụ</th>
-                                <th style={{ textAlign: 'right' }}>Thao tác</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            {filteredTopics.length === 0 ? (
-                                <tr>
-                                    <td colSpan={8} style={{ textAlign: 'center', padding: '36px 16px', color: 'var(--muted)' }}>
-                                        Không tìm thấy đề tài nào phù hợp với bộ lọc hiện tại.
-                                    </td>
-                                </tr>
-                            ) : (
-                                filteredTopics.map((topic) => {
-                                    const reg = topic.registrations?.[0] || topic.registration;
-                                    const isStudentProposal = topic.proposedBy?.role === 'STUDENT';
-                                    const studentName = reg?.student?.fullName || (isStudentProposal ? topic.proposedBy?.fullName : null);
-                                    const studentCode = reg?.student?.code || (isStudentProposal ? topic.proposedBy?.code : null);
-                                    const hasStudent = Boolean(reg?.student?.fullName);
-                                    const displayStudent = Boolean(studentName);
-                                    const isApproved = topic.status === 'APPROVED';
-                                    const isPending = topic.status === 'PENDING';
-                                    const regStatus = reg?.status;
-                                    const isWarning = regStatus === 'STOP_REVIEW_PENDING' || regStatus === 'AUTO_NOT_ELIGIBLE';
-                                    const isCompleted = regStatus === 'COMPLETED' || regStatus === 'DEFENDED' || regStatus === 'DEFENSE_PASSED';
-                                    const isInProgress = regStatus === 'IN_PROGRESS_BM03' || regStatus === 'IN_PROGRESS';
-                                    const pendingBm02aId = reg?.id ? bm02aByRegistrationId[reg.id] : null;
+                    {(() => {
+                        const mapTopicDisplay = (topic) => {
+                            const reg = topic.registrations?.[0] || topic.registration;
+                            const isStudentProposal = topic.proposedBy?.role === 'STUDENT';
+                            const studentName = reg?.student?.fullName || (isStudentProposal ? topic.proposedBy?.fullName : null);
+                            const studentCode = reg?.student?.code || (isStudentProposal ? topic.proposedBy?.code : null);
+                            const hasStudent = Boolean(reg?.student?.fullName);
+                            const displayStudent = Boolean(studentName);
+                            const isApproved = topic.status === 'APPROVED';
+                            const isPending = topic.status === 'PENDING';
+                            const regStatus = reg?.status;
+                            const isWarning = regStatus === 'STOP_REVIEW_PENDING' || regStatus === 'AUTO_NOT_ELIGIBLE';
+                            const isCompleted = regStatus === 'COMPLETED' || regStatus === 'DEFENDED' || regStatus === 'DEFENSE_PASSED';
+                            const isInProgress = regStatus === 'IN_PROGRESS_BM03' || regStatus === 'IN_PROGRESS';
+                            const pendingBm02aId = reg?.id ? bm02aByRegistrationId[reg.id] : null;
+                            return {
+                                reg,
+                                studentName,
+                                studentCode,
+                                hasStudent,
+                                displayStudent,
+                                isApproved,
+                                isPending,
+                                isWarning,
+                                isCompleted,
+                                isInProgress,
+                                pendingBm02aId,
+                            };
+                        };
 
-                                    return (
-                                        <tr key={topic.id} data-status={topic.status?.toLowerCase()}>
-                                            <td className="mono" style={{ fontWeight: 600, color: 'var(--accent)' }}>
-                                                {topic.code || `DT-${topic.id}`}
-                                            </td>
-                                            <td>
-                                                <div style={{ fontWeight: 600 }}>{topic.title}</div>
-                                                {topic.englishTitle && (
-                                                    <div style={{ fontSize: '11.5px', color: 'var(--muted)' }}>
-                                                        {topic.englishTitle}
+                        const renderTopicStatus = (topic, meta) => {
+                            if (meta.isWarning) {
+                                return <span className="tag red font-semibold">Cảnh báo đề xuất dừng</span>;
+                            }
+                            if (meta.isCompleted) {
+                                return <span className="tag purple">Đã bảo vệ & Lưu chiểu</span>;
+                            }
+                            if (meta.isInProgress) {
+                                return <span className="tag green font-semibold">Đang làm đồ án (Phiếu theo dõi tiến độ)</span>;
+                            }
+                            if (meta.hasStudent) {
+                                return <span className="tag green">Đã tiếp nhận</span>;
+                            }
+                            if (meta.isApproved) {
+                                return <span className="tag teal">Sẵn sàng</span>;
+                            }
+                            if (meta.isPending) {
+                                return (
+                                    <span className="tag yellow">
+                                        {topic.proposedBy?.role === 'STUDENT' ? 'Sinh viên đề xuất' : 'Chờ duyệt'}
+                                    </span>
+                                );
+                            }
+                            if (topic.status === 'CANCELLED') {
+                                return <span className="tag gray">Đã bị hủy</span>;
+                            }
+                            return <span className="tag red">Bị từ chối</span>;
+                        };
+
+                        const renderTopicActions = (topic, meta, justifyClass = 'justify-end') => (
+                            <div className={`inline-flex flex-wrap items-center ${justifyClass} gap-1.5`}>
+                                {meta.pendingBm02aId && (
+                                    <Button
+                                        size="small"
+                                        type="primary"
+                                        ghost
+                                        icon={<EditOutlined />}
+                                        style={{ borderColor: '#4F46E5', color: '#4F46E5' }}
+                                        onClick={() => navigate(`/lecturer/title-adjustments?requestId=${meta.pendingBm02aId}`)}
+                                    >
+                                        Duyệt đổi tên
+                                    </Button>
+                                )}
+                                {meta.hasStudent ? (
+                                    <button
+                                        type="button"
+                                        className="btn btn-sm"
+                                        style={{
+                                            background: '#F0FDFA',
+                                            borderColor: '#99F6E4',
+                                            color: '#0F766E',
+                                            fontWeight: 600,
+                                        }}
+                                        onClick={() => navigate(`/lecturer/progress?registrationId=${meta.reg.id}`)}
+                                    >
+                                        Sổ nhật ký
+                                    </button>
+                                ) : meta.isApproved ? (
+                                    <button
+                                        type="button"
+                                        className="btn btn-sm"
+                                        style={{
+                                            background: '#2563EB',
+                                            borderColor: '#2563EB',
+                                            color: '#FFFFFF',
+                                            fontWeight: 600,
+                                        }}
+                                        onClick={() => navigate('/lecturer/approvals')}
+                                    >
+                                        Xem đơn đăng ký
+                                    </button>
+                                ) : meta.isPending ? (
+                                    <button
+                                        type="button"
+                                        className="btn btn-sm"
+                                        style={{
+                                            background: '#D97706',
+                                            borderColor: '#D97706',
+                                            color: '#FFFFFF',
+                                            fontWeight: 600,
+                                        }}
+                                        onClick={() => {
+                                            setSelectedPendingTopic(topic);
+                                            setReviewRejectReason('');
+                                            setReviewModalOpen(true);
+                                        }}
+                                    >
+                                        Xem xét đề xuất
+                                    </button>
+                                ) : (
+                                    <button
+                                        type="button"
+                                        className="btn btn-sm"
+                                        style={{
+                                            background: '#FFF1F2',
+                                            borderColor: '#FECDD3',
+                                            color: '#BE123C',
+                                            fontWeight: 600,
+                                        }}
+                                        onClick={() => {
+                                            setSelectedPendingTopic(topic);
+                                            setReviewRejectReason('');
+                                            setReviewModalOpen(true);
+                                        }}
+                                    >
+                                        Xem chi tiết
+                                    </button>
+                                )}
+                                {!meta.hasStudent && topic.proposedBy?.role !== 'STUDENT' && (
+                                    <>
+                                        <Tooltip title="Chỉnh sửa đề tài">
+                                            <Button
+                                                size="small"
+                                                icon={<EditOutlined />}
+                                                onClick={() => openEditTopicModal(topic)}
+                                            />
+                                        </Tooltip>
+                                        <Popconfirm
+                                            title="Xóa đề tài này?"
+                                            description="Đề tài chưa có sinh viên đăng ký sẽ bị xóa khỏi danh sách."
+                                            okText="Xóa"
+                                            cancelText="Hủy"
+                                            okButtonProps={{ danger: true }}
+                                            onConfirm={() => handleDeleteTopic(topic.id)}
+                                        >
+                                            <Tooltip title="Xóa đề tài">
+                                                <Button
+                                                    size="small"
+                                                    danger
+                                                    icon={<DeleteOutlined />}
+                                                    loading={deletingId === topic.id}
+                                                />
+                                            </Tooltip>
+                                        </Popconfirm>
+                                    </>
+                                )}
+                            </div>
+                        );
+
+                        return (
+                            <>
+                                {/* Desktop table view */}
+                                <div className="table-wrap hidden md:block">
+                                    <table id="topics-main-table">
+                                        <thead>
+                                            <tr>
+                                                <th>Mã ĐT</th>
+                                                <th>Tên Đề tài Nghiên cứu</th>
+                                                <th>Loại đồ án</th>
+                                                <th>Đợt đồ án</th>
+                                                <th>Sinh viên thực hiện</th>
+                                                <th>Chỉ tiêu hướng dẫn</th>
+                                                <th>Trạng thái Học vụ</th>
+                                                <th style={{ textAlign: 'right' }}>Thao tác</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            {filteredTopics.length === 0 ? (
+                                                <tr>
+                                                    <td colSpan={8} style={{ textAlign: 'center', padding: '36px 16px', color: 'var(--muted)' }}>
+                                                        Không tìm thấy đề tài nào phù hợp với bộ lọc hiện tại.
+                                                    </td>
+                                                </tr>
+                                            ) : (
+                                                filteredTopics.map((topic) => {
+                                                    const meta = mapTopicDisplay(topic);
+                                                    return (
+                                                        <tr key={topic.id} data-status={topic.status?.toLowerCase()}>
+                                                            <td className="mono" style={{ fontWeight: 600, color: 'var(--accent)' }}>
+                                                                {topic.code || `DT-${topic.id}`}
+                                                            </td>
+                                                            <td>
+                                                                <div style={{ fontWeight: 600 }}>{topic.title}</div>
+                                                                {topic.englishTitle && (
+                                                                    <div style={{ fontSize: '11.5px', color: 'var(--muted)' }}>
+                                                                        {topic.englishTitle}
+                                                                    </div>
+                                                                )}
+                                                            </td>
+                                                            <td>
+                                                                <span className={`tag ${topic.projectCatalog?.code === 'DATN' ? 'purple' : 'teal'} text-[11px]`}>
+                                                                    {topic.projectCatalog ? `${topic.projectCatalog.code} · ${topic.projectCatalog.name}` : 'DATN · Đồ án tốt nghiệp'}
+                                                                </span>
+                                                            </td>
+                                                            <td>
+                                                                <span className="tag blue text-[11px]">
+                                                                    {topic.semester?.name || 'Học kỳ'}
+                                                                </span>
+                                                            </td>
+                                                            <td>
+                                                                {meta.displayStudent ? (
+                                                                    <>
+                                                                        <strong>{meta.studentName}</strong>
+                                                                        <div className="mono" style={{ fontSize: 11, color: 'var(--muted)' }}>
+                                                                            {meta.studentCode || '—'}
+                                                                        </div>
+                                                                    </>
+                                                                ) : (
+                                                                    <span style={{ color: 'var(--muted)', fontStyle: 'italic' }}>
+                                                                        {meta.isPending ? 'Chờ phê duyệt' : 'Chưa có sinh viên'}
+                                                                    </span>
+                                                                )}
+                                                            </td>
+                                                            <td>
+                                                                <span className={`tag ${meta.hasStudent ? 'blue' : meta.isApproved ? 'green' : 'gray'}`}>
+                                                                    {meta.hasStudent ? '1 / 1 sinh viên' : '0 / 1 sinh viên'}
+                                                                </span>
+                                                            </td>
+                                                            <td>{renderTopicStatus(topic, meta)}</td>
+                                                            <td style={{ textAlign: 'right' }}>
+                                                                {renderTopicActions(topic, meta, 'justify-end')}
+                                                            </td>
+                                                        </tr>
+                                                    );
+                                                })
+                                            )}
+                                        </tbody>
+                                    </table>
+                                </div>
+
+                                {/* Mobile card view */}
+                                <div className="md:hidden p-3 space-y-3">
+                                    {filteredTopics.length === 0 ? (
+                                        <div className="py-8 text-center text-sm text-slate-500">
+                                            Không tìm thấy đề tài nào phù hợp với bộ lọc hiện tại.
+                                        </div>
+                                    ) : (
+                                        filteredTopics.map((topic) => {
+                                            const meta = mapTopicDisplay(topic);
+                                            return (
+                                                <div
+                                                    key={topic.id}
+                                                    data-status={topic.status?.toLowerCase()}
+                                                    className="rounded-xl border border-slate-200 bg-white p-3.5 shadow-2xs space-y-2.5"
+                                                >
+                                                    <div className="flex items-start justify-between gap-2 flex-wrap">
+                                                        <span className="mono text-xs font-bold text-blue-600">
+                                                            {topic.code || `DT-${topic.id}`}
+                                                        </span>
+                                                        {renderTopicStatus(topic, meta)}
                                                     </div>
-                                                )}
-                                            </td>
-                                            <td>
-                                                <span className={`tag ${topic.projectCatalog?.code === 'DATN' ? 'purple' : 'teal'} text-[11px]`}>
-                                                    {topic.projectCatalog ? `${topic.projectCatalog.code} · ${topic.projectCatalog.name}` : 'DATN · Đồ án tốt nghiệp'}
-                                                </span>
-                                            </td>
-                                            <td>
-                                                <span className="tag blue text-[11px]">
-                                                    {topic.semester?.name || 'Học kỳ'}
-                                                </span>
-                                            </td>
-                                            <td>
-                                                {displayStudent ? (
-                                                    <>
-                                                        <strong>{studentName}</strong>
-                                                        <div className="mono" style={{ fontSize: 11, color: 'var(--muted)' }}>
-                                                            {studentCode || '—'}
+
+                                                    <div>
+                                                        <div className="font-semibold text-sm text-slate-900 leading-snug">
+                                                            {topic.title}
                                                         </div>
-                                                    </>
-                                                ) : (
-                                                    <span style={{ color: 'var(--muted)', fontStyle: 'italic' }}>
-                                                        {isPending ? 'Chờ phê duyệt' : 'Chưa có sinh viên'}
-                                                    </span>
-                                                )}
-                                            </td>
-                                            <td>
-                                                <span className={`tag ${hasStudent ? 'blue' : isApproved ? 'green' : 'gray'}`}>
-                                                    {hasStudent ? '1 / 1 sinh viên' : '0 / 1 sinh viên'}
-                                                </span>
-                                            </td>
-                                            <td>
-                                                {isWarning ? (
-                                                    <span className="tag red font-semibold">Cảnh báo đề xuất dừng</span>
-                                                ) : isCompleted ? (
-                                                    <span className="tag purple">Đã bảo vệ & Lưu chiểu</span>
-                                                ) : isInProgress ? (
-                                                    <span className="tag green font-semibold">Đang làm đồ án (Phiếu theo dõi tiến độ)</span>
-                                                ) : hasStudent ? (
-                                                    <span className="tag green">Đã tiếp nhận</span>
-                                                ) : isApproved ? (
-                                                    <span className="tag teal">Sẵn sàng</span>
-                                                ) : isPending ? (
-                                                    <span className="tag yellow">
-                                                        {topic.proposedBy?.role === 'STUDENT' ? 'Sinh viên đề xuất' : 'Chờ duyệt'}
-                                                    </span>
-                                                ) : topic.status === 'CANCELLED' ? (
-                                                    <span className="tag gray">Đã bị hủy</span>
-                                                ) : (
-                                                    <span className="tag red">Bị từ chối</span>
-                                                )}
-                                            </td>
-                                            <td style={{ textAlign: 'right' }}>
-                                                <div className="inline-flex flex-wrap items-center justify-end gap-1.5">
-                                                    {pendingBm02aId && (
-                                                        <Button
-                                                            size="small"
-                                                            type="primary"
-                                                            ghost
-                                                            icon={<EditOutlined />}
-                                                            style={{ borderColor: '#4F46E5', color: '#4F46E5' }}
-                                                            onClick={() => navigate(`/lecturer/title-adjustments?requestId=${pendingBm02aId}`)}
-                                                        >
-                                                            Duyệt đổi tên
-                                                        </Button>
-                                                    )}
-                                                    {hasStudent ? (
-                                                        <button
-                                                            type="button"
-                                                            className="btn btn-sm"
-                                                            style={{
-                                                                background: '#F0FDFA',
-                                                                borderColor: '#99F6E4',
-                                                                color: '#0F766E',
-                                                                fontWeight: 600,
-                                                            }}
-                                                            onClick={() => navigate(`/lecturer/progress?registrationId=${reg.id}`)}
-                                                        >
-                                                            Sổ nhật ký
-                                                        </button>
-                                                    ) : isApproved ? (
-                                                        <button
-                                                            type="button"
-                                                            className="btn btn-sm"
-                                                            style={{
-                                                                background: '#2563EB',
-                                                                borderColor: '#2563EB',
-                                                                color: '#FFFFFF',
-                                                                fontWeight: 600,
-                                                            }}
-                                                            onClick={() => navigate('/lecturer/approvals')}
-                                                        >
-                                                            Xem đơn đăng ký
-                                                        </button>
-                                                    ) : isPending ? (
-                                                        <button
-                                                            type="button"
-                                                            className="btn btn-sm"
-                                                            style={{
-                                                                background: '#D97706',
-                                                                borderColor: '#D97706',
-                                                                color: '#FFFFFF',
-                                                                fontWeight: 600,
-                                                            }}
-                                                            onClick={() => {
-                                                                setSelectedPendingTopic(topic);
-                                                                setReviewRejectReason('');
-                                                                setReviewModalOpen(true);
-                                                            }}
-                                                        >
-                                                            Xem xét đề xuất
-                                                        </button>
-                                                    ) : (
-                                                        <button
-                                                            type="button"
-                                                            className="btn btn-sm"
-                                                            style={{
-                                                                background: '#FFF1F2',
-                                                                borderColor: '#FECDD3',
-                                                                color: '#BE123C',
-                                                                fontWeight: 600,
-                                                            }}
-                                                            onClick={() => {
-                                                                setSelectedPendingTopic(topic);
-                                                                setReviewRejectReason('');
-                                                                setReviewModalOpen(true);
-                                                            }}
-                                                        >
-                                                            Xem chi tiết
-                                                        </button>
-                                                    )}
-                                                    {!hasStudent && topic.proposedBy?.role !== 'STUDENT' && (
-                                                        <>
-                                                            <Tooltip title="Chỉnh sửa đề tài">
-                                                                <Button
-                                                                    size="small"
-                                                                    icon={<EditOutlined />}
-                                                                    onClick={() => openEditTopicModal(topic)}
-                                                                />
-                                                            </Tooltip>
-                                                            <Popconfirm
-                                                                title="Xóa đề tài này?"
-                                                                description="Đề tài chưa có sinh viên đăng ký sẽ bị xóa khỏi danh sách."
-                                                                okText="Xóa"
-                                                                cancelText="Hủy"
-                                                                okButtonProps={{ danger: true }}
-                                                                onConfirm={() => handleDeleteTopic(topic.id)}
-                                                            >
-                                                                <Tooltip title="Xóa đề tài">
-                                                                    <Button
-                                                                        size="small"
-                                                                        danger
-                                                                        icon={<DeleteOutlined />}
-                                                                        loading={deletingId === topic.id}
-                                                                    />
-                                                                </Tooltip>
-                                                            </Popconfirm>
-                                                        </>
-                                                    )}
+                                                        {topic.englishTitle && (
+                                                            <div className="text-xs text-slate-500 mt-0.5">
+                                                                {topic.englishTitle}
+                                                            </div>
+                                                        )}
+                                                    </div>
+
+                                                    <div className="flex flex-wrap items-center gap-1.5">
+                                                        <span className={`tag ${topic.projectCatalog?.code === 'DATN' ? 'purple' : 'teal'} text-[11px]`}>
+                                                            {topic.projectCatalog ? `${topic.projectCatalog.code} · ${topic.projectCatalog.name}` : 'DATN · Đồ án tốt nghiệp'}
+                                                        </span>
+                                                        <span className="tag blue text-[11px]">
+                                                            {topic.semester?.name || 'Học kỳ'}
+                                                        </span>
+                                                        <span className={`tag ${meta.hasStudent ? 'blue' : meta.isApproved ? 'green' : 'gray'} text-[11px]`}>
+                                                            {meta.hasStudent ? '1 / 1 sinh viên' : '0 / 1 sinh viên'}
+                                                        </span>
+                                                    </div>
+
+                                                    <div className="text-xs text-slate-600 pt-1 border-t border-slate-100">
+                                                        <span className="text-slate-500">Sinh viên: </span>
+                                                        {meta.displayStudent ? (
+                                                            <>
+                                                                <strong className="text-slate-800">{meta.studentName}</strong>
+                                                                {meta.studentCode && (
+                                                                    <span className="mono text-slate-500 ml-1">({meta.studentCode})</span>
+                                                                )}
+                                                            </>
+                                                        ) : (
+                                                            <span className="italic text-slate-400">
+                                                                {meta.isPending ? 'Chờ phê duyệt' : 'Chưa có sinh viên'}
+                                                            </span>
+                                                        )}
+                                                    </div>
+
+                                                    <div className="pt-2 border-t border-slate-100 flex justify-end">
+                                                        {renderTopicActions(topic, meta, 'justify-end w-full')}
+                                                    </div>
                                                 </div>
-                                            </td>
-                                        </tr>
-                                    );
-                                })
-                            )}
-                        </tbody>
-                    </table>
-                </div>
+                                            );
+                                        })
+                                    )}
+                                </div>
+                            </>
+                        );
+                    })()}
                 </QueryPanel>
             </div>
 
@@ -964,7 +1073,7 @@ export default function TopicManagementPage() {
                                 </select>
                             </div>
                             <div>
-                                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
+                                <div className="flex flex-wrap justify-between items-center gap-2 mb-1">
                                     <label style={{ fontWeight: 600, fontSize: 13, margin: 0 }}>
                                         Tên đề tài tiếng Việt (*):
                                     </label>
@@ -1042,7 +1151,7 @@ export default function TopicManagementPage() {
                                 disabled={submitting}
                                 onClick={handleCreateTopic}
                             >
-                                {submitting ? 'Đang lưu...' : (editingTopic ? 'Lưu thay đổi' : 'Lưu đề tài hướng dẫn')}
+                                {submitting ? 'Đang lưu...' : (editingTopic ? 'Lưu thay đổi' : 'Lưu đề tài')}
                             </button>
                         </div>
                     </div>
@@ -1057,7 +1166,7 @@ export default function TopicManagementPage() {
                     setSelectedTopicIds([]);
                 }}
                 title="Sao Chép Đề Tài Từ Học Kỳ Trước"
-                width={720}
+                width={isMobile ? 'calc(100vw - 16px)' : 720}
                 footer={[
                     <Button
                         key="cancel"
@@ -1087,7 +1196,7 @@ export default function TopicManagementPage() {
                     {cloneableTopics.length === 0 && !loadingCloneable ? (
                         <Empty description="Không có đề tài từ các học kỳ trước để sao chép" />
                     ) : (
-                        <Table
+                        <ResponsiveTable
                             rowKey="id"
                             rowSelection={cloneRowSelection}
                             columns={cloneColumns}
@@ -1095,6 +1204,33 @@ export default function TopicManagementPage() {
                             loading={loadingCloneable}
                             pagination={{ pageSize: 5 }}
                             size="small"
+                            mobileCardRender={(record, { checkbox }) => (
+                                <div className="space-y-1.5">
+                                    <div className="flex items-start gap-2.5">
+                                        <div className="pt-0.5">{checkbox}</div>
+                                        <div className="min-w-0 flex-1">
+                                            <div className="font-semibold text-sm text-slate-900 leading-snug">
+                                                {record.title}
+                                            </div>
+                                            <div className="flex flex-wrap items-center gap-1.5 mt-1">
+                                                {record.code && (
+                                                    <span className="mono text-[11px] text-slate-500">
+                                                        Mã: {record.code}
+                                                    </span>
+                                                )}
+                                                <Tag color="blue" className="m-0 text-[11px]">
+                                                    {record.semester?.name || 'Học kỳ trước'}
+                                                </Tag>
+                                            </div>
+                                            {record.description && (
+                                                <p className="text-xs text-slate-600 mt-1.5 mb-0 line-clamp-2">
+                                                    {record.description}
+                                                </p>
+                                            )}
+                                        </div>
+                                    </div>
+                                </div>
+                            )}
                         />
                     )}
                 </div>
@@ -1163,7 +1299,7 @@ export default function TopicManagementPage() {
                                 />
                             </div>
                         </div>
-                        <div className="modal-foot" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                        <div className="modal-foot flex flex-wrap justify-between items-center gap-2">
                             <button
                                 type="button"
                                 className="btn btn-secondary"
@@ -1171,7 +1307,7 @@ export default function TopicManagementPage() {
                             >
                                 Đóng
                             </button>
-                            <div style={{ display: 'flex', gap: 8 }}>
+                            <div className="flex flex-wrap gap-2">
                                 <button
                                     type="button"
                                     className="btn btn-danger"

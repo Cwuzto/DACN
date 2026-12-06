@@ -21,6 +21,7 @@ import { useStudentRegistration, useMyProjectEnrollments } from '../../queries/r
 import { useStudentRegistrationMutation, useWithdrawRegistrationMutation } from '../../queries/studentDashboardQueries';
 import QueryPanel from '../../components/common/QueryPanel';
 import ProposeTopicModal from '../../components/topics/ProposeTopicModal';
+import useMobileViewport from '../../hooks/useMobileViewport';
 import { formatSemesterLabel } from '../../utils/semesterDisplay';
 
 const ACTIVE_STATUSES = ['REGISTRATION', 'ONGOING', 'DEFENSE'];
@@ -56,6 +57,7 @@ export default function TopicListPage() {
     const navigate = useNavigate();
     const [searchParams, setSearchParams] = useSearchParams();
     const user = useAuthStore((s) => s.user);
+    const { isMobile } = useMobileViewport();
     const scope = queryKeys.scope(user);
 
     const [searchText, setSearchText] = useState('');
@@ -394,8 +396,8 @@ export default function TopicListPage() {
 
     if (isPageLocked) {
         return (
-            <div style={{ padding: '48px 24px' }} data-od-id="view-topics-locked" className="sub-view flex items-center justify-center min-h-[65vh]">
-                <div className="max-w-lg w-full bg-white rounded-2xl border border-slate-200 shadow-sm p-8 text-center">
+            <div data-od-id="view-topics-locked" className="sub-view flex items-center justify-center min-h-[65vh] p-4 sm:p-6">
+                <div className="max-w-lg w-full bg-white rounded-2xl border border-slate-200 shadow-sm p-5 sm:p-8 text-center">
                     <div className="w-16 h-16 rounded-2xl bg-amber-50 border border-amber-200 text-amber-600 flex items-center justify-center mx-auto mb-5 text-2xl">
                         <LockOutlined />
                     </div>
@@ -410,6 +412,7 @@ export default function TopicListPage() {
                         <Button
                             type="primary"
                             icon={<ArrowLeftOutlined />}
+                            className="min-h-[40px] sm:min-h-0"
                             onClick={() => navigate('/student/dashboard')}
                         >
                             Quay lại Tổng quan
@@ -417,6 +420,7 @@ export default function TopicListPage() {
                         {hasExistingRegistration && (
                             <Button
                                 icon={<FileTextOutlined />}
+                                className="min-h-[40px] sm:min-h-0"
                                 onClick={() => navigate('/student/submissions')}
                             >
                                 Công việc & Nộp bài
@@ -429,7 +433,7 @@ export default function TopicListPage() {
     }
 
     return (
-        <div style={{ padding: '24px 32px' }} data-od-id="view-topics" className="sub-view">
+        <div data-od-id="view-topics" className="sub-view p-3 sm:p-6 lg:px-8">
             {/* Registration Window Notice Banner */}
             <div
                 style={{
@@ -490,8 +494,9 @@ export default function TopicListPage() {
                 {myPendingProposal ? (
                     <Button
                         danger
-                        size="small"
+                        size={isMobile ? 'middle' : 'small'}
                         icon={<DeleteOutlined />}
+                        className="min-h-[40px] sm:min-h-0"
                         onClick={() => handleCancelProposal(myPendingProposal.id)}
                     >
                         Hủy đề xuất đề tài
@@ -507,8 +512,9 @@ export default function TopicListPage() {
                     >
                         <Button
                             danger
-                            size="small"
+                            size={isMobile ? 'middle' : 'small'}
                             icon={<DeleteOutlined />}
+                            className="min-h-[40px] sm:min-h-0"
                             loading={withdrawing}
                         >
                             Hủy đăng ký
@@ -517,8 +523,9 @@ export default function TopicListPage() {
                 ) : !hasExistingRegistration ? (
                     <Button
                         type="primary"
-                        size="small"
+                        size={isMobile ? 'middle' : 'small'}
                         icon={<PlusOutlined />}
+                        className="min-h-[40px] sm:min-h-0"
                         onClick={() => {
                             setProposeCatalogId(effectiveCatalogId);
                             setProposeModalOpen(true);
@@ -534,19 +541,18 @@ export default function TopicListPage() {
                 <div className="catalog-search-group">
                     <input
                         type="text"
-                        className="search-input"
+                        className="search-input min-h-[40px] sm:min-h-0"
                         placeholder="Tìm kiếm tên đề tài, từ khóa, công nghệ, GVHD..."
                         value={searchText}
                         onChange={(e) => setSearchText(e.target.value)}
                     />
                 </div>
 
-                <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
+                <div className="flex flex-wrap items-center gap-2.5 w-full md:w-auto">
                     <select
-                        className="form-control"
+                        className="form-control w-full sm:w-[205px] min-h-[40px] sm:min-h-0"
                         value={selectedSemesterId || currentSemesterId || ''}
                         onChange={(e) => setSelectedSemesterId(Number(e.target.value))}
-                        style={{ width: 205 }}
                         title="Học kỳ"
                     >
                         {semesters.map((s) => (
@@ -557,10 +563,9 @@ export default function TopicListPage() {
                     </select>
 
                     <select
-                        className="form-control"
+                        className="form-control w-full sm:w-[195px] min-h-[40px] sm:min-h-0"
                         value={effectiveCatalogId || ''}
                         onChange={(e) => setSelectedProjectCatalogId(Number(e.target.value))}
-                        style={{ width: 195 }}
                         title="Loại đồ án"
                     >
                         {catalogs.map((c) => (
@@ -571,10 +576,9 @@ export default function TopicListPage() {
                     </select>
 
                     <select
-                        className="form-control"
+                        className="form-control w-full sm:w-[150px] min-h-[40px] sm:min-h-0"
                         value={filterStatus}
                         onChange={(e) => setFilterStatus(e.target.value)}
-                        style={{ width: 150 }}
                     >
                         <option value="ALL">Tất cả trạng thái</option>
                         <option value="AVAILABLE">Còn nhận sinh viên</option>
@@ -582,7 +586,7 @@ export default function TopicListPage() {
                     </select>
 
                     <button
-                        className={`btn btn-secondary btn-sm ${filterSavedOnly ? 'active' : ''}`}
+                        className={`btn btn-secondary btn-sm min-h-[40px] sm:min-h-0 flex-1 sm:flex-none ${filterSavedOnly ? 'active' : ''}`}
                         onClick={() => setFilterSavedOnly(!filterSavedOnly)}
                         style={{ color: filterSavedOnly ? 'var(--primary)' : undefined }}
                     >
@@ -593,8 +597,9 @@ export default function TopicListPage() {
                     </button>
 
                     <Button
-                        size="small"
+                        size={isMobile ? 'middle' : 'small'}
                         icon={<ReloadOutlined />}
+                        className="min-h-[40px] sm:min-h-0"
                         loading={topicsQuery.isFetching}
                         disabled={!effectiveSemesterId}
                         onClick={() => {
@@ -684,13 +689,13 @@ export default function TopicListPage() {
                                             )}
                                         </div>
                                     </div>
-                                    <div style={{ display: 'flex', gap: 6 }}>
-                                        <button className="btn btn-secondary btn-sm" onClick={() => handleViewDetail(topic.id)}>
+                                    <div className="flex flex-wrap items-center gap-1.5">
+                                        <button className="btn btn-secondary btn-sm min-h-[40px] sm:min-h-0" onClick={() => handleViewDetail(topic.id)}>
                                             Chi tiết
                                         </button>
                                         {isPendingProposal ? (
                                             <button
-                                                className="btn btn-secondary btn-sm"
+                                                className="btn btn-secondary btn-sm min-h-[40px] sm:min-h-0"
                                                 style={{ borderColor: '#F87171', color: '#DC2626' }}
                                                 onClick={() => handleCancelProposal(topic.id)}
                                             >
@@ -699,7 +704,7 @@ export default function TopicListPage() {
                                         ) : isMine && myRegistration?.status === 'PENDING' ? (
                                             <Popconfirm
                                                 title="Hủy đăng ký đề tài?"
-                                                description="Đơn đăng ký đang chờ duyệt sẽ bị hủy và bạn có thể đăng ký đề tài khác."
+                                                description="Đơn đăng ký đang chờ duyệt sẽ bị hủy và bạn có thể chọn đăng ký đề tài khác."
                                                 okText="Hủy đăng ký"
                                                 cancelText="Quay lại"
                                                 okButtonProps={{ danger: true }}
@@ -707,20 +712,21 @@ export default function TopicListPage() {
                                             >
                                                 <Button
                                                     danger
-                                                    size="small"
+                                                    size={isMobile ? 'middle' : 'small'}
                                                     icon={<DeleteOutlined />}
+                                                    className="min-h-[40px] sm:min-h-0"
                                                     loading={withdrawing}
                                                 >
                                                     Hủy đăng ký
                                                 </Button>
                                             </Popconfirm>
                                         ) : canRegisterCard && (
-                                            <button className="btn btn-primary btn-sm" onClick={() => confirmRegister(topic)}>
+                                            <button className="btn btn-primary btn-sm min-h-[40px] sm:min-h-0" onClick={() => confirmRegister(topic)}>
                                                 Đăng ký
                                             </button>
                                         )}
                                         <button
-                                            className={`fav-btn ${isSaved ? 'active' : ''}`}
+                                            className={`fav-btn min-w-[40px] min-h-[40px] sm:min-w-0 sm:min-h-0 ${isSaved ? 'active' : ''}`}
                                             onClick={(e) => toggleSave(topic.id, e)}
                                             title={isSaved ? 'Bỏ lưu' : 'Lưu đề tài'}
                                         >
@@ -820,7 +826,7 @@ export default function TopicListPage() {
                         </button>
                     ),
                 ]}
-                width={700}
+                width={isMobile ? 'calc(100vw - 24px)' : 700}
             >
                 {detailTopic && (
                     <div style={{ padding: '10px 0', display: 'flex', flexDirection: 'column', gap: 14 }}>

@@ -19,6 +19,7 @@ import BM04AiSuggestionDrawer from './BM04AiSuggestionDrawer';
 import useAuthStore from '../../stores/authStore';
 import { queryKeys } from '../../query/queryKeys';
 import { useBM04Record } from '../../queries/gradingQueries';
+import useMobileViewport from '../../hooks/useMobileViewport';
 
 const { TextArea } = Input;
 
@@ -38,6 +39,7 @@ export default function BM04EvaluationModal({
     const [loadingAi, setLoadingAi] = useState(false);
     const [aiSuggestion, setAiSuggestion] = useState(null);
     const [aiDrawerOpen, setAiDrawerOpen] = useState(false);
+    const { isMobile } = useMobileViewport();
     const user = useAuthStore((state) => state.user);
     const scope = queryKeys.scope(user);
     const queryClient = useQueryClient();
@@ -234,7 +236,7 @@ export default function BM04EvaluationModal({
             onCancel={onClose}
             footer={null}
             destroyOnHidden
-            width={760}
+            width={isMobile ? 'calc(100vw - 16px)' : 760}
         >
             <div className="space-y-4 pt-2">
                 {isLocked ? (
@@ -304,7 +306,7 @@ export default function BM04EvaluationModal({
                             disabled={isLocked}
                             className="bg-teal-700 hover:bg-teal-800 text-white border-teal-700 text-xs font-medium shadow-sm hover:!text-white hover:!bg-teal-800"
                         >
-                            AI Gợi ý từ Phiếu theo dõi tiến độ
+                            AI gợi ý nhận xét
                         </Button>
                     </div>
 
@@ -480,7 +482,7 @@ export default function BM04EvaluationModal({
                         <Input placeholder="Nhập đầy đủ học hàm/học vị và họ tên GVHD..." size="large" />
                     </Form.Item>
 
-                    <div className="flex justify-end items-center gap-3 pt-3 border-t border-slate-100">
+                    <div className="flex flex-wrap justify-end items-center gap-2 sm:gap-3 pt-3 border-t border-slate-100">
                         <Button onClick={onClose}>
                             Hủy bỏ
                         </Button>
@@ -488,7 +490,7 @@ export default function BM04EvaluationModal({
                             icon={<PrinterOutlined />}
                             onClick={() => setPrintModalOpen(true)}
                         >
-                            Xem & In Phiếu nhận xét
+                            Xem &amp; In phiếu
                         </Button>
                         <Button
                             icon={<SaveOutlined />}

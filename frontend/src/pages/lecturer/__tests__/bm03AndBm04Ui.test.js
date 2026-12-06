@@ -124,35 +124,35 @@ test('Task 7: BM04EvaluationModal implements effectiveTitle, 4 criteria, 2 concl
     assert.match(modalSource, /Ký và nộp/);
 });
 
-test('Task 7: Student SubmissionPage and StudentDashboardPage support 48h BM03 Acknowledgement and signed PDF downloads', () => {
-    const subSource = read('frontend/src/pages/student/SubmissionPage.jsx');
+test('Task 7: StudentProgressActions and StudentDashboardPage support 48h BM03 Acknowledgement and signed PDF downloads', () => {
+    const progressSource = read('frontend/src/components/student/work/StudentProgressActions.jsx');
     const dashSource = read('frontend/src/pages/student/StudentDashboardPage.jsx');
 
     // 48h acknowledgement
     assert.ok(
-        /studentAcknowledgeBM03/.test(subSource) || /studentAcknowledgeBM03/.test(dashSource),
+        /studentAcknowledgeBM03/.test(progressSource) || /studentAcknowledgeBM03/.test(dashSource),
         'Must call studentAcknowledgeBM03'
     );
     assert.ok(
-        /Ký xác nhận đã biết/.test(subSource) || /Ký xác nhận đã biết/.test(dashSource),
+        /Ký xác nhận đã biết/.test(progressSource) || /Ký xác nhận đã biết/.test(dashSource),
         'Must have Ký xác nhận đã biết action'
     );
     assert.ok(
-        /Xác nhận kèm ý kiến/.test(subSource) || /Xác nhận kèm ý kiến/.test(dashSource),
+        /Xác nhận kèm ý kiến/.test(progressSource) || /Xác nhận kèm ý kiến/.test(dashSource),
         'Must have Xác nhận kèm ý kiến action'
     );
     assert.ok(
-        /Từ chối ký/.test(subSource) || /Từ chối ký/.test(dashSource),
+        /Từ chối ký/.test(progressSource) || /Từ chối ký/.test(dashSource),
         'Must have Từ chối ký action'
     );
 
     // Signed PDF downloads for BM03 & BM04
     assert.ok(
-        /finalPdfFileUrl|Tải PDF BM03|BM03 PDF/i.test(subSource) || /finalPdfFileUrl|Tải PDF BM03|BM03 PDF/i.test(dashSource),
+        /finalPdfFileUrl|Tải PDF BM03|BM03 PDF/i.test(progressSource) || /finalPdfFileUrl|Tải PDF BM03|BM03 PDF/i.test(dashSource),
         'Must have BM03 signed PDF download'
     );
     assert.ok(
-        /finalPdfFileUrl|Tải PDF BM04|BM04 PDF/i.test(subSource) || /finalPdfFileUrl|Tải PDF BM04|BM04 PDF/i.test(dashSource),
+        /finalPdfFileUrl|Tải PDF BM04|BM04 PDF/i.test(progressSource) || /finalPdfFileUrl|Tải PDF BM04|BM04 PDF/i.test(dashSource),
         'Must have BM04 signed PDF download'
     );
 });
@@ -184,7 +184,8 @@ test('Task 7: Strict Button standards (Rule 2.6 in AGENTS.md) in all modified fi
         'frontend/src/pages/lecturer/ProgressTrackingPage.jsx',
         'frontend/src/pages/lecturer/components/StudentProgressDetailPanel.jsx',
         'frontend/src/components/lecturer/BM04EvaluationModal.jsx',
-        'frontend/src/pages/student/SubmissionPage.jsx',
+        'frontend/src/pages/student/StudentWorkHubPage.jsx',
+        'frontend/src/components/student/work/StudentProgressActions.jsx',
         'frontend/src/pages/student/StudentDashboardPage.jsx',
         'frontend/src/pages/admin/ProjectOversightPage.jsx',
     ];

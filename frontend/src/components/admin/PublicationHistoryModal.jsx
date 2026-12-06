@@ -295,6 +295,7 @@ export default function PublicationHistoryModal({
                                         size="small"
                                         columns={itemColumns}
                                         dataSource={selectedPublication.items || []}
+                                        scroll={{ x: 'max-content' }}
                                         pagination={{ pageSize: 6 }}
                                     />
                                 </div>

@@ -5,7 +5,7 @@ function ForgotPasswordPage() {
     const navigate = useNavigate();
 
     return (
-        <div className="bg-background-light dark:bg-background-dark font-display min-h-screen flex flex-col">
+        <div className="bg-background-light dark:bg-background-dark font-display min-h-screen flex flex-col overflow-x-hidden">
             <style>
                 {`
                 .tech-pattern {
@@ -14,14 +14,14 @@ function ForgotPasswordPage() {
                 }
                 `}
             </style>
-            <main className="flex-grow flex items-center justify-center px-4 py-12 tech-pattern relative">
+            <main className="flex-grow flex items-center justify-center px-3 sm:px-4 py-8 sm:py-12 tech-pattern relative overflow-hidden">
                 {/* Abstract Decoration */}
-                <div className="absolute top-0 left-0 w-full h-full pointer-events-none opacity-30">
+                <div className="absolute inset-0 overflow-hidden pointer-events-none opacity-30">
                     <div className="absolute top-[-10%] left-[-10%] w-[40%] h-[40%] rounded-full bg-primary/10 blur-3xl"></div>
                     <div className="absolute bottom-[-10%] right-[-10%] w-[40%] h-[40%] rounded-full bg-primary/10 blur-3xl"></div>
                 </div>
                 
-                <div className="max-w-[480px] w-full flex flex-col gap-8 bg-white dark:bg-slate-900 p-8 rounded-xl shadow-sm border border-slate-200 dark:border-slate-800 relative z-10">
+                <div className="max-w-[480px] w-full flex flex-col gap-6 sm:gap-8 bg-white dark:bg-slate-900 p-5 sm:p-8 rounded-xl shadow-sm border border-slate-200 dark:border-slate-800 relative z-10">
                     {/* Logo and Title Section */}
                     <div className="flex flex-col items-center gap-6 text-center">
                         <div className="flex flex-col items-center gap-3 text-primary dark:text-slate-100">
@@ -67,7 +67,7 @@ function ForgotPasswordPage() {
                     {/* Back Link */}
                     <div className="text-center">
                         <a 
-                            className="inline-flex items-center gap-2 text-primary dark:text-primary/80 text-sm font-semibold hover:underline cursor-pointer" 
+                            className="inline-flex items-center gap-2 min-h-[40px] px-2 text-primary dark:text-primary/80 text-sm font-semibold hover:underline cursor-pointer" 
                             onClick={(e) => { e.preventDefault(); navigate('/login'); }}
                         >
                             <ArrowLeftOutlined className="text-sm" />

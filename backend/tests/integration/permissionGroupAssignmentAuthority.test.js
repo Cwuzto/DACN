@@ -353,7 +353,7 @@ describe('Extended Option A: Bootstrap VIEN_TRUONG, Admin revoke GVHD, VIEN_TRUO
             expect(byCode.VIEN_TRUONG).toMatchObject({ canAssign: true, canRemove: false });
             expect(byCode.GVHD).toMatchObject({ canAssign: false, canRemove: true });
             expect(byCode.GIAO_VU).toMatchObject({ canAssign: false, canRemove: false });
-            expect(byCode.QUAN_TRI_VIEN).toMatchObject({ canAssign: true, canRemove: true });
+            expect(byCode.QUAN_TRI_VIEN).toMatchObject({ canAssign: false, canRemove: false });
         });
 
         test('returns locked VIEN_TRUONG metadata for Admin when activeVienTruongCount >= 1', async () => {
@@ -370,7 +370,7 @@ describe('Extended Option A: Bootstrap VIEN_TRUONG, Admin revoke GVHD, VIEN_TRUO
             expect(byCode.VIEN_TRUONG).toMatchObject({ canAssign: false, canRemove: false });
             expect(byCode.GVHD).toMatchObject({ canAssign: false, canRemove: true });
             expect(byCode.GIAO_VU).toMatchObject({ canAssign: false, canRemove: false });
-            expect(byCode.QUAN_TRI_VIEN).toMatchObject({ canAssign: true, canRemove: true });
+            expect(byCode.QUAN_TRI_VIEN).toMatchObject({ canAssign: false, canRemove: false });
         });
 
         test('returns academic capability metadata for VIEN_TRUONG', async () => {

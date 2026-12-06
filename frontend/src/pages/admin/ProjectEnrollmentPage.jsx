@@ -624,6 +624,7 @@ export function ProjectEnrollmentPage({ embeddedSemesterId = null } = {}) {
                             columns={studentColumns}
                             dataSource={rows}
                             pagination={{ pageSize: 10, showSizeChanger: true }}
+                            scroll={{ x: 'max-content' }}
                             locale={{
                                 emptyText: (
                                     <div className="py-8 text-center text-slate-500 font-medium">
@@ -715,12 +716,12 @@ export function ProjectEnrollmentPage({ embeddedSemesterId = null } = {}) {
                     <div className="text-xs font-semibold uppercase tracking-wide text-slate-500">
                         Phạm vi điều phối
                     </div>
-                    <div className="flex items-center gap-3 flex-wrap">
-                        <div className="flex items-center gap-2">
+                    <div className="flex items-center gap-3 flex-wrap w-full sm:w-auto">
+                        <div className="flex flex-col sm:flex-row sm:items-center gap-2 w-full sm:w-auto">
                             <span className="text-xs font-semibold text-slate-500">Đợt đồ án:</span>
                             <Select
                                 placeholder={semesters.length === 0 ? 'Chưa có đợt đồ án' : 'Chọn đợt đồ án'}
-                                style={{ minWidth: 220 }}
+                                className="w-full sm:w-[220px]"
                                 loading={semestersQuery.isPending}
                                 disabled={semesters.length === 0}
                                 value={filterSemesterId}
@@ -728,11 +729,11 @@ export function ProjectEnrollmentPage({ embeddedSemesterId = null } = {}) {
                                 options={semesterOptions}
                             />
                         </div>
-                        <div className="flex items-center gap-2">
+                        <div className="flex flex-col sm:flex-row sm:items-center gap-2 w-full sm:w-auto">
                             <span className="text-xs font-semibold text-slate-500">Loại đồ án:</span>
                             <Select
                                 placeholder="Tất cả loại đồ án"
-                                style={{ minWidth: 200 }}
+                                className="w-full sm:w-[200px]"
                                 value={filterCatalogId}
                                 onChange={updateFilterCatalog}
                                 options={catalogOptions}

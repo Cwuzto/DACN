@@ -39,7 +39,10 @@ const renderTemplate = (text = '', vars = {}) => Object.entries(vars).reduce(
 
 const resolveTemplate = (templateKey, fallback, vars = {}) => {
     const stored = notificationTemplateService.getTemplateByKey(templateKey);
-    if (!stored || stored.isActive === false) {
+    if (stored && stored.isActive === false) {
+        return null;
+    }
+    if (!stored) {
         return {
             title: renderTemplate(fallback.title, vars),
             content: renderTemplate(fallback.content, vars),
@@ -124,29 +127,31 @@ const processDeadlineNotifications = async () => {
         if (dueDate > now && dueDate <= upcomingEnd) {
             const dedupeKey = buildDedupeKey('upcoming', task.id, dueDate.toISOString());
             const vars = {
-                TASK_TITLE: task.title || 'Nhiem vu',
+                TASK_TITLE: task.title || 'Nhiệm vụ',
                 DUE_AT: dueDate.toLocaleString('vi-VN'),
             };
-            const message = resolveTemplate(
+            const mentorMessage = resolveTemplate(
                 'TASK_UPCOMING_DEADLINE',
                 {
-                    title: 'Task sap qua han',
-                    content: 'Nhiem vu "{TASK_TITLE}" sap den han vao {DUE_AT}.',
+                    title: 'Nhiệm vụ sắp đến hạn',
+                    content: 'Nhiệm vụ "{TASK_TITLE}" sắp đến hạn vào {DUE_AT}.',
                 },
                 vars,
             );
-            const sent = await notifyOnce(
-                {
-                    userId: mentorId,
-                    title: message.title,
-                    content: message.content,
-                    type: 'TASK_REMINDER',
-                    referenceUrl: buildMentorTaskReferenceUrl(task.registrationId),
-                    dedupeKey,
-                },
-                'taskDeadlineUpcomingMentor',
-            );
-            if (sent) mentorUpcoming += 1;
+            if (mentorMessage) {
+                const sent = await notifyOnce(
+                    {
+                        userId: mentorId,
+                        title: mentorMessage.title,
+                        content: mentorMessage.content,
+                        type: 'TASK_REMINDER',
+                        referenceUrl: buildMentorTaskReferenceUrl(task.registrationId),
+                        dedupeKey,
+                    },
+                    'taskDeadlineUpcomingMentor',
+                );
+                if (sent) mentorUpcoming += 1;
+            }
 
             const studentMessage = resolveTemplate(
                 'TASK_UPCOMING_STUDENT',
@@ -156,70 +161,76 @@ const processDeadlineNotifications = async () => {
                 },
                 vars,
             );
-            const dedupeKeyStudent = buildDedupeKey('upcoming-student', task.id, dueDate.toISOString());
-            const studentSent = await notifyOnce(
-                {
-                    userId: studentId,
-                    title: studentMessage.title,
-                    content: studentMessage.content,
-                    type: 'TASK_REMINDER',
-                    referenceUrl: '/student/submissions',
-                    dedupeKey: dedupeKeyStudent,
-                },
-                'taskDeadlineUpcomingStudent',
-            );
-            if (studentSent) studentUpcoming += 1;
+            if (studentMessage) {
+                const dedupeKeyStudent = buildDedupeKey('upcoming-student', task.id, dueDate.toISOString());
+                const studentSent = await notifyOnce(
+                    {
+                        userId: studentId,
+                        title: studentMessage.title,
+                        content: studentMessage.content,
+                        type: 'TASK_REMINDER',
+                        referenceUrl: '/student/submissions',
+                        dedupeKey: dedupeKeyStudent,
+                    },
+                    'taskDeadlineUpcomingStudent',
+                );
+                if (studentSent) studentUpcoming += 1;
+            }
             continue;
         }
 
         if (dueDate <= now) {
             const vars = {
-                TASK_TITLE: task.title || 'Nhiem vu',
+                TASK_TITLE: task.title || 'Nhiệm vụ',
                 DUE_AT: dueDate.toLocaleString('vi-VN'),
             };
             const mentorMessage = resolveTemplate(
                 'TASK_OVERDUE_LECTURER',
                 {
-                    title: 'Task da qua han',
-                    content: 'Nhiem vu "{TASK_TITLE}" da qua han tu {DUE_AT}.',
+                    title: 'Nhiệm vụ đã quá hạn',
+                    content: 'Nhiệm vụ "{TASK_TITLE}" đã quá hạn từ {DUE_AT}.',
                 },
                 vars,
             );
-            const dedupeKeyMentor = buildDedupeKey('overdue-mentor', task.id, today);
-            const mentorSent = await notifyOnce(
-                {
-                    userId: mentorId,
-                    title: mentorMessage.title,
-                    content: mentorMessage.content,
-                    type: 'TASK_REMINDER',
-                    referenceUrl: buildMentorTaskReferenceUrl(task.registrationId),
-                    dedupeKey: dedupeKeyMentor,
-                },
-                'taskDeadlineOverdueMentor',
-            );
-            if (mentorSent) mentorOverdue += 1;
+            if (mentorMessage) {
+                const dedupeKeyMentor = buildDedupeKey('overdue-mentor', task.id, today);
+                const mentorSent = await notifyOnce(
+                    {
+                        userId: mentorId,
+                        title: mentorMessage.title,
+                        content: mentorMessage.content,
+                        type: 'TASK_REMINDER',
+                        referenceUrl: buildMentorTaskReferenceUrl(task.registrationId),
+                        dedupeKey: dedupeKeyMentor,
+                    },
+                    'taskDeadlineOverdueMentor',
+                );
+                if (mentorSent) mentorOverdue += 1;
+            }
 
             const studentMessage = resolveTemplate(
                 'TASK_OVERDUE_STUDENT',
                 {
-                    title: 'Nhiem vu da qua han',
-                    content: 'Nhiem vu "{TASK_TITLE}" da qua han tu {DUE_AT}. Vui long nop bai som.',
+                    title: 'Nhiệm vụ đã quá hạn',
+                    content: 'Nhiệm vụ "{TASK_TITLE}" đã quá hạn từ {DUE_AT}. Vui lòng nộp bài sớm.',
                 },
                 vars,
             );
-            const dedupeKeyStudent = buildDedupeKey('overdue-student', task.id, today);
-            const studentSent = await notifyOnce(
-                {
-                    userId: studentId,
-                    title: studentMessage.title,
-                    content: studentMessage.content,
-                    type: 'TASK_REMINDER',
-                    referenceUrl: '/student/submissions',
-                    dedupeKey: dedupeKeyStudent,
-                },
-                'taskDeadlineOverdueStudent',
-            );
-            if (studentSent) studentOverdue += 1;
+            if (studentMessage) {
+                const dedupeKeyStudent = buildDedupeKey('overdue-student', task.id, today);
+                const studentSent = await notifyOnce(
+                    {
+                        userId: studentId,
+                        title: studentMessage.title,
+                        content: studentMessage.content,
+                        type: 'TASK_REMINDER',
+                        referenceUrl: '/student/submissions',
+                        dedupeKey: dedupeKeyStudent,
+                    },
+                    'taskDeadlineOverdueStudent',
+                );
+                if (studentSent) studentOverdue += 1;
+            }
         }
     }
 

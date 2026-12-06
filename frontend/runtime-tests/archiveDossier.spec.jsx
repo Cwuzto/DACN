@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { ConfigProvider, message } from 'antd';
-import SubmissionPage from '../src/pages/student/SubmissionPage.jsx';
+import StudentWorkHubPage from '../src/pages/student/StudentWorkHubPage.jsx';
 import ArchiveSubmissionModal from '../src/components/forms/ArchiveSubmissionModal.jsx';
 import AppQueryProvider from '../src/providers/AppQueryProvider.jsx';
 import { createAppQueryClient } from '../src/query/queryClient.js';
@@ -11,16 +11,19 @@ import { queryKeys } from '../src/query/queryKeys.js';
 import useAuthStore from '../src/stores/authStore.js';
 import api from '../src/services/api.js';
 import * as archiveModule from '../src/services/archiveService.js';
+import dashboardService from '../src/services/dashboardService.js';
 import registrationService from '../src/services/registrationService.js';
 import taskService from '../src/services/taskService.js';
 import meetingLogService from '../src/services/meetingLogService.js';
 import evaluationService from '../src/services/evaluationService.js';
 import outlineService from '../src/services/outlineService.js';
+import bm02aService from '../src/services/bm02aService.js';
 import uploadService from '../src/services/uploadService.js';
 
 let client;
 let registration;
 let dossier;
+let workItems;
 const archiveService = archiveModule.default;
 const file = { id: 1, fileName: 'report.docx', fileUrl: '/files/report.docx', versionNumber: 2 };
 beforeEach(() => {
@@ -31,11 +34,29 @@ beforeEach(() => {
     client.setDefaultOptions({ queries: { retry: false, staleTime: 30000 }, mutations: { retry: false } });
     useAuthStore.setState({ user: { id: 6, role: 'STUDENT', permissions: [] }, isAuthenticated: true });
     registration = { id: 101, status: 'DEFENSE_PASSED', topic: { title: 'Đề tài kiểm thử' } };
+    workItems = [
+        {
+            id: 'submit-archive',
+            kind: 'SUBMIT_ARCHIVE',
+            bucket: 'READY',
+            title: 'Nộp hồ sơ lưu chiểu',
+            description: 'Hoàn thiện 4 tệp lưu chiểu sau bảo vệ',
+        },
+    ];
     dossier = { registrationId: 101, windows: { windowClosesAt: '2026-12-01' }, currentFiles: { REPORT_WORD: file, REPORT_PDF: null, DEMO_VIDEO: null, SLIDE_PPTX: null }, linkedBm03: null, linkedBm04: null, isWindowClosed: false };
     vi.spyOn(api, 'get').mockImplementation(async url => {
         if (url.endsWith('/dossier')) return { success: true, data: dossier };
         throw new Error(`Unexpected request: ${url}`);
     });
+    vi.spyOn(dashboardService, 'getStudentDashboard').mockImplementation(async () => ({
+        success: true,
+        data: {
+            registrationDetails: registration,
+            activeSemester: { name: 'HK1 2026-2027' },
+            workItems,
+            waitingStatus: null,
+        },
+    }));
     vi.spyOn(registrationService, 'getMyRegistration').mockImplementation(async () => ({ success: true, data: registration }));
     vi.spyOn(archiveService, 'getArchiveByRegistration').mockResolvedValue({ success: true, data: { archive: { status: 'SUBMITTED' } } });
     vi.spyOn(taskService, 'getTasksByRegistration').mockResolvedValue({ success: true, data: [] });
@@ -44,9 +65,10 @@ beforeEach(() => {
     vi.spyOn(evaluationService, 'getBM03Record').mockResolvedValue({ success: true, data: null });
     vi.spyOn(evaluationService, 'getBM04Record').mockResolvedValue({ success: true, data: null });
     vi.spyOn(outlineService, 'getMyOutline').mockResolvedValue({ success: true, data: null });
+    vi.spyOn(bm02aService, 'getRequestsByRegistration').mockResolvedValue({ success: true, data: [] });
 });
 afterEach(() => { client.clear(); message.destroy(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
-function mount(children = <SubmissionPage />, entry = '/student/submissions?tab=archive') {
+function mount(children = <StudentWorkHubPage />, entry = '/student/submissions?tab=archive') {
     return render(<ConfigProvider theme={{ token: { motion: false } }}><AppQueryProvider client={client}><MemoryRouter initialEntries={[entry]}>{children}</MemoryRouter></AppQueryProvider></ConfigProvider>);
 }
 
@@ -72,22 +94,24 @@ test('raw dossier service preserves the dashboard and lecturer contract', async 
 
 test('archive deep link opens the dossier and page/modal share the same cached files', async () => {
     mount();
+    const openModalBtn = await screen.findByRole('button', { name: /Cổng nộp 4 tệp chi tiết/ });
+    await userEvent.click(openModalBtn);
     const dialog = await screen.findByRole('dialog');
     expect(await within(dialog).findByText('report.docx')).toBeInTheDocument();
     expect(within(dialog).getByText('v2')).toBeInTheDocument();
     expect(within(dialog).getAllByText('Chưa nộp')).toHaveLength(3);
     expect(within(dialog).getAllByText('Chưa có bản ghi')).toHaveLength(2);
     await userEvent.click(within(dialog).getByRole('button', { name: 'Đóng' }));
-    expect(screen.getAllByText('Đã tải lên')).toHaveLength(1);
-    await userEvent.click(screen.getByRole('button', { name: /Quản lý hồ sơ/ }));
+    await userEvent.click(screen.getByRole('button', { name: /Cổng nộp 4 tệp chi tiết/ }));
     expect(await screen.findByText('report.docx')).toBeInTheDocument();
     expect(api.get).toHaveBeenCalledTimes(1);
 });
 
 test('actual BM01 revision render resolves UploadOutlined', async () => {
     registration.status = 'BM01_NEEDS_REVISION';
+    workItems = [{ id: 'bm01-resub', kind: 'BM01_RESUBMIT', bucket: 'READY', title: 'Nộp lại Đề cương đề tài ĐATN' }];
     mount(undefined, '/student/submissions');
-    expect(await screen.findByRole('button', { name: /Nộp lại đề cương v2/ })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: /Nộp lại đề cương/ })).toBeInTheDocument();
 });
 
 test('unsigned legal records never claim success and PDF availability is independent', async () => {
@@ -114,9 +138,9 @@ test('closed window explains disabled upload controls', async () => {
     for (const button of screen.getAllByRole('button', { name: /Tải tệp lên|Nộp version mới/ })) expect(button).toBeDisabled();
 });
 
-test('ineligible registration deep link explains why uploads are disabled', async () => {
+test('ineligible registration explains why uploads are disabled', async () => {
     registration.status = 'APPROVED';
-    mount();
+    mount(<ArchiveSubmissionModal open registration={registration} />);
     expect(await screen.findByText(/Trạng thái đề tài chưa đủ điều kiện/)).toBeInTheDocument();
     for (const button of screen.getAllByRole('button', { name: /Tải tệp lên|Nộp version mới/ })) expect(button).toBeDisabled();
 });
@@ -132,14 +156,20 @@ test('initial dossier failure exposes inline retry', async () => {
 
 test('queries do not request an archive or dossier without a registration ID', async () => {
     registrationService.getMyRegistration.mockResolvedValue({ success: true, data: null });
+    dashboardService.getStudentDashboard.mockResolvedValue({
+        success: true,
+        data: { registrationDetails: null, activeSemester: null, workItems: [], waitingStatus: null },
+    });
     mount();
-    await screen.findByText(/Bạn chưa đăng ký/);
+    await screen.findByText(/Hiện chưa có việc cần làm/);
     expect(api.get).not.toHaveBeenCalled();
     expect(archiveService.getArchiveByRegistration).not.toHaveBeenCalled();
 });
 
 test('successful file upload refreshes exact dossier/archive/registration caches only', async () => {
     mount();
+    const openModalBtn = await screen.findByRole('button', { name: /Cổng nộp 4 tệp chi tiết/ });
+    await userEvent.click(openModalBtn);
     const dialog = await screen.findByRole('dialog');
     await within(dialog).findByText('report.docx');
     const scope = queryKeys.scope(useAuthStore.getState().user);
@@ -164,22 +194,22 @@ test('successful file upload refreshes exact dossier/archive/registration caches
     expect(client.getQueryState(['unrelated']).isInvalidated).toBe(false);
 });
 
-test('registration failure is retryable instead of showing an empty registration', async () => {
-    registrationService.getMyRegistration.mockRejectedValueOnce({ status: 500, message: 'Đăng ký gián đoạn' });
+test('dashboard failure is retryable instead of showing an empty state', async () => {
+    dashboardService.getStudentDashboard.mockRejectedValueOnce({ status: 500, message: 'Đăng ký gián đoạn' });
     mount();
     expect(await screen.findByRole('alert')).toHaveTextContent('Đăng ký gián đoạn');
-    expect(screen.queryByText(/Bạn chưa đăng ký/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Hiện chưa có việc cần làm/)).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: /Thử lại/ }));
-    expect(await screen.findByText('report.docx')).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: /Cổng nộp 4 tệp chi tiết/ })).toBeInTheDocument();
 });
 
-test('archive summary failure is retryable without hiding a successful dossier', async () => {
+test('archive summary failure does not block dossier modal access', async () => {
     archiveService.getArchiveByRegistration.mockRejectedValueOnce({ status: 500, message: 'Tóm tắt gián đoạn' });
     mount(undefined, '/student/submissions');
-    expect(await screen.findByText('Tóm tắt gián đoạn')).toBeInTheDocument();
-    expect(await screen.findByText('Đã tải lên')).toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: /Thử lại/ }));
-    await waitFor(() => expect(screen.queryByText('Tóm tắt gián đoạn')).not.toBeInTheDocument());
+    const openModalBtn = await screen.findByRole('button', { name: /Cổng nộp 4 tệp chi tiết/ });
+    await userEvent.click(openModalBtn);
+    const dialog = await screen.findByRole('dialog');
+    expect(await within(dialog).findByText('report.docx')).toBeInTheDocument();
 });
 
 test('failed dossier refresh retains files, disables uploads and recovers on inline retry', async () => {
@@ -211,7 +241,7 @@ test('failed upload preserves current files and exact caches until a successful 
 test('archive query caches only the workflow archive rather than the returned registration', async () => {
     archiveService.getArchiveByRegistration.mockResolvedValue({ success: true, data: { archive: null, registration: { student: { phone: 'private', passwordHash: 'secret' } } } });
     mount(undefined, '/student/submissions');
-    await screen.findByText('Đã tải lên');
+    await screen.findByRole('button', { name: /Cổng nộp 4 tệp chi tiết/ });
     const cached = client.getQueryData(queryKeys.archives.detail(queryKeys.scope(useAuthStore.getState().user), 101));
     expect(cached.data).toEqual({ archive: null });
 });

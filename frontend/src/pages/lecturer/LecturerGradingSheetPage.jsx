@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, useRef } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { Button, Drawer, Empty, Popconfirm, Spin, Tag, Tooltip, message } from 'antd';
+import { Button, Drawer, Dropdown, Empty, Popconfirm, Spin, Tag, Tooltip, message } from 'antd';
 import {
     ArrowLeftOutlined,
     BulbOutlined,
@@ -13,6 +13,7 @@ import {
     FileTextOutlined,
     FileWordOutlined,
     LockOutlined,
+    MoreOutlined,
     PlayCircleOutlined,
     PrinterOutlined,
     QuestionCircleOutlined,
@@ -29,6 +30,7 @@ import { queryKeys } from '../../query/queryKeys';
 import { useScoreSheet, useScoreSheetMutation } from '../../queries/gradingQueries';
 import QueryPanel from '../../components/common/QueryPanel';
 import RubricQuickScore from '../../components/grading/RubricQuickScore';
+import useMobileViewport from '../../hooks/useMobileViewport';
 import {
     DEFAULT_RUBRIC_LEVEL_POLICY,
     isScoredValue,
@@ -101,6 +103,7 @@ const resolveFileAccessUrl = async (file) => {
 export default function LecturerGradingSheetPage() {
     const { registrationId } = useParams();
     const navigate = useNavigate();
+    const { isMobile } = useMobileViewport();
     const currentUser = useAuthStore((s) => s.user);
     const scope = useMemo(() => queryKeys.scope(currentUser), [currentUser]);
 
@@ -355,7 +358,7 @@ export default function LecturerGradingSheetPage() {
                 action: 'saveScoreSheet',
                 args: [registrationId, payload],
             });
-            message.success(`Đã lưu nháp phiếu chấm (${totalScore.toFixed(2)} điểm). Bấm "Nộp & Khóa phiếu cá nhân" khi hoàn tất.`);
+            message.success(`Đã lưu nháp phiếu chấm (${totalScore.toFixed(2)} điểm). Bấm "Nộp & Khóa phiếu" khi hoàn tất.`);
         } catch (e) {
             message.error(e.message || 'Lưu phiếu chấm thất bại');
         } finally {
@@ -477,70 +480,118 @@ export default function LecturerGradingSheetPage() {
     const activeScorerCount = scoreSheetQuery.data?.activeScorerCount ?? 3;
     const lockedScorerCount = scoreSheetQuery.data?.lockedScorerCount ?? 0;
 
+    const mobileOverflowMenuItems = [
+        {
+            key: 'print',
+            icon: <PrinterOutlined />,
+            label: 'In phiếu',
+            onClick: () => setIsPrintModalOpen(true),
+        },
+        {
+            key: 'export-pdf',
+            icon: <FilePdfOutlined />,
+            label: exporting ? 'Đang xuất PDF...' : 'Xuất PDF',
+            disabled: exporting,
+            onClick: handleExportPdf,
+        },
+    ];
+
     return (
         <QueryPanel query={scoreSheetQuery}>
-            <section id="view-grading-sheet" className="view-pane active space-y-5">
+            <section id="view-grading-sheet" className="view-pane active space-y-5 pb-24 md:pb-0">
                 {/* Top Action Bar */}
-                <div className="sticky top-2 z-20 flex flex-col lg:flex-row lg:items-center justify-between gap-3 rounded-2xl border border-slate-200/90 bg-white/95 backdrop-blur px-4 py-3 shadow-sm">
-                    <div className="flex items-center gap-2 flex-wrap">
-                        <Button
-                            icon={<ArrowLeftOutlined />}
-                            onClick={() => navigate('/lecturer/grading')}
-                        >
-                            Quay lại danh sách Hội đồng
-                        </Button>
-                        <Button
-                            icon={<FileTextOutlined />}
-                            onClick={handleOpenDossierDrawer}
-                            className="border-teal-600 text-teal-700 hover:border-teal-700"
-                        >
-                            Tài liệu & Nhận xét GVHD
-                        </Button>
-                    </div>
-
-                    <div className="flex items-center gap-2 flex-wrap">
-                        <Button
-                            icon={<PrinterOutlined />}
-                            onClick={() => setIsPrintModalOpen(true)}
-                        >
-                            In phiếu chấm
-                        </Button>
-                        <Button
-                            icon={<FilePdfOutlined />}
-                            onClick={handleExportPdf}
-                            loading={exporting}
-                        >
-                            Xuất PDF
-                        </Button>
-                        <Button
-                            icon={<SaveOutlined />}
-                            onClick={handleSave}
-                            loading={saving}
-                            disabled={scoreLocked}
-                        >
-                            Lưu nháp
-                        </Button>
-                        <Popconfirm
-                            title="Khóa phiếu chấm cá nhân"
-                            description="Sau khi khóa phiếu, điểm số cá nhân của bạn sẽ được chốt và nộp vào hội đồng. Bạn sẽ không thể chỉnh sửa thêm. Bạn có chắc chắn muốn nộp và khóa phiếu?"
-                            onConfirm={handleLockMemberScore}
-                            okText="Xác nhận khóa"
-                            cancelText="Hủy"
-                            disabled={scoreLocked || !isCompleted || locking}
-                        >
-                            <Tooltip title={!isCompleted && !scoreLocked ? 'Vui lòng chấm đủ tất cả các tiêu chí trước khi khóa' : undefined}>
+                <div className="sticky top-2 z-20 flex flex-col lg:flex-row lg:items-center justify-between gap-2.5 sm:gap-3 rounded-2xl border border-slate-200/90 bg-white/95 backdrop-blur px-3 py-2.5 sm:px-4 sm:py-3 shadow-sm">
+                    {isMobile ? (
+                        <div className="flex items-center justify-between gap-2 w-full">
+                            <Button
+                                icon={<ArrowLeftOutlined />}
+                                onClick={() => navigate('/lecturer/grading')}
+                                className="min-h-[40px] shrink-0"
+                            >
+                                Quay lại
+                            </Button>
+                            <Button
+                                icon={<FileTextOutlined />}
+                                onClick={handleOpenDossierDrawer}
+                                className="border-teal-600 text-teal-700 hover:border-teal-700 min-h-[40px] flex-1 min-w-0"
+                            >
+                                <span className="truncate">Tài liệu & Nhận xét</span>
+                            </Button>
+                            <Dropdown
+                                menu={{ items: mobileOverflowMenuItems }}
+                                trigger={['click']}
+                                placement="bottomRight"
+                            >
                                 <Button
-                                    type="primary"
-                                    icon={<LockOutlined />}
-                                    loading={locking}
-                                    disabled={scoreLocked || !isCompleted}
-                                    style={{ background: scoreLocked || !isCompleted ? undefined : '#0F766E', borderColor: scoreLocked || !isCompleted ? undefined : '#0F766E' }}
+                                    icon={<MoreOutlined />}
+                                    aria-label="In phiếu hoặc xuất PDF"
+                                    className="min-h-[40px] min-w-[40px] shrink-0"
+                                />
+                            </Dropdown>
+                        </div>
+                    ) : (
+                        <>
+                            <div className="flex items-center gap-2 flex-wrap">
+                                <Button
+                                    icon={<ArrowLeftOutlined />}
+                                    onClick={() => navigate('/lecturer/grading')}
                                 >
-                                    Nộp & Khóa phiếu cá nhân
+                                    Quay lại
                                 </Button>
-                            </Tooltip>
-                        </Popconfirm>
-                    </div>
+                                <Button
+                                    icon={<FileTextOutlined />}
+                                    onClick={handleOpenDossierDrawer}
+                                    className="border-teal-600 text-teal-700 hover:border-teal-700"
+                                >
+                                    Tài liệu & Nhận xét
+                                </Button>
+                            </div>
+
+                            <div className="flex items-center gap-2 flex-wrap">
+                                <Button
+                                    icon={<PrinterOutlined />}
+                                    onClick={() => setIsPrintModalOpen(true)}
+                                >
+                                    In phiếu
+                                </Button>
+                                <Button
+                                    icon={<FilePdfOutlined />}
+                                    onClick={handleExportPdf}
+                                    loading={exporting}
+                                >
+                                    Xuất PDF
+                                </Button>
+                                <Button
+                                    icon={<SaveOutlined />}
+                                    onClick={handleSave}
+                                    loading={saving}
+                                    disabled={scoreLocked}
+                                >
+                                    Lưu nháp
+                                </Button>
+                                <Popconfirm
+                                    title="Khóa phiếu chấm cá nhân"
+                                    description="Sau khi khóa phiếu, điểm số cá nhân của bạn sẽ được chốt và nộp vào hội đồng. Bạn sẽ không thể chỉnh sửa thêm. Bạn có chắc chắn muốn nộp và khóa phiếu?"
+                                    onConfirm={handleLockMemberScore}
+                                    okText="Xác nhận khóa"
+                                    cancelText="Hủy"
+                                    disabled={scoreLocked || !isCompleted || locking}
+                                >
+                                    <Tooltip title={!isCompleted && !scoreLocked ? 'Vui lòng chấm đủ tất cả các tiêu chí trước khi khóa' : undefined}>
+                                        <Button
+                                            type="primary"
+                                            icon={<LockOutlined />}
+                                            loading={locking}
+                                            disabled={scoreLocked || !isCompleted}
+                                            style={{ background: scoreLocked || !isCompleted ? undefined : '#0F766E', borderColor: scoreLocked || !isCompleted ? undefined : '#0F766E' }}
+                                        >
+                                            Nộp & Khóa phiếu
+                                        </Button>
+                                    </Tooltip>
+                                </Popconfirm>
+                            </div>
+                        </>
+                    )}
                 </div>
 
                 {/* Locked Warning */}
@@ -556,7 +607,7 @@ export default function LecturerGradingSheetPage() {
                 {/* Student & Topic Bento Banner */}
                 <div className="rounded-2xl border border-slate-200 bg-white shadow-sm overflow-hidden">
                     <div className="h-1.5 w-full bg-gradient-to-r from-teal-600 via-teal-500 to-sky-500" />
-                    <div className="p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-5">
+                    <div className="p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4 sm:gap-5">
                         <div className="space-y-2 min-w-0">
                             <div className="flex items-center gap-2 flex-wrap">
                                 <h2 className="text-xl font-bold text-slate-900 m-0" id="sheet-student-name">
@@ -606,7 +657,7 @@ export default function LecturerGradingSheetPage() {
                             </div>
                         </div>
 
-                        <div className="text-left lg:text-right bg-gradient-to-br from-teal-50 to-emerald-50/70 px-5 py-3.5 rounded-xl border border-teal-200/90 shrink-0 min-w-[195px]">
+                        <div className="text-left lg:text-right bg-gradient-to-br from-teal-50 to-emerald-50/70 px-4 sm:px-5 py-3.5 rounded-xl border border-teal-200/90 shrink-0 w-full lg:w-auto lg:min-w-[195px]">
                             <div className="text-[11px] font-bold text-teal-800 uppercase tracking-wider">Tổng Điểm Đánh Giá</div>
                             <div className="mono text-3xl font-black text-teal-800 leading-tight mt-0.5" id="sheet-total-score">
                                 {totalScore.toFixed(2)}
@@ -689,16 +740,16 @@ export default function LecturerGradingSheetPage() {
                             icon={<QuestionCircleOutlined />}
                             onClick={handleGenerateQuestions}
                             loading={aiQuestionsLoading}
-                            className="text-teal-700 border-teal-500 hover:border-teal-700"
+                            className="text-teal-700 border-teal-500 hover:border-teal-700 min-h-[40px] sm:min-h-0"
                         >
-                            Tạo câu hỏi phản biện AI
+                            Gợi ý câu hỏi AI
                         </Button>
                     </div>
 
                     <div className="p-4 sm:p-5">
                         {defenseQuestions.length === 0 ? (
                             <div className="text-center py-6 px-4 text-slate-500 text-xs sm:text-sm">
-                                Chưa có câu hỏi phản biện. Bấm <strong>Tạo câu hỏi phản biện AI</strong> để nhận gợi ý câu hỏi chất vấn theo đề tài.
+                                Chưa có câu hỏi phản biện. Bấm <strong>Gợi ý câu hỏi AI</strong> để nhận gợi ý câu hỏi chất vấn theo đề tài.
                             </div>
                         ) : (
                             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -751,7 +802,8 @@ export default function LecturerGradingSheetPage() {
                 <Drawer
                     title="Tài liệu Báo cáo & Phiếu nhận xét GVHD"
                     placement="right"
-                    width="min(860px, 96vw)"
+                    width="min(860px, 100vw)"
+                    styles={{ body: { padding: isMobile ? 12 : 24 } }}
                     open={dossierDrawerOpen}
                     onClose={() => setDossierDrawerOpen(false)}
                     destroyOnHidden={false}
@@ -839,14 +891,15 @@ export default function LecturerGradingSheetPage() {
 
                             {/* Inline PDF Reader */}
                             <div>
-                                <div className="flex items-center justify-between mb-2">
-                                    <span className="font-bold text-slate-800 text-sm">{inlinePdfTitle}</span>
+                                <div className="flex items-center justify-between gap-2 mb-2 min-w-0">
+                                    <span className="font-bold text-slate-800 text-sm truncate min-w-0">{inlinePdfTitle}</span>
                                     {inlinePdfUrl && (
                                         <Button
                                             size="small"
                                             type="link"
                                             icon={<DownloadOutlined />}
                                             onClick={() => window.open(inlinePdfUrl.split('#')[0], '_blank', 'noopener,noreferrer')}
+                                            className="shrink-0"
                                         >
                                             Mở tab mới
                                         </Button>
@@ -962,8 +1015,8 @@ export default function LecturerGradingSheetPage() {
                                     aria-label="Đóng"
                                 />
                             </div>
-                            <div className="modal-body" style={{ background: '#FAFAFA', padding: 20 }}>
-                                <div style={{ background: 'white', border: '1px solid var(--border)', padding: 24, fontSize: '12.5px', lineHeight: 1.5 }}>
+                            <div className="modal-body bg-[#FAFAFA] p-2.5 sm:p-5">
+                                <div className="bg-white border border-slate-200 p-3 sm:p-6 text-[12px] sm:text-[12.5px] leading-relaxed">
                                     <div style={{ textAlign: 'center', marginBottom: 14 }}>
                                         <div style={{ fontWeight: 700, textTransform: 'uppercase' }}>TRƯỜNG ĐẠI HỌC THỦ DẦU MỘT · KHOA CÔNG NGHỆ THÔNG TIN</div>
                                         <div style={{ fontSize: 15, fontWeight: 900, color: '#0F766E', marginTop: 4, textTransform: 'uppercase' }}>
@@ -982,8 +1035,8 @@ export default function LecturerGradingSheetPage() {
                                         <p style={{ margin: '4px 0' }}>Họ tên Giám khảo chấm: <strong>{currentEvaluator?.fullName || '—'}</strong> · Vai trò: <strong>{ROLE_LABELS[currentEvaluator?.roleInCouncil] || currentEvaluator?.roleInCouncil || 'Thành viên Hội đồng'}</strong></p>
                                     </div>
 
-                                    <div style={{ marginBottom: 14 }}>
-                                        <table style={{ width: '100%', border: '1px solid #CBD5E1', fontSize: 12, borderCollapse: 'collapse' }}>
+                                    <div className="mb-3.5 overflow-x-auto">
+                                        <table className="w-full min-w-[420px] border border-slate-300 text-xs border-collapse">
                                             <thead style={{ background: '#F1F5F9' }}>
                                                 <tr>
                                                     <th style={{ border: '1px solid #CBD5E1', padding: 6, textAlign: 'left' }}>Nội dung đánh giá</th>
@@ -1040,6 +1093,46 @@ export default function LecturerGradingSheetPage() {
                                 <Button onClick={() => setIsPrintModalOpen(false)}>Đóng</Button>
                                 <Button type="primary" icon={<PrinterOutlined />} onClick={() => window.print()}>In Phiếu Điểm</Button>
                             </div>
+                        </div>
+                    </div>
+                )}
+                {/* Sticky Bottom Action Bar (Mobile < 768px) */}
+                {isMobile && (
+                    <div
+                        className="fixed bottom-0 inset-x-0 z-40 bg-white/95 backdrop-blur border-t border-slate-200 px-3 py-2.5 flex gap-2 md:hidden shadow-[0_-4px_16px_rgba(15,23,42,0.08)]"
+                        style={{ paddingBottom: 'max(10px, env(safe-area-inset-bottom))' }}
+                    >
+                        <Button
+                            icon={<SaveOutlined />}
+                            onClick={handleSave}
+                            loading={saving}
+                            disabled={scoreLocked}
+                            className="flex-1 min-h-[44px] font-medium"
+                        >
+                            Lưu nháp
+                        </Button>
+                        <div className="flex-1 min-w-0">
+                            <Popconfirm
+                                title="Khóa phiếu chấm cá nhân"
+                                description="Sau khi khóa phiếu, điểm số cá nhân của bạn sẽ được chốt và nộp vào hội đồng. Bạn sẽ không thể chỉnh sửa thêm. Bạn có chắc chắn muốn nộp và khóa phiếu?"
+                                onConfirm={handleLockMemberScore}
+                                okText="Xác nhận khóa"
+                                cancelText="Hủy"
+                                disabled={scoreLocked || !isCompleted || locking}
+                            >
+                                <Tooltip title={!isCompleted && !scoreLocked ? 'Vui lòng chấm đủ tất cả các tiêu chí trước khi khóa' : undefined}>
+                                    <Button
+                                        type="primary"
+                                        icon={<LockOutlined />}
+                                        loading={locking}
+                                        disabled={scoreLocked || !isCompleted}
+                                        className="w-full min-h-[44px] font-semibold"
+                                        style={{ background: scoreLocked || !isCompleted ? undefined : '#0F766E', borderColor: scoreLocked || !isCompleted ? undefined : '#0F766E' }}
+                                    >
+                                        Nộp & Khóa phiếu
+                                    </Button>
+                                </Tooltip>
+                            </Popconfirm>
                         </div>
                     </div>
                 )}

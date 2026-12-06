@@ -30,6 +30,7 @@ import { useCouncilDefenses, gradingCustomKeys } from '../../queries/gradingQuer
 import QueryPanel from '../../components/common/QueryPanel';
 import PdfPreviewModal from '../../components/common/PdfPreviewModal';
 import OutlineCouncilGradingCard from './components/OutlineCouncilGradingCard';
+import useMobileViewport from '../../hooks/useMobileViewport';
 
 const COUNCIL_ROLE_LABELS = {
     CHAIRMAN: 'Chủ tịch Hội đồng',
@@ -198,6 +199,7 @@ const buildDossierFileItems = (dossier) => {
 export default function GradingPage() {
     const navigate = useNavigate();
     const queryClient = useQueryClient();
+    const { isMobile } = useMobileViewport();
     const currentUser = useAuthStore((s) => s.user);
     const scope = useMemo(() => queryKeys.scope(currentUser), [currentUser]);
 
@@ -355,10 +357,10 @@ export default function GradingPage() {
     const dossierItems = useMemo(() => buildDossierFileItems(viewingDossier), [viewingDossier]);
 
     return (
-        <section id="view-grading" className="view-pane active" style={{ display: 'block' }}>
+        <section id="view-grading" className="view-pane active min-w-0 max-w-full" style={{ display: 'block' }}>
             {/* 1. Header Toolbar */}
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20 }} className="flex-wrap gap-4">
-                <div>
+            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 mb-5">
+                <div className="min-w-0">
                     <h1 style={{ fontSize: 22, fontWeight: 700 }} className="font-display text-slate-900">
                         Hội Đồng Chấm Bảo Vệ Khóa Luận
                     </h1>
@@ -366,16 +368,16 @@ export default function GradingPage() {
                         Danh sách các hội đồng bạn được phân công tham gia đánh giá học thuật.
                     </p>
                 </div>
-                <div className="flex items-center gap-2 flex-wrap">
-                    <div className="segmented-tabs">
+                <div className="flex flex-col sm:flex-row sm:items-center gap-2 w-full lg:w-auto">
+                    <div className="segmented-tabs flex-col sm:flex-row w-full sm:w-auto max-w-full">
                         <div
-                            className={`seg-tab ${activeStage === 'defense' ? 'active' : ''}`}
+                            className={`seg-tab text-center sm:text-left min-h-[40px] sm:min-h-0 flex items-center justify-center sm:justify-start ${activeStage === 'defense' ? 'active' : ''}`}
                             onClick={() => setActiveStage('defense')}
                         >
                             Hội đồng Khóa luận tốt nghiệp ({defenseCouncils.length} Hội đồng)
                         </div>
                         <div
-                            className={`seg-tab ${activeStage === 'outline' ? 'active' : ''}`}
+                            className={`seg-tab text-center sm:text-left min-h-[40px] sm:min-h-0 flex items-center justify-center sm:justify-start ${activeStage === 'outline' ? 'active' : ''}`}
                             onClick={() => setActiveStage('outline')}
                         >
                             Hội đồng Thẩm định Đề cương ({outlineCouncils.length} Hội đồng)
@@ -385,6 +387,7 @@ export default function GradingPage() {
                         icon={<ReloadOutlined />}
                         loading={councilsQuery.isFetching}
                         onClick={() => councilsQuery.refetch()}
+                        className="w-full sm:w-auto min-h-[40px] sm:min-h-0 shrink-0"
                     >
                         Làm mới
                     </Button>
@@ -393,7 +396,7 @@ export default function GradingPage() {
 
             {/* 2. Council Cards List */}
             <QueryPanel query={councilsQuery}>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
+                <div className="flex flex-col gap-5 min-w-0">
                     {currentList.length === 0 ? (
                         <div className="card" style={{ padding: '48px 24px', textAlign: 'center', color: 'var(--muted)' }}>
                             <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-teal-50 text-teal-700 border border-teal-200">
@@ -439,18 +442,18 @@ export default function GradingPage() {
                             }).length;
 
                             return (
-                                <div key={council.id || idx} className="card" style={{ marginBottom: 0 }}>
-                                    <div className="card-head flex-wrap gap-3" style={{ background: '#F0FDFA' }}>
-                                        <div>
-                                            <div style={{ display: 'flex', alignItems: 'center', gap: 10 }} className="flex-wrap">
-                                                <span className="card-title" style={{ color: '#0F766E' }}>
+                                <div key={council.id || idx} className="card min-w-0 max-w-full overflow-hidden" style={{ marginBottom: 0 }}>
+                                    <div className="card-head flex-wrap gap-3 px-4 py-3 sm:px-5 sm:py-4" style={{ background: '#F0FDFA' }}>
+                                        <div className="min-w-0">
+                                            <div className="flex items-center gap-2 flex-wrap">
+                                                <span className="card-title break-words" style={{ color: '#0F766E' }}>
                                                     {council.name || `Hội Đồng ${idx + 1}`}
                                                 </span>
                                                 <span className="tag teal">
                                                     Vai trò: {myRoleLabel}
                                                 </span>
                                             </div>
-                                            <div className="card-subtitle" style={{ color: '#115E59' }}>
+                                            <div className="card-subtitle break-words" style={{ color: '#115E59' }}>
                                                 Ngày bảo vệ: <strong>{council.defenseDate ? dayjs(council.defenseDate).format('dddd, DD/MM/YYYY') : 'Chưa xếp ngày'}</strong> · Địa điểm: <strong>{council.location || 'Chưa phân phòng'}</strong>
                                             </div>
                                         </div>
@@ -461,11 +464,195 @@ export default function GradingPage() {
                                         </div>
                                     </div>
 
-                                    <div style={{ padding: '12px 20px', background: '#F8FAFC', borderBottom: '1px solid var(--border)', fontSize: '12.5px' }}>
-                                        <strong>Cơ cấu Hội đồng 3 thành viên:</strong> Chủ tịch: <strong>{chairman}</strong> · Thư ký: <strong>{secretary}</strong> · Phản biện viên: <strong>{reviewer}</strong>
+                                    <div className="px-4 py-2.5 sm:px-5 bg-slate-50 border-b border-slate-200 text-xs text-slate-700 flex flex-wrap items-center gap-x-2 gap-y-1">
+                                        <span><strong>Cơ cấu Hội đồng 3 thành viên:</strong></span>
+                                        <span>Chủ tịch: <strong>{chairman}</strong></span>
+                                        <span>· Thư ký: <strong>{secretary}</strong></span>
+                                        <span>· Phản biện viên: <strong>{reviewer}</strong></span>
                                     </div>
 
-                                    <div className="table-wrap overflow-x-auto">
+                                    {isMobile ? (
+                                        <div className="p-3 space-y-3">
+                                            {candidates.length === 0 ? (
+                                                <div className="text-center py-6 px-3 text-slate-500 text-xs">
+                                                    Danh sách ca thi đang được Phòng Đào tạo sắp xếp.
+                                                </div>
+                                            ) : (
+                                                candidates.map((cand, cIdx) => {
+                                                    const sName = cand.student?.fullName || cand.studentName || 'Sinh viên';
+                                                    const sCode = cand.student?.code || cand.studentCode || 'N/A';
+                                                    const displayTitle = cand.effectiveTitle || cand.adjustedTitle || cand.topic?.title || 'Đề tài tốt nghiệp';
+                                                    const hasAdjustedTitle = Boolean(cand.adjustedTitle && cand.topic?.title && cand.adjustedTitle !== cand.topic.title);
+                                                    const score = cand.defenseResult?.finalScore ?? cand.finalScore ?? null;
+                                                    const hasScore = score !== null && score !== undefined;
+                                                    const mentorName = cand.topic?.mentor?.fullName || cand.mentorName || 'Chưa phân công';
+                                                    const isChairman = resolvedMyRole === 'CHAIRMAN';
+                                                    const isAbsent = (cand.attendanceStatus || cand.defenseResult?.attendanceStatus) === 'ABSENT';
+                                                    const isLocked = Boolean(cand.isScoreBookLocked || cand.defenseResult?.scoreLocked || cand.defenseResult?.isLocked);
+                                                    const lockedCount = cand.lockedScoreCount ?? (cand.memberScores?.filter((m) => m.scoreLocked || m.isLocked)?.length || 0);
+                                                    const totalScorers = cand.totalScorers ?? (council.members?.filter((m) => m.isScoringMember !== false)?.length || 3);
+
+                                                    const myScore = (cand.memberScores || []).find(
+                                                        (s) => Number(s.evaluatorId) === Number(currentUser?.id)
+                                                    );
+                                                    const isMyScoreLocked = Boolean(myScore?.scoreLocked || myScore?.isLocked);
+                                                    const hasMyDraft = Boolean(
+                                                        myScore
+                                                        && !isMyScoreLocked
+                                                        && myScore.finalScore !== null
+                                                        && myScore.finalScore !== undefined
+                                                    );
+
+                                                    const shiftCode = cand.defenseShift || cand.defenseSessionShift;
+                                                    const shiftLabel = shiftCode === 'MORNING'
+                                                        ? 'Ca Sáng (07:00–11:00)'
+                                                        : shiftCode === 'AFTERNOON'
+                                                            ? 'Ca Chiều (13:00–17:00)'
+                                                            : 'Chưa xếp ca';
+                                                    const orderNum = cand.orderInShift || cand.defenseOrderInShift;
+                                                    const orderLabel = orderNum ? `#${orderNum}` : `#${cIdx + 1}`;
+
+                                                    return (
+                                                        <div
+                                                            key={cand.id || cIdx}
+                                                            className="rounded-xl border border-slate-200 bg-white p-3.5 space-y-2.5 shadow-2xs"
+                                                        >
+                                                            <div className="flex items-start justify-between gap-2">
+                                                                <div className="min-w-0">
+                                                                    <div className="font-bold text-sm text-slate-900 break-words">
+                                                                        {sName}
+                                                                    </div>
+                                                                    <div className="mono text-xs text-slate-500">
+                                                                        MSSV: {sCode}
+                                                                    </div>
+                                                                </div>
+                                                                <Tag color="teal" className="m-0 font-mono text-[11px] shrink-0">
+                                                                    {orderLabel} · {shiftCode === 'MORNING' ? 'Sáng' : shiftCode === 'AFTERNOON' ? 'Chiều' : 'Chưa xếp'}
+                                                                </Tag>
+                                                            </div>
+
+                                                            <div className="text-xs font-semibold text-slate-800 leading-relaxed break-words">
+                                                                {displayTitle}
+                                                            </div>
+
+                                                            <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-slate-600">
+                                                                <span>{shiftLabel}</span>
+                                                                <span>· GVHD: <strong>{mentorName}</strong></span>
+                                                                {cand.topic?.code && (
+                                                                    <span className="mono text-slate-500">· {cand.topic.code}</span>
+                                                                )}
+                                                                {hasAdjustedTitle && (
+                                                                    <Tag color="blue" style={{ fontSize: 10, marginInlineEnd: 0 }}>
+                                                                        Đã điều chỉnh tên
+                                                                    </Tag>
+                                                                )}
+                                                            </div>
+
+                                                            <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100">
+                                                                <div className="flex flex-wrap items-center gap-1.5">
+                                                                    {isAbsent ? (
+                                                                        <Tag color="error" className="m-0 font-bold">VẮNG MẶT</Tag>
+                                                                    ) : hasScore ? (
+                                                                        <span className="mono font-bold text-xs text-teal-700">
+                                                                            {Number(score).toFixed(2)} / 10
+                                                                        </span>
+                                                                    ) : (
+                                                                        <span className="text-xs font-semibold text-slate-600">
+                                                                            Chờ đủ phiếu
+                                                                        </span>
+                                                                    )}
+                                                                    <span className="text-[11px] text-slate-500">
+                                                                        ({lockedCount}/{totalScorers} đã khóa)
+                                                                    </span>
+                                                                    {isLocked && !isAbsent && (
+                                                                        <Tag color="cyan" className="m-0 text-[11px]">Đã khóa sổ điểm</Tag>
+                                                                    )}
+                                                                </div>
+
+                                                                <div>
+                                                                    {isAbsent ? (
+                                                                        <Tag color="error" className="m-0">Đã xác nhận vắng</Tag>
+                                                                    ) : isMyScoreLocked ? (
+                                                                        <Tag color="success" className="m-0 font-semibold">
+                                                                            Đã khóa ({Number(myScore.finalScore).toFixed(2)} đ)
+                                                                        </Tag>
+                                                                    ) : hasMyDraft ? (
+                                                                        <Tag color="warning" className="m-0 font-semibold">
+                                                                            Nháp ({Number(myScore.finalScore).toFixed(2)} đ)
+                                                                        </Tag>
+                                                                    ) : (
+                                                                        <Tag className="m-0 text-slate-600 bg-slate-100 border-slate-200">
+                                                                            Chưa chấm
+                                                                        </Tag>
+                                                                    )}
+                                                                </div>
+                                                            </div>
+
+                                                            <div className="flex flex-wrap gap-2 pt-1">
+                                                                <Button
+                                                                    icon={<FileTextOutlined />}
+                                                                    onClick={() => handleViewDossier(cand)}
+                                                                    className="flex-1 min-w-[130px] min-h-[40px]"
+                                                                >
+                                                                    Tài liệu báo cáo
+                                                                </Button>
+                                                                {!isAbsent && (
+                                                                    isMyScoreLocked || isLocked ? (
+                                                                        <Button
+                                                                            icon={<EyeOutlined />}
+                                                                            onClick={() => navigate(`/lecturer/grading/sheet/${cand.id}`)}
+                                                                            className="flex-1 min-w-[140px] min-h-[40px]"
+                                                                        >
+                                                                            Xem phiếu đã khóa
+                                                                        </Button>
+                                                                    ) : hasMyDraft ? (
+                                                                        <Button
+                                                                            icon={<EditOutlined />}
+                                                                            onClick={() => navigate(`/lecturer/grading/sheet/${cand.id}`)}
+                                                                            className="flex-1 min-w-[130px] min-h-[40px]"
+                                                                        >
+                                                                            Tiếp tục chấm
+                                                                        </Button>
+                                                                    ) : (
+                                                                        <Button
+                                                                            type="primary"
+                                                                            icon={<FormOutlined />}
+                                                                            onClick={() => navigate(`/lecturer/grading/sheet/${cand.id}`)}
+                                                                            className="flex-1 min-w-[130px] min-h-[40px]"
+                                                                        >
+                                                                            Vào chấm điểm
+                                                                        </Button>
+                                                                    )
+                                                                )}
+                                                                {isChairman && !isAbsent && !isLocked && (
+                                                                    <Button
+                                                                        danger
+                                                                        icon={<CloseCircleOutlined />}
+                                                                        onClick={() => handleOpenAbsentModal(cand)}
+                                                                        className="flex-1 min-w-[140px] min-h-[40px]"
+                                                                    >
+                                                                        Biên bản vắng mặt
+                                                                    </Button>
+                                                                )}
+                                                                {isChairman && !isLocked && (
+                                                                    <Button
+                                                                        type="primary"
+                                                                        icon={<LockOutlined />}
+                                                                        onClick={() => handleLockScoreBook(cand)}
+                                                                        disabled={isAbsent ? !(cand.defenseResult?.absentMinutesText || cand.absentMinutesText) : lockedCount < totalScorers}
+                                                                        className="flex-1 min-w-[130px] min-h-[40px] bg-amber-600 hover:bg-amber-700"
+                                                                    >
+                                                                        Khóa sổ điểm
+                                                                    </Button>
+                                                                )}
+                                                            </div>
+                                                        </div>
+                                                    );
+                                                })
+                                            )}
+                                        </div>
+                                    ) : (
+                                    <div className="table-wrap w-full max-w-full overflow-x-auto">
                                         <table>
                                             <thead>
                                                 <tr>
@@ -662,6 +849,7 @@ export default function GradingPage() {
                                             </tbody>
                                         </table>
                                     </div>
+                                    )}
                                 </div>
                             );
                         })
@@ -715,7 +903,8 @@ export default function GradingPage() {
                         Đóng
                     </Button>,
                 ]}
-                width="min(760px, 95vw)"
+                width="min(760px, 100vw)"
+                styles={{ body: { padding: isMobile ? '12px' : undefined } }}
                 destroyOnHidden
             >
                 {dossierLoading ? (
@@ -774,7 +963,7 @@ export default function GradingPage() {
                                                     )}
                                                 </div>
                                             </div>
-                                            <div className="flex items-center gap-1.5 shrink-0">
+                                            <div className="flex flex-wrap items-center gap-1.5 shrink-0 w-full sm:w-auto">
                                                 {hasFile ? (
                                                     <>
                                                         {item.canPreviewPdf && (
@@ -783,6 +972,7 @@ export default function GradingPage() {
                                                                 type="primary"
                                                                 icon={<EyeOutlined />}
                                                                 onClick={() => handlePreviewPdfFile(item.file, `${item.label} — ${viewingDossier.student?.fullName || ''}`)}
+                                                                className="min-h-[40px] sm:min-h-0"
                                                             >
                                                                 Xem trực tiếp PDF
                                                             </Button>
@@ -791,6 +981,7 @@ export default function GradingPage() {
                                                             size="small"
                                                             icon={<DownloadOutlined />}
                                                             onClick={() => handleDownloadFile(item.file)}
+                                                            className="min-h-[40px] sm:min-h-0"
                                                         >
                                                             {item.key === 'DEMO_VIDEO' || item.key === 'SOURCE_CODE' ? 'Mở liên kết' : 'Tải xuống'}
                                                         </Button>

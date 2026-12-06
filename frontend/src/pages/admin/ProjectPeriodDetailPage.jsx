@@ -1416,6 +1416,7 @@ export default function ProjectPeriodDetailPage() {
                                             dataSource={detailedMilestones}
                                             rowKey="key"
                                             size="small"
+                                            scroll={{ x: 'max-content' }}
                                             pagination={false}
                                             columns={[
                                                 {
@@ -1693,6 +1694,7 @@ export default function ProjectPeriodDetailPage() {
                                                 dataSource={topicDecisions}
                                                 rowKey="id"
                                                 size="middle"
+                                                scroll={{ x: 'max-content' }}
                                                 loading={topicDecisionsQuery.isPending || topicDecisionsQuery.isFetching}
                                                 pagination={{
                                                     pageSize: 8,
@@ -1906,6 +1908,7 @@ export default function ProjectPeriodDetailPage() {
                                                         dataSource={periodDecisionList}
                                                         rowKey="id"
                                                         size="small"
+                                                        scroll={{ x: 'max-content' }}
                                                         pagination={{
                                                             pageSize: 10,
                                                             showTotal: (total) => `Tổng cộng: ${total} đề tài`,
@@ -2217,13 +2220,13 @@ export default function ProjectPeriodDetailPage() {
                                                     placeholder="Tìm theo tên SV, MSSV, tên đề tài hoặc GVHD..."
                                                     value={studentSearch}
                                                     onChange={(e) => setStudentSearch(e.target.value)}
-                                                    style={{ width: 320 }}
+                                                    className="w-full sm:w-[320px] max-w-full"
                                                 />
                                                 <Select
                                                     value={studentStatusFilter}
                                                     onChange={setStudentStatusFilter}
                                                     options={uniqueStatusOptions}
-                                                    style={{ width: 220 }}
+                                                    className="w-full sm:w-[220px] max-w-full"
                                                 />
                                                 {activeStageMeta && (
                                                     <Tag
@@ -2245,6 +2248,7 @@ export default function ProjectPeriodDetailPage() {
                                                     dataSource={filteredRegistrations}
                                                     rowKey="id"
                                                     size="small"
+                                                    scroll={{ x: 'max-content' }}
                                                     pagination={{
                                                         pageSize: 10,
                                                         showSizeChanger: false,
@@ -2340,6 +2344,7 @@ export default function ProjectPeriodDetailPage() {
                                                 dataSource={lecturerAssignments}
                                                 rowKey="id"
                                                 size="small"
+                                                scroll={{ x: 'max-content' }}
                                                 pagination={{
                                                     pageSize: 10,
                                                     showSizeChanger: false,
@@ -2497,6 +2502,7 @@ export default function ProjectPeriodDetailPage() {
                                                       dataSource={semesterDelegations}
                                                       rowKey="id"
                                                       size="small"
+                                                      scroll={{ x: 'max-content' }}
                                                       pagination={{ pageSize: 10, showSizeChanger: false }}
                                                       locale={{
                                                           emptyText: 'Chưa có ủy quyền chuyên môn nào áp dụng cho đợt này.',
@@ -2776,7 +2782,7 @@ export default function ProjectPeriodDetailPage() {
                             style={{ marginTop: 12 }}
                         >
                             <Row gutter={16}>
-                                <Col span={14}>
+                                <Col xs={24} md={14}>
                                     <Form.Item
                                         name="amendmentNumber"
                                         label="Số Quyết định điều chỉnh"
@@ -2787,7 +2793,7 @@ export default function ProjectPeriodDetailPage() {
                                         <Input placeholder="VD: QĐ-ĐC-01/2026/QĐ-VIEN" />
                                     </Form.Item>
                                 </Col>
-                                <Col span={10}>
+                                <Col xs={24} md={10}>
                                     <Form.Item
                                         name="effectiveAt"
                                         label="Ngày ký / Ngày hiệu lực"

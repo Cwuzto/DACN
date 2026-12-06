@@ -89,7 +89,7 @@ export default function AuthModal({ open, onClose }) {
 
     return (
         <div
-            className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/65 backdrop-blur-[4px] transition-all"
+            className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-900/65 backdrop-blur-[4px] transition-all"
             onClick={(e) => {
                 if (e.target === e.currentTarget && !loading) {
                     onClose?.();
@@ -100,16 +100,16 @@ export default function AuthModal({ open, onClose }) {
             aria-label="Đăng nhập Cổng Học vụ"
         >
             <div
-                className="w-full max-w-[440px] bg-white rounded-2xl shadow-2xl overflow-hidden border border-slate-200 animate-in fade-in zoom-in-95 duration-200"
+                className="w-full max-w-[440px] max-h-[92vh] overflow-y-auto bg-white rounded-2xl shadow-2xl border border-slate-200 animate-in fade-in zoom-in-95 duration-200"
                 onClick={(e) => e.stopPropagation()}
             >
                 {/* Modal Header: Tone Pine Teal chuẩn học thuật */}
-                <div className="relative px-6 py-6 text-center text-white bg-gradient-to-br from-[#0F766E] to-[#115E59]">
+                <div className="relative px-4 sm:px-6 py-5 sm:py-6 text-center text-white bg-gradient-to-br from-[#0F766E] to-[#115E59]">
                     <button
                         type="button"
                         onClick={onClose}
                         disabled={loading}
-                        className="absolute top-3.5 right-3.5 w-8 h-8 rounded-full flex items-center justify-center text-white/80 hover:text-white hover:bg-white/10 transition-colors"
+                        className="absolute top-3 right-3 w-10 h-10 rounded-full flex items-center justify-center text-white/80 hover:text-white hover:bg-white/10 transition-colors"
                         aria-label="Đóng hộp thoại"
                         title="Đóng"
                     >
@@ -136,7 +136,7 @@ export default function AuthModal({ open, onClose }) {
                 </div>
 
                 {/* Modal Body */}
-                <div className="p-6">
+                <div className="p-4 sm:p-6">
                     <form onSubmit={handleLoginSubmit} className="space-y-4">
                             {/* Error Alert */}
                             {errorMessage && (
@@ -214,8 +214,8 @@ export default function AuthModal({ open, onClose }) {
                             </div>
 
                             {/* Remember Checkbox & Forgot Password */}
-                            <div className="flex items-center justify-between pt-1 text-xs">
-                                <label className="flex items-center gap-2 cursor-pointer select-none text-slate-600 hover:text-slate-900">
+                            <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-xs">
+                                <label className="flex items-center gap-2 min-h-[36px] cursor-pointer select-none text-slate-600 hover:text-slate-900">
                                     <input
                                         type="checkbox"
                                         checked={remember}
@@ -230,7 +230,7 @@ export default function AuthModal({ open, onClose }) {
                                         onClose?.();
                                         navigate('/forgot-password');
                                     }}
-                                    className="text-xs text-[#0F766E] hover:text-[#115E59] font-medium hover:underline transition-colors"
+                                    className="text-xs text-[#0F766E] hover:text-[#115E59] font-medium hover:underline transition-colors min-h-[36px] px-1"
                                 >
                                     Quên mật khẩu?
                                 </button>
@@ -240,7 +240,7 @@ export default function AuthModal({ open, onClose }) {
                             <button
                                 type="submit"
                                 disabled={loading}
-                                className="w-full mt-2 py-2.5 px-4 rounded-lg bg-[#0F766E] hover:bg-[#115E59] active:bg-[#0D5D57] text-white text-sm font-semibold shadow-sm flex items-center justify-center gap-2 transition-all disabled:opacity-70 disabled:cursor-not-allowed"
+                                className="w-full mt-2 min-h-[44px] py-2.5 px-4 rounded-lg bg-[#0F766E] hover:bg-[#115E59] active:bg-[#0D5D57] text-white text-sm font-semibold shadow-sm flex items-center justify-center gap-2 transition-all disabled:opacity-70 disabled:cursor-not-allowed"
                             >
                                 {loading ? (
                                     <>

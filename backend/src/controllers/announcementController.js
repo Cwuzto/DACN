@@ -1,4 +1,33 @@
 const prisma = require('../config/database');
+const { safeNotifyMany } = require('../services/notificationService');
+
+const notifyUsersForPublicAnnouncement = async (announcement) => {
+    if (!announcement?.id || !announcement?.isPublished) return 0;
+
+    const users = await prisma.user.findMany({
+        where: { isActive: true },
+        select: { id: true },
+    });
+    const userIds = users.map((u) => u.id).filter(Boolean);
+    if (!userIds.length) return 0;
+
+    const shortContent = typeof announcement.content === 'string' && announcement.content.trim()
+        ? announcement.content.trim().slice(0, 220)
+        : 'Viện vừa công bố bản tin/quyết định học vụ mới trên Cổng thông tin.';
+
+    await safeNotifyMany(
+        userIds.map((userId) => ({
+            userId,
+            title: `[Bản tin Portal] ${announcement.title}`,
+            content: shortContent,
+            type: 'SYSTEM',
+            referenceUrl: '/#announcements',
+            dedupeKey: `announcement-notify:${announcement.id}:u:${userId}`,
+        })),
+        'notifyUsersForPublicAnnouncement',
+    );
+    return userIds.length;
+};
 
 /**
  * Lấy danh sách thông báo công khai (kèm phân trang, lọc theo category, tìm kiếm)
@@ -122,7 +151,7 @@ const getAnnouncementById = async (req, res, next) => {
  */
 const createAnnouncement = async (req, res, next) => {
     try {
-        const { title, content, category, fileUrl, fileName, fileAssetId, isPinned, isPublished } = req.body;
+        const { title, content, category, fileUrl, fileName, fileAssetId, isPinned, isPublished, notifyUsers } = req.body;
 
         if (!title || !title.trim()) {
             return res.status(400).json({
@@ -168,10 +197,16 @@ const createAnnouncement = async (req, res, next) => {
             },
         });
 
+        let notifiedCount = 0;
+        if (published && notifyUsers === true) {
+            notifiedCount = await notifyUsersForPublicAnnouncement(newAnnouncement);
+        }
+
         res.status(201).json({
             success: true,
             message: 'Tạo thông báo thành công.',
             data: newAnnouncement,
+            meta: { notifiedCount },
         });
     } catch (error) {
         next(error);
@@ -204,7 +239,7 @@ const updateAnnouncement = async (req, res, next) => {
             });
         }
 
-        const { title, content, category, fileUrl, fileName, fileAssetId, isPinned, isPublished } = req.body;
+        const { title, content, category, fileUrl, fileName, fileAssetId, isPinned, isPublished, notifyUsers } = req.body;
 
         const willBePublished = typeof isPublished === 'boolean' ? isPublished : existing.isPublished;
         const targetAssetId = fileAssetId !== undefined
@@ -246,10 +281,16 @@ const updateAnnouncement = async (req, res, next) => {
             },
         });
 
+        let notifiedCount = 0;
+        if (updated.isPublished && notifyUsers === true) {
+            notifiedCount = await notifyUsersForPublicAnnouncement(updated);
+        }
+
         res.json({
             success: true,
             message: 'Cập nhật thông báo thành công.',
             data: updated,
+            meta: { notifiedCount },
         });
     } catch (error) {
         next(error);

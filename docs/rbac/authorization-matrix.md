@@ -36,9 +36,9 @@ flowchart TD
 | **1. STUDENT** | `STUDENT` | `role: 'STUDENT'` | Đăng ký đề tài, nộp đề cương BM01, nộp báo cáo BM02, ký biên bản BM03/BM04, nộp hồ sơ lưu chiểu 2 giai đoạn, tra cứu điểm. |
 | **2. GVHD** | `LECTURER` | `role: 'LECTURER'` | Đề xuất đề tài, tiếp nhận SV hướng dẫn, chấm điểm tiến độ, lập biên bản BM03, ký BM04, thẩm định lưu chiểu Giai đoạn 1. |
 | **2b. GVHD (Hội Đồng)** | `LECTURER` | Phân công `CHAIRMAN` / `SECRETARY` / `MEMBER` | Thẩm định đề cương (HĐ Đề cương), chấm điểm bảo vệ khóa luận BM05 (Ủy viên HĐ), tổng hợp điểm (Thư ký HĐ), phê duyệt lịch họp (Chủ tịch HĐ). |
-| **3. GIAO_VU** | `ADMIN` | Quản trị viên phụ trách học vụ | Quản lý đợt đồ án & học kỳ, điều phối gán GVHD/sinh viên, duyệt danh mục đề tài, tổ chức HĐ đề cương & HĐ bảo vệ, khóa sổ điểm, hoàn trả sổ điểm (`DEFENSE_SCOREBOOK_RETURN`). |
-| **4. VIEN_TRUONG** | `ADMIN` / `LECTURER` | Nhóm quyền `VIEN_TRUONG` hoặc quyền ký duyệt cấp Viện | Phê duyệt kết quả bảo vệ (`DEFENSE_RESULT_APPROVE`), công bố kết quả học kỳ (`RESULT_PUBLICATION_PUBLISH`), ký phụ lục BM02-A cấp Viện, ban hành quyết định gán đề tài, quản lý ủy quyền học vụ, ký Giấy chứng nhận lưu chiểu điện tử. |
-| **5. QUAN_TRI_VIEN** | `ADMIN` | Quản trị kỹ thuật hệ thống | Quản trị người dùng (thêm, sửa, xóa, nhập Excel), quản trị nhóm quyền & phân bổ vai trò, quản trị bản tin hệ thống & thông báo, nội dung Portal. **Tuyệt đối không có bypass học vụ**. |
+| **3. GIAO_VU** | `ADMIN` / `LECTURER` | Nhóm quyền `GIAO_VU` (30 quyền) | Theo dõi BM02, ban hành Phụ lục điều chỉnh tên (`TITLE_ADJUSTMENT_APPENDIX_ISSUE`), xem phê duyệt/công bố kết quả, duyệt lưu chiểu vòng 2 (`ARCHIVE_ACADEMIC_AFFAIRS_REVIEW`), hoàn trả sổ điểm (`DEFENSE_SCOREBOOK_RETURN`). |
+| **4. VIEN_TRUONG** | `LECTURER` / `ADMIN` | Nhóm quyền `VIEN_TRUONG` (71 quyền, bao gồm quyền GVHD) | Phê duyệt kết quả bảo vệ (`DEFENSE_RESULT_APPROVE`), công bố kết quả học kỳ (`RESULT_PUBLICATION_PUBLISH`), ký BM02/BM02-A cấp Viện, ban hành QĐ giao đề tài, quản lý ủy quyền (`PERMISSION_ASSIGN_ACADEMIC`), ký Giấy xác nhận hoàn thành (`CLEARANCE_CERTIFICATE_SIGN`). |
+| **5. QUAN_TRI_VIEN** | `ADMIN` | Nhóm quyền `QUAN_TRI_VIEN` (31 quyền) | Quản trị người dùng, nhập Excel, nhóm quyền RBAC, đợt đồ án, danh mục, quản lý & khóa Rubric (`RUBRIC_MANAGE`, `RUBRIC_LOCK`), lập Hội đồng Đề cương/Bảo vệ & xếp ca, quản trị cổng thông tin. **Không được chấm điểm hay phê duyệt điểm thay Viện trưởng/Hội đồng**. |
 
 ---
 
@@ -53,24 +53,25 @@ flowchart TD
 | | `my-grades` | `/student/grades` | **✓** | ✗ | ✗ | ✗ | ✗ | ✗ |
 | **Hướng dẫn & tiến độ** | `mentored-students` | `/lecturer/approvals` | ✗ | **✓** | **✓** | ✗ | ✗ | ✗ |
 | | `progress-checkpoints`| `/lecturer/progress` | ✗ | **✓** | **✓** | ✗ | ✗ | ✗ |
-| **Thẩm định & quyết định**| `outline-reviews` | `/lecturer/approvals?tab=bm01` | ✗ | ✗ | **✓** (HĐ Đề cương) | ✗ | ✗ | ✗ |
-| **Hội đồng & bảo vệ** | `outline-councils` | `/admin/outline-councils` | ✗ | ✗ | ✗ | **✓** | ✗ | ✗ |
-| | `defense-councils` | `/admin/defense-councils` | ✗ | ✗ | ✗ | **✓** | ✗ | ✗ |
-| | `defense-grading` | `/lecturer/grading` | ✗ | ✗ | **✓** (HĐ Bảo vệ) | ✗ | ✗ | ✗ |
-| | `defense-lock` | `/admin/grading` | ✗ | ✗ | ✗ | **✓** | ✗ | ✗ |
-| **Kết quả & công bố** | `defense-result-approvals` | `/admin/grading?tab=approvals` | ✗ | ✗ | ✗ | ✗ | **✓** | ✗ |
-| | `result-publications` | `/admin/grading?tab=publish` | ✗ | ✗ | ✗ | ✗ | **✓** | ✗ |
-| | `rubric-config` | `/admin/rubric-management` | ✗ | ✗ | ✗ | **✓** | ✗ | ✗ |
-| **Quản trị học vụ** | `project-periods` | `/admin/project-periods` | ✗ | ✗ | ✗ | **✓** | ✗ | ✗ |
-| | `project-enrollments`| `/admin/project-enrollments` | ✗ | ✗ | ✗ | **✓** | ✗ | ✗ |
-| | `all-topics` | `/admin/topics` | ✗ | ✗ | ✗ | **✓** | ✗ | ✗ |
-| | `project-oversight` | `/admin/oversight` | ✗ | ✗ | ✗ | **✓** | **✓** | ✗ |
-| | `academic-reports` | `/admin/reports` | ✗ | ✗ | ✗ | **✓** | **✓** | ✗ |
+| **Thẩm định & quyết định**| `outline-reviews` | `/lecturer/outline-evaluations` | ✗ | ✗ | **✓** (HĐ Đề cương) | ✗ | **✓** (nếu thuộc HĐ) | ✗ |
+| **Hội đồng & bảo vệ** | `outline-councils` | `/admin/outline-councils` | ✗ | ✗ | ✗ | ✗ | ✗ | **✓** |
+| | `defense-councils` | `/admin/defense-councils` | ✗ | ✗ | ✗ | ✗ | ✗ | **✓** |
+| | `defense-grading` | `/lecturer/grading` | ✗ | ✗ | **✓** (HĐ Bảo vệ) | ✗ | **✓** (nếu thuộc HĐ) | ✗ |
+| | `defense-lock` | `/admin/grading` | ✗ | ✗ | ✗ | **✓** (xem) | **✓** | **✓** (xem) |
+| **Kết quả & công bố** | `defense-result-approvals` | `/admin/grading?tab=approvals` | ✗ | ✗ | ✗ | **✓** (xem) | **✓** | ✗ |
+| | `result-publications` | `/admin/grading?tab=publish` | ✗ | ✗ | ✗ | **✓** (xem) | **✓** | **✓** (xem) |
+| | `rubric-config` | `/admin/rubric-management` | ✗ | ✗ | ✗ | **✓** (khóa) | **✓** | **✓** |
+| **Quản trị học vụ** | `project-periods` | `/admin/project-periods` | ✗ | ✗ | ✗ | ✗ | ✗ | **✓** |
+| | `project-enrollments`| `/admin/project-enrollments` | ✗ | ✗ | ✗ | ✗ | ✗ | **✓** |
+| | `all-topics` | `/admin/topics` | ✗ | ✗ | ✗ | **✓** | **✓** | **✓** |
+| | `project-oversight` | `/admin/oversight` | ✗ | ✗ | ✗ | ✗ | **✓** | **✓** |
+| | `academic-reports` | `/admin/reports` | ✗ | ✗ | ✗ | ✗ | **✓** | **✓** |
 | **Quản trị hệ thống** | `users` | `/admin/users` | ✗ | ✗ | ✗ | ✗ | ✗ | **✓** |
 | | `permissions` | `/admin/permissions` | ✗ | ✗ | ✗ | ✗ | ✗ | **✓** |
-| | `announcements` | `/admin/announcements` | ✗ | ✗ | ✗ | ✗ | ✗ | **✓** |
-| | `portal-content` | `/admin/portal` | ✗ | ✗ | ✗ | **✓** | ✗ | **✓** |
-| | `notifications` | `/admin/notifications` | ✗ | ✗ | ✗ | **✓** | ✗ | **✓** |
+| | `portal-content` | `/admin/portal` (gồm Tab Thông báo) | ✗ | ✗ | ✗ | ✗ | ✗ | **✓** |
+| | `notifications` | `/admin/notifications` | ✗ | ✗ | ✗ | ✗ | ✗ | **✓** |
+| | `master-data` | `/admin/master-data` | ✗ | ✗ | ✗ | ✗ | ✗ | **✓** |
+| **Vận hành Viện** | `lecturer-institute` | `/lecturer/institute` | ✗ | ✗ | ✗ | **✓** | **✓** | ✗ |
 
 ---
 
@@ -83,9 +84,9 @@ flowchart TD
 | **BM01 (Đề cương)** | Nộp đề cương | `SUBMIT_BM01` | **✓** (Chính chủ) | ✗ | ✗ | ✗ | ✗ | ✗ |
 | | Thẩm định & Cho điểm | `OUTLINE_REVIEW` | ✗ | ✗ | **✓** (Ủy viên HĐ ĐC) | ✗ | ✗ | ✗ |
 | **BM02 (Giao đề tài)**| Ký & Nộp BM02 | `SUBMIT_BM02` | **✓** (Chính chủ) | ✗ | ✗ | ✗ | ✗ | ✗ |
-| **BM02-A (Điều chỉnh)**| SV ký nộp đơn điều chỉnh | `BM02_SUBMIT` | **✓** (Chính chủ) | ✗ | ✗ | ✗ | ✗ | ✗ |
-| | GVHD ký chấp thuận | `BM02_REVIEW` | ✗ | **✓** (GVHD phân công) | ✗ | ✗ | ✗ | ✗ |
-| | Viện trưởng phê duyệt | `BM02_APPROVE_DEPARTMENT` | ✗ | ✗ | ✗ | ✗ | **✓** | ✗ |
+| **BM02-A (Điều chỉnh)**| SV ký nộp đơn điều chỉnh | `RENAME_TOPIC` | **✓** (Chính chủ) | ✗ | ✗ | ✗ | ✗ | ✗ |
+| | GVHD ký chấp thuận | `BM02A_ADVISOR_SIGN` | ✗ | **✓** (GVHD phân công) | ✗ | ✗ | ✗ | ✗ |
+| | Viện trưởng phê duyệt | `BM02A_FINAL_APPROVE` / `BM02_DEPARTMENT_SIGN` | ✗ | ✗ | ✗ | ✗ | **✓** | ✗ |
 | | Ban hành phụ lục điều chỉnh | `TITLE_ADJUSTMENT_APPENDIX_ISSUE` | ✗ | ✗ | ✗ | **✓** | **✓** | ✗ |
 | **BM03 (Biên bản)** | Tạo lịch & biên bản trao đổi | `BM03_REVIEW` | ✗ | **✓** (GVHD phân công) | ✗ | ✗ | ✗ | ✗ |
 | | SV xác nhận nội dung | `CHECKPOINT_SIGN` | **✓** (Chính chủ) | ✗ | ✗ | ✗ | ✗ | ✗ |
@@ -100,7 +101,7 @@ flowchart TD
 
 | Nghiệp Vụ | Capability | STUDENT | GVHD | HĐ Bảo Vệ | GIAO_VU | VIEN_TRUONG | QUAN_TRI_VIEN | Ghi Chú An Toàn |
 | :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :--- |
-| **Khóa sổ điểm HĐ** | `RESULT_LOCK` | ✗ | ✗ | ✗ | **✓** | ✗ | ✗ | Chốt toàn bộ điểm của HĐ để chuyển tiếp lên Viện. |
+| **Khóa sổ điểm HĐ** | `RESULT_LOCK` | ✗ | ✗ | **✓** (Chủ tịch HĐ) | ✗ | **✓** | ✗ | Chốt toàn bộ điểm của HĐ để chuyển tiếp lên Viện. |
 | **Hoàn trả sổ điểm** | `DEFENSE_SCOREBOOK_RETURN` | ✗ | ✗ | ✗ | **✓** | **✓** | ✗ | Mở khóa có kiểm soát khi có sai sót nhập liệu. |
 | **Phê duyệt kết quả** | `DEFENSE_RESULT_APPROVE` | ✗ | ✗ | ✗ | ✗ | **✓** | ✗ | **Chỉ Viện trưởng**, Admin kỹ thuật không được duyệt. |
 | **Công bố kết quả HK**| `RESULT_PUBLICATION_PUBLISH`| ✗ | ✗ | ✗ | ✗ | **✓** | ✗ | Công bố công khai điểm toàn đợt đồ án ra Portal. |
@@ -122,9 +123,9 @@ flowchart LR
    - **Sinh viên**: `SUBMIT_PRE_DEFENSE_ARCHIVE` (Nộp file báo cáo, mã nguồn, giấy xác nhận GVHD).
    - **GVHD phụ trách**: `ARCHIVE_MENTOR_REVIEW` (Thẩm định tính hợp lệ của hồ sơ nộp bảo vệ).
 2. **Giai đoạn 2 (Final Archival & Electronic Clearance)**:
-   - **Sinh viên**: `SUBMIT_FINAL_ARCHIVE` (Nộp bản hoàn thiện sau chỉnh sửa theo góp ý của Hội đồng).
-   - **Giáo vụ khoa**: `ARCHIVE_ACADEMIC_REVIEW` (Kiểm tra định dạng, nộp thư viện).
-   - **Viện trưởng**: `ARCHIVE_CLEARANCE_SIGN` (Ký số điện tử Giấy chứng nhận hoàn thành lưu chiểu).
+   - **Sinh viên**: `SUBMIT_FINAL_ARCHIVE` (Nộp 4 loại tài liệu `REPORT_WORD`, `REPORT_PDF`, `SLIDE_PPTX`, `DEMO_VIDEO` + `sourceCodeUrl`).
+   - **Giáo vụ khoa**: `ARCHIVE_ACADEMIC_AFFAIRS_REVIEW` (Kiểm tra định dạng, nộp thư viện).
+   - **Viện trưởng**: `CLEARANCE_CERTIFICATE_SIGN` (Ký số điện tử Giấy chứng nhận hoàn thành lưu chiểu).
 
 ---
 
@@ -137,7 +138,7 @@ flowchart LR
 | Nhập danh sách tài khoản Excel | `USER_IMPORT` | **✓** | ✗ | ✗ | ✗ |
 | Quản lý nhóm quyền hệ thống | `PERMISSION_GROUP_MANAGE` | **✓** | ✗ | ✗ | ✗ |
 | Gán quyền học vụ kiêm nhiệm | `PERMISSION_ASSIGN_ACADEMIC` | ✗ | **✓** | **✓** | ✗ |
-| Thiết lập ủy quyền học vụ có thời hạn | `ACADEMIC_DELEGATION_MANAGE` | ✗ | ✗ | **✓** | ✗ |
+| Thiết lập ủy quyền học vụ có thời hạn | `PERMISSION_ASSIGN_ACADEMIC` | ✗ | ✗ | **✓** | ✗ |
 
 > [!IMPORTANT]
 > **Quy Tắc Tách Biệt Quyền Lực (Separation of Powers)**:

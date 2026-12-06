@@ -24,6 +24,7 @@ import {
     CheckOutlined,
     EditOutlined,
     ReloadOutlined,
+    ArrowLeftOutlined,
 } from '@ant-design/icons';
 import dayjs from 'dayjs';
 
@@ -49,6 +50,7 @@ import { useMeetingLogs, useBM03Record, useMeetingMutation } from '../../queries
 import { useStudentArchive, useDefenseDossier } from '../../queries/archiveQueries';
 import QueryPanel from '../../components/common/QueryPanel';
 import ContentSkeleton from '../../components/common/ContentSkeleton';
+import useMobileViewport from '../../hooks/useMobileViewport';
 import { formatSemesterLabel } from '../../utils/semesterDisplay';
 
 /**
@@ -108,6 +110,7 @@ export default function ProgressTrackingPage() {
     };
 
     const queryClient = useQueryClient();
+    const { isMobile, isCompact } = useMobileViewport();
     const currentUser = useAuthStore((s) => s.user);
     const scope = useMemo(() => queryKeys.scope(currentUser), [currentUser]);
 
@@ -127,6 +130,7 @@ export default function ProgressTrackingPage() {
     const catalogs = Array.isArray(catalogsQuery.data) ? catalogsQuery.data : [];
 
     const [selectedStudent, setSelectedStudent] = useState(null);
+    const [mobileShowDetail, setMobileShowDetail] = useState(Boolean(paramRegId));
     const [studentSearch, setStudentSearch] = useState('');
     const [filterSemesterId, setFilterSemesterId] = useState('ALL');
     const [filterCatalog, setFilterCatalog] = useState('ALL');
@@ -196,6 +200,9 @@ export default function ProgressTrackingPage() {
                 }
                 return filteredStudents[0];
             });
+            if (paramRegId && filteredStudents.some((s) => String(s.id) === String(paramRegId))) {
+                setMobileShowDetail(true);
+            }
         } else {
             setSelectedStudent(null);
         }
@@ -620,10 +627,16 @@ export default function ProgressTrackingPage() {
                 </div>
             </div>
 
-            {/* 2. Split Layout (OpenDesign 2-Column Standard) */}
-            <div className="split-layout">
+            {/* 2. Split Layout (OpenDesign 2-Column Standard -> Master/Detail Stack on < 1024px) */}
+            <div
+                className="split-layout"
+                style={isCompact ? { display: 'block', height: 'auto' } : undefined}
+            >
                 {/* Left Column: Student Cards List */}
-                <div className="student-list-col">
+                <div
+                    className={`student-list-col ${isCompact && mobileShowDetail && reg ? 'hidden' : ''}`}
+                    style={isCompact ? { maxHeight: '72vh' } : undefined}
+                >
                     <div className="student-search-box" style={{ display: 'flex', flexDirection: 'column', gap: 6, padding: '10px 12px' }}>
                         <input
                             type="text"
@@ -633,7 +646,7 @@ export default function ProgressTrackingPage() {
                             value={studentSearch}
                             onChange={(e) => setStudentSearch(e.target.value)}
                         />
-                        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6 }}>
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-1.5">
                             <Select
                                 size="small"
                                 className="w-full text-xs"
@@ -683,7 +696,10 @@ export default function ProgressTrackingPage() {
                                         <div
                                             key={s.id}
                                             className={`student-item-card ${isSel ? 'selected' : ''}`}
-                                            onClick={() => setSelectedStudent(s)}
+                                            onClick={() => {
+                                                setSelectedStudent(s);
+                                                setMobileShowDetail(true);
+                                            }}
                                         >
                                             <div className="student-card-top">
                                                 <span className="student-card-name">{s.student?.fullName}</span>
@@ -717,11 +733,27 @@ export default function ProgressTrackingPage() {
                 </div>
 
                 {/* Right Column: Detailed Supervision Workspace */}
-                <div className="supervision-detail-col">
+                <div className={`supervision-detail-col ${isCompact && (!mobileShowDetail || !reg) ? 'hidden' : ''}`}>
+                    {isCompact && mobileShowDetail && reg && (
+                        <div className="px-4 py-2.5 bg-slate-50 border-b border-slate-200 flex items-center justify-between gap-2">
+                            <Button
+                                size="small"
+                                icon={<ArrowLeftOutlined />}
+                                onClick={() => setMobileShowDetail(false)}
+                            >
+                                Quay lại danh sách
+                            </Button>
+                            {reg?.student?.code && (
+                                <span className="text-xs text-slate-500 font-mono">
+                                    MSSV: {reg.student.code}
+                                </span>
+                            )}
+                        </div>
+                    )}
                     {/* Header Bar */}
-                    <div className="supervision-header-bar flex-wrap gap-3">
-                        <div>
-                            <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                    <div className="supervision-header-bar flex-wrap gap-3 !p-3.5 sm:!px-5 sm:!py-4">
+                        <div className="min-w-0 flex-1">
+                            <div className="flex items-center gap-2 flex-wrap">
                                 <h2 style={{ fontSize: 16 }}>{reg?.student?.fullName || 'Chọn sinh viên'}</h2>
                                 <span className="mono" style={{ fontSize: '12.5px', color: 'var(--muted)' }}>
                                     MSSV: {reg?.student?.code || '-'}
@@ -734,17 +766,17 @@ export default function ProgressTrackingPage() {
                                             : 'Đang thực hiện'}
                                 </span>
                             </div>
-                            <div style={{ fontSize: '12.5px', color: 'var(--fg)', marginTop: 3 }}>
+                            <div style={{ fontSize: '12.5px', color: 'var(--fg)', marginTop: 3 }} className="break-words">
                                 {reg?.topic?.code || 'DT'}: {effectiveTopicTitle}
                             </div>
                         </div>
-                        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+                        <div className="flex flex-wrap gap-2 items-center">
                             {isBM03Finalized && (
                                 <Button
                                     icon={<PrinterOutlined />}
                                     onClick={() => setBm03PrintOpen(true)}
                                 >
-                                    In Phiếu theo dõi tiến độ
+                                    In phiếu tiến độ
                                 </Button>
                             )}
                             <Button
@@ -775,7 +807,7 @@ export default function ProgressTrackingPage() {
                                     disabled={!canOpenBM04}
                                     onClick={() => setBm04ModalOpen(true)}
                                 >
-                                    Lập / Cập nhật Phiếu nhận xét
+                                    Lập nhận xét
                                 </Button>
                             </Tooltip>
                         </div>
@@ -785,19 +817,16 @@ export default function ProgressTrackingPage() {
                     {isAtRisk && (
                         <div
                             id="risk-alert-bar"
+                            className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 sm:px-5"
                             style={{
-                                display: 'flex',
-                                padding: '10px 20px',
                                 background: '#FEE2E2',
                                 borderBottom: '1px solid #FCA5A5',
                                 color: '#991B1B',
                                 fontSize: '12.5px',
-                                alignItems: 'center',
-                                justifyContent: 'space-between',
                             }}
                         >
                             <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="shrink-0">
                                     <circle cx="12" cy="12" r="10" />
                                     <line x1="12" y1="8" x2="12" y2="12" />
                                     <line x1="12" y1="16" x2="12.01" y2="16" />
@@ -812,21 +841,21 @@ export default function ProgressTrackingPage() {
                                 disabled={isMeetingReadOnly}
                                 onClick={openNewMeetingModal}
                             >
-                                Ghi nhận buổi hướng dẫn mới
+                                Thêm buổi hướng dẫn
                             </Button>
                         </div>
                     )}
 
                     {/* Sub Nav Tabs */}
-                    <div className="detail-nav-tabs">
+                    <div className="detail-nav-tabs overflow-x-auto !px-3.5 sm:!px-5">
                         <div
-                            className={`d-tab ${activeTab === 'meeting-logs' ? 'active' : ''}`}
+                            className={`d-tab whitespace-nowrap ${activeTab === 'meeting-logs' ? 'active' : ''}`}
                             onClick={() => handleTabChange('meeting-logs')}
                         >
                             1. Nhật ký trao đổi (Phiếu theo dõi tiến độ)
                         </div>
                         <div
-                            className={`d-tab ${activeTab === 'archive' ? 'active' : ''}`}
+                            className={`d-tab whitespace-nowrap ${activeTab === 'archive' ? 'active' : ''}`}
                             onClick={() => handleTabChange('archive')}
                         >
                             2. Phiếu nhận xét & Lưu chiểu
@@ -834,7 +863,7 @@ export default function ProgressTrackingPage() {
                     </div>
 
                     {/* Tab Body */}
-                    <div className="detail-tab-body">
+                    <div className="detail-tab-body !p-3.5 sm:!p-5">
                         {/* TAB 1: CONTINUOUS BM03 TIMELINE (MEETING LOGS + MIDTERM + FINAL + SIGN) */}
                         {activeTab === 'meeting-logs' && (
                             <div id="tab-meeting-logs" className="tab-pane-content">
@@ -847,13 +876,13 @@ export default function ProgressTrackingPage() {
                                             {meetingLogs.length} buổi hiện hành
                                         </span>
                                     </div>
-                                    <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+                                    <div className="flex flex-wrap gap-2 items-center">
                                         {isBM03Finalized && (
                                             <Button
                                                 icon={<PrinterOutlined />}
                                                 onClick={() => setBm03PrintOpen(true)}
                                             >
-                                                In Phiếu theo dõi tiến độ
+                                                In phiếu tiến độ
                                             </Button>
                                         )}
                                         <Button
@@ -862,7 +891,7 @@ export default function ProgressTrackingPage() {
                                             disabled={isMeetingReadOnly}
                                             onClick={openNewMeetingModal}
                                         >
-                                            Ghi nhận buổi hướng dẫn mới
+                                            Thêm buổi hướng dẫn
                                         </Button>
                                     </div>
                                 </div>
@@ -889,7 +918,7 @@ export default function ProgressTrackingPage() {
                                         <div className="timeline" id="meeting-timeline-container">
                                             {meetingLogs.length === 0 ? (
                                                 <div style={{ textAlign: 'center', padding: '32px 16px', color: 'var(--muted)', fontSize: 13 }}>
-                                                    Chưa có buổi gặp hướng dẫn nào được ghi nhận. Hãy nhấn &quot;Ghi nhận buổi hướng dẫn mới&quot; để lưu thông tin nhật ký.
+                                                    Chưa có buổi gặp hướng dẫn nào được ghi nhận. Hãy nhấn &quot;Thêm buổi hướng dẫn&quot; để lưu thông tin nhật ký.
                                                 </div>
                                             ) : (
                                                 meetingLogs.map((log, index) => {
@@ -1179,7 +1208,7 @@ export default function ProgressTrackingPage() {
                                                                             icon={<PrinterOutlined />}
                                                                             onClick={() => setBm03PrintOpen(true)}
                                                                         >
-                                                                            In Phiếu theo dõi tiến độ
+                                                                            In phiếu tiến độ
                                                                         </Button>
                                                                         {bm03Record.finalPdfFileUrl && (
                                                                             <Button
@@ -1189,7 +1218,7 @@ export default function ProgressTrackingPage() {
                                                                                 href={bm03Record.finalPdfFileUrl}
                                                                                 target="_blank"
                                                                             >
-                                                                                Tải PDF Phiếu theo dõi tiến độ đã ký
+                                                                                Tải PDF đã ký
                                                                             </Button>
                                                                         )}
                                                                     </div>
@@ -1206,7 +1235,7 @@ export default function ProgressTrackingPage() {
                                                                     loading={signingWholeBm03}
                                                                     onClick={handleAdvisorSignWholeBM03}
                                                                 >
-                                                                    Ký toàn bộ Phiếu theo dõi tiến độ
+                                                                    Ký xác nhận toàn phiếu
                                                                 </Button>
                                                             </div>
                                                         ) : null}
@@ -1259,7 +1288,7 @@ export default function ProgressTrackingPage() {
                                                     Văn bản pháp lý quyết định sinh viên có được phép ra bảo vệ trước Hội đồng
                                                 </div>
                                             </div>
-                                            <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+                                            <div className="flex flex-wrap gap-2 items-center">
                                                 <Button
                                                     icon={<PrinterOutlined />}
                                                     onClick={() => setBm04PrintOpen(true)}
@@ -1274,13 +1303,13 @@ export default function ProgressTrackingPage() {
                                                         disabled={!canOpenBM04}
                                                         onClick={() => setBm04ModalOpen(true)}
                                                     >
-                                                        Xem / Sửa Phiếu nhận xét
+                                                        Xem nhận xét
                                                     </Button>
                                                 </Tooltip>
                                             </div>
                                         </div>
                                         <div style={{ padding: '16px 20px', fontSize: 13 }}>
-                                            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 14, marginBottom: 12 }}>
+                                            <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5 mb-3">
                                                 <div>
                                                     <span style={{ color: 'var(--muted)', fontSize: 12 }}>Tổng số buổi gặp (Phiếu theo dõi tiến độ):</span>
                                                     <div style={{ fontWeight: 700, fontSize: 15, color: 'var(--primary)' }}>
@@ -1304,7 +1333,7 @@ export default function ProgressTrackingPage() {
                                                 <strong>Ý kiến nhận xét của GVHD:</strong>{' '}
                                                 {reg?.bm04Evaluation?.generalNotes ||
                                                  reg?.bm04Evaluation?.attitudeScore ||
-                                                 'Chưa có nhận xét tổng quát. Nhấp "Xem / Sửa Phiếu nhận xét" để nhập nội dung đánh giá và xuất Phiếu nhận xét.'}
+                                                 'Chưa có nhận xét tổng quát. Nhấp "Xem nhận xét" để nhập nội dung đánh giá và xuất Phiếu nhận xét.'}
                                             </div>
                                         </div>
                                     </div>
@@ -1318,7 +1347,7 @@ export default function ProgressTrackingPage() {
                                                     Thẩm định tính đầy đủ và quy chuẩn chuyên môn của 4 tệp nộp trong thời hạn 14 ngày
                                                 </div>
                                             </div>
-                                            <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+                                            <div className="flex flex-wrap gap-2 items-center">
                                                 {archiveData?.mentorReviewStatus ? (
                                                     <Tag color={archiveData.mentorReviewStatus === 'APPROVED' ? 'green' : (archiveData.mentorReviewStatus === 'REVISION_REQUIRED' ? 'orange' : (archiveData.mentorReviewStatus === 'REJECTED' ? 'red' : 'blue'))}>
                                                         {archiveData.mentorReviewStatus === 'APPROVED' ? 'ĐÃ DUYỆT CHUYÊN MÔN' : (archiveData.mentorReviewStatus === 'REVISION_REQUIRED' ? 'YÊU CẦU NỘP LẠI' : (archiveData.mentorReviewStatus === 'REJECTED' ? 'TỪ CHỐI HỒ SƠ' : 'CHỜ DUYỆT'))}
@@ -1346,89 +1375,146 @@ export default function ProgressTrackingPage() {
                                             />
                                         </div>
 
-                                        <div className="table-wrap">
-                                            <table>
-                                                <thead>
-                                                    <tr>
-                                                        <th>Thành phần hồ sơ (4 tệp)</th>
-                                                        <th>Tên tệp đính kèm</th>
-                                                        <th>Phiên bản / Ngày nộp</th>
-                                                        <th style={{ textAlign: 'right' }}>Thao tác</th>
-                                                    </tr>
-                                                </thead>
-                                                <tbody>
-                                                    {[
-                                                        { key: 'REPORT_WORD', label: '1. Báo cáo Word', ext: '.docx', fallbackUrl: archiveData?.reportWordFileUrl },
-                                                        { key: 'REPORT_PDF', label: '2. Báo cáo đóng cuốn PDF', ext: '.pdf', fallbackUrl: archiveData?.reportPdfFileUrl || archiveData?.reportFileUrl },
-                                                        { key: 'DEMO_VIDEO', label: '3. Video demo sản phẩm', ext: '.mp4 / url', fallbackUrl: archiveData?.demoVideoUrl },
-                                                        { key: 'SLIDE_PPTX', label: '4. Slide thuyết trình PPTX', ext: '.pptx', fallbackUrl: archiveData?.slideFileUrl },
-                                                    ].map((item) => {
-                                                        const doc = dossierData?.currentFiles?.[item.key]
-                                                            || archiveData?.dossierFiles?.find(f => (f.docType || f.documentType) === item.key)
-                                                            || null;
-                                                        const resolvedUrl = doc?.demoVideoExternalUrl || doc?.fileUrl || item.fallbackUrl || null;
-                                                        const hasContent = Boolean(doc || resolvedUrl);
-                                                        const checksum = doc?.checksum || doc?.checksumSha256 || null;
-                                                        const versionNum = doc?.versionNumber || doc?.version || 1;
-                                                        return (
-                                                            <tr key={item.key}>
-                                                                <td>
-                                                                    <strong>{item.label}</strong>
-                                                                    <div style={{ fontSize: 11, color: 'var(--muted)' }}>Loại chuẩn: <code>{item.key}</code></div>
-                                                                </td>
-                                                                <td>
-                                                                    {hasContent ? (
-                                                                        <div>
-                                                                            <span style={{ fontSize: 12.5, fontWeight: 600 }}>
-                                                                                {doc?.fileName || (item.key === 'DEMO_VIDEO' ? resolvedUrl : 'Tệp đính kèm')}
-                                                                            </span>
+                                        {(() => {
+                                            const archiveSlotRows = [
+                                                { key: 'REPORT_WORD', label: '1. Báo cáo Word', ext: '.docx', fallbackUrl: archiveData?.reportWordFileUrl },
+                                                { key: 'REPORT_PDF', label: '2. Báo cáo đóng cuốn PDF', ext: '.pdf', fallbackUrl: archiveData?.reportPdfFileUrl || archiveData?.reportFileUrl },
+                                                { key: 'DEMO_VIDEO', label: '3. Video demo sản phẩm', ext: '.mp4 / url', fallbackUrl: archiveData?.demoVideoUrl },
+                                                { key: 'SLIDE_PPTX', label: '4. Slide thuyết trình PPTX', ext: '.pptx', fallbackUrl: archiveData?.slideFileUrl },
+                                            ].map((item) => {
+                                                const doc = dossierData?.currentFiles?.[item.key]
+                                                    || archiveData?.dossierFiles?.find((f) => (f.docType || f.documentType) === item.key)
+                                                    || null;
+                                                const resolvedUrl = doc?.demoVideoExternalUrl || doc?.fileUrl || item.fallbackUrl || null;
+                                                const hasContent = Boolean(doc || resolvedUrl);
+                                                const versionNum = doc?.versionNumber || doc?.version || 1;
+                                                return { ...item, doc, resolvedUrl, hasContent, versionNum };
+                                            });
+
+                                            const handleOpenArchiveDoc = async (doc, resolvedUrl) => {
+                                                if (doc?.assetId) {
+                                                    try {
+                                                        const dl = await getAssetDownloadUrl(doc.assetId);
+                                                        window.open(dl.downloadUrl || dl.url, '_blank');
+                                                        return;
+                                                    } catch (err) {
+                                                        console.error('Failed to get asset download url:', err);
+                                                    }
+                                                }
+                                                if (resolvedUrl) {
+                                                    window.open(resolvedUrl, '_blank', 'noopener,noreferrer');
+                                                }
+                                            };
+
+                                            return (
+                                                <>
+                                                    <div className="table-wrap hidden md:block">
+                                                        <table>
+                                                            <thead>
+                                                                <tr>
+                                                                    <th>Thành phần hồ sơ (4 tệp)</th>
+                                                                    <th>Tên tệp đính kèm</th>
+                                                                    <th>Phiên bản / Ngày nộp</th>
+                                                                    <th style={{ textAlign: 'right' }}>Thao tác</th>
+                                                                </tr>
+                                                            </thead>
+                                                            <tbody>
+                                                                {archiveSlotRows.map((row) => (
+                                                                    <tr key={row.key}>
+                                                                        <td>
+                                                                            <strong>{row.label}</strong>
+                                                                            <div style={{ fontSize: 11, color: 'var(--muted)' }}>Loại chuẩn: <code>{row.key}</code></div>
+                                                                        </td>
+                                                                        <td>
+                                                                            {row.hasContent ? (
+                                                                                <div>
+                                                                                    <span style={{ fontSize: 12.5, fontWeight: 600 }}>
+                                                                                        {row.doc?.fileName || (row.key === 'DEMO_VIDEO' ? row.resolvedUrl : 'Tệp đính kèm')}
+                                                                                    </span>
+                                                                                </div>
+                                                                            ) : (
+                                                                                <span style={{ color: 'var(--muted)', fontSize: 12 }}>Chưa có tệp</span>
+                                                                            )}
+                                                                        </td>
+                                                                        <td>
+                                                                            {row.hasContent ? (
+                                                                                <div>
+                                                                                    <Tag color="cyan">v{row.versionNum}</Tag>
+                                                                                    <span style={{ fontSize: 11.5, color: 'var(--muted)' }}>
+                                                                                        {row.doc?.uploadedAt ? dayjs(row.doc.uploadedAt).format('DD/MM/YYYY HH:mm') : '—'}
+                                                                                    </span>
+                                                                                </div>
+                                                                            ) : '—'}
+                                                                        </td>
+                                                                        <td style={{ textAlign: 'right' }}>
+                                                                            {row.resolvedUrl || row.doc?.assetId ? (
+                                                                                <Button
+                                                                                    size="small"
+                                                                                    icon={<FilePdfOutlined />}
+                                                                                    onClick={() => handleOpenArchiveDoc(row.doc, row.resolvedUrl)}
+                                                                                >
+                                                                                    Xem tệp
+                                                                                </Button>
+                                                                            ) : (
+                                                                                <span style={{ color: 'var(--muted)', fontSize: 12 }}>Trống</span>
+                                                                            )}
+                                                                        </td>
+                                                                    </tr>
+                                                                ))}
+                                                            </tbody>
+                                                        </table>
+                                                    </div>
+
+                                                    <div className="md:hidden p-3 space-y-2.5">
+                                                        {archiveSlotRows.map((row) => (
+                                                            <div
+                                                                key={row.key}
+                                                                className="rounded-lg border border-slate-200 bg-slate-50/50 p-3 space-y-1.5 text-xs"
+                                                            >
+                                                                <div className="flex items-start justify-between gap-2">
+                                                                    <div>
+                                                                        <div className="font-bold text-slate-800">{row.label}</div>
+                                                                        <div className="text-[11px] text-slate-500">
+                                                                            <code>{row.key}</code>
                                                                         </div>
-                                                                    ) : (
-                                                                        <span style={{ color: 'var(--muted)', fontSize: 12 }}>Chưa có tệp</span>
+                                                                    </div>
+                                                                    {row.hasContent && (
+                                                                        <Tag color="cyan" className="m-0">v{row.versionNum}</Tag>
                                                                     )}
-                                                                </td>
-                                                                <td>
-                                                                    {hasContent ? (
-                                                                        <div>
-                                                                            <Tag color="cyan">v{versionNum}</Tag>
-                                                                            <span style={{ fontSize: 11.5, color: 'var(--muted)' }}>
-                                                                                {doc?.uploadedAt ? dayjs(doc.uploadedAt).format('DD/MM/YYYY HH:mm') : '—'}
-                                                                            </span>
-                                                                        </div>
-                                                                    ) : '—'}
-                                                                </td>
-                                                                <td style={{ textAlign: 'right' }}>
-                                                                    {resolvedUrl || doc?.assetId ? (
+                                                                </div>
+                                                                <div className="break-all text-slate-700">
+                                                                    {row.hasContent ? (
+                                                                        <span className="font-semibold">
+                                                                            {row.doc?.fileName || (row.key === 'DEMO_VIDEO' ? row.resolvedUrl : 'Tệp đính kèm')}
+                                                                        </span>
+                                                                    ) : (
+                                                                        <span className="text-slate-400 italic">Chưa có tệp</span>
+                                                                    )}
+                                                                </div>
+                                                                <div className="flex items-center justify-between gap-2 pt-1">
+                                                                    <span className="text-[11px] text-slate-500">
+                                                                        {row.hasContent && row.doc?.uploadedAt
+                                                                            ? dayjs(row.doc.uploadedAt).format('DD/MM/YYYY HH:mm')
+                                                                            : '—'}
+                                                                    </span>
+                                                                    {row.resolvedUrl || row.doc?.assetId ? (
                                                                         <Button
                                                                             size="small"
                                                                             icon={<FilePdfOutlined />}
-                                                                            onClick={async () => {
-                                                                                if (doc?.assetId) {
-                                                                                    try {
-                                                                                        const dl = await getAssetDownloadUrl(doc.assetId);
-                                                                                        window.open(dl.downloadUrl || dl.url, '_blank');
-                                                                                        return;
-                                                                                    } catch (err) {
-                                                                                        console.error('Failed to get asset download url:', err);
-                                                                                    }
-                                                                                }
-                                                                                if (resolvedUrl) {
-                                                                                    window.open(resolvedUrl, '_blank', 'noopener,noreferrer');
-                                                                                }
-                                                                            }}
+                                                                            onClick={() => handleOpenArchiveDoc(row.doc, row.resolvedUrl)}
                                                                         >
                                                                             Xem tệp
                                                                         </Button>
                                                                     ) : (
-                                                                        <span style={{ color: 'var(--muted)', fontSize: 12 }}>Trống</span>
+                                                                        <span className="text-slate-400">Trống</span>
                                                                     )}
-                                                                </td>
-                                                            </tr>
-                                                        );
-                                                    })}
-                                                </tbody>
-                                            </table>
-                                        </div>
+                                                                </div>
+                                                            </div>
+                                                        ))}
+                                                    </div>
+                                                </>
+                                            );
+                                        })()}
 
                                         {/* Auto-linked BM03 & BM04 Info */}
                                         <div style={{ padding: '12px 16px', background: '#F8FAFC', borderTop: '1px solid var(--border)', display: 'flex', gap: 16, flexWrap: 'wrap', fontSize: 12 }}>
@@ -1454,7 +1540,7 @@ export default function ProgressTrackingPage() {
                                                 onChange={(e) => setMentorReviewNotes(e.target.value)}
                                                 style={{ borderRadius: 8, resize: 'none' }}
                                             />
-                                            <div style={{ marginTop: 12, display: 'flex', justifyContent: 'flex-end', gap: 10 }}>
+                                            <div className="mt-3 flex flex-wrap justify-end gap-2.5">
                                                 <Button
                                                     danger
                                                     icon={<CloseCircleOutlined />}
@@ -1687,7 +1773,7 @@ export default function ProgressTrackingPage() {
                                     style={{ marginBottom: 14 }}
                                 />
                             )}
-                            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 14 }}>
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
                                 <div>
                                     <label style={{ fontWeight: 600, fontSize: 13, color: '#334155', display: 'block', marginBottom: 6 }}>
                                         Ngày gặp mặt:
@@ -1902,19 +1988,15 @@ export default function ProgressTrackingPage() {
 
                         {/* Modal Footer */}
                         <div
+                            className="flex flex-wrap justify-between items-center gap-2 bg-white border-t border-slate-200"
                             style={{
-                                padding: '14px 24px',
-                                background: '#FFFFFF',
-                                borderTop: '1px solid #E2E8F0',
-                                display: 'flex',
-                                justifyContent: 'space-between',
-                                alignItems: 'center',
+                                padding: isMobile ? '12px 16px' : '14px 24px',
                             }}
                         >
                             <div style={{ fontSize: 12, color: '#64748B' }}>
                                 Phiếu theo dõi tiến độ • Biên bản lưu trữ phục vụ bảo vệ đồ án
                             </div>
-                            <div style={{ display: 'flex', gap: 8 }}>
+                            <div className="flex flex-wrap gap-2 ml-auto">
                                 <Button onClick={() => setMeetingModalOpen(false)}>Hủy</Button>
                                 <Button
                                     type="primary"

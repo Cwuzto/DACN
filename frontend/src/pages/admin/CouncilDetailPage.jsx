@@ -902,7 +902,7 @@ export default function CouncilDetailPage({ forcedCouncilType }) {
                                 loading={submitLoading}
                                 disabled={isSemesterCompleted}
                             >
-                                Xác nhận phân công hội đồng
+                                Xác nhận phân công
                             </Button>
                         )}
                         {effectiveCouncilType === 'DEFENSE_COUNCIL' && canManageCouncil && !isSchedulePublished && isAssignmentConfirmed && (
@@ -913,7 +913,7 @@ export default function CouncilDetailPage({ forcedCouncilType }) {
                                 loading={submitLoading}
                                 disabled={isSemesterCompleted}
                             >
-                                Công bố lịch bảo vệ chia ca
+                                Công bố lịch bảo vệ
                             </Button>
                         )}
                         {effectiveCouncilType === 'DEFENSE_COUNCIL' && (
@@ -1192,6 +1192,7 @@ export default function CouncilDetailPage({ forcedCouncilType }) {
                     columns={columns}
                     dataSource={filteredRegistrations}
                     rowKey="id"
+                    scroll={{ x: 'max-content' }}
                     pagination={{ pageSize: 10, showSizeChanger: true }}
                     locale={{ emptyText: 'Chưa có sinh viên nào được phân công vào hội đồng này.' }}
                 />

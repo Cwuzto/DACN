@@ -104,8 +104,8 @@ export default function OverviewKpis({ summary, watchCount = 0 }) {
                     styles={{ body: { padding: '14px 16px' } }}
                 >
                     <div className="flex items-start justify-between gap-2">
-                        <div>
-                            <div className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+                        <div className="min-w-0 flex-1">
+                            <div className="text-xs font-semibold uppercase tracking-wide text-slate-500 break-words">
                                 {card.label}
                             </div>
                             <div className="text-2xl font-bold text-slate-900 mt-1 tabular-nums">

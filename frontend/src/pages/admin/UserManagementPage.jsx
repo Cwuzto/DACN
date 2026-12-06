@@ -53,6 +53,7 @@ import ExcelImportModal from '../../components/common/ExcelImportModal';
 import AuthorizedAction from '../../components/common/AuthorizedAction';
 import { canPerformFeatureAction } from '../../auth/policyEvaluator';
 import { LECTURER_DEPARTMENT_OPTIONS, STUDENT_MAJOR_OPTIONS } from '../../constants/academicUnits';
+import useMobileViewport from '../../hooks/useMobileViewport';
 
 const roleMap = {
     ADMIN: { label: 'Quản trị viên', color: 'error', badgeBg: 'bg-rose-50 text-rose-700 border-rose-200' },
@@ -127,6 +128,7 @@ const checkUserFormChanged = (initial, current) => {
 function UserManagementPage() {
     const user = useAuthStore(state => state.user);
     const scope = queryKeys.scope(user);
+    const { isMobile } = useMobileViewport();
     const userMutation = useUserMutation(scope);
     const [pageState, setPageState] = useState({ current: 1, pageSize: 10 });
     const [searchText, setSearchText] = useState('');
@@ -783,18 +785,18 @@ function UserManagementPage() {
 
                 {/* Filter Inputs Row */}
                 <div className="flex flex-wrap items-center justify-between gap-3">
-                    <div className="flex flex-wrap items-center gap-3 flex-1">
+                    <div className="flex flex-wrap items-center gap-3 flex-1 min-w-0">
                         <Input
                             placeholder="Tìm theo Mã số, Họ tên, Email trường, SĐT..."
                             prefix={<SearchOutlined className="text-slate-500" />}
-                            style={{ maxWidth: 360, minWidth: 240 }}
+                            className="w-full sm:w-[240px] sm:max-w-[360px] sm:flex-1 min-w-0"
                             value={searchText}
                             onChange={(event) => handleSearch(event.target.value)}
                             allowClear
                         />
                         <Select
                             placeholder="Bộ môn"
-                            style={{ minWidth: 200 }}
+                            className="w-full sm:w-[200px] min-w-0"
                             allowClear
                             value={departmentFilter}
                             onChange={(value) => { resetPage(); setDepartmentFilter(value || null); }}
@@ -805,7 +807,7 @@ function UserManagementPage() {
                         />
                         <Select
                             placeholder="Trạng thái tài khoản"
-                            style={{ minWidth: 160 }}
+                            className="w-full sm:w-[160px] min-w-0"
                             allowClear
                             value={statusFilter}
                             onChange={(value) => { resetPage(); setStatusFilter(value || null); }}
@@ -818,7 +820,7 @@ function UserManagementPage() {
                         {activeRole === 'STUDENT' && (
                             <Select
                                 placeholder="Trạng thái đồ án"
-                                style={{ minWidth: 200 }}
+                                className="w-full sm:w-[200px] min-w-0"
                                 allowClear
                                 value={accountRestrictedFilter}
                                 onChange={(value) => { resetPage(); setAccountRestrictedFilter(value ?? null); }}
@@ -889,7 +891,7 @@ function UserManagementPage() {
                 }
                 open={isDrawerOpen}
                 onClose={() => setIsDrawerOpen(false)}
-                size={520}
+                size={isMobile ? '100vw' : 520}
                 destroyOnHidden
             >
                 {drawerUser && (
@@ -929,7 +931,7 @@ function UserManagementPage() {
                         {drawerUser.role === 'STUDENT' && (
                             <div className="p-4 rounded-xl bg-emerald-50/60 border border-emerald-100 space-y-2">
                                 <span className="text-xs font-bold text-emerald-800 uppercase tracking-wider">Thông tin Sinh viên</span>
-                                <div className="grid grid-cols-2 gap-2 text-xs text-slate-700 pt-1">
+                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs text-slate-700 pt-1">
                                     <div><span className="text-slate-500 font-medium">Lớp:</span> <strong>{drawerUser.studentProfile?.className || '—'}</strong></div>
                                     <div><span className="text-slate-500 font-medium">Ngành:</span> <strong>{drawerUser.studentProfile?.major || '—'}</strong></div>
                                     <div><span className="text-slate-500 font-medium">Giới tính:</span> <strong>{drawerUser.studentProfile?.gender === 'MALE' ? 'Nam' : drawerUser.studentProfile?.gender === 'FEMALE' ? 'Nữ' : drawerUser.studentProfile?.gender === 'OTHER' ? 'Khác' : (drawerUser.studentProfile?.gender || '—')}</strong></div>
@@ -1003,7 +1005,7 @@ function UserManagementPage() {
                         {(canManageUser || canOpenPermForRecord(drawerUser)) && (
                             <div className="space-y-2 pt-4 border-t border-slate-200">
                                 <h4 className="text-xs font-bold text-slate-500 uppercase tracking-wider">Thao tác nhanh</h4>
-                                <div className="grid grid-cols-2 gap-2">
+                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                                     {canManageUser && (
                                         <Button
                                             icon={<EditOutlined />}
@@ -1111,7 +1113,7 @@ function UserManagementPage() {
                         <Radio.Group
                             optionType="button"
                             buttonStyle="solid"
-                            className="w-full grid grid-cols-3 text-center"
+                            className="w-full grid grid-cols-1 sm:grid-cols-3 text-center"
                             onChange={(e) => {
                                 const nextRole = e.target.value;
                                 if (nextRole === 'LECTURER' && !form.getFieldValue('maxStudents')) {

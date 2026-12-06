@@ -55,10 +55,12 @@ function NotificationsPage() {
     const [typeGroup, setTypeGroup] = useState('ALL');
     const [searchText, setSearchText] = useState('');
 
-    const unreadCount = useMemo(
-        () => notifications.filter((item) => !item.isRead).length,
-        [notifications]
-    );
+    const unreadCount = useMemo(() => {
+        if (typeof notificationsQuery.data?.unreadCount === 'number') {
+            return notificationsQuery.data.unreadCount;
+        }
+        return notifications.filter((item) => !item.isRead).length;
+    }, [notificationsQuery.data, notifications]);
 
     const readCount = notifications.length - unreadCount;
 
@@ -153,9 +155,9 @@ function NotificationsPage() {
     }, [notifications]);
 
     return (
-        <div className="space-y-5 pb-6">
+        <div className="space-y-4 sm:space-y-5 pb-6">
             {/* Compact Hero Header */}
-            <div className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-[#0F766E] via-[#0D9488] to-[#0E7490] px-6 py-5 text-white shadow-md">
+            <div className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-[#0F766E] via-[#0D9488] to-[#0E7490] px-4 sm:px-6 py-4 sm:py-5 text-white shadow-md">
                 <div className="pointer-events-none absolute -right-8 -top-8 h-36 w-36 rounded-full bg-white/10 blur-2xl" />
                 <div className="relative flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
                     <div className="flex items-center gap-4">
@@ -167,7 +169,12 @@ function NotificationsPage() {
                                 Hộp thư Thông báo
                             </h1>
                             <div className="flex flex-wrap items-center gap-2 mt-1.5">
-                                <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-white/20 text-white border border-white/25 tabular-nums">
+                                <span
+                                    role="status"
+                                    aria-live="polite"
+                                    aria-atomic="true"
+                                    className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-white/20 text-white border border-white/25 tabular-nums"
+                                >
                                     {unreadCount} chưa đọc
                                 </span>
                                 <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-black/15 text-teal-50 border border-white/15 tabular-nums">
@@ -178,11 +185,11 @@ function NotificationsPage() {
                     </div>
 
                     <div className="flex items-center gap-2 flex-wrap">
-                        {user?.role === 'ADMIN' && canManageNotifications && (
+                        {canManageNotifications && (
                             <Button
                                 icon={<SendOutlined />}
                                 onClick={() => navigate('/admin/notifications')}
-                                className="!bg-white/15 hover:!bg-white/25 !text-white !border-white/30 !rounded-xl !font-medium !shadow-none"
+                                className="!bg-white/15 hover:!bg-white/25 !text-white !border-white/30 !rounded-xl !font-medium !shadow-none min-h-[40px] sm:min-h-0"
                             >
                                 Trung tâm điều phối
                             </Button>
@@ -191,7 +198,7 @@ function NotificationsPage() {
                             icon={<ReloadOutlined />}
                             loading={notificationsQuery.isFetching}
                             onClick={() => notificationsQuery.refetch()}
-                            className="!bg-white/15 hover:!bg-white/25 !text-white !border-white/30 !rounded-xl !font-medium !shadow-none"
+                            className="!bg-white/15 hover:!bg-white/25 !text-white !border-white/30 !rounded-xl !font-medium !shadow-none min-h-[40px] sm:min-h-0"
                         >
                             Làm mới
                         </Button>
@@ -200,7 +207,7 @@ function NotificationsPage() {
                             onClick={markAllRead}
                             disabled={unreadCount === 0}
                             loading={notificationMutation.isPending}
-                            className="!bg-white hover:!bg-teal-50 !text-[#0F766E] !border-white !rounded-xl !font-semibold !shadow-xs disabled:!opacity-55"
+                            className="!bg-white hover:!bg-teal-50 !text-[#0F766E] !border-white !rounded-xl !font-semibold !shadow-xs disabled:!opacity-55 min-h-[40px] sm:min-h-0"
                         >
                             Đánh dấu tất cả đã đọc
                         </Button>
@@ -209,17 +216,19 @@ function NotificationsPage() {
             </div>
 
             {/* Filter & Search Bar */}
-            <div className="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-xs space-y-3.5">
+            <div className="bg-white rounded-2xl border border-slate-200/80 p-3.5 sm:p-4 shadow-xs space-y-3.5">
                 <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
-                    <Segmented
-                        value={readFilter}
-                        onChange={setReadFilter}
-                        options={[
-                            { label: `Tất cả (${notifications.length})`, value: 'all' },
-                            { label: `Chưa đọc (${unreadCount})`, value: 'unread' },
-                            { label: `Đã đọc (${readCount})`, value: 'read' },
-                        ]}
-                    />
+                    <div className="overflow-x-auto max-w-full">
+                        <Segmented
+                            value={readFilter}
+                            onChange={setReadFilter}
+                            options={[
+                                { label: `Tất cả (${notifications.length})`, value: 'all' },
+                                { label: `Chưa đọc (${unreadCount})`, value: 'unread' },
+                                { label: `Đã đọc (${readCount})`, value: 'read' },
+                            ]}
+                        />
+                    </div>
 
                     <Input
                         allowClear
@@ -241,7 +250,7 @@ function NotificationsPage() {
                                 key={group.key}
                                 type="button"
                                 onClick={() => setTypeGroup(group.key)}
-                                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold border transition-all cursor-pointer tabular-nums ${
+                                className={`inline-flex items-center gap-1.5 px-3 py-1.5 min-h-[40px] sm:min-h-0 rounded-full text-xs font-semibold border transition-all cursor-pointer tabular-nums ${
                                     isSelected
                                         ? group.activeChipClass
                                         : `${group.pillClass} hover:opacity-85`
@@ -359,7 +368,7 @@ function NotificationsPage() {
                                                             icon={<ArrowRightOutlined />}
                                                             iconPosition="end"
                                                             onClick={() => handleOpenDetail(notification)}
-                                                            className="!bg-[#0F766E] hover:!bg-[#0D9488] !rounded-lg !font-medium"
+                                                            className="!bg-[#0F766E] hover:!bg-[#0D9488] !rounded-lg !font-medium min-h-[40px] sm:min-h-0"
                                                         >
                                                             Xem chi tiết
                                                         </Button>
@@ -369,7 +378,7 @@ function NotificationsPage() {
                                                                 size="small"
                                                                 icon={<CheckOutlined />}
                                                                 onClick={() => markAsRead(notification.id)}
-                                                                className="!rounded-lg"
+                                                                className="!rounded-lg min-h-[40px] sm:min-h-0"
                                                             >
                                                                 Đánh dấu đã đọc
                                                             </Button>
@@ -388,7 +397,7 @@ function NotificationsPage() {
                                                                 danger
                                                                 type="text"
                                                                 icon={<DeleteOutlined />}
-                                                                className="!rounded-lg"
+                                                                className="!rounded-lg min-h-[40px] sm:min-h-0"
                                                             >
                                                                 Xóa
                                                             </Button>

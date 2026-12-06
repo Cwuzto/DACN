@@ -8,7 +8,7 @@ import {
 
 const { Text } = Typography;
 
-const GROUP_OPTIONS = [
+const BASE_GROUP_OPTIONS = [
     {
         value: 'QUICK_LINK',
         label: (
@@ -18,16 +18,6 @@ const GROUP_OPTIONS = [
             </div>
         ),
         description: 'Hiển thị dạng danh sách liên kết truy cập nhanh ở chân trang chủ.',
-    },
-    {
-        value: 'SOCIAL',
-        label: (
-            <div className="flex items-center gap-2">
-                <ShareAltOutlined className="text-emerald-500" />
-                <span>Mạng xã hội & Truyền thông</span>
-            </div>
-        ),
-        description: 'Hiển thị ở góc chân trang cạnh thông tin bản quyền (Facebook, YouTube, Cổng Đào tạo...).',
     },
     {
         value: 'LEGAL',
@@ -41,9 +31,23 @@ const GROUP_OPTIONS = [
     },
 ];
 
+const LEGACY_SOCIAL_OPTION = {
+    value: 'SOCIAL',
+    label: (
+        <div className="flex items-center gap-2">
+            <ShareAltOutlined className="text-emerald-500" />
+            <span>Mạng xã hội (Cũ)</span>
+        </div>
+    ),
+    description: 'Liên kết mạng xã hội nên được cấu hình trực tiếp trong tab Giao diện & Lộ trình.',
+};
+
 export default function LinkManager({ form }) {
     const selectedGroup = Form.useWatch('group', form) || 'QUICK_LINK';
-    const currentGroupMeta = GROUP_OPTIONS.find((g) => g.value === selectedGroup);
+    const groupOptions = selectedGroup === 'SOCIAL'
+        ? [...BASE_GROUP_OPTIONS, LEGACY_SOCIAL_OPTION]
+        : BASE_GROUP_OPTIONS;
+    const currentGroupMeta = groupOptions.find((g) => g.value === selectedGroup);
 
     return (
         <Form form={form} layout="vertical">
@@ -51,10 +55,10 @@ export default function LinkManager({ form }) {
                 type="info"
                 showIcon
                 icon={<LinkOutlined />}
-                title={<span className="text-xs font-semibold">Cấu hình liên kết ngoài hoặc điều hướng chân trang</span>}
+                title={<span className="text-xs font-semibold">Cấu hình liên kết chân trang (Footer)</span>}
                 description={
                     <span className="text-xs text-slate-600">
-                        {currentGroupMeta?.description || 'Liên kết sẽ tự động đồng bộ xuống khu vực Footer của Cổng thông tin công khai.'}
+                        {currentGroupMeta?.description || 'Liên kết nhanh và quy chế sẽ tự động đồng bộ xuống Footer của Portal. Lưu ý: Facebook, YouTube, Zalo được thiết lập trong tab Giao diện & Lộ trình.'}
                     </span>
                 }
                 className="mb-4 bg-slate-50 border-slate-200 rounded-lg text-xs"
@@ -92,7 +96,7 @@ export default function LinkManager({ form }) {
                     initialValue="QUICK_LINK"
                     rules={[{ required: true, message: 'Chọn nhóm liên kết.' }]}
                 >
-                    <Select options={GROUP_OPTIONS} />
+                    <Select options={groupOptions} />
                 </Form.Item>
 
                 <Form.Item

@@ -6,7 +6,6 @@ import {
     message,
     Tag,
     Input,
-    Space,
     Descriptions,
 } from 'antd';
 import {
@@ -302,7 +301,7 @@ export default function StudentArchiveActions({
             )}
 
             {/* Action Bar */}
-            <Space orientation="horizontal" size="small" wrap>
+            <div className="flex flex-wrap items-center gap-2">
                 {/* Pre-Defense Archive Submission Buttons */}
                 {isPreDefenseEligible && (
                     <>
@@ -310,13 +309,14 @@ export default function StudentArchiveActions({
                             type="primary"
                             icon={<CloudUploadOutlined />}
                             onClick={() => setSubmissionModalOpen(true)}
-                            className="bg-teal-700 hover:bg-teal-800"
+                            className="bg-teal-700 hover:bg-teal-800 min-h-[40px] sm:min-h-0"
                         >
                             Nộp báo cáo trước bảo vệ
                         </Button>
                         <Button
                             icon={<LinkOutlined />}
                             onClick={() => setPreDefenseModalOpen(true)}
+                            className="min-h-[40px] sm:min-h-0"
                         >
                             Nộp nhanh bằng đường dẫn
                         </Button>
@@ -330,13 +330,14 @@ export default function StudentArchiveActions({
                             type="primary"
                             icon={<CloudUploadOutlined />}
                             onClick={() => setFinalArchiveModalOpen(true)}
-                            className="bg-teal-700 hover:bg-teal-800"
+                            className="bg-teal-700 hover:bg-teal-800 min-h-[40px] sm:min-h-0"
                         >
                             Nộp hồ sơ lưu chiểu
                         </Button>
                         <Button
                             icon={<CloudUploadOutlined />}
                             onClick={() => setSubmissionModalOpen(true)}
+                            className="min-h-[40px] sm:min-h-0"
                         >
                             Cổng nộp 4 tệp chi tiết
                         </Button>
@@ -348,6 +349,7 @@ export default function StudentArchiveActions({
                     <Button
                         icon={<EyeOutlined />}
                         onClick={() => setArchiveDetailModalOpen(true)}
+                        className="min-h-[40px] sm:min-h-0"
                     >
                         Xem tình trạng lưu chiểu
                     </Button>
@@ -358,12 +360,12 @@ export default function StudentArchiveActions({
                     <Button
                         icon={<SafetyCertificateOutlined />}
                         onClick={handleViewCertificate}
-                        className="border-emerald-600 text-emerald-700 hover:bg-emerald-50"
+                        className="border-emerald-600 text-emerald-700 hover:bg-emerald-50 min-h-[40px] sm:min-h-0"
                     >
                         Xem giấy xác nhận hoàn thành
                     </Button>
                 )}
-            </Space>
+            </div>
 
             {/* Modal Nộp Hồ Sơ Sơ Bộ Trước Bảo Vệ */}
             <Modal
@@ -376,8 +378,12 @@ export default function StudentArchiveActions({
                 open={preDefenseModalOpen}
                 onCancel={() => setPreDefenseModalOpen(false)}
                 footer={
-                    <div className="flex justify-end gap-2">
-                        <Button icon={<CloseOutlined />} onClick={() => setPreDefenseModalOpen(false)}>
+                    <div className="flex flex-wrap justify-end gap-2">
+                        <Button
+                            icon={<CloseOutlined />}
+                            onClick={() => setPreDefenseModalOpen(false)}
+                            className="min-h-[40px] sm:min-h-0"
+                        >
                             Đóng
                         </Button>
                         <Button
@@ -385,7 +391,7 @@ export default function StudentArchiveActions({
                             icon={<UploadOutlined />}
                             loading={submittingPreDefense}
                             onClick={handleSubmitPreDefense}
-                            className="bg-teal-700 hover:bg-teal-800"
+                            className="bg-teal-700 hover:bg-teal-800 min-h-[40px] sm:min-h-0"
                         >
                             Gửi hồ sơ sơ bộ
                         </Button>
@@ -484,8 +490,12 @@ export default function StudentArchiveActions({
                 open={finalArchiveModalOpen}
                 onCancel={() => setFinalArchiveModalOpen(false)}
                 footer={
-                    <div className="flex justify-end gap-2">
-                        <Button icon={<CloseOutlined />} onClick={() => setFinalArchiveModalOpen(false)}>
+                    <div className="flex flex-wrap justify-end gap-2">
+                        <Button
+                            icon={<CloseOutlined />}
+                            onClick={() => setFinalArchiveModalOpen(false)}
+                            className="min-h-[40px] sm:min-h-0"
+                        >
                             Đóng
                         </Button>
                         <Button
@@ -493,7 +503,7 @@ export default function StudentArchiveActions({
                             icon={<CloudUploadOutlined />}
                             loading={submittingFinalArchive}
                             onClick={handleSubmitFinalArchive}
-                            className="bg-teal-700 hover:bg-teal-800"
+                            className="bg-teal-700 hover:bg-teal-800 min-h-[40px] sm:min-h-0"
                         >
                             Gửi hồ sơ lưu chiểu
                         </Button>
@@ -589,17 +599,21 @@ export default function StudentArchiveActions({
                 open={archiveDetailModalOpen}
                 onCancel={() => setArchiveDetailModalOpen(false)}
                 footer={
-                    <div className="flex justify-between items-center w-full">
+                    <div className="flex flex-wrap justify-between items-center gap-2 w-full">
                         {isCompletedOrHasCertificate && (
                             <Button
                                 icon={<SafetyCertificateOutlined />}
                                 onClick={handleViewCertificate}
-                                className="border-emerald-600 text-emerald-700"
+                                className="border-emerald-600 text-emerald-700 min-h-[40px] sm:min-h-0"
                             >
                                 Xem giấy xác nhận
                             </Button>
                         )}
-                        <Button icon={<CloseOutlined />} onClick={() => setArchiveDetailModalOpen(false)}>
+                        <Button
+                            icon={<CloseOutlined />}
+                            onClick={() => setArchiveDetailModalOpen(false)}
+                            className="min-h-[40px] sm:min-h-0"
+                        >
                             Đóng
                         </Button>
                     </div>

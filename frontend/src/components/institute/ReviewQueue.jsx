@@ -1,6 +1,5 @@
 import { useState, useEffect, useMemo, useRef } from 'react';
 import {
-    Table,
     Tag,
     Button,
     Space,
@@ -28,6 +27,9 @@ import { useQueryClient } from '@tanstack/react-query';
 import BM02ReviewDrawer from '../admin/BM02ReviewDrawer';
 import CheckpointAppealReviewModal from '../admin/CheckpointAppealReviewModal';
 import BM04PrintSheet from '../prints/BM04PrintSheet';
+import ResponsiveA4Preview from '../prints/ResponsiveA4Preview';
+import ResponsiveTable from '../common/ResponsiveTable';
+import useMobileViewport from '../../hooks/useMobileViewport';
 import { useManualReviewMutation, manualReviewKeys } from '../../queries/manualReviewQueries';
 import { useBm02BatchApproveMutation } from '../../queries/bm02VerificationQueries';
 import { invalidateInstituteOperations } from '../../queries/instituteOperationsQueries';
@@ -159,6 +161,7 @@ export default function ReviewQueue({
     selectedResourceId,
 }) {
     const queryClient = useQueryClient();
+    const { isMobile, isCompact } = useMobileViewport();
     const manualReviewMutation = useManualReviewMutation(scope);
     const batchApproveMutation = useBm02BatchApproveMutation(scope);
 
@@ -383,6 +386,122 @@ export default function ReviewQueue({
         }
     };
 
+    const renderDueAt = (dueAt) => {
+        if (!dueAt) {
+            return <Text type="secondary">Không giới hạn</Text>;
+        }
+        const parsed = dayjs(dueAt);
+        const isOverdue = parsed.isValid() && parsed.isBefore(dayjs());
+        return (
+            <Space size={4} wrap>
+                <ClockCircleOutlined className={isOverdue ? 'text-red-500' : 'text-slate-400'} />
+                <Text type={isOverdue ? 'danger' : undefined}>
+                    {parsed.isValid() ? parsed.format('DD/MM/YYYY HH:mm') : dueAt}
+                </Text>
+                {isOverdue && <Tag color="red">Quá hạn</Tag>}
+            </Space>
+        );
+    };
+
+    const renderRowActions = (record, isMobileCard = false) => {
+        const actions = Array.isArray(record.allowedActions) ? record.allowedActions : [];
+        const canPreviewBm04 = record.kind === 'BM04_REJECTION_REVIEW' && Boolean(record.registrationId);
+
+        if (actions.length === 0 && !canPreviewBm04) {
+            return <Text type="secondary">Chỉ xem</Text>;
+        }
+
+        const btnSize = isMobileCard ? 'middle' : 'small';
+        const btnTouchClass = isMobileCard ? 'min-h-[40px]' : '';
+
+        return (
+            <Space wrap size="small" className={isMobileCard ? 'w-full' : undefined}>
+                {record.kind === 'BM02_REVIEW' &&
+                    (actions.includes('APPROVE_BM02') ||
+                        actions.includes('REQUEST_BM02_REVISION') ||
+                        actions.includes('MARK_BM02_EXCEPTION') ||
+                        actions.includes('REVIEW_BM02')) && (
+                        <Button
+                            type="primary"
+                            size={btnSize}
+                            icon={<FileTextOutlined />}
+                            loading={loadingBm02Id === record.id}
+                            className={btnTouchClass}
+                            onClick={() => handleOpenBm02(record)}
+                        >
+                            Thẩm định đơn
+                        </Button>
+                    )}
+
+                {record.kind === 'BM03_STOP_REVIEW' && actions.includes('REQUEST_MORE_INFO') && (
+                    <Button
+                        size={btnSize}
+                        icon={<InfoCircleOutlined />}
+                        className={btnTouchClass}
+                        onClick={() => openMoreInfoModal(record, 'BM03')}
+                    >
+                        Yêu cầu bổ sung
+                    </Button>
+                )}
+                {record.kind === 'BM03_STOP_REVIEW' && actions.includes('DECIDE_STOP_REVIEW') && (
+                    <Button
+                        type="primary"
+                        size={btnSize}
+                        icon={<CheckCircleOutlined />}
+                        className={btnTouchClass}
+                        onClick={() => openDecisionModal(record, 'BM03')}
+                    >
+                        Quyết định dừng
+                    </Button>
+                )}
+
+                {canPreviewBm04 && (
+                    <Button
+                        size={btnSize}
+                        icon={<EyeOutlined />}
+                        className={btnTouchClass}
+                        onClick={() => handleOpenBm04Preview(record)}
+                    >
+                        Xem Phiếu nhận xét
+                    </Button>
+                )}
+                {record.kind === 'BM04_REJECTION_REVIEW' && actions.includes('REQUEST_MORE_INFO') && (
+                    <Button
+                        size={btnSize}
+                        icon={<InfoCircleOutlined />}
+                        className={btnTouchClass}
+                        onClick={() => openMoreInfoModal(record, 'BM04')}
+                    >
+                        Yêu cầu bổ sung
+                    </Button>
+                )}
+                {record.kind === 'BM04_REJECTION_REVIEW' && actions.includes('DECIDE_DEFENSE_REVIEW') && (
+                    <Button
+                        type="primary"
+                        size={btnSize}
+                        icon={<CheckCircleOutlined />}
+                        className={btnTouchClass}
+                        onClick={() => openDecisionModal(record, 'BM04')}
+                    >
+                        Quyết định bảo vệ
+                    </Button>
+                )}
+
+                {record.kind === 'SIGNATURE_APPEAL_REVIEW' && actions.includes('REVIEW_SIGNATURE_APPEAL') && (
+                    <Button
+                        type="primary"
+                        size={btnSize}
+                        icon={<SafetyCertificateOutlined />}
+                        className={btnTouchClass}
+                        onClick={() => handleOpenAppeal(record)}
+                    >
+                        Thẩm định khiếu nại
+                    </Button>
+                )}
+            </Space>
+        );
+    };
+
     const columns = [
         {
             title: 'Loại hồ sơ',
@@ -420,22 +539,7 @@ export default function ReviewQueue({
             dataIndex: 'dueAt',
             key: 'dueAt',
             width: 160,
-            render: (dueAt) => {
-                if (!dueAt) {
-                    return <Text type="secondary">Không giới hạn</Text>;
-                }
-                const parsed = dayjs(dueAt);
-                const isOverdue = parsed.isValid() && parsed.isBefore(dayjs());
-                return (
-                    <Space size={4}>
-                        <ClockCircleOutlined className={isOverdue ? 'text-red-500' : 'text-slate-400'} />
-                        <Text type={isOverdue ? 'danger' : undefined}>
-                            {parsed.isValid() ? parsed.format('DD/MM/YYYY HH:mm') : dueAt}
-                        </Text>
-                        {isOverdue && <Tag color="red">Quá hạn</Tag>}
-                    </Space>
-                );
-            },
+            render: (dueAt) => renderDueAt(dueAt),
         },
         {
             title: 'Trạng thái',
@@ -450,95 +554,8 @@ export default function ReviewQueue({
         {
             title: 'Thao tác',
             key: 'actions',
-            width: 300,
-            render: (_, record) => {
-                const actions = Array.isArray(record.allowedActions) ? record.allowedActions : [];
-                const canPreviewBm04 = record.kind === 'BM04_REJECTION_REVIEW' && Boolean(record.registrationId);
-
-                if (actions.length === 0 && !canPreviewBm04) {
-                    return <Text type="secondary">Chỉ xem</Text>;
-                }
-
-                return (
-                    <Space wrap size="small">
-                        {record.kind === 'BM02_REVIEW' &&
-                            (actions.includes('APPROVE_BM02') ||
-                                actions.includes('REQUEST_BM02_REVISION') ||
-                                actions.includes('MARK_BM02_EXCEPTION') ||
-                                actions.includes('REVIEW_BM02')) && (
-                                <Button
-                                    type="primary"
-                                    size="small"
-                                    icon={<FileTextOutlined />}
-                                    loading={loadingBm02Id === record.id}
-                                    onClick={() => handleOpenBm02(record)}
-                                >
-                                    Thẩm định Đơn đăng ký đề tài ĐATN
-                                </Button>
-                            )}
-
-                        {record.kind === 'BM03_STOP_REVIEW' && actions.includes('REQUEST_MORE_INFO') && (
-                            <Button
-                                size="small"
-                                icon={<InfoCircleOutlined />}
-                                onClick={() => openMoreInfoModal(record, 'BM03')}
-                            >
-                                Yêu cầu bổ sung
-                            </Button>
-                        )}
-                        {record.kind === 'BM03_STOP_REVIEW' && actions.includes('DECIDE_STOP_REVIEW') && (
-                            <Button
-                                type="primary"
-                                size="small"
-                                icon={<CheckCircleOutlined />}
-                                onClick={() => openDecisionModal(record, 'BM03')}
-                            >
-                                Quyết định dừng
-                            </Button>
-                        )}
-
-                        {canPreviewBm04 && (
-                            <Button
-                                size="small"
-                                icon={<EyeOutlined />}
-                                onClick={() => handleOpenBm04Preview(record)}
-                            >
-                                Xem Phiếu nhận xét
-                            </Button>
-                        )}
-                        {record.kind === 'BM04_REJECTION_REVIEW' && actions.includes('REQUEST_MORE_INFO') && (
-                            <Button
-                                size="small"
-                                icon={<InfoCircleOutlined />}
-                                onClick={() => openMoreInfoModal(record, 'BM04')}
-                            >
-                                Yêu cầu bổ sung
-                            </Button>
-                        )}
-                        {record.kind === 'BM04_REJECTION_REVIEW' && actions.includes('DECIDE_DEFENSE_REVIEW') && (
-                            <Button
-                                type="primary"
-                                size="small"
-                                icon={<CheckCircleOutlined />}
-                                onClick={() => openDecisionModal(record, 'BM04')}
-                            >
-                                Quyết định bảo vệ
-                            </Button>
-                        )}
-
-                        {record.kind === 'SIGNATURE_APPEAL_REVIEW' && actions.includes('REVIEW_SIGNATURE_APPEAL') && (
-                            <Button
-                                type="primary"
-                                size="small"
-                                icon={<SafetyCertificateOutlined />}
-                                onClick={() => handleOpenAppeal(record)}
-                            >
-                                Thẩm định khiếu nại
-                            </Button>
-                        )}
-                    </Space>
-                );
-            },
+            width: 260,
+            render: (_, record) => renderRowActions(record, false),
         },
     ];
 
@@ -564,10 +581,11 @@ export default function ReviewQueue({
                             </Tag>
                         )}
                     </div>
-                    <Space wrap size="small">
+                    <Space wrap size="small" className="w-full sm:w-auto">
                         <Button
-                            size="small"
+                            size={isMobile ? 'middle' : 'small'}
                             icon={<CheckCircleOutlined />}
+                            className="min-h-[40px] sm:min-h-0"
                             onClick={() => {
                                 if (allApprovableSelected) {
                                     setSelectedRowKeys([]);
@@ -588,63 +606,101 @@ export default function ReviewQueue({
                         >
                             <Button
                                 type="primary"
-                                size="small"
+                                size={isMobile ? 'middle' : 'small'}
                                 icon={<SafetyCertificateOutlined />}
                                 disabled={selectedRowKeys.length === 0}
                                 loading={batchApproveMutation.isPending}
-                                className="bg-teal-600 hover:bg-teal-700 border-teal-600 font-medium shadow-xs"
+                                className="min-h-[40px] sm:min-h-0 bg-teal-600 hover:bg-teal-700 border-teal-600 font-medium shadow-xs"
                             >
-                                Ký &amp; Chấp thuận hàng loạt ({selectedRowKeys.length})
+                                Duyệt hàng loạt ({selectedRowKeys.length})
                             </Button>
                         </Popconfirm>
                     </Space>
                 </div>
             )}
 
-            <div className="overflow-x-auto">
-                <Table
-                    rowKey="id"
-                    columns={columns}
-                    dataSource={items}
-                    loading={loading}
-                    scroll={{ x: 760 }}
-                    rowSelection={
-                        approvableBm02Items.length > 0
-                            ? {
-                                  selectedRowKeys,
-                                  onChange: (keys) => setSelectedRowKeys(keys),
-                                  getCheckboxProps: (record) => ({
-                                      disabled: !(
-                                          record.kind === 'BM02_REVIEW'
-                                          && Array.isArray(record.allowedActions)
-                                          && record.allowedActions.includes('APPROVE_BM02')
-                                          && Boolean(record.resourceId)
-                                      ),
-                                  }),
-                              }
-                            : undefined
-                    }
-                    rowClassName={(record) =>
-                        selectedKind &&
-                        selectedResourceId &&
-                        record.kind === selectedKind &&
-                        String(record.resourceId) === String(selectedResourceId)
-                            ? 'bg-amber-50'
-                            : ''
-                    }
-                    pagination={
-                        pagination
-                            ? {
-                                  current: pagination.page,
-                                  pageSize: pagination.pageSize,
-                                  total: pagination.total,
-                                  onChange: onPageChange,
-                                  showSizeChanger: false,
-                              }
-                            : false
-                    }
-                />
-            </div>
+            <ResponsiveTable
+                rowKey="id"
+                columns={columns}
+                dataSource={items}
+                loading={loading}
+                scroll={{ x: 760 }}
+                rowSelection={
+                    approvableBm02Items.length > 0
+                        ? {
+                              selectedRowKeys,
+                              onChange: (keys) => setSelectedRowKeys(keys),
+                              getCheckboxProps: (record) => ({
+                                  disabled: !(
+                                      record.kind === 'BM02_REVIEW'
+                                      && Array.isArray(record.allowedActions)
+                                      && record.allowedActions.includes('APPROVE_BM02')
+                                      && Boolean(record.resourceId)
+                                  ),
+                              }),
+                          }
+                        : undefined
+                }
+                rowClassName={(record) =>
+                    selectedKind &&
+                    selectedResourceId &&
+                    record.kind === selectedKind &&
+                    String(record.resourceId) === String(selectedResourceId)
+                        ? 'bg-amber-50'
+                        : ''
+                }
+                pagination={
+                    pagination
+                        ? {
+                              current: pagination.page,
+                              pageSize: pagination.pageSize,
+                              total: pagination.total,
+                              onChange: onPageChange,
+                              showSizeChanger: false,
+                          }
+                        : false
+                }
+                mobileCardRender={(record, { checkbox }) => {
+                    const kindCfg = KIND_LABELS[record.kind] || { text: record.kind, color: 'default' };
+                    const statusCfg = STATUS_LABELS[record.status] || { text: record.status, color: 'default' };
+                    const isHighlighted = Boolean(
+                        selectedKind
+                        && selectedResourceId
+                        && record.kind === selectedKind
+                        && String(record.resourceId) === String(selectedResourceId),
+                    );
+                    return (
+                        <div className={`space-y-2.5 ${isHighlighted ? 'rounded-lg bg-amber-50/70 -m-1 p-1' : ''}`}>
+                            <div className="flex items-start justify-between gap-2">
+                                <div className="flex items-start gap-2 min-w-0 flex-wrap">
+                                    {checkbox && <span className="pt-0.5 shrink-0">{checkbox}</span>}
+                                    <Tag color={kindCfg.color} className="m-0 whitespace-normal">{kindCfg.text}</Tag>
+                                </div>
+                                <Tag color={statusCfg.color} className="m-0 shrink-0">{statusCfg.text}</Tag>
+                            </div>
+
+                            <div className="space-y-1 min-w-0">
+                                <div className="font-semibold text-sm text-slate-900 leading-snug break-words">
+                                    {formatQueueTitle(record.title)}
+                                </div>
+                                {record.subtitle && (
+                                    <div className="text-xs text-slate-600 break-words">
+                                        {record.subtitle}
+                                    </div>
+                                )}
+                                <div className="flex flex-wrap items-center gap-2 pt-0.5 text-xs">
+                                    {record.department && <Tag className="m-0">{record.department}</Tag>}
+                                    <span className="text-slate-500">Hạn: {renderDueAt(record.dueAt)}</span>
+                                </div>
+                            </div>
+
+                            <div className="pt-2 border-t border-slate-100">
+                                {renderRowActions(record, true)}
+                            </div>
+                        </div>
+                    );
+                }}
+            />
 
             <BM02ReviewDrawer
                 open={bm02DrawerOpen}
@@ -733,7 +789,7 @@ export default function ReviewQueue({
             <Modal
                 open={bm04PreviewModal.open}
                 onCancel={() => setBm04PreviewModal({ open: false, loading: false, error: null, data: null, item: null })}
-                width={900}
+                width={isCompact ? 'calc(100vw - 16px)' : 900}
                 centered
                 destroyOnHidden
                 title={(
@@ -742,7 +798,7 @@ export default function ReviewQueue({
                             <FileTextOutlined className="text-sm" />
                         </span>
                         <div className="min-w-0">
-                            <div className="font-semibold text-[#1E293B] text-base leading-tight truncate">
+                            <div className="font-semibold text-[#1E293B] text-sm sm:text-base leading-tight truncate">
                                 Xem Phiếu nhận xét Đồ án tốt nghiệp
                             </div>
                             {bm04PreviewModal.item?.subtitle && (
@@ -753,23 +809,26 @@ export default function ReviewQueue({
                         </div>
                     </div>
                 )}
-                footer={[
-                    <Button
-                        key="print"
-                        icon={<PrinterOutlined />}
-                        disabled={bm04PreviewModal.loading || !bm04PreviewModal.data}
-                        onClick={handlePrintBm04Preview}
-                    >
-                        In / Lưu PDF
-                    </Button>,
-                    <Button
-                        key="close"
-                        icon={<CloseOutlined />}
-                        onClick={() => setBm04PreviewModal({ open: false, loading: false, error: null, data: null, item: null })}
-                    >
-                        Đóng
-                    </Button>,
-                ]}
+                footer={(
+                    <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2">
+                        <Button
+                            icon={<CloseOutlined />}
+                            className="w-full sm:w-auto min-h-[40px] sm:min-h-0"
+                            onClick={() => setBm04PreviewModal({ open: false, loading: false, error: null, data: null, item: null })}
+                        >
+                            Đóng
+                        </Button>
+                        <Button
+                            type="primary"
+                            icon={<PrinterOutlined />}
+                            className="w-full sm:w-auto min-h-[40px] sm:min-h-0"
+                            disabled={bm04PreviewModal.loading || !bm04PreviewModal.data}
+                            onClick={handlePrintBm04Preview}
+                        >
+                            In / Lưu PDF
+                        </Button>
+                    </div>
+                )}
             >
                 {bm04PreviewModal.loading ? (
                     <div className="flex flex-col items-center justify-center min-h-[55vh] gap-3">
@@ -793,17 +852,15 @@ export default function ReviewQueue({
                                 description={bm04PreviewModal.data.mismatchReason}
                             />
                         )}
-                        <div className="rounded-xl border border-[#E4E5E7] bg-[#F8FAFC] p-4 overflow-y-auto max-h-[70vh]">
-                            <div className="mx-auto origin-top" style={{ zoom: 0.78 }}>
-                                <div ref={bm04PrintWrapperRef}>
-                                    <BM04PrintSheet
-                                        evaluation={bm04PreviewModal.data || {}}
-                                        registration={bm04PreviewModal.data?.registration || {}}
-                                        evaluatorRole="MENTOR"
-                                    />
-                                </div>
+                        <ResponsiveA4Preview maxScale={0.85} minHeight="52vh" maxHeight="70vh">
+                            <div ref={bm04PrintWrapperRef}>
+                                <BM04PrintSheet
+                                    evaluation={bm04PreviewModal.data || {}}
+                                    registration={bm04PreviewModal.data?.registration || {}}
+                                    evaluatorRole="MENTOR"
+                                />
                             </div>
-                        </div>
+                        </ResponsiveA4Preview>
                     </div>
                 )}
             </Modal>

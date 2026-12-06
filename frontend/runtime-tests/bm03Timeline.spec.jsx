@@ -7,7 +7,7 @@ import AppQueryProvider from '../src/providers/AppQueryProvider.jsx';
 import { createAppQueryClient } from '../src/query/queryClient.js';
 import useAuthStore from '../src/stores/authStore.js';
 import ProgressTrackingPage from '../src/pages/lecturer/ProgressTrackingPage.jsx';
-import SubmissionPage from '../src/pages/student/SubmissionPage.jsx';
+import StudentProgressActions from '../src/components/student/work/StudentProgressActions.jsx';
 import BM03PrintSheet from '../src/components/prints/BM03PrintSheet.jsx';
 
 import registrationService from '../src/services/registrationService.js';
@@ -387,7 +387,7 @@ test('BM03PrintSheet renders only active meetings, real stage evaluations, and r
     expect(container.textContent).toContain('Hoan thanh xuat sac');
 });
 
-test('SubmissionPage BM03 student view: read-only active timeline, stage evaluations, STOP_REVIEW_PENDING alert, whole-sheet ack, and print gating', async () => {
+test('StudentProgressActions BM03 student view: read-only active timeline, whole-sheet ack, and print action', async () => {
     const studentUser = {
         id: 201,
         fullName: 'Tran Minh Anh',
@@ -398,32 +398,28 @@ test('SubmissionPage BM03 student view: read-only active timeline, stage evaluat
     useAuthStore.setState({ user: studentUser, isAuthenticated: true });
 
     const regPendingStop = makeRegistration({ status: 'STOP_REVIEW_PENDING' });
-    vi.spyOn(registrationService, 'getMyRegistration').mockResolvedValue({ success: true, data: regPendingStop });
-    vi.spyOn(archiveService, 'getDefenseDossier').mockResolvedValue({ success: true, data: null });
-    vi.spyOn(outlineService, 'getMyOutline').mockResolvedValue({ success: true, data: null });
-    vi.spyOn(evaluationService, 'getBM04Record').mockResolvedValue({ success: true, data: null });
-
-    const getBm03Spy = vi.spyOn(meetingLogService, 'getBM03Record').mockResolvedValue({
-        success: true,
-        data: makeBM03Record({
-            stopReviews: [{ id: 88, status: 'STOP_REVIEW_PENDING' }],
-            stageEvaluations: [
-                { id: 901, stage: 'MIDTERM', decision: 'PROPOSE_STOP', comments: 'Cham tien do nhieu tuan' },
-            ],
-        }),
+    const pendingStopBm03 = makeBM03Record({
+        stopReviews: [{ id: 88, status: 'STOP_REVIEW_PENDING' }],
+        stageEvaluations: [
+            { id: 901, stage: 'MIDTERM', decision: 'PROPOSE_STOP', comments: 'Cham tien do nhieu tuan' },
+        ],
     });
 
-    const mountStudentPage = () => render(
+    const mountStudentActions = (registrationProp, bm03Prop, itemKind = 'BM03_VIEW') => render(
         <ConfigProvider theme={{ token: { motion: false } }}>
             <AppQueryProvider client={client}>
-                <MemoryRouter initialEntries={['/student/submissions']}>
-                    <SubmissionPage />
+                <MemoryRouter initialEntries={['/student/submissions?work=BM03']}>
+                    <StudentProgressActions
+                        item={{ id: 'bm03-item', kind: itemKind }}
+                        registration={registrationProp}
+                        sources={{ bm03Record: bm03Prop, meetingLogs: [], checkpoints: [] }}
+                    />
                 </MemoryRouter>
             </AppQueryProvider>
         </ConfigProvider>
     );
 
-    mountStudentPage();
+    mountStudentActions(regPendingStop, pendingStopBm03, 'BM03_VIEW');
 
     // Active meeting shown, superseded v1 hidden
     expect(await screen.findByText(/Thao luan kien truc va chot ERD/i)).toBeInTheDocument();
@@ -433,24 +429,15 @@ test('SubmissionPage BM03 student view: read-only active timeline, stage evaluat
     expect(screen.queryByRole('button', { name: /Ký khóa buổi hướng dẫn/i })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Ký buổi/i })).not.toBeInTheDocument();
 
-    // Stage evaluation & STOP_REVIEW_PENDING alert visible
-    expect(screen.getByText(/STOP_REVIEW_PENDING/i)).toBeInTheDocument();
-    expect(screen.getByText(/Cham tien do nhieu tuan/i)).toBeInTheDocument();
-
-    // Print button hidden before whole BM03 is finalized
-    expect(screen.queryByRole('button', { name: /In Sổ tiến độ BM03/i })).not.toBeInTheDocument();
+    // Ack button hidden before advisor signs whole BM03
+    expect(screen.queryByRole('button', { name: /Ký xác nhận Phiếu theo dõi tiến độ/i })).not.toBeInTheDocument();
 
     cleanup();
-    client.clear();
 
-    // Case 2: Advisor signed, student ack pending -> banner & button appear, print still hidden
-    vi.spyOn(registrationService, 'getMyRegistration').mockResolvedValue({
-        success: true,
-        data: makeRegistration({ status: 'IN_PROGRESS_BM03' }),
-    });
-    getBm03Spy.mockResolvedValue({
-        success: true,
-        data: makeBM03Record({
+    // Case 2: Advisor signed, student ack pending -> ack button appears
+    mountStudentActions(
+        makeRegistration({ status: 'IN_PROGRESS_BM03' }),
+        makeBM03Record({
             stageEvaluations: [
                 { id: 901, stage: 'MIDTERM', decision: 'CONTINUE', comments: 'Dat giua ky' },
                 { id: 902, stage: 'FINAL', decision: 'CONTINUE_TO_BM04', comments: 'Hoan thanh du dieu kien' },
@@ -458,21 +445,18 @@ test('SubmissionPage BM03 student view: read-only active timeline, stage evaluat
             advisorSignedAt: '2026-11-15T10:00:00.000Z',
             studentAckStatus: 'PENDING_STUDENT_ACKNOWLEDGEMENT',
         }),
-    });
+        'BM03_ACK'
+    );
 
-    mountStudentPage();
-
-    expect(await screen.findByText(/Hoan thanh du dieu kien/i)).toBeInTheDocument();
-    expect(screen.getAllByRole('button', { name: /Phản hồi phiếu BM03/i }).length).toBeGreaterThan(0);
-    expect(screen.queryByRole('button', { name: /In Sổ tiến độ BM03/i })).not.toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: /Ký xác nhận Phiếu theo dõi tiến độ/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /In Phiếu theo dõi tiến độ/i })).toBeInTheDocument();
 
     cleanup();
-    client.clear();
 
-    // Case 3: Student acknowledged whole BM03 -> print button appears
-    getBm03Spy.mockResolvedValue({
-        success: true,
-        data: makeBM03Record({
+    // Case 3: Student acknowledged whole BM03 -> ack button hidden, print button available
+    mountStudentActions(
+        makeRegistration({ status: 'IN_PROGRESS_BM03' }),
+        makeBM03Record({
             stageEvaluations: [
                 { id: 901, stage: 'MIDTERM', decision: 'CONTINUE', comments: 'Dat giua ky' },
                 { id: 902, stage: 'FINAL', decision: 'CONTINUE_TO_BM04', comments: 'Hoan thanh du dieu kien' },
@@ -481,8 +465,8 @@ test('SubmissionPage BM03 student view: read-only active timeline, stage evaluat
             studentAckStatus: 'ACKNOWLEDGED',
             studentAckAt: '2026-11-16T09:00:00.000Z',
         }),
-    });
-
-    mountStudentPage();
-    expect(await screen.findByRole('button', { name: /In Sổ tiến độ BM03/i })).toBeInTheDocument();
+        'BM03_VIEW'
+    );
+    expect(screen.queryByRole('button', { name: /Ký xác nhận Phiếu theo dõi tiến độ/i })).not.toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: /In Phiếu theo dõi tiến độ/i })).toBeInTheDocument();
 });

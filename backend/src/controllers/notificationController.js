@@ -153,7 +153,7 @@ const getNotificationHistory = async (req, res, next) => {
                 dedupeKey: { startsWith: 'broadcast:' },
             },
             orderBy: { createdAt: 'desc' },
-            take: 500,
+            take: 5000,
             include: {
                 user: {
                     select: {
@@ -263,6 +263,183 @@ const resolveSemesterLecturerIds = async (semesterId) => {
     return Array.from(new Set(assignments.map((row) => row.lecturerId).filter(Boolean)));
 };
 
+const resolveBroadcastRecipients = async ({
+    audience,
+    targetAudience,
+    councilId,
+    semesterId,
+    department,
+    major,
+    targetUserIds,
+}) => {
+    const resolvedAudience = targetAudience || audience;
+
+    if (!resolvedAudience || !Object.values(AUDIENCE).includes(resolvedAudience)) {
+        return {
+            errorStatus: 400,
+            errorMessage: 'Đối tượng nhận thông báo (targetAudience) không hợp lệ.',
+            detail: 'Audience không hợp lệ.',
+        };
+    }
+
+    let recipientIds = [];
+
+    if (resolvedAudience === AUDIENCE.SPECIFIC_COUNCIL) {
+        const parsedCouncilId = parseInt(councilId, 10);
+        if (!Number.isInteger(parsedCouncilId) || parsedCouncilId <= 0) {
+            return {
+                errorStatus: 400,
+                errorMessage: 'Vui lòng chọn hội đồng khi gửi theo SPECIFIC_COUNCIL.',
+            };
+        }
+
+        const council = await prisma.council.findUnique({
+            where: { id: parsedCouncilId },
+            include: {
+                members: {
+                    select: {
+                        lecturerId: true,
+                    },
+                },
+            },
+        });
+
+        if (!council) {
+            return {
+                errorStatus: 404,
+                errorMessage: 'Không tìm thấy hội đồng.',
+            };
+        }
+
+        recipientIds = Array.from(new Set(council.members.map((member) => member.lecturerId).filter(Boolean)));
+    } else if (
+        resolvedAudience === AUDIENCE.SEMESTER_STUDENTS
+        || resolvedAudience === AUDIENCE.SEMESTER_LECTURERS
+        || resolvedAudience === AUDIENCE.SEMESTER_ALL
+    ) {
+        const parsedSemesterId = parseInt(semesterId, 10);
+        if (!Number.isInteger(parsedSemesterId) || parsedSemesterId <= 0) {
+            return {
+                errorStatus: 400,
+                errorMessage: `Vui lòng chọn học kỳ (semesterId) khi gửi theo ${resolvedAudience}.`,
+            };
+        }
+
+        if (resolvedAudience === AUDIENCE.SEMESTER_STUDENTS) {
+            recipientIds = await resolveSemesterStudentIds(parsedSemesterId);
+        } else if (resolvedAudience === AUDIENCE.SEMESTER_LECTURERS) {
+            recipientIds = await resolveSemesterLecturerIds(parsedSemesterId);
+        } else {
+            const [studentIds, lecturerIds] = await Promise.all([
+                resolveSemesterStudentIds(parsedSemesterId),
+                resolveSemesterLecturerIds(parsedSemesterId),
+            ]);
+            recipientIds = Array.from(new Set([...studentIds, ...lecturerIds]));
+        }
+    } else if (resolvedAudience === AUDIENCE.DEPARTMENT_LECTURERS) {
+        const trimmedDepartment = typeof department === 'string' ? department.trim() : '';
+        if (!trimmedDepartment) {
+            return {
+                errorStatus: 400,
+                errorMessage: 'Vui lòng chọn khoa/bộ môn (department) khi gửi theo DEPARTMENT_LECTURERS.',
+            };
+        }
+
+        const lecturers = await prisma.user.findMany({
+            where: {
+                role: 'LECTURER',
+                isActive: true,
+                department: trimmedDepartment,
+            },
+            select: { id: true },
+        });
+        recipientIds = lecturers.map((item) => item.id);
+    } else if (resolvedAudience === AUDIENCE.MAJOR_STUDENTS) {
+        const trimmedMajor = typeof major === 'string' ? major.trim() : '';
+        if (!trimmedMajor) {
+            return {
+                errorStatus: 400,
+                errorMessage: 'Vui lòng chọn chuyên ngành (major) khi gửi theo MAJOR_STUDENTS.',
+            };
+        }
+
+        const students = await prisma.user.findMany({
+            where: {
+                role: 'STUDENT',
+                isActive: true,
+                studentProfile: {
+                    major: trimmedMajor,
+                },
+            },
+            select: { id: true },
+        });
+        recipientIds = students.map((item) => item.id);
+    } else if (resolvedAudience === AUDIENCE.SPECIFIC_USERS) {
+        const parsedIds = Array.isArray(targetUserIds)
+            ? Array.from(new Set(targetUserIds.map((id) => parseInt(id, 10)).filter((id) => Number.isInteger(id) && id > 0)))
+            : [];
+        if (parsedIds.length === 0) {
+            return {
+                errorStatus: 400,
+                errorMessage: 'Vui lòng chọn ít nhất một người nhận (targetUserIds) khi gửi theo SPECIFIC_USERS.',
+            };
+        }
+
+        const users = await prisma.user.findMany({
+            where: {
+                isActive: true,
+                id: { in: parsedIds },
+            },
+            select: { id: true },
+        });
+        recipientIds = users.map((item) => item.id);
+    } else {
+        const where = buildAudienceWhere(resolvedAudience);
+        const recipients = await prisma.user.findMany({
+            where,
+            select: { id: true },
+        });
+        recipientIds = recipients.map((item) => item.id);
+    }
+
+    return {
+        resolvedAudience,
+        recipientIds: Array.from(new Set(recipientIds.filter(Boolean))),
+    };
+};
+
+const previewBroadcastAudience = async (req, res, next) => {
+    try {
+        const resolution = await resolveBroadcastRecipients(req.body || {});
+        if (resolution.errorStatus) {
+            return res.status(resolution.errorStatus).json({
+                success: false,
+                message: resolution.errorMessage,
+                ...(resolution.detail ? { detail: resolution.detail } : {}),
+            });
+        }
+
+        const sampleIds = resolution.recipientIds.slice(0, 5);
+        const sampleUsers = sampleIds.length > 0
+            ? await prisma.user.findMany({
+                where: { id: { in: sampleIds } },
+                select: { id: true, fullName: true, code: true, role: true },
+            })
+            : [];
+
+        return res.json({
+            success: true,
+            data: {
+                audience: resolution.resolvedAudience,
+                recipientCount: resolution.recipientIds.length,
+                sampleUsers,
+            },
+        });
+    } catch (error) {
+        next(error);
+    }
+};
+
 const sendBroadcastNotification = async (req, res, next) => {
     try {
         const {
@@ -288,14 +465,6 @@ const sendBroadcastNotification = async (req, res, next) => {
             });
         }
 
-        if (!Object.values(AUDIENCE).includes(resolvedAudience)) {
-            return res.status(400).json({
-                success: false,
-                message: 'Đối tượng nhận thông báo (targetAudience) không hợp lệ.',
-                detail: 'Audience không hợp lệ.',
-            });
-        }
-
         const resolvedType = type || 'SYSTEM';
         if (!VALID_NOTIFICATION_TYPES.includes(resolvedType)) {
             return res.status(400).json({
@@ -304,127 +473,24 @@ const sendBroadcastNotification = async (req, res, next) => {
             });
         }
 
-        let recipientIds = [];
-
-        if (resolvedAudience === AUDIENCE.SPECIFIC_COUNCIL) {
-            const parsedCouncilId = parseInt(councilId, 10);
-            if (!Number.isInteger(parsedCouncilId) || parsedCouncilId <= 0) {
-                return res.status(400).json({
-                    success: false,
-                    message: 'Vui lòng chọn hội đồng khi gửi theo SPECIFIC_COUNCIL.',
-                });
-            }
-
-            const council = await prisma.council.findUnique({
-                where: { id: parsedCouncilId },
-                include: {
-                    members: {
-                        select: {
-                            lecturerId: true,
-                        },
-                    },
-                },
+        const resolution = await resolveBroadcastRecipients({
+            audience,
+            targetAudience,
+            councilId,
+            semesterId,
+            department,
+            major,
+            targetUserIds,
+        });
+        if (resolution.errorStatus) {
+            return res.status(resolution.errorStatus).json({
+                success: false,
+                message: resolution.errorMessage,
+                ...(resolution.detail ? { detail: resolution.detail } : {}),
             });
-
-            if (!council) {
-                return res.status(404).json({
-                    success: false,
-                    message: 'Không tìm thấy hội đồng.',
-                });
-            }
-
-            recipientIds = Array.from(new Set(council.members.map((member) => member.lecturerId).filter(Boolean)));
-        } else if (
-            resolvedAudience === AUDIENCE.SEMESTER_STUDENTS
-            || resolvedAudience === AUDIENCE.SEMESTER_LECTURERS
-            || resolvedAudience === AUDIENCE.SEMESTER_ALL
-        ) {
-            const parsedSemesterId = parseInt(semesterId, 10);
-            if (!Number.isInteger(parsedSemesterId) || parsedSemesterId <= 0) {
-                return res.status(400).json({
-                    success: false,
-                    message: `Vui lòng chọn học kỳ (semesterId) khi gửi theo ${resolvedAudience}.`,
-                });
-            }
-
-            if (resolvedAudience === AUDIENCE.SEMESTER_STUDENTS) {
-                recipientIds = await resolveSemesterStudentIds(parsedSemesterId);
-            } else if (resolvedAudience === AUDIENCE.SEMESTER_LECTURERS) {
-                recipientIds = await resolveSemesterLecturerIds(parsedSemesterId);
-            } else {
-                const [studentIds, lecturerIds] = await Promise.all([
-                    resolveSemesterStudentIds(parsedSemesterId),
-                    resolveSemesterLecturerIds(parsedSemesterId),
-                ]);
-                recipientIds = Array.from(new Set([...studentIds, ...lecturerIds]));
-            }
-        } else if (resolvedAudience === AUDIENCE.DEPARTMENT_LECTURERS) {
-            const trimmedDepartment = typeof department === 'string' ? department.trim() : '';
-            if (!trimmedDepartment) {
-                return res.status(400).json({
-                    success: false,
-                    message: 'Vui lòng chọn khoa/bộ môn (department) khi gửi theo DEPARTMENT_LECTURERS.',
-                });
-            }
-
-            const lecturers = await prisma.user.findMany({
-                where: {
-                    role: 'LECTURER',
-                    isActive: true,
-                    department: trimmedDepartment,
-                },
-                select: { id: true },
-            });
-            recipientIds = lecturers.map((item) => item.id);
-        } else if (resolvedAudience === AUDIENCE.MAJOR_STUDENTS) {
-            const trimmedMajor = typeof major === 'string' ? major.trim() : '';
-            if (!trimmedMajor) {
-                return res.status(400).json({
-                    success: false,
-                    message: 'Vui lòng chọn chuyên ngành (major) khi gửi theo MAJOR_STUDENTS.',
-                });
-            }
-
-            const students = await prisma.user.findMany({
-                where: {
-                    role: 'STUDENT',
-                    isActive: true,
-                    studentProfile: {
-                        major: trimmedMajor,
-                    },
-                },
-                select: { id: true },
-            });
-            recipientIds = students.map((item) => item.id);
-        } else if (resolvedAudience === AUDIENCE.SPECIFIC_USERS) {
-            const parsedIds = Array.isArray(targetUserIds)
-                ? Array.from(new Set(targetUserIds.map((id) => parseInt(id, 10)).filter((id) => Number.isInteger(id) && id > 0)))
-                : [];
-            if (parsedIds.length === 0) {
-                return res.status(400).json({
-                    success: false,
-                    message: 'Vui lòng chọn ít nhất một người nhận (targetUserIds) khi gửi theo SPECIFIC_USERS.',
-                });
-            }
-
-            const users = await prisma.user.findMany({
-                where: {
-                    isActive: true,
-                    id: { in: parsedIds },
-                },
-                select: { id: true },
-            });
-            recipientIds = users.map((item) => item.id);
-        } else {
-            const where = buildAudienceWhere(resolvedAudience);
-            const recipients = await prisma.user.findMany({
-                where,
-                select: { id: true },
-            });
-            recipientIds = recipients.map((item) => item.id);
         }
 
-        const uniqueRecipientIds = Array.from(new Set(recipientIds.filter(Boolean)));
+        const uniqueRecipientIds = resolution.recipientIds;
 
         if (!uniqueRecipientIds.length) {
             return res.status(400).json({
@@ -620,6 +686,7 @@ module.exports = {
     markAllNotificationsRead,
     deleteMyNotification,
     getNotificationHistory,
+    previewBroadcastAudience,
     sendBroadcastNotification,
     sendLecturerBroadcast,
     getNotificationTemplates,

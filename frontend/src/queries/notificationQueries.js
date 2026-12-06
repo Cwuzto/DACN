@@ -14,7 +14,11 @@ export const useMyNotifications = (scope, filters = {}, enabled = true) => useQu
     queryFn: async () => {
         const res = await notificationService.getMyNotifications(filters);
         if (!res?.success) throw normalizeApiError(res);
-        return Array.isArray(res.data) ? res.data : (res.data?.notifications || []);
+        const items = Array.isArray(res.data) ? res.data : (res.data?.notifications || []);
+        const totalUnread = typeof res.unreadCount === 'number'
+            ? res.unreadCount
+            : items.filter((item) => !item.isRead).length;
+        return Object.assign([...items], { unreadCount: totalUnread });
     },
     enabled,
     refetchInterval: 120000,

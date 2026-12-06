@@ -43,7 +43,7 @@ test('AI Feedback & Defense Questions: LecturerGradingSheetPage integrates AI fe
 
     // Defense Questions button & call
     assert.match(src, /aiService\.generateDefenseQuestions/, 'LecturerGradingSheetPage must call aiService.generateDefenseQuestions');
-    assert.match(src, />\s*Tạo câu hỏi phản biện AI\s*<\/Button>/, 'LecturerGradingSheetPage must have button labeled "Tạo câu hỏi phản biện AI"');
+    assert.match(src, />\s*Gợi ý câu hỏi AI\s*<\/Button>/, 'LecturerGradingSheetPage must have button labeled "Gợi ý câu hỏi AI"');
 
     // Defense Questions display: 3 levels & copy question button
     assert.match(src, /FOUNDATION/, 'LecturerGradingSheetPage must support FOUNDATION question tier');

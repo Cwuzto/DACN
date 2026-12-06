@@ -72,6 +72,7 @@ function getGroupAccent(groupName) {
  */
 function NavContent({
     isSidebarCollapsed = false,
+    isMobileNav = false,
     toggleCollapse,
     user,
     currentRole,
@@ -89,6 +90,14 @@ function NavContent({
     handleLogout,
 }) {
     const navRef = useRef(null);
+    const renderedGroups = isMobileNav
+        ? visibleGroups
+            .map((section) => ({
+                ...section,
+                items: section.items.filter((item) => !item.hideOnMobile),
+            }))
+            .filter((section) => section.items.length > 0)
+        : visibleGroups;
 
     // Preserve scroll position across route changes and soft page reloads
     useEffect(() => {
@@ -229,7 +238,7 @@ function NavContent({
                     </li>
 
                     {/* 2. Dynamic Navigation Groups */}
-                    {visibleGroups.map((section, groupIndex) => {
+                    {renderedGroups.map((section, groupIndex) => {
                         const groupTitleId = `nav-group-${groupIndex}`;
                         const accent = getGroupAccent(section.group);
                         return (

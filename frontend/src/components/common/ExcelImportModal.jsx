@@ -1153,7 +1153,7 @@ export default function ExcelImportModal({
                     <div className="space-y-3">
                         {/* Thống kê & Filter */}
                         <div className="flex flex-wrap items-center justify-between gap-3 bg-white p-3 rounded-xl border border-slate-200">
-                            <div className="flex items-center gap-2">
+                            <div className="flex flex-wrap items-center gap-2">
                                 <span className="text-xs font-semibold text-slate-500">Xem:</span>
                                 <button
                                     onClick={() => setFilterTab('ALL')}
@@ -1189,7 +1189,7 @@ export default function ExcelImportModal({
                                 )}
                             </div>
 
-                            <div className="flex items-center gap-2">
+                            <div className="flex flex-wrap items-center gap-2">
                                 {stats.error > 0 && (
                                     <Button
                                         size="small"
@@ -1237,7 +1237,7 @@ export default function ExcelImportModal({
                 )}
 
                 {/* Footer Action */}
-                <div className="flex items-center justify-between pt-3 border-t border-slate-100">
+                <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-slate-100">
                     <div className="text-xs text-slate-500 flex items-center gap-1.5">
                         <InfoCircleOutlined />
                         <span>Mật khẩu mặc định của người dùng mới tạo sẽ là <strong>Mã số</strong>.</span>
@@ -1291,7 +1291,7 @@ export default function ExcelImportModal({
                                 <Input placeholder="Họ và tên" />
                             </Form.Item>
 
-                            <div className="grid grid-cols-2 gap-3">
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                                 <Form.Item
                                     name="gender"
                                     label="Giới tính (*)"
@@ -1316,7 +1316,7 @@ export default function ExcelImportModal({
                                 </Form.Item>
                             </div>
 
-                            <div className="grid grid-cols-2 gap-3">
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                                 <Form.Item
                                     name="phone"
                                     label="Số điện thoại (*)"
@@ -1334,7 +1334,7 @@ export default function ExcelImportModal({
                                 </Form.Item>
                             </div>
 
-                            <div className="grid grid-cols-2 gap-3">
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                                 <Form.Item
                                     name="email"
                                     label="Email (*)"
@@ -1378,7 +1378,7 @@ export default function ExcelImportModal({
                                 <Input placeholder="Email" />
                             </Form.Item>
 
-                            <div className="grid grid-cols-2 gap-3">
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                                 <Form.Item name="phone" label="Số điện thoại">
                                     <Input placeholder="Số điện thoại" />
                                 </Form.Item>

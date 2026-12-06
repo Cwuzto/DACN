@@ -19,6 +19,7 @@ build/
 # OS
 .DS_Store
 Thumbs.db
+~$*
 
 # Prisma
 prisma/*.db
@@ -50,6 +51,9 @@ PROJECT_OVERVIEW.md
 
 # archify
 .archify/
+
+# graphify knowledge graph artifacts
+graphify-out/
 
 # Temporary isolated worktrees
 /.worktrees/

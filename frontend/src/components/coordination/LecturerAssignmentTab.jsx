@@ -412,18 +412,18 @@ export function LecturerAssignmentTab({
         <div className="space-y-4">
             {/* Toolbar */}
             <div className="flex flex-wrap items-center justify-between gap-3 bg-white p-4 rounded-xl border border-slate-200/90 shadow-xs">
-                <div className="flex items-center gap-3 flex-wrap flex-1">
+                <div className="flex items-center gap-3 flex-wrap flex-1 min-w-0">
                     <Input
                         prefix={<SearchOutlined className="text-slate-400" />}
                         placeholder="Tìm giảng viên theo tên, mã số, bộ môn..."
-                        style={{ maxWidth: 300 }}
+                        className="w-full sm:max-w-[300px] min-w-0"
                         value={searchKeyword}
                         onChange={(e) => setSearchKeyword(e.target.value)}
                         allowClear
                     />
                     <Select
                         placeholder="Trạng thái"
-                        style={{ width: 140 }}
+                        className="w-full sm:w-[140px] min-w-0"
                         value={statusFilter}
                         onChange={setStatusFilter}
                         allowClear
@@ -501,6 +501,7 @@ export function LecturerAssignmentTab({
                     dataSource={filteredAssignments}
                     loading={loading}
                     pagination={{ pageSize: 15, showSizeChanger: true }}
+                    scroll={{ x: 'max-content' }}
                     locale={{
                         emptyText: (
                             <div className="py-8 text-center text-slate-500 font-medium">
@@ -565,7 +566,7 @@ export function LecturerAssignmentTab({
                         />
                     </Form.Item>
 
-                    <div className="grid grid-cols-2 gap-3">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                         <Form.Item
                             name="semesterId"
                             label="Đợt đồ án"
@@ -591,7 +592,7 @@ export function LecturerAssignmentTab({
                         </Form.Item>
                     </div>
 
-                    <div className="grid grid-cols-2 gap-3">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                         <Form.Item
                             name="plannedQuota"
                             label="Chỉ tiêu hướng dẫn"

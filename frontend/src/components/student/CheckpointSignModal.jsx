@@ -124,11 +124,11 @@ export default function CheckpointSignModal({
 
                 {/* Thông tin biên bản do GVHD phát hành */}
                 <div className="p-3 bg-slate-50 rounded-lg border border-slate-200 space-y-2 text-xs">
-                    <div className="flex items-center justify-between">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
                         <span className="text-slate-500 font-medium">Đợt đánh giá:</span>
                         <b className="text-slate-800">Đợt {checkpointEvaluation?.checkpointNo} (Tuần {checkpointEvaluation?.checkpointNo === 1 ? '6' : '11'})</b>
                     </div>
-                    <div className="flex items-center justify-between">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
                         <span className="text-slate-500 font-medium">Kết luận của GVHD:</span>
                         {isPassed ? (
                             <Tag color="success" icon={<CheckCircleOutlined />} className="font-semibold m-0">Đạt — Cho phép tiếp tục thực hiện</Tag>
@@ -138,13 +138,13 @@ export default function CheckpointSignModal({
                     </div>
                     <div>
                         <span className="text-slate-500 font-medium">Nhận xét của GVHD:</span>
-                        <div className="mt-1 p-2 bg-white rounded border border-slate-200 text-slate-700 italic">
-                            "{checkpointEvaluation?.comments || 'Không có ghi chú thêm.'}"
+                        <div className="mt-1 p-2 bg-white rounded border border-slate-200 text-slate-700 italic break-words">
+                            &quot;{checkpointEvaluation?.comments || 'Không có ghi chú thêm.'}&quot;
                         </div>
                     </div>
-                    <div className="flex items-center justify-between pt-1 border-t border-slate-200">
+                    <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-slate-200">
                         <span className="text-slate-500 font-medium">GVHD ký phát hành:</span>
-                        <b className="text-[#0F766E]">{checkpointEvaluation?.mentorSignature} ({checkpointEvaluation?.mentorSignedAt ? dayjs(checkpointEvaluation.mentorSignedAt).format('DD/MM/YYYY HH:mm') : ''})</b>
+                        <b className="text-[#0F766E] break-words">{checkpointEvaluation?.mentorSignature} ({checkpointEvaluation?.mentorSignedAt ? dayjs(checkpointEvaluation.mentorSignedAt).format('DD/MM/YYYY HH:mm') : ''})</b>
                     </div>
                 </div>
 
@@ -166,18 +166,18 @@ export default function CheckpointSignModal({
                             />
                         </Form.Item>
 
-                        <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
+                        <div className="flex flex-wrap justify-end gap-2 pt-2 border-t border-slate-100">
                             <button
                                 type="button"
                                 onClick={onClose}
-                                className="px-4 py-2 text-xs font-semibold text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-md transition"
+                                className="min-h-[40px] sm:min-h-0 px-4 py-2 text-xs font-semibold text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-md transition"
                             >
                                 Đóng
                             </button>
                             <button
                                 type="submit"
                                 disabled={submitting}
-                                className="px-5 py-2 text-xs font-semibold text-white bg-[#0F766E] hover:bg-[#115E59] rounded-md transition shadow-sm"
+                                className="min-h-[40px] sm:min-h-0 px-5 py-2 text-xs font-semibold text-white bg-[#0F766E] hover:bg-[#115E59] rounded-md transition shadow-sm"
                             >
                                 {submitting ? 'Đang xác nhận...' : 'Ký xác nhận biên bản'}
                             </button>
@@ -216,18 +216,18 @@ export default function CheckpointSignModal({
                             />
                         </Form.Item>
 
-                        <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
+                        <div className="flex flex-wrap justify-end gap-2 pt-2 border-t border-slate-100">
                             <button
                                 type="button"
                                 onClick={onClose}
-                                className="px-4 py-2 text-xs font-semibold text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-md transition"
+                                className="min-h-[40px] sm:min-h-0 px-4 py-2 text-xs font-semibold text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-md transition"
                             >
                                 Đóng
                             </button>
                             <button
                                 type="submit"
                                 disabled={submitting}
-                                className="px-5 py-2 text-xs font-semibold text-white bg-rose-600 hover:bg-rose-700 rounded-md transition shadow-sm"
+                                className="min-h-[40px] sm:min-h-0 px-5 py-2 text-xs font-semibold text-white bg-rose-600 hover:bg-rose-700 rounded-md transition shadow-sm"
                             >
                                 {submitting ? 'Đang gửi...' : 'Gửi đơn khiếu nại'}
                             </button>

@@ -16,6 +16,7 @@ import taskService from '../../services/taskService';
 import { useQueryClient } from '@tanstack/react-query';
 import useAuthStore from '../../stores/authStore';
 import { queryKeys } from '../../query/queryKeys';
+import useMobileViewport from '../../hooks/useMobileViewport';
 
 const { Title, Text, Paragraph } = Typography;
 const { TextArea } = Input;
@@ -30,6 +31,7 @@ export default function BMReviewDrawer({
     const [form] = Form.useForm();
     const [submitting, setSubmitting] = useState(false);
     const [decision, setDecision] = useState('COMPLETED');
+    const { isMobile } = useMobileViewport();
     const user = useAuthStore((state) => state.user);
     const scope = queryKeys.scope(user);
     const queryClient = useQueryClient();
@@ -95,15 +97,15 @@ export default function BMReviewDrawer({
         <Drawer
             open={visible}
             onClose={onClose}
-            size={680}
+            size={isMobile ? '100vw' : 680}
             title={
-                <div className="flex items-center justify-between gap-3 pr-4">
-                    <div className="flex items-center gap-2">
-                        <AuditOutlined className="text-blue-600 text-xl" />
-                        <span className="font-bold text-slate-800 text-base">Xét duyệt Biểu mẫu & Báo cáo</span>
+                <div className="flex flex-wrap items-center justify-between gap-2 pr-4">
+                    <div className="flex items-center gap-2 min-w-0">
+                        <AuditOutlined className="text-blue-600 text-xl shrink-0" />
+                        <span className="font-bold text-slate-800 text-base">Xét duyệt biểu mẫu &amp; báo cáo</span>
                     </div>
                     {task?.taskType && (
-                        <Tag color="blue" className="font-semibold text-xs px-2.5 py-0.5 rounded-full">
+                        <Tag color="blue" className="font-semibold text-xs px-2.5 py-0.5 rounded-full m-0">
                             {task.taskType}
                         </Tag>
                     )}
@@ -114,26 +116,26 @@ export default function BMReviewDrawer({
         >
             <div className="space-y-6 pb-6">
                 {/* Student & Topic Info Card */}
-                <div className="bg-slate-50 rounded-xl p-4 border border-slate-100">
-                    <div className="flex items-start justify-between gap-4">
-                        <div>
+                <div className="bg-slate-50 rounded-xl p-3.5 sm:p-4 border border-slate-100">
+                    <div className="flex flex-col sm:flex-row items-start justify-between gap-3">
+                        <div className="min-w-0">
                             <div className="text-xs text-slate-500 font-semibold uppercase tracking-wider mb-1">
                                 Sinh viên thực hiện
                             </div>
-                            <div className="font-bold text-slate-800 text-base flex items-center gap-2">
+                            <div className="font-bold text-slate-800 text-base flex flex-wrap items-center gap-2">
                                 <UserOutlined className="text-slate-500" />
-                                {registration?.student?.fullName || 'Sinh viên'}
+                                <span>{registration?.student?.fullName || 'Sinh viên'}</span>
                                 <span className="text-xs text-slate-600 font-mono font-medium">
                                     ({registration?.student?.code || 'N/A'})
                                 </span>
                             </div>
-                            <div className="text-sm text-slate-600 mt-1">
+                            <div className="text-sm text-slate-600 mt-1 break-words">
                                 Đề tài: <strong>{registration?.topic?.title || 'Chưa rõ tên đề tài'}</strong>
                             </div>
                         </div>
 
-                        <div className="text-right shrink-0">
-                            <Tag color={task?.status === 'COMPLETED' ? 'success' : task?.status === 'REVISION' ? 'error' : 'processing'} className="font-semibold text-xs">
+                        <div className="text-left sm:text-right shrink-0">
+                            <Tag color={task?.status === 'COMPLETED' ? 'success' : task?.status === 'REVISION' ? 'error' : 'processing'} className="font-semibold text-xs m-0">
                                 {task?.status === 'COMPLETED' ? 'Đã duyệt' : task?.status === 'REVISION' ? 'Cần sửa' : task?.status === 'SUBMITTED' ? 'Chờ duyệt' : task?.status || 'OPEN'}
                             </Tag>
                         </div>
@@ -167,7 +169,7 @@ export default function BMReviewDrawer({
                 <Divider className="my-3 border-slate-100" />
 
                 {/* Lecturer Evaluation & Feedback Form */}
-                <div className="bg-white rounded-xl border border-slate-200 p-5 shadow-sm">
+                <div className="bg-white rounded-xl border border-slate-200 p-3.5 sm:p-5 shadow-sm">
                     <div className="text-sm font-bold text-slate-800 mb-4 flex items-center gap-1.5">
                         <FormOutlined className="text-blue-600 text-[18px]" />
                         Đánh giá & Nhận xét của Giảng viên hướng dẫn
@@ -189,30 +191,30 @@ export default function BMReviewDrawer({
                             <Radio.Group
                                 value={decision}
                                 onChange={(e) => setDecision(e.target.value)}
-                                className="w-full grid grid-cols-2 gap-3"
+                                className="w-full grid grid-cols-1 sm:grid-cols-2 gap-3"
                             >
                                 <Radio.Button
                                     value="COMPLETED"
-                                    className={`!h-11 !flex !items-center !justify-center !rounded-xl !border ${
+                                    className={`!h-auto min-h-[44px] py-2 !flex !items-center !justify-center !rounded-xl !border ${
                                         decision === 'COMPLETED' ? '!bg-emerald-50 !border-emerald-500 !text-emerald-700 font-bold' : '!border-slate-200'
                                     }`}
                                 >
-                                    <CheckCircleOutlined className="mr-1.5 text-emerald-600" /> {isCheckpoint ? 'ĐẠT Tiến Độ' : 'Phê duyệt (Đạt)'}
+                                    <CheckCircleOutlined className="mr-1.5 text-emerald-600" /> {isCheckpoint ? 'Đạt tiến độ' : 'Phê duyệt (Đạt)'}
                                 </Radio.Button>
 
                                 {isCheckpoint ? (
                                     <Radio.Button
                                         value="FAILED"
-                                        className={`!h-11 !flex !items-center !justify-center !rounded-xl !border ${
+                                        className={`!h-auto min-h-[44px] py-2 !flex !items-center !justify-center !rounded-xl !border ${
                                             decision === 'FAILED' ? '!bg-rose-50 !border-rose-500 !text-rose-700 font-bold' : '!border-slate-200'
                                         }`}
                                     >
-                                        <CloseCircleOutlined className="mr-1.5 text-rose-600" /> KHÔNG ĐẠT (Dừng đề tài)
+                                        <CloseCircleOutlined className="mr-1.5 text-rose-600" /> Không đạt (Dừng đề tài)
                                     </Radio.Button>
                                 ) : (
                                     <Radio.Button
                                         value="REVISION"
-                                        className={`!h-11 !flex !items-center !justify-center !rounded-xl !border ${
+                                        className={`!h-auto min-h-[44px] py-2 !flex !items-center !justify-center !rounded-xl !border ${
                                             decision === 'REVISION' ? '!bg-amber-50 !border-amber-500 !text-amber-700 font-bold' : '!border-slate-200'
                                         }`}
                                     >
@@ -255,8 +257,12 @@ export default function BMReviewDrawer({
                             </Form.Item>
                         )}
 
-                        <div className="flex items-center justify-end gap-3 pt-3">
-                            <Button onClick={onClose} disabled={submitting} className="rounded-lg">
+                        <div className="flex flex-wrap items-center justify-end gap-2 sm:gap-3 pt-3">
+                            <Button
+                                onClick={onClose}
+                                disabled={submitting}
+                                className="rounded-lg min-h-[40px] sm:min-h-0"
+                            >
                                 Đóng
                             </Button>
                             <Button
@@ -264,15 +270,15 @@ export default function BMReviewDrawer({
                                 htmlType="submit"
                                 loading={submitting}
                                 danger={decision === 'FAILED'}
-                                className={`rounded-lg px-6 font-semibold shadow-sm ${
+                                className={`rounded-lg px-5 sm:px-6 font-semibold shadow-sm min-h-[40px] sm:min-h-0 ${
                                     decision === 'COMPLETED' ? 'bg-emerald-600 hover:bg-emerald-700' : decision === 'FAILED' ? '' : 'bg-amber-600 hover:bg-amber-700'
                                 }`}
                             >
                                 {decision === 'COMPLETED'
-                                    ? isCheckpoint ? 'Xác nhận ĐẠT Checkpoint' : 'Xác nhận Duyệt Đạt'
+                                    ? isCheckpoint ? 'Xác nhận Đạt' : 'Duyệt đạt'
                                     : decision === 'FAILED'
-                                        ? 'Xác nhận KHÔNG ĐẠT (Dừng đề tài)'
-                                        : 'Gửi Yêu cầu Sửa'}
+                                        ? 'Không đạt (Dừng đề tài)'
+                                        : 'Yêu cầu sửa'}
                             </Button>
                         </div>
                     </Form>

@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { Modal, Button, Space, Tag, Tooltip, Alert } from 'antd';
 import {
     PrinterOutlined,
@@ -7,6 +7,7 @@ import {
     ZoomOutOutlined,
     UndoOutlined,
 } from '@ant-design/icons';
+import useMobileViewport from '../../hooks/useMobileViewport';
 
 /**
  * AcademicFormPrintModal
@@ -35,10 +36,32 @@ export default function AcademicFormPrintModal({
     extraFooterActions = null,
 }) {
     const handleClose = onClose || onCancel;
+    const { isMobile } = useMobileViewport();
+    const previewWrapRef = useRef(null);
+    const [fitScale, setFitScale] = useState(1);
     const [zoomScale, setZoomScale] = useState(1);
 
-    const handleZoomIn = () => setZoomScale((prev) => Math.min(prev + 0.1, 1.4));
-    const handleZoomOut = () => setZoomScale((prev) => Math.max(prev - 0.1, 0.7));
+    useEffect(() => {
+        if (!open) return undefined;
+        const el = previewWrapRef.current;
+        if (!el || typeof ResizeObserver === 'undefined') return undefined;
+
+        const updateFit = () => {
+            const avail = Math.max(240, el.clientWidth - 24);
+            const ratio = Math.min(1, Math.max(0.32, Number((avail / 794).toFixed(3))));
+            setFitScale(ratio);
+        };
+
+        updateFit();
+        const observer = new ResizeObserver(updateFit);
+        observer.observe(el);
+        return () => observer.disconnect();
+    }, [open]);
+
+    const effectiveScale = Number((fitScale * zoomScale).toFixed(3));
+
+    const handleZoomIn = () => setZoomScale((prev) => Math.min(prev + 0.15, 1.6));
+    const handleZoomOut = () => setZoomScale((prev) => Math.max(prev - 0.15, 0.7));
     const handleZoomReset = () => setZoomScale(1);
 
     const clearAcademicPrintMode = useCallback(() => {
@@ -92,51 +115,53 @@ export default function AcademicFormPrintModal({
             centered
             destroyOnHidden
             title={
-                <div className="flex items-center justify-between pr-8 no-print">
-                    <div className="flex items-center gap-2">
-                        <Tag color="cyan" className="font-semibold px-2 py-0.5 text-xs m-0">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pr-8 no-print">
+                    <div className="flex items-center gap-2 flex-wrap min-w-0">
+                        <Tag color="cyan" className="font-semibold px-2 py-0.5 text-xs m-0 shrink-0">
                             {DOCUMENT_BADGE_LABELS[documentCode] || documentCode}
                         </Tag>
-                        <span className="font-semibold text-slate-800 text-sm sm:text-base">
+                        <span className="font-semibold text-slate-800 text-sm sm:text-base truncate">
                             {title}
                         </span>
                     </div>
                     {/* Zoom toolbar */}
-                    <Space size="small">
+                    <Space size="small" className="shrink-0">
                         <Tooltip title="Thu nhỏ">
                             <Button
                                 size="small"
                                 icon={<ZoomOutOutlined />}
+                                aria-label="Thu nhỏ"
                                 onClick={handleZoomOut}
                                 disabled={zoomScale <= 0.7}
                             >
-                                Thu nhỏ
+                                {!isMobile && 'Thu nhỏ'}
                             </Button>
                         </Tooltip>
-                        <Tooltip title="Tỷ lệ thực tế 100%">
+                        <Tooltip title="Vừa khung màn hình">
                             <Button size="small" icon={<UndoOutlined />} onClick={handleZoomReset}>
-                                {Math.round(zoomScale * 100)}%
+                                {Math.round(effectiveScale * 100)}%
                             </Button>
                         </Tooltip>
                         <Tooltip title="Phóng to">
                             <Button
                                 size="small"
                                 icon={<ZoomInOutlined />}
+                                aria-label="Phóng to"
                                 onClick={handleZoomIn}
-                                disabled={zoomScale >= 1.4}
+                                disabled={zoomScale >= 1.6}
                             >
-                                Phóng to
+                                {!isMobile && 'Phóng to'}
                             </Button>
                         </Tooltip>
                     </Space>
                 </div>
             }
             footer={
-                <div className="flex justify-between items-center no-print">
-                    <span className="text-xs text-slate-500 italic">
+                <div className="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-2 no-print">
+                    <span className="text-xs text-slate-500 italic hidden sm:inline">
                         Mẹo: Trong hộp thoại in, chọn "Lưu dưới dạng PDF" (Save as PDF) để xuất tệp lưu trữ.
                     </span>
-                    <Space>
+                    <Space wrap className="justify-end w-full sm:w-auto">
                         <Button icon={<CloseOutlined />} onClick={handleClose}>
                             Đóng
                         </Button>
@@ -156,9 +181,10 @@ export default function AcademicFormPrintModal({
             styles={{
                 body: {
                     backgroundColor: '#e2e8f0',
-                    padding: '24px 16px',
-                    maxHeight: '75vh',
+                    padding: isMobile ? '12px 8px' : '24px 16px',
+                    maxHeight: '75dvh',
                     overflowY: 'auto',
+                    overflowX: 'auto',
                 },
             }}
         >
@@ -167,15 +193,25 @@ export default function AcademicFormPrintModal({
                     <Alert type="warning" showIcon title={printBlockedReason} />
                 </div>
             )}
-            <div
-                data-academic-print-root=""
-                style={{
-                    transform: `scale(${zoomScale})`,
-                    transformOrigin: 'top center',
-                    transition: 'transform 0.15s ease-out',
-                }}
-            >
-                {children}
+            <div ref={previewWrapRef} className="w-full overflow-x-auto">
+                <div
+                    data-academic-print-root=""
+                    style={{
+                        width: effectiveScale < 1 ? `${Math.round(794 * effectiveScale)}px` : '100%',
+                        margin: '0 auto',
+                    }}
+                >
+                    <div
+                        style={{
+                            width: effectiveScale < 1 ? '794px' : '100%',
+                            transform: `scale(${effectiveScale})`,
+                            transformOrigin: 'top left',
+                            transition: 'transform 0.15s ease-out',
+                        }}
+                    >
+                        {children}
+                    </div>
+                </div>
             </div>
         </Modal>
     );

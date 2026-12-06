@@ -12,38 +12,44 @@ const bm03Routes = require('./routes/bm03Routes');
 const bm04Routes = require('./routes/bm04Routes');
 const aiRoutes = require('./routes/aiRoutes');
 const errorHandler = require('./middlewares/errorHandler');
+const { expressCorsOptions, isOriginAllowed } = require('./config/cors');
+const { securityHeaders, apiRateLimiter } = require('./middlewares/security');
 const { startScheduledJobs } = require('./jobs');
 const { attachRealtimeNotificationServer } = require('./services/realtimeNotificationHub');
 
 const app = express();
 const PORT = process.env.PORT || 5000;
+const HOST = process.env.HOST || (process.env.NODE_ENV === 'production' ? '127.0.0.1' : undefined);
 
 // ============================
-// MIDDLEWARE CƠ BẢN
+// BẢO MẬT & MIDDLEWARE CƠ BẢN
 // ============================
+app.disable('x-powered-by');
+app.set('trust proxy', 1);
+app.use(securityHeaders);
 
-// Cho phép Frontend gọi API (Cross-Origin)
-app.use(cors({
-    origin: (origin, callback) => {
-        if (process.env.NODE_ENV === 'production') {
-            const allowedOrigin = 'https://your-frontend-domain.com';
-            if (!origin || origin === allowedOrigin) return callback(null, true);
-            return callback(new Error('Not allowed by CORS'));
-        }
+// Cho phép Private Network Access preflight cho các origin hợp lệ (Chrome -> localhost HTTPS->HTTP)
+app.use((req, res, next) => {
+    if (
+        req.headers['access-control-request-private-network'] === 'true' &&
+        isOriginAllowed(req.headers.origin)
+    ) {
+        res.setHeader('Access-Control-Allow-Private-Network', 'true');
+    }
+    next();
+});
 
-        // Dev: cho phep localhost/127.0.0.1 o moi cong de tranh loi khi Vite doi port.
-        if (!origin) return callback(null, true);
-        const isLocalhost = /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(origin);
-        return callback(isLocalhost ? null : new Error('Not allowed by CORS'), isLocalhost);
-    },
-    credentials: true,
-}));
+// Cho phép Frontend gọi API (Cross-Origin) theo CORS_ORIGIN
+app.use(cors(expressCorsOptions));
 
 // Parse JSON body
 app.use(express.json({ limit: '10mb' }));
 
 // Parse URL-encoded body (cho form submit)
 app.use(express.urlencoded({ extended: true }));
+
+// Giới hạn tần suất chung cho toàn bộ API
+app.use('/api', apiRateLimiter);
 
 // ============================
 // ROUTES
@@ -99,12 +105,19 @@ if (require.main === module) {
     const server = http.createServer(app);
     attachRealtimeNotificationServer(server);
 
-    server.listen(PORT, () => {
-        console.log(`\n🚀 Server is running on http://localhost:${PORT}`);
-        console.log(`📋 API Health: http://localhost:${PORT}/api/health`);
-        console.log(`🔔 Realtime Notifications WS: ws://localhost:${PORT}/ws/notifications`);
+    const onListening = () => {
+        const displayHost = HOST || 'localhost';
+        console.log(`\n🚀 Server is running on http://${displayHost}:${PORT}`);
+        console.log(`📋 API Health: http://${displayHost}:${PORT}/api/health`);
+        console.log(`🔔 Realtime Notifications WS: ws://${displayHost}:${PORT}/ws/notifications`);
         console.log(`🌍 Environment: ${process.env.NODE_ENV || 'development'}\n`);
-    });
+    };
+
+    if (HOST) {
+        server.listen(PORT, HOST, onListening);
+    } else {
+        server.listen(PORT, onListening);
+    }
     startScheduledJobs();
 }
 

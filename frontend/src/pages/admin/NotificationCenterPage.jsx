@@ -1,6 +1,7 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
+    Alert,
     AutoComplete,
     Button,
     Checkbox,
@@ -9,6 +10,7 @@ import {
     Modal,
     Progress,
     Select,
+    Spin,
     Switch,
     Table,
     Tabs,
@@ -34,6 +36,7 @@ import { formatSemesterLabel } from '../../utils/semesterDisplay';
 
 import useAuthStore from '../../stores/authStore';
 import { queryKeys } from '../../query/queryKeys';
+import notificationService from '../../services/notificationService';
 import {
     useNotificationHistory,
     useNotificationMutation,
@@ -42,6 +45,8 @@ import {
 import { useSemesters } from '../../queries/semesterQueries';
 import { useCouncils } from '../../queries/councilQueries';
 import { useUsers } from '../../queries/userQueries';
+import AuthorizedAction from '../../components/common/AuthorizedAction';
+import { canPerformFeatureAction, getEffectivePermissions } from '../../auth/policyEvaluator';
 import {
     LECTURER_DEPARTMENT_OPTIONS,
     STUDENT_MAJOR_OPTIONS,
@@ -99,8 +104,8 @@ const AUDIENCE_LABEL_MAP = {
 
 const QUICK_ROUTE_OPTIONS = [
     { value: '/student/topics', label: '/student/topics — Đăng ký & Chọn đề tài (SV)' },
-    { value: '/student/submissions?work=BM01_INITIAL', label: 'Nộp Đề cương đề tài ĐATN (SV)' },
-    { value: '/student/submissions?work=BM02', label: 'Nộp Đơn đăng ký đề tài ĐATN (SV)' },
+    { value: '/student/submissions?work=BM01_INITIAL', label: '/student/submissions?work=BM01_INITIAL — Nộp Đề cương đề tài ĐATN (SV)' },
+    { value: '/student/submissions?work=BM02', label: '/student/submissions?work=BM02 — Nộp Đơn đăng ký đề tài ĐATN (SV)' },
     { value: '/student/submissions?work=SUBMIT_ARCHIVE', label: '/student/submissions?work=SUBMIT_ARCHIVE — Nộp hồ sơ lưu chiểu (SV)' },
     { value: '/student/grades', label: '/student/grades — Lịch bảo vệ & Điểm (SV)' },
     { value: '/lecturer/approvals', label: '/lecturer/approvals — Duyệt đăng ký đề tài (GV)' },
@@ -183,29 +188,124 @@ function NotificationCenterPage() {
     const [historySearch, setHistorySearch] = useState('');
     const [historyTypeFilter, setHistoryTypeFilter] = useState('ALL');
 
-    // User search state for SPECIFIC_USERS audience
+    // User search state for SPECIFIC_USERS audience (debounced)
     const [userSearch, setUserSearch] = useState('');
+    const [debouncedUserSearch, setDebouncedUserSearch] = useState('');
+
+    useEffect(() => {
+        const timer = setTimeout(() => {
+            setDebouncedUserSearch(userSearch.trim());
+        }, 300);
+        return () => clearTimeout(timer);
+    }, [userSearch]);
 
     // Watched fields for dynamic controls & live preview
     const watchedAudience = Form.useWatch('audience', form) || 'ALL_USERS';
+    const watchedSemesterId = Form.useWatch('semesterId', form);
+    const watchedCouncilId = Form.useWatch('councilId', form);
+    const watchedDepartment = Form.useWatch('department', form);
+    const watchedMajor = Form.useWatch('major', form);
+    const watchedTargetUserIds = Form.useWatch('targetUserIds', form);
     const watchedType = Form.useWatch('type', form) || 'SYSTEM';
     const watchedTitle = Form.useWatch('title', form) || '';
     const watchedContent = Form.useWatch('content', form) || '';
     const watchedReferenceUrl = Form.useWatch('referenceUrl', form) || '';
 
-    const userPermissions = useMemo(() => user?.permissions || [], [user?.permissions]);
+    const [audiencePreview, setAudiencePreview] = useState({
+        loading: false,
+        count: null,
+        sampleUsers: [],
+        error: null,
+    });
+
+    const effectivePermSet = useMemo(() => getEffectivePermissions(user), [user]);
+    const canSendNotification = canPerformFeatureAction(user, 'notifications', 'send');
     const canViewUsersOrNotify = useMemo(
         () =>
-            ['VIEW_USERS', 'USER_MANAGE', 'LECTURER_DIRECTORY_VIEW', 'NOTIFICATION_MANAGE'].some((perm) =>
-                userPermissions.includes(perm)
+            ['VIEW_USERS', 'USER_MANAGE', 'LECTURER_DIRECTORY_VIEW', 'NOTIFICATION_MANAGE', 'VIEW_NOTIFICATIONS'].some((perm) =>
+                effectivePermSet.has(perm)
             ),
-        [userPermissions]
+        [effectivePermSet]
     );
+    const personalInboxPath =
+        user?.role === 'ADMIN'
+            ? '/admin/my-notifications'
+            : user?.role === 'LECTURER'
+              ? '/lecturer/notifications'
+              : '/student/notifications';
+
+    useEffect(() => {
+        if (activeTab !== 'compose' || typeof notificationService.previewAudience !== 'function') {
+            return undefined;
+        }
+
+        const needsSemester = SEMESTER_AUDIENCES.includes(watchedAudience);
+        const needsCouncil = watchedAudience === 'SPECIFIC_COUNCIL';
+        const needsDepartment = watchedAudience === 'DEPARTMENT_LECTURERS';
+        const needsMajor = watchedAudience === 'MAJOR_STUDENTS';
+        const needsSpecificUsers = watchedAudience === 'SPECIFIC_USERS';
+
+        if (
+            (needsSemester && !watchedSemesterId) ||
+            (needsCouncil && !watchedCouncilId) ||
+            (needsDepartment && !watchedDepartment) ||
+            (needsMajor && !watchedMajor) ||
+            (needsSpecificUsers && (!Array.isArray(watchedTargetUserIds) || watchedTargetUserIds.length === 0))
+        ) {
+            setAudiencePreview({ loading: false, count: null, sampleUsers: [], error: null });
+            return undefined;
+        }
+
+        let cancelled = false;
+        const timer = setTimeout(async () => {
+            try {
+                setAudiencePreview((prev) => ({ ...prev, loading: true, error: null }));
+                const res = await notificationService.previewAudience({
+                    targetAudience: watchedAudience,
+                    ...(needsSemester ? { semesterId: watchedSemesterId } : {}),
+                    ...(needsCouncil ? { councilId: watchedCouncilId } : {}),
+                    ...(needsDepartment ? { department: watchedDepartment } : {}),
+                    ...(needsMajor ? { major: watchedMajor } : {}),
+                    ...(needsSpecificUsers ? { targetUserIds: watchedTargetUserIds } : {}),
+                });
+                if (!cancelled && res?.success) {
+                    setAudiencePreview({
+                        loading: false,
+                        count: res.data?.recipientCount ?? 0,
+                        sampleUsers: Array.isArray(res.data?.sampleUsers) ? res.data.sampleUsers : [],
+                        error: null,
+                    });
+                }
+            } catch {
+                if (!cancelled) {
+                    setAudiencePreview({
+                        loading: false,
+                        count: null,
+                        sampleUsers: [],
+                        error: null,
+                    });
+                }
+            }
+        }, 250);
+
+        return () => {
+            cancelled = true;
+            clearTimeout(timer);
+        };
+    }, [
+        activeTab,
+        watchedAudience,
+        watchedSemesterId,
+        watchedCouncilId,
+        watchedDepartment,
+        watchedMajor,
+        watchedTargetUserIds,
+    ]);
 
     const councilsQuery = useCouncils(scope, {}, watchedAudience === 'SPECIFIC_COUNCIL');
     const usersQuery = useUsers(
         scope,
-        { search: userSearch.trim() || undefined, limit: 50 },
+        { search: debouncedUserSearch || undefined, status: 'active', limit: 50 },
         watchedAudience === 'SPECIFIC_USERS' && canViewUsersOrNotify
     );
 
@@ -216,7 +316,7 @@ function NotificationCenterPage() {
     const userOptions = useMemo(() => {
         const list = Array.isArray(usersQuery.data?.data) ? usersQuery.data.data : [];
         return list.map((u) => {
-            const code = u.studentCode || u.lecturerCode || u.email || '';
+            const code = u.code || u.studentCode || u.lecturerCode || u.email || '';
             const roleTag = u.role === 'STUDENT' ? 'SV' : u.role === 'LECTURER' ? 'GV' : 'Admin';
             return {
                 value: u.id,
@@ -478,7 +578,7 @@ function NotificationCenterPage() {
                     <div className="flex items-center gap-2 shrink-0 flex-wrap">
                         <Button
                             icon={<BellOutlined />}
-                            onClick={() => navigate('/admin/my-notifications')}
+                            onClick={() => navigate(personalInboxPath)}
                             className="!bg-white/15 hover:!bg-white/25 !text-white !border-white/30 !rounded-xl !font-medium !shadow-none"
                         >
                             Hộp thư cá nhân
@@ -784,7 +884,57 @@ function NotificationCenterPage() {
                                                     />
                                                 </Form.Item>
 
-                                                <div className="flex items-center justify-end gap-3 pt-2">
+                                                {/* Live Audience Recipient Preview Banner */}
+                                                {(audiencePreview.loading || audiencePreview.count !== null || audiencePreview.error) && (
+                                                    <div className="mb-4">
+                                                        {audiencePreview.error ? (
+                                                            <Alert
+                                                                type="warning"
+                                                                showIcon
+                                                                title={<span className="text-xs">{audiencePreview.error}</span>}
+                                                            />
+                                                        ) : (
+                                                            <div
+                                                                className={`rounded-xl border px-3.5 py-2.5 text-xs flex flex-wrap items-center justify-between gap-2 ${
+                                                                    audiencePreview.count === 0
+                                                                        ? 'bg-amber-50 border-amber-200 text-amber-900'
+                                                                        : 'bg-teal-50/70 border-teal-200/80 text-teal-900'
+                                                                }`}
+                                                            >
+                                                                <div className="flex items-center gap-2 font-semibold">
+                                                                    {audiencePreview.loading ? (
+                                                                        <Spin size="small" />
+                                                                    ) : (
+                                                                        <CheckCircleOutlined className={audiencePreview.count === 0 ? 'text-amber-600' : 'text-teal-600'} />
+                                                                    )}
+                                                                    <span>
+                                                                        {audiencePreview.loading
+                                                                            ? 'Đang ước tính danh sách người nhận...'
+                                                                            : audiencePreview.count === 0
+                                                                              ? 'Hiện chưa có tài khoản nào đang hoạt động khớp điều kiện này.'
+                                                                              : `Dự kiến gửi tới ${audiencePreview.count} tài khoản đang hoạt động`}
+                                                                    </span>
+                                                                </div>
+                                                                {!audiencePreview.loading && audiencePreview.sampleUsers.length > 0 && (
+                                                                    <div className="flex flex-wrap items-center gap-1">
+                                                                        {audiencePreview.sampleUsers.slice(0, 3).map((sample) => (
+                                                                            <Tag key={sample.id} className="m-0 text-[11px]">
+                                                                                {sample.fullName}{sample.code ? ` (${sample.code})` : ''}
+                                                                            </Tag>
+                                                                        ))}
+                                                                        {audiencePreview.count > 3 && (
+                                                                            <span className="text-[11px] text-slate-500">
+                                                                                +{audiencePreview.count - 3} người khác
+                                                                            </span>
+                                                                        )}
+                                                                    </div>
+                                                                )}
+                                                            </div>
+                                                        )}
+                                                    </div>
+                                                )}
+
+                                                <div className="flex items-center justify-end gap-3 pt-2 flex-wrap">
                                                     <Button
                                                         onClick={() => {
                                                             form.resetFields();
@@ -793,16 +943,19 @@ function NotificationCenterPage() {
                                                     >
                                                         Xóa nháp
                                                     </Button>
-                                                    <Button
-                                                        type="primary"
-                                                        size="large"
-                                                        htmlType="submit"
-                                                        icon={<SendOutlined />}
-                                                        loading={sending}
-                                                        className="!bg-[#0F766E] hover:!bg-[#0D9488] !rounded-xl !font-semibold !px-6"
-                                                    >
-                                                        Gửi thông báo ngay
-                                                    </Button>
+                                                    <AuthorizedAction feature="notifications" action="send" mode="disable">
+                                                        <Button
+                                                            type="primary"
+                                                            size="large"
+                                                            htmlType="submit"
+                                                            icon={<SendOutlined />}
+                                                            loading={sending}
+                                                            disabled={audiencePreview.count === 0}
+                                                            className="!bg-[#0F766E] hover:!bg-[#0D9488] !rounded-xl !font-semibold !px-6"
+                                                        >
+                                                            Gửi thông báo ngay
+                                                        </Button>
+                                                    </AuthorizedAction>
                                                 </div>
                                             </Form>
                                         </div>
@@ -811,7 +964,7 @@ function NotificationCenterPage() {
                                         <div className="lg:col-span-5 space-y-5">
                                             {/* Live Preview Card */}
                                             <div className="rounded-2xl border border-slate-200/90 bg-white shadow-sm overflow-hidden">
-                                                <div className="px-4 py-3 bg-slate-50 border-b border-slate-100 flex items-center justify-between">
+                                                <div className="px-4 py-3 bg-slate-50 border-b border-slate-100 flex items-center justify-between flex-wrap gap-2">
                                                     <span className="text-xs font-bold text-slate-700 flex items-center gap-1.5">
                                                         <EyeOutlined className="text-teal-600" />
                                                         Xem trước trực tiếp trên Chuông thông báo
@@ -1001,7 +1154,7 @@ function NotificationCenterPage() {
                                                         key={template.key}
                                                         className={`bg-white border border-slate-200/90 border-l-4 ${accent.border} p-4 rounded-2xl hover:shadow-md transition-all flex flex-col gap-3`}
                                                     >
-                                                        <div className="flex justify-between items-start gap-3">
+                                                        <div className="flex justify-between items-start gap-3 flex-wrap">
                                                             <div className="min-w-0">
                                                                 <h3 className="font-bold text-slate-900 text-sm mb-1 leading-snug">
                                                                     {template.name}
@@ -1015,17 +1168,20 @@ function NotificationCenterPage() {
                                                                 <Switch
                                                                     checked={Boolean(template.isActive)}
                                                                     loading={togglingKey === template.key}
+                                                                    disabled={!canSendNotification}
                                                                     onChange={(checked) => handleToggleTemplate(template, checked)}
                                                                     checkedChildren="Bật"
                                                                     unCheckedChildren="Tắt"
                                                                 />
-                                                                <Button
-                                                                    size="small"
-                                                                    icon={<EditOutlined />}
-                                                                    onClick={() => handleEditTemplate(template)}
-                                                                >
-                                                                    Chỉnh sửa mẫu
-                                                                </Button>
+                                                                {canSendNotification && (
+                                                                    <Button
+                                                                        size="small"
+                                                                        icon={<EditOutlined />}
+                                                                        onClick={() => handleEditTemplate(template)}
+                                                                    >
+                                                                        Chỉnh sửa mẫu
+                                                                    </Button>
+                                                                )}
                                                             </div>
                                                         </div>
 
@@ -1112,12 +1268,17 @@ function NotificationCenterPage() {
                     >
                         <Input.TextArea rows={4} />
                     </Form.Item>
-                    <Form.Item
-                        name="autoTrigger"
-                        label={<span className="text-xs font-bold text-slate-700">Mã kích hoạt sự kiện hệ thống</span>}
-                    >
-                        <Input disabled className="bg-slate-50 font-mono text-xs" />
+                    <Form.Item name="autoTrigger" hidden>
+                        <Input />
                     </Form.Item>
+                    {editingTemplate?.autoTrigger && (
+                        <div className="mb-4 flex items-center gap-2 text-xs text-slate-600">
+                            <span className="font-semibold text-slate-700">Sự kiện kích hoạt hệ thống:</span>
+                            <Tag color="cyan" className="m-0 font-mono text-[11px]">
+                                {editingTemplate.autoTrigger}
+                            </Tag>
+                        </div>
+                    )}
                     <Form.Item name="isActive" valuePropName="checked" className="mb-0">
                         <Checkbox className="text-xs text-slate-800 font-semibold">
                             Bật kích hoạt mẫu thông báo này

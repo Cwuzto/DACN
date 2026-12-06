@@ -1,0 +1,19 @@
+# Mẫu cấu hình Cloudflare Named Tunnel cho Backend + WebSocket (`/ws/notifications`)
+# Sao chép file này sang `C:\Users\<USER>\.cloudflared\config.yml` và thay các giá trị <...>
+# Hướng dẫn nhanh:
+#   1. cloudflared tunnel login
+#   2. cloudflared tunnel create dacn-backend
+#   3. cloudflared tunnel route dns dacn-backend api.yourdomain.com
+#   4. cloudflared tunnel run dacn-backend
+
+tunnel: <TUNNEL_UUID>
+credentials-file: C:\Users\<WINDOWS_USER>\.cloudflared\<TUNNEL_UUID>.json
+
+ingress:
+  - hostname: api.yourdomain.com
+    service: http://127.0.0.1:5000
+    originRequest:
+      connectTimeout: 30s
+      noTLSVerify: false
+  - service: http_status:404
+

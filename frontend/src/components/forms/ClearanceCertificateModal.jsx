@@ -105,13 +105,14 @@ export default function ClearanceCertificateModal({
                     <span className="text-xs text-slate-600 font-medium">
                         Mã xác thực: <b className="text-slate-900">{certificateNumber}</b>
                     </span>
-                    <Space>
-                        <Button onClick={handleClose}>Đóng</Button>
+                    <Space wrap>
+                        <Button onClick={handleClose} className="min-h-[40px] sm:min-h-0">Đóng</Button>
                         {(resolvedPdfUrl || extractedAssetId) && (
                             <Button
                                 icon={<DownloadOutlined />}
                                 loading={downloadingPdf}
                                 onClick={handleDownloadPdf}
+                                className="min-h-[40px] sm:min-h-0"
                             >
                                 Tải Giấy xác nhận PDF
                             </Button>
@@ -120,7 +121,7 @@ export default function ClearanceCertificateModal({
                             type="primary"
                             icon={<PrinterOutlined />}
                             onClick={handlePrint}
-                            className="bg-blue-600 hover:bg-blue-500 font-medium"
+                            className="bg-blue-600 hover:bg-blue-500 font-medium min-h-[40px] sm:min-h-0"
                         >
                             In Giấy Xác Nhận
                         </Button>
@@ -132,16 +133,16 @@ export default function ClearanceCertificateModal({
             {/* Printable Paper Canvas */}
             <div
                 ref={printRef}
-                className="p-8 my-2 bg-white rounded-xl border border-slate-300/80 shadow-sm print:p-0 print:border-none print:shadow-none text-slate-800"
+                className="p-4 sm:p-8 my-2 bg-white rounded-xl border border-slate-300/80 shadow-sm print:p-0 print:border-none print:shadow-none text-slate-800"
                 style={{ fontFamily: 'Times New Roman, serif' }}
             >
                 {/* Header TDMU */}
-                <div className="flex justify-between items-start border-b-2 border-slate-800 pb-4 mb-6">
-                    <div className="text-center w-5/12">
+                <div className="flex flex-col sm:flex-row justify-between items-center sm:items-start gap-3 border-b-2 border-slate-800 pb-4 mb-6">
+                    <div className="text-center w-full sm:w-5/12">
                         <div className="text-sm font-black uppercase text-blue-900">TRƯỜNG ĐẠI HỌC THỦ DẦU MỘT</div>
                         <div className="text-[11px] font-semibold text-slate-600 mt-0.5">VIỆN CÔNG NGHỆ SỐ</div>
                     </div>
-                    <div className="text-center w-6/12">
+                    <div className="text-center w-full sm:w-6/12">
                         <div className="text-xs font-bold uppercase text-slate-800">CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM</div>
                         <div className="text-xs font-bold text-slate-800 underline mt-0.5">Độc lập - Tự do - Hạnh phúc</div>
                         <div className="text-[11px] italic text-slate-500 mt-2">
@@ -169,12 +170,12 @@ export default function ClearanceCertificateModal({
                         Viện Công nghệ Số – Trường Đại học Thủ Dầu Một chứng nhận sinh viên có tên sau đây đã hoàn tất toàn bộ quy trình thực hiện, bảo vệ và nộp hồ sơ lưu chiểu đồ án tốt nghiệp theo đúng quy chế đào tạo đại học hiện hành:
                     </p>
 
-                    <div className="bg-slate-50/80 p-4 rounded-lg border border-slate-200 text-xs space-y-2">
-                        <div className="grid grid-cols-2 gap-4">
+                    <div className="bg-slate-50/80 p-3 sm:p-4 rounded-lg border border-slate-200 text-xs space-y-2">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 sm:gap-4">
                             <div>Họ và tên sinh viên: <b className="text-sm text-slate-900">{student.fullName}</b></div>
                             <div>Mã số sinh viên: <b className="text-sm text-blue-900">{student.code}</b></div>
                         </div>
-                        <div className="grid grid-cols-2 gap-4">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 sm:gap-4">
                             <div>Đơn vị / Khoa: <b>{student.department || 'Viện Công Nghệ Số'}</b></div>
                             <div>Học phần: <b>{topic.courseName || 'Khóa luận tốt nghiệp'}</b> ({topic.academicYear || '2025 - 2026'})</div>
                         </div>
@@ -213,7 +214,7 @@ export default function ClearanceCertificateModal({
 
                 {/* Signatures */}
                 <div className="flex justify-end mt-8 pt-6 text-center text-xs">
-                    <div className="w-6/12 sm:w-5/12">
+                    <div className="w-full sm:w-6/12 md:w-5/12">
                         <div className="font-bold uppercase text-slate-800">VIỆN TRƯỞNG VIỆN CÔNG NGHỆ SỐ</div>
                         <div className="text-[11px] text-slate-500 italic mb-6 font-medium">(Đã ký số điện tử)</div>
                         <div className="inline-block px-3 py-1 rounded border border-emerald-300 bg-emerald-50 text-emerald-700 font-bold text-[11px] mb-2">

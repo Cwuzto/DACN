@@ -39,6 +39,7 @@ import useAuthStore from '../../../stores/authStore';
 import { queryKeys } from '../../../query/queryKeys';
 import { useCouncilDetail, useCouncilMutation } from '../../../queries/councilQueries';
 import QueryPanel from '../../../components/common/QueryPanel';
+import useMobileViewport from '../../../hooks/useMobileViewport';
 
 const INITIAL_OUTCOME_OPTIONS = [
     { label: 'Đạt (PASS)', value: 'PASS' },
@@ -69,6 +70,7 @@ const REVISION_STATUS_CONFIG = {
 };
 
 export default function OutlineCouncilGradingCard({ council, onRefreshParent }) {
+    const { isMobile } = useMobileViewport();
     const user = useAuthStore((state) => state.user);
     const scope = useMemo(() => queryKeys.scope(user), [user]);
     const councilDetailQuery = useCouncilDetail(scope, council?.id, Boolean(council?.id));
@@ -572,8 +574,8 @@ export default function OutlineCouncilGradingCard({ council, onRefreshParent }) 
                 </div>
             </div>
 
-            {/* Candidates Grading Table */}
-            <div className="p-4 overflow-x-auto">
+            {/* Candidates Grading Table / Mobile Cards */}
+            <div className="p-3 sm:p-4">
                 {loading ? (
                     <div className="py-12 text-center">
                         <Spin description="Đang tải dữ liệu hội đồng..." />
@@ -582,217 +584,323 @@ export default function OutlineCouncilGradingCard({ council, onRefreshParent }) 
                     <div className="py-8 text-center text-slate-500 text-sm">
                         Hội đồng chưa được phân công sinh viên nào.
                     </div>
-                ) : (
-                    <table className="w-full text-xs text-left border-collapse">
-                        <thead>
-                            <tr className="border-b border-slate-200 text-slate-700 uppercase tracking-wider font-semibold bg-slate-50/50">
-                                <th className="p-2.5 w-12 text-center">STT</th>
-                                <th className="p-2.5 w-48">Sinh viên</th>
-                                <th className="p-2.5 w-64">Đề tài & GVHD</th>
-                                <th className="p-2.5 w-32 text-center">Đề cương v1</th>
-                                <th className="p-2.5 w-36">Điểm danh</th>
-                                <th className="p-2.5 w-48">Kết quả đánh giá</th>
-                                <th className="p-2.5 min-w-[200px]">Nhận xét & Yêu cầu sửa đổi</th>
-                                <th className="p-2.5 w-44 text-center">Bản nộp lại v2</th>
-                                <th className="p-2.5 w-28 text-center">Thao tác</th>
-                            </tr>
-                        </thead>
-                        <tbody className="divide-y divide-slate-100">
-                            {candidates.map((cand, idx) => {
-                                const evalData = evalMap[cand.id] || {
-                                    initialOutcome: 'PASS',
-                                    attendanceStatus: 'PRESENT',
-                                    comment: '',
-                                    revisionRequirements: '',
-                                };
+                ) : (() => {
+                    const getCandidateMeta = (cand) => {
+                        const evalData = evalMap[cand.id] || {
+                            initialOutcome: 'PASS',
+                            attendanceStatus: 'PRESENT',
+                            comment: '',
+                            revisionRequirements: '',
+                        };
+                        const currentEval = currentBatch?.evaluations?.find(
+                            (e) => e.registrationId === cand.id
+                        ) || cand.bm01Evaluations?.[0] || {};
+                        const subV1 = currentEval?.submission || cand.bm01Evaluations?.[0]?.submission;
+                        const subV2 = currentEval?.revisionSubmission || cand.bm01Evaluations?.[0]?.revisionSubmission;
+                        const revisionStatus = currentEval?.revisionApprovalStatus || cand.bm01Evaluations?.[0]?.revisionApprovalStatus || 'NOT_REQUIRED';
+                        const revisionStatusInfo = REVISION_STATUS_CONFIG[revisionStatus] || { label: revisionStatus, color: 'default' };
+                        const isRevisionRequired = evalData.initialOutcome === 'REVISION_REQUIRED';
+                        const isFail = evalData.initialOutcome === 'FAIL';
+                        const isMissingRevisionReq = isRevisionRequired && !evalData.revisionRequirements?.trim();
+                        const isMissingFailComment = isFail && !evalData.comment?.trim();
+                        const isEditable = canGrade && (batchStatus === 'DRAFT' || batchStatus === 'REOPENED');
+                        return {
+                            evalData,
+                            subV1,
+                            subV2,
+                            revisionStatusInfo,
+                            isRevisionRequired,
+                            isMissingRevisionReq,
+                            isMissingFailComment,
+                            isEditable,
+                        };
+                    };
 
-                                const currentEval = currentBatch?.evaluations?.find(
-                                    (e) => e.registrationId === cand.id
-                                ) || cand.bm01Evaluations?.[0] || {};
+                    const renderAttendanceControl = (candId, meta) => (
+                        meta.isEditable ? (
+                            <Select
+                                size="small"
+                                style={{ width: '100%' }}
+                                value={meta.evalData.attendanceStatus}
+                                onChange={(val) => handleEvalChange(candId, 'attendanceStatus', val)}
+                                options={ATTENDANCE_OPTIONS}
+                            />
+                        ) : (
+                            <Tag>{meta.evalData.attendanceStatus}</Tag>
+                        )
+                    );
 
-                                const subV1 = currentEval?.submission || cand.bm01Evaluations?.[0]?.submission;
-                                const subV2 = currentEval?.revisionSubmission || cand.bm01Evaluations?.[0]?.revisionSubmission;
-                                const revisionStatus = currentEval?.revisionApprovalStatus || cand.bm01Evaluations?.[0]?.revisionApprovalStatus || 'NOT_REQUIRED';
-                                const revisionStatusInfo = REVISION_STATUS_CONFIG[revisionStatus] || { label: revisionStatus, color: 'default' };
+                    const renderOutcomeControl = (candId, meta) => (
+                        meta.isEditable ? (
+                            <Select
+                                size="small"
+                                style={{ width: '100%' }}
+                                value={meta.evalData.initialOutcome}
+                                onChange={(val) => handleEvalChange(candId, 'initialOutcome', val)}
+                                options={INITIAL_OUTCOME_OPTIONS}
+                            />
+                        ) : (
+                            <Tag
+                                color={
+                                    meta.evalData.initialOutcome === 'PASS'
+                                        ? 'green'
+                                        : meta.evalData.initialOutcome === 'REVISION_REQUIRED'
+                                        ? 'orange'
+                                        : 'red'
+                                }
+                            >
+                                {meta.evalData.initialOutcome}
+                            </Tag>
+                        )
+                    );
 
-                                const isRevisionRequired = evalData.initialOutcome === 'REVISION_REQUIRED';
-                                const isFail = evalData.initialOutcome === 'FAIL';
+                    const renderCommentControls = (candId, meta) => (
+                        meta.isEditable ? (
+                            <div className="space-y-1.5">
+                                <Input.TextArea
+                                    rows={1}
+                                    size="small"
+                                    placeholder="Nhận xét chung của hội đồng..."
+                                    value={meta.evalData.comment}
+                                    onChange={(e) => handleEvalChange(candId, 'comment', e.target.value)}
+                                    className={meta.isMissingFailComment ? 'border-rose-500' : ''}
+                                />
+                                {meta.isMissingFailComment && (
+                                    <div className="text-[11px] text-rose-600 font-medium">
+                                        ⚠️ Bắt buộc nhận xét khi chọn Không đạt
+                                    </div>
+                                )}
 
-                                const isMissingRevisionReq = isRevisionRequired && !evalData.revisionRequirements?.trim();
-                                const isMissingFailComment = isFail && !evalData.comment?.trim();
-
-                                const isEditable = canGrade && (batchStatus === 'DRAFT' || batchStatus === 'REOPENED');
-
-                                return (
-                                    <tr key={cand.id} className="hover:bg-slate-50/80 transition-colors">
-                                        <td className="p-2.5 text-center font-mono text-slate-500">{idx + 1}</td>
-                                        <td className="p-2.5">
-                                            <div className="font-bold text-slate-900">{cand.student?.fullName || 'Sinh viên'}</div>
-                                            <div className="font-mono text-slate-500">{cand.student?.code || 'N/A'}</div>
-                                            <div className="text-slate-400 text-[11px] truncate max-w-[160px]">{cand.student?.email}</div>
-                                        </td>
-                                        <td className="p-2.5">
-                                            <div className="font-semibold text-slate-800 line-clamp-2">
-                                                {cand.topic?.title || 'Chưa có tên đề tài'}
+                                {meta.isRevisionRequired && (
+                                    <>
+                                        <Input.TextArea
+                                            rows={2}
+                                            size="small"
+                                            placeholder="Yêu cầu sửa đổi chi tiết (Bắt buộc)..."
+                                            value={meta.evalData.revisionRequirements}
+                                            onChange={(e) =>
+                                                handleEvalChange(candId, 'revisionRequirements', e.target.value)
+                                            }
+                                            className={meta.isMissingRevisionReq ? 'border-rose-500 bg-rose-50/30' : 'bg-amber-50/30'}
+                                        />
+                                        {meta.isMissingRevisionReq && (
+                                            <div className="text-[11px] text-rose-600 font-medium">
+                                                ⚠️ Bắt buộc nêu rõ yêu cầu sửa đổi
                                             </div>
-                                            <div className="text-slate-500 mt-0.5">
-                                                GVHD: <strong>{cand.topic?.mentor?.fullName || 'Chưa phân công'}</strong>
-                                            </div>
-                                        </td>
-                                        <td className="p-2.5 text-center">
-                                            {subV1?.fileUrl ? (
-                                                <a
-                                                    href={subV1.fileUrl}
-                                                    target="_blank"
-                                                    rel="noreferrer"
-                                                    className="inline-flex items-center gap-1 text-teal-700 hover:text-teal-900 font-semibold"
-                                                >
-                                                    <FileTextOutlined /> Xem PDF
-                                                </a>
-                                            ) : (
-                                                <span className="text-slate-400 italic">Chưa nộp file</span>
-                                            )}
-                                        </td>
-                                        <td className="p-2.5">
-                                            {isEditable ? (
-                                                <Select
-                                                    size="small"
-                                                    style={{ width: '100%' }}
-                                                    value={evalData.attendanceStatus}
-                                                    onChange={(val) => handleEvalChange(cand.id, 'attendanceStatus', val)}
-                                                    options={ATTENDANCE_OPTIONS}
-                                                />
-                                            ) : (
-                                                <Tag>{evalData.attendanceStatus}</Tag>
-                                            )}
-                                        </td>
-                                        <td className="p-2.5">
-                                            {isEditable ? (
-                                                <Select
-                                                    size="small"
-                                                    style={{ width: '100%' }}
-                                                    value={evalData.initialOutcome}
-                                                    onChange={(val) => handleEvalChange(cand.id, 'initialOutcome', val)}
-                                                    options={INITIAL_OUTCOME_OPTIONS}
-                                                />
-                                            ) : (
-                                                <Tag
-                                                    color={
-                                                        evalData.initialOutcome === 'PASS'
-                                                            ? 'green'
-                                                            : evalData.initialOutcome === 'REVISION_REQUIRED'
-                                                            ? 'orange'
-                                                            : 'red'
-                                                    }
-                                                >
-                                                    {evalData.initialOutcome}
-                                                </Tag>
-                                            )}
-                                        </td>
-                                        <td className="p-2.5 space-y-1.5">
-                                            {isEditable ? (
-                                                <>
-                                                    <Input.TextArea
-                                                        rows={1}
-                                                        size="small"
-                                                        placeholder="Nhận xét chung của hội đồng..."
-                                                        value={evalData.comment}
-                                                        onChange={(e) => handleEvalChange(cand.id, 'comment', e.target.value)}
-                                                        className={isMissingFailComment ? 'border-rose-500' : ''}
-                                                    />
-                                                    {isMissingFailComment && (
-                                                        <div className="text-[11px] text-rose-600 font-medium">
-                                                            ⚠️ Bắt buộc nhận xét khi chọn Không đạt
-                                                        </div>
-                                                    )}
+                                        )}
+                                    </>
+                                )}
+                            </div>
+                        ) : (
+                            <div className="space-y-1">
+                                {meta.evalData.comment && (
+                                    <div className="text-slate-700">
+                                        <strong>Nhận xét:</strong> {meta.evalData.comment}
+                                    </div>
+                                )}
+                                {meta.evalData.revisionRequirements && (
+                                    <div className="text-amber-800 bg-amber-50 p-1.5 rounded border border-amber-200">
+                                        <strong>Yêu cầu sửa:</strong> {meta.evalData.revisionRequirements}
+                                    </div>
+                                )}
+                            </div>
+                        )
+                    );
 
-                                                    {isRevisionRequired && (
-                                                        <>
-                                                            <Input.TextArea
-                                                                rows={2}
-                                                                size="small"
-                                                                placeholder="Yêu cầu sửa đổi chi tiết (Bắt buộc)..."
-                                                                value={evalData.revisionRequirements}
-                                                                onChange={(e) =>
-                                                                    handleEvalChange(cand.id, 'revisionRequirements', e.target.value)
-                                                                }
-                                                                className={isMissingRevisionReq ? 'border-rose-500 bg-rose-50/30' : 'bg-amber-50/30'}
-                                                            />
-                                                            {isMissingRevisionReq && (
-                                                                <div className="text-[11px] text-rose-600 font-medium">
-                                                                    ⚠️ Bắt buộc nêu rõ yêu cầu sửa đổi
-                                                                </div>
-                                                            )}
-                                                        </>
-                                                    )}
-                                                </>
-                                            ) : (
-                                                <div className="space-y-1">
-                                                    {evalData.comment && (
-                                                        <div className="text-slate-700">
-                                                            <strong>Nhận xét:</strong> {evalData.comment}
-                                                        </div>
-                                                    )}
-                                                    {evalData.revisionRequirements && (
-                                                        <div className="text-amber-800 bg-amber-50 p-1.5 rounded border border-amber-200">
-                                                            <strong>Yêu cầu sửa:</strong> {evalData.revisionRequirements}
+                    const renderResubmissionBlock = (cand, meta) => (
+                        meta.subV2?.fileUrl ? (
+                            <div className="space-y-1">
+                                <a
+                                    href={meta.subV2.fileUrl}
+                                    target="_blank"
+                                    rel="noreferrer"
+                                    className="inline-flex items-center gap-1 text-teal-700 font-semibold"
+                                >
+                                    <FileTextOutlined /> File v2 ↗
+                                </a>
+                                <div>
+                                    <Tag color={meta.revisionStatusInfo.color} className="text-[10px]">
+                                        {meta.revisionStatusInfo.label}
+                                    </Tag>
+                                </div>
+                                {isChairman && (
+                                    <Button
+                                        size="small"
+                                        type="primary"
+                                        ghost
+                                        icon={<AuditOutlined />}
+                                        onClick={() => handleOpenReviewDrawer(cand)}
+                                        className="text-[11px] h-6 px-2 mt-1"
+                                    >
+                                        Thẩm định v2
+                                    </Button>
+                                )}
+                            </div>
+                        ) : (
+                            <span className="text-slate-400 italic text-[11px]">Chưa nộp v2</span>
+                        )
+                    );
+
+                    if (isMobile) {
+                        return (
+                            <div className="space-y-3">
+                                {candidates.map((cand, idx) => {
+                                    const meta = getCandidateMeta(cand);
+                                    return (
+                                        <div
+                                            key={cand.id}
+                                            className="rounded-xl border border-slate-200 bg-white p-3.5 space-y-3 text-xs shadow-2xs"
+                                        >
+                                            <div className="flex items-start justify-between gap-2">
+                                                <div className="min-w-0 flex-1">
+                                                    <div className="flex items-center gap-1.5 flex-wrap">
+                                                        <span className="font-mono text-slate-500 font-semibold">#{idx + 1}</span>
+                                                        <span className="font-bold text-slate-900 text-sm">
+                                                            {cand.student?.fullName || 'Sinh viên'}
+                                                        </span>
+                                                        <span className="font-mono text-slate-500">
+                                                            ({cand.student?.code || 'N/A'})
+                                                        </span>
+                                                    </div>
+                                                    {cand.student?.email && (
+                                                        <div className="text-slate-400 text-[11px] break-all mt-0.5">
+                                                            {cand.student.email}
                                                         </div>
                                                     )}
                                                 </div>
-                                            )}
-                                        </td>
-                                        <td className="p-2.5 text-center space-y-1">
-                                            {subV2?.fileUrl ? (
-                                                <div className="space-y-1">
+                                                {meta.subV1?.fileUrl ? (
                                                     <a
-                                                        href={subV2.fileUrl}
+                                                        href={meta.subV1.fileUrl}
                                                         target="_blank"
                                                         rel="noreferrer"
-                                                        className="inline-flex items-center gap-1 text-teal-700 font-semibold"
+                                                        className="inline-flex items-center gap-1 text-teal-700 hover:text-teal-900 font-semibold shrink-0"
                                                     >
-                                                        <FileTextOutlined /> File v2 ↗
+                                                        <FileTextOutlined /> PDF v1
                                                     </a>
-                                                    <div>
-                                                        <Tag color={revisionStatusInfo.color} className="text-[10px]">
-                                                            {revisionStatusInfo.label}
-                                                        </Tag>
+                                                ) : (
+                                                    <span className="text-slate-400 italic shrink-0">Chưa nộp v1</span>
+                                                )}
+                                            </div>
+
+                                            <div className="p-2.5 rounded-lg bg-slate-50 border border-slate-100 space-y-1">
+                                                <div className="font-semibold text-slate-800 leading-snug">
+                                                    {cand.topic?.title || 'Chưa có tên đề tài'}
+                                                </div>
+                                                <div className="text-slate-500">
+                                                    GVHD: <strong>{cand.topic?.mentor?.fullName || 'Chưa phân công'}</strong>
+                                                </div>
+                                            </div>
+
+                                            <div className="grid grid-cols-1 gap-2">
+                                                <div>
+                                                    <div className="text-[11px] font-semibold text-slate-500 mb-1">Điểm danh</div>
+                                                    {renderAttendanceControl(cand.id, meta)}
+                                                </div>
+                                                <div>
+                                                    <div className="text-[11px] font-semibold text-slate-500 mb-1">Kết quả đánh giá</div>
+                                                    {renderOutcomeControl(cand.id, meta)}
+                                                </div>
+                                                <div>
+                                                    <div className="text-[11px] font-semibold text-slate-500 mb-1">Nhận xét &amp; Yêu cầu sửa đổi</div>
+                                                    {renderCommentControls(cand.id, meta)}
+                                                </div>
+                                            </div>
+
+                                            <div className="flex items-center justify-between flex-wrap gap-2 pt-2 border-t border-slate-100">
+                                                <div>{renderResubmissionBlock(cand, meta)}</div>
+                                                {meta.isEditable && (
+                                                    <Button
+                                                        size="small"
+                                                        icon={<SaveOutlined />}
+                                                        onClick={() => handleSaveSingleDraft(cand.id)}
+                                                        loading={savingRowId === cand.id}
+                                                        title="Lưu dòng này"
+                                                    >
+                                                        Lưu
+                                                    </Button>
+                                                )}
+                                            </div>
+                                        </div>
+                                    );
+                                })}
+                            </div>
+                        );
+                    }
+
+                    return (
+                        <div className="overflow-x-auto">
+                            <table className="w-full min-w-[1080px] text-xs text-left border-collapse">
+                                <thead>
+                                    <tr className="border-b border-slate-200 text-slate-700 uppercase tracking-wider font-semibold bg-slate-50/50">
+                                        <th className="p-2.5 min-w-[48px] text-center">STT</th>
+                                        <th className="p-2.5 min-w-[180px]">Sinh viên</th>
+                                        <th className="p-2.5 min-w-[240px]">Đề tài & GVHD</th>
+                                        <th className="p-2.5 min-w-[115px] text-center">Đề cương v1</th>
+                                        <th className="p-2.5 min-w-[140px]">Điểm danh</th>
+                                        <th className="p-2.5 min-w-[180px]">Kết quả đánh giá</th>
+                                        <th className="p-2.5 min-w-[200px]">Nhận xét & Yêu cầu sửa đổi</th>
+                                        <th className="p-2.5 min-w-[160px] text-center">Bản nộp lại v2</th>
+                                        <th className="p-2.5 min-w-[100px] text-center">Thao tác</th>
+                                    </tr>
+                                </thead>
+                                <tbody className="divide-y divide-slate-100">
+                                    {candidates.map((cand, idx) => {
+                                        const meta = getCandidateMeta(cand);
+                                        return (
+                                            <tr key={cand.id} className="hover:bg-slate-50/80 transition-colors">
+                                                <td className="p-2.5 text-center font-mono text-slate-500">{idx + 1}</td>
+                                                <td className="p-2.5">
+                                                    <div className="font-bold text-slate-900">{cand.student?.fullName || 'Sinh viên'}</div>
+                                                    <div className="font-mono text-slate-500">{cand.student?.code || 'N/A'}</div>
+                                                    <div className="text-slate-400 text-[11px] truncate max-w-[160px]">{cand.student?.email}</div>
+                                                </td>
+                                                <td className="p-2.5">
+                                                    <div className="font-semibold text-slate-800 line-clamp-2">
+                                                        {cand.topic?.title || 'Chưa có tên đề tài'}
                                                     </div>
-                                                    {isChairman && (
+                                                    <div className="text-slate-500 mt-0.5">
+                                                        GVHD: <strong>{cand.topic?.mentor?.fullName || 'Chưa phân công'}</strong>
+                                                    </div>
+                                                </td>
+                                                <td className="p-2.5 text-center">
+                                                    {meta.subV1?.fileUrl ? (
+                                                        <a
+                                                            href={meta.subV1.fileUrl}
+                                                            target="_blank"
+                                                            rel="noreferrer"
+                                                            className="inline-flex items-center gap-1 text-teal-700 hover:text-teal-900 font-semibold"
+                                                        >
+                                                            <FileTextOutlined /> Xem PDF
+                                                        </a>
+                                                    ) : (
+                                                        <span className="text-slate-400 italic">Chưa nộp file</span>
+                                                    )}
+                                                </td>
+                                                <td className="p-2.5">{renderAttendanceControl(cand.id, meta)}</td>
+                                                <td className="p-2.5">{renderOutcomeControl(cand.id, meta)}</td>
+                                                <td className="p-2.5">{renderCommentControls(cand.id, meta)}</td>
+                                                <td className="p-2.5 text-center space-y-1">{renderResubmissionBlock(cand, meta)}</td>
+                                                <td className="p-2.5 text-center">
+                                                    {meta.isEditable && (
                                                         <Button
                                                             size="small"
-                                                            type="primary"
-                                                            ghost
-                                                            icon={<AuditOutlined />}
-                                                            onClick={() => handleOpenReviewDrawer(cand)}
-                                                            className="text-[11px] h-6 px-2 mt-1"
+                                                            icon={<SaveOutlined />}
+                                                            onClick={() => handleSaveSingleDraft(cand.id)}
+                                                            loading={savingRowId === cand.id}
+                                                            title="Lưu dòng này"
                                                         >
-                                                            Thẩm định v2
+                                                            Lưu
                                                         </Button>
                                                     )}
-                                                </div>
-                                            ) : (
-                                                <span className="text-slate-400 italic text-[11px]">Chưa nộp v2</span>
-                                            )}
-                                        </td>
-                                        <td className="p-2.5 text-center">
-                                            {isEditable && (
-                                                <Button
-                                                    size="small"
-                                                    icon={<SaveOutlined />}
-                                                    onClick={() => handleSaveSingleDraft(cand.id)}
-                                                    loading={savingRowId === cand.id}
-                                                    title="Lưu dòng này"
-                                                >
-                                                    Lưu
-                                                </Button>
-                                            )}
-                                        </td>
-                                    </tr>
-                                );
-                            })}
-                        </tbody>
-                    </table>
-                )}
+                                                </td>
+                                            </tr>
+                                        );
+                                    })}
+                                </tbody>
+                            </table>
+                        </div>
+                    );
+                })()}
             </div>
 
             {/* Modal Công bố / Cập nhật Lịch bảo vệ (Chủ tịch) */}
@@ -922,7 +1030,7 @@ export default function OutlineCouncilGradingCard({ council, onRefreshParent }) 
                 }
                 open={isReviewDrawerVisible}
                 onClose={() => setIsReviewDrawerVisible(false)}
-                size={560}
+                size={isMobile ? '100vw' : 560}
                 destroyOnHidden
                 footer={
                     <div className="flex justify-end gap-2">

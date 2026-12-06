@@ -60,6 +60,51 @@ router.put(
     notificationController.updateNotificationTemplate
 );
 router.post(
+    '/preview-audience',
+    [
+        authorizePermission(PERMISSIONS.VIEW_NOTIFICATIONS, PERMISSIONS.NOTIFICATION_MANAGE),
+        body('targetAudience')
+            .optional()
+            .isIn([
+                'ALL_USERS',
+                'ALL_STUDENTS',
+                'ALL_LECTURERS',
+                'ALL_ADMINS',
+                'SPECIFIC_COUNCIL',
+                'SEMESTER_STUDENTS',
+                'SEMESTER_LECTURERS',
+                'SEMESTER_ALL',
+                'DEPARTMENT_LECTURERS',
+                'MAJOR_STUDENTS',
+                'SPECIFIC_USERS',
+            ])
+            .withMessage('targetAudience không hợp lệ.'),
+        body('audience')
+            .optional()
+            .isIn([
+                'ALL_USERS',
+                'ALL_STUDENTS',
+                'ALL_LECTURERS',
+                'ALL_ADMINS',
+                'SPECIFIC_COUNCIL',
+                'SEMESTER_STUDENTS',
+                'SEMESTER_LECTURERS',
+                'SEMESTER_ALL',
+                'DEPARTMENT_LECTURERS',
+                'MAJOR_STUDENTS',
+                'SPECIFIC_USERS',
+            ])
+            .withMessage('audience không hợp lệ.'),
+        body('councilId').optional({ nullable: true }).isInt({ min: 1 }).withMessage('councilId phải là số nguyên dương.'),
+        body('semesterId').optional({ nullable: true }).isInt({ min: 1 }).withMessage('semesterId phải là số nguyên dương.'),
+        body('department').optional({ nullable: true }).isString().trim(),
+        body('major').optional({ nullable: true }).isString().trim(),
+        body('targetUserIds').optional({ nullable: true }).isArray().withMessage('targetUserIds phải là mảng.'),
+        validateRequest,
+    ],
+    notificationController.previewBroadcastAudience
+);
+router.post(
     '/broadcast',
     [
         authorizePermission(PERMISSIONS.NOTIFICATION_MANAGE),

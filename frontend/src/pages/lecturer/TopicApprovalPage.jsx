@@ -248,23 +248,23 @@ export default function TopicApprovalPage() {
                                                     className={`card ${isTargetRegistration ? 'ring-2 ring-teal-500' : ''}`}
                                                     style={{ borderLeft: '4px solid var(--warning)', marginBottom: 0 }}
                                                 >
-                                                    <div style={{ padding: '18px 20px' }}>
+                                                    <div className="p-4 sm:p-5">
                                                         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 12 }} className="flex-wrap gap-2">
-                                                            <div>
+                                                            <div className="min-w-0 flex-1">
                                                                 <div style={{ fontSize: 15, fontWeight: 700, color: 'var(--fg)' }}>
                                                                     {student?.fullName || 'Sinh viên'}{' '}
                                                                     <span className="mono" style={{ fontWeight: 'normal', color: 'var(--muted)', fontSize: 12 }}>
                                                                         · MSSV: {student?.code || '-'} · Lớp: <strong>{className}</strong>
                                                                     </span>
                                                                 </div>
-                                                                <div style={{ fontSize: '12.5px', color: 'var(--muted)', marginTop: 4 }}>
+                                                                <div style={{ fontSize: '12.5px', color: 'var(--muted)', marginTop: 4 }} className="break-words">
                                                                     Ngành: <strong style={{ color: 'var(--fg)' }}>{major}</strong> · Email: <span className="mono">{student?.email || 'Chưa cập nhật'}</span>
                                                                     {student?.phone && (
                                                                         <> · SĐT: <span className="mono">{student.phone}</span></>
                                                                     )}
                                                                 </div>
                                                             </div>
-                                                            <div style={{ textAlign: 'right' }}>
+                                                            <div className="sm:text-right">
                                                                 <span className="tag yellow">
                                                                     {getStatusTagConfig(record.status).label || 'Đang chờ bạn duyệt'}
                                                                 </span>
@@ -274,7 +274,7 @@ export default function TopicApprovalPage() {
                                                             </div>
                                                         </div>
 
-                                                        <div style={{ background: '#F8FAFC', padding: '12px 14px', borderRadius: 'var(--radius-sm)', fontSize: 13, marginBottom: 14, border: '1px solid var(--border)' }}>
+                                                        <div style={{ background: '#F8FAFC', padding: '12px 14px', borderRadius: 'var(--radius-sm)', fontSize: 13, marginBottom: 14, border: '1px solid var(--border)' }} className="break-words">
                                                             <div>
                                                                 <strong>Nguyện vọng đề tài:</strong> <span className="mono" style={{ color: 'var(--primary)', fontWeight: 600 }}>{topicCode}</span>: <em>"{topic?.title}"</em>
                                                                 {topic?.projectCatalog?.name && (
@@ -284,14 +284,14 @@ export default function TopicApprovalPage() {
                                                                 )}
                                                             </div>
                                                             {topic?.description && (
-                                                                <div style={{ color: 'var(--muted)', fontSize: 12.5, marginTop: 6 }}>
+                                                                <div style={{ color: '#475569', fontSize: 12.5, marginTop: 6 }}>
                                                                     <strong>Mô tả đề tài:</strong> {topic.description}
                                                                 </div>
                                                             )}
                                                         </div>
 
-                                                        <div style={{ display: 'flex', justifyContent: 'flex-end', alignItems: 'center' }} className="flex-wrap gap-3">
-                                                            <Space>
+                                                        <div className="flex flex-wrap justify-end items-center gap-3">
+                                                            <Space wrap>
                                                                 <Button
                                                                     icon={<HistoryOutlined />}
                                                                     onClick={() => {
@@ -364,16 +364,16 @@ export default function TopicApprovalPage() {
                                                     className="card"
                                                     style={{ borderLeft: '4px solid #D97706', marginBottom: 0 }}
                                                 >
-                                                    <div style={{ padding: '18px 20px' }}>
+                                                    <div className="p-4 sm:p-5">
                                                         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 12 }} className="flex-wrap gap-2">
-                                                            <div>
+                                                            <div className="min-w-0 flex-1">
                                                                 <div style={{ fontSize: 15, fontWeight: 700, color: 'var(--fg)' }}>
                                                                     {student?.fullName || 'Sinh viên'}{' '}
                                                                     <span className="mono" style={{ fontWeight: 'normal', color: 'var(--muted)', fontSize: 12 }}>
                                                                         · MSSV: {student?.code || '-'}
                                                                     </span>
                                                                 </div>
-                                                                <div style={{ fontSize: '12.5px', color: 'var(--muted)', marginTop: 4 }}>
+                                                                <div style={{ fontSize: '12.5px', color: 'var(--muted)', marginTop: 4 }} className="break-words">
                                                                     Email: <span className="mono">{student?.email || 'Chưa cập nhật'}</span>
                                                                     {topic.semester && (
                                                                         <>
@@ -386,7 +386,7 @@ export default function TopicApprovalPage() {
                                                                     )}
                                                                 </div>
                                                             </div>
-                                                            <div style={{ textAlign: 'right' }}>
+                                                            <div className="sm:text-right">
                                                                 <span className="tag yellow">Đề xuất mới chờ xem xét</span>
                                                                 <div style={{ fontSize: 11, color: 'var(--muted)', marginTop: 4 }}>
                                                                     Đề xuất lúc: {createdTime}
@@ -394,7 +394,7 @@ export default function TopicApprovalPage() {
                                                             </div>
                                                         </div>
 
-                                                        <div style={{ background: '#FFFBEB', padding: '12px 14px', borderRadius: 'var(--radius-sm)', fontSize: 13, marginBottom: 14, border: '1px solid #FDE68A' }}>
+                                                        <div style={{ background: '#FFFBEB', padding: '12px 14px', borderRadius: 'var(--radius-sm)', fontSize: 13, marginBottom: 14, border: '1px solid #FDE68A' }} className="break-words">
                                                             <div>
                                                                 <strong>Tên đề tài đề xuất:</strong>{' '}
                                                                 <span className="font-semibold text-slate-900">"{topic.title}"</span>
@@ -411,8 +411,8 @@ export default function TopicApprovalPage() {
                                                             )}
                                                         </div>
 
-                                                        <div style={{ display: 'flex', justifyContent: 'flex-end', alignItems: 'center' }} className="flex-wrap gap-3">
-                                                            <Space>
+                                                        <div className="flex flex-wrap justify-end items-center gap-3">
+                                                            <Space wrap>
                                                                 <Button
                                                                     danger
                                                                     icon={<CloseOutlined />}

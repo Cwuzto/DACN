@@ -14,6 +14,7 @@ import useAuthStore from '../../stores/authStore';
 import { queryKeys } from '../../query/queryKeys';
 import { useRegistrationHistory } from '../../queries/registrationQueries';
 import QueryPanel from './QueryPanel';
+import useMobileViewport from '../../hooks/useMobileViewport';
 
 const STATUS_LABELS = {
     PROPOSED: 'Đã đề xuất',
@@ -79,6 +80,7 @@ export default function RegistrationTimelineDrawer({
     studentCode,
 }) {
     const user = useAuthStore((state) => state.user);
+    const { isMobile } = useMobileViewport();
     const scope = queryKeys.scope(user);
     const canFetchHistory = Boolean(open && registrationId);
     const historyQuery = useRegistrationHistory(scope, registrationId, canFetchHistory);
@@ -101,7 +103,7 @@ export default function RegistrationTimelineDrawer({
             color,
             children: (
                 <div className="text-sm pb-2">
-                    <div className="flex items-center justify-between gap-2 mb-1">
+                    <div className="flex flex-wrap items-center justify-between gap-2 mb-1">
                         <span className="font-semibold text-slate-800">
                             {fromLabel ? `${fromLabel} → ${toLabel}` : toLabel}
                         </span>
@@ -127,13 +129,14 @@ export default function RegistrationTimelineDrawer({
     return (
         <Drawer
             title="Lịch sử Tiến trình Đề tài"
-            size={520}
+            size={isMobile ? '100vw' : 520}
             open={open}
             onClose={onClose}
             extra={
                 <Button
-                    size="small"
+                    size={isMobile ? 'middle' : 'small'}
                     icon={<ReloadOutlined />}
+                    className="min-h-[40px] sm:min-h-0"
                     onClick={() => {
                         if (canFetchHistory) historyQuery.refetch();
                     }}
@@ -145,7 +148,11 @@ export default function RegistrationTimelineDrawer({
             }
             footer={
                 <div className="flex justify-end">
-                    <Button icon={<CloseOutlined />} onClick={onClose}>
+                    <Button
+                        icon={<CloseOutlined />}
+                        className="min-h-[40px] sm:min-h-0"
+                        onClick={onClose}
+                    >
                         Đóng
                     </Button>
                 </div>

@@ -300,11 +300,11 @@ describe('LecturerGradingSheetPage quick-scoring integration', () => {
         expect(c3Input).toHaveValue(null);
 
         // Rule 2.6 back button & level descriptions
-        expect(screen.getByRole('button', { name: /Quay lại danh sách Hội đồng/i })).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: /Quay lại/i })).toBeInTheDocument();
         expect(screen.getByText('Đặt vấn đề xuất sắc')).toBeInTheDocument();
 
-        const lockBtn = screen.getByRole('button', { name: /Nộp & Khóa phiếu cá nhân/i });
-        const saveBtn = screen.getByRole('button', { name: /Lưu Điểm Nháp/i });
+        const lockBtn = screen.getByRole('button', { name: /Nộp & Khóa phiếu/i });
+        const saveBtn = screen.getByRole('button', { name: /Lưu nháp/i });
         expect(lockBtn).toBeDisabled();
 
         // Save when completely empty => sends scores: []
@@ -380,7 +380,7 @@ describe('LecturerGradingSheetPage quick-scoring integration', () => {
         expect(c1Input).toBeDisabled();
         expect(screen.getByRole('spinbutton', { name: 'Điểm Kết quả thực nghiệm' })).toHaveValue(0);
         expect(screen.getByRole('radio', { name: 'Đặt vấn đề - Tốt' })).toBeDisabled();
-        expect(screen.getByRole('button', { name: /Lưu Điểm Nháp/i })).toBeDisabled();
-        expect(screen.getByRole('button', { name: /Nộp & Khóa phiếu cá nhân/i })).toBeDisabled();
+        expect(screen.getByRole('button', { name: /Lưu nháp/i })).toBeDisabled();
+        expect(screen.getByRole('button', { name: /Nộp & Khóa phiếu/i })).toBeDisabled();
     });
 });

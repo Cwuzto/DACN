@@ -171,9 +171,9 @@ export default function LecturerStudentsPage() {
     }
 
     return (
-        <section id="view-lecturer-students" className="space-y-5">
+        <section id="view-lecturer-students" className="space-y-5 min-w-0">
             {/* Modern Hero Banner with Gradient Accents & Subtle Geometry */}
-            <div className="relative overflow-hidden rounded-3xl bg-gradient-to-r from-slate-900 via-teal-950 to-emerald-950 text-white p-6 sm:p-8 shadow-xl border border-teal-800/40">
+            <div className="relative overflow-hidden rounded-3xl bg-gradient-to-r from-slate-900 via-teal-950 to-emerald-950 text-white p-4 sm:p-6 lg:p-8 shadow-xl border border-teal-800/40">
                 {/* Decorative background glow orbs */}
                 <div className="absolute -top-24 -right-24 w-96 h-96 rounded-full bg-emerald-500/15 blur-3xl pointer-events-none" />
                 <div className="absolute -bottom-24 left-1/3 w-80 h-80 rounded-full bg-teal-500/10 blur-3xl pointer-events-none" />
@@ -200,7 +200,7 @@ export default function LecturerStudentsPage() {
                     </div>
 
                     {/* Action Bar */}
-                    <div className="flex flex-wrap items-center gap-2.5">
+                    <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-2.5 w-full lg:w-auto">
                         {semesterOptions.length > 0 && (
                             <Select
                                 aria-label="Chọn đợt đồ án"
@@ -216,16 +216,15 @@ export default function LecturerStudentsPage() {
                                     setSearchParams(nextParams, { replace: true });
                                 }}
                                 options={semesterOptions}
-                                style={{ minWidth: 220 }}
                                 placeholder="Chọn đợt đồ án"
-                                className="bg-white rounded-lg shadow-sm"
+                                className="w-full sm:w-[220px] bg-white rounded-lg shadow-sm"
                             />
                         )}
                         <Button
                             icon={<ReloadOutlined />}
                             onClick={() => overviewQuery.refetch()}
                             loading={overviewQuery.isFetching}
-                            className="bg-white/10 hover:bg-white/20 text-white border-white/20 backdrop-blur-sm"
+                            className="w-full sm:w-auto min-h-[40px] sm:min-h-0 bg-white/10 hover:bg-white/20 text-white border-white/20 backdrop-blur-sm"
                         >
                             Làm mới
                         </Button>
@@ -234,7 +233,7 @@ export default function LecturerStudentsPage() {
                                 type="primary"
                                 icon={<CheckSquareOutlined />}
                                 onClick={() => navigate('/lecturer/approvals?tab=mentor')}
-                                className="bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold border-none shadow-md"
+                                className="w-full sm:w-auto min-h-[40px] sm:min-h-0 bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold border-none shadow-md"
                             >
                                 Duyệt nguyện vọng
                             </Button>
@@ -244,7 +243,7 @@ export default function LecturerStudentsPage() {
             </div>
 
             {/* Bento Quick Stat Tiles — Aligned with Overview KPI Typography Standards */}
-            <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
                 {/* Metric 1: Quota */}
                 <div className="bg-white rounded-xl border border-teal-200/90 bg-teal-50/40 p-4 shadow-sm hover:shadow-md transition-all duration-200 flex flex-col justify-between">
                     <div className="flex items-start justify-between gap-2">
@@ -333,18 +332,18 @@ export default function LecturerStudentsPage() {
 
             {/* Notification alert if there are pending BM02-A requests */}
             {stats.pendingBm02aCount > 0 && (
-                <div className="flex items-center justify-between p-3.5 rounded-2xl bg-gradient-to-r from-amber-50 to-orange-50 border border-amber-200 text-amber-900 shadow-xs">
-                    <div className="flex items-center gap-2.5 text-xs sm:text-sm font-semibold">
-                        <ExclamationCircleOutlined className="text-amber-600 text-base animate-pulse" />
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3.5 rounded-2xl bg-gradient-to-r from-amber-50 to-orange-50 border border-amber-200 text-amber-900 shadow-xs">
+                    <div className="flex items-start sm:items-center gap-2.5 text-xs sm:text-sm font-semibold min-w-0">
+                        <ExclamationCircleOutlined className="text-amber-600 text-base animate-pulse shrink-0 mt-0.5 sm:mt-0" />
                         <span>Có <strong>{stats.pendingBm02aCount}</strong> sinh viên đang có Phiếu đề nghị điều chỉnh tên đề tài ĐATN chờ bạn ký duyệt.</span>
                     </div>
                     <Button
                         size="small"
                         icon={<ArrowRightOutlined />}
                         onClick={() => navigate('/lecturer/title-adjustments')}
-                        className="border-amber-400 text-amber-900 bg-white hover:bg-amber-100 font-medium text-xs"
+                        className="self-start sm:self-center shrink-0 min-h-[40px] sm:min-h-0 border-amber-400 text-amber-900 bg-white hover:bg-amber-100 font-medium text-xs"
                     >
-                        Xem Phiếu đề nghị điều chỉnh tên đề tài ĐATN
+                        Xem phiếu đổi tên
                     </Button>
                 </div>
             )}

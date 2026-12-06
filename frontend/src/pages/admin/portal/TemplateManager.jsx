@@ -211,21 +211,21 @@ export default function TemplateManager({ form }) {
             <div className="grid grid-cols-1 md:grid-cols-2 gap-x-4">
                 <Form.Item
                     name="code"
-                    label="Mã biểu mẫu"
+                    label="Mã tài liệu"
                     rules={[
-                        { required: true, message: 'Vui lòng nhập mã biểu mẫu.' },
-                        { max: 20, message: 'Mã biểu mẫu không quá 20 ký tự.' },
+                        { required: true, message: 'Vui lòng nhập mã tài liệu.' },
+                        { max: 20, message: 'Mã tài liệu không quá 20 ký tự.' },
                     ]}
                 >
-                    <Input placeholder="Nhập mã biểu mẫu ĐATN..." className="font-semibold" />
+                    <Input placeholder="VD: BM01, REPORT-TEMPLATE, QUY-CHE" className="font-semibold" />
                 </Form.Item>
 
                 <Form.Item
                     name="title"
-                    label="Tên biểu mẫu"
-                    rules={[{ required: true, message: 'Vui lòng nhập tên biểu mẫu.' }]}
+                    label="Tên tài liệu tải về"
+                    rules={[{ required: true, message: 'Vui lòng nhập tên tài liệu.' }]}
                 >
-                    <Input placeholder="Ví dụ: Đơn đăng ký đề tài tốt nghiệp" />
+                    <Input placeholder="Ví dụ: Mẫu Đề cương nghiên cứu ĐATN (BM01)" />
                 </Form.Item>
 
                 <Form.Item name="version" label="Phiên bản áp dụng" initialValue="1.0">

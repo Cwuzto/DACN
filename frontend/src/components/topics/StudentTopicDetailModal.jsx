@@ -3,6 +3,7 @@ import { Button, Empty, Modal, Spin } from 'antd';
 import { ArrowRightOutlined, CloseOutlined } from '@ant-design/icons';
 import dayjs from 'dayjs';
 import { topicService } from '../../services/topicService';
+import useMobileViewport from '../../hooks/useMobileViewport';
 
 const formatTopicDescription = (rawDescription) => {
     if (!rawDescription || !String(rawDescription).trim()) return '';
@@ -19,6 +20,7 @@ export default function StudentTopicDetailModal({
     onClose,
     onGoToTopics,
 }) {
+    const { isMobile } = useMobileViewport();
     const [loading, setLoading] = useState(false);
     const [topic, setTopic] = useState(null);
     const [errorText, setErrorText] = useState('');
@@ -79,9 +81,9 @@ export default function StudentTopicDetailModal({
             open={open}
             onCancel={onClose}
             centered
-            width={680}
+            width={isMobile ? 'calc(100vw - 24px)' : 680}
             footer={[
-                <Button key="close" icon={<CloseOutlined />} onClick={onClose}>
+                <Button key="close" icon={<CloseOutlined />} className="min-h-[40px] sm:min-h-0" onClick={onClose}>
                     Đóng
                 </Button>,
                 onGoToTopics && (
@@ -89,7 +91,7 @@ export default function StudentTopicDetailModal({
                         key="goto"
                         type="primary"
                         icon={<ArrowRightOutlined />}
-                        className="!bg-[#0F766E] hover:!bg-[#115E59]"
+                        className="!bg-[#0F766E] hover:!bg-[#115E59] min-h-[40px] sm:min-h-0"
                         onClick={() => {
                             onClose?.();
                             onGoToTopics('/student/topics?tab=my-proposals');

@@ -7,7 +7,20 @@ const BASE_RECONNECT_DELAY_MS = 2000;
 const INVALIDATE_DEBOUNCE_MS = 250;
 
 function resolveNotificationWsUrl(token) {
+    const explicitWsUrl = typeof import.meta !== 'undefined' ? import.meta.env?.VITE_WS_URL : '';
     const apiUrl = (typeof import.meta !== 'undefined' && import.meta.env?.VITE_API_URL) || 'http://localhost:5000/api';
+
+    if (explicitWsUrl && typeof explicitWsUrl === 'string' && explicitWsUrl.trim()) {
+        try {
+            const parsedWs = new URL(explicitWsUrl.trim(), typeof window !== 'undefined' ? window.location.origin : 'http://localhost:5000');
+            const wsProtocol = parsedWs.protocol === 'https:' || parsedWs.protocol === 'wss:' ? 'wss:' : 'ws:';
+            const cleanPath = parsedWs.pathname && parsedWs.pathname !== '/' ? parsedWs.pathname.replace(/\/+$/, '') : '/ws/notifications';
+            return `${wsProtocol}//${parsedWs.host}${cleanPath}?token=${encodeURIComponent(token)}`;
+        } catch {
+            // Fall through to VITE_API_URL resolution
+        }
+    }
+
     try {
         const parsed = new URL(apiUrl, typeof window !== 'undefined' ? window.location.origin : 'http://localhost:5000');
         const wsProtocol = parsed.protocol === 'https:' ? 'wss:' : 'ws:';
@@ -47,7 +60,6 @@ function resolveAffectedDomains(notification) {
 
     const isProgressOrForms =
         type === 'SUBMISSION' ||
-        type === 'FEEDBACK' ||
         type === 'TASK_REMINDER' ||
         type.includes('BM01') ||
         type.includes('BM02') ||
@@ -107,7 +119,7 @@ function resolveAffectedDomains(notification) {
         domains.add('delegations');
     }
 
-    if (type === 'ANNOUNCEMENT' || refUrl.includes('announcement')) {
+    if (refUrl.includes('announcement')) {
         domains.add('announcements');
     }
 
@@ -134,7 +146,9 @@ function resolveAffectedDomains(notification) {
 export default function useRealtimeNotifications(user, scope) {
     const queryClient = useQueryClient();
     const scopeRef = useRef(scope);
-    scopeRef.current = scope;
+    useEffect(() => {
+        scopeRef.current = scope;
+    }, [scope]);
 
     const userId = user?.id;
 

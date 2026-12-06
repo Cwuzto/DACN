@@ -280,8 +280,8 @@ test('All items in NAVIGATION_REGISTRY strictly adhere to Rule 2.6 (No raw emoji
     }
 });
 
-test('NAVIGATION_REGISTRY maintains 27 workflow items, 9 groups, and valid routing structure', () => {
-    assert.equal(NAVIGATION_REGISTRY.length, 27, 'Registry must maintain 27 items');
+test('NAVIGATION_REGISTRY maintains 26 workflow items, 9 groups, and valid routing structure', () => {
+    assert.equal(NAVIGATION_REGISTRY.length, 26, 'Registry must maintain 26 items');
     assert.equal(NAVIGATION_GROUPS.length, 9, 'Must define 9 workflow business groups');
 
     for (const item of NAVIGATION_REGISTRY) {
@@ -289,6 +289,10 @@ test('NAVIGATION_REGISTRY maintains 27 workflow items, 9 groups, and valid routi
         assert.ok(NAVIGATION_GROUPS.includes(item.group), `Group ${item.group} must be in NAVIGATION_GROUPS`);
         assert.ok(item.icon, `Icon for ${item.key} must be defined`);
     }
+
+    const portalItem = NAVIGATION_REGISTRY.find((item) => item.key === 'portal-content');
+    assert.ok(portalItem, 'portal-content item must exist in NAVIGATION_REGISTRY');
+    assert.equal(portalItem.hideOnMobile, true, 'portal-content must be marked hideOnMobile');
 });
 
 test('Viện trưởng with VIEW_USERS and PERMISSION_ASSIGN_ACADEMIC sees users nav item and can assign groups without USER_MANAGE', () => {

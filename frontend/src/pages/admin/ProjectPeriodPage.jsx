@@ -598,6 +598,7 @@ function ProjectPeriodPage() {
                                                       dataSource={delegations}
                                                       rowKey="id"
                                                       loading={delegationsLoading}
+                                                      scroll={{ x: 'max-content' }}
                                                       pagination={{ pageSize: 10, showSizeChanger: false }}
                                                       locale={{
                                                           emptyText: 'Chưa có bản ghi ủy quyền chuyên môn nào.',

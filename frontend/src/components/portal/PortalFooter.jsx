@@ -115,10 +115,10 @@ export default function PortalFooter({
 
     return (
         <footer className="bg-[#0B1120] text-slate-400 border-t border-slate-800/90">
-            <div className="max-w-[1440px] mx-auto px-5 sm:px-8 lg:px-12 py-14 lg:py-16">
-                <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12">
+            <div className="max-w-[1440px] mx-auto px-4 sm:px-8 lg:px-12 py-10 sm:py-14 lg:py-16">
+                <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 sm:gap-10 lg:gap-12">
                     {/* Left Column (5 cols): Brand, Short Description, Contact & Social Buttons */}
-                    <div className="lg:col-span-5 space-y-5">
+                    <div className="lg:col-span-5 space-y-5 min-w-0">
                         <div className="flex items-center gap-3.5">
                             <div className="bg-white/95 rounded-lg px-2.5 py-1.5 shrink-0 shadow-xs">
                                 <img
@@ -160,7 +160,7 @@ export default function PortalFooter({
                                         <MailOutlined className="text-[#2DD4BF] shrink-0" />
                                         <a
                                             href={`mailto:${configuration.email}`}
-                                            className="hover:text-white transition-colors"
+                                            className="hover:text-white transition-colors break-all"
                                         >
                                             {configuration.email}
                                         </a>
@@ -202,7 +202,7 @@ export default function PortalFooter({
                     </div>
 
                     {/* Middle Column (3 cols): Quick Links & Legal */}
-                    <div className="lg:col-span-3 space-y-7">
+                    <div className="lg:col-span-3 space-y-7 min-w-0">
                         <div>
                             <h3 className="text-[13px] font-semibold uppercase tracking-wider text-white">
                                 Liên kết nhanh
@@ -257,11 +257,11 @@ export default function PortalFooter({
                     </div>
 
                     {/* Right Column (4 cols): Embedded Google Maps */}
-                    <div className="lg:col-span-4 flex flex-col">
+                    <div className="lg:col-span-4 flex flex-col min-w-0">
                         <h3 className="text-[13px] font-semibold uppercase tracking-wider text-white">
                             Bản đồ chỉ đường
                         </h3>
-                        <div className="mt-4 rounded-xl overflow-hidden border border-slate-700/70 h-[230px] w-full bg-slate-900 shadow-lg">
+                        <div className="mt-4 rounded-xl overflow-hidden border border-slate-700/70 h-[220px] sm:h-[230px] w-full max-w-full bg-slate-900 shadow-lg">
                             <iframe
                                 title={`Bản đồ ${configuration?.institutionName || 'Trường Đại học Thủ Dầu Một'}`}
                                 src={mapEmbedSrc}

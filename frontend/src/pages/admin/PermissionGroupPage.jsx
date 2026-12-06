@@ -777,11 +777,11 @@ function PermissionGroupPage() {
                                 {/* Thanh công cụ tìm kiếm và lọc chức năng */}
                                 <div className="flex flex-col gap-3 pb-3 border-b border-slate-300">
                                     <div className="flex flex-wrap items-center justify-between gap-3">
-                                        <div className="flex flex-wrap items-center gap-3">
+                                        <div className="flex flex-wrap items-center gap-3 w-full lg:w-auto">
                                             <Input
                                                 placeholder="Tìm kiếm theo tên chức năng, nhiệm vụ..."
                                                 prefix={<SearchOutlined className="text-slate-500" />}
-                                                style={{ width: 320 }}
+                                                className="w-full sm:w-[320px] min-w-0"
                                                 value={matrixSearchText}
                                                 onChange={(e) => setMatrixSearchText(e.target.value)}
                                                 allowClear
@@ -789,7 +789,7 @@ function PermissionGroupPage() {
                                             <Select
                                                 value={matrixModuleFilter}
                                                 onChange={setMatrixModuleFilter}
-                                                style={{ width: 290 }}
+                                                className="w-full sm:w-[290px] min-w-0"
                                                 options={[
                                                     { label: 'Tất cả lĩnh vực công tác', value: 'ALL' },
                                                     ...(matrixData.modules || []).map((m) => ({
@@ -807,8 +807,8 @@ function PermissionGroupPage() {
 
                                     {/* Bộ lọc phân loại tính chất chức năng */}
                                     <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
-                                        <div className="flex flex-wrap items-center gap-4">
-                                            <div className="flex items-center gap-2">
+                                        <div className="flex flex-wrap items-center gap-4 min-w-0 max-w-full">
+                                            <div className="flex flex-wrap items-center gap-2 max-w-full overflow-x-auto">
                                                 <span className="text-xs text-slate-800 font-bold">Loại chức năng:</span>
                                                 <Segmented
                                                     size="small"
@@ -822,7 +822,7 @@ function PermissionGroupPage() {
                                                 />
                                             </div>
 
-                                            <div className="flex items-center gap-2">
+                                            <div className="flex flex-wrap items-center gap-2 max-w-full overflow-x-auto">
                                                 <span className="text-xs text-slate-800 font-bold">Tính chất phân quyền:</span>
                                                 <Segmented
                                                     size="small"
@@ -909,12 +909,13 @@ function PermissionGroupPage() {
 
                                                     {/* Bảng phân quyền chi tiết khi mở rộng */}
                                                     {isOpen && (
-                                                        <div style={{ overflowX: 'auto' }}>
+                                                        <div className="w-full max-w-full overflow-x-auto">
                                                             <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
                                                                 <thead>
                                                                     <tr style={{ background: '#F1F5F9', borderBottom: '2px solid #CBD5E1' }}>
                                                                         {/* Cột trái: Tên chức năng */}
                                                                         <th
+                                                                            className="min-w-[190px] sm:min-w-[320px] sm:w-[400px]"
                                                                             style={{
                                                                                 position: 'sticky',
                                                                                 left: 0,
@@ -922,8 +923,6 @@ function PermissionGroupPage() {
                                                                                 background: '#F1F5F9',
                                                                                 padding: '11px 16px',
                                                                                 textAlign: 'left',
-                                                                                width: 400,
-                                                                                minWidth: 320,
                                                                                 borderRight: '2px solid #CBD5E1',
                                                                             }}
                                                                         >

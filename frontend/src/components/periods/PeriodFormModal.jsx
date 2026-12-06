@@ -636,7 +636,7 @@ export default function PeriodFormModal({
                 </Form.Item>
 
                 <Row gutter={16}>
-                    <Col span={12}>
+                    <Col xs={24} sm={12}>
                         <Form.Item
                             name="code"
                             label="Mã đợt đồ án"
@@ -646,7 +646,7 @@ export default function PeriodFormModal({
                             <Input placeholder="VD: DATN-HK2-2026-27" style={{ textTransform: 'uppercase' }} />
                         </Form.Item>
                     </Col>
-                    <Col span={12}>
+                    <Col xs={24} sm={12}>
                         <Form.Item
                             name="projectName"
                             label="Loại đồ án"
@@ -665,7 +665,7 @@ export default function PeriodFormModal({
                 </Row>
 
                 <Row gutter={16}>
-                    <Col span={8}>
+                    <Col xs={24} sm={8}>
                         <Form.Item name="term" label="Học kỳ" rules={[{ required: true, message: 'Chọn học kỳ' }]}>
                             <Select
                                 options={[
@@ -675,7 +675,7 @@ export default function PeriodFormModal({
                             />
                         </Form.Item>
                     </Col>
-                    <Col span={8}>
+                    <Col xs={24} sm={8}>
                         <Form.Item
                             name="academicStartYear"
                             label="Năm học bắt đầu"
@@ -684,7 +684,7 @@ export default function PeriodFormModal({
                             <InputNumber min={2000} max={2100} style={{ width: '100%' }} />
                         </Form.Item>
                     </Col>
-                    <Col span={8}>
+                    <Col xs={24} sm={8}>
                         <Form.Item
                             name="defenseCouncilTargetSize"
                             label="Quy mô hội đồng (SV)"
@@ -697,7 +697,7 @@ export default function PeriodFormModal({
                 </Row>
 
                 <Row gutter={16}>
-                    <Col span={12}>
+                    <Col xs={24} sm={12}>
                         <Form.Item
                             name="status"
                             label="Trạng thái học kỳ"
@@ -714,7 +714,7 @@ export default function PeriodFormModal({
                             />
                         </Form.Item>
                     </Col>
-                    <Col span={12}>
+                    <Col xs={24} sm={12}>
                         <Form.Item name="registrationOpen" label="Mở đăng ký đề tài" valuePropName="checked">
                             <Switch />
                         </Form.Item>
@@ -722,7 +722,7 @@ export default function PeriodFormModal({
                 </Row>
 
                 <Row gutter={16}>
-                    <Col span={12}>
+                    <Col xs={24} sm={12}>
                         <Form.Item
                             name="registrationDeadline"
                             label="Ngày đóng đăng ký đề tài"
@@ -749,7 +749,7 @@ export default function PeriodFormModal({
                             <DatePicker format="DD/MM/YYYY" style={{ width: '100%' }} disabledDate={getDisabledDateForField('registrationDeadline')} />
                         </Form.Item>
                     </Col>
-                    <Col span={12}>
+                    <Col xs={24} sm={12}>
                         <Form.Item
                             name="midtermReportDate"
                             label="Ngày hạn nộp báo cáo giữa kỳ"
@@ -813,7 +813,7 @@ export default function PeriodFormModal({
                 </Row>
 
                 <Row gutter={16}>
-                    <Col span={12}>
+                    <Col xs={24} sm={12}>
                         <Form.Item
                             name="outlineSubmissionOpenAt"
                             label="Ngày mở nộp đề cương chi tiết"
@@ -837,7 +837,7 @@ export default function PeriodFormModal({
                             <DatePicker format="DD/MM/YYYY" style={{ width: '100%' }} placeholder="Chọn ngày mở nộp đề cương" disabledDate={getDisabledDateForField('outlineSubmissionOpenAt')} />
                         </Form.Item>
                     </Col>
-                    <Col span={12}>
+                    <Col xs={24} sm={12}>
                         <Form.Item
                             name="outlineSubmissionDeadline"
                             label="Hạn nộp đề cương chi tiết"
@@ -864,7 +864,7 @@ export default function PeriodFormModal({
                 </Row>
 
                 <Row gutter={16}>
-                    <Col span={12}>
+                    <Col xs={24} sm={12}>
                         <Form.Item
                             name="bm03MidtermEvaluationOpenAt"
                             label="Ngày mở đánh giá giữa kỳ"
@@ -888,7 +888,7 @@ export default function PeriodFormModal({
                             <DatePicker format="DD/MM/YYYY" style={{ width: '100%' }} disabledDate={getDisabledDateForField('bm03MidtermEvaluationOpenAt')} />
                         </Form.Item>
                     </Col>
-                    <Col span={12}>
+                    <Col xs={24} sm={12}>
                         <Form.Item
                             name="bm03FinalizationOpenAt"
                             label="Ngày mở chốt đánh giá cuối kỳ"
@@ -917,7 +917,7 @@ export default function PeriodFormModal({
                 <hr className="my-3 border-slate-100" />
 
                 <Row gutter={16}>
-                    <Col span={12}>
+                    <Col xs={24} sm={12}>
                         <Form.Item
                             name="startDate"
                             label="Ngày bắt đầu đợt"
@@ -943,7 +943,7 @@ export default function PeriodFormModal({
                             />
                         </Form.Item>
                     </Col>
-                    <Col span={12}>
+                    <Col xs={24} sm={12}>
                         <Form.Item
                             name="endDate"
                             label="Ngày kết thúc đợt"
