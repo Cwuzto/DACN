@@ -2058,7 +2058,7 @@ const getAllowedActions = async (req, res, next) => {
                     include: {
                         members: {
                             where: { isActive: true },
-                            select: { lecturerId: true, role: true },
+                            select: { lecturerId: true, roleInCouncil: true },
                         },
                     },
                 },

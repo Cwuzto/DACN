@@ -1,4 +1,5 @@
 import { useState, useRef, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { Button, Input, Tag, Tooltip, message as antdMessage } from 'antd';
 import {
     MessageOutlined,
@@ -15,7 +16,8 @@ import {
     BulbOutlined,
     UserOutlined,
     UpOutlined,
-    DownOutlined
+    DownOutlined,
+    ArrowRightOutlined
 } from '@ant-design/icons';
 import aiService from '../../services/aiService';
 import useAuth from '../../hooks/useAuth';
@@ -38,7 +40,7 @@ export const ROLE_QUICK_QUESTIONS = {
     ADMIN: [
         'Quy trình ban hành quyết định giao đề tài?',
         'Xử lý quá hạn SLA 168 giờ thế nào?',
-        'Cơ chế hoạt động của 5 Sweep Jobs?'
+        'Quy định tự động rà soát hạn nộp và khóa hồ sơ?'
     ]
 };
 
@@ -61,6 +63,17 @@ export const renderRoleBadge = (role) => {
 };
 
 const DB_STATUS_TRANSLATIONS = [
+    { pattern: /\bIN_PROGRESS_BM03\b/g, replacement: 'đang thực hiện tiến độ BM03' },
+    { pattern: /\bTERMINATED_FAILED_PROGRESS\b/g, replacement: 'bị dừng đồ án do không đạt tiến độ' },
+    { pattern: /\bTERMINATED_BM01\b/g, replacement: 'bị dừng đồ án ở bước đề cương' },
+    { pattern: /\bTERMINATED_BM04\b/g, replacement: 'không đủ điều kiện bảo vệ' },
+    { pattern: /\bBM03_SIGNATURE_PENDING\b/g, replacement: 'chờ sinh viên ký xác nhận mốc tiến độ' },
+    { pattern: /\bCHECKPOINT_SIGNATURE_APPEAL_OPEN\b/g, replacement: 'quá hạn ký mốc tiến độ, đang mở quyền khiếu nại' },
+    { pattern: /\bCHECKPOINT_SIGNATURE_APPEAL_SUBMITTED\b/g, replacement: 'đang chờ thẩm định khiếu nại mốc tiến độ' },
+    { pattern: /\bPENDING_INSTITUTE_SIGNATURE\b/g, replacement: 'chờ Viện ký xác nhận' },
+    { pattern: /\bARCHIVE_INCOMPLETE\b/g, replacement: 'hồ sơ lưu chiểu chưa đầy đủ' },
+    { pattern: /\bALLOWED_TO_CONTINUE\b/g, replacement: 'đạt tiến độ, tiếp tục thực hiện' },
+    { pattern: /\bNOT_ALLOWED_TO_CONTINUE\b/g, replacement: 'không đạt tiến độ' },
     { pattern: /\bPASSED\b/g, replacement: 'hoàn tất' },
     { pattern: /\bFAILED\b/g, replacement: 'chưa đạt' },
     { pattern: /\bIN_PROGRESS\b/g, replacement: 'đang diễn ra' },
@@ -134,6 +147,7 @@ const INITIAL_MESSAGE = {
  */
 export default function AcademicChatWidget() {
     const { user } = useAuth();
+    const navigate = useNavigate();
     const [isOpen, setIsOpen] = useState(false);
     const [isExpanded, setIsExpanded] = useState(false);
     const [isQuestionsCollapsed, setIsQuestionsCollapsed] = useState(false);
@@ -216,6 +230,7 @@ export default function AcademicChatWidget() {
                     text: cleanReply || 'Không có phản hồi từ hệ thống.',
                     provider: 'academic_assistant',
                     relatedRegulations: res.data.relatedRegulations || [],
+                    suggestedActions: Array.isArray(res.data.suggestedActions) ? res.data.suggestedActions : [],
                     time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
                 };
 
@@ -417,6 +432,27 @@ export default function AcademicChatWidget() {
                                                         </span>
                                                     ))}
                                                 </div>
+                                            </div>
+                                        )}
+
+                                        {/* Suggested Quick Navigation Actions */}
+                                        {!isUser && Array.isArray(msg.suggestedActions) && msg.suggestedActions.length > 0 && (
+                                            <div className="mt-2.5 pt-2 border-t border-slate-100/90 flex flex-wrap gap-1.5">
+                                                {msg.suggestedActions.map((act, idx) => (
+                                                    <Button
+                                                        key={`${act.path}-${idx}`}
+                                                        size="small"
+                                                        type="default"
+                                                        icon={<ArrowRightOutlined />}
+                                                        onClick={() => {
+                                                            navigate(act.path);
+                                                            setIsOpen(false);
+                                                        }}
+                                                        className="!text-[11px] !text-teal-700 !border-teal-300 hover:!border-teal-600 hover:!bg-teal-50 font-medium cursor-pointer"
+                                                    >
+                                                        {act.label}
+                                                    </Button>
+                                                ))}
                                             </div>
                                         )}
                                     </div>

@@ -129,6 +129,7 @@ function TopicManagementPage() {
                 title: titleVal.trim(),
                 summary: descVal.trim(),
                 semesterId: form.getFieldValue('semesterId') || (semesterFilter !== 'all' ? semesterFilter : null),
+                excludeTopicId: editingTopic?.id || drawerTopic?.id || undefined,
             });
             if (res.success) {
                 setSimilarityData(res.data);

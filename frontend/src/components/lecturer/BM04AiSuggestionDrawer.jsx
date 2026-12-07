@@ -31,8 +31,34 @@ export default function BM04AiSuggestionDrawer({
 
     const evidence = suggestion.evidenceSummary || {};
     const totalMeetings = evidence.totalMeetings || 0;
-    const cp1Pass = evidence.checkpoint1Status === 'PASS';
-    const cp2Pass = evidence.checkpoint2Status === 'PASS';
+    const renderCheckpointTag = (label, rawStatus) => {
+        const normalized = String(rawStatus || 'PENDING').trim().toUpperCase();
+        if (normalized === 'PASS' || normalized === 'ALLOWED_TO_CONTINUE') {
+            return (
+                <Tag color="green" icon={<TrophyOutlined />}>
+                    {label}: ĐẠT
+                </Tag>
+            );
+        }
+        if (normalized === 'FAIL' || normalized === 'NOT_ALLOWED_TO_CONTINUE') {
+            return (
+                <Tag color="red" icon={<TrophyOutlined />}>
+                    {label}: CHƯA ĐẠT
+                </Tag>
+            );
+        }
+        return (
+            <Tag color="default" icon={<TrophyOutlined />}>
+                {label}: CHƯA ĐÁNH GIÁ
+            </Tag>
+        );
+    };
+
+    const providerLabel = suggestion.provider === 'ollama'
+        ? `AI Nội bộ (${suggestion.model || 'qwen2.5:3b'})`
+        : suggestion.provider?.includes('gemini')
+        ? 'Gemini Cloud'
+        : 'Hệ Thống Phân Tích Nội Bộ';
 
     return (
         <Drawer
@@ -43,7 +69,7 @@ export default function BM04AiSuggestionDrawer({
                         <span>AI Gợi Ý Phiếu Nhận Xét Từ Minh Chứng Phiếu Theo Dõi Tiến Độ</span>
                     </div>
                     <Tag color="cyan" className="font-medium m-0 text-xs">
-                        {suggestion.provider?.includes('gemini') ? 'Gemini 2.0 Flash' : 'Hệ Thống Phân Tích Nội Bộ'}
+                        {providerLabel}
                     </Tag>
                 </div>
             }
@@ -78,12 +104,8 @@ export default function BM04AiSuggestionDrawer({
                         <Tag color="blue" icon={<CalendarOutlined />}>
                             {totalMeetings} buổi gặp định kỳ
                         </Tag>
-                        <Tag color={cp1Pass ? 'green' : 'red'} icon={<TrophyOutlined />}>
-                            Checkpoint 1: {cp1Pass ? 'ĐẠT' : 'CHƯA ĐẠT'}
-                        </Tag>
-                        <Tag color={cp2Pass ? 'green' : 'red'} icon={<TrophyOutlined />}>
-                            Checkpoint 2: {cp2Pass ? 'ĐẠT' : 'CHƯA ĐẠT'}
-                        </Tag>
+                        {renderCheckpointTag('Checkpoint 1', evidence.checkpoint1Status)}
+                        {renderCheckpointTag('Checkpoint 2', evidence.checkpoint2Status)}
                     </div>
                     <p className="text-slate-600 text-xs m-0 leading-relaxed italic">
                         {evidence.summaryText || 'Dữ liệu được tổng hợp tự động từ nhật ký các buổi gặp và các đợt đánh giá tiến độ định kỳ.'}

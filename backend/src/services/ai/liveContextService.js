@@ -658,8 +658,7 @@ function formatLiveContextString({ activeSemester, dean, lecturers, personalCont
           : 'Chưa phân công';
         parts.push(`- Giảng viên hướng dẫn: ${mentorText}`);
         const statusDesc = formatAcademicStatus(personalContext.status);
-        const rawCode = personalContext.status ? ` (Mã hệ thống: ${personalContext.status})` : '';
-        parts.push(`- Trạng thái đồ án hiện tại: ${statusDesc}${rawCode}`);
+        parts.push(`- Trạng thái đồ án hiện tại: ${statusDesc}`);
       } else {
         parts.push('- Tình trạng đồ án: Chưa đăng ký đề tài hoặc chưa có đề tài được ghi nhận trong đợt này.');
       }
@@ -670,8 +669,7 @@ function formatLiveContextString({ activeSemester, dean, lecturers, personalCont
         personalContext.advisedStudents.forEach((s) => {
           const code = s.studentCode ? `[${s.studentCode}] ` : '';
           const sStatusDesc = formatAcademicStatus(s.status);
-          const sRaw = s.status ? ` (${s.status})` : '';
-          parts.push(`  - ${code}${s.studentName || 'Sinh viên'} - Đề tài: "${s.topicTitle || 'Chưa đặt tên'}" - Trạng thái: ${sStatusDesc}${sRaw}`);
+          parts.push(`  - ${code}${s.studentName || 'Sinh viên'} - Đề tài: "${s.topicTitle || 'Chưa đặt tên'}" - Trạng thái: ${sStatusDesc}`);
         });
       }
     } else if (user.role === 'ADMIN') {

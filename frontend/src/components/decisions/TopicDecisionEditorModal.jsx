@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
     Button,
     Checkbox,
@@ -104,6 +104,8 @@ function buildDefaultDecisionNumber(semester) {
     return `QĐ-${codePart}-01/VCNS`;
 }
 
+const EMPTY_ARRAY = [];
+
 /**
  * TopicDecisionEditorModal
  * Modal 2 cột Lập Quyết định giao đề tài mới hoặc Chỉnh sửa bản nháp với Live Preview A4.
@@ -112,8 +114,8 @@ function buildDefaultDecisionNumber(semester) {
 export default function TopicDecisionEditorModal({
     open,
     semester = null,
-    candidates = [],
-    initialSelectedIds = [],
+    candidates = EMPTY_ARRAY,
+    initialSelectedIds = EMPTY_ARRAY,
     draftDecision = null,
     currentUser = null,
     onClose,
@@ -157,8 +159,19 @@ export default function TopicDecisionEditorModal({
         );
     }, [candidates, draftDecision]);
 
+    const initializedKeyRef = useRef(null);
+
     useEffect(() => {
-        if (!open) return;
+        if (!open) {
+            initializedKeyRef.current = null;
+            return;
+        }
+
+        const initKey = `${draftDecision?.id ?? 'new'}:${semester?.id ?? ''}`;
+        if (initializedKeyRef.current === initKey) {
+            return;
+        }
+        initializedKeyRef.current = initKey;
 
         setSearchText('');
         setSavingAction(null);

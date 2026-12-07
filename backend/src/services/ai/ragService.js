@@ -320,8 +320,88 @@ function savePrecomputedIndex(chunks, filePath = DEFAULT_INDEX_PATH) {
   }
 }
 
+const KEYWORD_STOPWORDS = new Set([
+  'la', 'gi', 'nao', 'khi', 'cua', 'cho', 'voi', 'cac', 'nhung', 'duoc', 'khong',
+  'co', 'va', 'hay', 'hoac', 'tai', 'trong', 've', 'theo', 'de', 'thi', 'the',
+  'em', 'toi', 'ban', 'thay', 'co', 'a', 'nha', 'nhe', 'mot', 'nhieu',
+]);
+
+function normalizeVietnameseForSearch(text = '') {
+  return String(text || '')
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/đ/g, 'd')
+    .replace(/[^a-z0-9\s-]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function tokenizeSearchTerms(text = '') {
+  const norm = normalizeVietnameseForSearch(text);
+  if (!norm) return [];
+  const rawTokens = norm.split(' ').filter((t) => t.length >= 2 && !KEYWORD_STOPWORDS.has(t));
+  const expanded = [];
+  for (const tok of rawTokens) {
+    expanded.push(tok);
+    if (tok.includes('-')) {
+      expanded.push(tok.replace(/-/g, ''));
+      tok.split('-').forEach((part) => {
+        if (part.length >= 2) expanded.push(part);
+      });
+    }
+  }
+  return Array.from(new Set(expanded));
+}
+
 /**
- * Retrieve the top-K most relevant chunks for a user query, strictly bounded by RBAC.
+ * Deterministic keyword fallback retrieval strictly over RBAC-filtered candidateChunks.
+ * Handles short/abbreviated queries (e.g. "BM02A?", "168h?") or embedding service outages.
+ */
+function retrieveChunksByKeyword(query, candidateChunks = [], topK = 3) {
+  const queryNorm = normalizeVietnameseForSearch(query);
+  const queryTerms = tokenizeSearchTerms(query);
+  if (!queryNorm || queryTerms.length === 0 || !Array.isArray(candidateChunks) || candidateChunks.length === 0) {
+    return [];
+  }
+
+  const queryBigrams = [];
+  for (let i = 0; i < queryTerms.length - 1; i += 1) {
+    queryBigrams.push(`${queryTerms[i]} ${queryTerms[i + 1]}`);
+  }
+
+  const scored = [];
+  for (const chunk of candidateChunks) {
+    const titleNorm = normalizeVietnameseForSearch(chunk.title || '');
+    const textNorm = normalizeVietnameseForSearch(chunk.text || '');
+    if (!titleNorm && !textNorm) continue;
+
+    let score = 0;
+    for (const term of queryTerms) {
+      if (titleNorm.includes(term)) score += 3;
+      if (textNorm.includes(term)) score += 1.5;
+    }
+    for (const bg of queryBigrams) {
+      if (titleNorm.includes(bg)) score += 4;
+      if (textNorm.includes(bg)) score += 2;
+    }
+
+    if (score > 0) {
+      scored.push({
+        ...chunk,
+        similarity: Number(Math.min(0.95, score / (queryTerms.length * 4.5)).toFixed(3)),
+        retrievalMethod: 'keyword_fallback',
+      });
+    }
+  }
+
+  scored.sort((a, b) => b.similarity - a.similarity);
+  return scored.slice(0, topK);
+}
+
+/**
+ * Retrieve the top-K most relevant chunks for a user query, strictly bounded by RBAC,
+ * with deterministic keyword fallback when embedding fails or yields no results.
  *
  * @param {object} options
  * @param {string} options.query - User query string
@@ -368,12 +448,12 @@ async function retrieveRelevantChunks(options = {}) {
       queryVector = await ollamaProvider.generateEmbedding({ text: query.trim() });
     }
   } catch (_err) {
-    // If embedding generation fails, fail gracefully and return empty array
-    return [];
+    // If embedding generation fails, fall back to deterministic keyword retrieval over RBAC-filtered chunks
+    return retrieveChunksByKeyword(query, candidateChunks, topK);
   }
 
   if (!Array.isArray(queryVector) || queryVector.length === 0) {
-    return [];
+    return retrieveChunksByKeyword(query, candidateChunks, topK);
   }
 
   // 4. Score each permitted chunk against query vector
@@ -408,7 +488,10 @@ async function retrieveRelevantChunks(options = {}) {
   // 5. Rank descending by cosine similarity
   scoredChunks.sort((a, b) => b.similarity - a.similarity);
 
-  // 6. Return top-K chunks
+  // 6. Return top-K chunks (or keyword fallback if vector threshold returned empty)
+  if (scoredChunks.length === 0) {
+    return retrieveChunksByKeyword(query, candidateChunks, topK);
+  }
   return scoredChunks.slice(0, topK);
 }
 
@@ -446,6 +529,8 @@ module.exports = {
   cosineSimilarity,
   loadPrecomputedIndex,
   savePrecomputedIndex,
+  normalizeVietnameseForSearch,
+  retrieveChunksByKeyword,
   retrieveRelevantChunks,
   formatRagContext,
   DEFAULT_INDEX_PATH,

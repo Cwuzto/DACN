@@ -108,6 +108,7 @@ export default function TopicManagementPage() {
                 title: title.trim(),
                 summary: description.trim(),
                 semesterId: selectedSemesterId || null,
+                excludeTopicId: editingTopic?.id || undefined,
             });
             if (res.success) {
                 setSimilarityData(res.data);
@@ -135,7 +136,6 @@ export default function TopicManagementPage() {
 
     // New Topic Form State
     const [title, setTitle] = useState('');
-    const [englishTitle, setEnglishTitle] = useState('');
     const [selectedProjectCatalogId, setSelectedProjectCatalogId] = useState(null);
     const [tags, setTags] = useState('');
     const [description, setDescription] = useState('');
@@ -281,7 +281,6 @@ export default function TopicManagementPage() {
             list = list.filter((t) =>
                 (t.title && t.title.toLowerCase().includes(q)) ||
                 (t.code && t.code.toLowerCase().includes(q)) ||
-                (t.englishTitle && t.englishTitle.toLowerCase().includes(q)) ||
                 (t.registrations?.[0]?.student?.fullName && t.registrations[0].student.fullName.toLowerCase().includes(q)) ||
                 (t.registrations?.[0]?.student?.code && t.registrations[0].student.code.toLowerCase().includes(q))
             );
@@ -319,7 +318,6 @@ export default function TopicManagementPage() {
     const openNewTopicModal = () => {
         setEditingTopic(null);
         setTitle('');
-        setEnglishTitle('');
         setDescription('');
         setRequirements('');
         setSelectedSemesterId(ongoingSemester?.id || semesters[0]?.id || null);
@@ -330,7 +328,6 @@ export default function TopicManagementPage() {
     const openEditTopicModal = (topic) => {
         setEditingTopic(topic);
         setTitle(topic.title || '');
-        setEnglishTitle(topic.englishTitle || '');
         setDescription(topic.description || '');
         setRequirements(topic.requirements || '');
         setSelectedSemesterId(topic.semesterId || ongoingSemester?.id || null);
@@ -366,7 +363,6 @@ export default function TopicManagementPage() {
                     action: 'update',
                     args: [editingTopic.id, {
                         title: title.trim(),
-                        englishTitle: englishTitle.trim() || undefined,
                         description: description.trim() || undefined,
                         requirements: requirements.trim() || undefined,
                         semesterId: selectedSemesterId,
@@ -379,7 +375,6 @@ export default function TopicManagementPage() {
                     action: 'create',
                     args: [{
                         title: title.trim(),
-                        englishTitle: englishTitle.trim() || undefined,
                         description: description.trim() || undefined,
                         requirements: requirements.trim() || undefined,
                         semesterId: selectedSemesterId,
@@ -393,7 +388,6 @@ export default function TopicManagementPage() {
             setNewTopicModalOpen(false);
             setEditingTopic(null);
             setTitle('');
-            setEnglishTitle('');
             setDescription('');
             setRequirements('');
             setSelectedProjectCatalogId(catalogs[0]?.id || null);
@@ -903,11 +897,6 @@ export default function TopicManagementPage() {
                                                             </td>
                                                             <td>
                                                                 <div style={{ fontWeight: 600 }}>{topic.title}</div>
-                                                                {topic.englishTitle && (
-                                                                    <div style={{ fontSize: '11.5px', color: 'var(--muted)' }}>
-                                                                        {topic.englishTitle}
-                                                                    </div>
-                                                                )}
                                                             </td>
                                                             <td>
                                                                 <span className={`tag ${topic.projectCatalog?.code === 'DATN' ? 'purple' : 'teal'} text-[11px]`}>
@@ -976,11 +965,6 @@ export default function TopicManagementPage() {
                                                         <div className="font-semibold text-sm text-slate-900 leading-snug">
                                                             {topic.title}
                                                         </div>
-                                                        {topic.englishTitle && (
-                                                            <div className="text-xs text-slate-500 mt-0.5">
-                                                                {topic.englishTitle}
-                                                            </div>
-                                                        )}
                                                     </div>
 
                                                     <div className="flex flex-wrap items-center gap-1.5">
@@ -1074,8 +1058,8 @@ export default function TopicManagementPage() {
                             </div>
                             <div>
                                 <div className="flex flex-wrap justify-between items-center gap-2 mb-1">
-                                    <label style={{ fontWeight: 600, fontSize: 13, margin: 0 }}>
-                                        Tên đề tài tiếng Việt (*):
+                                    <label htmlFor="lecturer-topic-title-input" style={{ fontWeight: 600, fontSize: 13, margin: 0 }}>
+                                        Tên đề tài (*):
                                     </label>
                                     <Button
                                         size="small"
@@ -1089,25 +1073,13 @@ export default function TopicManagementPage() {
                                     </Button>
                                 </div>
                                 <input
+                                    id="lecturer-topic-title-input"
                                     type="text"
                                     className="input-field"
                                     placeholder="Ví dụ: Nghiên cứu và xây dựng hệ thống phát hiện gian lận giao dịch..."
                                     style={{ width: '100%' }}
                                     value={title}
                                     onChange={(e) => setTitle(e.target.value)}
-                                />
-                            </div>
-                            <div>
-                                <label style={{ fontWeight: 600, fontSize: 13, display: 'block', marginBottom: 4 }}>
-                                    Tên đề tài tiếng Anh:
-                                </label>
-                                <input
-                                    type="text"
-                                    className="input-field"
-                                    placeholder="Nhập tên đề tài bằng tiếng Anh (nếu có)..."
-                                    style={{ width: '100%' }}
-                                    value={englishTitle}
-                                    onChange={(e) => setEnglishTitle(e.target.value)}
                                 />
                             </div>
                             <div>

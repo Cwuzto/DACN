@@ -230,7 +230,8 @@ describe('Live Database Context & Anti-Injection Chatbot Workflow Integration Te
       expect(callArgs.systemInstruction).toContain('Nguyễn Văn Sinh Viên A');
       expect(callArgs.systemInstruction).toContain('Xây dựng Chatbot Tư vấn Học vụ Thông minh với Gemini Flash');
       expect(callArgs.systemInstruction).toContain('TS. Lê Giảng Viên Hướng Dẫn');
-      expect(callArgs.systemInstruction).toContain('BM01_PASSED');
+      expect(callArgs.systemInstruction).toContain('Đề cương đạt yêu cầu');
+      expect(callArgs.systemInstruction).not.toContain('(Mã hệ thống: BM01_PASSED)');
 
       // Verify user message was wrapped inside XML boundary <user_query>
       expect(callArgs.messages).toHaveLength(1);

@@ -419,14 +419,16 @@ export default function LecturerGradingSheetPage() {
             const scoresObj = {};
             allCriteria.forEach((c) => {
                 if (isScoredValue(scoresMap[c.code])) {
-                    scoresObj[c.code] = Number(scoresMap[c.code]);
+                    const label = c.name || c.title || c.code;
+                    scoresObj[label] = `${Number(scoresMap[c.code])}/${c.maxScore ?? 10}`;
                 }
             });
-            scoresObj.totalScore = totalScore;
-            scoresObj.gradeClassification = gradeInfo.label;
+            scoresObj['Tổng điểm'] = `${totalScore}/10`;
+            scoresObj['Xếp loại'] = gradeInfo.label;
 
             const res = await aiService.generateFeedback({
                 contextType: 'DEFENSE',
+                registrationId: Number(registrationId) || undefined,
                 topicTitle: effectiveTitle,
                 studentName: registration?.student?.fullName,
                 scores: scoresObj,
@@ -451,9 +453,9 @@ export default function LecturerGradingSheetPage() {
         try {
             setAiQuestionsLoading(true);
             const res = await aiService.generateDefenseQuestions({
+                registrationId: Number(registrationId) || undefined,
                 topicTitle: effectiveTitle,
                 description: registration?.topic?.description || '',
-                technologies: registration?.topic?.technology || '',
                 major: registration?.student?.studentProfile?.major || registration?.student?.major || 'Công nghệ thông tin',
             });
 

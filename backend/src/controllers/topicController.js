@@ -208,7 +208,7 @@ const getTopicById = async (req, res, next) => {
 
 const createTopic = async (req, res, next) => {
     try {
-        const { title, description, semesterId, mentorId, status, projectCatalogId, englishTitle, targetMajor, requirements } = req.body;
+        const { title, description, semesterId, mentorId, status, projectCatalogId, targetMajor, requirements } = req.body;
         const { role, id: userId } = req.user;
 
         if (role === 'STUDENT') {
@@ -336,7 +336,6 @@ const createTopic = async (req, res, next) => {
 
         let finalDescription = description?.trim() || null;
         const extraDetails = [];
-        if (englishTitle?.trim()) extraDetails.push(`Tên tiếng Anh: ${englishTitle.trim()}`);
         if (targetMajor?.trim()) extraDetails.push(`Chuyên ngành: ${targetMajor.trim()}`);
         if (requirements?.trim()) extraDetails.push(`Yêu cầu: ${requirements.trim()}`);
         if (extraDetails.length > 0) {

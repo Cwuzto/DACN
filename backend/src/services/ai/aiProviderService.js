@@ -55,9 +55,46 @@ function getProviderMode() {
 }
 
 /**
+ * Resolve effective AI provider routing mode from env.
+ * Defaults to 'ollama' when Ollama config is present, otherwise 'gemini'.
+ * @returns {'ollama' | 'hybrid' | 'gemini' | string}
+ */
+function resolveProviderMode() {
+  const configured = (process.env.AI_PROVIDER || '').trim().toLowerCase();
+  if (configured) return configured;
+  const hasOllamaConfig = Boolean(process.env.OLLAMA_BASE_URL || process.env.OLLAMA_CHAT_MODEL);
+  return hasOllamaConfig ? 'ollama' : 'gemini';
+}
+
+/**
+ * Guard Ollama invocation during automated tests unless explicitly mocked or opted-in.
+ * @param {string} methodName
+ * @param {object} options
+ * @returns {boolean}
+ */
+function canUseOllama(methodName, options = {}) {
+  const isTestEnvironment = process.env.NODE_ENV === 'test';
+  const isOllamaMockedInTest = Boolean(
+    ollamaProvider[methodName] && ollamaProvider[methodName]._isMockFunction
+  );
+  return !isTestEnvironment || isOllamaMockedInTest || Boolean(options.allowOllamaInTest);
+}
+
+/**
  * Canonical dictionary mapping raw database status keywords to natural Vietnamese phrases
  */
 const DB_STATUS_TRANSLATIONS = [
+  { pattern: /\bIN_PROGRESS_BM03\b/g, replacement: 'đang thực hiện tiến độ BM03' },
+  { pattern: /\bTERMINATED_FAILED_PROGRESS\b/g, replacement: 'bị dừng đồ án do không đạt tiến độ' },
+  { pattern: /\bTERMINATED_BM01\b/g, replacement: 'bị dừng đồ án ở bước đề cương' },
+  { pattern: /\bTERMINATED_BM04\b/g, replacement: 'không đủ điều kiện bảo vệ' },
+  { pattern: /\bBM03_SIGNATURE_PENDING\b/g, replacement: 'chờ sinh viên ký xác nhận mốc tiến độ' },
+  { pattern: /\bCHECKPOINT_SIGNATURE_APPEAL_OPEN\b/g, replacement: 'quá hạn ký mốc tiến độ, đang mở quyền khiếu nại' },
+  { pattern: /\bCHECKPOINT_SIGNATURE_APPEAL_SUBMITTED\b/g, replacement: 'đang chờ thẩm định khiếu nại mốc tiến độ' },
+  { pattern: /\bPENDING_INSTITUTE_SIGNATURE\b/g, replacement: 'chờ Viện ký xác nhận' },
+  { pattern: /\bARCHIVE_INCOMPLETE\b/g, replacement: 'hồ sơ lưu chiểu chưa đầy đủ' },
+  { pattern: /\bALLOWED_TO_CONTINUE\b/g, replacement: 'đạt tiến độ, tiếp tục thực hiện' },
+  { pattern: /\bNOT_ALLOWED_TO_CONTINUE\b/g, replacement: 'không đạt tiến độ' },
   { pattern: /\bPASSED\b/g, replacement: 'hoàn tất' },
   { pattern: /\bFAILED\b/g, replacement: 'chưa đạt' },
   { pattern: /\bIN_PROGRESS\b/g, replacement: 'đang diễn ra' },
@@ -311,8 +348,135 @@ async function calculateTopicSimilarityWithEmbeddings(newTopic, existingTopics =
  * @param {object} options
  * @returns {Promise<object>}
  */
+function cosineSimilarityVectors(vecA, vecB) {
+  if (!Array.isArray(vecA) || !Array.isArray(vecB) || vecA.length === 0 || vecA.length !== vecB.length) {
+    return 0;
+  }
+  let dot = 0;
+  let normA = 0;
+  let normB = 0;
+  for (let i = 0; i < vecA.length; i += 1) {
+    const a = Number(vecA[i]) || 0;
+    const b = Number(vecB[i]) || 0;
+    dot += a * b;
+    normA += a * a;
+    normB += b * b;
+  }
+  if (normA === 0 || normB === 0) return 0;
+  return Math.max(0, Math.min(1, dot / (Math.sqrt(normA) * Math.sqrt(normB))));
+}
+
+/**
+ * Deterministically pre-score existing topics using fast lexical/n-gram similarity
+ * refined by local Ollama embeddings (embeddinggemma-2:270m) on top candidates.
+ */
+async function preScoreTopicsForSimilarity(newTopic, existingTopics = [], options = {}) {
+  const newTitle = typeof newTopic === 'string' ? newTopic : newTopic?.title || '';
+  const newSummary = typeof newTopic === 'object' && newTopic ? newTopic.summary || newTopic.description || '' : '';
+  const queryText = newSummary ? `${newTitle}. ${newSummary}` : newTitle;
+
+  if (!newTitle.trim() || !Array.isArray(existingTopics) || existingTopics.length === 0) {
+    return { topTopics: [], preScoredMatches: [] };
+  }
+
+  const scored = [];
+  for (const ex of existingTopics) {
+    if (!ex || !ex.title) continue;
+    const lexSim = await localEmbeddingService.computeSimilarity(newTitle, ex.title, options);
+    scored.push({
+      topic: ex,
+      similarityPercentage: Math.round(lexSim * 100),
+    });
+  }
+
+  scored.sort((a, b) => b.similarityPercentage - a.similarityPercentage);
+  const candidatePool = scored.slice(0, 10);
+
+  // Refine top candidates with real dense embeddings from Ollama when available (non-test or mocked)
+  const allowEmbed = canUseOllama('generateEmbedding', options) && typeof ollamaProvider.generateEmbedding === 'function';
+  if (allowEmbed && candidatePool.length > 0 && !options.skipOllamaEmbedding) {
+    try {
+      const embedTimeout = Math.min(options.timeoutMs || 15000, 15000);
+      const queryVec = await ollamaProvider.generateEmbedding(queryText, {
+        timeoutMs: embedTimeout,
+        baseUrl: options.baseUrl,
+        fetchFn: options.fetchFn,
+      });
+      if (Array.isArray(queryVec) && queryVec.length > 0) {
+        for (const item of candidatePool) {
+          const exText = item.topic.description
+            ? `${item.topic.title}. ${String(item.topic.description).slice(0, 300)}`
+            : item.topic.title;
+          const exVec = await ollamaProvider.generateEmbedding(exText, {
+            timeoutMs: embedTimeout,
+            baseUrl: options.baseUrl,
+            fetchFn: options.fetchFn,
+          });
+          if (Array.isArray(exVec) && exVec.length === queryVec.length) {
+            const cosPct = Math.round(cosineSimilarityVectors(queryVec, exVec) * 100);
+            item.similarityPercentage = Math.max(item.similarityPercentage, cosPct);
+          }
+        }
+        candidatePool.sort((a, b) => b.similarityPercentage - a.similarityPercentage);
+      }
+    } catch (embedErr) {
+      console.warn(
+        `[AIProviderService] Ollama embedding pre-score skipped (${embedErr.message}); using lexical pre-score.`
+      );
+    }
+  }
+
+  const topPool = candidatePool.slice(0, 8);
+  return {
+    topTopics: topPool.map((item) => item.topic),
+    preScoredMatches: topPool.map((item) => ({
+      topicId: item.topic.id,
+      similarityPercentage: item.similarityPercentage,
+    })),
+  };
+}
+
 async function checkTopicSimilarity(newTopic, existingTopics = [], options = {}) {
-  if (isGeminiConfigured() && !options.preferLocalEmbedding) {
+  const aiProviderMode = resolveProviderMode();
+  const allowOllama = canUseOllama('checkTopicSimilarity', options);
+
+  // 1. Ollama-first flow when AI_PROVIDER=ollama or hybrid
+  if (
+    (aiProviderMode === 'ollama' || aiProviderMode === 'hybrid') &&
+    allowOllama &&
+    !options.forceGemini &&
+    !options.preferLocalEmbedding
+  ) {
+    try {
+      const { topTopics, preScoredMatches } = await preScoreTopicsForSimilarity(
+        newTopic,
+        existingTopics,
+        options
+      );
+      return await ollamaProvider.checkTopicSimilarity(
+        newTopic,
+        topTopics.length > 0 ? topTopics : existingTopics.slice(0, 15),
+        {
+          ...options,
+          preScoredMatches,
+        }
+      );
+    } catch (err) {
+      console.warn(
+        `[AIProviderService] Ollama checkTopicSimilarity failed (${err.message}). Falling back to local similarity.`
+      );
+      if (aiProviderMode === 'ollama') {
+        return calculateTopicSimilarityWithEmbeddings(newTopic, existingTopics, options);
+      }
+    }
+  }
+
+  // 2. Gemini flow (when AI_PROVIDER=gemini/hybrid, forceGemini, or unmocked test env with key)
+  if (
+    (aiProviderMode !== 'ollama' || !allowOllama || options.forceGemini) &&
+    isGeminiConfigured() &&
+    !options.preferLocalEmbedding
+  ) {
     try {
       const result = await executeWithFallback('checkTopicSimilarity', [newTopic, existingTopics], options);
       return result;
@@ -321,6 +485,7 @@ async function checkTopicSimilarity(newTopic, existingTopics = [], options = {})
     }
   }
 
+  // 3. Local heuristic / n-gram similarity fallback
   return calculateTopicSimilarityWithEmbeddings(newTopic, existingTopics, options);
 }
 
@@ -332,15 +497,8 @@ async function checkTopicSimilarity(newTopic, existingTopics = [], options = {})
  * @returns {Promise<object>}
  */
 async function crossCheckArchivalDossier(registrationData, dossierFiles = [], options = {}) {
-  const configuredProvider = (process.env.AI_PROVIDER || '').trim().toLowerCase();
-  const hasOllamaConfig = Boolean(process.env.OLLAMA_BASE_URL || process.env.OLLAMA_CHAT_MODEL);
-  const aiProviderMode = configuredProvider || (hasOllamaConfig ? 'ollama' : 'gemini');
-
-  const isTestEnvironment = process.env.NODE_ENV === 'test';
-  const isOllamaMockedInTest = Boolean(
-    ollamaProvider.crossCheckArchivalDossier && ollamaProvider.crossCheckArchivalDossier._isMockFunction
-  );
-  const allowOllama = !isTestEnvironment || isOllamaMockedInTest || Boolean(options.allowOllamaInTest);
+  const aiProviderMode = resolveProviderMode();
+  const allowOllama = canUseOllama('crossCheckArchivalDossier', options);
 
   if ((aiProviderMode === 'ollama' || aiProviderMode === 'hybrid') && allowOllama && !options.forceGemini) {
     try {
@@ -349,10 +507,17 @@ async function crossCheckArchivalDossier(registrationData, dossierFiles = [], op
       console.warn(
         `[AIProviderService] Ollama crossCheckArchivalDossier failed (${err.message}). Engaging fallback.`
       );
+      if (aiProviderMode === 'ollama') {
+        return localFallbackProvider.crossCheckArchivalDossier(registrationData, dossierFiles);
+      }
     }
   }
 
-  return executeWithFallback('crossCheckArchivalDossier', [registrationData, dossierFiles], options);
+  if (aiProviderMode === 'gemini' || aiProviderMode === 'hybrid' || options.forceGemini || (!allowOllama && isGeminiConfigured())) {
+    return executeWithFallback('crossCheckArchivalDossier', [registrationData, dossierFiles], options);
+  }
+
+  return localFallbackProvider.crossCheckArchivalDossier(registrationData, dossierFiles);
 }
 
 /**
@@ -409,7 +574,29 @@ async function generateFeedback(payload = {}, options = {}) {
  * @returns {Promise<object>}
  */
 async function generateDefenseQuestions(payload, options = {}) {
-  return executeWithFallback('generateDefenseQuestions', [payload], options);
+  const aiProviderMode = resolveProviderMode();
+  const allowOllama = canUseOllama('generateDefenseQuestions', options);
+
+  // 1. Ollama-first flow when AI_PROVIDER=ollama or hybrid
+  if ((aiProviderMode === 'ollama' || aiProviderMode === 'hybrid') && allowOllama && !options.forceGemini) {
+    try {
+      return await ollamaProvider.generateDefenseQuestions(payload, options);
+    } catch (err) {
+      console.warn(
+        `[AIProviderService] Ollama generateDefenseQuestions failed (${err.message}). Engaging fallback.`
+      );
+      if (aiProviderMode === 'ollama') {
+        return localFallbackProvider.generateDefenseQuestions(payload);
+      }
+    }
+  }
+
+  // 2. Gemini flow (when AI_PROVIDER=gemini/hybrid, forceGemini, or unmocked test env with key)
+  if (aiProviderMode !== 'ollama' || !allowOllama || options.forceGemini) {
+    return executeWithFallback('generateDefenseQuestions', [payload], options);
+  }
+
+  return localFallbackProvider.generateDefenseQuestions(payload);
 }
 
 /**
@@ -419,8 +606,10 @@ async function generateDefenseQuestions(payload, options = {}) {
  * @returns {Promise<object>}
  */
 async function generateBM04Suggestion(payload, options = {}) {
-  const result = await executeWithFallback('generateBM04SuggestionFromBM03', [payload], options);
-  return {
+  const aiProviderMode = resolveProviderMode();
+  const allowOllama = canUseOllama('generateBM04SuggestionFromBM03', options);
+
+  const formatSuggestion = (result) => ({
     thesisFormatScore: sanitizeAiReply(result.thesisFormatScore),
     researchContentScore: sanitizeAiReply(result.researchContentScore),
     applicabilityScore: sanitizeAiReply(result.applicabilityScore),
@@ -430,7 +619,31 @@ async function generateBM04Suggestion(payload, options = {}) {
     generalNotes: sanitizeAiReply(result.generalNotes),
     evidenceSummary: result.evidenceSummary || {},
     provider: result.provider || getProviderMode(),
-  };
+    ...(result.model ? { model: result.model } : {}),
+  });
+
+  // 1. Ollama-first flow when AI_PROVIDER=ollama or hybrid
+  if ((aiProviderMode === 'ollama' || aiProviderMode === 'hybrid') && allowOllama && !options.forceGemini) {
+    try {
+      const ollamaResult = await ollamaProvider.generateBM04SuggestionFromBM03(payload, options);
+      return formatSuggestion(ollamaResult);
+    } catch (err) {
+      console.warn(
+        `[AIProviderService] Ollama generateBM04SuggestionFromBM03 failed (${err.message}). Engaging fallback.`
+      );
+      if (aiProviderMode === 'ollama') {
+        return formatSuggestion(localFallbackProvider.generateBM04SuggestionFromBM03(payload));
+      }
+    }
+  }
+
+  // 2. Gemini flow (when AI_PROVIDER=gemini/hybrid, forceGemini, or unmocked test env with key)
+  if (aiProviderMode !== 'ollama' || !allowOllama || options.forceGemini) {
+    const result = await executeWithFallback('generateBM04SuggestionFromBM03', [payload], options);
+    return formatSuggestion(result);
+  }
+
+  return formatSuggestion(localFallbackProvider.generateBM04SuggestionFromBM03(payload));
 }
 
 /**
@@ -472,7 +685,7 @@ function getSuggestedQuickQuestionsForUser(user) {
     return [
       'Quy trình ban hành quyết định giao đề tài?',
       'Xử lý hồ sơ quá hạn SLA 168 giờ và gia hạn 72 giờ thế nào?',
-      'Cơ chế hoạt động của 5 Sweep Jobs tự động hóa?',
+      'Quy định tự động rà soát hạn nộp và khóa hồ sơ?',
       'Quy trình thẩm định phụ lục điều chỉnh tên đề tài?',
     ];
   }
@@ -503,7 +716,7 @@ function getSuggestedRegulationsForUser(user) {
   if (isSuperOrAcademic) {
     return [
       'Quy chuẩn ban hành Quyết định giao đề tài và Phụ lục',
-      'Cơ chế 5 Sweep Jobs tự động hóa',
+      'Quy định tự động rà soát hạn nộp và khóa hồ sơ',
       'Quy chế giải quyết khiếu nại học vụ và SLA quá hạn',
     ];
   }
@@ -523,6 +736,75 @@ function getSuggestedRegulationsForUser(user) {
     'BM04: Điều kiện điểm tối thiểu (>= 5.0) để được bảo vệ',
     'Giai đoạn 6: Nộp hồ sơ lưu chiểu trong 14 ngày làm việc sau bảo vệ',
   ];
+}
+
+/**
+ * Resolve role-safe quick navigation links relevant to the user's question and retrieved RAG chunks.
+ * @param {string} query
+ * @param {object|null} user
+ * @param {Array<object>} ragChunks
+ * @returns {Array<{ label: string, path: string }>}
+ */
+function getSuggestedActionsForQuery(query = '', user = null, ragChunks = []) {
+  const combinedText = [
+    query,
+    ...(Array.isArray(ragChunks) ? ragChunks.map((c) => c?.title || '') : []),
+  ]
+    .join(' ')
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/đ/g, 'd');
+
+  const actions = [];
+  const pushUnique = (label, path) => {
+    if (!actions.some((a) => a.path === path)) {
+      actions.push({ label, path });
+    }
+  };
+
+  const isSuperOrAcademic = isAcademicOversightTier(user);
+  const role = String(user?.role || 'STUDENT').toUpperCase();
+
+  if (isSuperOrAcademic) {
+    if (/(quyet dinh|phu luc|dot do an|hoc ky|bm02a|bm02-a|dieu chinh ten)/.test(combinedText)) {
+      pushUnique('Mở Quản lý đợt đồ án', '/admin/project-periods');
+    }
+    if (/(giam sat|qua han|sla|168|luu chieu|khieu nai|khoa ho so|ra soat)/.test(combinedText)) {
+      pushUnique('Mở Giám sát đồ án', '/admin/oversight');
+    }
+    if (/(bao ve|cham diem|hoi dong|khoa diem|cong bo)/.test(combinedText)) {
+      pushUnique('Mở Chấm điểm & Bảo vệ', '/admin/grading');
+    }
+    if (/(de tai|trung lap|duyet de tai)/.test(combinedText)) {
+      pushUnique('Mở Quản lý đề tài', '/admin/topics');
+    }
+  } else if (role === 'LECTURER') {
+    if (/(bm01|de cuong|tham dinh de cuong)/.test(combinedText)) {
+      pushUnique('Mở Thẩm định đề cương', '/lecturer/outline-evaluations');
+    }
+    if (/(bm03|bm04|tien do|checkpoint|dung de tai|phieu nhan xet)/.test(combinedText)) {
+      pushUnique('Mở Theo dõi tiến độ & BM04', '/lecturer/progress');
+    }
+    if (/(bao ve|hoi dong|cham diem|phan bien)/.test(combinedText)) {
+      pushUnique('Mở Chấm điểm bảo vệ', '/lecturer/grading');
+    }
+    if (/(sinh vien|huong dan)/.test(combinedText)) {
+      pushUnique('Mở Sinh viên hướng dẫn', '/lecturer/students');
+    }
+  } else {
+    if (/(bm01|bm02|bm02a|bm02-a|bm03|de cuong|doi ten|tien do|checkpoint|luu chieu|nop|khieu nai)/.test(combinedText)) {
+      pushUnique('Mở Nộp hồ sơ & Tiến độ', '/student/submissions');
+    }
+    if (/(dang ky de tai|chon de tai|danh sach de tai)/.test(combinedText)) {
+      pushUnique('Xem danh sách đề tài', '/student/topics');
+    }
+    if (/(diem|ket qua|bao ve|xep loai|hoan thanh)/.test(combinedText)) {
+      pushUnique('Xem kết quả & điểm bảo vệ', '/student/grades');
+    }
+  }
+
+  return actions.slice(0, 2);
 }
 
 /**
@@ -626,7 +908,10 @@ async function answerAcademicChat({ message = '', history = [], user = null } = 
         ragChunks = [];
       }
 
-      const ragContextText = ragService.formatRagContext(ragChunks);
+      const ragContextText =
+        Array.isArray(ragChunks) && ragChunks.length > 0
+          ? ragService.formatRagContext(ragChunks)
+          : '[LƯU Ý QUY CHẾ]: Không tìm thấy điều khoản quy chế trùng khớp trực tiếp cho câu hỏi này. Chỉ trả lời dựa trên thông tin thực tế học kỳ được cung cấp ở trên; nếu không có thông tin chắc chắn, hãy nói rõ cần liên hệ Giáo vụ Viện Công nghệ Số và KHÔNG tự bịa quy định hay mốc thời gian.';
       const systemInstruction = buildSystemInstructionWithRag(ragContextText, { omitStaticKnowledge: true });
 
       const timeoutMs =
@@ -636,6 +921,9 @@ async function answerAcademicChat({ message = '', history = [], user = null } = 
         messages,
         systemInstruction,
         model: defaultOllamaModel,
+        temperature: options.temperature !== undefined ? options.temperature : 0.2,
+        numCtx: options.numCtx || 8192,
+        numPredict: options.numPredict || 600,
         timeoutMs,
         ...options,
       });
@@ -652,6 +940,7 @@ async function answerAcademicChat({ message = '', history = [], user = null } = 
         model: result.model || defaultOllamaModel,
         relatedRegulations,
         suggestedQuickQuestions: getSuggestedQuickQuestionsForUser(user),
+        suggestedActions: getSuggestedActionsForQuery(cleanMessage, user, ragChunks),
       };
     } catch (ollamaErr) {
       console.warn(
@@ -660,8 +949,10 @@ async function answerAcademicChat({ message = '', history = [], user = null } = 
     }
   }
 
-  // 2. Gemini Flow (Primary or Fallback from Ollama)
-  if (isGeminiConfigured() || options.forceGemini) {
+  const isStrictLocalChat = String(process.env.AI_CHAT_STRICT_LOCAL || '').trim().toLowerCase() === 'true';
+
+  // 2. Gemini Flow (Primary or Dual-Engine Fallback from Ollama; skipped when AI_CHAT_STRICT_LOCAL=true)
+  if ((!isStrictLocalChat || options.forceGemini) && (isGeminiConfigured() || options.forceGemini)) {
     try {
       const { systemInstruction } = buildAcademicSystemInstruction({ user, liveContextText });
       const result = await geminiProvider.chatWithGemini({
@@ -683,6 +974,7 @@ async function answerAcademicChat({ message = '', history = [], user = null } = 
           Array.isArray(result.suggestedQuickQuestions) && result.suggestedQuickQuestions.length > 0
             ? result.suggestedQuickQuestions
             : getSuggestedQuickQuestionsForUser(user),
+        suggestedActions: getSuggestedActionsForQuery(cleanMessage, user, []),
       };
     } catch (err) {
       console.warn(
@@ -706,6 +998,7 @@ async function answerAcademicChat({ message = '', history = [], user = null } = 
       Array.isArray(fallback.suggestedQuickQuestions) && fallback.suggestedQuickQuestions.length > 0
         ? fallback.suggestedQuickQuestions
         : getSuggestedQuickQuestionsForUser(user),
+    suggestedActions: getSuggestedActionsForQuery(cleanMessage, user, []),
   };
 }
 
@@ -752,6 +1045,7 @@ module.exports = {
   generateBM04Suggestion,
   answerAcademicChat,
   answerRegulationChat,
+  getSuggestedActionsForQuery,
   chatWithGemini,
   sanitizeAiReply,
 };

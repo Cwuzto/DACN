@@ -375,11 +375,17 @@ export default function OutlineReviewPage() {
             setCopilotOpen(true);
             const bm01Subs = extractBm01Submissions(record);
             const latestSub = bm01Subs[0] || record?.submissions?.[0] || null;
+            const resolvedTitle = record?.adjustedTitle || record?.topic?.title || record?.customTopicTitle || '';
+            const rawSummary = latestSub?.content || record?.studentNote || '';
             const payload = {
-                topicTitle: record?.adjustedTitle || record?.topic?.title || record?.customTopicTitle || '',
+                topicTitle: resolvedTitle,
                 studentName: record?.student?.fullName || '',
                 registrationId: record?.id,
-                outlineContent: latestSub?.content || record?.studentNote || '',
+                outlineContent: {
+                    topicTitle: resolvedTitle,
+                    summary: typeof rawSummary === 'string' ? rawSummary : '',
+                    objectives: record?.topic?.description || '',
+                },
                 assetId: latestSub?.assetId || record?.outlineAssetId || undefined,
                 fileUrl: latestSub?.fileUrl || record?.outlineFileUrl || '',
             };

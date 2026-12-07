@@ -38,8 +38,15 @@ export default function TopicSimilarityModal({
     const verdict = data?.verdict || '';
     const matchedTopics = Array.isArray(data?.matchedTopics) ? data.matchedTopics : [];
     const suggestions = Array.isArray(data?.refinedTitleSuggestions) ? data.refinedTitleSuggestions : [];
-    const provider = data?.provider || 'gemini-2.0-flash';
-    const isFallback = provider === 'local_fallback';
+    const provider = data?.provider || 'ollama';
+    const isFallback = provider === 'local_fallback' || provider === 'local_embedding';
+    const providerLabel = provider === 'ollama'
+        ? `AI Nội bộ (${data?.model || 'qwen2.5:3b'})`
+        : provider === 'local_embedding'
+        ? 'Phân tích Vector Cục bộ'
+        : provider === 'local_fallback'
+        ? 'Quy tắc nội bộ (Offline)'
+        : provider;
 
     const getProgressStatus = (score) => {
         if (score >= 70) return 'exception';
@@ -128,7 +135,7 @@ export default function TopicSimilarityModal({
                         </div>
                     </Space>
                     <Tag color={isFallback ? 'default' : 'cyan'} className="font-mono text-[11px]">
-                        {isFallback ? 'Quy tắc nội bộ (Offline)' : 'Gemini 2.0 Flash'}
+                        {providerLabel}
                     </Tag>
                 </Flex>
             )}

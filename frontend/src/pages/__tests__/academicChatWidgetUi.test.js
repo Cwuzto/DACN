@@ -113,7 +113,7 @@ test('AcademicChatWidget: Renders role-specific quick questions (ROLE_QUICK_QUES
     // Admin questions
     assert.match(src, /Quy trình ban hành quyết định giao đề tài\?/, 'Must contain Admin question: Quy trình ban hành quyết định giao đề tài?');
     assert.match(src, /Xử lý quá hạn SLA 168 giờ thế nào\?/, 'Must contain Admin question: Xử lý quá hạn SLA 168 giờ thế nào?');
-    assert.match(src, /Cơ chế hoạt động của 5 Sweep Jobs\?/, 'Must contain Admin question: Cơ chế hoạt động của 5 Sweep Jobs?');
+    assert.match(src, /Quy định tự động rà soát hạn nộp và khóa hồ sơ\?/, 'Must contain Admin question: Quy định tự động rà soát hạn nộp và khóa hồ sơ?');
 
     // Helper getRoleQuickQuestions
     assert.match(src, /export const getRoleQuickQuestions\s*=/, 'AcademicChatWidget must export getRoleQuickQuestions');

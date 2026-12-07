@@ -325,7 +325,7 @@ export default function ProjectPeriodDetailPage() {
             periodDecisionList[0]?.assignmentDecisions?.[0]?.id ||
             periodDecisionList[0]?.assignmentDecisionId ||
             periodDecisionList[0]?.decisionId ||
-            (semester ? semester.id : null),
+            null,
         [topicDecisions, semester, periodDecisionList]
     );
 
@@ -616,6 +616,14 @@ export default function ProjectPeriodDetailPage() {
     };
 
     // Topic Decision handlers
+    const decisionEditorSemester = useMemo(
+        () =>
+            periodMeta
+                ? { id: periodMeta.id, name: periodMeta.name, code: periodMeta.code }
+                : semester,
+        [periodMeta, semester]
+    );
+
     const handleOpenIssueDecision = () => {
         if (!periodMeta) return;
         setDecisionEditorState({ open: true, draftDecision: null });
@@ -2681,11 +2689,7 @@ export default function ProjectPeriodDetailPage() {
                 {/* Modal Lập / Chỉnh sửa Quyết định giao đề tài */}
                 <TopicDecisionEditorModal
                     open={decisionEditorState.open}
-                    semester={
-                        periodMeta
-                            ? { id: periodMeta.id, name: periodMeta.name, code: periodMeta.code }
-                            : semester
-                    }
+                    semester={decisionEditorSemester}
                     candidates={eligibleDecisionCandidates}
                     draftDecision={decisionEditorState.draftDecision}
                     currentUser={user}

@@ -552,21 +552,6 @@ function normalizeBM01Evaluation(parsed = {}, meta = {}) {
     ? Math.max(0, Math.min(10, Math.round(rawScore * 10) / 10))
     : 6.5;
 
-  let status = typeof parsed.status === 'string' ? parsed.status.trim().toUpperCase() : '';
-  if (!['GOOD', 'NEEDS_IMPROVEMENT', 'CRITICAL_GAPS'].includes(status)) {
-    if (clampedScore >= 7.5) status = 'GOOD';
-    else if (clampedScore >= 5.0) status = 'NEEDS_IMPROVEMENT';
-    else status = 'CRITICAL_GAPS';
-  }
-
-  let readinessLevel =
-    typeof parsed.readinessLevel === 'string' ? parsed.readinessLevel.trim().toUpperCase() : '';
-  if (!['READY', 'NEEDS_REVISION', 'NOT_READY'].includes(readinessLevel)) {
-    if (status === 'GOOD') readinessLevel = 'READY';
-    else if (status === 'NEEDS_IMPROVEMENT') readinessLevel = 'NEEDS_REVISION';
-    else readinessLevel = 'NOT_READY';
-  }
-
   const rawDims = Array.isArray(parsed.dimensions) ? parsed.dimensions : [];
   const dimensions = BM01_CANONICAL_DIMENSIONS.map((canonicalName, idx) => {
     const match =
@@ -587,10 +572,11 @@ function normalizeBM01Evaluation(parsed = {}, meta = {}) {
       }
     }
 
-    const feedback =
-      match && typeof match.feedback === 'string' && match.feedback.trim()
-        ? match.feedback.trim()
-        : 'Cần rà soát bổ sung chi tiết cho tiêu chí này trước khi nộp chính thức.';
+    const rawFeedback =
+      match && typeof match.feedback === 'string' ? stripThinking(match.feedback).trim() : '';
+    const feedback = rawFeedback
+      ? clampShortText(rawFeedback, 350, 'Cần rà soát bổ sung chi tiết cho tiêu chí này trước khi nộp chính thức.')
+      : 'Cần rà soát bổ sung chi tiết cho tiêu chí này trước khi nộp chính thức.';
 
     return {
       name: canonicalName,
@@ -598,6 +584,20 @@ function normalizeBM01Evaluation(parsed = {}, meta = {}) {
       feedback,
     };
   });
+
+  // Enforce deterministic consistency across overallScore, dimensions, status, and readinessLevel
+  const needsImprovementCount = dimensions.filter((d) => d.status === 'NEEDS_IMPROVEMENT').length;
+  let status;
+  if (clampedScore < 5.0 || needsImprovementCount >= 3) {
+    status = 'CRITICAL_GAPS';
+  } else if (clampedScore < 7.5 || needsImprovementCount >= 1) {
+    status = 'NEEDS_IMPROVEMENT';
+  } else {
+    status = 'GOOD';
+  }
+
+  const readinessLevel =
+    status === 'GOOD' ? 'READY' : status === 'NEEDS_IMPROVEMENT' ? 'NEEDS_REVISION' : 'NOT_READY';
 
   const strengths = normalizeStringList(parsed.strengths);
   const improvements = normalizeStringList(parsed.improvements);
@@ -612,10 +612,10 @@ function normalizeBM01Evaluation(parsed = {}, meta = {}) {
 
   const finalImprovements = improvements.length > 0 ? improvements : actionableSuggestions;
 
-  const summary =
-    typeof parsed.summary === 'string' && parsed.summary.trim()
-      ? parsed.summary.trim()
-      : 'Đề cương BM01 đã được phân tích tổng thể trên 5 tiêu chí học thuật.';
+  const rawSummary = typeof parsed.summary === 'string' ? stripThinking(parsed.summary).trim() : '';
+  const summary = rawSummary
+    ? clampShortText(rawSummary, 500, 'Đề cương BM01 đã được phân tích tổng thể trên 5 tiêu chí học thuật.')
+    : 'Đề cương BM01 đã được phân tích tổng thể trên 5 tiêu chí học thuật.';
 
   return {
     overallScore: clampedScore,
@@ -785,11 +785,12 @@ async function generateAcademicFeedback(payload = {}, options = {}) {
     temperature: options.temperature !== undefined ? options.temperature : 0.3,
     timeoutMs,
     numCtx: options.numCtx || 8192,
+    numPredict: options.numPredict || 450,
     baseUrl: options.baseUrl,
     fetchFn: options.fetchFn,
   });
 
-  const cleanedText = cleanFeedbackText(response.reply || '');
+  const cleanedText = clampShortText(cleanFeedbackText(response.reply || ''), 1200, '');
   if (!cleanedText) {
     throw new Error('Ollama returned empty academic feedback');
   }
@@ -911,7 +912,7 @@ function normalizeArchivalCrossCheckResult(rawParsed = {}, registrationData = {}
   const isStudentMatch = deterministic.studentNameMatch;
   const isCodeMatch = deterministic.studentCodeMatch;
   const isMentorMatch = deterministic.mentorNameMatch;
-  const isUnitValid = checks.unitAndYearValid !== false;
+  const isUnitValid = deterministic.hasFiles && checks.unitAndYearValid !== false;
   const isCompleteValid =
     checks.completenessValid !== false && deterministic.completenessValid && docTypesPresent.length > 0;
 
@@ -991,14 +992,21 @@ function normalizeArchivalCrossCheckResult(rawParsed = {}, registrationData = {}
   const defaultGuidance =
     overallStatus === 'MATCHED'
       ? 'Thông tin bìa và hồ sơ lưu chiểu khớp hoàn toàn với dữ liệu pháp lý. Đủ điều kiện duyệt thủ tục.'
+      : discrepancies.length > 0
+      ? `Phát hiện sai lệch so với hồ sơ pháp lý (${discrepancies[0]}). Cần yêu cầu sinh viên chỉnh sửa và nộp lại trước khi duyệt.`
       : 'Phát hiện sai lệch hoặc thiếu thông tin so với hồ sơ pháp lý. Cần kiểm tra lại tệp báo cáo trước khi duyệt.';
+
+  const academicAffairsGuidance =
+    overallStatus === 'MISMATCH'
+      ? defaultGuidance
+      : clampShortText(rawParsed?.academicAffairsGuidance, 240, defaultGuidance);
 
   return {
     overallStatus,
     effectiveOfficialTitle: effectiveOfficialTitle || '',
     checklist,
     discrepancies,
-    academicAffairsGuidance: clampShortText(rawParsed?.academicAffairsGuidance, 240, defaultGuidance),
+    academicAffairsGuidance,
     provider: 'ollama',
     model: meta.model || DEFAULT_BM01_MODEL,
   };
@@ -1039,6 +1047,628 @@ async function crossCheckArchivalDossier(registrationData = {}, dossierFiles = [
   });
 }
 
+/**
+ * Format strict JSON prompt for local Ollama topic similarity / novelty check.
+ */
+function formatTopicSimilarityPrompt(newTopic = {}, existingTopics = [], options = {}) {
+  const newTitle = typeof newTopic === 'string' ? newTopic : newTopic?.title || '';
+  const newDesc =
+    typeof newTopic === 'object' && newTopic ? newTopic.summary || newTopic.description || '' : '';
+  const newTech = typeof newTopic === 'object' && newTopic ? newTopic.technologies || '' : '';
+
+  const safeNewTopicBlock = [
+    `- Tên đề tài mới: ${sanitizeInlineText(newTitle, 500)}`,
+    newDesc ? `- Mô tả / Tóm tắt: ${sanitizeInlineText(newDesc, 1200)}` : null,
+    newTech ? `- Công nghệ dự kiến: ${sanitizeInlineText(newTech, 400)}` : null,
+  ]
+    .filter(Boolean)
+    .join('\n');
+
+  const preScoredMap = new Map();
+  for (const item of Array.isArray(options.preScoredMatches) ? options.preScoredMatches : []) {
+    if (item && item.topicId !== undefined && item.topicId !== null) {
+      preScoredMap.set(String(item.topicId), Number(item.similarityPercentage) || 0);
+    }
+  }
+
+  const historyList = (Array.isArray(existingTopics) ? existingTopics : [])
+    .slice(0, 15)
+    .map((t, idx) => {
+      const idStr = t?.id !== undefined && t?.id !== null ? t.id : idx + 1;
+      const titleStr = sanitizeInlineText(t?.title || '', 300);
+      const mentorStr = sanitizeInlineText(t?.mentorName || 'N/A', 120);
+      const semStr = sanitizeInlineText(t?.semester || 'Lịch sử', 80);
+      const preScore = preScoredMap.has(String(idStr))
+        ? ` | Độ tương đồng vector sơ bộ: ${preScoredMap.get(String(idStr))}%`
+        : '';
+      return `${idx + 1}. [ID: ${idStr}] "${titleStr}" | GVHD: ${mentorStr} | Học kỳ: ${semStr}${preScore}`;
+    })
+    .join('\n');
+
+  return `Bạn là Chuyên gia Hội đồng Khoa học đánh giá tính mới và trùng lặp đề tài Đồ án tốt nghiệp tại Viện Công nghệ Số.
+${ANTI_INJECTION_DATA_RULE}
+Hãy so sánh đề tài mới với danh sách đề tài lịch sử bên dưới. TUYỆT ĐỐI CHỈ sử dụng các ID có thật trong danh sách lịch sử, KHÔNG tự bịa thêm đề tài lịch sử mới.
+
+ĐỀ TÀI MỚI CẦN KIỂM TRA:
+${wrapUntrustedData('untrusted_new_topic', safeNewTopicBlock)}
+
+DANH SÁCH ĐỀ TÀI LỊCH SỬ (ĐÃ LỌC SƠ BỘ):
+${wrapUntrustedData('untrusted_history_topics', historyList || '(Không có đề tài lịch sử)')}
+
+QUY TẮC ĐÁNH GIÁ:
+- Nếu mức độ trùng lặp cao nhất >= 70%: riskLevel = "HIGH_DUPLICATE_RISK".
+- Nếu từ 40% đến 69%: riskLevel = "MODERATE_SIMILARITY".
+- Nếu < 40%: riskLevel = "NOVEL".
+- Chỉ đưa vào matchedTopics những đề tài CÓ THẬT trong danh sách trên với similarityPercentage >= 25 (tối đa 5 đề tài tương đồng nhất).
+- Luôn đề xuất 3 tên đề tài tối ưu hơn (refinedTitleSuggestions) bằng tiếng Việt rõ phạm vi, công nghệ và tính mới.
+
+CHỈ trả về JSON hợp lệ theo đúng cấu trúc:
+{
+  "maxSimilarityPercentage": 0,
+  "riskLevel": "NOVEL",
+  "verdict": "Kết luận đánh giá tính mới bằng tiếng Việt...",
+  "matchedTopics": [
+    {
+      "topicId": 1,
+      "title": "Tên đề tài lịch sử",
+      "mentorName": "Tên GVHD",
+      "semester": "Học kỳ",
+      "similarityPercentage": 0,
+      "similarities": "Điểm giống nhau...",
+      "differences": "Điểm khác biệt..."
+    }
+  ],
+  "refinedTitleSuggestions": [
+    "Gợi ý tên đề tài 1",
+    "Gợi ý tên đề tài 2",
+    "Gợi ý tên đề tài 3"
+  ]
+}`;
+}
+
+/**
+ * Normalize local Ollama topic similarity response to guaranteed API schema.
+ * Drops any hallucinated topicId not present in existingTopics and anchors similarity %
+ * to preScoredMatches when available.
+ */
+function normalizeTopicSimilarityResult(rawParsed = {}, existingTopics = [], meta = {}) {
+  const existingById = new Map();
+  for (const t of Array.isArray(existingTopics) ? existingTopics : []) {
+    if (t && t.id !== undefined && t.id !== null) {
+      existingById.set(String(t.id), t);
+    }
+  }
+
+  const preScoredById = new Map();
+  for (const m of Array.isArray(meta.preScoredMatches) ? meta.preScoredMatches : []) {
+    if (m && m.topicId !== undefined && m.topicId !== null) {
+      preScoredById.set(String(m.topicId), Number(m.similarityPercentage) || 0);
+    }
+  }
+
+  const seenIds = new Set();
+  const rawMatched = Array.isArray(rawParsed?.matchedTopics) ? rawParsed.matchedTopics : [];
+  const matchedTopics = rawMatched
+    .map((item) => {
+      if (!item || typeof item !== 'object') return null;
+      const key = item.topicId !== undefined && item.topicId !== null ? String(item.topicId) : '';
+      const refTopic = key ? existingById.get(key) : null;
+      // Strict anti-hallucination guard: reject any topicId not present in DB history
+      if (!refTopic || seenIds.has(key)) return null;
+      seenIds.add(key);
+
+      const llmPct = Math.max(0, Math.min(100, Math.round(Number(item.similarityPercentage) || 0)));
+      const anchoredPct = preScoredById.has(key)
+        ? Math.max(0, Math.min(100, Math.round(preScoredById.get(key))))
+        : llmPct;
+
+      if (anchoredPct < 25) return null;
+
+      return {
+        topicId: refTopic.id,
+        title: clampShortText(refTopic.title || item.title || '', 300, ''),
+        mentorName: clampShortText(refTopic.mentorName || item.mentorName || 'N/A', 120, 'N/A'),
+        semester: clampShortText(refTopic.semester || item.semester || 'Lịch sử', 80, 'Lịch sử'),
+        similarityPercentage: anchoredPct,
+        similarities: clampShortText(
+          item.similarities,
+          300,
+          'Có sự tương đồng về phạm vi bài toán hoặc hướng tiếp cận.'
+        ),
+        differences: clampShortText(
+          item.differences,
+          300,
+          'Đề tài mới cần làm rõ điểm cải tiến về công nghệ và dữ liệu thực nghiệm.'
+        ),
+      };
+    })
+    .filter(Boolean);
+
+  // Backfill any high-similarity deterministic matches missed by the small model
+  for (const m of Array.isArray(meta.preScoredMatches) ? meta.preScoredMatches : []) {
+    const key = m && m.topicId !== undefined && m.topicId !== null ? String(m.topicId) : '';
+    const pct = Math.max(0, Math.min(100, Math.round(Number(m?.similarityPercentage) || 0)));
+    if (!key || seenIds.has(key) || pct < 35) continue;
+    const refTopic = existingById.get(key);
+    if (!refTopic) continue;
+    seenIds.add(key);
+    matchedTopics.push({
+      topicId: refTopic.id,
+      title: clampShortText(refTopic.title || '', 300, ''),
+      mentorName: clampShortText(refTopic.mentorName || 'N/A', 120, 'N/A'),
+      semester: clampShortText(refTopic.semester || 'Lịch sử', 80, 'Lịch sử'),
+      similarityPercentage: pct,
+      similarities: `Tương đồng ngữ nghĩa vector (${pct}%) với đề tài đã thực hiện trước đây.`,
+      differences: 'Cần làm rõ điểm mới về bài toán, tập dữ liệu hoặc kiến trúc kỹ thuật.',
+    });
+  }
+
+  matchedTopics.sort((a, b) => b.similarityPercentage - a.similarityPercentage);
+  const topMatched = matchedTopics.slice(0, 5);
+
+  const topMatchedPct = topMatched.length > 0 ? topMatched[0].similarityPercentage : 0;
+  const maxPreScored =
+    Array.isArray(meta.preScoredMatches) && meta.preScoredMatches.length > 0
+      ? Math.max(...meta.preScoredMatches.map((m) => Math.round(Number(m.similarityPercentage) || 0)))
+      : 0;
+  const parsedMax = Number(rawParsed?.maxSimilarityPercentage);
+  const maxSimilarityPercentage = preScoredById.size > 0
+    ? Math.max(0, Math.min(100, Math.max(topMatchedPct, maxPreScored)))
+    : Number.isFinite(parsedMax)
+    ? Math.max(0, Math.min(100, Math.round(Math.max(parsedMax, topMatchedPct))))
+    : topMatchedPct;
+
+  let riskLevel = 'NOVEL';
+  let defaultVerdict = 'Đề tài có tính mới cao, không phát hiện sự trùng lặp đáng kể với kho đề tài lịch sử.';
+  if (maxSimilarityPercentage >= 70) {
+    riskLevel = 'HIGH_DUPLICATE_RISK';
+    defaultVerdict = `Đề tài có mức độ trùng lặp cao (${maxSimilarityPercentage}%) với đề tài đã thực hiện. Cần điều chỉnh phạm vi hoặc hướng tiếp cận để tạo tính mới.`;
+  } else if (maxSimilarityPercentage >= 40) {
+    riskLevel = 'MODERATE_SIMILARITY';
+    defaultVerdict = `Đề tài có sự tương đồng đáng kể (${maxSimilarityPercentage}%) với đề tài trước đây. Cần làm rõ điểm cải tiến hoặc công nghệ khác biệt.`;
+  }
+
+  const refinedTitleSuggestions = (Array.isArray(rawParsed?.refinedTitleSuggestions)
+    ? rawParsed.refinedTitleSuggestions
+    : [])
+    .map((s) => clampShortText(stripThinking(String(s || '')), 220, ''))
+    .filter(Boolean)
+    .slice(0, 3);
+
+  return {
+    maxSimilarityPercentage,
+    riskLevel,
+    verdict: clampShortText(rawParsed?.verdict, 400, defaultVerdict),
+    matchedTopics: topMatched,
+    refinedTitleSuggestions,
+    provider: 'ollama',
+    model: meta.model || DEFAULT_BM01_MODEL,
+  };
+}
+
+/**
+ * Check semantic topic similarity against historical topics using local Ollama.
+ */
+async function checkTopicSimilarity(newTopic = {}, existingTopics = [], options = {}) {
+  const chatModel = options.model || process.env.OLLAMA_CHAT_MODEL || 'qwen2.5:3b';
+  const timeoutMs =
+    options.timeoutMs !== undefined
+      ? options.timeoutMs
+      : Number(process.env.OLLAMA_TIMEOUT_MS) || 120000;
+
+  const prompt = formatTopicSimilarityPrompt(newTopic, existingTopics, options);
+
+  const response = await chatWithOllama({
+    messages: [{ role: 'user', content: prompt }],
+    systemInstruction:
+      'Bạn là chuyên gia thẩm định tính mới đề tài đại học. Chỉ trả về JSON hợp lệ theo đúng schema bằng tiếng Việt.',
+    model: chatModel,
+    format: 'json',
+    temperature: options.temperature !== undefined ? options.temperature : 0.15,
+    timeoutMs,
+    numCtx: options.numCtx || 8192,
+    numPredict: options.numPredict || 700,
+    baseUrl: options.baseUrl,
+    fetchFn: options.fetchFn,
+  });
+
+  const parsed = parseJsonSafe(response.reply);
+  if (!parsed || typeof parsed !== 'object') {
+    throw new Error('Ollama returned invalid JSON for topic similarity check');
+  }
+
+  return normalizeTopicSimilarityResult(parsed, existingTopics, {
+    model: response.model || chatModel,
+    preScoredMatches: options.preScoredMatches || [],
+  });
+}
+
+/**
+ * Format strict JSON prompt for local Ollama 3-tiered defense questions.
+ */
+function formatDefenseQuestionsPrompt(payload = {}) {
+  const {
+    topicTitle = '',
+    description = '',
+    technologies = '',
+    major = '',
+  } = payload;
+
+  const topicInfoBlock = [
+    `- Tên đề tài: ${sanitizeInlineText(topicTitle, 500)}`,
+    `- Tóm tắt nội dung: ${sanitizeInlineText(description || '(Chưa có mô tả)', 1500)}`,
+    `- Công nghệ & Kỹ thuật sử dụng: ${sanitizeInlineText(technologies || '(Chưa có thông tin công nghệ)', 500)}`,
+    `- Chuyên ngành: ${sanitizeInlineText(major || 'Công nghệ Thông tin', 200)}`,
+  ].join('\n');
+
+  return `Bạn là Thành viên Hội đồng Bảo vệ Đồ án tốt nghiệp tại Viện Công nghệ Số.
+${ANTI_INJECTION_DATA_RULE}
+Hãy tạo đúng 3 câu hỏi phản biện chuyên sâu, bám sát đề tài, phân theo 3 cấp độ:
+1. FOUNDATION (Kiến thức nền tảng): Kiểm tra nguyên lý lý thuyết và cơ sở lựa chọn giải pháp/kiến trúc.
+2. TECHNICAL_CHALLENGE (Thách thức kỹ thuật): Kiểm tra xử lý ngoại lệ, tối ưu hiệu năng, bảo mật hoặc bài toán khó khi triển khai.
+3. FUTURE_EXPANSION (Hướng phát triển & Ứng dụng): Kiểm tra khả năng mở rộng thực tế và hướng phát triển tiếp theo.
+
+THÔNG TIN ĐỀ TÀI:
+${wrapUntrustedData('untrusted_topic', topicInfoBlock)}
+
+CHỈ trả về JSON hợp lệ theo đúng cấu trúc:
+{
+  "questions": [
+    {
+      "level": "FOUNDATION",
+      "levelLabel": "Kiến thức nền tảng",
+      "question": "Nội dung câu hỏi 1...",
+      "purpose": "Mục đích đánh giá..."
+    },
+    {
+      "level": "TECHNICAL_CHALLENGE",
+      "levelLabel": "Thách thức kỹ thuật",
+      "question": "Nội dung câu hỏi 2...",
+      "purpose": "Mục đích đánh giá..."
+    },
+    {
+      "level": "FUTURE_EXPANSION",
+      "levelLabel": "Hướng phát triển & Ứng dụng",
+      "question": "Nội dung câu hỏi 3...",
+      "purpose": "Mục đích đánh giá..."
+    }
+  ]
+}`;
+}
+
+const DEFENSE_QUESTION_LEVELS = [
+  { level: 'FOUNDATION', levelLabel: 'Kiến thức nền tảng' },
+  { level: 'TECHNICAL_CHALLENGE', levelLabel: 'Thách thức kỹ thuật' },
+  { level: 'FUTURE_EXPANSION', levelLabel: 'Hướng phát triển & Ứng dụng' },
+];
+
+/**
+ * Normalize local Ollama defense questions response.
+ * Guarantees exactly 3 distinct tiers: FOUNDATION, TECHNICAL_CHALLENGE, FUTURE_EXPANSION.
+ */
+function normalizeDefenseQuestionsResult(rawParsed = {}, meta = {}) {
+  const rawQuestions = Array.isArray(rawParsed?.questions) ? rawParsed.questions : [];
+  const topicTitle = clampShortText(meta.topicTitle || 'đề tài tốt nghiệp', 160, 'đề tài tốt nghiệp');
+
+  const byLevel = new Map();
+  const unassigned = [];
+
+  for (const q of rawQuestions) {
+    if (!q || typeof q !== 'object') continue;
+    const questionText = clampShortText(stripThinking(String(q.question || '')), 500, '');
+    if (!questionText) continue;
+    const matchedLevel = DEFENSE_QUESTION_LEVELS.find(
+      (item) => item.level === String(q.level || '').toUpperCase()
+    );
+    const normalizedItem = {
+      level: matchedLevel ? matchedLevel.level : null,
+      levelLabel: matchedLevel ? matchedLevel.levelLabel : '',
+      question: questionText,
+      purpose: clampShortText(
+        stripThinking(String(q.purpose || '')),
+        300,
+        'Đánh giá mức độ nắm vững kiến thức và năng lực giải quyết vấn đề của sinh viên.'
+      ),
+    };
+    if (matchedLevel && !byLevel.has(matchedLevel.level)) {
+      byLevel.set(matchedLevel.level, normalizedItem);
+    } else {
+      unassigned.push(normalizedItem);
+    }
+  }
+
+  if (byLevel.size === 0 && unassigned.length === 0) {
+    throw new Error('Ollama returned empty defense questions');
+  }
+
+  const defaultQuestionsByLevel = {
+    FOUNDATION: {
+      question: `Em hãy trình bày cơ sở lý thuyết và lý do lựa chọn kiến trúc/giải pháp chính trong đề tài "${topicTitle}" so với các phương pháp truyền thống?`,
+      purpose: 'Kiểm tra mức độ nắm vững kiến thức nền tảng và lập luận thiết kế của sinh viên.',
+    },
+    TECHNICAL_CHALLENGE: {
+      question: `Trong quá trình triển khai "${topicTitle}", đâu là nút thắt kỹ thuật hoặc trường hợp ngoại lệ khó xử lý nhất và em đã tối ưu giải pháp như thế nào?`,
+      purpose: 'Đánh giá năng lực xử lý bài toán kỹ thuật thực tế, hiệu năng và độ tin cậy hệ thống.',
+    },
+    FUTURE_EXPANSION: {
+      question: `Nếu đưa sản phẩm của đề tài "${topicTitle}" vào vận hành thực tế ở quy mô lớn hơn, em đề xuất hướng mở rộng kiến trúc và đảm bảo an toàn dữ liệu ra sao?`,
+      purpose: 'Đánh giá tầm nhìn ứng dụng thực tiễn và khả năng phát triển mở rộng của sản phẩm.',
+    },
+  };
+
+  const questions = DEFENSE_QUESTION_LEVELS.map((tier) => {
+    if (byLevel.has(tier.level)) {
+      return byLevel.get(tier.level);
+    }
+    if (unassigned.length > 0) {
+      const nextItem = unassigned.shift();
+      return {
+        ...nextItem,
+        level: tier.level,
+        levelLabel: tier.levelLabel,
+      };
+    }
+    const fallback = defaultQuestionsByLevel[tier.level];
+    return {
+      level: tier.level,
+      levelLabel: tier.levelLabel,
+      question: fallback.question,
+      purpose: fallback.purpose,
+    };
+  });
+
+  return {
+    questions,
+    provider: 'ollama',
+    model: meta.model || DEFAULT_BM01_MODEL,
+  };
+}
+
+/**
+ * Generate 3-tiered defense questions using local Ollama.
+ */
+async function generateDefenseQuestions(payload = {}, options = {}) {
+  const chatModel = options.model || process.env.OLLAMA_CHAT_MODEL || 'qwen2.5:3b';
+  const timeoutMs =
+    options.timeoutMs !== undefined
+      ? options.timeoutMs
+      : Number(process.env.OLLAMA_TIMEOUT_MS) || 120000;
+
+  const prompt = formatDefenseQuestionsPrompt(payload);
+
+  const response = await chatWithOllama({
+    messages: [{ role: 'user', content: prompt }],
+    systemInstruction:
+      'Bạn là Thành viên Hội đồng Bảo vệ Đồ án tốt nghiệp. Chỉ trả về JSON hợp lệ gồm 3 câu hỏi phản biện tiếng Việt chuẩn mực.',
+    model: chatModel,
+    format: 'json',
+    temperature: options.temperature !== undefined ? options.temperature : 0.35,
+    timeoutMs,
+    numCtx: options.numCtx || 8192,
+    numPredict: options.numPredict || 600,
+    baseUrl: options.baseUrl,
+    fetchFn: options.fetchFn,
+  });
+
+  const parsed = parseJsonSafe(response.reply);
+  if (!parsed || typeof parsed !== 'object') {
+    throw new Error('Ollama returned invalid JSON for defense questions');
+  }
+
+  return normalizeDefenseQuestionsResult(parsed, {
+    model: response.model || chatModel,
+    topicTitle: payload.topicTitle,
+  });
+}
+
+/**
+ * Format strict JSON prompt for local Ollama BM04 suggestion from BM03 logs/checkpoints.
+ */
+function formatBM04SuggestionPrompt(payload = {}) {
+  const {
+    topicTitle = '',
+    studentName = '',
+    studentCode = '',
+    mentorName = '',
+    meetings = [],
+    meetingLogs = [],
+    checkpoints = [],
+    stageEvaluations = [],
+  } = payload;
+
+  const allMeetings = [...(meetings || []), ...(meetingLogs || [])].slice(0, 12);
+  const meetingsText = allMeetings
+    .map(
+      (m, idx) =>
+        `Buổi ${idx + 1} (${m.meetingDate ? new Date(m.meetingDate).toLocaleDateString('vi-VN') : 'N/A'}, Đánh giá: ${sanitizeInlineText(m.progressRating || 'Tốt', 60)}):
+- Nội dung trao đổi: ${sanitizeInlineText(m.discussionContent || m.studentWorkSummary || 'N/A', 400)}
+- Đã hoàn thành: ${sanitizeInlineText(m.studentCompletedWork || m.studentWorkSummary || 'N/A', 400)}
+- Vướng mắc: ${sanitizeInlineText(m.remainingIssues || 'Không có', 300)}
+- Kế hoạch tiếp theo: ${sanitizeInlineText(m.nextTasks || m.nextPlan || 'N/A', 300)}`
+    )
+    .join('\n\n');
+
+  const checkpointsText = (checkpoints || [])
+    .map(
+      (cp) =>
+        `- Checkpoint ${Number(cp.checkpointNo) || 0} (${cp.checkpointNo === 1 ? 'Giữa kỳ' : 'Cuối kỳ'}): Kết luận: ${sanitizeInlineText(cp.conclusion, 60)} | Góp ý GVHD: ${sanitizeInlineText(cp.comments || 'N/A', 350)}`
+    )
+    .join('\n');
+
+  const stageEvaluationsText = (stageEvaluations || [])
+    .map(
+      (se, idx) =>
+        `- Đánh giá giai đoạn ${idx + 1} (${sanitizeInlineText(se.stage || se.evaluationStage || 'Giai đoạn', 60)}): Quyết định: ${sanitizeInlineText(se.decision || se.conclusion || 'N/A', 60)} | Nhận xét: ${sanitizeInlineText(se.comment || se.comments || se.notes || 'N/A', 350)}`
+    )
+    .join('\n');
+
+  const bm03EvidenceBlock = [
+    `- Tên đề tài: ${sanitizeInlineText(topicTitle, 500)}`,
+    `- Sinh viên: ${sanitizeInlineText(studentName, 150)} (MSSV: ${sanitizeInlineText(studentCode, 60)})`,
+    `- GVHD: ${sanitizeInlineText(mentorName || 'GVHD', 150)}`,
+    '',
+    'KẾT QUẢ 2 MỐC CHECKPOINT (BM03):',
+    checkpointsText || '(Chưa ghi nhận đánh giá Checkpoint)',
+    '',
+    'ĐÁNH GIÁ GIAI ĐOẠN CHÍNH THỨC CỦA GVHD (BM03):',
+    stageEvaluationsText || '(Chưa có đánh giá giai đoạn bổ sung)',
+    '',
+    'NHẬT KÝ CÁC BUỔI GẶP ĐỊNH KỲ (BM03):',
+    meetingsText || '(Chưa có nhật ký buổi gặp chi tiết)',
+  ].join('\n');
+
+  return `Bạn là Giảng viên Hướng dẫn (GVHD) tại Viện Công nghệ Số, Trường Đại học Thủ Dầu Một.
+${ANTI_INJECTION_DATA_RULE}
+Dựa trên dữ liệu tiến độ thực tế từ Phiếu BM03 bên dưới, hãy soạn thảo gợi ý Phiếu Nhận Xét & Đánh Giá Đồ Án Tốt Nghiệp (BM04) khách quan, chuẩn mực học thuật tiếng Việt.
+
+DỮ LIỆU ĐỒ ÁN & BM03:
+${wrapUntrustedData('untrusted_bm03_evidence', bm03EvidenceBlock)}
+
+QUY TẮC BẮT BUỘC:
+- programOutcome chỉ được chọn 1 trong 2 giá trị: "MEETS_PROGRAM_OUTCOMES" (đạt chuẩn đầu ra) hoặc "DOES_NOT_MEET_PROGRAM_OUTCOMES" (chưa đạt chuẩn đầu ra).
+- defenseRecommendation chỉ được chọn 1 trong 2 giá trị: "APPROVE_FOR_DEFENSE" (đồng ý cho bảo vệ) hoặc "NOT_APPROVE_FOR_DEFENSE" (không đồng ý cho bảo vệ).
+- Nếu sinh viên có Checkpoint không đạt (NOT_ALLOWED_TO_CONTINUE) hoặc bị đề xuất dừng đề tài, BẮT BUỘC chọn "NOT_APPROVE_FOR_DEFENSE" và nêu rõ lý do khách quan.
+
+CHỈ trả về JSON hợp lệ theo đúng cấu trúc:
+{
+  "thesisFormatScore": "Nhận xét về hình thức trình bày báo cáo tốt nghiệp...",
+  "researchContentScore": "Nhận xét về nội dung nghiên cứu, giải thuật, công nghệ và mức độ hoàn thành...",
+  "applicabilityScore": "Nhận xét về tính ứng dụng thực tiễn và khả năng triển khai/mở rộng...",
+  "attitudeScore": "Nhận xét về thái độ làm việc, tính chuyên cần và tiếp thu góp ý dựa trên nhật ký BM03...",
+  "programOutcome": "MEETS_PROGRAM_OUTCOMES | DOES_NOT_MEET_PROGRAM_OUTCOMES",
+  "defenseRecommendation": "APPROVE_FOR_DEFENSE | NOT_APPROVE_FOR_DEFENSE",
+  "generalNotes": "Kết luận tổng quan ngắn gọn của GVHD...",
+  "evidenceSummary": {
+    "summaryText": "Tóm tắt ngắn gọn căn cứ đánh giá..."
+  }
+}`;
+}
+
+function mapCheckpointConclusionToStatus(cp) {
+  if (!cp || !cp.conclusion) return 'PENDING';
+  const raw = String(cp.conclusion).trim().toUpperCase();
+  if (raw === 'ALLOWED_TO_CONTINUE' || raw === 'PASS' || raw === 'PASSED') return 'PASS';
+  if (raw === 'NOT_ALLOWED_TO_CONTINUE' || raw === 'FAIL' || raw === 'FAILED' || raw === 'PROPOSE_STOP') {
+    return 'FAIL';
+  }
+  return 'PENDING';
+}
+
+/**
+ * Normalize local Ollama BM04 suggestion response.
+ * Computes evidenceSummary deterministically from DB payload and enforces BM04 invariants.
+ */
+function normalizeBM04SuggestionResult(rawParsed = {}, payload = {}, meta = {}) {
+  const thesisFormatScore = clampShortText(stripThinking(String(rawParsed?.thesisFormatScore || '')), 800, '');
+  const researchContentScore = clampShortText(stripThinking(String(rawParsed?.researchContentScore || '')), 800, '');
+  const applicabilityScore = clampShortText(stripThinking(String(rawParsed?.applicabilityScore || '')), 800, '');
+  const attitudeScore = clampShortText(stripThinking(String(rawParsed?.attitudeScore || '')), 800, '');
+
+  if (!thesisFormatScore && !researchContentScore && !applicabilityScore && !attitudeScore) {
+    throw new Error('Ollama returned empty BM04 evaluation criteria');
+  }
+
+  const allMeetingsCount = (payload.meetings || []).length + (payload.meetingLogs || []).length;
+  const checkpoints = Array.isArray(payload.checkpoints) ? payload.checkpoints : [];
+  const stageEvaluations = Array.isArray(payload.stageEvaluations) ? payload.stageEvaluations : [];
+  const cp1 = checkpoints.find((c) => Number(c.checkpointNo) === 1);
+  const cp2 = checkpoints.find((c) => Number(c.checkpointNo) === 2);
+
+  const checkpoint1Status = mapCheckpointConclusionToStatus(cp1);
+  const checkpoint2Status = mapCheckpointConclusionToStatus(cp2);
+
+  const hasFailedStage = stageEvaluations.some((se) => {
+    const d = String(se?.decision || se?.conclusion || '').trim().toUpperCase();
+    return d === 'NOT_ALLOWED_TO_CONTINUE' || d === 'PROPOSE_STOP' || d === 'FAIL' || d === 'FAILED';
+  });
+  const hasFailedProgress = checkpoint1Status === 'FAIL' || checkpoint2Status === 'FAIL' || hasFailedStage;
+
+  const allowedOutcomes = new Set(['MEETS_PROGRAM_OUTCOMES', 'DOES_NOT_MEET_PROGRAM_OUTCOMES']);
+  const allowedRecommendations = new Set(['APPROVE_FOR_DEFENSE', 'NOT_APPROVE_FOR_DEFENSE']);
+
+  const rawOutcome = String(rawParsed?.programOutcome || '').trim().toUpperCase();
+  const rawRec = String(rawParsed?.defenseRecommendation || '').trim().toUpperCase();
+
+  let programOutcome = allowedOutcomes.has(rawOutcome) ? rawOutcome : 'MEETS_PROGRAM_OUTCOMES';
+  let defenseRecommendation = allowedRecommendations.has(rawRec) ? rawRec : 'APPROVE_FOR_DEFENSE';
+
+  // Enforce BM04 domain invariants
+  if (hasFailedProgress) {
+    programOutcome = 'DOES_NOT_MEET_PROGRAM_OUTCOMES';
+    defenseRecommendation = 'NOT_APPROVE_FOR_DEFENSE';
+  } else if (programOutcome === 'DOES_NOT_MEET_PROGRAM_OUTCOMES') {
+    defenseRecommendation = 'NOT_APPROVE_FOR_DEFENSE';
+  }
+
+  const rawSummary = rawParsed?.evidenceSummary && typeof rawParsed.evidenceSummary === 'object'
+    ? rawParsed.evidenceSummary
+    : {};
+
+  return {
+    thesisFormatScore: thesisFormatScore || 'Báo cáo được trình bày đúng bố cục và quy chuẩn của Viện.',
+    researchContentScore: researchContentScore || 'Đề tài bám sát mục tiêu đề ra và giải quyết được các yêu cầu cốt lõi.',
+    applicabilityScore: applicabilityScore || 'Sản phẩm có tính thực tiễn và khả năng tiếp tục phát triển.',
+    attitudeScore: attitudeScore || 'Sinh viên có tinh thần nghiêm túc, chủ động trao đổi và tiếp thu góp ý.',
+    programOutcome,
+    defenseRecommendation,
+    generalNotes: clampShortText(
+      stripThinking(String(rawParsed?.generalNotes || '')),
+      600,
+      defenseRecommendation === 'APPROVE_FOR_DEFENSE'
+        ? 'Sinh viên hoàn thành các mốc tiến độ theo quy định và đủ điều kiện bảo vệ.'
+        : 'Sinh viên chưa hoàn thành đầy đủ yêu cầu tiến độ BM03, chưa đủ điều kiện đề xuất bảo vệ.'
+    ),
+    evidenceSummary: {
+      totalMeetings: allMeetingsCount,
+      checkpoint1Status,
+      checkpoint2Status,
+      summaryText: clampShortText(
+        stripThinking(String(rawSummary.summaryText || '')),
+        300,
+        `Tổng hợp từ ${allMeetingsCount} buổi hướng dẫn và kết quả đánh giá Checkpoint BM03.`
+      ),
+    },
+    provider: 'ollama',
+    model: meta.model || DEFAULT_BM01_MODEL,
+  };
+}
+
+/**
+ * Generate BM04 evaluation suggestions from BM03 progress data using local Ollama.
+ */
+async function generateBM04SuggestionFromBM03(payload = {}, options = {}) {
+  const chatModel = options.model || process.env.OLLAMA_CHAT_MODEL || 'qwen2.5:3b';
+  const timeoutMs =
+    options.timeoutMs !== undefined
+      ? options.timeoutMs
+      : Number(process.env.OLLAMA_TIMEOUT_MS) || 120000;
+
+  const prompt = formatBM04SuggestionPrompt(payload);
+
+  const response = await chatWithOllama({
+    messages: [{ role: 'user', content: prompt }],
+    systemInstruction:
+      'Bạn là Giảng viên Hướng dẫn soạn thảo phiếu nhận xét BM04. Chỉ trả về JSON hợp lệ tiếng Việt chuẩn mực học thuật.',
+    model: chatModel,
+    format: 'json',
+    temperature: options.temperature !== undefined ? options.temperature : 0.25,
+    timeoutMs,
+    numCtx: options.numCtx || 8192,
+    numPredict: options.numPredict || 700,
+    baseUrl: options.baseUrl,
+    fetchFn: options.fetchFn,
+  });
+
+  const parsed = parseJsonSafe(response.reply);
+  if (!parsed || typeof parsed !== 'object') {
+    throw new Error('Ollama returned invalid JSON for BM04 suggestion');
+  }
+
+  return normalizeBM04SuggestionResult(parsed, payload, {
+    model: response.model || chatModel,
+  });
+}
+
 module.exports = {
   DEFAULT_BASE_URL,
   DEFAULT_CHAT_MODEL,
@@ -1058,4 +1688,13 @@ module.exports = {
   formatArchivalCrossCheckPrompt,
   normalizeArchivalCrossCheckResult,
   crossCheckArchivalDossier,
+  formatTopicSimilarityPrompt,
+  normalizeTopicSimilarityResult,
+  checkTopicSimilarity,
+  formatDefenseQuestionsPrompt,
+  normalizeDefenseQuestionsResult,
+  generateDefenseQuestions,
+  formatBM04SuggestionPrompt,
+  normalizeBM04SuggestionResult,
+  generateBM04SuggestionFromBM03,
 };

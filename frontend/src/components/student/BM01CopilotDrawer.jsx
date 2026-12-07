@@ -12,6 +12,7 @@ import {
     Divider,
     Spin,
     Flex,
+    message,
 } from 'antd';
 import {
     RobotOutlined,
@@ -21,6 +22,8 @@ import {
     BulbOutlined,
     SafetyCertificateOutlined,
     FilePdfOutlined,
+    CopyOutlined,
+    ExclamationCircleOutlined,
 } from '@ant-design/icons';
 import useMobileViewport from '../../hooks/useMobileViewport';
 
@@ -35,8 +38,38 @@ export default function BM01CopilotDrawer({
     const { isMobile } = useMobileViewport();
     const overallScore = typeof data?.overallScore === 'number' ? data.overallScore : null;
     const status = data?.status || 'ACCEPTABLE';
+    const readinessLevel = data?.readinessLevel || null;
     const dimensions = Array.isArray(data?.dimensions) ? data.dimensions : [];
+    const strengths = Array.isArray(data?.strengths) ? data.strengths : [];
+    const missingItems = Array.isArray(data?.missingItems) ? data.missingItems : [];
     const suggestions = Array.isArray(data?.actionableSuggestions) ? data.actionableSuggestions : [];
+
+    const handleCopySummary = () => {
+        if (!data) return;
+        const lines = [
+            data.summary || '',
+            strengths.length > 0 ? `\nĐiểm mạnh:\n- ${strengths.join('\n- ')}` : '',
+            missingItems.length > 0 ? `\nNội dung cần bổ sung:\n- ${missingItems.join('\n- ')}` : '',
+            suggestions.length > 0 ? `\nGợi ý cải thiện:\n- ${suggestions.join('\n- ')}` : '',
+        ]
+            .filter(Boolean)
+            .join('\n');
+        navigator.clipboard?.writeText(lines);
+        message.success('Đã sao chép nhận xét đề cương vào bộ nhớ tạm.');
+    };
+
+    const getReadinessTag = () => {
+        if (readinessLevel === 'READY') {
+            return <Tag color="blue">Sẵn sàng nộp</Tag>;
+        }
+        if (readinessLevel === 'NEEDS_REVISION') {
+            return <Tag color="gold">Nên chỉnh sửa thêm</Tag>;
+        }
+        if (readinessLevel === 'NOT_READY') {
+            return <Tag color="volcano">Chưa sẵn sàng</Tag>;
+        }
+        return null;
+    };
 
     const getScoreColor = (score) => {
         if (score >= 8.0) return '#10B981';
@@ -87,6 +120,15 @@ export default function BM01CopilotDrawer({
             )}
             footer={(
                 <Flex justify="flex-end" gap={8}>
+                    {data && (
+                        <Button
+                            icon={<CopyOutlined />}
+                            onClick={handleCopySummary}
+                            className="min-h-[40px] sm:min-h-0"
+                        >
+                            Sao chép góp ý
+                        </Button>
+                    )}
                     <Button onClick={onClose} className="min-h-[40px] sm:min-h-0">
                         Đóng
                     </Button>
@@ -125,6 +167,7 @@ export default function BM01CopilotDrawer({
                                 <div className="flex-1 space-y-1.5">
                                     <Flex wrap="wrap" gap={6} align="center">
                                         {getStatusTag()}
+                                        {getReadinessTag()}
                                         {data.pdfAnalyzed === true && (
                                             <Tag color="cyan" icon={<FilePdfOutlined />}>
                                                 Đã phân tích nội dung PDF
@@ -173,6 +216,54 @@ export default function BM01CopilotDrawer({
                                 ))}
                             </div>
                         </div>
+
+                        {/* Strengths */}
+                        {strengths.length > 0 && (
+                            <div>
+                                <div className="font-bold text-slate-800 text-xs uppercase tracking-wider mb-2 flex items-center gap-1.5">
+                                    <CheckCircleOutlined className="text-emerald-600" />
+                                    <span>Điểm mạnh nổi bật</span>
+                                </div>
+                                <List
+                                    size="small"
+                                    bordered
+                                    dataSource={strengths}
+                                    className="bg-emerald-50/20 border-emerald-200 rounded-lg"
+                                    renderItem={(item) => (
+                                        <List.Item className="text-xs text-slate-700 py-2">
+                                            <Space align="start">
+                                                <CheckCircleOutlined className="text-emerald-600 mt-0.5" />
+                                                <span>{item}</span>
+                                            </Space>
+                                        </List.Item>
+                                    )}
+                                />
+                            </div>
+                        )}
+
+                        {/* Missing Items */}
+                        {missingItems.length > 0 && (
+                            <div>
+                                <div className="font-bold text-slate-800 text-xs uppercase tracking-wider mb-2 flex items-center gap-1.5">
+                                    <ExclamationCircleOutlined className="text-rose-500" />
+                                    <span>Nội dung còn thiếu</span>
+                                </div>
+                                <List
+                                    size="small"
+                                    bordered
+                                    dataSource={missingItems}
+                                    className="bg-rose-50/20 border-rose-200 rounded-lg"
+                                    renderItem={(item) => (
+                                        <List.Item className="text-xs text-slate-700 py-2">
+                                            <Space align="start">
+                                                <ExclamationCircleOutlined className="text-rose-500 mt-0.5" />
+                                                <span>{item}</span>
+                                            </Space>
+                                        </List.Item>
+                                    )}
+                                />
+                            </div>
+                        )}
 
                         {/* Actionable Suggestions */}
                         {suggestions.length > 0 && (

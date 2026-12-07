@@ -416,21 +416,6 @@ function AppLayout({ role }) {
                     <div className="topbar-right">
                         {/* Notifications Quick Popover */}
                         <NotificationPopover basePath={basePath} />
-
-                        {/* User Profile Quick Trigger */}
-                        <button
-                            type="button"
-                            className="btn btn-secondary btn-sm !min-h-[40px] !min-w-[40px] lg:!min-h-[34px] lg:!min-w-0 justify-center"
-                            onClick={() => navigate(profilePath)}
-                            title="Thông tin tài khoản"
-                        >
-                            <div className={`w-6 h-6 rounded-lg ${topbarRoleStyle.avatar} text-white flex items-center justify-center font-bold text-[10px] shadow-sm`}>
-                                {initials}
-                            </div>
-                            <span className="hidden md:inline font-semibold">
-                                {user?.fullName || user?.name || roleLabel}
-                            </span>
-                        </button>
                     </div>
                 </header>
 

@@ -235,8 +235,20 @@ async function bm01Copilot(req, res, next) {
       return res.status(assetAccessError.status).json(assetAccessError.body);
     }
 
-    const safeOutlineContent =
-      outlineContent && typeof outlineContent === 'object' ? outlineContent : {};
+    const rawOutlineObj =
+      outlineContent && typeof outlineContent === 'object'
+        ? { ...outlineContent }
+        : typeof outlineContent === 'string' && outlineContent.trim()
+        ? { summary: outlineContent.trim() }
+        : {};
+    if (!rawOutlineObj.topicTitle) {
+      rawOutlineObj.topicTitle =
+        (typeof req.body?.topicTitle === 'string' && req.body.topicTitle.trim()) ||
+        registration.adjustedTitle ||
+        registration.topic?.title ||
+        '';
+    }
+    const safeOutlineContent = rawOutlineObj;
 
     // Check in-memory cache (include assetId & fileUrl so uploading a new PDF busts old cache)
     const cacheKeyPayload = {
@@ -300,7 +312,7 @@ async function bm01Copilot(req, res, next) {
  */
 async function topicSimilarity(req, res, next) {
   try {
-    const { title, summary } = req.body;
+    const { title, summary, excludeTopicId } = req.body;
 
     if (!title || typeof title !== 'string' || !title.trim()) {
       return res.status(400).json({
@@ -312,9 +324,18 @@ async function topicSimilarity(req, res, next) {
 
     const cleanTitle = title.trim();
     const cleanSummary = (summary || '').trim();
+    const parsedExcludeId =
+      excludeTopicId !== undefined && excludeTopicId !== null && excludeTopicId !== ''
+        ? parseInt(excludeTopicId, 10)
+        : null;
+    const validExcludeId = Number.isInteger(parsedExcludeId) && parsedExcludeId > 0 ? parsedExcludeId : null;
 
     // Check in-memory cache
-    const cacheKeyPayload = { title: cleanTitle, summary: cleanSummary };
+    const cacheKeyPayload = {
+      title: cleanTitle,
+      summary: cleanSummary,
+      excludeTopicId: validExcludeId,
+    };
     const cachedResult = aiCache.get('topic_similarity', cacheKeyPayload);
     if (cachedResult) {
       return res.json({
@@ -324,43 +345,48 @@ async function topicSimilarity(req, res, next) {
       });
     }
 
+    const topicWhere = validExcludeId
+      ? { status: 'APPROVED', id: { not: validExcludeId } }
+      : { status: 'APPROVED' };
+
     // Fetch approved historical topics from database
     let rawTopics = [];
     try {
       rawTopics = await prisma.topic.findMany({
-        where: { status: 'APPROVED' },
+        where: topicWhere,
         select: {
           id: true,
           title: true,
           description: true,
           mentor: { select: { fullName: true } },
+          semester: { select: { name: true, code: true } },
         },
-        take: 50,
+        take: 150,
         orderBy: { createdAt: 'desc' },
       });
     } catch (dbErr) {
       // Fallback if schema mock uses lecturer instead of mentor
       try {
         rawTopics = await prisma.topic.findMany({
-          where: { status: 'APPROVED' },
+          where: topicWhere,
           select: {
             id: true,
             title: true,
             description: true,
             lecturer: { select: { fullName: true } },
           },
-          take: 50,
+          take: 150,
           orderBy: { createdAt: 'desc' },
         });
       } catch (err2) {
         rawTopics = await prisma.topic.findMany({
-          where: { status: 'APPROVED' },
+          where: topicWhere,
           select: {
             id: true,
             title: true,
             description: true,
           },
-          take: 50,
+          take: 150,
           orderBy: { createdAt: 'desc' },
         }).catch(() => []);
       }
@@ -370,7 +396,9 @@ async function topicSimilarity(req, res, next) {
       id: t.id,
       title: t.title,
       summary: t.description || '',
+      description: t.description || '',
       mentorName: t.mentor?.fullName || t.lecturer?.fullName || 'N/A',
+      semester: t.semester?.name || t.semester?.code || 'Lịch sử',
     }));
 
     // Perform AI semantic similarity analysis
@@ -503,7 +531,35 @@ async function crossCheckArchive(req, res, next) {
     if (Array.isArray(archive?.dossierFiles) && archive.dossierFiles.length > 0) {
       dossierFiles = archive.dossierFiles;
     } else if (docVersions.length > 0) {
-      dossierFiles = docVersions.map((doc) => ({
+      // Keep only the latest version per documentType (prioritizing POST_DEFENSE stage when present)
+      const latestByType = new Map();
+      const stagePriority = (doc) => {
+        const s = String(doc?.stage || doc?.submissionStage || '').toUpperCase();
+        return s === 'POST_DEFENSE' ? 2 : s === 'PRE_DEFENSE' ? 1 : 0;
+      };
+      for (const doc of docVersions) {
+        if (!doc) continue;
+        const key = String(doc.documentType || doc.type || 'UNKNOWN').toUpperCase();
+        const prev = latestByType.get(key);
+        if (!prev) {
+          latestByType.set(key, doc);
+          continue;
+        }
+        const prevStage = stagePriority(prev);
+        const curStage = stagePriority(doc);
+        const prevVer = Number(prev.versionNumber || prev.versionNo || 0);
+        const curVer = Number(doc.versionNumber || doc.versionNo || 0);
+        const prevTime = prev.uploadedAt || prev.createdAt ? new Date(prev.uploadedAt || prev.createdAt).getTime() : 0;
+        const curTime = doc.uploadedAt || doc.createdAt ? new Date(doc.uploadedAt || doc.createdAt).getTime() : 0;
+        if (
+          curStage > prevStage ||
+          (curStage === prevStage && (curVer > prevVer || (curVer === prevVer && (curTime > prevTime || (doc.id || 0) > (prev.id || 0)))))
+        ) {
+          latestByType.set(key, doc);
+        }
+      }
+
+      dossierFiles = Array.from(latestByType.values()).map((doc) => ({
         fileName: doc.fileName,
         fileUrl: doc.fileUrl,
         assetId: doc.assetId || null,
@@ -767,7 +823,7 @@ async function generateFeedback(req, res, next) {
  */
 async function generateDefenseQuestions(req, res, next) {
   try {
-    const { topicTitle, description, technologies, major } = req.body || {};
+    const { topicTitle, description, technologies, major, registrationId } = req.body || {};
 
     if (!topicTitle || typeof topicTitle !== 'string' || !topicTitle.trim()) {
       return res.status(400).json({
@@ -778,15 +834,57 @@ async function generateDefenseQuestions(req, res, next) {
     }
 
     const cleanTitle = topicTitle.trim();
-    const cleanDesc = (description || '').trim();
+    let enrichedDesc = (description || '').trim();
     const cleanTech = (technologies || '').trim();
     const cleanMajor = (major || '').trim();
 
+    const regId = registrationId ? parseInt(registrationId, 10) : null;
+    if (Number.isInteger(regId) && regId > 0) {
+      try {
+        const reg = await prisma.topicRegistration.findUnique({
+          where: { id: regId },
+          include: {
+            topic: { select: { title: true, description: true, mentorId: true } },
+            bm04Evaluation: {
+              select: {
+                researchContentScore: true,
+                applicabilityScore: true,
+                generalNotes: true,
+              },
+            },
+            defenseCouncil: {
+              include: { members: { where: { isActive: true }, select: { lecturerId: true } } },
+            },
+          },
+        });
+        const isAllowedReg =
+          reg &&
+          (isAiStaff(req.user) ||
+            reg.topic?.mentorId === req.user?.id ||
+            (reg.defenseCouncil?.members || []).some((m) => m.lecturerId === req.user?.id));
+        if (isAllowedReg) {
+          const contextBits = [];
+          if (enrichedDesc) contextBits.push(enrichedDesc);
+          else if (reg.topic?.description) contextBits.push(String(reg.topic.description).trim());
+          if (reg.bm04Evaluation?.researchContentScore) {
+            contextBits.push(`Nhận xét nội dung BM04: ${reg.bm04Evaluation.researchContentScore}`);
+          }
+          if (reg.bm04Evaluation?.applicabilityScore) {
+            contextBits.push(`Tính ứng dụng BM04: ${reg.bm04Evaluation.applicabilityScore}`);
+          }
+          enrichedDesc = contextBits.join('\n').slice(0, 1500);
+        }
+      } catch (regErr) {
+        console.warn(`[AIController] Optional defense context load skipped: ${regErr.message}`);
+      }
+    }
+
     const cacheKeyPayload = {
       topicTitle: cleanTitle,
-      description: cleanDesc,
+      description: enrichedDesc,
       technologies: cleanTech,
       major: cleanMajor,
+      registrationId: Number.isInteger(regId) && regId > 0 ? regId : null,
     };
 
     const cachedResult = aiCache.get('generate_defense_questions', cacheKeyPayload);
@@ -800,7 +898,7 @@ async function generateDefenseQuestions(req, res, next) {
 
     const result = await aiProviderService.generateDefenseQuestions({
       topicTitle: cleanTitle,
-      description: cleanDesc,
+      description: enrichedDesc,
       technologies: cleanTech,
       major: cleanMajor,
     });
@@ -996,11 +1094,24 @@ async function bm04Suggestion(req, res, next) {
     const checkpointsList = registration.checkpointEvaluations || [];
     const stageEvaluationsList = registration.bm03Record?.stageEvaluations || [];
 
+    const allTimestamps = [
+      ...meetingsList.map((m) => m?.updatedAt || m?.createdAt || m?.meetingDate),
+      ...meetingLogsList.map((m) => m?.updatedAt || m?.createdAt || m?.meetingDate),
+      ...checkpointsList.map((c) => c?.updatedAt || c?.evaluatedAt || c?.createdAt),
+      ...stageEvaluationsList.map((s) => s?.updatedAt || s?.evaluatedAt || s?.createdAt),
+    ]
+      .filter(Boolean)
+      .map((d) => new Date(d).getTime())
+      .filter((t) => Number.isFinite(t));
+    const latestBm03UpdatedAt = allTimestamps.length > 0 ? Math.max(...allTimestamps) : 0;
+
     const cacheKeyPayload = {
       registrationId: regId,
       effectiveOfficialTitle,
       meetingsCount: meetingsList.length + meetingLogsList.length,
       checkpointsCount: checkpointsList.length,
+      stageEvaluationsCount: stageEvaluationsList.length,
+      latestBm03UpdatedAt,
     };
 
     const cachedResult = aiCache.get('bm04_suggestion', cacheKeyPayload);
