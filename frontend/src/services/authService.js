@@ -37,6 +37,14 @@ export const authService = {
             throw wrapServiceError(error, 'Không thể cập nhật thông tin');
         }
     },
+
+    issueWsTicket: async () => {
+        try {
+            return await api.post('/auth/ws-ticket');
+        } catch (error) {
+            throw wrapServiceError(error, 'Không thể khởi tạo phiên kết nối thông báo');
+        }
+    },
 };
 
 export default authService;

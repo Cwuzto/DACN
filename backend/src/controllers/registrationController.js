@@ -1456,7 +1456,6 @@ const updateOutlineReview = async (req, res, next) => {
 
         const userPermissions = req.user?.permissions || [];
         const hasApproveCapability = userPermissions.includes('OUTLINE_APPROVE');
-        const hasReviewCapability = hasApproveCapability || userPermissions.includes('OUTLINE_REVIEW');
         const hasOutlineCouncil = Boolean(existing.outlineCouncilId || existing.outlineCouncil);
         const councilMembers = existing.outlineCouncil?.members || [];
         const membership = councilMembers.find((m) => m.lecturerId === req.user.id);
@@ -1476,7 +1475,7 @@ const updateOutlineReview = async (req, res, next) => {
                     message: 'Bạn không thuộc Hội đồng thẩm định đề cương này và không có quyền phê duyệt cấp Viện.',
                 });
             }
-        } else if (!hasReviewCapability && existing.topic?.mentorId !== req.user.id) {
+        } else if (!hasApproveCapability && existing.topic?.mentorId !== req.user.id) {
             return res.status(403).json({
                 success: false,
                 message: 'Bạn không có quyền cập nhật kết quả xét duyệt đề cương này.',
@@ -2048,8 +2047,28 @@ const getAllowedActions = async (req, res, next) => {
         const registration = await prisma.topicRegistration.findUnique({
             where: { id: registrationId },
             include: {
-                topic: true,
-                defenseCouncil: { include: { members: true } },
+                student: { select: { id: true, department: true } },
+                topic: {
+                    include: {
+                        mentor: { select: { id: true, department: true } },
+                        proposedBy: { select: { id: true, department: true } },
+                    },
+                },
+                outlineCouncil: {
+                    include: {
+                        members: {
+                            where: { isActive: true },
+                            select: { lecturerId: true, role: true },
+                        },
+                    },
+                },
+                defenseCouncil: {
+                    include: {
+                        members: {
+                            where: { isActive: true },
+                        },
+                    },
+                },
                 defenseResult: true,
                 archive: true,
                 manualReviewCases: { where: { status: 'OPEN' } },
@@ -2057,6 +2076,9 @@ const getAllowedActions = async (req, res, next) => {
         });
         if (!registration) {
             return res.status(404).json({ success: false, message: 'Không tìm thấy hồ sơ đăng ký.' });
+        }
+        if (!(await canAccessRegistrationDetail(registration, req.user))) {
+            return res.status(403).json({ success: false, message: 'Bạn không có quyền truy cập hồ sơ đăng ký này.' });
         }
         const allowedActions = computeAllowedActions(registration, req.user);
         res.json({

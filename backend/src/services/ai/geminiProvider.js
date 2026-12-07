@@ -5,6 +5,13 @@
  */
 
 const { normalizeBM01Input } = require('./bm01Normalizer');
+const {
+  ANTI_INJECTION_DATA_RULE,
+  wrapUntrustedData,
+  sanitizeInlineText,
+  sanitizeChatHistory,
+} = require('./promptSanitizer');
+const { enforceDeterministicCrossCheckResult } = require('./archivalCrossCheckVerifier');
 
 const GEMINI_API_BASE_URL = 'https://generativelanguage.googleapis.com/v1beta/models';
 const DEFAULT_MODEL = process.env.GEMINI_MODEL || 'gemini-3.8-flash';
@@ -52,11 +59,21 @@ function formatBM01Prompt(outlineContent = {}) {
     pdfText = '',
   } = normalizeBM01Input(outlineContent);
 
+  const formBlock = [
+    `- Tên đề tài: ${sanitizeInlineText(topicTitle, 500)}`,
+    `- Bối cảnh nghiên cứu: ${sanitizeInlineText(researchContext, 1500)}`,
+    `- Mục tiêu nghiên cứu: ${sanitizeInlineText(objectives, 1500)}`,
+    `- Phạm vi đề tài: ${sanitizeInlineText(scope, 1500)}`,
+    `- Phương pháp nghiên cứu: ${sanitizeInlineText(methodology, 1500)}`,
+    `- Sản phẩm dự kiến: ${sanitizeInlineText(expectedDeliverables, 1500)}`,
+  ].join('\n');
+
   const pdfBlock = pdfText
-    ? `\nNội dung trích xuất từ tệp PDF BM01:\n"""\n${pdfText}\n"""\n`
+    ? `\nNội dung trích xuất từ tệp PDF BM01:\n${wrapUntrustedData('untrusted_pdf_content', pdfText)}\n`
     : '';
 
   return `Bạn là Chuyên gia Học vụ và Thẩm định Khoa học của Viện Công nghệ Số.
+${ANTI_INJECTION_DATA_RULE}
 Hãy phân tích đề cương đồ án tốt nghiệp BM01 dưới đây trên 5 chiều logic:
 1. Tính logic Tên - Mục tiêu (Tên đề tài có bao quát đúng mục tiêu cụ thể không?)
 2. Tính khả thi Phương pháp (Phương pháp đề xuất có khả thi và phù hợp với mục tiêu không?)
@@ -65,12 +82,7 @@ Hãy phân tích đề cương đồ án tốt nghiệp BM01 dưới đây trên
 5. Tính hoàn thiện học thuật (Định dạng, mức độ chi tiết và tính rõ ràng của toàn bộ đề cương).
 
 Dữ liệu đề cương BM01:
-- Tên đề tài: ${topicTitle}
-- Bối cảnh nghiên cứu: ${researchContext}
-- Mục tiêu nghiên cứu: ${objectives}
-- Phạm vi đề tài: ${scope}
-- Phương pháp nghiên cứu: ${methodology}
-- Sản phẩm dự kiến: ${expectedDeliverables}${pdfBlock}
+${wrapUntrustedData('untrusted_bm01_form', formBlock)}${pdfBlock}
 
 Yêu cầu định dạng đầu ra bắt buộc là JSON thuần túy (không kèm giải thích bên ngoài):
 {
@@ -109,21 +121,27 @@ function formatSimilarityPrompt(newTopic = {}, existingTopics = []) {
     .slice(0, 50)
     .map(
       (t, idx) =>
-        `${idx + 1}. [ID: ${t.id}] Tên: "${t.title}" | GVHD: ${t.mentorName || 'N/A'} | Đợt/Kỳ: ${
-          t.semester || 'N/A'
-        } | Tóm tắt: ${t.summary || 'Không có'}`
+        `${idx + 1}. [ID: ${Number(t.id) || 0}] Tên: "${sanitizeInlineText(t.title, 300)}" | GVHD: ${sanitizeInlineText(t.mentorName || 'N/A', 120)} | Đợt/Kỳ: ${sanitizeInlineText(
+          t.semester || 'N/A',
+          80
+        )} | Tóm tắt: ${sanitizeInlineText(t.summary || 'Không có', 400)}`
     )
     .join('\n');
 
+  const newTopicBlock = [
+    `- Tên đề tài: "${sanitizeInlineText(title, 500)}"`,
+    `- Tóm tắt: "${sanitizeInlineText(summary, 1500)}"`,
+  ].join('\n');
+
   return `Bạn là Trợ lý Thẩm định Học thuật chuyên rà soát trùng lặp đề tài đồ án tốt nghiệp.
+${ANTI_INJECTION_DATA_RULE}
 Hãy so sánh ngữ nghĩa của đề tài mới sau đây với kho đề tài lịch sử đã lưu trữ:
 
 ĐỀ TÀI MỚI:
-- Tên đề tài: "${title}"
-- Tóm tắt: "${summary}"
+${wrapUntrustedData('untrusted_topic', newTopicBlock)}
 
 KHO ĐỀ TÀI LỊCH SỬ (${existingTopics.length} đề tài):
-${historicalListStr || '(Chưa có đề tài nào trong kho)'}
+${wrapUntrustedData('untrusted_historical_topics', historicalListStr || '(Chưa có đề tài nào trong kho)')}
 
 Quy tắc phân loại rủi ro:
 - maxSimilarityPercentage < 40: "NOVEL" (Tính mới cao, không trùng lặp)
@@ -168,25 +186,36 @@ function formatCrossCheckPrompt(registrationData = {}, dossierFiles = []) {
     mentorName = '',
   } = registrationData;
 
+  const safeOfficialTitle = sanitizeInlineText(effectiveOfficialTitle, 500);
+  const safeStudentCode = sanitizeInlineText(studentCode, 60);
+  const safeStudentName = sanitizeInlineText(studentName, 150);
+  const safeMentorName = sanitizeInlineText(mentorName, 150);
+
   const filesSummary = (dossierFiles || [])
-    .map(
-      (f, idx) =>
-        `${idx + 1}. [Loại: ${f.type || 'UNKNOWN'}] Tên tệp: ${f.fileName || 'N/A'} | Tên trích xuất: "${
-          f.extractedTitle || 'N/A'
-        }" | MSSV: "${f.extractedStudentCode || 'N/A'}" | SV: "${
-          f.extractedStudentName || 'N/A'
-        }" | GVHD: "${f.extractedMentorName || 'N/A'}"`
-    )
+    .map((f, idx) => {
+      const metaLine = `${idx + 1}. [Loại: ${sanitizeInlineText(f.documentType || f.type || 'UNKNOWN', 60)}] Tên tệp: ${sanitizeInlineText(f.fileName || 'N/A', 200)} | Tên trích xuất: "${sanitizeInlineText(
+        f.extractedTitle || 'N/A',
+        400
+      )}" | MSSV: "${sanitizeInlineText(f.extractedStudentCode || 'N/A', 60)}" | SV: "${sanitizeInlineText(
+        f.extractedStudentName || 'N/A',
+        150
+      )}" | GVHD: "${sanitizeInlineText(f.extractedMentorName || 'N/A', 150)}"`;
+      const snippet = f.extractedText
+        ? `\n${wrapUntrustedData('untrusted_document_text', f.extractedText, 2600)}`
+        : '';
+      return `${wrapUntrustedData('untrusted_dossier_file', metaLine)}${snippet}`;
+    })
     .join('\n');
 
   return `Bạn là Chuyên viên Quản lý Đào tạo và Lưu chiểu Hồ sơ Tốt nghiệp.
+${ANTI_INJECTION_DATA_RULE}
 Hãy đối soát thông tin trích xuất từ các tệp nộp lưu chiểu với Thông tin Pháp lý Chính thức của sinh viên:
 
 THÔNG TIN PHÁP LÝ CHÍNH THỨC:
-- Tên đề tài chính thức có hiệu lực (từ QĐ giao đề tài hoặc Phụ lục BM02-A): "${effectiveOfficialTitle}"
-- Mã số sinh viên (MSSV): "${studentCode}"
-- Họ tên sinh viên: "${studentName}"
-- Giảng viên hướng dẫn: "${mentorName}"
+- Tên đề tài chính thức có hiệu lực (từ QĐ giao đề tài hoặc Phụ lục BM02-A): "${safeOfficialTitle}"
+- Mã số sinh viên (MSSV): "${safeStudentCode}"
+- Họ tên sinh viên: "${safeStudentName}"
+- Giảng viên hướng dẫn: "${safeMentorName}"
 
 THÔNG TIN TRÍCH XUẤT TỪ CÁC TỆP NỘP:
 ${filesSummary || '(Chưa có thông tin tệp)'}
@@ -199,12 +228,18 @@ Quy tắc đối soát:
 Đầu ra bắt buộc là JSON thuần túy:
 {
   "overallStatus": "MATCHED" | "DISCREPANCY_FOUND",
-  "effectiveOfficialTitle": "${effectiveOfficialTitle}",
+  "effectiveOfficialTitle": ${JSON.stringify(safeOfficialTitle)},
+  "extracted": {
+    "topicTitle": "...",
+    "studentName": "...",
+    "studentCode": "...",
+    "mentorName": "..."
+  },
   "checklist": [
-    { "field": "Tên đề tài trên bìa Báo cáo", "expected": "${effectiveOfficialTitle}", "extracted": "...", "status": "EXACT_MATCH" | "MISMATCH" },
-    { "field": "Mã số sinh viên (MSSV)", "expected": "${studentCode}", "extracted": "...", "status": "EXACT_MATCH" | "MISMATCH" },
-    { "field": "Họ tên sinh viên", "expected": "${studentName}", "extracted": "...", "status": "EXACT_MATCH" | "MISMATCH" },
-    { "field": "Họ tên Giảng viên hướng dẫn", "expected": "${mentorName}", "extracted": "...", "status": "EXACT_MATCH" | "MISMATCH" },
+    { "field": "Tên đề tài trên bìa Báo cáo", "expected": ${JSON.stringify(safeOfficialTitle)}, "extracted": "...", "status": "EXACT_MATCH" | "MISMATCH" },
+    { "field": "Mã số sinh viên (MSSV)", "expected": ${JSON.stringify(safeStudentCode)}, "extracted": "...", "status": "EXACT_MATCH" | "MISMATCH" },
+    { "field": "Họ tên sinh viên", "expected": ${JSON.stringify(safeStudentName)}, "extracted": "...", "status": "EXACT_MATCH" | "MISMATCH" },
+    { "field": "Họ tên Giảng viên hướng dẫn", "expected": ${JSON.stringify(safeMentorName)}, "extracted": "...", "status": "EXACT_MATCH" | "MISMATCH" },
     { "field": "Tính đồng bộ giữa các tệp hồ sơ", "status": "CONSISTENT" | "INCONSISTENT", "notes": "..." }
   ],
   "discrepancies": [
@@ -434,26 +469,36 @@ function formatFeedbackPrompt(payload = {}) {
     studentName = '',
     scores = {},
     notes = '',
+    pdfText = '',
   } = payload;
 
+  const safeContextType = sanitizeInlineText(contextType, 40) || 'DEFENSE';
   const scoreDetails = Object.entries(scores || {})
     .filter(([_, val]) => val !== undefined && val !== null && val !== '')
-    .map(([key, val]) => `- ${key}: ${val}`)
+    .map(([key, val]) => `- ${sanitizeInlineText(key, 80)}: ${sanitizeInlineText(val, 200)}`)
     .join('\n');
 
+  const feedbackInputBlock = [
+    `- Cột mốc đánh giá (contextType): ${safeContextType} (BM01: Đề cương, BM03: Tiến độ, BM04: Phiếu nhận xét GVHD/Phản biện, DEFENSE: Bảo vệ Hội đồng)`,
+    `- Tên đề tài: ${sanitizeInlineText(topicTitle, 500)}`,
+    `- Họ tên sinh viên: ${sanitizeInlineText(studentName || 'Sinh viên', 150)}`,
+    `- Điểm số chi tiết:\n${scoreDetails || '(Chưa có điểm chi tiết cụ thể)'}`,
+    `- Ghi chú nhanh của Giảng viên/Hội đồng: ${sanitizeInlineText(notes || '(Không có ghi chú thêm)', 1500)}`,
+  ].join('\n');
+
+  const pdfBlock = pdfText
+    ? `\nNội dung trích xuất từ tệp PDF đề cương:\n${wrapUntrustedData('untrusted_pdf_content', pdfText, 6000)}\n`
+    : '';
+
   return `Bạn là Chuyên gia Học vụ và Thành viên Hội đồng Đánh giá Đồ án tốt nghiệp tại Viện Công nghệ Số.
+${ANTI_INJECTION_DATA_RULE}
 Nhiệm vụ của bạn là soạn thảo đoạn văn nhận xét học thuật chuẩn mực, mang tính sư phạm và xây dựng cao dựa trên dữ liệu đánh giá:
 
 THÔNG TIN ĐÁNH GIÁ:
-- Cột mốc đánh giá (contextType): ${contextType} (BM01: Đề cương, BM03: Tiến độ, BM04: Phiếu nhận xét GVHD/Phản biện, DEFENSE: Bảo vệ Hội đồng)
-- Tên đề tài: ${topicTitle}
-- Họ tên sinh viên: ${studentName || 'Sinh viên'}
-- Điểm số chi tiết:
-${scoreDetails || '(Chưa có điểm chi tiết cụ thể)'}
-- Ghi chú nhanh của Giảng viên/Hội đồng: ${notes || '(Không có ghi chú thêm)'}
+${wrapUntrustedData('untrusted_feedback_input', feedbackInputBlock)}${pdfBlock}
 
 YÊU CẦU ĐẦU RA:
-- Đoạn nhận xét (feedback): Viết bằng tiếng Việt trang trọng, chuẩn mực học thuật, phân tích thỏa đáng các tiêu chí đánh giá phù hợp với cột mốc ${contextType}.
+- Đoạn nhận xét (feedback): Viết bằng tiếng Việt trang trọng, chuẩn mực học thuật, phân tích thỏa đáng các tiêu chí đánh giá phù hợp với cột mốc ${safeContextType}.
 - Danh sách ưu điểm nổi bật (strengths): Mảng các chuỗi ngắn gọn.
 - Danh sách điểm cần hoàn thiện/khắc phục (improvements): Mảng các chuỗi mang tính hành động cụ thể.
 
@@ -478,17 +523,22 @@ function formatDefenseQuestionsPrompt(payload = {}) {
     major = '',
   } = payload;
 
+  const topicInfoBlock = [
+    `- Tên đề tài: ${sanitizeInlineText(topicTitle, 500)}`,
+    `- Tóm tắt nội dung: ${sanitizeInlineText(description || '(Chưa có mô tả)', 1500)}`,
+    `- Công nghệ & Kỹ thuật sử dụng: ${sanitizeInlineText(technologies || '(Chưa có thông tin công nghệ)', 500)}`,
+    `- Chuyên ngành: ${sanitizeInlineText(major || 'Công nghệ Thông tin', 200)}`,
+  ].join('\n');
+
   return `Bạn là Thành viên Hội đồng Thẩm định & Bảo vệ Đồ án tốt nghiệp tại Viện Công nghệ Số.
+${ANTI_INJECTION_DATA_RULE}
 Hãy tạo đúng 3 câu hỏi phản biện chuyên sâu và xác đáng cho sinh viên bảo vệ đồ án tốt nghiệp, phân theo 3 cấp độ:
 1. FOUNDATION (Kiến thức nền tảng): Kiểm tra mức độ nắm bắt bản chất lý thuyết, cơ sở lựa chọn thuật toán/mô hình/kiến trúc.
 2. TECHNICAL_CHALLENGE (Thách thức kỹ thuật): Kiểm tra khả năng giải quyết vấn đề khó, xử lý dữ liệu ngoại lệ, tối ưu hóa hiệu năng, độ trễ hoặc bài toán nghẽn cổ chai.
 3. FUTURE_EXPANSION (Hướng phát triển & Ứng dụng): Kiểm tra tầm nhìn mở rộng hệ thống, khả năng triển khai thực tế trên diện rộng hoặc tích hợp liên thông.
 
 THÔNG TIN ĐỀ TÀI:
-- Tên đề tài: ${topicTitle}
-- Tóm tắt nội dung: ${description || '(Chưa có mô tả)'}
-- Công nghệ & Kỹ thuật sử dụng: ${technologies || '(Chưa có thông tin công nghệ)'}
-- Chuyên ngành: ${major || 'Công nghệ Thông tin'}
+${wrapUntrustedData('untrusted_topic', topicInfoBlock)}
 
 Định dạng JSON thuần túy bắt buộc:
 {
@@ -523,12 +573,13 @@ THÔNG TIN ĐỀ TÀI:
 function formatRegulationChatPrompt(payload = {}) {
   const { message = '', history = [] } = payload;
 
-  const historyStr = (history || [])
-    .slice(-6)
-    .map((h) => `${h.role === 'user' ? 'Sinh viên' : 'Trợ lý'}: ${h.content}`)
+  const safeHistory = sanitizeChatHistory(history, { maxTurns: 6, maxCharsPerTurn: 1000 });
+  const historyStr = safeHistory
+    .map((h) => `${h.role === 'user' ? 'Sinh viên' : 'Trợ lý'}: ${h.text}`)
     .join('\n');
 
   return `Bạn là Trợ lý Học vụ AI thông minh của Viện Công nghệ Số.
+${ANTI_INJECTION_DATA_RULE}
 Nhiệm vụ của bạn là giải đáp chính xác, súc tích và thân thiện các thắc mắc về Quy chế Đồ án / Khóa luận Tốt nghiệp dựa trên 6 giai đoạn chuẩn của Viện:
 
 KIẾN THỨC QUY CHẾ HỌC VỤ (Quy chế học vụ 6 giai đoạn chuẩn của Viện):
@@ -553,10 +604,10 @@ KIẾN THỨC QUY CHẾ HỌC VỤ (Quy chế học vụ 6 giai đoạn chuẩn 
    - Đối soát pháp lý: Tên đề tài trên bìa báo cáo lưu chiểu phải trùng khớp 100% với Tên đề tài chính thức có hiệu lực trên Quyết định giao đề tài hoặc Phụ lục BM02-A đã được phê duyệt.
 
 LỊCH SỬ HỘI THOẠI TRƯỚC ĐÓ:
-${historyStr || '(Chưa có hội thoại trước)'}
+${wrapUntrustedData('untrusted_history', historyStr || '(Chưa có hội thoại trước)')}
 
 CÂU HỎI HIỆN TẠI CỦA SINH VIÊN:
-"${message}"
+${wrapUntrustedData('user_query', message, 4000)}
 
 YÊU CẦU ĐẦU RA:
 - Trả lời đúng trọng tâm quy chế, dễ hiểu, dẫn chiếu biểu mẫu hoặc giai đoạn liên quan.
@@ -623,7 +674,10 @@ async function checkTopicSimilarity(newTopic, existingTopics = [], options = {})
  */
 async function crossCheckArchivalDossier(registrationData, dossierFiles = [], options = {}) {
   const prompt = formatCrossCheckPrompt(registrationData, dossierFiles);
-  return callGeminiApi(prompt, options);
+  const rawResult = await callGeminiApi(prompt, options);
+  return enforceDeterministicCrossCheckResult(rawResult, registrationData, dossierFiles, {
+    mismatchStatus: 'DISCREPANCY_FOUND',
+  });
 }
 
 /**
@@ -647,34 +701,39 @@ function formatBM04SuggestionPrompt(payload = {}) {
   const meetingsText = allMeetings
     .map(
       (m, idx) =>
-        `Buổi ${idx + 1} (${m.meetingDate ? new Date(m.meetingDate).toLocaleDateString('vi-VN') : 'N/A'}, Đánh giá: ${m.progressRating || 'Tốt'}):
-- Nội dung trao đổi: ${m.discussionContent || m.studentWorkSummary || 'N/A'}
-- Đã hoàn thành: ${m.studentCompletedWork || m.studentWorkSummary || 'N/A'}
-- Vướng mắc/khó khăn: ${m.remainingIssues || 'Không có'}
-- Kế hoạch tiếp theo: ${m.nextTasks || m.nextPlan || 'N/A'}`
+        `Buổi ${idx + 1} (${m.meetingDate ? new Date(m.meetingDate).toLocaleDateString('vi-VN') : 'N/A'}, Đánh giá: ${sanitizeInlineText(m.progressRating || 'Tốt', 60)}):
+- Nội dung trao đổi: ${sanitizeInlineText(m.discussionContent || m.studentWorkSummary || 'N/A', 600)}
+- Đã hoàn thành: ${sanitizeInlineText(m.studentCompletedWork || m.studentWorkSummary || 'N/A', 600)}
+- Vướng mắc/khó khăn: ${sanitizeInlineText(m.remainingIssues || 'Không có', 400)}
+- Kế hoạch tiếp theo: ${sanitizeInlineText(m.nextTasks || m.nextPlan || 'N/A', 400)}`
     )
     .join('\n\n');
 
   const checkpointsText = (checkpoints || [])
     .map(
       (cp) =>
-        `- Checkpoint ${cp.checkpointNo} (${cp.checkpointNo === 1 ? 'Giữa kỳ' : 'Cuối kỳ'}): Kết luận: ${cp.conclusion} | Góp ý GVHD: ${cp.comments || 'N/A'}`
+        `- Checkpoint ${Number(cp.checkpointNo) || 0} (${cp.checkpointNo === 1 ? 'Giữa kỳ' : 'Cuối kỳ'}): Kết luận: ${sanitizeInlineText(cp.conclusion, 60)} | Góp ý GVHD: ${sanitizeInlineText(cp.comments || 'N/A', 400)}`
     )
     .join('\n');
 
+  const bm03EvidenceBlock = [
+    `- Tên đề tài: ${sanitizeInlineText(topicTitle, 500)}`,
+    `- Sinh viên thực hiện: ${sanitizeInlineText(studentName, 150)} (MSSV: ${sanitizeInlineText(studentCode, 60)})`,
+    `- Giảng viên hướng dẫn: ${sanitizeInlineText(mentorName || 'GVHD', 150)}`,
+    '',
+    'KẾT QUẢ ĐÁNH GIÁ 2 MỐC CHECKPOINT (BM03):',
+    checkpointsText || '(Chưa ghi nhận đánh giá Checkpoint)',
+    '',
+    'NHẬT KÝ CHI TIẾT CÁC BUỔI GẶP ĐỊNH KỲ (BM03):',
+    meetingsText || '(Chưa có nhật ký buổi gặp chi tiết)',
+  ].join('\n');
+
   return `Bạn là Giảng viên Hướng dẫn (GVHD) và Chuyên gia Đào tạo tại Viện Công nghệ Số, Trường Đại học Thủ Dầu Một.
+${ANTI_INJECTION_DATA_RULE}
 Nhiệm vụ của bạn là dựa trên toàn bộ dữ liệu tiến độ thực tế được ghi nhận xuyên suốt học kỳ trong Phiếu BM03 (gồm các buổi gặp định kỳ và 2 mốc Checkpoint giữa kỳ/cuối kỳ) để soạn thảo Phiếu Nhận Xét & Đánh Giá Đồ Án Tốt Nghiệp (BM04) chuẩn mực, khách quan, giàu tính sư phạm và bám sát quy chế học thuật của Viện.
 
-THÔNG TIN ĐỒ ÁN & HỌC VỤ:
-- Tên đề tài: ${topicTitle}
-- Sinh viên thực hiện: ${studentName} (MSSV: ${studentCode})
-- Giảng viên hướng dẫn: ${mentorName || 'GVHD'}
-
-KẾT QUẢ ĐÁNH GIÁ 2 MỐC CHECKPOINT (BM03):
-${checkpointsText || '(Chưa ghi nhận đánh giá Checkpoint)'}
-
-NHẬT KÝ CHI TIẾT CÁC BUỔI GẶP ĐỊNH KỲ (BM03):
-${meetingsText || '(Chưa có nhật ký buổi gặp chi tiết)'}
+THÔNG TIN ĐỒ ÁN & DỮ LIỆU BM03:
+${wrapUntrustedData('untrusted_bm03_evidence', bm03EvidenceBlock)}
 
 HÃY ĐÁNH GIÁ VÀ XUẤT RA JSON CHUẨN XÁC CHO 4 TIÊU CHÍ BM04:
 1. thesisFormatScore: Nhận xét hình thức quyển Báo cáo tốt nghiệp (bố cục các chương, hình vẽ sơ đồ, bảng biểu, danh mục tài liệu tham khảo theo quy chuẩn Viện CNS).

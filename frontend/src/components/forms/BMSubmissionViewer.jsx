@@ -68,6 +68,39 @@ function getVersionLabel(sub, index) {
     return `Phiên bản v${index + 1}`;
 }
 
+function hasControlChars(value) {
+    for (let i = 0; i < value.length; i += 1) {
+        const code = value.charCodeAt(i);
+        if (code <= 0x1f || code === 0x7f) {
+            return true;
+        }
+    }
+    return false;
+}
+
+function getSafeAttachmentUrl(rawUrl, { allowBlob = false } = {}) {
+    if (typeof rawUrl !== 'string') return null;
+    const trimmed = rawUrl.trim();
+    if (!trimmed || hasControlChars(trimmed) || trimmed.startsWith('//')) {
+        return null;
+    }
+    if (trimmed.startsWith('/')) {
+        return trimmed;
+    }
+    if (allowBlob && trimmed.startsWith('blob:')) {
+        return trimmed;
+    }
+    try {
+        const parsed = new URL(trimmed);
+        if (parsed.protocol === 'https:' || parsed.protocol === 'http:') {
+            return trimmed;
+        }
+        return null;
+    } catch {
+        return null;
+    }
+}
+
 export default function BMSubmissionViewer({
     submission,
     submissions = null,
@@ -151,13 +184,21 @@ export default function BMSubmissionViewer({
         setPdfError(null);
         setIframeError(false);
 
-        if (!isBM01 || !activeSubmission) {
+        if (!activeSubmission) {
             setPdfLoading(false);
             return undefined;
         }
 
         const assetId = activeSubmission.assetId;
-        const directUrl = activeSubmission.fileUrl;
+        const directUrl = getSafeAttachmentUrl(activeSubmission.fileUrl);
+
+        if (!assetId && (!isBM01 || !directUrl)) {
+            if (!isBM01) {
+                setResolvedUrl(directUrl);
+            }
+            setPdfLoading(false);
+            return undefined;
+        }
 
         if (!assetId && !directUrl) {
             setPdfLoading(false);
@@ -170,18 +211,19 @@ export default function BMSubmissionViewer({
                 try {
                     const data = await getAssetDownloadUrl(assetId);
                     if (cancelled) return;
-                    const url = data?.downloadUrl || data?.url || directUrl || null;
-                    if (!url) {
-                        setPdfError('Không tìm thấy liên kết tải tệp đề cương hợp lệ.');
+                    const candidateUrl = data?.downloadUrl || data?.url || directUrl || null;
+                    const safeUrl = getSafeAttachmentUrl(candidateUrl, { allowBlob: true });
+                    if (!safeUrl) {
+                        setPdfError('Không tìm thấy liên kết tải tệp hợp lệ.');
                     } else {
-                        if (String(url).startsWith('blob:')) {
-                            objectUrlRef.current = url;
+                        if (safeUrl.startsWith('blob:')) {
+                            objectUrlRef.current = safeUrl;
                         }
-                        setResolvedUrl(url);
+                        setResolvedUrl(safeUrl);
                     }
                 } catch (err) {
                     if (cancelled) return;
-                    setPdfError(err?.message || 'Bạn không có quyền truy cập hoặc tệp đề cương không tồn tại.');
+                    setPdfError(err?.message || 'Bạn không có quyền truy cập hoặc tệp đính kèm không tồn tại.');
                 } finally {
                     if (!cancelled) setPdfLoading(false);
                 }
@@ -208,7 +250,9 @@ export default function BMSubmissionViewer({
     }
 
     const fields = parsedContent?.fields || null;
-    const downloadHref = resolvedUrl || (!pdfError ? activeSubmission.fileUrl : null);
+    const safeDirectFileUrl = getSafeAttachmentUrl(activeSubmission.fileUrl);
+    const safeResolvedUrl = getSafeAttachmentUrl(resolvedUrl, { allowBlob: true });
+    const downloadHref = safeResolvedUrl || (!pdfError ? safeDirectFileUrl : null);
 
     const documentData = !isBM01 ? {
         title: activeSubmission.task?.title || 'BIỂU MẪU BÁO CÁO HỌC VỤ ĐỒ ÁN',
@@ -284,7 +328,8 @@ export default function BMSubmissionViewer({
                         if (value === undefined || value === null || value === '') return null;
                         const label = FIELD_LABELS[key] || key;
                         const isPercent = key === 'progressPercent';
-                        const isLink = key === 'demoLink' && typeof value === 'string' && value.startsWith('http');
+                        const safeDemoLink = key === 'demoLink' ? getSafeAttachmentUrl(value) : null;
+                        const isLink = Boolean(safeDemoLink);
 
                         return (
                             <div key={key} className="text-sm">
@@ -299,8 +344,8 @@ export default function BMSubmissionViewer({
                                         <span className="font-semibold text-blue-700">{value}%</span>
                                     </div>
                                 ) : isLink ? (
-                                    <a href={value} target="_blank" rel="noreferrer" className="text-blue-600 hover:underline break-all font-medium">
-                                        {value}
+                                    <a href={safeDemoLink} target="_blank" rel="noopener noreferrer" className="text-blue-600 hover:underline break-all font-medium">
+                                        {safeDemoLink}
                                     </a>
                                 ) : (
                                     <div className="text-slate-800 whitespace-pre-line bg-white/70 p-2.5 rounded-lg border border-slate-200/60">
@@ -344,7 +389,7 @@ export default function BMSubmissionViewer({
                                         icon={<DownloadOutlined />}
                                         href={downloadHref}
                                         target="_blank"
-                                        rel="noreferrer"
+                                        rel="noopener noreferrer"
                                     >
                                         Tải xuống (.docx)
                                     </Button>
@@ -360,13 +405,13 @@ export default function BMSubmissionViewer({
                             title="Không thể mở tệp PDF đề cương"
                             description={pdfError}
                             action={
-                                activeSubmission.fileUrl && !String(pdfError).includes('quyền') ? (
+                                safeDirectFileUrl && !String(pdfError).includes('quyền') ? (
                                     <Button
                                         size="small"
                                         icon={<DownloadOutlined />}
-                                        href={activeSubmission.fileUrl}
+                                        href={safeDirectFileUrl}
                                         target="_blank"
-                                        rel="noreferrer"
+                                        rel="noopener noreferrer"
                                     >
                                         Tải xuống PDF
                                     </Button>
@@ -375,7 +420,7 @@ export default function BMSubmissionViewer({
                         />
                     )}
 
-                    {!pdfLoading && !isDocx && !pdfError && !resolvedUrl && (
+                    {!pdfLoading && !isDocx && !pdfError && !safeResolvedUrl && (
                         <Alert
                             type="warning"
                             showIcon
@@ -383,7 +428,7 @@ export default function BMSubmissionViewer({
                         />
                     )}
 
-                    {!pdfLoading && !isDocx && !pdfError && isPdf && resolvedUrl && (
+                    {!pdfLoading && !isDocx && !pdfError && isPdf && safeResolvedUrl && (
                         <div className="space-y-2">
                             <div className="flex flex-wrap items-center justify-between gap-2 p-3 bg-blue-50/60 border border-blue-100 rounded-xl">
                                 <div className="flex items-center gap-3 overflow-hidden">
@@ -401,9 +446,9 @@ export default function BMSubmissionViewer({
                                     <Button
                                         size="small"
                                         icon={<PrinterOutlined />}
-                                        href={resolvedUrl}
+                                        href={safeResolvedUrl}
                                         target="_blank"
-                                        rel="noreferrer"
+                                        rel="noopener noreferrer"
                                     >
                                         Mở / In PDF
                                     </Button>
@@ -412,9 +457,9 @@ export default function BMSubmissionViewer({
                                         ghost
                                         size="small"
                                         icon={<DownloadOutlined />}
-                                        href={resolvedUrl}
+                                        href={safeResolvedUrl}
                                         target="_blank"
-                                        rel="noreferrer"
+                                        rel="noopener noreferrer"
                                     >
                                         Tải xuống PDF
                                     </Button>
@@ -432,8 +477,8 @@ export default function BMSubmissionViewer({
                                 <iframe
                                     title={`PDF đề cương đề tài ĐATN - ${fileName || activeSubmission.id || 'preview'}`}
                                     src={
-                                        resolvedUrl
-                                            ? `${resolvedUrl.split('#')[0]}#navpanes=0&zoom=90`
+                                        safeResolvedUrl
+                                            ? `${safeResolvedUrl.split('#')[0]}#navpanes=0&zoom=90`
                                             : undefined
                                     }
                                     onError={() => setIframeError(true)}
@@ -444,7 +489,7 @@ export default function BMSubmissionViewer({
                     )}
                 </div>
             ) : (
-                activeSubmission.fileUrl && (
+                (activeSubmission.assetId || activeSubmission.fileUrl) && (
                     <div className="flex items-center justify-between p-3.5 bg-blue-50/60 border border-blue-100 rounded-xl">
                         <div className="flex items-center gap-3 overflow-hidden">
                             <div className="w-9 h-9 rounded-lg bg-blue-100 text-blue-600 flex items-center justify-center flex-shrink-0">
@@ -457,17 +502,26 @@ export default function BMSubmissionViewer({
                                 </div>
                             </div>
                         </div>
-                        <Button
-                            type="primary"
-                            ghost
-                            size="small"
-                            icon={<DownloadOutlined />}
-                            href={activeSubmission.fileUrl}
-                            target="_blank"
-                            className="rounded-lg text-xs"
-                        >
-                            Tải về / Mở
-                        </Button>
+                        {pdfLoading ? (
+                            <Spin size="small" />
+                        ) : downloadHref ? (
+                            <Button
+                                type="primary"
+                                ghost
+                                size="small"
+                                icon={<DownloadOutlined />}
+                                href={downloadHref}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="rounded-lg text-xs"
+                            >
+                                Tải về / Mở
+                            </Button>
+                        ) : (
+                            <Text type="danger" className="text-xs">
+                                {pdfError || 'Liên kết tệp không hợp lệ'}
+                            </Text>
+                        )}
                     </div>
                 )
             )}

@@ -26,7 +26,6 @@ router.get(
             PERMISSIONS.VIEW_PROJECT_ENROLLMENTS,
             PERMISSIONS.PERMISSION_ASSIGN_ACADEMIC,
             PERMISSIONS.MENTOR_ASSIGN,
-            PERMISSIONS.LECTURER_DIRECTORY_VIEW,
             PERMISSIONS.SEMESTER_MANAGE,
             PERMISSIONS.ENROLLMENT_MANAGE
         ),
@@ -45,7 +44,6 @@ router.get(
             PERMISSIONS.VIEW_PROJECT_ENROLLMENTS,
             PERMISSIONS.PERMISSION_ASSIGN_ACADEMIC,
             PERMISSIONS.MENTOR_ASSIGN,
-            PERMISSIONS.LECTURER_DIRECTORY_VIEW,
             PERMISSIONS.SEMESTER_MANAGE,
             PERMISSIONS.ENROLLMENT_MANAGE
         ),
@@ -103,7 +101,6 @@ router.get(
             PERMISSIONS.VIEW_PROJECT_ENROLLMENTS,
             PERMISSIONS.PERMISSION_ASSIGN_ACADEMIC,
             PERMISSIONS.MENTOR_ASSIGN,
-            PERMISSIONS.LECTURER_DIRECTORY_VIEW,
             PERMISSIONS.SEMESTER_MANAGE,
             PERMISSIONS.ENROLLMENT_MANAGE
         ),
@@ -128,7 +125,7 @@ router.post(
         body('lecturerId').isInt({ min: 1 }).withMessage('lecturerId phải là số nguyên dương.'),
         body('semesterId').isInt({ min: 1 }).withMessage('semesterId phải là số nguyên dương.'),
         body('projectCatalogId').isInt({ min: 1 }).withMessage('projectCatalogId phải là số nguyên dương.'),
-        body('plannedQuota').optional().isInt({ min: 1 }).withMessage('plannedQuota phải là số nguyên dương.'),
+        body('plannedQuota').optional().isInt({ min: 1, max: 10 }).withMessage('plannedQuota phải từ 1 đến 10.'),
         body('status').optional().isIn(['DRAFT', 'ACTIVE', 'CLOSED']).withMessage('status không hợp lệ.'),
         validateRequest,
     ],
@@ -145,7 +142,7 @@ router.put(
             PERMISSIONS.ENROLLMENT_MANAGE
         ),
         param('id').isInt({ min: 1 }).withMessage('id không hợp lệ.'),
-        body('plannedQuota').optional().isInt({ min: 1 }).withMessage('plannedQuota phải là số nguyên dương.'),
+        body('plannedQuota').optional().isInt({ min: 1, max: 10 }).withMessage('plannedQuota phải từ 1 đến 10.'),
         body('status').optional().isIn(['DRAFT', 'ACTIVE', 'CLOSED']).withMessage('status không hợp lệ.'),
         validateRequest,
     ],

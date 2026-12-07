@@ -12,6 +12,7 @@ const ollamaProvider = require('./ollamaProvider');
 const { normalizeBM01Input } = require('./bm01Normalizer');
 const ragService = require('./ragService');
 const { buildAcademicSystemInstruction, wrapUserMessage } = require('./academicPromptBuilder');
+const { sanitizeChatHistory } = require('./promptSanitizer');
 const liveContextService = require('./liveContextService');
 const { hasAnyCapability } = require('../../auth/capabilityResolver');
 const { PERMISSIONS } = require('../../constants/permissions');
@@ -551,9 +552,16 @@ async function answerAcademicChat({ message = '', history = [], user = null } = 
     liveContextText = '';
   }
 
-  const formattedHistory = (Array.isArray(history) ? history : [])
-    .map(normalizeHistoryItem)
-    .filter((h) => h.text.trim().length > 0);
+  const formattedHistory = sanitizeChatHistory(history, {
+    maxTurns: 10,
+    maxCharsPerTurn: 1000,
+  });
+
+  const effectiveRagRole = isAcademicOversightTier(user)
+    ? 'ADMIN'
+    : String(safeRole).toUpperCase() === 'LECTURER'
+    ? 'LECTURER'
+    : 'STUDENT';
 
   const wrappedUserMessage = wrapUserMessage(cleanMessage);
 
@@ -610,7 +618,7 @@ async function answerAcademicChat({ message = '', history = [], user = null } = 
       try {
         ragChunks = await ragService.retrieveRelevantChunks({
           query: cleanMessage,
-          userRole: safeRole,
+          userRole: effectiveRagRole,
           topK: 3,
         });
       } catch (ragErr) {

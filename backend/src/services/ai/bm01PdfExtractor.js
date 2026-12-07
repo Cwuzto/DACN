@@ -7,11 +7,28 @@
 const prismaClient = require('../../config/database');
 const { storageAdapter: defaultStorageAdapter } = require('../../storage/supabaseStorageAdapter');
 const { SCANNED_PDF_WARNING } = require('./bm01Normalizer');
+const { hasAnyCapability } = require('../../auth/capabilityResolver');
+const { PERMISSIONS } = require('../../constants/permissions');
 
 const DEFAULT_MAX_CHARS = 7000;
 const MIN_MEANINGFUL_CHARS = 30;
 const DEFAULT_FETCH_TIMEOUT_MS = 15000;
+const DEFAULT_PDF_PARSE_TIMEOUT_MS = 10000;
 const MAX_PDF_BYTES = 20 * 1024 * 1024; // 20 MB safety ceiling
+
+async function withTimeout(promise, timeoutMs, message) {
+  let timer;
+  try {
+    return await Promise.race([
+      promise,
+      new Promise((_, reject) => {
+        timer = setTimeout(() => reject(new Error(message)), timeoutMs);
+      }),
+    ]);
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}
 
 class BM01PdfAccessError extends Error {
   constructor(message, code = 'FORBIDDEN', statusCode = 403) {
@@ -51,11 +68,24 @@ function mapEnumToBucket(bucketEnum) {
  */
 function isPrivilegedActor(actor) {
   if (!actor) return false;
-  if (['ADMIN', 'ACADEMIC_AFFAIRS', 'DEAN'].includes(actor.role)) return true;
+  if (
+    hasAnyCapability(actor, [
+      PERMISSIONS.PROJECT_OVERSIGHT_MANAGE,
+      PERMISSIONS.VIEW_PROJECT_OVERSIGHT,
+      PERMISSIONS.ARCHIVE_ACADEMIC_AFFAIRS_REVIEW,
+      PERMISSIONS.VIEW_ALL_TOPICS,
+      PERMISSIONS.SEMESTER_MANAGE,
+    ])
+  ) {
+    return true;
+  }
   const groups = Array.isArray(actor.permissionGroups) ? actor.permissionGroups : [];
-  if (groups.includes('GIAO_VU') || groups.includes('ADMIN_GROUP')) return true;
-  const perms = Array.isArray(actor.permissions) ? actor.permissions : [];
-  return perms.includes('PROJECT_OVERSIGHT_MANAGE') || perms.includes('VIEW_ALL_TOPICS');
+  return (
+    groups.includes('GIAO_VU') ||
+    groups.includes('VIEN_TRUONG') ||
+    groups.includes('QUAN_TRI_VIEN') ||
+    groups.includes('ADMIN_GROUP')
+  );
 }
 
 /**
@@ -163,13 +193,18 @@ async function extractPdfTextFromBuffer(buffer, options = {}) {
   }
 
   const pdfParseMod = options.pdfParseModule || require('pdf-parse');
+  const parseTimeoutMs = options.parseTimeoutMs || DEFAULT_PDF_PARSE_TIMEOUT_MS;
   let rawText = '';
   let pageCount = 0;
 
   if (pdfParseMod && typeof pdfParseMod.PDFParse === 'function') {
     const parser = new pdfParseMod.PDFParse({ data: buffer });
     try {
-      const parsed = await parser.getText();
+      const parsed = await withTimeout(
+        parser.getText(),
+        parseTimeoutMs,
+        `PDF parsing timed out after ${parseTimeoutMs}ms`
+      );
       rawText = parsed?.text || '';
       pageCount = Number(parsed?.total || (Array.isArray(parsed?.pages) ? parsed.pages.length : 0)) || 0;
     } finally {
@@ -178,7 +213,11 @@ async function extractPdfTextFromBuffer(buffer, options = {}) {
       }
     }
   } else if (typeof pdfParseMod === 'function') {
-    const parsed = await pdfParseMod(buffer);
+    const parsed = await withTimeout(
+      pdfParseMod(buffer),
+      parseTimeoutMs,
+      `PDF parsing timed out after ${parseTimeoutMs}ms`
+    );
     rawText = parsed?.text || '';
     pageCount = Number(parsed?.numpages || parsed?.total || 0) || 0;
   } else {
@@ -232,16 +271,17 @@ function hasActiveCouncilMembership(reg, actorId) {
 }
 
 /**
- * Authorize and download PDF buffer for a StoredAsset ID.
+ * Verify that an actor is authorized to access a StoredAsset (without downloading the file).
+ * Throws BM01PdfAccessError (403) on unauthorized/TAM/cross-registration access.
+ * Throws Error when asset is missing or inactive.
  * @param {object} params
- * @returns {Promise<Buffer>}
+ * @returns {Promise<object>} The authorized StoredAsset record
  */
-async function downloadAssetBuffer({
+async function assertAssetAccess({
   assetId,
   actor,
   registration,
   prisma = prismaClient,
-  storageAdapter = defaultStorageAdapter,
 }) {
   const asset = await prisma.storedAsset.findUnique({
     where: { id: assetId },
@@ -261,11 +301,25 @@ async function downloadAssetBuffer({
 
   // Authorization check: owner/uploader, privileged staff, or registration's student/mentor/council member
   if (actor) {
-    const isOwner = asset.ownerUserId === actor.id || asset.uploadedById === actor.id;
     const isStaff = isPrivilegedActor(actor);
-    const isRegStudent =
+
+    if (
+      registration?.id &&
+      asset.registrationId &&
+      Number(asset.registrationId) !== Number(registration.id) &&
+      !isStaff
+    ) {
+      throw new BM01PdfAccessError(
+        'Tệp đính kèm không thuộc hồ sơ đăng ký này.',
+        'FORBIDDEN',
+        403
+      );
+    }
+
+    const isOwner = asset.ownerUserId === actor.id || asset.uploadedById === actor.id;
+    let isRegStudent =
       registration && (registration.studentId === actor.id || registration.student?.id === actor.id);
-    const isRegMentor =
+    let isRegMentor =
       registration &&
       (registration.topic?.mentorId === actor.id || registration.topic?.mentor?.id === actor.id);
     const sameRegistration =
@@ -290,12 +344,17 @@ async function downloadAssetBuffer({
         const regWithCouncils = await prisma.topicRegistration.findUnique({
           where: { id: asset.registrationId },
           include: {
+            topic: { select: { mentorId: true } },
             council: { include: { members: true } },
             outlineCouncil: { include: { members: true } },
             defenseCouncil: { include: { members: true } },
           },
         });
-        isRegCouncilMember = hasActiveCouncilMembership(regWithCouncils, actor.id);
+        if (regWithCouncils) {
+          isRegStudent = isRegStudent || regWithCouncils.studentId === actor.id;
+          isRegMentor = isRegMentor || regWithCouncils.topic?.mentorId === actor.id;
+          isRegCouncilMember = hasActiveCouncilMembership(regWithCouncils, actor.id);
+        }
       }
     }
 
@@ -303,7 +362,8 @@ async function downloadAssetBuffer({
       isOwner ||
       isStaff ||
       (sameRegistration && (isRegStudent || isRegMentor)) ||
-      isRegCouncilMember;
+      isRegCouncilMember ||
+      (!registration && asset.registrationId && (isRegStudent || isRegMentor));
     if (!hasAccess) {
       throw new BM01PdfAccessError(
         'Bạn không có quyền đọc tệp BM01 (assetId) này.',
@@ -311,6 +371,32 @@ async function downloadAssetBuffer({
         403
       );
     }
+  }
+
+  return asset;
+}
+
+/**
+ * Authorize and download PDF buffer for a StoredAsset ID.
+ * @param {object} params
+ * @returns {Promise<Buffer>}
+ */
+async function downloadAssetBuffer({
+  assetId,
+  actor,
+  registration,
+  prisma = prismaClient,
+  storageAdapter = defaultStorageAdapter,
+}) {
+  const asset = await assertAssetAccess({
+    assetId,
+    actor,
+    registration,
+    prisma,
+  });
+
+  if (asset.sizeBytes != null && Number(asset.sizeBytes) > MAX_PDF_BYTES) {
+    throw new Error('PDF asset exceeds 20MB processing limit');
   }
 
   const bucketName = mapEnumToBucket(asset.bucket);
@@ -350,11 +436,22 @@ async function downloadFromAllowedUrl(fileUrl, options = {}) {
   try {
     const res = await fetchFn(fileUrl, {
       method: 'GET',
+      redirect: 'error',
       signal: controller ? controller.signal : undefined,
     });
 
     if (!res || !res.ok) {
       throw new Error(`Không thể tải tệp PDF từ Supabase Storage (HTTP ${res?.status || 'UNKNOWN'})`);
+    }
+
+    const contentLengthHeader = res.headers && typeof res.headers.get === 'function'
+      ? res.headers.get('content-length')
+      : res.headers?.['content-length'];
+    if (contentLengthHeader != null) {
+      const contentLength = Number(contentLengthHeader);
+      if (Number.isFinite(contentLength) && contentLength > MAX_PDF_BYTES) {
+        throw new Error('Tệp PDF vượt quá giới hạn 20MB để phân tích AI.');
+      }
     }
 
     const arrayBuffer = await res.arrayBuffer();
@@ -477,6 +574,7 @@ module.exports = {
   isAllowedSupabaseUrl,
   cleanAndTruncatePdfText,
   extractPdfTextFromBuffer,
+  assertAssetAccess,
   downloadAssetBuffer,
   downloadFromAllowedUrl,
   extractBM01Pdf,

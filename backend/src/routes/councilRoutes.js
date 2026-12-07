@@ -33,7 +33,14 @@ const resolveCouncilPermissions = async (req) => {
     const councilId = parseInt(req.params.id, 10);
     const council = await prisma.council.findUnique({
         where: { id: councilId },
-        select: { id: true, councilType: true, members: { select: { lecturerId: true } } },
+        select: {
+            id: true,
+            councilType: true,
+            members: {
+                where: { isActive: true },
+                select: { lecturerId: true },
+            },
+        },
     });
     if (!council) {
         const error = new Error('Không tìm thấy hội đồng.');

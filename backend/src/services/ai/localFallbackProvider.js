@@ -5,6 +5,11 @@
  */
 
 const { normalizeBM01Input } = require('./bm01Normalizer');
+const {
+  computeDeterministicCrossCheckFlags,
+  documentTextContainsExpected,
+  valuesMatchDeterministically,
+} = require('./archivalCrossCheckVerifier');
 
 const VIETNAMESE_STOP_WORDS = new Set([
   'và', 'của', 'các', 'cho', 'trong', 'với', 'về', 'những', 'để', 'một',
@@ -445,17 +450,68 @@ function crossCheckArchivalDossier(registrationData = {}, dossierFiles = []) {
   const studentName = (registrationData.studentName || '').trim();
   const mentorName = (registrationData.mentorName || '').trim();
 
+  const files = Array.isArray(dossierFiles) ? dossierFiles.filter(Boolean) : [];
   const checklist = [];
   const discrepancies = [];
+
+  if (files.length === 0) {
+    discrepancies.push('Chưa có tệp hồ sơ lưu chiểu nào để đối soát.');
+    return {
+      overallStatus: 'DISCREPANCY_FOUND',
+      effectiveOfficialTitle,
+      checklist: [
+        {
+          field: 'Tên đề tài trên bìa Báo cáo',
+          expected: effectiveOfficialTitle,
+          extracted: 'Chưa có tệp',
+          status: 'MISMATCH',
+        },
+        {
+          field: 'Mã số sinh viên (MSSV)',
+          expected: studentCode,
+          extracted: 'Chưa có tệp',
+          status: 'MISMATCH',
+        },
+        {
+          field: 'Họ tên sinh viên',
+          expected: studentName,
+          extracted: 'Chưa có tệp',
+          status: 'MISMATCH',
+        },
+        {
+          field: 'Họ tên Giảng viên hướng dẫn',
+          expected: mentorName,
+          extracted: 'Chưa có tệp',
+          status: 'MISMATCH',
+        },
+        {
+          field: 'Tính đồng bộ giữa các tệp hồ sơ',
+          status: 'INCONSISTENT',
+          notes: 'Chưa có tệp hồ sơ lưu chiểu nào được nộp.',
+        },
+      ],
+      discrepancies,
+      academicAffairsGuidance:
+        'Chưa có tệp hồ sơ lưu chiểu để đối soát. Yêu cầu sinh viên tải lên đầy đủ hồ sơ trước khi duyệt.',
+      provider: 'local_fallback',
+    };
+  }
+
+  const hasExtractedText = files.some(
+    (f) => typeof f.extractedText === 'string' && f.extractedText.trim().length > 0
+  );
+  const detFlags = hasExtractedText
+    ? computeDeterministicCrossCheckFlags(registrationData, files, {})
+    : null;
 
   // Check 1: Tên đề tài trên bìa Báo cáo
   let titleMatch = true;
   let extractedTitle = '';
 
-  for (const file of dossierFiles) {
+  for (const file of files) {
     if (file.extractedTitle) {
       extractedTitle = file.extractedTitle.trim();
-      if (extractedTitle.toLowerCase() !== effectiveOfficialTitle.toLowerCase()) {
+      if (!valuesMatchDeterministically(effectiveOfficialTitle, extractedTitle)) {
         titleMatch = false;
         discrepancies.push(
           `Tên đề tài trên bìa tệp "${file.fileName || file.type}" ('${extractedTitle}') không khớp với tên đề tài chính thức được phê duyệt ('${effectiveOfficialTitle}').`
@@ -464,84 +520,112 @@ function crossCheckArchivalDossier(registrationData = {}, dossierFiles = []) {
       }
     }
   }
+  if (titleMatch && detFlags && !detFlags.topicTitleMatch) {
+    titleMatch = false;
+    discrepancies.push(
+      `Không tìm thấy tên đề tài chính thức ('${effectiveOfficialTitle}') trên bìa tài liệu lưu chiểu.`
+    );
+  }
 
   checklist.push({
     field: 'Tên đề tài trên bìa Báo cáo',
     expected: effectiveOfficialTitle,
-    extracted: extractedTitle || effectiveOfficialTitle,
+    extracted: extractedTitle || (titleMatch ? effectiveOfficialTitle : 'Chưa tìm thấy trong nội dung tệp'),
     status: titleMatch ? 'EXACT_MATCH' : 'MISMATCH',
   });
 
   // Check 2: Mã số sinh viên (MSSV)
   let codeMatch = true;
   let extractedCode = '';
-  for (const file of dossierFiles) {
+  for (const file of files) {
     if (file.extractedStudentCode) {
       extractedCode = file.extractedStudentCode.trim();
-      if (studentCode && extractedCode !== studentCode) {
+      if (studentCode && !valuesMatchDeterministically(studentCode, extractedCode, { isCode: true })) {
         codeMatch = false;
         discrepancies.push(`Mã số sinh viên trích xuất (${extractedCode}) không khớp với hồ sơ (${studentCode}).`);
         break;
       }
     }
   }
+  if (codeMatch && detFlags && studentCode && !detFlags.studentCodeMatch) {
+    codeMatch = false;
+    discrepancies.push(`Không tìm thấy MSSV (${studentCode}) trong nội dung tệp hồ sơ lưu chiểu.`);
+  }
 
   checklist.push({
     field: 'Mã số sinh viên (MSSV)',
     expected: studentCode,
-    extracted: extractedCode || studentCode,
+    extracted: extractedCode || (codeMatch ? studentCode : 'Chưa tìm thấy'),
     status: codeMatch ? 'EXACT_MATCH' : 'MISMATCH',
   });
 
   // Check 3: Họ tên sinh viên
   let nameMatch = true;
   let extractedName = '';
-  for (const file of dossierFiles) {
+  for (const file of files) {
     if (file.extractedStudentName) {
       extractedName = file.extractedStudentName.trim();
-      if (studentName && extractedName.toLowerCase() !== studentName.toLowerCase()) {
+      if (studentName && !valuesMatchDeterministically(studentName, extractedName)) {
         nameMatch = false;
         discrepancies.push(`Họ tên sinh viên trích xuất (${extractedName}) không khớp với hồ sơ (${studentName}).`);
         break;
       }
     }
   }
+  if (nameMatch && detFlags && studentName && !detFlags.studentNameMatch) {
+    nameMatch = false;
+    discrepancies.push(`Không tìm thấy họ tên sinh viên (${studentName}) trong nội dung tệp hồ sơ lưu chiểu.`);
+  }
 
   checklist.push({
     field: 'Họ tên sinh viên',
     expected: studentName,
-    extracted: extractedName || studentName,
+    extracted: extractedName || (nameMatch ? studentName : 'Chưa tìm thấy'),
     status: nameMatch ? 'EXACT_MATCH' : 'MISMATCH',
   });
 
   // Check 4: Họ tên Giảng viên hướng dẫn
   let mentorMatch = true;
   let extractedMentor = '';
-  for (const file of dossierFiles) {
+  for (const file of files) {
     if (file.extractedMentorName) {
       extractedMentor = file.extractedMentorName.trim();
-      if (mentorName && extractedMentor.toLowerCase() !== mentorName.toLowerCase()) {
+      if (
+        mentorName &&
+        !valuesMatchDeterministically(mentorName, extractedMentor, { allowTitlePrefixStrip: true })
+      ) {
         mentorMatch = false;
         discrepancies.push(`Họ tên GVHD trích xuất (${extractedMentor}) không khớp với hồ sơ (${mentorName}).`);
         break;
       }
     }
   }
+  if (mentorMatch && detFlags && mentorName && !detFlags.mentorNameMatch) {
+    mentorMatch = false;
+    discrepancies.push(`Không tìm thấy họ tên GVHD (${mentorName}) trong nội dung tệp hồ sơ lưu chiểu.`);
+  }
 
   checklist.push({
     field: 'Họ tên Giảng viên hướng dẫn',
     expected: mentorName,
-    extracted: extractedMentor || mentorName,
+    extracted: extractedMentor || (mentorMatch ? mentorName : 'Chưa tìm thấy'),
     status: mentorMatch ? 'EXACT_MATCH' : 'MISMATCH',
   });
 
   // Check 5: Tính đồng bộ giữa các tệp hồ sơ
   let consistent = true;
-  if (dossierFiles.length > 1) {
-    const titles = dossierFiles.map((f) => (f.extractedTitle || '').trim().toLowerCase()).filter(Boolean);
+  if (files.length > 1) {
+    const titles = files.map((f) => (f.extractedTitle || '').trim().toLowerCase()).filter(Boolean);
     if (new Set(titles).size > 1) {
       consistent = false;
       discrepancies.push('Phát hiện sự không đồng nhất về tên đề tài giữa các tệp nộp.');
+    }
+    if (hasExtractedText && detFlags && !detFlags.topicTitleMatch) {
+      consistent = false;
+    }
+  } else if (hasExtractedText && files[0]?.extractedText && effectiveOfficialTitle) {
+    if (!documentTextContainsExpected(files[0].extractedText, effectiveOfficialTitle)) {
+      consistent = false;
     }
   }
 

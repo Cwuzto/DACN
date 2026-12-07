@@ -1,6 +1,19 @@
 const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const crypto = require('crypto');
 const UploadService = require('../services/uploadService');
 const prisma = require('../config/database');
+const { inspectFile, FileInspectionError } = require('../storage/fileInspector');
+
+const STUDENT_ALLOWED_FOLDERS = new Set(['submissions', 'avatars']);
+
+const normalizeMime = (mime) => {
+    const normalized = String(mime || '').toLowerCase().trim();
+    if (normalized === 'image/jpg') return 'image/jpeg';
+    if (normalized === 'application/x-zip-compressed') return 'application/zip';
+    return normalized;
+};
 
 const normalizeFolderSegment = (value = 'unknown') => String(value)
     .toLowerCase()
@@ -61,6 +74,12 @@ const uploadFile = async (req, res, next) => {
         }
 
         const requestedFolder = req.body.folder || 'general';
+        if (req.user?.role === 'STUDENT' && !STUDENT_ALLOWED_FOLDERS.has(requestedFolder)) {
+            return res.status(403).json({
+                success: false,
+                message: 'Bạn không có quyền tải tệp vào thư mục này.',
+            });
+        }
         const folder = requestedFolder === 'submissions'
             ? await buildSubmissionFolder(req)
             : requestedFolder;
@@ -84,10 +103,59 @@ const uploadFile = async (req, res, next) => {
             });
         }
 
+        let inspectionPath = req.file.path;
+        let createdTempPath = null;
+        if (!inspectionPath) {
+            const ext = path.extname(req.file.originalname || '').toLowerCase();
+            createdTempPath = path.join(os.tmpdir(), `legacy-upload-${Date.now()}-${crypto.randomUUID()}${ext}`);
+            await fs.promises.writeFile(createdTempPath, fileBuffer);
+            inspectionPath = createdTempPath;
+        }
+
+        let inspected;
+        try {
+            inspected = await inspectFile({
+                path: inspectionPath,
+                originalName: req.file.originalname,
+                declaredMime: req.file.mimetype,
+            });
+        } catch (err) {
+            if (err instanceof FileInspectionError || err.name === 'FileInspectionError') {
+                const statusCode = err.code === 'ASSET_FORMAT_UNKNOWN' || err.code === 'ASSET_MIME_NOT_ALLOWED'
+                    ? 415
+                    : (err.statusCode || 400);
+                return res.status(statusCode).json({
+                    success: false,
+                    code: err.code || 'ASSET_INSPECTION_FAILED',
+                    message: err.message,
+                });
+            }
+            throw err;
+        } finally {
+            if (createdTempPath) {
+                await fs.promises.unlink(createdTempPath).catch(() => {});
+            }
+        }
+
+        const normalizedDeclared = normalizeMime(req.file.mimetype);
+        const normalizedDetected = normalizeMime(inspected.detectedMime);
+        if (
+            normalizedDeclared &&
+            normalizedDeclared !== 'application/octet-stream' &&
+            normalizedDetected &&
+            normalizedDeclared !== normalizedDetected
+        ) {
+            return res.status(415).json({
+                success: false,
+                code: 'ASSET_MIME_MISMATCH',
+                message: `Nội dung tệp (${normalizedDetected}) không khớp với định dạng khai báo (${normalizedDeclared}).`,
+            });
+        }
+
         const result = await UploadService.uploadBuffer(
             fileBuffer,
             folder,
-            req.file.mimetype,
+            inspected.detectedMime || req.file.mimetype,
             req.file.originalname,
         );
 

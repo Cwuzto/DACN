@@ -8,7 +8,7 @@ const { PERMISSIONS } = require('../constants/permissions');
 router.get(
     '/bm03/stop-reviews',
     authenticate,
-    authorizePermission(PERMISSIONS.BM03_STOP_REVIEW, PERMISSIONS.VIEW_CHECKPOINTS),
+    authorizePermission(PERMISSIONS.BM03_STOP_REVIEW),
     bm03Controller.listStopReviewsController,
 );
 

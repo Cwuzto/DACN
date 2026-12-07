@@ -1,4 +1,5 @@
 const { WorkflowTransitionError } = require('./registrationTransitionService');
+const { normalizePermissionCode } = require('../auth/permissionCatalog');
 
 const CS_IT_DEPARTMENTS = [
   'KY THUAT PHAN MEM',
@@ -72,7 +73,16 @@ async function validateAcademicScope(tx, { actorId, registrationId, capabilityCo
         permissionGroups: {
           select: {
             permissionGroup: {
-              select: { code: true },
+              select: {
+                code: true,
+                permissions: {
+                  select: {
+                    permission: {
+                      select: { code: true },
+                    },
+                  },
+                },
+              },
             },
           },
         },
@@ -85,6 +95,7 @@ async function validateAcademicScope(tx, { actorId, registrationId, capabilityCo
       where: { id: registrationId },
       select: {
         id: true,
+        semesterId: true,
         outlineCouncilId: true,
         councilId: true,
         topic: {
@@ -103,29 +114,48 @@ async function validateAcademicScope(tx, { actorId, registrationId, capabilityCo
 
   const authoritativeDepartment = registration.topic?.mentor?.department || registration.topic?.proposedBy?.department;
 
-  if (authoritativeDepartment) {
-    const isDirectDepartmentMatch = Boolean(actor?.department && actor.department === authoritativeDepartment);
-    if (isDirectDepartmentMatch) {
-      return { authoritativeDepartment, grantedVia: 'DIRECT_DEPARTMENT' };
+  const canonicalCapability = normalizePermissionCode(capabilityCode) || capabilityCode;
+  const hasPermissionGroupData = Array.isArray(actor?.permissionGroups) && (
+    actor.permissionGroups.length === 0
+    || actor.permissionGroups.some((g) => Array.isArray(g?.permissionGroup?.permissions))
+  );
+  let hasBaseCapability = true;
+  if (hasPermissionGroupData) {
+    const basePerms = new Set();
+    for (const g of actor.permissionGroups) {
+      for (const p of (g?.permissionGroup?.permissions || [])) {
+        const norm = normalizePermissionCode(p?.permission?.code || p?.code);
+        if (norm) basePerms.add(norm);
+      }
     }
+    hasBaseCapability = basePerms.has(canonicalCapability);
+  }
 
-    const groupCodes = (actor?.permissionGroups || [])
-      .map((g) => g.permissionGroup?.code || (typeof g === 'string' ? g : null))
-      .filter(Boolean);
-    const isInstituteScopeGroup =
-      groupCodes.includes('VIEN_TRUONG') ||
-      groupCodes.includes('INSTITUTE_DIRECTOR') ||
-      groupCodes.includes('GIAO_VU') ||
-      groupCodes.includes('QUAN_TRI_VIEN');
+  if (authoritativeDepartment) {
+    if (hasBaseCapability) {
+      const isDirectDepartmentMatch = Boolean(actor?.department && actor.department === authoritativeDepartment);
+      if (isDirectDepartmentMatch) {
+        return { authoritativeDepartment, grantedVia: 'DIRECT_DEPARTMENT' };
+      }
 
-    if (isInstituteScopeGroup) {
-      const bothUnderCsIt = Boolean(
-        actor?.department
-        && CS_IT_DEPARTMENTS.some((d) => normalizeText(actor.department).includes(d) || d.includes(normalizeText(actor.department)))
-        && CS_IT_DEPARTMENTS.some((d) => normalizeText(authoritativeDepartment).includes(d) || d.includes(normalizeText(authoritativeDepartment)))
-      );
-      if (!actor?.department || isDepartmentUnderInstitute(actor.department, authoritativeDepartment) || bothUnderCsIt) {
-        return { authoritativeDepartment, grantedVia: 'INSTITUTE_SCOPE' };
+      const groupCodes = (actor?.permissionGroups || [])
+        .map((g) => g.permissionGroup?.code || (typeof g === 'string' ? g : null))
+        .filter(Boolean);
+      const isInstituteScopeGroup =
+        groupCodes.includes('VIEN_TRUONG') ||
+        groupCodes.includes('INSTITUTE_DIRECTOR') ||
+        groupCodes.includes('GIAO_VU') ||
+        groupCodes.includes('QUAN_TRI_VIEN');
+
+      if (isInstituteScopeGroup) {
+        const bothUnderCsIt = Boolean(
+          actor?.department
+          && CS_IT_DEPARTMENTS.some((d) => normalizeText(actor.department).includes(d) || d.includes(normalizeText(actor.department)))
+          && CS_IT_DEPARTMENTS.some((d) => normalizeText(authoritativeDepartment).includes(d) || d.includes(normalizeText(authoritativeDepartment)))
+        );
+        if (!actor?.department || isDepartmentUnderInstitute(actor.department, authoritativeDepartment) || bothUnderCsIt) {
+          return { authoritativeDepartment, grantedVia: 'INSTITUTE_SCOPE' };
+        }
       }
     }
 
@@ -146,7 +176,7 @@ async function validateAcademicScope(tx, { actorId, registrationId, capabilityCo
       }
     }
 
-    if (actor?.department && isDepartmentUnderInstitute(actor.department, authoritativeDepartment)) {
+    if (hasBaseCapability && actor?.department && isDepartmentUnderInstitute(actor.department, authoritativeDepartment)) {
       return { authoritativeDepartment, grantedVia: 'INSTITUTE_SCOPE' };
     }
 
@@ -159,10 +189,24 @@ async function validateAcademicScope(tx, { actorId, registrationId, capabilityCo
           status: 'ACTIVE',
           effectiveFrom: { lte: now },
           effectiveTo: { gte: now },
+          ...(registration.semesterId !== null && registration.semesterId !== undefined
+            ? { OR: [{ semesterId: null }, { semesterId: registration.semesterId }] }
+            : {}),
         },
       });
 
-      if (activeDelegation) {
+      const semesterMatches = Boolean(
+        activeDelegation
+        && (
+          activeDelegation.semesterId === null
+          || activeDelegation.semesterId === undefined
+          || registration.semesterId === null
+          || registration.semesterId === undefined
+          || Number(activeDelegation.semesterId) === Number(registration.semesterId)
+        )
+      );
+
+      if (semesterMatches) {
         return { authoritativeDepartment, grantedVia: 'ACADEMIC_DELEGATION', delegationId: activeDelegation.id };
       }
     }

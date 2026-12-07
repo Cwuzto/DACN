@@ -4,8 +4,78 @@ const { MAX_SUBMISSIONS_PER_TASK } = require('../constants/taskLimits');
 const { auditLog } = require('../services/auditLogService');
 const { safeNotify } = require('../services/notificationService');
 const { storedAssetService, StoredAssetServiceError } = require('../services/storedAssetService');
+const { hasAnyCapability } = require('../auth/capabilityResolver');
+const { PERMISSIONS } = require('../constants/permissions');
+const { STORAGE_BUCKETS } = require('../config/storageConfig');
+const { STORED_DOCUMENT_TYPES } = require('../storage/assetPolicyCatalog');
 
 const getRequestIp = (req) => req.ip || req.headers['x-forwarded-for'] || null;
+const hasTaskReadOversight = (user) => hasAnyCapability(user, [
+    PERMISSIONS.PROJECT_OVERSIGHT_MANAGE,
+    PERMISSIONS.VIEW_PROJECT_OVERSIGHT,
+]);
+const hasTaskManageOversight = (user) => hasAnyCapability(user, [
+    PERMISSIONS.PROJECT_OVERSIGHT_MANAGE,
+]);
+
+const getAllowedTaskAssetTypes = (taskType) => {
+    if (['BM03_CHECKPOINT_1', 'BM03_CHECKPOINT_2', 'BM03_CHECKPOINT'].includes(taskType)) {
+        return [
+            STORED_DOCUMENT_TYPES.CHECKPOINT_EVIDENCE,
+            STORED_DOCUMENT_TYPES.BM03,
+            STORED_DOCUMENT_TYPES.REPORT_PDF,
+            STORED_DOCUMENT_TYPES.REPORT_WORD,
+            STORED_DOCUMENT_TYPES.SLIDE_PPTX,
+            STORED_DOCUMENT_TYPES.SOURCE_ZIP,
+        ];
+    }
+    if (taskType === 'REPORT_DRAFT') {
+        return [
+            STORED_DOCUMENT_TYPES.REPORT_PDF,
+            STORED_DOCUMENT_TYPES.REPORT_WORD,
+            STORED_DOCUMENT_TYPES.SLIDE_PPTX,
+            STORED_DOCUMENT_TYPES.SOURCE_ZIP,
+        ];
+    }
+    return [
+        STORED_DOCUMENT_TYPES.REPORT_PDF,
+        STORED_DOCUMENT_TYPES.REPORT_WORD,
+        STORED_DOCUMENT_TYPES.SLIDE_PPTX,
+        STORED_DOCUMENT_TYPES.SOURCE_ZIP,
+        STORED_DOCUMENT_TYPES.CHECKPOINT_EVIDENCE,
+    ];
+};
+
+const isValidSubmissionFileUrl = (rawUrl) => {
+    if (typeof rawUrl !== 'string') return false;
+    const trimmed = rawUrl.trim();
+    if (!trimmed) return false;
+    if (/[\u0000-\u001F\u007F]/.test(trimmed)) return false;
+    if (trimmed.startsWith('//')) return false;
+
+    if (trimmed.startsWith('/')) {
+        return /^\/(api\/assets\/[A-Za-z0-9_-]+\/download|uploads\/[^\s?#\\]+)(\?[^\s#]*)?$/.test(trimmed);
+    }
+
+    let parsed;
+    try {
+        parsed = new URL(trimmed);
+    } catch {
+        return false;
+    }
+
+    if (parsed.protocol === 'https:') {
+        return Boolean(parsed.hostname);
+    }
+    if (
+        parsed.protocol === 'http:'
+        && process.env.NODE_ENV !== 'production'
+        && (parsed.hostname === 'localhost' || parsed.hostname === '127.0.0.1')
+    ) {
+        return true;
+    }
+    return false;
+};
 const ACADEMIC_WORKFLOW_TASK_TYPES = new Set([
     'BM01',
     'BM02',
@@ -115,12 +185,13 @@ const getTasksByRegistration = async (req, res, next) => {
             return res.status(404).json({ success: false, message: 'Đăng ký không tồn tại.' });
         }
 
-        if (role === 'STUDENT' && registration.studentId !== userId) {
-            return res.status(403).json({ success: false, message: 'Bạn không có quyền xem danh sách nhiệm vụ này.' });
-        }
+        const isStudentOwner = Number(registration.studentId) === Number(userId);
+        const isMentor = registration.topic?.mentorId != null
+            && Number(registration.topic.mentorId) === Number(userId);
+        const hasOversight = hasTaskReadOversight(req.user);
 
-        if (role === 'LECTURER' && registration.topic?.mentorId !== userId) {
-            return res.status(403).json({ success: false, message: 'Bạn không phải giảng viên hướng dẫn của sinh viên này.' });
+        if (!isStudentOwner && !isMentor && !hasOversight) {
+            return res.status(403).json({ success: false, message: 'Bạn không có quyền xem danh sách nhiệm vụ này.' });
         }
 
         let tasks = await prisma.task.findMany({
@@ -333,11 +404,17 @@ const submitTask = async (req, res, next) => {
             }
         }
 
+        let resolvedFileUrl = null;
+        let resolvedFileName = fileName ? String(fileName).trim() : null;
+
         if (assetId) {
+            let asset;
             try {
-                await storedAssetService.assertAssetAccess({
+                asset = await storedAssetService.assertAssetAccess({
                     assetId,
                     actorId: studentId,
+                    expectedBucket: STORAGE_BUCKETS.ACADEMIC,
+                    expectedDocumentTypes: getAllowedTaskAssetTypes(task.taskType),
                 });
             } catch (err) {
                 if (err instanceof StoredAssetServiceError) {
@@ -349,6 +426,34 @@ const submitTask = async (req, res, next) => {
                 }
                 throw err;
             }
+
+            if (asset.registrationId != null && Number(asset.registrationId) !== Number(task.registrationId)) {
+                return res.status(403).json({
+                    success: false,
+                    code: 'ASSET_REGISTRATION_MISMATCH',
+                    message: 'Tệp đính kèm không thuộc hồ sơ đăng ký của nhiệm vụ này.',
+                });
+            }
+            if (asset.scanStatus && asset.scanStatus !== 'PASSED') {
+                return res.status(400).json({
+                    success: false,
+                    code: 'ASSET_NOT_INSPECTED',
+                    message: 'Tệp đính kèm chưa vượt qua kiểm tra an toàn.',
+                });
+            }
+
+            resolvedFileUrl = `/api/assets/${asset.id}/download`;
+            resolvedFileName = asset.originalName || asset.normalizedName || resolvedFileName || null;
+        } else if (fileUrl !== undefined && fileUrl !== null && String(fileUrl).trim() !== '') {
+            const trimmedUrl = String(fileUrl).trim();
+            if (!isValidSubmissionFileUrl(trimmedUrl)) {
+                return res.status(400).json({
+                    success: false,
+                    code: 'INVALID_FILE_URL',
+                    message: 'Liên kết tệp đính kèm không hợp lệ. Chỉ chấp nhận URL HTTPS hợp lệ.',
+                });
+            }
+            resolvedFileUrl = trimmedUrl;
         }
 
         const newSubmission = await prisma.submission.create({
@@ -357,8 +462,8 @@ const submitTask = async (req, res, next) => {
                 registrationId: task.registrationId,
                 submittedBy: studentId,
                 content: content || null,
-                fileUrl: fileUrl || null,
-                fileName: fileName || null,
+                fileUrl: resolvedFileUrl,
+                fileName: resolvedFileName,
                 assetId: assetId || null,
             },
         });
@@ -443,18 +548,26 @@ const gradeSubmission = async (req, res, next) => {
             },
         });
 
+        const nextTaskStatus = (normalizedDecision === 'REVISION' || normalizedDecision === 'FAILED')
+            ? 'REVISION'
+            : 'COMPLETED';
+
         await prisma.task.update({
             where: { id: submission.taskId },
-            data: { status: normalizedDecision === 'FAILED' ? 'COMPLETED' : normalizedDecision },
+            data: { status: nextTaskStatus },
         });
+
+        const notifyContent = normalizedDecision === 'FAILED'
+            ? `Báo cáo "${submission.task.title}" chưa đạt yêu cầu, vui lòng chỉnh sửa và nộp lại theo nhận xét của giảng viên.`
+            : normalizedDecision === 'REVISION'
+                ? `Báo cáo "${submission.task.title}" cần chỉnh sửa và nộp lại theo nhận xét của giảng viên.`
+                : `Giảng viên đã nhận xét và duyệt ĐẠT cho nhiệm vụ: ${submission.task.title}`;
 
         await safeNotify(
             {
                 userId: submission.submittedBy,
                 title: 'Giảng viên đã nhận xét',
-                content: normalizedDecision === 'REVISION'
-                    ? `Báo cáo "${submission.task.title}" cần chỉnh sửa và nộp lại theo nhận xét của giảng viên.`
-                    : `Giảng viên đã nhận xét và duyệt ĐẠT cho nhiệm vụ: ${submission.task.title}`,
+                content: notifyContent,
                 type: 'SUBMISSION',
             },
             'gradeSubmission',
@@ -465,15 +578,19 @@ const gradeSubmission = async (req, res, next) => {
             'GRADE_SUBMISSION',
             'Submission',
             submissionId,
-            { taskId: submission.taskId, registrationId: submission.registrationId, decision: normalizedDecision },
+            { taskId: submission.taskId, registrationId: submission.registrationId, decision: normalizedDecision, nextTaskStatus },
             getRequestIp(req),
         );
 
+        const responseMessage = normalizedDecision === 'FAILED'
+            ? 'Đã lưu nhận xét (chưa đạt) và yêu cầu sinh viên chỉnh sửa, nộp lại.'
+            : normalizedDecision === 'REVISION'
+                ? 'Đã lưu nhận xét và yêu cầu sinh viên chỉnh sửa.'
+                : 'Đã lưu nhận xét và phê duyệt thành công.';
+
         res.json({
             success: true,
-            message: normalizedDecision === 'REVISION'
-                ? 'Đã lưu nhận xét và yêu cầu sinh viên chỉnh sửa.'
-                : 'Đã lưu nhận xét và phê duyệt thành công.',
+            message: responseMessage,
             data: updatedSubmission,
         });
     } catch (error) {
@@ -522,7 +639,10 @@ const updateTaskStatus = async (req, res, next) => {
             });
         }
 
-        if (role === 'LECTURER' && task.registration?.topic?.mentorId !== userId) {
+        const isMentor = task.registration?.topic?.mentorId != null
+            && Number(task.registration.topic.mentorId) === Number(userId);
+        const hasOversight = hasTaskManageOversight(req.user);
+        if (!isMentor && !hasOversight) {
             return res.status(403).json({ success: false, message: 'Bạn không có quyền cập nhật nhiệm vụ này.' });
         }
 
@@ -613,9 +733,10 @@ const remindTasks = async (req, res, next) => {
             return res.status(404).json({ success: false, message: 'Khong tim thay task nao phu hop.' });
         }
 
-        const unauthorized = role === 'LECTURER'
-            ? tasks.filter((task) => task.registration?.topic?.mentorId !== userId)
-            : [];
+        const hasOversight = hasTaskManageOversight(req.user);
+        const unauthorized = hasOversight
+            ? []
+            : tasks.filter((task) => !(task.registration?.topic?.mentorId != null && Number(task.registration.topic.mentorId) === Number(userId)));
         if (unauthorized.length > 0) {
             return res.status(403).json({ success: false, message: 'Ban khong co quyen nhac nop cho mot so task.' });
         }

@@ -39,6 +39,7 @@ import QueryPanel from '../../components/common/QueryPanel';
 import AuthorizedAction from '../../components/common/AuthorizedAction';
 import PageHeader from '../../components/common/PageHeader';
 import { canPerformFeatureAction } from '../../auth/policyEvaluator';
+import { getSafePortalUrl } from '../../utils/portalSafety';
 
 const { TextArea } = Input;
 
@@ -102,7 +103,8 @@ function AnnouncementManagementPage({ embedded = false }) {
 
     const openEditModal = (record) => {
         setEditingItem(record);
-        setUploadedFile(record.fileUrl ? { url: record.fileUrl, name: record.fileName, fileAssetId: record.fileAssetId || null } : null);
+        const safeFileUrl = getSafePortalUrl(record.fileUrl, { allowRelative: true });
+        setUploadedFile(safeFileUrl ? { url: safeFileUrl, name: record.fileName, fileAssetId: record.fileAssetId || null } : null);
         form.setFieldsValue({
             title: record.title,
             content: record.content || '',
@@ -259,11 +261,12 @@ function AnnouncementManagementPage({ embedded = false }) {
             key: 'fileUrl',
             width: 90,
             align: 'center',
-            render: (url, record) =>
-                url ? (
+            render: (url, record) => {
+                const safeUrl = getSafePortalUrl(url, { allowRelative: true });
+                return safeUrl ? (
                     <Tooltip title={record.fileName || 'Xem file đính kèm'}>
                         <a
-                            href={url}
+                            href={safeUrl}
                             target="_blank"
                             rel="noopener noreferrer"
                             className="inline-flex items-center justify-center w-7 h-7 rounded-lg bg-blue-50 text-blue-600 hover:bg-blue-100 transition-colors"
@@ -273,7 +276,8 @@ function AnnouncementManagementPage({ embedded = false }) {
                     </Tooltip>
                 ) : (
                     <span className="text-slate-300 font-bold">—</span>
-                ),
+                );
+            },
         },
         {
             title: 'Người đăng',

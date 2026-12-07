@@ -298,6 +298,7 @@ describe('checkpointWorkflowService', () => {
                     studentId: 10,
                     status: 'BM03_SIGNATURE_PENDING',
                     stateVersion: 6,
+                    topic: { mentorId: 20 },
                     periodPolicyVersion: { policy: { appealWindowDays: 3 } },
                 },
             };

@@ -61,6 +61,11 @@ describe('projectEnrollmentController', () => {
     });
 
     test('bulkUpsert keeps source=SEED and importBatchId when provided', async () => {
+        prisma.semester.findUnique.mockResolvedValue({ id: 2, name: 'HK2', status: 'ONGOING' });
+        prisma.projectCatalog.findMany.mockResolvedValue([{ id: 3, name: 'DATN', isActive: true }]);
+        prisma.user.findMany.mockResolvedValue([{ id: 1, fullName: 'SV 1', role: 'STUDENT', isActive: true }]);
+        prisma.topicRegistration.findMany.mockResolvedValue([]);
+
         const createMock = jest.fn().mockResolvedValue({ id: 1 });
         prisma.$transaction.mockImplementation(async (cb) =>
             cb({

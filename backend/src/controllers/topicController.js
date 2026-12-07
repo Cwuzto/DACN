@@ -624,8 +624,7 @@ const changeTopicStatus = async (req, res, next) => {
                 });
             }
         } else {
-            const userPerms = req.user.permissions || [];
-            const hasInstituteReview = userPerms.includes('TOPIC_REVIEW') || userPerms.includes('MENTOR_REQUEST_REVIEW');
+            const hasInstituteReview = hasAnyCapability(req.user, [PERMISSIONS.TOPIC_REVIEW]);
             if (!hasInstituteReview && existing.mentorId !== req.user.id) {
                 return res.status(403).json({ success: false, message: 'Bạn chỉ có quyền duyệt đề tài do mình hướng dẫn.' });
             }

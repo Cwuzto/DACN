@@ -85,7 +85,11 @@ describe('authController.login', () => {
         await login(req, res, next);
 
         expect(jwt.sign).toHaveBeenCalledWith(
-            { userId: 101, role: 'STUDENT' },
+            expect.objectContaining({
+                userId: 101,
+                role: 'STUDENT',
+                pwdFp: expect.any(String),
+            }),
             'unit-test-secret',
             { expiresIn: '7d' }
         );
@@ -283,47 +287,37 @@ describe('authController.updateProfile', () => {
         );
     });
 
-    test('normalizes lecturer department and rejects invalid department on updateProfile', async () => {
-        const invalidReq = createMockReq({
+    test('ignores department field for lecturer on updateProfile (department is not self-modifiable)', async () => {
+        const req = createMockReq({
             user: { id: 201, role: 'LECTURER' },
-            body: { department: 'Bộ môn Mạng Máy tính' },
+            body: {
+                department: 'Hệ thống Thông tin',
+                phone: '0909123456',
+            },
         });
-        const invalidRes = createMockRes();
+        const res = createMockRes();
         const next = createNext();
 
-        await updateProfile(invalidReq, invalidRes, next);
-
-        expect(invalidRes.status).toHaveBeenCalledWith(400);
-        expect(invalidRes.json).toHaveBeenCalledWith(
-            expect.objectContaining({
-                success: false,
-                message: 'Bộ môn không hợp lệ. Vui lòng chọn: Công Nghệ Thông Tin hoặc Hệ thống Thông tin.',
-            })
-        );
-        expect(prisma.user.update).not.toHaveBeenCalled();
-
-        const validReq = createMockReq({
-            user: { id: 201, role: 'LECTURER' },
-            body: { department: 'bộ môn hệ thống thông tin' },
-        });
-        const validRes = createMockRes();
         prisma.user.update.mockResolvedValue({
             id: 201,
             role: 'LECTURER',
-            department: 'Hệ thống Thông tin',
+            department: 'Công Nghệ Thông Tin',
+            phone: '0909123456',
         });
 
-        await updateProfile(validReq, validRes, next);
+        await updateProfile(req, res, next);
 
         expect(prisma.user.update).toHaveBeenCalledWith(
             expect.objectContaining({
                 where: { id: 201 },
-                data: expect.objectContaining({
-                    department: 'Hệ thống Thông tin',
-                }),
+                data: {
+                    phone: '0909123456',
+                },
             })
         );
-        expect(validRes.json).toHaveBeenCalledWith(
+        const updateCallData = prisma.user.update.mock.calls[0][0].data;
+        expect(updateCallData).not.toHaveProperty('department');
+        expect(res.json).toHaveBeenCalledWith(
             expect.objectContaining({ success: true })
         );
     });

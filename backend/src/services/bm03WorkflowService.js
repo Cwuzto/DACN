@@ -1344,6 +1344,15 @@ async function studentAcknowledgeBM03(input, options = {}) {
     return result;
 }
 
+const SAFE_USER_SELECT = {
+    id: true,
+    fullName: true,
+    code: true,
+    email: true,
+    department: true,
+    role: true,
+};
+
 /**
  * List institute stop reviews.
  */
@@ -1357,17 +1366,17 @@ async function listStopReviews(query = {}) {
         include: {
             registration: {
                 include: {
-                    student: true,
+                    student: { select: SAFE_USER_SELECT },
                     topic: {
                         include: {
-                            mentor: true,
+                            mentor: { select: SAFE_USER_SELECT },
                         },
                     },
                 },
             },
             stageEvaluation: true,
-            moreInfoRequestedBy: true,
-            reviewedBy: true,
+            moreInfoRequestedBy: { select: SAFE_USER_SELECT },
+            reviewedBy: { select: SAFE_USER_SELECT },
         },
         orderBy: { stopProposalSubmittedAt: 'desc' },
     });

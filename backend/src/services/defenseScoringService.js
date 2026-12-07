@@ -1,6 +1,7 @@
 const crypto = require('crypto');
 const prisma = require('../config/database');
 const { transitionRegistration, WorkflowTransitionError } = require('./registrationTransitionService');
+const { validateAcademicScope } = require('./academicScopeService');
 const { roundDefenseScoreOneDecimal } = require('../utils/defenseTimeWindowUtils');
 const { safeNotify, safeNotifyMany } = require('./notificationService');
 const { resolveDefenseResultApproverUserIds } = require('./notificationRoutingService');
@@ -1597,6 +1598,13 @@ async function returnScoreBookBeforePublication(input, options = {}) {
             );
         }
 
+        await validateAcademicScope(tx, {
+            actorId: adminId,
+            registrationId,
+            capabilityCode: 'DEFENSE_SCOREBOOK_RETURN',
+            now: options.now || new Date(),
+        });
+
         // Kiểm tra sổ điểm đã được khóa chưa
         if (!registration.defenseResult?.scoreLocked) {
             throw new WorkflowTransitionError(
@@ -1798,14 +1806,14 @@ async function lockDefenseScores(input, options = {}) {
                     select: {
                         id: true,
                         name: true,
-                        members: { select: { lecturerId: true, roleInCouncil: true } },
+                        members: { select: { lecturerId: true, roleInCouncil: true, isActive: true } },
                     },
                 },
                 council: {
                     select: {
                         id: true,
                         name: true,
-                        members: { select: { lecturerId: true, roleInCouncil: true } },
+                        members: { select: { lecturerId: true, roleInCouncil: true, isActive: true } },
                     },
                 },
                 memberScores: true,
@@ -1834,6 +1842,23 @@ async function lockDefenseScores(input, options = {}) {
         }
 
         const effectiveCouncil = registration.defenseCouncil || registration.council;
+
+        const isActiveChairman = Boolean(
+            actorId
+            && effectiveCouncil?.members?.some(
+                (m) => Number(m.lecturerId) === Number(actorId)
+                    && m.roleInCouncil === 'CHAIRMAN'
+                    && m.isActive !== false
+            )
+        );
+        if (actorId && !isActiveChairman) {
+            await validateAcademicScope(tx, {
+                actorId,
+                registrationId,
+                capabilityCode: 'RESULT_LOCK',
+                now: options.now || new Date(),
+            });
+        }
 
         if (lockState) {
             if (!registration.memberScores?.length) {

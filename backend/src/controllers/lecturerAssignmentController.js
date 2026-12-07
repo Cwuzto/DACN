@@ -134,6 +134,9 @@ const listLecturerAssignments = async (req, res, next) => {
     }
 };
 
+const VALID_ASSIGNMENT_STATUSES = new Set(['DRAFT', 'ACTIVE', 'CLOSED']);
+const CLOSED_SEMESTER_STATUSES = new Set(['COMPLETED', 'CLOSED']);
+
 /**
  * POST /api/lecturer-assignments
  * Create or upsert lecturer assignment with sweep validation
@@ -142,11 +145,35 @@ const createLecturerAssignment = async (req, res, next) => {
     try {
         const { lecturerId, semesterId, projectCatalogId, plannedQuota, status } = req.body;
 
+        const proposedQuota = plannedQuota !== undefined ? Number(plannedQuota) : 10;
+        if (!Number.isInteger(proposedQuota) || proposedQuota < 1 || proposedQuota > 10) {
+            return res.status(400).json({ success: false, message: 'plannedQuota phải là số nguyên từ 1 đến 10.' });
+        }
+
+        const proposedStatus = status || 'ACTIVE';
+        if (!VALID_ASSIGNMENT_STATUSES.has(proposedStatus)) {
+            return res.status(400).json({ success: false, message: 'status không hợp lệ.' });
+        }
+
         const targetSemester = await prisma.semester.findUnique({
             where: { id: Number(semesterId) },
         });
         if (!targetSemester) {
             return res.status(404).json({ success: false, message: 'Đợt đồ án không tồn tại.' });
+        }
+        if (proposedStatus !== 'CLOSED' && CLOSED_SEMESTER_STATUSES.has(targetSemester.status)) {
+            return res.status(400).json({ success: false, message: 'Không thể phân công giảng viên cho đợt đồ án đã kết thúc.' });
+        }
+
+        const targetCatalog = await prisma.projectCatalog.findUnique({
+            where: { id: Number(projectCatalogId) },
+            select: { id: true, name: true, isActive: true },
+        });
+        if (!targetCatalog) {
+            return res.status(404).json({ success: false, message: 'Danh mục đồ án không tồn tại.' });
+        }
+        if (proposedStatus !== 'CLOSED' && !targetCatalog.isActive) {
+            return res.status(400).json({ success: false, message: 'Danh mục đồ án đã ngừng áp dụng.' });
         }
 
         const lecturer = await prisma.user.findUnique({
@@ -154,6 +181,9 @@ const createLecturerAssignment = async (req, res, next) => {
         });
         if (!lecturer) {
             return res.status(404).json({ success: false, message: 'Giảng viên không tồn tại.' });
+        }
+        if (lecturer.role !== 'LECTURER' || !lecturer.isActive) {
+            return res.status(400).json({ success: false, message: 'Người được phân công phải là giảng viên đang hoạt động.' });
         }
 
         const existingAssignments = await prisma.lecturerProjectAssignment.findMany({
@@ -169,13 +199,12 @@ const createLecturerAssignment = async (req, res, next) => {
             (a) => a.semesterId === Number(semesterId) && a.projectCatalogId === Number(projectCatalogId)
         );
 
-        const proposedQuota = plannedQuota !== undefined ? Number(plannedQuota) : 10;
-        const proposedStatus = status || 'ACTIVE';
-
         const validation = validatePlannedQuotaSweep({
             existingAssignments,
             newAssignment: {
                 id: existingSame?.id,
+                semesterId: Number(semesterId),
+                projectCatalogId: Number(projectCatalogId),
                 plannedQuota: proposedQuota,
                 status: proposedStatus,
                 semester: targetSemester,
@@ -267,8 +296,14 @@ const updateLecturerAssignment = async (req, res, next) => {
         const assignment = await prisma.lecturerProjectAssignment.findUnique({
             where: { id },
             include: {
+                lecturer: {
+                    select: { id: true, role: true, isActive: true },
+                },
                 semester: {
-                    select: { id: true, name: true, startDate: true, endDate: true },
+                    select: { id: true, name: true, startDate: true, endDate: true, status: true },
+                },
+                projectCatalog: {
+                    select: { id: true, isActive: true },
                 },
             },
         });
@@ -279,6 +314,25 @@ const updateLecturerAssignment = async (req, res, next) => {
 
         const newQuota = plannedQuota !== undefined ? Number(plannedQuota) : assignment.plannedQuota;
         const newStatus = status !== undefined ? status : assignment.status;
+
+        if (!Number.isInteger(newQuota) || newQuota < 1 || newQuota > 10) {
+            return res.status(400).json({ success: false, message: 'plannedQuota phải là số nguyên từ 1 đến 10.' });
+        }
+        if (!VALID_ASSIGNMENT_STATUSES.has(newStatus)) {
+            return res.status(400).json({ success: false, message: 'status không hợp lệ.' });
+        }
+
+        if (newStatus !== 'CLOSED') {
+            if (!assignment.lecturer || assignment.lecturer.role !== 'LECTURER' || !assignment.lecturer.isActive) {
+                return res.status(400).json({ success: false, message: 'Người được phân công phải là giảng viên đang hoạt động.' });
+            }
+            if (!assignment.projectCatalog || !assignment.projectCatalog.isActive) {
+                return res.status(400).json({ success: false, message: 'Danh mục đồ án đã ngừng áp dụng.' });
+            }
+            if (!assignment.semester || CLOSED_SEMESTER_STATUSES.has(assignment.semester.status)) {
+                return res.status(400).json({ success: false, message: 'Không thể cập nhật phân công cho đợt đồ án đã kết thúc.' });
+            }
+        }
 
         // If plannedQuota or status changes, re-validate sweep
         if (plannedQuota !== undefined || status !== undefined) {
@@ -295,6 +349,8 @@ const updateLecturerAssignment = async (req, res, next) => {
                 existingAssignments,
                 newAssignment: {
                     id: assignment.id,
+                    semesterId: assignment.semesterId,
+                    projectCatalogId: assignment.projectCatalogId,
                     plannedQuota: newQuota,
                     status: newStatus,
                     semester: assignment.semester,
@@ -412,75 +468,134 @@ const bulkUpsertLecturerAssignments = async (req, res, next) => {
             return res.status(400).json({ success: false, message: 'items phải là mảng không rỗng.' });
         }
 
-        const normalized = items.map((item) => ({
-            lecturerId: Number(item.lecturerId),
-            semesterId: Number(item.semesterId),
-            projectCatalogId: Number(item.projectCatalogId),
-            plannedQuota: item.plannedQuota !== undefined ? Number(item.plannedQuota) : 10,
-            status: item.status === 'CLOSED' || item.status === 'DRAFT' ? item.status : 'ACTIVE',
-        }));
+        const normalized = [];
+        for (const item of items) {
+            const lecturerId = Number(item.lecturerId);
+            const semesterId = Number(item.semesterId);
+            const projectCatalogId = Number(item.projectCatalogId);
+            const plannedQuota = item.plannedQuota !== undefined ? Number(item.plannedQuota) : 10;
+            const status = item.status !== undefined ? item.status : 'ACTIVE';
 
-        if (normalized.some((row) => !row.lecturerId || !row.semesterId || !row.projectCatalogId)) {
-            return res.status(400).json({
-                success: false,
-                message: 'Mỗi item phải có lecturerId, semesterId, projectCatalogId hợp lệ.',
-            });
+            if (!Number.isInteger(lecturerId) || lecturerId <= 0 || !Number.isInteger(semesterId) || semesterId <= 0 || !Number.isInteger(projectCatalogId) || projectCatalogId <= 0) {
+                return res.status(400).json({
+                    success: false,
+                    message: 'Mỗi item phải có lecturerId, semesterId, projectCatalogId hợp lệ.',
+                });
+            }
+            if (!Number.isInteger(plannedQuota) || plannedQuota < 1 || plannedQuota > 10) {
+                return res.status(400).json({
+                    success: false,
+                    message: 'plannedQuota phải là số nguyên từ 1 đến 10.',
+                });
+            }
+            if (!VALID_ASSIGNMENT_STATUSES.has(status)) {
+                return res.status(400).json({
+                    success: false,
+                    message: 'status không hợp lệ.',
+                });
+            }
+            normalized.push({ lecturerId, semesterId, projectCatalogId, plannedQuota, status });
         }
 
-        // Validate sweep capacity for each item
+        // Collapse duplicate (lecturerId, semesterId, projectCatalogId) within the same batch (latest wins)
+        const dedupedMap = new Map();
         for (const row of normalized) {
-            const targetSemester = await prisma.semester.findUnique({
-                where: { id: row.semesterId },
-            });
-            if (!targetSemester) {
-                return res.status(400).json({
-                    success: false,
-                    message: `Đợt đồ án ${row.semesterId} không tồn tại.`,
-                });
-            }
-
-            const existingAssignments = await prisma.lecturerProjectAssignment.findMany({
-                where: { lecturerId: row.lecturerId },
-                include: {
-                    semester: {
-                        select: { id: true, name: true, startDate: true, endDate: true },
-                    },
-                },
-            });
-
-            const existingSame = existingAssignments.find(
-                (a) => a.semesterId === row.semesterId && a.projectCatalogId === row.projectCatalogId
-            );
-
-            const validation = validatePlannedQuotaSweep({
-                existingAssignments,
-                newAssignment: {
-                    id: existingSame?.id,
-                    plannedQuota: row.plannedQuota,
-                    status: row.status,
-                    semester: targetSemester,
-                },
-            });
-
-            if (!validation.valid) {
-                return res.status(400).json({
-                    success: false,
-                    message: `Giảng viên ID ${row.lecturerId}: ${validation.message}`,
-                    data: {
-                        lecturerId: row.lecturerId,
-                        peakQuota: validation.peakQuota,
-                        conflictingRounds: validation.conflictingRounds,
-                    },
-                });
-            }
+            dedupedMap.set(`${row.lecturerId}:${row.semesterId}:${row.projectCatalogId}`, row);
         }
+        const dedupedRows = Array.from(dedupedMap.values());
 
         const newlyAssignedRows = [];
-        const result = await prisma.$transaction(async (tx) => {
+        const txResult = await prisma.$transaction(async (tx) => {
+            const uniqueLecturerIds = Array.from(new Set(dedupedRows.map((r) => r.lecturerId)));
+            const uniqueSemesterIds = Array.from(new Set(dedupedRows.map((r) => r.semesterId)));
+            const uniqueCatalogIds = Array.from(new Set(dedupedRows.map((r) => r.projectCatalogId)));
+
+            const [semesters, catalogs, lecturers] = await Promise.all([
+                tx.semester.findMany({ where: { id: { in: uniqueSemesterIds } } }),
+                tx.projectCatalog.findMany({ where: { id: { in: uniqueCatalogIds } } }),
+                tx.user.findMany({
+                    where: { id: { in: uniqueLecturerIds } },
+                    select: { id: true, role: true, isActive: true, fullName: true },
+                }),
+            ]);
+
+            const semesterMap = new Map((semesters || []).map((s) => [s.id, s]));
+            const catalogMap = new Map((catalogs || []).map((c) => [c.id, c]));
+            const lecturerMap = new Map((lecturers || []).map((u) => [u.id, u]));
+
+            for (const row of dedupedRows) {
+                const sem = semesterMap.get(row.semesterId);
+                if (!sem) {
+                    return { validationError: { status: 400, message: `Đợt đồ án ${row.semesterId} không tồn tại.` } };
+                }
+                if (row.status !== 'CLOSED' && CLOSED_SEMESTER_STATUSES.has(sem.status)) {
+                    return { validationError: { status: 400, message: `Đợt đồ án ${sem.name || row.semesterId} đã kết thúc.` } };
+                }
+
+                const catalog = catalogMap.get(row.projectCatalogId);
+                if (!catalog) {
+                    return { validationError: { status: 400, message: `Danh mục đồ án ${row.projectCatalogId} không tồn tại.` } };
+                }
+                if (row.status !== 'CLOSED' && !catalog.isActive) {
+                    return { validationError: { status: 400, message: `Danh mục đồ án ${catalog.name || row.projectCatalogId} đã ngừng áp dụng.` } };
+                }
+
+                const lecturer = lecturerMap.get(row.lecturerId);
+                if (!lecturer || lecturer.role !== 'LECTURER' || !lecturer.isActive) {
+                    return { validationError: { status: 400, message: `Giảng viên ID ${row.lecturerId} không hợp lệ hoặc đã bị khóa.` } };
+                }
+            }
+
+            // Group by lecturerId and validate cumulative merged intervals per lecturer before any DB writes
+            const rowsByLecturer = new Map();
+            for (const row of dedupedRows) {
+                if (!rowsByLecturer.has(row.lecturerId)) {
+                    rowsByLecturer.set(row.lecturerId, []);
+                }
+                rowsByLecturer.get(row.lecturerId).push(row);
+            }
+
+            for (const [lecturerId, lecturerRows] of rowsByLecturer.entries()) {
+                const existingAssignments = await tx.lecturerProjectAssignment.findMany({
+                    where: { lecturerId },
+                    include: {
+                        semester: {
+                            select: { id: true, name: true, startDate: true, endDate: true },
+                        },
+                    },
+                });
+
+                const validation = validatePlannedQuotaSweep({
+                    existingAssignments,
+                    newAssignments: lecturerRows.map((row) => ({
+                        semesterId: row.semesterId,
+                        projectCatalogId: row.projectCatalogId,
+                        plannedQuota: row.plannedQuota,
+                        status: row.status,
+                        semester: semesterMap.get(row.semesterId),
+                    })),
+                });
+
+                if (!validation.valid) {
+                    return {
+                        validationError: {
+                            status: 400,
+                            message: `Giảng viên ID ${lecturerId}: ${validation.message}`,
+                            data: {
+                                lecturerId,
+                                peakQuota: validation.peakQuota,
+                                conflictingRounds: validation.conflictingRounds,
+                                peakInterval: validation.peakInterval,
+                            },
+                        },
+                    };
+                }
+            }
+
             let created = 0;
             let updated = 0;
 
-            for (const row of normalized) {
+            for (const row of dedupedRows) {
                 const existing = await tx.lecturerProjectAssignment.findUnique({
                     where: {
                         lecturerId_semesterId_projectCatalogId: {
@@ -525,6 +640,16 @@ const bulkUpsertLecturerAssignments = async (req, res, next) => {
 
             return { created, updated };
         });
+
+        if (txResult?.validationError) {
+            return res.status(txResult.validationError.status).json({
+                success: false,
+                message: txResult.validationError.message,
+                ...(txResult.validationError.data ? { data: txResult.validationError.data } : {}),
+            });
+        }
+
+        const result = { created: txResult.created, updated: txResult.updated };
 
         if (newlyAssignedRows.length > 0) {
             const semesterNameMap = new Map();
@@ -881,20 +1006,132 @@ const publishLecturerAssignments = async (req, res, next) => {
             where.id = { in: assignmentIds.map(Number) };
         }
 
-        const updateResult = await prisma.lecturerProjectAssignment.updateMany({
-            where,
-            data: {
-                status: 'ACTIVE',
-                assignedById: req.user.id,
-                assignedAt: new Date(),
-            },
+        const txResult = await prisma.$transaction(async (tx) => {
+            const draftAssignments = await tx.lecturerProjectAssignment.findMany({
+                where,
+                include: {
+                    lecturer: {
+                        select: { id: true, fullName: true, role: true, isActive: true },
+                    },
+                    semester: {
+                        select: { id: true, name: true, startDate: true, endDate: true, status: true },
+                    },
+                    projectCatalog: {
+                        select: { id: true, name: true, isActive: true },
+                    },
+                },
+            });
+
+            if (!draftAssignments || draftAssignments.length === 0) {
+                return { count: 0 };
+            }
+
+            const draftsByLecturer = new Map();
+            for (const draft of draftAssignments) {
+                if (!draft.lecturer || draft.lecturer.role !== 'LECTURER' || !draft.lecturer.isActive) {
+                    return {
+                        validationError: {
+                            status: 400,
+                            message: `Giảng viên ID ${draft.lecturerId} không hợp lệ hoặc đã bị khóa.`,
+                        },
+                    };
+                }
+                if (!draft.projectCatalog || !draft.projectCatalog.isActive) {
+                    return {
+                        validationError: {
+                            status: 400,
+                            message: `Danh mục đồ án ${draft.projectCatalog?.name || draft.projectCatalogId} không tồn tại hoặc đã ngừng áp dụng.`,
+                        },
+                    };
+                }
+                if (!draft.semester || CLOSED_SEMESTER_STATUSES.has(draft.semester.status)) {
+                    return {
+                        validationError: {
+                            status: 400,
+                            message: `Không thể công bố phân công cho đợt đồ án ${draft.semester?.name || draft.semesterId} đã kết thúc.`,
+                        },
+                    };
+                }
+                if (!draftsByLecturer.has(draft.lecturerId)) {
+                    draftsByLecturer.set(draft.lecturerId, []);
+                }
+                draftsByLecturer.get(draft.lecturerId).push(draft);
+            }
+
+            for (const [lecturerId, lecturerDrafts] of draftsByLecturer.entries()) {
+                const allLecturerAssignments = await tx.lecturerProjectAssignment.findMany({
+                    where: {
+                        lecturerId,
+                        status: { not: 'CLOSED' },
+                    },
+                    include: {
+                        semester: {
+                            select: { id: true, name: true, startDate: true, endDate: true },
+                        },
+                    },
+                });
+
+                const draftIdSet = new Set(lecturerDrafts.map((d) => d.id));
+                const nonDraftExisting = (allLecturerAssignments || []).filter((a) => !draftIdSet.has(a.id));
+                const proposedActive = lecturerDrafts.map((d) => ({
+                    id: d.id,
+                    semesterId: d.semesterId,
+                    projectCatalogId: d.projectCatalogId,
+                    plannedQuota: d.plannedQuota,
+                    status: 'ACTIVE',
+                    semester: d.semester,
+                }));
+
+                const validation = validatePlannedQuotaSweep({
+                    existingAssignments: nonDraftExisting,
+                    newAssignments: proposedActive,
+                });
+
+                if (!validation.valid) {
+                    return {
+                        validationError: {
+                            status: 400,
+                            message: `Giảng viên ID ${lecturerId}: ${validation.message}`,
+                            data: {
+                                lecturerId,
+                                peakQuota: validation.peakQuota,
+                                conflictingRounds: validation.conflictingRounds,
+                                peakInterval: validation.peakInterval,
+                            },
+                        },
+                    };
+                }
+            }
+
+            const draftIds = draftAssignments.map((d) => d.id);
+            const updateResult = await tx.lecturerProjectAssignment.updateMany({
+                where: {
+                    id: { in: draftIds },
+                    status: 'DRAFT',
+                },
+                data: {
+                    status: 'ACTIVE',
+                    assignedById: req.user.id,
+                    assignedAt: new Date(),
+                },
+            });
+
+            return { count: updateResult.count };
         });
+
+        if (txResult?.validationError) {
+            return res.status(txResult.validationError.status).json({
+                success: false,
+                message: txResult.validationError.message,
+                ...(txResult.validationError.data ? { data: txResult.validationError.data } : {}),
+            });
+        }
 
         return res.json({
             success: true,
             message: 'Đã công bố phân công giảng viên thành công.',
             data: {
-                count: updateResult.count,
+                count: txResult.count,
             },
         });
     } catch (error) {

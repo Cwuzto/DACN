@@ -116,7 +116,6 @@ const getMeetingStats = async (req, res, next) => {
             PERMISSIONS.VIEW_PROJECT_OVERSIGHT,
             PERMISSIONS.DEFENSE_COUNCIL_MANAGE,
             PERMISSIONS.OUTLINE_COUNCIL_MANAGE,
-            PERMISSIONS.BM03_REVIEW,
         ]);
         const isOwnerStudent = registration.studentId === userId;
         const isMentor = registration.topic?.mentorId === userId;

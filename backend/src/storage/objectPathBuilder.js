@@ -1,22 +1,54 @@
 const { getAssetPolicy, STORED_DOCUMENT_TYPES } = require('./assetPolicyCatalog');
 const { toVietnameseSlug } = require('./vietnameseSlug');
 
+const assertSafeSegment = (value, fieldName) => {
+    const str = String(value ?? '').trim();
+    if (!str || str.includes('..') || str.includes('/') || str.includes('\\') || str.includes('\0')) {
+        throw new Error(`Invalid ${fieldName} in object path context.`);
+    }
+    return str;
+};
+
+const parsePositiveIntSegment = (value, fieldName) => {
+    const str = assertSafeSegment(value, fieldName);
+    if (!/^\d+$/.test(str)) {
+        throw new Error(`${fieldName} must be a positive integer.`);
+    }
+    const num = Number(str);
+    if (!Number.isSafeInteger(num) || num <= 0) {
+        throw new Error(`${fieldName} must be a positive integer.`);
+    }
+    return String(num);
+};
+
+const parseSlugSegment = (value, fieldName) => {
+    const str = assertSafeSegment(value, fieldName);
+    const slug = toVietnameseSlug(str);
+    if (!slug) {
+        throw new Error(`Invalid ${fieldName} in object path context.`);
+    }
+    return slug;
+};
+
 const padVersion = (v) => {
     if (v === null || v === undefined) return '01';
-    const num = Number(v);
-    if (!Number.isNaN(num)) {
+    const str = assertSafeSegment(v, 'version');
+    const num = Number(str);
+    if (!Number.isNaN(num) && Number.isSafeInteger(num) && num >= 0) {
         return String(num).padStart(2, '0');
     }
-    return toVietnameseSlug(v);
+    return parseSlugSegment(str, 'version');
 };
 
 const buildAcademicPrefix = (context) => {
-    const academicYear = context.academicYear || (context.year ? String(context.year) : '2025-2026');
-    const semester = context.semester ?? context.semesterNumber ?? (context.semesterId ? String(context.semesterId) : 1);
-    const projectType = toVietnameseSlug(context.projectType || 'datn');
+    const rawAcademicYear = context.academicYear || (context.year ? String(context.year) : '2025-2026');
+    const academicYear = parseSlugSegment(rawAcademicYear, 'academicYear');
+    const rawSemester = context.semester ?? context.semesterNumber ?? (context.semesterId ? String(context.semesterId) : 1);
+    const semester = parseSlugSegment(rawSemester, 'semester');
+    const projectType = parseSlugSegment(context.projectType || 'datn', 'projectType');
     const round = context.round
         ? padVersion(context.round)
-        : (context.roundCode ? toVietnameseSlug(context.roundCode) : '01');
+        : (context.roundCode ? parseSlugSegment(context.roundCode, 'roundCode') : '01');
 
     return `nam-hoc-${academicYear}/hoc-ky-${semester}/${projectType}/dot-${round}`;
 };
@@ -35,12 +67,19 @@ const buildObjectPath = ({ documentType, uuid, extension, context = {} }) => {
     if (!uuid || typeof uuid !== 'string' || !uuid.trim()) {
         throw new Error('Valid UUID is required to build object path.');
     }
+    const cleanUuid = assertSafeSegment(uuid, 'uuid');
+    if (!/^[A-Za-z0-9_-]+$/.test(cleanUuid)) {
+        throw new Error('Valid UUID is required to build object path.');
+    }
 
     if (!extension || typeof extension !== 'string' || !extension.trim()) {
         throw new Error('File extension is required to build object path.');
     }
-
-    const cleanExt = extension.trim().replace(/^\.+/, '').toLowerCase();
+    const rawExt = assertSafeSegment(extension, 'extension');
+    const cleanExt = rawExt.replace(/^\.+/, '').toLowerCase();
+    if (!cleanExt || !/^[a-z0-9]+$/.test(cleanExt)) {
+        throw new Error('File extension is required to build object path.');
+    }
     const policy = getAssetPolicy(documentType);
     const bucket = policy.bucket;
 
@@ -54,9 +93,10 @@ const buildObjectPath = ({ documentType, uuid, extension, context = {} }) => {
             if (!context.registrationId) {
                 throw new Error('registrationId is required in context for BM01');
             }
+            const registrationId = parsePositiveIntSegment(context.registrationId, 'registrationId');
             const prefix = buildAcademicPrefix(context);
             const ver = padVersion(context.version);
-            folderPath = `${prefix}/dang-ky-${context.registrationId}/bm01/phien-ban-${ver}`;
+            folderPath = `${prefix}/dang-ky-${registrationId}/bm01/phien-ban-${ver}`;
             defaultSlug = 'de-cuong-do-an';
             break;
         }
@@ -65,9 +105,10 @@ const buildObjectPath = ({ documentType, uuid, extension, context = {} }) => {
             if (!context.registrationId) {
                 throw new Error('registrationId is required in context for BM02');
             }
+            const registrationId = parsePositiveIntSegment(context.registrationId, 'registrationId');
             const prefix = buildAcademicPrefix(context);
             const ver = padVersion(context.version);
-            folderPath = `${prefix}/dang-ky-${context.registrationId}/bm02/phien-ban-${ver}`;
+            folderPath = `${prefix}/dang-ky-${registrationId}/bm02/phien-ban-${ver}`;
             defaultSlug = 'don-dang-ky-de-tai';
             break;
         }
@@ -76,9 +117,10 @@ const buildObjectPath = ({ documentType, uuid, extension, context = {} }) => {
             if (!context.registrationId) {
                 throw new Error('registrationId is required in context for BM02_A');
             }
+            const registrationId = parsePositiveIntSegment(context.registrationId, 'registrationId');
             const prefix = buildAcademicPrefix(context);
             const ver = padVersion(context.version);
-            folderPath = `${prefix}/dang-ky-${context.registrationId}/bm02a/phien-ban-${ver}`;
+            folderPath = `${prefix}/dang-ky-${registrationId}/bm02a/phien-ban-${ver}`;
             defaultSlug = 'don-dieu-chinh-ten-de-tai';
             break;
         }
@@ -87,9 +129,10 @@ const buildObjectPath = ({ documentType, uuid, extension, context = {} }) => {
             if (!context.registrationId) {
                 throw new Error('registrationId is required in context for BM03');
             }
+            const registrationId = parsePositiveIntSegment(context.registrationId, 'registrationId');
             const prefix = buildAcademicPrefix(context);
             const ver = padVersion(context.version);
-            folderPath = `${prefix}/dang-ky-${context.registrationId}/bm03/phien-ban-${ver}`;
+            folderPath = `${prefix}/dang-ky-${registrationId}/bm03/phien-ban-${ver}`;
             defaultSlug = 'so-theo-doi-tien-do';
             break;
         }
@@ -98,9 +141,10 @@ const buildObjectPath = ({ documentType, uuid, extension, context = {} }) => {
             if (!context.registrationId) {
                 throw new Error('registrationId is required in context for CHECKPOINT_EVIDENCE');
             }
+            const registrationId = parsePositiveIntSegment(context.registrationId, 'registrationId');
             const prefix = buildAcademicPrefix(context);
-            const checkpointNum = context.checkpointNumber || context.checkpoint || 1;
-            folderPath = `${prefix}/dang-ky-${context.registrationId}/checkpoint-${checkpointNum}/minh-chung`;
+            const checkpointNum = parsePositiveIntSegment(context.checkpointNumber || context.checkpoint || 1, 'checkpointNumber');
+            folderPath = `${prefix}/dang-ky-${registrationId}/checkpoint-${checkpointNum}/minh-chung`;
             defaultSlug = 'minh-chung';
             break;
         }
@@ -109,9 +153,10 @@ const buildObjectPath = ({ documentType, uuid, extension, context = {} }) => {
             if (!context.registrationId) {
                 throw new Error('registrationId is required in context for BM04');
             }
+            const registrationId = parsePositiveIntSegment(context.registrationId, 'registrationId');
             const prefix = buildAcademicPrefix(context);
             const ver = padVersion(context.version);
-            folderPath = `${prefix}/dang-ky-${context.registrationId}/bm04/phien-ban-${ver}`;
+            folderPath = `${prefix}/dang-ky-${registrationId}/bm04/phien-ban-${ver}`;
             defaultSlug = 'phieu-nhan-xet';
             break;
         }
@@ -126,8 +171,11 @@ const buildObjectPath = ({ documentType, uuid, extension, context = {} }) => {
             if (!context.memberId) {
                 throw new Error('memberId is required in context for BM05');
             }
+            const registrationId = parsePositiveIntSegment(context.registrationId, 'registrationId');
+            const councilId = parsePositiveIntSegment(context.councilId, 'councilId');
+            const memberId = parsePositiveIntSegment(context.memberId, 'memberId');
             const prefix = buildAcademicPrefix(context);
-            folderPath = `${prefix}/dang-ky-${context.registrationId}/bm05/hoi-dong-${context.councilId}/thanh-vien-${context.memberId}`;
+            folderPath = `${prefix}/dang-ky-${registrationId}/bm05/hoi-dong-${councilId}/thanh-vien-${memberId}`;
             defaultSlug = 'phieu-cham-diem';
             break;
         }
@@ -136,9 +184,10 @@ const buildObjectPath = ({ documentType, uuid, extension, context = {} }) => {
             if (!context.registrationId) {
                 throw new Error('registrationId is required in context for REPORT_WORD');
             }
+            const registrationId = parsePositiveIntSegment(context.registrationId, 'registrationId');
             const prefix = buildAcademicPrefix(context);
             const ver = padVersion(context.version);
-            folderPath = `${prefix}/dang-ky-${context.registrationId}/luu-chieu/bao-cao-word/phien-ban-${ver}`;
+            folderPath = `${prefix}/dang-ky-${registrationId}/luu-chieu/bao-cao-word/phien-ban-${ver}`;
             defaultSlug = 'bao-cao-hoan-chinh';
             break;
         }
@@ -147,9 +196,10 @@ const buildObjectPath = ({ documentType, uuid, extension, context = {} }) => {
             if (!context.registrationId) {
                 throw new Error('registrationId is required in context for REPORT_PDF');
             }
+            const registrationId = parsePositiveIntSegment(context.registrationId, 'registrationId');
             const prefix = buildAcademicPrefix(context);
             const ver = padVersion(context.version);
-            folderPath = `${prefix}/dang-ky-${context.registrationId}/luu-chieu/bao-cao-pdf/phien-ban-${ver}`;
+            folderPath = `${prefix}/dang-ky-${registrationId}/luu-chieu/bao-cao-pdf/phien-ban-${ver}`;
             defaultSlug = 'bao-cao-hoan-chinh';
             break;
         }
@@ -158,9 +208,10 @@ const buildObjectPath = ({ documentType, uuid, extension, context = {} }) => {
             if (!context.registrationId) {
                 throw new Error('registrationId is required in context for SLIDE_PPTX');
             }
+            const registrationId = parsePositiveIntSegment(context.registrationId, 'registrationId');
             const prefix = buildAcademicPrefix(context);
             const ver = padVersion(context.version);
-            folderPath = `${prefix}/dang-ky-${context.registrationId}/luu-chieu/slide/phien-ban-${ver}`;
+            folderPath = `${prefix}/dang-ky-${registrationId}/luu-chieu/slide/phien-ban-${ver}`;
             defaultSlug = 'slide-bao-ve';
             break;
         }
@@ -169,9 +220,10 @@ const buildObjectPath = ({ documentType, uuid, extension, context = {} }) => {
             if (!context.registrationId) {
                 throw new Error('registrationId is required in context for SOURCE_ZIP');
             }
+            const registrationId = parsePositiveIntSegment(context.registrationId, 'registrationId');
             const prefix = buildAcademicPrefix(context);
             const ver = padVersion(context.version);
-            folderPath = `${prefix}/dang-ky-${context.registrationId}/luu-chieu/source-code/phien-ban-${ver}`;
+            folderPath = `${prefix}/dang-ky-${registrationId}/luu-chieu/source-code/phien-ban-${ver}`;
             defaultSlug = 'ma-nguon';
             break;
         }
@@ -180,8 +232,9 @@ const buildObjectPath = ({ documentType, uuid, extension, context = {} }) => {
             if (!context.registrationId) {
                 throw new Error('registrationId is required in context for CLEARANCE_CERTIFICATE');
             }
+            const registrationId = parsePositiveIntSegment(context.registrationId, 'registrationId');
             const prefix = buildAcademicPrefix(context);
-            folderPath = `${prefix}/dang-ky-${context.registrationId}/chung-nhan`;
+            folderPath = `${prefix}/dang-ky-${registrationId}/chung-nhan`;
             defaultSlug = 'xac-nhan-hoan-thanh';
             break;
         }
@@ -190,9 +243,10 @@ const buildObjectPath = ({ documentType, uuid, extension, context = {} }) => {
             if (!context.decisionId) {
                 throw new Error('decisionId is required in context for ASSIGNMENT_DECISION');
             }
+            const decisionId = parsePositiveIntSegment(context.decisionId, 'decisionId');
             const prefix = buildAcademicPrefix(context);
             const ver = padVersion(context.version);
-            folderPath = `${prefix}/quyet-dinh/quyet-dinh-${context.decisionId}/phien-ban-${ver}`;
+            folderPath = `${prefix}/quyet-dinh/quyet-dinh-${decisionId}/phien-ban-${ver}`;
             defaultSlug = 'quyet-dinh-giao-de-tai';
             break;
         }
@@ -201,9 +255,10 @@ const buildObjectPath = ({ documentType, uuid, extension, context = {} }) => {
             if (!context.appendixId) {
                 throw new Error('appendixId is required in context for ADJUSTMENT_APPENDIX');
             }
+            const appendixId = parsePositiveIntSegment(context.appendixId, 'appendixId');
             const prefix = buildAcademicPrefix(context);
             const ver = padVersion(context.version);
-            folderPath = `${prefix}/phu-luc/phu-luc-${context.appendixId}/phien-ban-${ver}`;
+            folderPath = `${prefix}/phu-luc/phu-luc-${appendixId}/phien-ban-${ver}`;
             defaultSlug = 'phu-luc-dieu-chinh';
             break;
         }
@@ -212,10 +267,11 @@ const buildObjectPath = ({ documentType, uuid, extension, context = {} }) => {
             if (!context.councilId) {
                 throw new Error('councilId is required in context for COUNCIL_DOCUMENT');
             }
+            const councilId = parsePositiveIntSegment(context.councilId, 'councilId');
             const prefix = buildAcademicPrefix(context);
-            const subType = toVietnameseSlug(context.subType || 'tai-lieu');
+            const subType = parseSlugSegment(context.subType || 'tai-lieu', 'subType');
             const ver = padVersion(context.version);
-            folderPath = `${prefix}/hoi-dong/hoi-dong-${context.councilId}/${subType}/phien-ban-${ver}`;
+            folderPath = `${prefix}/hoi-dong/hoi-dong-${councilId}/${subType}/phien-ban-${ver}`;
             defaultSlug = 'tai-lieu';
             break;
         }
@@ -224,9 +280,10 @@ const buildObjectPath = ({ documentType, uuid, extension, context = {} }) => {
             if (!context.userId) {
                 throw new Error('userId is required in context for USER_AVATAR');
             }
+            const userId = parsePositiveIntSegment(context.userId, 'userId');
             const statusFolder =
                 context.isReplaced || context.status === 'replaced' ? 'da-thay-the' : 'hien-tai';
-            folderPath = `nguoi-dung-${context.userId}/anh-dai-dien/${statusFolder}`;
+            folderPath = `nguoi-dung-${userId}/anh-dai-dien/${statusFolder}`;
             defaultSlug = 'anh-dai-dien';
             break;
         }
@@ -235,7 +292,7 @@ const buildObjectPath = ({ documentType, uuid, extension, context = {} }) => {
             if (!context.formCode) {
                 throw new Error('formCode is required in context for PORTAL_TEMPLATE');
             }
-            const formCode = toVietnameseSlug(context.formCode);
+            const formCode = parseSlugSegment(context.formCode, 'formCode');
             const ver = padVersion(context.version);
             folderPath = `bieu-mau-da-cong-bo/${formCode}/phien-ban-${ver}`;
             defaultSlug = 'bieu-mau';
@@ -246,8 +303,9 @@ const buildObjectPath = ({ documentType, uuid, extension, context = {} }) => {
             if (!context.announcementId) {
                 throw new Error('announcementId is required in context for PORTAL_DOCUMENT');
             }
-            const year = context.year || new Date().getFullYear();
-            folderPath = `thong-bao-da-cong-bo/nam-${year}/thong-bao-${context.announcementId}`;
+            const announcementId = parsePositiveIntSegment(context.announcementId, 'announcementId');
+            const year = parsePositiveIntSegment(context.year || new Date().getFullYear(), 'year');
+            folderPath = `thong-bao-da-cong-bo/nam-${year}/thong-bao-${announcementId}`;
             defaultSlug = 'tai-lieu-thong-bao';
             break;
         }
@@ -260,7 +318,7 @@ const buildObjectPath = ({ documentType, uuid, extension, context = {} }) => {
                 folderPath = 'thuong-hieu/background';
                 defaultSlug = 'anh-nen-cong-thong-tin';
             } else {
-                const year = context.year || new Date().getFullYear();
+                const year = parsePositiveIntSegment(context.year || new Date().getFullYear(), 'year');
                 folderPath = `hinh-anh-cong-thong-tin/nam-${year}`;
                 defaultSlug = 'hinh-anh';
             }
@@ -268,15 +326,19 @@ const buildObjectPath = ({ documentType, uuid, extension, context = {} }) => {
         }
 
         case STORED_DOCUMENT_TYPES.TEMP_STAGING: {
-            const stage = context.stage || 'cho-kiem-tra';
-            const dateStr = context.date || new Date().toISOString().slice(0, 10);
+            const stage = parseSlugSegment(context.stage || 'cho-kiem-tra', 'stage');
+            const dateStr = parseSlugSegment(context.date || new Date().toISOString().slice(0, 10), 'date');
             if (stage === 'mo-coi') {
                 folderPath = `mo-coi/ngay-${dateStr}`;
             } else {
                 if (!context.uploadSessionId) {
                     throw new Error('uploadSessionId is required in context for TEMP_STAGING');
                 }
-                folderPath = `${stage}/ngay-${dateStr}/phien-${context.uploadSessionId}`;
+                const uploadSessionId = assertSafeSegment(context.uploadSessionId, 'uploadSessionId');
+                if (!/^[A-Za-z0-9_-]+$/.test(uploadSessionId)) {
+                    throw new Error('Invalid uploadSessionId in object path context.');
+                }
+                folderPath = `${stage}/ngay-${dateStr}/phien-${uploadSessionId}`;
             }
             defaultSlug = 'tai-lieu-tam';
             break;
@@ -289,9 +351,12 @@ const buildObjectPath = ({ documentType, uuid, extension, context = {} }) => {
         }
     }
 
-    const finalSlug = customSlug ? toVietnameseSlug(customSlug) : defaultSlug;
-    const fileName = `${uuid}-${finalSlug}.${cleanExt}`;
+    const finalSlug = customSlug ? parseSlugSegment(customSlug, 'slug') : defaultSlug;
+    const fileName = `${cleanUuid}-${finalSlug}.${cleanExt}`;
     const objectKey = `${folderPath}/${fileName}`;
+    if (objectKey.includes('..') || objectKey.includes('\\') || objectKey.includes('\0')) {
+        throw new Error('Constructed object key failed safety validation.');
+    }
 
     return {
         bucket,

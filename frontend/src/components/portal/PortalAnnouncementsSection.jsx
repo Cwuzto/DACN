@@ -9,6 +9,7 @@ import {
     NotificationOutlined,
 } from '@ant-design/icons';
 import useMobileViewport from '../../hooks/useMobileViewport';
+import { getSafePortalUrl, sanitizePortalHtml } from '../../utils/portalSafety';
 
 const CATEGORY_LABELS = {
     ANNOUNCEMENT: 'Thông báo',
@@ -78,6 +79,14 @@ export default function PortalAnnouncementsSection({
 
     const featured = orderedAnnouncements[0] || null;
     const rest = orderedAnnouncements.slice(1);
+    const featuredCoverSrc = getSafePortalUrl(featured?.coverImageUrl, { allowRelative: true }) || '/tdmu-campus.jpg';
+    const featuredFileUrl = getSafePortalUrl(featured?.fileUrl, { allowRelative: true });
+    const selectedCoverSrc = getSafePortalUrl(selectedAnnouncement?.coverImageUrl, { allowRelative: true });
+    const selectedFileUrl = getSafePortalUrl(selectedAnnouncement?.fileUrl, { allowRelative: true });
+    const safeSelectedHtml = useMemo(
+        () => sanitizePortalHtml(selectedAnnouncement?.richContentHtml || selectedAnnouncement?.content || ''),
+        [selectedAnnouncement],
+    );
 
     return (
         <section id="announcements" className="scroll-mt-[72px] bg-[#F2F7F6] portal-dot-bg py-10 lg:py-14">
@@ -124,7 +133,7 @@ export default function PortalAnnouncementsSection({
                             >
                                 <div className="relative lg:col-span-5 bg-[#0b3f3c] min-h-[220px] lg:min-h-[260px] overflow-hidden">
                                     <img
-                                        src={featured.coverImageUrl || '/tdmu-campus.jpg'}
+                                        src={featuredCoverSrc}
                                         alt={featured.title}
                                         onError={(e) => {
                                             if (!e.currentTarget.src.endsWith('/tdmu-campus.jpg')) {
@@ -176,7 +185,7 @@ export default function PortalAnnouncementsSection({
 
                                     <div className="mt-5 pt-4 border-t border-slate-100 flex flex-wrap items-center justify-between gap-3">
                                         <span className="inline-flex items-center gap-1.5 text-[13px] text-slate-500">
-                                            {featured.fileUrl ? (
+                                            {featuredFileUrl ? (
                                                 <>
                                                     <PaperClipOutlined className="text-[#0D9488]" />
                                                     <span className="truncate max-w-[260px]">
@@ -200,7 +209,9 @@ export default function PortalAnnouncementsSection({
                         {/* Remaining Announcements Grid */}
                         {rest.length > 0 && (
                             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                                {rest.map((ann) => (
+                                {rest.map((ann) => {
+                                    const annFileUrl = getSafePortalUrl(ann.fileUrl, { allowRelative: true });
+                                    return (
                                     <article
                                         key={ann.id}
                                         onClick={() => setSelectedAnnouncement(ann)}
@@ -237,7 +248,7 @@ export default function PortalAnnouncementsSection({
 
                                         <div className="mt-5 pt-3.5 border-t border-slate-100 flex items-center justify-between text-[13px]">
                                             <span className="text-slate-500 inline-flex items-center gap-1.5 truncate max-w-[55%]">
-                                                {ann.fileUrl && <PaperClipOutlined className="text-[#0D9488] shrink-0" />}
+                                                {annFileUrl && <PaperClipOutlined className="text-[#0D9488] shrink-0" />}
                                                 <span className="truncate">
                                                     {ann.fileName || 'Thông báo'}
                                                 </span>
@@ -248,7 +259,8 @@ export default function PortalAnnouncementsSection({
                                             </span>
                                         </div>
                                     </article>
-                                ))}
+                                    );
+                                })}
                             </div>
                         )}
                     </div>
@@ -290,21 +302,21 @@ export default function PortalAnnouncementsSection({
             >
                 {selectedAnnouncement && (
                     <div className="pt-2 space-y-5">
-                        {selectedAnnouncement.coverImageUrl && (
+                        {selectedCoverSrc && (
                             <div className="rounded-xl overflow-hidden border border-slate-200">
                                 <img
-                                    src={selectedAnnouncement.coverImageUrl}
+                                    src={selectedCoverSrc}
                                     alt={selectedAnnouncement.title}
                                     className="w-full max-h-[320px] object-cover block"
                                 />
                             </div>
                         )}
 
-                        {(selectedAnnouncement.richContentHtml || selectedAnnouncement.content) ? (
+                        {safeSelectedHtml ? (
                             <div
                                 className="portal-prose"
                                 dangerouslySetInnerHTML={{
-                                    __html: selectedAnnouncement.richContentHtml || selectedAnnouncement.content,
+                                    __html: safeSelectedHtml,
                                 }}
                             />
                         ) : (
@@ -315,7 +327,7 @@ export default function PortalAnnouncementsSection({
                             )
                         )}
 
-                        {selectedAnnouncement.fileUrl && (
+                        {selectedFileUrl && (
                             <div className="rounded-xl bg-[#F8FAF9] border border-slate-200/90 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                                 <div className="flex items-center gap-3 min-w-0">
                                     <PaperClipOutlined className="text-lg text-[#0D9488] shrink-0" />
@@ -329,7 +341,7 @@ export default function PortalAnnouncementsSection({
                                     </div>
                                 </div>
                                 <a
-                                    href={selectedAnnouncement.fileUrl}
+                                    href={selectedFileUrl}
                                     download={selectedAnnouncement.fileName || undefined}
                                     target="_blank"
                                     rel="noopener noreferrer"

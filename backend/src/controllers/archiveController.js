@@ -1006,11 +1006,10 @@ const uploadDocumentVersion = async (req, res, next) => {
         const actorId = req.user.id;
         const isOwner = req.user.role === 'STUDENT' && registration.studentId === actorId;
         const isMentor = registration.topic?.mentorId === actorId;
-        const hasAdminOrReviewScope = hasAnyCapability(req.user, [
-            PERMISSIONS.FINAL_DOCUMENT_REVIEW,
-            PERMISSIONS.ARCHIVE_ACADEMIC_AFFAIRS_REVIEW,
-            PERMISSIONS.PROJECT_OVERSIGHT_MANAGE,
-        ]);
+        const hasAdminOrReviewScope = hasInstituteArchiveScope(req.user)
+            || hasAnyCapability(req.user, [
+                PERMISSIONS.PROJECT_OVERSIGHT_MANAGE,
+            ]);
 
         if (req.user.role === 'STUDENT' && !isOwner) {
             return res.status(403).json({
@@ -1045,7 +1044,6 @@ const uploadDocumentVersion = async (req, res, next) => {
             fileName,
             fileSizeBytes,
             checksum,
-            now,
         } = req.body;
 
         let finalFileUrl = fileUrl;
@@ -1126,7 +1124,7 @@ const uploadDocumentVersion = async (req, res, next) => {
             assetId: boundAssetId,
             demoVideoExternalUrl: demoVideoExternalUrl || null,
             actorId,
-            now: now ? new Date(now) : new Date(),
+            now: new Date(),
         });
 
         await auditLog(
@@ -1168,12 +1166,11 @@ const getDefenseDossier = async (req, res, next) => {
             return res.status(400).json({ success: false, code: 'INVALID_REGISTRATION_ID', message: 'registrationId không hợp lệ.' });
         }
 
-        const hasAdminOrAcademicScope = hasAnyCapability(req.user, [
-            PERMISSIONS.ARCHIVE_ACADEMIC_AFFAIRS_REVIEW,
-            PERMISSIONS.FINAL_DOCUMENT_REVIEW,
-            PERMISSIONS.VIEW_PROJECT_OVERSIGHT,
-            PERMISSIONS.PROJECT_OVERSIGHT_MANAGE,
-        ]);
+        const hasAdminOrAcademicScope = hasInstituteArchiveScope(req.user)
+            || hasAnyCapability(req.user, [
+                PERMISSIONS.VIEW_PROJECT_OVERSIGHT,
+                PERMISSIONS.PROJECT_OVERSIGHT_MANAGE,
+            ]);
 
         if (!hasAdminOrAcademicScope) {
             const registration = await prisma.topicRegistration.findUnique({
@@ -1249,8 +1246,7 @@ const captureDefenseZeroHourSnapshot = async (req, res, next) => {
             return res.status(400).json({ success: false, code: 'INVALID_REGISTRATION_ID', message: 'registrationId không hợp lệ.' });
         }
 
-        const capturedAt = req.body.capturedAt ? new Date(req.body.capturedAt) : undefined;
-        const snapshot = await defenseDossierService.captureDefenseZeroHourSnapshot(registrationId, { capturedAt });
+        const snapshot = await defenseDossierService.captureDefenseZeroHourSnapshot(registrationId, { capturedAt: undefined });
 
         await auditLog(
             req.user.id,
@@ -1286,8 +1282,7 @@ const closeArchiveWindow = async (req, res, next) => {
             return res.status(400).json({ success: false, code: 'INVALID_REGISTRATION_ID', message: 'registrationId không hợp lệ.' });
         }
 
-        const closedAt = req.body.closedAt ? new Date(req.body.closedAt) : undefined;
-        const result = await defenseDossierService.closeArchiveWindowAtDay15(registrationId, { closedAt });
+        const result = await defenseDossierService.closeArchiveWindowAtDay15(registrationId, { closedAt: undefined });
 
         await auditLog(
             req.user.id,

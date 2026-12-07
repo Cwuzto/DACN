@@ -2,6 +2,7 @@ const crypto = require('crypto');
 const prisma = require('../config/database');
 const { transitionRegistration, WorkflowTransitionError } = require('./registrationTransitionService');
 const { validateAcademicScope } = require('./academicScopeService');
+const { normalizePermissionCode } = require('../auth/permissionCatalog');
 const { roundDefenseScoreOneDecimal } = require('../utils/defenseTimeWindowUtils');
 const { resolveEffectiveTopicTitle } = require('./topicTitleResolverService');
 const { resolveActiveScoringMembers } = require('./defenseScoringService');
@@ -336,6 +337,94 @@ async function createResultPublication({ semesterId, actorId, actor, type, publi
             include: { items: true },
         });
         if (replay) return { publication: replay, idempotent: true };
+
+        const scopeNow = options.now || new Date();
+        if (effectiveActorId && typeof tx?.user?.findUnique === 'function') {
+            const dbActor = await tx.user.findUnique({
+                where: { id: effectiveActorId },
+                select: {
+                    id: true,
+                    permissionGroups: {
+                        select: {
+                            permissionGroup: {
+                                select: {
+                                    code: true,
+                                    permissions: {
+                                        select: { permission: { select: { code: true } } },
+                                    },
+                                },
+                            },
+                        },
+                    },
+                },
+            });
+            const hasPermGroupData = Array.isArray(dbActor?.permissionGroups) && (
+                dbActor.permissionGroups.length === 0
+                || dbActor.permissionGroups.some((g) => Array.isArray(g?.permissionGroup?.permissions))
+            );
+            if (hasPermGroupData) {
+                const basePerms = new Set();
+                for (const g of dbActor.permissionGroups) {
+                    for (const p of (g?.permissionGroup?.permissions || [])) {
+                        const norm = normalizePermissionCode(p?.permission?.code || p?.code);
+                        if (norm) basePerms.add(norm);
+                    }
+                }
+                if (!basePerms.has('RESULT_PUBLICATION_PUBLISH')) {
+                    const matchingDelegation = typeof tx?.academicDelegation?.findFirst === 'function'
+                        ? await tx.academicDelegation.findFirst({
+                            where: {
+                                delegateeId: effectiveActorId,
+                                capabilityCode: 'RESULT_PUBLICATION_PUBLISH',
+                                status: 'ACTIVE',
+                                effectiveFrom: { lte: scopeNow },
+                                effectiveTo: { gte: scopeNow },
+                                OR: [{ semesterId: null }, { semesterId: Number(semesterId) }],
+                            },
+                            select: { id: true, semesterId: true },
+                        })
+                        : null;
+                    const validDelegation = Boolean(
+                        matchingDelegation
+                        && (
+                            matchingDelegation.semesterId === null
+                            || matchingDelegation.semesterId === undefined
+                            || Number(matchingDelegation.semesterId) === Number(semesterId)
+                        )
+                    );
+                    if (!validDelegation) {
+                        const err = new WorkflowTransitionError(
+                            'DELEGATION_SCOPE_MISMATCH',
+                            403,
+                            'Người thực hiện không có thẩm quyền công bố kết quả cho học kỳ này hoặc ủy quyền đã hết hiệu lực.',
+                        );
+                        err.statusCode = 403;
+                        throw err;
+                    }
+                }
+            }
+        } else if (actor && (Array.isArray(actor.basePermissions) || (Array.isArray(actor.activeDelegations) && actor.activeDelegations.length > 0))) {
+            const basePerms = new Set((actor.basePermissions || []).map((c) => normalizePermissionCode(c) || c));
+            if (!basePerms.has('RESULT_PUBLICATION_PUBLISH')) {
+                const hasMatchingDelegation = (actor.activeDelegations || []).some((d) => {
+                    const normCode = normalizePermissionCode(d.capabilityCode) || d.capabilityCode;
+                    if (normCode !== 'RESULT_PUBLICATION_PUBLISH') return false;
+                    if (d.semesterId !== null && d.semesterId !== undefined && Number(d.semesterId) !== Number(semesterId)) {
+                        return false;
+                    }
+                    return true;
+                });
+                if (!hasMatchingDelegation) {
+                    const err = new WorkflowTransitionError(
+                        'DELEGATION_SCOPE_MISMATCH',
+                        403,
+                        'Người thực hiện không có thẩm quyền công bố kết quả cho học kỳ này hoặc ủy quyền đã hết hiệu lực.',
+                    );
+                    err.statusCode = 403;
+                    throw err;
+                }
+            }
+        }
 
         const previousPublication = previousPublicationId
             ? await tx.resultPublication.findUnique({ where: { id: Number(previousPublicationId) }, select: { id: true, semesterId: true } })

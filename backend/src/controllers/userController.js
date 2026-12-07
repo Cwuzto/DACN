@@ -1,11 +1,38 @@
 const bcrypt = require('bcryptjs');
 const prisma = require('../config/database');
 const { clearAuthCache } = require('../middlewares/auth');
+const { closeUserConnections } = require('../services/realtimeNotificationHub');
 const { COMPLETED_GRADUATION_STATUSES } = require('../utils/studentAccountRestriction');
 const { getMentorMaxSlots } = require('../constants/mentorCapacity');
 const { validateStudentPayload, normalizeStudentPayload } = require('../services/studentProfileService');
 const { normalizeExpertiseAreas } = require('../services/lecturerExpertiseService');
 const { normalizeLecturerDepartment } = require('../constants/academicUnits');
+const { hasAnyCapability } = require('../auth/capabilityResolver');
+const { PERMISSIONS } = require('../constants/permissions');
+
+const hasAcademicAdminAuthority = (actor) => {
+    if (hasAnyCapability(actor, PERMISSIONS.PERMISSION_ASSIGN_ACADEMIC)) {
+        return true;
+    }
+    const userGroupCodes = Array.isArray(actor?.permissionGroups)
+        ? actor.permissionGroups
+              .map((g) => (typeof g === 'string' ? g : g?.code || g?.permissionGroup?.code))
+              .filter(Boolean)
+        : [];
+    const userPermissions = Array.isArray(actor?.permissions)
+        ? actor.permissions
+              .map((p) => (typeof p === 'string' ? p : p?.code || p?.permission?.code))
+              .filter(Boolean)
+        : [];
+    return (
+        userPermissions.includes(PERMISSIONS.PERMISSION_ASSIGN_ACADEMIC) ||
+        userGroupCodes.includes('VIEN_TRUONG')
+    );
+};
+
+const targetBelongsToVienTruong = (user) =>
+    Array.isArray(user?.permissionGroups) &&
+    user.permissionGroups.some((pg) => (pg?.permissionGroup?.code || pg?.code) === 'VIEN_TRUONG');
 
 const generateUserCode = async (role) => {
     let prefix = 'US';
@@ -57,33 +84,46 @@ const generateUserCode = async (role) => {
 const getAllUsers = async (req, res, next) => {
     try {
         const { role, search, status, accountRestricted, page = 1, limit = 10 } = req.query;
-        const skip = (parseInt(page) - 1) * parseInt(limit);
+        const hasFullUserRead = hasAnyCapability(req.user, [
+            PERMISSIONS.VIEW_USERS,
+            PERMISSIONS.USER_MANAGE,
+            PERMISSIONS.NOTIFICATION_MANAGE,
+        ]);
+
+        const parsedPage = Math.max(parseInt(page, 10) || 1, 1);
+        const rawLimit = parseInt(limit, 10) || 10;
+        const parsedLimit = hasFullUserRead ? Math.max(rawLimit, 1) : Math.min(Math.max(rawLimit, 1), 100);
+        const skip = (parsedPage - 1) * parsedLimit;
 
         const conditions = [];
 
-        if (role === 'ADMIN') {
-            conditions.push({
-                OR: [
-                    { role: 'ADMIN' },
-                    {
-                        permissionGroups: {
-                            some: {
-                                permissionGroup: {
-                                    code: { in: ['VIEN_TRUONG', 'GIAO_VU'] },
+        if (!hasFullUserRead) {
+            conditions.push({ role: 'LECTURER' }, { isActive: true });
+        } else {
+            if (role === 'ADMIN') {
+                conditions.push({
+                    OR: [
+                        { role: 'ADMIN' },
+                        {
+                            permissionGroups: {
+                                some: {
+                                    permissionGroup: {
+                                        code: { in: ['VIEN_TRUONG', 'GIAO_VU'] },
+                                    },
                                 },
                             },
                         },
-                    },
-                ],
-            });
-        } else if (role) {
-            conditions.push({ role });
-        }
+                    ],
+                });
+            } else if (role) {
+                conditions.push({ role });
+            }
 
-        if (status === 'active') {
-            conditions.push({ isActive: true });
-        } else if (status === 'locked') {
-            conditions.push({ isActive: false });
+            if (status === 'active') {
+                conditions.push({ isActive: true });
+            } else if (status === 'locked') {
+                conditions.push({ isActive: false });
+            }
         }
 
         if (search) {
@@ -96,71 +136,101 @@ const getAllUsers = async (req, res, next) => {
             });
         }
 
-        const parsedAccountRestricted =
-            accountRestricted === 'true' ? true : accountRestricted === 'false' ? false : null;
-        const shouldFilterByAccountRestricted = parsedAccountRestricted !== null;
-        const canApplyRestrictedFilter = !role || role === 'STUDENT';
-        if (shouldFilterByAccountRestricted && canApplyRestrictedFilter) {
-            conditions.push(
-                parsedAccountRestricted
-                    ? {
-                          registrations: {
-                              some: {
-                                  status: { in: COMPLETED_GRADUATION_STATUSES },
+        if (hasFullUserRead) {
+            const parsedAccountRestricted =
+                accountRestricted === 'true' ? true : accountRestricted === 'false' ? false : null;
+            const shouldFilterByAccountRestricted = parsedAccountRestricted !== null;
+            const canApplyRestrictedFilter = !role || role === 'STUDENT';
+            if (shouldFilterByAccountRestricted && canApplyRestrictedFilter) {
+                conditions.push(
+                    parsedAccountRestricted
+                        ? {
+                              registrations: {
+                                  some: {
+                                      status: { in: COMPLETED_GRADUATION_STATUSES },
+                                  },
                               },
-                          },
-                      }
-                    : {
-                          registrations: {
-                              none: {
-                                  status: { in: COMPLETED_GRADUATION_STATUSES },
+                          }
+                        : {
+                              registrations: {
+                                  none: {
+                                      status: { in: COMPLETED_GRADUATION_STATUSES },
+                                  },
                               },
-                          },
-                      }
-            );
+                          }
+                );
+            }
         }
 
         const where = conditions.length > 0 ? { AND: conditions } : {};
 
+        const selectFields = hasFullUserRead
+            ? {
+                  id: true,
+                  email: true,
+                  fullName: true,
+                  code: true,
+                  role: true,
+                  department: true,
+                  academicTitle: true,
+                  expertiseAreas: true,
+                  phone: true,
+                  avatarUrl: true,
+                  isActive: true,
+                  createdAt: true,
+                  permissionGroups: {
+                      include: { permissionGroup: { select: { code: true, name: true } } },
+                  },
+                  studentProfile: {
+                      select: {
+                          studentId: true,
+                          gender: true,
+                          dateOfBirth: true,
+                          className: true,
+                          major: true,
+                          academicYear: true,
+                          placeOfBirth: true,
+                          createdAt: true,
+                          updatedAt: true,
+                      },
+                  },
+              }
+            : {
+                  id: true,
+                  fullName: true,
+                  code: true,
+                  email: true,
+                  department: true,
+                  academicTitle: true,
+                  expertiseAreas: true,
+                  avatarUrl: true,
+                  role: true,
+                  isActive: true,
+              };
+
         const [users, total] = await Promise.all([
             prisma.user.findMany({
                 where,
-                select: {
-                    id: true,
-                    email: true,
-                    fullName: true,
-                    code: true,
-                    role: true,
-                    department: true,
-                    academicTitle: true,
-                    expertiseAreas: true,
-                    phone: true,
-                    avatarUrl: true,
-                    isActive: true,
-                    createdAt: true,
-                    permissionGroups: {
-                        include: { permissionGroup: { select: { code: true, name: true } } },
-                    },
-                    studentProfile: {
-                        select: {
-                            studentId: true,
-                            gender: true,
-                            dateOfBirth: true,
-                            className: true,
-                            major: true,
-                            academicYear: true,
-                            placeOfBirth: true,
-                            createdAt: true,
-                            updatedAt: true,
-                        },
-                    },
-                },
+                select: selectFields,
                 skip,
-                take: parseInt(limit),
+                take: parsedLimit,
                 orderBy: { createdAt: 'desc' },
             }),
             prisma.user.count({ where }),
         ]);
+
+        if (!hasFullUserRead) {
+            return res.json({
+                success: true,
+                data: users,
+                pagination: {
+                    total,
+                    page: parsedPage,
+                    limit: parsedLimit,
+                    totalPages: Math.ceil(total / parsedLimit),
+                },
+            });
+        }
 
         let usersWithFlags = users.map((u) => ({
             ...u,
@@ -191,9 +261,9 @@ const getAllUsers = async (req, res, next) => {
             data: usersWithFlags,
             pagination: {
                 total,
-                page: parseInt(page),
-                limit: parseInt(limit),
-                totalPages: Math.ceil(total / parseInt(limit)),
+                page: parsedPage,
+                limit: parsedLimit,
+                totalPages: Math.ceil(total / parsedLimit),
             },
         });
     } catch (error) {
@@ -368,6 +438,15 @@ const createUser = async (req, res, next) => {
             return res.status(400).json({
                 success: false,
                 message: 'Vui lòng nhập đầy đủ: email, họ tên, vai trò.',
+            });
+        }
+
+        if (role === 'ADMIN' && !hasAcademicAdminAuthority(req.user)) {
+            return res.status(403).json({
+                success: false,
+                code: 'FORBIDDEN',
+                error: 'FORBIDDEN',
+                message: 'Quản trị viên kỹ thuật không có thẩm quyền tạo người dùng với vai trò Quản trị viên',
             });
         }
 
@@ -767,8 +846,11 @@ const updateUser = async (req, res, next) => {
                 };
             });
 
-            if (isRoleChanged) {
+            if (isRoleChanged || existing.department !== null) {
                 clearAuthCache(existing.id);
+            }
+            if (isRoleChanged) {
+                closeUserConnections(existing.id, 4001, 'Account updated');
             }
 
             return res.json({ success: true, message: 'Cập nhật người dùng thành công.', data: updated });
@@ -846,8 +928,13 @@ const updateUser = async (req, res, next) => {
             return user;
         });
 
-        if (isRoleChanged) {
+        const isDepartmentChanged = department !== undefined && updated.department !== existing.department;
+        const isActiveChanged = typeof updated.isActive === 'boolean' && updated.isActive !== existing.isActive;
+        if (isRoleChanged || isDepartmentChanged || isActiveChanged) {
             clearAuthCache(existing.id);
+        }
+        if ((isActiveChanged && updated.isActive === false) || isRoleChanged) {
+            closeUserConnections(existing.id, 4001, 'Session revoked');
         }
 
         res.json({ success: true, message: 'Cập nhật người dùng thành công.', data: updated });
@@ -864,7 +951,14 @@ const toggleActive = async (req, res, next) => {
     try {
         const { id } = req.params;
 
-        const existing = await prisma.user.findUnique({ where: { id: parseInt(id) } });
+        const existing = await prisma.user.findUnique({
+            where: { id: parseInt(id) },
+            include: {
+                permissionGroups: {
+                    include: { permissionGroup: { select: { code: true } } },
+                },
+            },
+        });
         if (!existing) {
             return res.status(404).json({ success: false, message: 'Không tìm thấy người dùng.' });
         }
@@ -874,11 +968,23 @@ const toggleActive = async (req, res, next) => {
             return res.status(400).json({ success: false, message: 'Bạn không thể khóa chính tài khoản của mình.' });
         }
 
+        if (targetBelongsToVienTruong(existing) && !hasAnyCapability(req.user, PERMISSIONS.PERMISSION_ASSIGN_ACADEMIC)) {
+            return res.status(403).json({
+                success: false,
+                code: 'FORBIDDEN_ACADEMIC_PROTECTED',
+                message: 'Không có thẩm quyền khóa hoặc mở khóa tài khoản Viện trưởng.',
+            });
+        }
+
         const user = await prisma.user.update({
             where: { id: parseInt(id) },
             data: { isActive: !existing.isActive },
             select: { id: true, fullName: true, isActive: true },
         });
+        clearAuthCache(existing.id);
+        if (!user.isActive) {
+            closeUserConnections(existing.id, 4001, 'Account locked');
+        }
 
         res.json({
             success: true,
@@ -898,7 +1004,14 @@ const deleteUser = async (req, res, next) => {
     try {
         const { id } = req.params;
 
-        const existing = await prisma.user.findUnique({ where: { id: parseInt(id) } });
+        const existing = await prisma.user.findUnique({
+            where: { id: parseInt(id) },
+            include: {
+                permissionGroups: {
+                    include: { permissionGroup: { select: { code: true } } },
+                },
+            },
+        });
         if (!existing) {
             return res.status(404).json({ success: false, message: 'Không tìm thấy người dùng.' });
         }
@@ -908,7 +1021,17 @@ const deleteUser = async (req, res, next) => {
             return res.status(400).json({ success: false, message: 'Bạn không thể xóa chính tài khoản của mình.' });
         }
 
+        if (targetBelongsToVienTruong(existing) && !hasAnyCapability(req.user, PERMISSIONS.PERMISSION_ASSIGN_ACADEMIC)) {
+            return res.status(403).json({
+                success: false,
+                code: 'FORBIDDEN_ACADEMIC_PROTECTED',
+                message: 'Không có thẩm quyền xóa tài khoản Viện trưởng.',
+            });
+        }
+
         await prisma.user.delete({ where: { id: parseInt(id) } });
+        clearAuthCache(existing.id);
+        closeUserConnections(existing.id, 4001, 'Account deleted');
 
         res.json({ success: true, message: `Đã xóa người dùng: ${existing.fullName}.` });
     } catch (error) {
@@ -931,16 +1054,36 @@ const resetPassword = async (req, res, next) => {
     try {
         const { id } = req.params;
 
-        const existing = await prisma.user.findUnique({ where: { id: parseInt(id) } });
+        const existing = await prisma.user.findUnique({
+            where: { id: parseInt(id) },
+            include: {
+                permissionGroups: {
+                    include: { permissionGroup: { select: { code: true } } },
+                },
+            },
+        });
         if (!existing) {
             return res.status(404).json({ success: false, message: 'Không tìm thấy người dùng.' });
+        }
+
+        if (targetBelongsToVienTruong(existing) && !hasAnyCapability(req.user, PERMISSIONS.PERMISSION_ASSIGN_ACADEMIC)) {
+            return res.status(403).json({
+                success: false,
+                code: 'FORBIDDEN_ACADEMIC_PROTECTED',
+                message: 'Không có thẩm quyền đặt lại mật khẩu tài khoản Viện trưởng.',
+            });
         }
 
         const hashedPassword = await bcrypt.hash(existing.code, 10);
         await prisma.user.update({
             where: { id: parseInt(id) },
-            data: { passwordHash: hashedPassword },
+            data: {
+                passwordHash: hashedPassword,
+                permissionVersion: { increment: 1 },
+            },
         });
+        clearAuthCache(existing.id);
+        closeUserConnections(existing.id, 4001, 'Password reset');
 
         res.json({
             success: true,

@@ -1,5 +1,6 @@
 const prisma = require('../config/database');
 const { auditLog } = require('../services/auditLogService');
+const capabilityResolver = require('../auth/capabilityResolver');
 const { LECTURER_DEPARTMENTS, STUDENT_MAJORS } = require('../constants/academicUnits');
 
 const CODE_REGEX = /^[A-Z0-9_-]{2,20}$/;
@@ -122,8 +123,6 @@ const ensureDefaultAcademicUnits = async () => {
 
 const listProjectCatalogs = async (req, res, next) => {
     try {
-        await ensureDefaultProjectCatalog();
-
         const includeInactive = String(req.query.includeInactive).toLowerCase() === 'true';
         const where = includeInactive ? {} : { isActive: true };
 
@@ -393,8 +392,6 @@ const deleteProjectCatalog = async (req, res, next) => {
 
 const listAcademicUnits = async (req, res, next) => {
     try {
-        await ensureDefaultAcademicUnits();
-
         const rawType = req.query.type ? String(req.query.type).trim().toUpperCase() : null;
         if (rawType && !VALID_ACADEMIC_UNIT_TYPES.has(rawType)) {
             return res.status(400).json({
@@ -651,6 +648,10 @@ const updateAcademicUnit = async (req, res, next) => {
                         where: { department: existing.name },
                         data: { department: data.name },
                     });
+                    await tx.academicDelegation.updateMany({
+                        where: { department: existing.name },
+                        data: { department: data.name },
+                    });
                 } else if (existing.type === 'MAJOR') {
                     await tx.studentProfile.updateMany({
                         where: { major: existing.name },
@@ -661,6 +662,10 @@ const updateAcademicUnit = async (req, res, next) => {
 
             return record;
         });
+
+        if (nameChanged && data.name && existing.type === 'DEPARTMENT') {
+            capabilityResolver.clearAuthCache();
+        }
 
         const usageCount = updated.type === 'DEPARTMENT'
             ? await prisma.user.count({ where: { department: updated.name } })

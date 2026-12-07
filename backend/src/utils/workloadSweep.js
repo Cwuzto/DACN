@@ -214,10 +214,13 @@ function sweepIntervals(intervals = []) {
 
 /**
  * Validates planned quota capacity across existing and proposed assignments.
+ * Fails closed if any proposed plannedQuota is out of [1, MAX_WORKLOAD_CAPACITY]
+ * or any non-CLOSED assignment has missing/invalid/non-positive semester dates.
  *
  * @param {Object} params
  * @param {Array<Object>} [params.existingAssignments=[]]
- * @param {Object} [params.newAssignment=null]
+ * @param {Object|null} [params.newAssignment=null]
+ * @param {Array<Object>|null} [params.newAssignments=null]
  * @returns {{
  *   valid: boolean,
  *   peakQuota: number,
@@ -226,41 +229,108 @@ function sweepIntervals(intervals = []) {
  *   message?: string
  * }}
  */
-function validatePlannedQuotaSweep({ existingAssignments = [], newAssignment = null } = {}) {
-  // Exclude CLOSED assignments and exclude the assignment matching newAssignment.id if updating
-  const filteredExisting = existingAssignments.filter(assignment => {
-    if (!assignment) return false;
-    if (assignment.status === 'CLOSED') return false;
-    if (newAssignment && newAssignment.id && assignment.id === newAssignment.id) {
+function extractAssignmentInterval(assignment, defaultRoundName = 'Không xác định') {
+  const sem = assignment.semester || assignment;
+  const rawStart = sem.startDate || assignment.startDate;
+  const rawEnd = sem.endDate || assignment.endDate;
+  const roundName = sem.name || assignment.roundName || assignment.semesterName || assignment.name || defaultRoundName;
+
+  const startMs = rawStart ? new Date(rawStart).getTime() : NaN;
+  const endMs = rawEnd ? new Date(rawEnd).getTime() : NaN;
+  if (!rawStart || !rawEnd || Number.isNaN(startMs) || Number.isNaN(endMs) || endMs <= startMs) {
+    return { valid: false, roundName };
+  }
+
+  const weight = assignment.plannedQuota !== undefined ? Number(assignment.plannedQuota) : MAX_WORKLOAD_CAPACITY;
+  return {
+    valid: true,
+    interval: {
+      start: rawStart,
+      end: rawEnd,
+      weight,
+      roundName
+    }
+  };
+}
+
+function validatePlannedQuotaSweep({ existingAssignments = [], newAssignment = null, newAssignments = null } = {}) {
+  const proposedAssignments = Array.isArray(newAssignments)
+    ? newAssignments.filter(Boolean)
+    : (newAssignment ? [newAssignment] : []);
+
+  for (const proposed of proposedAssignments) {
+    if (proposed.plannedQuota !== undefined) {
+      const quota = Number(proposed.plannedQuota);
+      if (!Number.isInteger(quota) || quota < 1 || quota > MAX_WORKLOAD_CAPACITY) {
+        return {
+          valid: false,
+          peakQuota: Number.isFinite(quota) ? quota : 0,
+          conflictingRounds: [],
+          peakInterval: null,
+          message: `Định mức phân công (plannedQuota) phải là số nguyên từ 1 đến ${MAX_WORKLOAD_CAPACITY}.`
+        };
+      }
+    }
+  }
+
+  const proposedIds = new Set(proposedAssignments.map(p => p.id).filter(Boolean));
+  const proposedKeys = new Set(
+    proposedAssignments
+      .filter(p => p.semesterId && p.projectCatalogId)
+      .map(p => `${p.semesterId}:${p.projectCatalogId}`)
+  );
+
+  // Baseline peak across all existing non-CLOSED assignments before proposed changes
+  const allExistingNonClosed = existingAssignments.filter(a => a && a.status !== 'CLOSED');
+  const baselineIntervals = [];
+  for (const assignment of allExistingNonClosed) {
+    const extracted = extractAssignmentInterval(assignment, 'Không xác định');
+    if (extracted.valid) {
+      baselineIntervals.push(extracted.interval);
+    }
+  }
+  const baselineResult = sweepIntervals(baselineIntervals);
+  const currentPeak = baselineResult.peakLoad;
+
+  // Exclude CLOSED assignments and any existing assignment being replaced by proposedAssignments
+  const filteredExisting = allExistingNonClosed.filter(assignment => {
+    if (assignment.id && proposedIds.has(assignment.id)) {
+      return false;
+    }
+    if (assignment.semesterId && assignment.projectCatalogId && proposedKeys.has(`${assignment.semesterId}:${assignment.projectCatalogId}`)) {
       return false;
     }
     return true;
   });
 
-  const existingIntervals = filteredExisting.map(assignment => {
-    const sem = assignment.semester || assignment;
-    return {
-      start: sem.startDate || assignment.startDate,
-      end: sem.endDate || assignment.endDate,
-      weight: assignment.plannedQuota !== undefined ? Number(assignment.plannedQuota) : MAX_WORKLOAD_CAPACITY,
-      roundName: sem.name || assignment.roundName || assignment.semesterName || assignment.name || 'Không xác định'
-    };
-  });
+  const allIntervals = [];
+  for (const assignment of filteredExisting) {
+    const extracted = extractAssignmentInterval(assignment, 'Không xác định');
+    if (!extracted.valid) {
+      return {
+        valid: false,
+        peakQuota: currentPeak,
+        conflictingRounds: [extracted.roundName],
+        peakInterval: null,
+        message: `Thời gian học kỳ (${extracted.roundName}) không hợp lệ hoặc chưa được cấu hình để kiểm tra định mức.`
+      };
+    }
+    allIntervals.push(extracted.interval);
+  }
 
-  // Calculate baseline peak before newAssignment
-  const baselineResult = sweepIntervals(existingIntervals);
-  const currentPeak = baselineResult.peakLoad;
-
-  const allIntervals = [...existingIntervals];
-
-  if (newAssignment && newAssignment.status !== 'CLOSED') {
-    const sem = newAssignment.semester || newAssignment;
-    allIntervals.push({
-      start: sem.startDate || newAssignment.startDate,
-      end: sem.endDate || newAssignment.endDate,
-      weight: newAssignment.plannedQuota !== undefined ? Number(newAssignment.plannedQuota) : MAX_WORKLOAD_CAPACITY,
-      roundName: sem.name || newAssignment.roundName || newAssignment.semesterName || newAssignment.name || 'Đợt mới'
-    });
+  for (const proposed of proposedAssignments) {
+    if (proposed.status === 'CLOSED') continue;
+    const extracted = extractAssignmentInterval(proposed, 'Đợt mới');
+    if (!extracted.valid) {
+      return {
+        valid: false,
+        peakQuota: currentPeak,
+        conflictingRounds: [extracted.roundName],
+        peakInterval: null,
+        message: `Thời gian học kỳ (${extracted.roundName}) không hợp lệ hoặc chưa được cấu hình để kiểm tra định mức.`
+      };
+    }
+    allIntervals.push(extracted.interval);
   }
 
   const combinedResult = sweepIntervals(allIntervals);

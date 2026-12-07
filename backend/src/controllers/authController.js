@@ -1,8 +1,9 @@
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const prisma = require('../config/database');
-const { resolveUserCapabilities } = require('../auth/capabilityResolver');
-const { normalizeLecturerDepartment } = require('../constants/academicUnits');
+const { resolveUserCapabilities, clearAuthCache } = require('../auth/capabilityResolver');
+const { computePasswordFingerprint } = require('../auth/passwordFingerprint');
+const { issueWsTicket, closeUserConnections } = require('../services/realtimeNotificationHub');
 
 /**
  * POST /api/auth/login
@@ -69,6 +70,10 @@ const login = async (req, res, next) => {
         if (typeof identity.permissionVersion === 'number') {
             tokenPayload.permissionVersion = identity.permissionVersion;
         }
+        const pwdFp = computePasswordFingerprint(user.passwordHash);
+        if (pwdFp) {
+            tokenPayload.pwdFp = pwdFp;
+        }
         const token = jwt.sign(
             tokenPayload,
             process.env.JWT_SECRET,
@@ -108,10 +113,30 @@ const login = async (req, res, next) => {
  */
 const getMe = async (req, res, next) => {
     try {
+        let currentPwdFp = null;
+        if (prisma.user?.findUnique && req.user?.id) {
+            const authRecord = await prisma.user.findUnique({
+                where: { id: req.user.id },
+                select: { passwordHash: true },
+            });
+            currentPwdFp = computePasswordFingerprint(authRecord?.passwordHash);
+        }
+
+        const tokenPwdFp = req.authTokenPayload?.pwdFp;
+        if (tokenPwdFp && currentPwdFp && tokenPwdFp !== currentPwdFp) {
+            return res.status(401).json({
+                success: false,
+                message: 'Mật khẩu đã được thay đổi. Vui lòng đăng nhập lại.',
+            });
+        }
+
         const expiresIn = process.env.JWT_EXPIRES_IN || '1d';
         const tokenPayload = { userId: req.user.id, role: req.user.role };
         if (typeof req.user.permissionVersion === 'number') {
             tokenPayload.permissionVersion = req.user.permissionVersion;
+        }
+        if (currentPwdFp) {
+            tokenPayload.pwdFp = currentPwdFp;
         }
         const token = jwt.sign(
             tokenPayload,
@@ -167,8 +192,13 @@ const changePassword = async (req, res, next) => {
         const hashedPassword = await bcrypt.hash(newPassword, 10);
         await prisma.user.update({
             where: { id: req.user.id },
-            data: { passwordHash: hashedPassword },
+            data: {
+                passwordHash: hashedPassword,
+                permissionVersion: { increment: 1 },
+            },
         });
+        clearAuthCache(req.user.id);
+        closeUserConnections(req.user.id, 4001, 'Password changed');
 
         res.json({
             success: true,
@@ -185,7 +215,7 @@ const changePassword = async (req, res, next) => {
  */
 const updateProfile = async (req, res, next) => {
     try {
-        const { avatarUrl, avatar, avatarAssetId, phone, department } = req.body;
+        const { avatarUrl, avatar, avatarAssetId, phone } = req.body;
 
         // Chỉ cho phép cập nhật các trường an toàn
         const updateData = {};
@@ -218,27 +248,6 @@ const updateProfile = async (req, res, next) => {
 
         if (phone !== undefined) {
             updateData.phone = phone;
-        }
-
-        // Sinh viên tuyệt đối không thể tự đổi department hay thông tin học vụ
-        if (req.user?.role !== 'STUDENT' && department !== undefined) {
-            if (req.user?.role === 'LECTURER') {
-                const trimmedDept = department === null ? '' : String(department).trim();
-                if (trimmedDept) {
-                    const canonicalDept = normalizeLecturerDepartment(trimmedDept);
-                    if (!canonicalDept) {
-                        return res.status(400).json({
-                            success: false,
-                            message: 'Bộ môn không hợp lệ. Vui lòng chọn: Công Nghệ Thông Tin hoặc Hệ thống Thông tin.',
-                        });
-                    }
-                    updateData.department = canonicalDept;
-                } else {
-                    updateData.department = null;
-                }
-            } else {
-                updateData.department = department;
-            }
         }
 
         const isStudent = req.user?.role === 'STUDENT';
@@ -284,4 +293,49 @@ const updateProfile = async (req, res, next) => {
     }
 };
 
-module.exports = { login, getMe, changePassword, updateProfile };
+/**
+ * POST /api/auth/ws-ticket
+ * Cấp vé WebSocket ngắn hạn 1 lần cho phiên đã xác thực
+ */
+const issueWsTicketHandler = async (req, res, next) => {
+    try {
+        let currentPwdFp = null;
+        if (prisma.user?.findUnique && req.user?.id) {
+            const authRecord = await prisma.user.findUnique({
+                where: { id: req.user.id },
+                select: { passwordHash: true, isActive: true },
+            });
+            if (!authRecord || authRecord.isActive === false) {
+                return res.status(401).json({
+                    success: false,
+                    message: 'Tài khoản không tồn tại hoặc đã bị vô hiệu hoá.',
+                });
+            }
+            currentPwdFp = computePasswordFingerprint(authRecord.passwordHash);
+        }
+
+        const tokenPwdFp = req.authTokenPayload?.pwdFp;
+        if (tokenPwdFp && currentPwdFp && tokenPwdFp !== currentPwdFp) {
+            return res.status(401).json({
+                success: false,
+                message: 'Mật khẩu đã được thay đổi. Vui lòng đăng nhập lại.',
+            });
+        }
+
+        const ticketData = issueWsTicket({
+            userId: req.user.id,
+            role: req.user.role,
+            permissionVersion: req.user.permissionVersion,
+            pwdFp: currentPwdFp || tokenPwdFp || null,
+        });
+
+        return res.json({
+            success: true,
+            data: ticketData,
+        });
+    } catch (error) {
+        next(error);
+    }
+};
+
+module.exports = { login, getMe, changePassword, updateProfile, issueWsTicket: issueWsTicketHandler };

@@ -9,7 +9,13 @@ router.use(authenticate);
 router.post('/', authorizePermission(PERMISSIONS.BM03_SUBMIT), taskController.createTask);
 router.get(
     '/registration/:id',
-    authorizePermission(PERMISSIONS.VIEW_MY_SUBMISSIONS, PERMISSIONS.BM03_REVIEW),
+    authorizePermission(
+        PERMISSIONS.VIEW_MY_SUBMISSIONS,
+        PERMISSIONS.VIEW_MY_REGISTRATION,
+        PERMISSIONS.BM03_REVIEW,
+        PERMISSIONS.VIEW_PROJECT_OVERSIGHT,
+        PERMISSIONS.PROJECT_OVERSIGHT_MANAGE,
+    ),
     taskController.getTasksByRegistration,
 );
 router.post(
@@ -24,12 +30,12 @@ router.post(
 );
 router.patch(
     '/:id/status',
-    authorizePermission(PERMISSIONS.BM03_SUBMIT),
+    authorizePermission(PERMISSIONS.BM03_SUBMIT, PERMISSIONS.PROJECT_OVERSIGHT_MANAGE),
     taskController.updateTaskStatus,
 );
 router.post(
     '/remind',
-    authorizePermission(PERMISSIONS.BM03_SUBMIT),
+    authorizePermission(PERMISSIONS.BM03_SUBMIT, PERMISSIONS.PROJECT_OVERSIGHT_MANAGE),
     taskController.remindTasks,
 );
 

@@ -400,7 +400,22 @@ async function getAppendicesByDecision(decisionId, options = {}) {
     return db.titleAdjustmentAppendix.findMany({
         where: { decisionId: Number(decisionId) },
         include: {
-            items: true,
+            items: {
+                include: {
+                    registration: {
+                        select: {
+                            id: true,
+                            studentId: true,
+                            topic: {
+                                select: {
+                                    id: true,
+                                    mentorId: true,
+                                },
+                            },
+                        },
+                    },
+                },
+            },
             issuedBy: { select: { id: true, fullName: true, code: true } },
         },
         orderBy: [{ sequenceNo: 'asc' }, { id: 'asc' }],

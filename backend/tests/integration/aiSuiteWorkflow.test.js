@@ -375,12 +375,15 @@ describe('Academic AI Suite Workflow Integration Tests (TDD)', () => {
         },
       ];
 
+      regWithAppendix.archive = {
+        dossierFiles: matchingDossierFiles,
+      };
+
       const res = await request(app)
         .post('/api/ai/cross-check-archive')
         .set('Authorization', 'Bearer student1-token')
         .send({
           registrationId: regId,
-          dossierFiles: matchingDossierFiles,
         });
 
       expect(res.status).toBe(200);
@@ -440,12 +443,15 @@ describe('Academic AI Suite Workflow Integration Tests (TDD)', () => {
         },
       ];
 
+      regWithAppendix.archive = {
+        dossierFiles: mismatchDossierFiles,
+      };
+
       const res = await request(app)
         .post('/api/ai/cross-check-archive')
         .set('Authorization', 'Bearer student1-token')
         .send({
           registrationId: regId,
-          dossierFiles: mismatchDossierFiles,
         });
 
       expect(res.status).toBe(200);
@@ -463,7 +469,17 @@ describe('Academic AI Suite Workflow Integration Tests (TDD)', () => {
     it('ensures zero-crash guarantee: all 3 endpoints return 200 OK with local_fallback provider when offline/unkeyed', async () => {
       delete process.env.GEMINI_API_KEY;
 
-      prisma.topicRegistration.findUnique.mockResolvedValue(sampleRegistration);
+      prisma.topicRegistration.findUnique.mockResolvedValue({
+        ...sampleRegistration,
+        archive: {
+          dossierFiles: [
+            {
+              fileName: 'BaoCao.pdf',
+              extractedTitle: sampleRegistration.topic.title,
+            },
+          ],
+        },
+      });
       prisma.topic.findMany.mockResolvedValue([
         {
           id: 501,
@@ -505,12 +521,6 @@ describe('Academic AI Suite Workflow Integration Tests (TDD)', () => {
         .set('Authorization', 'Bearer student1-token')
         .send({
           registrationId: 101,
-          dossierFiles: [
-            {
-              fileName: 'BaoCao.pdf',
-              extractedTitle: sampleRegistration.topic.title,
-            },
-          ],
         });
 
       expect(res3.status).toBe(200);

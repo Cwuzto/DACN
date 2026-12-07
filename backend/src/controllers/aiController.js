@@ -12,6 +12,83 @@ const { enrichDossierFilesWithText } = require('../services/ai/archivalFileExtra
 const { resolveEffectiveTopicTitle } = require('../services/topicTitleResolverService');
 const { hasAnyCapability } = require('../auth/capabilityResolver');
 const { PERMISSIONS } = require('../constants/permissions');
+const {
+  sanitizeChatHistory,
+  DEFAULT_MAX_CHAT_MESSAGE_CHARS,
+} = require('../services/ai/promptSanitizer');
+
+/**
+ * Verify StoredAsset access before reading aiCache or extracting PDF text.
+ * Returns a 403 response descriptor on forbidden/TAM/cross-registration access.
+ * @param {{ assetId?: string|null, fileUrl?: string|null, actor?: object, registration?: object|null, dbFileUrls?: Array<string> }} params
+ * @returns {Promise<{ status: number, body: object } | null>}
+ */
+async function verifyAssetAccessBeforeCache({
+  assetId,
+  fileUrl,
+  actor,
+  registration,
+  dbFileUrls = [],
+}) {
+  let targetAssetId = assetId || null;
+
+  if (
+    !targetAssetId &&
+    fileUrl &&
+    !dbFileUrls.includes(fileUrl) &&
+    typeof bm01PdfExtractor.isAllowedSupabaseUrl === 'function' &&
+    bm01PdfExtractor.isAllowedSupabaseUrl(fileUrl) &&
+    prisma.storedAsset &&
+    typeof prisma.storedAsset.findFirst === 'function'
+  ) {
+    try {
+      const parsed = new URL(fileUrl.trim());
+      const match = parsed.pathname.match(/^\/storage\/v1\/object\/(?:public|sign|authenticated)\/[^/]+\/(.+)$/);
+      if (match && match[1]) {
+        const objectKey = decodeURIComponent(match[1]);
+        const matchedAsset = await prisma.storedAsset.findFirst({
+          where: { objectKey },
+          select: { id: true },
+        });
+        if (matchedAsset?.id) {
+          targetAssetId = matchedAsset.id;
+        }
+      }
+    } catch (_urlErr) {
+      // Ignore URL parsing issues; downstream SSRF guard handles invalid URLs
+    }
+  }
+
+  if (!targetAssetId || typeof bm01PdfExtractor.assertAssetAccess !== 'function') {
+    return null;
+  }
+
+  try {
+    await bm01PdfExtractor.assertAssetAccess({
+      assetId: targetAssetId,
+      actor,
+      registration,
+      prisma,
+    });
+    return null;
+  } catch (err) {
+    if (
+      err?.statusCode === 403 ||
+      err?.code === 'FORBIDDEN' ||
+      err?.code === 'ASSET_ACCESS_DENIED'
+    ) {
+      return {
+        status: 403,
+        body: {
+          success: false,
+          error: 'FORBIDDEN',
+          message: err.message || 'Bạn không có quyền truy cập tệp PDF BM01 này.',
+        },
+      };
+    }
+    return null;
+  }
+}
 
 /**
  * Check if the user has Admin or Academic Affairs (Giáo vụ) privileges via RBAC capabilities.
@@ -118,6 +195,7 @@ async function bm01Copilot(req, res, next) {
     // Resolve PDF source: explicit assetId/fileUrl from request, or fallback to latest BM01 submission on registration
     let resolvedAssetId = typeof assetId === 'string' && assetId.trim() ? assetId.trim() : null;
     let resolvedFileUrl = typeof fileUrl === 'string' && fileUrl.trim() ? fileUrl.trim() : null;
+    let dbBm01FileUrl = null;
 
     if (!resolvedAssetId && !resolvedFileUrl) {
       if (registration.outlineAssetId) {
@@ -138,11 +216,23 @@ async function bm01Copilot(req, res, next) {
             resolvedAssetId = latestBm01Sub.assetId;
           } else if (latestBm01Sub?.fileUrl) {
             resolvedFileUrl = latestBm01Sub.fileUrl;
+            dbBm01FileUrl = latestBm01Sub.fileUrl;
           }
         } catch (_lookupErr) {
           // Non-fatal: continue with form outlineContent only
         }
       }
+    }
+
+    const assetAccessError = await verifyAssetAccessBeforeCache({
+      assetId: resolvedAssetId,
+      fileUrl: resolvedFileUrl,
+      actor: req.user,
+      registration,
+      dbFileUrls: [registration.outlineFileUrl, dbBm01FileUrl].filter(Boolean),
+    });
+    if (assetAccessError) {
+      return res.status(assetAccessError.status).json(assetAccessError.body);
     }
 
     const safeOutlineContent =
@@ -312,11 +402,11 @@ async function topicSimilarity(req, res, next) {
 /**
  * 3. Cross-Check Archival Dossier
  * POST /api/ai/cross-check-archive
- * Body: { registrationId: number, dossierFiles?: Array<object> }
+ * Body: { registrationId: number }
  */
 async function crossCheckArchive(req, res, next) {
   try {
-    const { registrationId, dossierFiles: inputFiles } = req.body;
+    const { registrationId } = req.body || {};
 
     if (!registrationId) {
       return res.status(400).json({
@@ -405,39 +495,35 @@ async function crossCheckArchive(req, res, next) {
       registration.topic?.title ||
       '';
 
-    // Collect dossier files
+    // Collect dossier files strictly from trusted database records (never trust req.body.dossierFiles)
     let dossierFiles = [];
-    if (Array.isArray(inputFiles) && inputFiles.length > 0) {
-      dossierFiles = inputFiles;
-    } else {
-      const docVersions = registration.documentVersions || registration.defenseDocumentVersions || [];
-      const archive = registration.archive || registration.projectArchive;
+    const docVersions = registration.documentVersions || registration.defenseDocumentVersions || [];
+    const archive = registration.archive || registration.projectArchive;
 
-      if (Array.isArray(archive?.dossierFiles) && archive.dossierFiles.length > 0) {
-        dossierFiles = archive.dossierFiles;
-      } else if (docVersions.length > 0) {
-        dossierFiles = docVersions.map((doc) => ({
-          fileName: doc.fileName,
-          fileUrl: doc.fileUrl,
-          assetId: doc.assetId || null,
-          documentType: doc.documentType,
-          extractedTitle: doc.extractedTitle,
-          extractedStudentName: doc.extractedStudentName,
-          extractedStudentCode: doc.extractedStudentCode,
-          extractedMentorName: doc.extractedMentorName,
-        }));
-      } else if (archive) {
-        const reportName = archive.reportFileName || archive.reportPdfFileName || archive.reportWordFileName;
-        const reportUrl = archive.reportPdfFileUrl || archive.reportFileUrl || archive.reportWordFileUrl;
-        if (reportName) {
-          dossierFiles.push({
-            fileName: reportName,
-            fileUrl: reportUrl,
-            assetId: archive.reportPdfAssetId || archive.reportWordAssetId || archive.assetId || null,
-            documentType: 'REPORT',
-            extractedTitle: archive.reportTitle || undefined,
-          });
-        }
+    if (Array.isArray(archive?.dossierFiles) && archive.dossierFiles.length > 0) {
+      dossierFiles = archive.dossierFiles;
+    } else if (docVersions.length > 0) {
+      dossierFiles = docVersions.map((doc) => ({
+        fileName: doc.fileName,
+        fileUrl: doc.fileUrl,
+        assetId: doc.assetId || null,
+        documentType: doc.documentType,
+        extractedTitle: doc.extractedTitle,
+        extractedStudentName: doc.extractedStudentName,
+        extractedStudentCode: doc.extractedStudentCode,
+        extractedMentorName: doc.extractedMentorName,
+      }));
+    } else if (archive) {
+      const reportName = archive.reportFileName || archive.reportPdfFileName || archive.reportWordFileName;
+      const reportUrl = archive.reportPdfFileUrl || archive.reportFileUrl || archive.reportWordFileUrl;
+      if (reportName) {
+        dossierFiles.push({
+          fileName: reportName,
+          fileUrl: reportUrl,
+          assetId: archive.reportPdfAssetId || archive.reportWordAssetId || archive.assetId || null,
+          documentType: 'REPORT',
+          extractedTitle: archive.reportTitle || undefined,
+        });
       }
     }
 
@@ -519,54 +605,95 @@ async function generateFeedback(req, res, next) {
     let resolvedFileUrl = typeof fileUrl === 'string' && fileUrl.trim() ? fileUrl.trim() : null;
     let registration = null;
 
-    if (normalizedContextType === 'BM01' && (registrationId || resolvedAssetId || resolvedFileUrl)) {
-      if (registrationId && prisma.topicRegistration && typeof prisma.topicRegistration.findUnique === 'function') {
-        const regId = Number(registrationId);
-        if (Number.isFinite(regId)) {
-          try {
-            registration = await prisma.topicRegistration.findUnique({
-              where: { id: regId },
-              include: {
-                student: { select: { id: true, fullName: true } },
-                topic: { select: { id: true, title: true, mentorId: true } },
-                council: { include: { members: true } },
-                outlineCouncil: { include: { members: true } },
-                defenseCouncil: { include: { members: true } },
-              },
-            });
-          } catch (_regErr) {
-            registration = null;
-          }
+    if (registrationId && prisma.topicRegistration && typeof prisma.topicRegistration.findUnique === 'function') {
+      const regId = Number(registrationId);
+      if (Number.isFinite(regId)) {
+        try {
+          registration = await prisma.topicRegistration.findUnique({
+            where: { id: regId },
+            include: {
+              student: { select: { id: true, fullName: true } },
+              topic: { select: { id: true, title: true, mentorId: true } },
+              council: { include: { members: true } },
+              outlineCouncil: { include: { members: true } },
+              defenseCouncil: { include: { members: true } },
+            },
+          });
+        } catch (_regErr) {
+          registration = null;
         }
       }
+    }
 
-      if (!resolvedAssetId && !resolvedFileUrl && registration) {
-        if (registration.outlineAssetId) {
-          resolvedAssetId = registration.outlineAssetId;
-        } else if (registration.outlineFileUrl) {
-          resolvedFileUrl = registration.outlineFileUrl;
-        } else if (prisma.submission && typeof prisma.submission.findFirst === 'function') {
-          try {
-            const latestBm01Sub = await prisma.submission.findFirst({
-              where: {
-                registrationId: registration.id,
-                task: {
-                  taskType: { in: ['BM01', 'BM01_INITIAL_SUBMISSION', 'BM01_RESUBMISSION'] },
-                },
+    if (registration) {
+      const userId = req.user?.id;
+      const isOwner = userId === registration.studentId || userId === registration.student?.id;
+      const isMentor =
+        userId === registration.topic?.mentorId ||
+        userId === registration.topic?.mentor?.id;
+      const allCouncilMembers = [
+        ...(registration.outlineCouncil?.members || []),
+        ...(registration.defenseCouncil?.members || []),
+        ...(registration.council?.members || []),
+      ];
+      const isCouncilMember = allCouncilMembers.some(
+        (m) => m && m.isActive !== false && m.lecturerId === userId
+      );
+      const hasOversight = hasAnyCapability(req.user, [
+        PERMISSIONS.PROJECT_OVERSIGHT_MANAGE,
+        PERMISSIONS.VIEW_PROJECT_OVERSIGHT,
+        PERMISSIONS.OUTLINE_COUNCIL_MANAGE,
+        PERMISSIONS.DEFENSE_COUNCIL_MANAGE,
+      ]);
+
+      if (!isOwner && !isMentor && !isCouncilMember && !hasOversight) {
+        return res.status(403).json({
+          success: false,
+          error: 'FORBIDDEN',
+          message: 'Bạn không có quyền truy cập hoặc tạo nhận xét cho hồ sơ này.',
+        });
+      }
+    }
+
+    let dbBm01FileUrl = null;
+    if (normalizedContextType === 'BM01' && !resolvedAssetId && !resolvedFileUrl && registration) {
+      if (registration.outlineAssetId) {
+        resolvedAssetId = registration.outlineAssetId;
+      } else if (registration.outlineFileUrl) {
+        resolvedFileUrl = registration.outlineFileUrl;
+      } else if (prisma.submission && typeof prisma.submission.findFirst === 'function') {
+        try {
+          const latestBm01Sub = await prisma.submission.findFirst({
+            where: {
+              registrationId: registration.id,
+              task: {
+                taskType: { in: ['BM01', 'BM01_INITIAL_SUBMISSION', 'BM01_RESUBMISSION'] },
               },
-              orderBy: { submittedAt: 'desc' },
-              select: { assetId: true, fileUrl: true },
-            });
-            if (latestBm01Sub?.assetId) {
-              resolvedAssetId = latestBm01Sub.assetId;
-            } else if (latestBm01Sub?.fileUrl) {
-              resolvedFileUrl = latestBm01Sub.fileUrl;
-            }
-          } catch (_subErr) {
-            // Non-fatal: continue without PDF
+            },
+            orderBy: { submittedAt: 'desc' },
+            select: { assetId: true, fileUrl: true },
+          });
+          if (latestBm01Sub?.assetId) {
+            resolvedAssetId = latestBm01Sub.assetId;
+          } else if (latestBm01Sub?.fileUrl) {
+            resolvedFileUrl = latestBm01Sub.fileUrl;
+            dbBm01FileUrl = latestBm01Sub.fileUrl;
           }
+        } catch (_subErr) {
+          // Non-fatal: continue without PDF
         }
       }
+    }
+
+    const assetAccessError = await verifyAssetAccessBeforeCache({
+      assetId: resolvedAssetId,
+      fileUrl: resolvedFileUrl,
+      actor: req.user,
+      registration,
+      dbFileUrls: [registration?.outlineFileUrl, dbBm01FileUrl].filter(Boolean),
+    });
+    if (assetAccessError) {
+      return res.status(assetAccessError.status).json(assetAccessError.body);
     }
 
     const cacheKeyPayload = {
@@ -602,6 +729,13 @@ async function generateFeedback(req, res, next) {
           pdfText = extractedPdf.text;
         }
       } catch (pdfErr) {
+        if (pdfErr?.statusCode === 403) {
+          return res.status(403).json({
+            success: false,
+            error: 'FORBIDDEN',
+            message: pdfErr.message || 'Bạn không có quyền truy cập tệp PDF BM01 này.',
+          });
+        }
         console.warn(`[AIController] BM01 feedback PDF extraction skipped: ${pdfErr.message}`);
       }
     }
@@ -700,8 +834,19 @@ async function regulationChat(req, res, next) {
     }
 
     const cleanMessage = message.trim();
+    if (cleanMessage.length > DEFAULT_MAX_CHAT_MESSAGE_CHARS) {
+      return res.status(400).json({
+        success: false,
+        error: 'BAD_REQUEST',
+        message: `Nội dung tin nhắn không được vượt quá ${DEFAULT_MAX_CHAT_MESSAGE_CHARS} ký tự.`,
+      });
+    }
+
     const normalizedPromptMessage = aiCache.normalizePromptText(cleanMessage, { lowercase: true });
-    const historyList = Array.isArray(history) ? history : [];
+    const historyList = sanitizeChatHistory(history, {
+      maxTurns: 10,
+      maxCharsPerTurn: 1000,
+    });
 
     const isSuperOrAcademic = isAdminOrAcademicAffairs(req.user);
 

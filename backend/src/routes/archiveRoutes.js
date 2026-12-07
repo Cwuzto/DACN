@@ -224,11 +224,10 @@ router.get(
 const zeroHourSnapshotGuards = [
     authorizePermission(
         PERMISSIONS.DEFENSE_COUNCIL_MANAGE,
-        PERMISSIONS.FINAL_DOCUMENT_REVIEW,
+        PERMISSIONS.ARCHIVE_ACADEMIC_AFFAIRS_REVIEW,
     ),
     [
         param('registrationId').isInt({ min: 1 }).withMessage('registrationId phải là số nguyên dương.'),
-        body('capturedAt').optional({ nullable: true }).isISO8601(),
         validateRequest,
     ],
 ];
@@ -243,11 +242,10 @@ router.post(
 const closeWindowGuards = [
     authorizePermission(
         PERMISSIONS.DEFENSE_COUNCIL_MANAGE,
-        PERMISSIONS.FINAL_DOCUMENT_REVIEW,
+        PERMISSIONS.ARCHIVE_ACADEMIC_AFFAIRS_REVIEW,
     ),
     [
         param('registrationId').isInt({ min: 1 }).withMessage('registrationId phải là số nguyên dương.'),
-        body('closedAt').optional({ nullable: true }).isISO8601(),
         validateRequest,
     ],
 ];

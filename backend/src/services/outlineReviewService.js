@@ -393,6 +393,7 @@ async function publishCouncilSchedule(councilId, scheduleData, actorId, options 
                 councilId: cId,
                 lecturerId: aId,
                 roleInCouncil: { in: ['CHAIRMAN', 'SECRETARY'] },
+                isActive: true,
             },
         });
         if (!authorizedMember) {
@@ -570,6 +571,7 @@ async function saveDraftResults(councilId, registrationId, resultData, actorId, 
                 councilId: cId,
                 lecturerId: aId,
                 roleInCouncil: { in: ['SECRETARY', 'CHAIRMAN'] },
+                isActive: true,
             },
         });
         if (!member) {
@@ -665,6 +667,7 @@ async function completeSecretaryReview(councilId, actorId, options = {}) {
                 councilId: cId,
                 lecturerId: aId,
                 roleInCouncil: { in: ['SECRETARY', 'CHAIRMAN'] },
+                isActive: true,
             },
         });
         if (!member) {
@@ -725,6 +728,7 @@ async function returnResultsToSecretary(councilId, returnReason, chairId, option
                 councilId: cId,
                 lecturerId: chId,
                 roleInCouncil: 'CHAIRMAN',
+                isActive: true,
             },
         });
         if (!member) {
@@ -775,6 +779,7 @@ async function publishCouncilResults(councilId, chairId, idempotencyKey, options
                 councilId: cId,
                 lecturerId: chId,
                 roleInCouncil: 'CHAIRMAN',
+                isActive: true,
             },
         });
         if (!member) {
@@ -977,6 +982,7 @@ async function setRevisionDeadline(councilId, deadline, chairId, options = {}) {
                 councilId: cId,
                 lecturerId: chId,
                 roleInCouncil: 'CHAIRMAN',
+                isActive: true,
             },
         });
         if (!member) {
@@ -1213,6 +1219,7 @@ async function reviewResubmission(councilId, registrationId, decision, revisionF
                 councilId: cId,
                 lecturerId: chId,
                 roleInCouncil: 'CHAIRMAN',
+                isActive: true,
             },
         });
         if (!member) {
@@ -1551,7 +1558,7 @@ async function reviewOutlineRegistration({ registrationId, reviewerId, decision,
         where: { id: regId },
         include: {
             topic: true,
-            outlineCouncil: { include: { members: true } },
+            outlineCouncil: { include: { members: { where: { isActive: true } } } },
         },
     });
 
@@ -1564,7 +1571,7 @@ async function reviewOutlineRegistration({ registrationId, reviewerId, decision,
     }
 
     const councilMembers = registration.outlineCouncil?.members || [];
-    const membership = councilMembers.find((m) => m.lecturerId === uId);
+    const membership = councilMembers.find((m) => m.lecturerId === uId && m.isActive !== false);
 
     if (!membership) {
         throw new ForbiddenError('UNAUTHORIZED_COUNCIL_ROLE');

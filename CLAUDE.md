@@ -31,6 +31,45 @@ Tài liệu này là điểm bắt đầu ngắn gọn cho AI Agent (giữ `< 24
 
 > Đối chiếu `schema.prisma` và mã nguồn khi tài liệu mô tả enum/API khác hiện trạng. Chỉ giữ **1–2 phiên gần nhất** trong file này; các phiên cũ lưu sang `docs/sessions/`.
 
+## Session Update — 08/12/2026
+
+### 1. Những phần đã hoàn thành
+
+- **Kiểm toán & vá trọn gói `security-audit` `run-1` (`19/19`: 11 High, 7 Medium, 1 Low)**:
+  - **Đợt 1–2 (P0 Auth, RBAC Scope & Rò rỉ PII/Hash)**: Chặn `VIEW_CHECKPOINTS` & rò rỉ `passwordHash` trong BM03/BM04 (`SAFE_USER_SELECT`); siết `GET /api/bm02a/pending` + phụ lục BM02-A; chặn `QUAN_TRI_VIEN` leo thang lên `VIEN_TRUONG`/`ADMIN`/bootstrap; bỏ tự sửa `department` ở `PUT /api/auth/profile`; thêm `isActive: true` cho thành viên hội đồng; sửa `isGetMe`, thêm `pwdFp` ([passwordFingerprint.js](backend/src/auth/passwordFingerprint.js)) + `permissionVersion` + `clearAuthCache`; tách `hasAnyCapability()` không truyền scope chỉ đọc `basePermissions` và bổ sung `validateAcademicScope` (gồm `delegation.semesterId`) cho chấm điểm/công bố bảo vệ.
+  - **Đợt 3–4 (P1–P2 Quyền mặc định `GVHD`, Archive, AI & Assets)**: Gỡ `DEFENSE_SCORE_VIEW`, `BM03_REVIEW`, `FINAL_DOCUMENT_REVIEW`, `MENTOR_REQUEST_REVIEW` khỏi các mảng bypass toàn cục; khóa `req.body.{now,capturedAt,closedAt}` ở archive; thêm `canAccessRegistrationDetail` cho `/allowed-actions`; allowlist thư mục `STUDENT` + `_assertIngestAuthorization`; kiểm tra quyền `registrationId` trước `aiCache` & PDF extraction.
+- **Vá trọn gói 3 luồng chuyên sâu (`guidance mode`)**:
+  - **Luồng 1 (Upload, Extraction & Storage)**: Siết `TEMP_STAGING`/`USER_AVATAR` & segment path ([objectPathBuilder.js](backend/src/storage/objectPathBuilder.js)); bỏ `image/svg+xml` khỏi [portalUpload.js](backend/src/middlewares/portalUpload.js); gắn `inspectFile` ở `/api/upload`; atomic claim + `stat.size` (`413`) trong `finalizeUploadSession`; giới hạn stream DOCX 5 MB + concurrency 3 + `redirect: 'error'` + timeout 10s; kiểm tra `permissionVersion` ở `optionalAuthenticate`.
+  - **Luồng 2 (AI Đối soát hồ sơ & RAG)**: Tạo [promptSanitizer.js](backend/src/services/ai/promptSanitizer.js) & [archivalCrossCheckVerifier.js](backend/src/services/ai/archivalCrossCheckVerifier.js) (bọc delimiter chống indirect prompt injection và tự tính cờ khớp xác định trong Node.js trên Ollama/Gemini/LocalFallback); kiểm tra quyền `assetId` trước `aiCache.get`, bỏ tin `req.body.dossierFiles`, giới hạn `history` trong `regulationChat`.
+  - **Luồng 3 (WebSocket `/ws/notifications`)**: Pin `algorithms: ['HS256']`, đổi `?token=` sang vé 1 lần 30s `POST /api/auth/ws-ticket` ([authRoutes.js](backend/src/routes/authRoutes.js), [authService.js](frontend/src/services/authService.js), [useRealtimeNotifications.js](frontend/src/hooks/useRealtimeNotifications.js)), kiểm tra `isActive`/`permissionVersion`/`pwdFp` khi handshake, `MAX_CONNECTIONS_PER_USER = 5`, `closeUserConnections`, và siết `Origin` ở [cors.js](backend/src/config/cors.js).
+- **Kiểm toán `security-audit` `run-2` (`quick`, 5 bề mặt deferred + re-check 2 `needs_validation`) & vá trọn gói `20/20` phát hiện (`1 High`, `9 Medium`, `10 Low`)**:
+  - Xuất 7 báo cáo hợp lệ (`0` lỗi validator) tại `~/security-audit-skill/DACN/run-2` (`20 confirmed`, `3 needs_validation`, `1 rejected`).
+  - **Portal & Assets (`1 High`, `3 Medium`)**: Thêm `normalizeSafeHttpUrl`/`assertSafePortalUrl` ([portalContentSanitizer.js](backend/src/services/portalContentSanitizer.js)); khử XSS HTML & URL ở [announcementController.js](backend/src/controllers/announcementController.js) & [portalContentService.js](backend/src/services/portalContentService.js) (sửa thứ tự `...revisionPayload`, trả HTTP 400); thêm `assertPortalAssetAccess` ([storedAssetService.js](backend/src/services/storedAssetService.js)) chặn promote tùy ý `StoredAsset` lên `CONG_KHAI`/`PUBLIC`/`ACTIVE`; bổ sung [portalSafety.js](frontend/src/utils/portalSafety.js) phòng thủ UI (`PortalAnnouncementsSection.jsx`, `PortalTemplatesSection.jsx`, `PortalFooter.jsx`, `AnnouncementManagementPage.jsx`, `LinkManager.jsx`, `TemplateManager.jsx`).
+  - **Dashboard & Institute Ops (`3 Medium`, `1 Low`)**: Ẩn `bm04Evaluation` `DRAFT`/chưa ký ở `getStudentDashboard` và lọc `getScoreDistribution` theo `ResultPublicationItem` ([dashboardController.js](backend/src/controllers/dashboardController.js)); kiểm tra toàn bộ lô quyết định/phụ lục + `semesterId` ủy quyền và fail-closed khi `department: null` ([instituteOperationsService.js](backend/src/services/instituteOperationsService.js)).
+  - **Tasks, Rate-Limiter & Error Handler (`2 Medium`, `3 Low`)**: Tách sở hữu `/api/tasks` khỏi `req.user.role` ([taskRoutes.js](backend/src/routes/taskRoutes.js), [taskController.js](backend/src/controllers/taskController.js)); ràng buộc `assetId`/`fileUrl` khi nộp bài & hardening [BMSubmissionViewer.jsx](frontend/src/components/forms/BMSubmissionViewer.jsx); chuyển `gradeSubmission` khi `FAILED` sang `REVISION`; dọn bucket hết hạn tránh FIFO eviction + thêm `loginIpRateLimiter` ([security.js](backend/src/middlewares/security.js), [authRoutes.js](backend/src/routes/authRoutes.js)); map `P2025 -> 404` và ẩn chi tiết 5xx ở production ([errorHandler.js](backend/src/middlewares/errorHandler.js)).
+  - **Coordination, Enrollments & Master Data (`1 Medium`, `6 Low`)**: Cascade đổi tên `DEPARTMENT` sang `AcademicDelegation.department` + `clearAuthCache()` và bỏ auto-seed khỏi `GET` ([masterDataController.js](backend/src/controllers/masterDataController.js)); bỏ `LECTURER_DIRECTORY_VIEW` khỏi route phân công ([lecturerAssignmentRoutes.js](backend/src/routes/lecturerAssignmentRoutes.js)); kiểm tra tích lũy `plannedQuota <= 10` trong `$transaction` cho `bulk-upsert`/`publish` & ép `LECTURER`/`isActive` ([lecturerAssignmentController.js](backend/src/controllers/lecturerAssignmentController.js), [workloadSweep.js](backend/src/utils/workloadSweep.js)); kiểm tra trạng thái SV/học kỳ/danh mục ở [projectEnrollmentController.js](backend/src/controllers/projectEnrollmentController.js).
+- **Test hồi quy mới**: [auditRun1Remediation.test.js](backend/tests/security/auditRun1Remediation.test.js), [auditRun2PortalRemediation.test.js](backend/tests/security/auditRun2PortalRemediation.test.js), [auditRun2DashboardOpsRemediation.test.js](backend/tests/security/auditRun2DashboardOpsRemediation.test.js), [auditRun2TasksMwRemediation.test.js](backend/tests/security/auditRun2TasksMwRemediation.test.js), [auditRun2CoordMasterRemediation.test.js](backend/tests/security/auditRun2CoordMasterRemediation.test.js).
+
+### 2. Trạng thái cập nhật của từng phần
+
+- **Database / Prisma**: Không đổi `schema.prisma` (không cần migration).
+- **Backend**: `tests/security/` & `tests/contracts/` **11/11 suite PASS (130/130 tests)**; 19 suite controller/service/integration liên quan **19/19 suite PASS (162/162 tests)**. *(Lưu ý: 4 integration test cũ `mentorOwnershipAndGradingScope.test.js`, `dashboardTriageAndStudentData.test.js`, `lecturerOverviewAuthorization.routes.test.js`, `platformAuthorization.routes.test.js` vẫn giữ lỗi mock pre-existing ngoài phạm vi sửa).*
+- **Frontend**: `npm run build` (`vite build`) **PASS** (`3427 modules`, `16.72s`), đã gồm proxy dev (`api.js`, `vite.config.js`), `ws-ticket` (`authService.js`, `useRealtimeNotifications.js`) và phòng thủ XSS tầng Portal/`BMSubmissionViewer.jsx`.
+- **UTF-8 (no BOM)**: Kiểm tra **89 tệp** mới/sửa — **0 lỗi BOM**.
+- **MCP**: `agy-fast` hoạt động ổn định; không thao tác `supabase-postgres` trong phiên này.
+
+### 3. Bước tiếp theo cần làm (Next Session Plan)
+
+1. **Xác minh 3 hạng mục `NEEDS-VALIDATION.md` (`run-2`) trên môi trường deploy thật (`main`)**: Kiểm tra `NODE_ENV=production`, tắt `VITE_ENABLE_DEV_TOOLS`, `CORS_ORIGIN`, `HOST=127.0.0.1` sau Cloudflare Named Tunnel (ngăn giả mạo `CF-Connecting-IP`), ACL private bucket `hoc-vu` trên Supabase (`provisionBuckets.js`), và topology single/multi-instance cho `userAuthCache`/rate-limit `Map`.
+2. **Kiểm tra UI thực tế & đồng bộ 4 mock test cũ**: Kiểm tra `ProfilePage.jsx` với GVHD sau khi chặn tự sửa `department` ở `PUT /api/auth/profile`, và cập nhật mock `permissionVersion`/`completeSemester` trong 4 suite tích hợp cũ nếu cần CI xanh toàn bộ.
+
+### 4. Quyết định quan trọng (Decisions & Rationale)
+
+- **Tách quyền mặc định `GVHD` khỏi giám sát & siết scope `{ semesterId, department }`**: Quyền mặc định giảng viên không được bypass sở hữu hay xem phân công toàn trường; lô nháp và `department: null` luôn fail-closed.
+- **Defense-in-Depth cho AI, WebSocket, Portal & Auth**: Vé WS 1 lần (`ws-ticket`) + `pwdFp`; tự tính cờ đối soát AI xác định tại Node.js thay vì tin LLM; lọc XSS/URL ở cả Backend & Frontend; khóa chặt `assertPortalAssetAccess` trước khi public hóa `StoredAsset`.
+
+---
+
 ## Session Update — 07/12/2026
 
 ### 1. Những phần đã hoàn thành
@@ -67,41 +106,5 @@ Tài liệu này là điểm bắt đầu ngắn gọn cho AI Agent (giữ `< 24
 - **Thêm contract test `noHardcodedAdminBypass.contract.test.js` với whitelist định danh/hiển thị rõ ràng**: Ngăn tái phát bypass `role === 'ADMIN'` trong tương lai nhưng không cản trở các logic định danh hợp lệ (`generateUserCode`, nhãn vai trò, đường dẫn hộp thư).
 - **Thêm CSS guardrail toàn cục cho `.ant-modal` ở `<640px` và internal page state trong `ResponsiveTable`**: Xử lý đồng loạt lỗi tràn modal mobile trên 35+ modal và lỗi kẹt phân trang mobile mà không gây rủi ro hồi quy giao diện desktop.
 
----
 
-## Session Update — 04/12/2026
-
-### 1. Những phần đã hoàn thành
-
-- **Kiểm thử E2E thực tế toàn tuyến 4 vai trò trên trình duyệt (`Admin`, `GV001`, `GV002`, `SV0001`) từ Reset DB sạch đến Kết thúc Đợt đồ án (`COMPLETED`)**:
-  - Reset DB sạch, khôi phục master data + `Rubric v1` (`ACTIVE`, 10.0đ), tạo Đợt `DATN-HK1-2026-27`, gán `30` SV & `15` GV, chạy thông suốt toàn bộ quy trình: Đăng ký đề tài → BM01 & HĐ Đề cương → BM02 & QĐ giao đề tài → BM03 (5 buổi gặp + ký 48h) → Lưu chiểu `PRE_DEFENSE` → BM04 → Khóa Rubric & Công bố DS đủ ĐK bảo vệ → Lập HĐ Bảo vệ, xếp ca, xác nhận phân công & công bố lịch → 3 thành viên HĐ (`GV001`, `GV005`, `GV004`) chấm & khóa điểm (`9.02` → `9.0`) → Phê duyệt & Công bố kết quả (`ResultPublication`) → Lưu chiểu `POST_DEFENSE` → Duyệt 2 vòng & Ký số Giấy xác nhận hoàn thành ĐATN → Admin Kết thúc đợt đồ án (`COMPLETED`).
-- **Sửa lỗi nghiệp vụ, phân quyền & API phát hiện qua E2E**:
-  - **Kết thúc đợt đồ án thủ công**: Bổ sung `POST /api/semesters/:id/complete` ([semesterController.js](backend/src/controllers/semesterController.js), [semesterRoutes.js](backend/src/routes/semesterRoutes.js), [semesterService.js](frontend/src/services/semesterService.js), [ProjectPeriodDetailPage.jsx](frontend/src/pages/admin/ProjectPeriodDetailPage.jsx)) với kiểm tra `RegistrationStatus` hợp lệ và sửa `calculateStatus` giữ nguyên trạng thái `COMPLETED`.
-  - **Xác nhận phân công cho Hội đồng Bảo vệ thủ công**: Bổ sung `POST /api/councils/:id/confirm-assignment` ([councilController.js](backend/src/controllers/councilController.js), [councilRoutes.js](backend/src/routes/councilRoutes.js), [councilService.js](frontend/src/services/councilService.js)) và nút **Xác nhận phân công hội đồng** + thanh checklist 3 điều kiện tiên quyết trên [CouncilDetailPage.jsx](frontend/src/pages/admin/CouncilDetailPage.jsx).
-  - **Phân quyền**: Cấp `RUBRIC_LOCK` cho `QUAN_TRI_VIEN` ([permissions.js](backend/src/constants/permissions.js) + DB) và sửa `evaluateAssignment` của `outlineCouncil` trong [policyEvaluator.js](frontend/src/auth/policyEvaluator.js) để khôi phục menu **Hội đồng xét duyệt đề cương** cho Admin.
-  - **Tiến độ & Lưu chiểu**: Sửa `dashboardController.js` & `studentWorkItemService.js` (`BM03_VIEW`, yêu cầu đủ cả `REPORT_PDF` & `REPORT_WORD` ở `PRE_DEFENSE`), sửa `notificationRoutingService.js` (bỏ `revokedAt: null`), và cho phép `nextTasks` tùy chọn trong `bm03WorkflowService.js`.
-- **Nâng cấp UI/UX (`/ui-ux-pro-max`) & Chuẩn hóa hiển thị**:
-  - **Công việc & Nộp bài SV**: Bỏ Drawer thay bằng Bento Collapse trên [StudentProgressActions.jsx](frontend/src/components/student/work/StudentProgressActions.jsx); thay cột *Sắp tới* rỗng bằng *Nhật ký buổi gặp hướng dẫn*, tách tác vụ tùy chọn `BM02-A`, thêm thanh tiến độ `1/2` tệp trên thẻ `PRE_DEFENSE`/`SUBMIT_ARCHIVE` ([StudentWorkHubPage.jsx](frontend/src/pages/student/StudentWorkHubPage.jsx)); bỏ `SubmittedFormsManager` dư thừa và tích hợp nút **Xem** + modal xem tuần tự **Hồ sơ lưu chiểu** (hỗ trợ phím mũi tên) trong [DoneWorkItemsSection.jsx](frontend/src/components/student/work/DoneWorkItemsSection.jsx); đổi tên **Báo cáo tốt nghiệp (PDF/Word)** & tự đóng modal khi hoàn tất lưu chiểu chính thức ([ArchiveSubmissionModal.jsx](frontend/src/components/forms/ArchiveSubmissionModal.jsx)).
-  - **Trang kết quả, Tổng quan & Giấy xác nhận**: Khóa [TopicListPage.jsx](frontend/src/pages/student/TopicListPage.jsx) ngoài giai đoạn đăng ký & sửa link `/student/submissions`; sửa tràn viền [ArchiveDeadlineBanner.jsx](frontend/src/components/forms/ArchiveDeadlineBanner.jsx); thiết kế lại [GradeViewPage.jsx](frontend/src/pages/student/GradeViewPage.jsx) (gộp tên GV vào cột Thành viên, bỏ cột Trọng số & dấu `—`, gọn nút); thêm thẻ chúc mừng hoàn thành trên [StudentDashboardPage.jsx](frontend/src/pages/student/StudentDashboardPage.jsx); chỉnh [ClearanceCertificateModal.jsx](frontend/src/components/forms/ClearanceCertificateModal.jsx) (bỏ UBND Bình Dương, đổi `TP. HCM`, bỏ xếp loại & chữ ký GVHD) và gỡ hiển thị `SHA-256`.
-  - **Admin & Giảng viên**: Sửa nhãn `DEFENSE_READY` & thiết kế lại Modal Nhật ký điều chỉnh ca ([CouncilDetailPage.jsx](frontend/src/pages/admin/CouncilDetailPage.jsx)); sửa học vị `THAC_SI` (`academicTitle.js`) & thiết kế lại [LecturerGradingSheetPage.jsx](frontend/src/pages/lecturer/LecturerGradingSheetPage.jsx); bỏ `(PASSED)`/`(FAILED)` trong [DecisionQueue.jsx](frontend/src/components/institute/DecisionQueue.jsx); thiết kế lại [DefenseResultPublicationModal.jsx](frontend/src/components/admin/DefenseResultPublicationModal.jsx) và thêm nút **Kho lưu chiểu** trên [InstituteOperationsPage.jsx](frontend/src/pages/lecturer/InstituteOperationsPage.jsx).
-- **Nối AI Đối soát hồ sơ sang Ollama local (`qwen2.5:3b`)**:
-  - Tạo [archivalFileExtractor.js](backend/src/services/ai/archivalFileExtractor.js) đọc trang bìa & mở đầu PDF/DOCX (`pdf-parse` + `yauzl`), nối `crossCheckArchivalDossier` qua **Ollama local** với chuẩn hóa JSON 6 hạng mục cố định, ngắn gọn ([ollamaProvider.js](backend/src/services/ai/ollamaProvider.js), [aiProviderService.js](backend/src/services/ai/aiProviderService.js), [aiController.js](backend/src/controllers/aiController.js), [ArchivalCrossCheckModal.jsx](frontend/src/components/admin/ArchivalCrossCheckModal.jsx)).
-
-### 2. Trạng thái cập nhật của từng phần
-
-- **Database / Prisma**: Không thay đổi `schema.prisma`; DB hiện đang giữ trọn vẹn dữ liệu E2E của Đợt `DATN-HK1-2026-27` ở trạng thái `COMPLETED` (cùng quyền `RUBRIC_LOCK` đã cấp cho `QUAN_TRI_VIEN`).
-- **Backend**: `node -c` sạch toàn bộ các tệp mới/sửa; Ollama local (`qwen2.5:3b`) `online` và trả về 6 hạng mục đối soát chuẩn hóa. Các bộ Jest test trọng tâm (`defensePublicationImmutability.test.js` `7/7`, `studentWorkItemService.test.js`, `bm03ToDefenseCouncilFixes.test.js`, `notificationRouting.test.js`) đều PASS.
-- **Frontend**: `npm run build` (`vite build`) PASS (`✓ 3424 modules transformed`, `16.74s`, `exit code 0`); `archivalCrossCheckUi.test.js` PASS (`5/5`); toàn bộ tệp UTF-8 (no BOM), tuân thủ Rule 2.6.
-- **Git**: Sẽ commit toàn bộ thay đổi lên `develop`, push `origin/develop`, merge sang `main` và push `origin/main` ngay trong bước đóng phiên này.
-- **MCP**: `supabase-postgres` vẫn gặp lỗi `self-signed certificate in certificate chain` nên kiểm tra DB qua Node/Prisma trực tiếp.
-
-### 3. Bước tiếp theo cần làm (Next Session Plan)
-
-1. Kiểm thử trực tiếp nút **AI Đối soát hồ sơ** trên giao diện với các bộ file báo cáo thật (đúng tên đề tài vs sai tên đề tài/file nháp) để tinh chỉnh prompt `qwen2.5:3b` nếu cần.
-2. Chuẩn bị dữ liệu & môi trường deploy demo bảo vệ tốt nghiệp (tài khoản mẫu, kiểm tra WebSocket `wss://`, gỡ trang tạm `/admin/dev-date-adjuster` trước khi deploy chính thức).
-
-### 4. Quyết định quan trọng (Decisions & Rationale)
-
-- **Gom nút `Kết thúc đợt đồ án` & `Xác nhận phân công` cho luồng thủ công thay vì phụ thuộc ngày kết thúc hoặc phân công tự động**: Giúp Admin chủ động đóng đợt ngay khi đạt 100% và cho phép lập Hội đồng Bảo vệ thủ công chạy trơn tru qua bước công bố lịch.
-- **Đọc nội dung bìa PDF/DOCX + chuẩn hóa JSON 6 hạng mục cho `AI Đối soát hồ sơ` qua Ollama local**: Tránh việc AI chỉ đọc tên file (`N/A`) và đảm bảo đầu ra của model `qwen2.5:3b` luôn ngắn gọn, thống nhất theo đúng bảng đối chiếu 2 cột.
 

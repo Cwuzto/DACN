@@ -71,7 +71,6 @@ const getBM03RecordController = async (req, res, next) => {
             PERMISSIONS.VIEW_PROJECT_OVERSIGHT,
             PERMISSIONS.PROJECT_OVERSIGHT_MANAGE,
             PERMISSIONS.BM03_STOP_REVIEW,
-            PERMISSIONS.BM03_REVIEW,
             PERMISSIONS.VIEW_ALL_TOPICS,
         ]);
 

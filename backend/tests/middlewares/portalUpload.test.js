@@ -9,15 +9,16 @@ const {
 } = require('../../src/middlewares/portalUpload');
 
 describe('portal upload allow-list', () => {
-  test('accepts configured image (including SVG) and document MIME types', () => {
-    expect(PORTAL_IMAGE_MIME_TYPES).toEqual(['image/jpeg', 'image/png', 'image/webp', 'image/svg+xml']);
+  test('accepts configured image (including GIF, excluding SVG) and document MIME types', () => {
+    expect(PORTAL_IMAGE_MIME_TYPES).toEqual(['image/jpeg', 'image/png', 'image/webp', 'image/gif']);
     expect(PORTAL_DOCUMENT_MIME_TYPES).toEqual([
       'application/pdf',
       'application/msword',
       'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
     ]);
     expect(isAllowedPortalMime('image', 'image/png')).toBe(true);
-    expect(isAllowedPortalMime('image', 'image/svg+xml')).toBe(true);
+    expect(isAllowedPortalMime('image', 'image/gif')).toBe(true);
+    expect(isAllowedPortalMime('image', 'image/svg+xml')).toBe(false);
     expect(isAllowedPortalMime('document', 'application/pdf')).toBe(true);
     expect(isAllowedPortalMime('document', 'application/zip')).toBe(false);
     expect(isAllowedPortalMime('image', 'application/javascript')).toBe(false);
@@ -73,7 +74,7 @@ describe('createPortalUpload SVG middleware enforcement', () => {
     return app;
   };
 
-  test('allows uploading a clean SVG logo', async () => {
+  test('rejects uploading an SVG logo with HTTP 400', async () => {
     const app = buildApp();
     const cleanSvg = Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"><path d="M0 0h10v10H0z" /></svg>', 'utf8');
 
@@ -81,8 +82,9 @@ describe('createPortalUpload SVG middleware enforcement', () => {
       .post('/upload')
       .attach('file', cleanSvg, { filename: 'logo.svg', contentType: 'image/svg+xml' });
 
-    expect(res.status).toBe(200);
-    expect(res.body).toEqual({ ok: true, mimetype: 'image/svg+xml' });
+    expect(res.status).toBe(400);
+    expect(res.body.ok).toBe(false);
+    expect(res.body.message).toMatch(/SVG/i);
   });
 
   test('blocks malicious SVG upload with HTTP 400', async () => {

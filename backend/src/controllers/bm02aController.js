@@ -19,6 +19,26 @@ const {
     getAppendixById,
     getAppendicesByDecision,
 } = require('../services/titleAdjustmentAppendixService');
+const { hasAnyCapability } = require('../auth/capabilityResolver');
+const { PERMISSIONS } = require('../constants/permissions');
+
+const APPENDIX_OVERSIGHT_PERMISSIONS = [
+    PERMISSIONS.TITLE_ADJUSTMENT_APPENDIX_ISSUE,
+    PERMISSIONS.BM02A_FINAL_APPROVE,
+    PERMISSIONS.DECISION_AMENDMENT_SIGN,
+    PERMISSIONS.PROJECT_ASSIGNMENT_PUBLISH,
+    PERMISSIONS.VIEW_TOPIC_ASSIGNMENT_DECISIONS,
+    PERMISSIONS.VIEW_PROJECT_OVERSIGHT,
+];
+
+const hasAppendixOversight = (user) => hasAnyCapability(user, APPENDIX_OVERSIGHT_PERMISSIONS);
+
+const isAppendixItemOwnerOrMentor = (item, userId) => {
+    if (!item || !userId) return false;
+    const studentId = item.registration?.studentId || item.registration?.student?.id;
+    const mentorId = item.registration?.topic?.mentorId || item.registration?.topic?.mentor?.id;
+    return studentId === userId || mentorId === userId;
+};
 
 function getIdempotencyKey(req, prefix = 'bm02a-cmd') {
     const headerKey = req.headers['idempotency-key'] || req.get('Idempotency-Key');
@@ -459,6 +479,18 @@ const getAppendixController = async (req, res, next) => {
         if (!result) {
             return res.status(404).json({ success: false, message: 'Không tìm thấy phụ lục.' });
         }
+        if (!hasAppendixOversight(req.user)) {
+            const isAllowed = result.status === 'ISSUED'
+                && Array.isArray(result.items)
+                && result.items.some((item) => isAppendixItemOwnerOrMentor(item, req.user?.id));
+            if (!isAllowed) {
+                return res.status(403).json({
+                    success: false,
+                    code: 'FORBIDDEN_RESOURCE',
+                    message: 'Bạn không có quyền truy cập phụ lục điều chỉnh này.',
+                });
+            }
+        }
         return res.status(200).json({ success: true, data: result });
     } catch (error) {
         return handleWorkflowError(res, error, next);
@@ -484,6 +516,19 @@ const getAppendicesByDecisionController = async (req, res, next) => {
     try {
         const decisionId = parseInt(req.params.decisionId, 10);
         const result = await getAppendicesByDecision(decisionId);
+        if (!hasAppendixOversight(req.user)) {
+            const filtered = (Array.isArray(result) ? result : [])
+                .filter((appendix) => (
+                    appendix?.status === 'ISSUED'
+                    && Array.isArray(appendix.items)
+                    && appendix.items.some((item) => isAppendixItemOwnerOrMentor(item, req.user?.id))
+                ))
+                .map((appendix) => ({
+                    ...appendix,
+                    items: appendix.items.filter((item) => isAppendixItemOwnerOrMentor(item, req.user?.id)),
+                }));
+            return res.status(200).json({ success: true, data: filtered });
+        }
         return res.status(200).json({ success: true, data: result });
     } catch (error) {
         return handleWorkflowError(res, error, next);

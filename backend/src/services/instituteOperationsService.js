@@ -10,6 +10,13 @@ const DEFAULT_PAGE = 1;
 const DEFAULT_PAGE_SIZE = 20;
 const MAX_PAGE_SIZE = 50;
 
+const GLOBAL_INSTITUTE_GROUP_CODES = new Set([
+    'VIEN_TRUONG',
+    'INSTITUTE_DIRECTOR',
+    'GIAO_VU',
+    'QUAN_TRI_VIEN',
+]);
+
 const TAB_CAPABILITIES = Object.freeze({
     review: [
         'VIEW_BM02_REVIEWS',
@@ -90,31 +97,53 @@ function hasActorTabAccess(actor, tab, semesterId = null) {
     }
 
     return normalizedActor.activeDelegations.some((delegation) => {
-        if (
-            delegation.semesterId !== null &&
-            delegation.semesterId !== undefined &&
-            semesterId !== null &&
-            semesterId !== undefined &&
-            Number(delegation.semesterId) !== Number(semesterId)
-        ) {
-            return false;
+        if (delegation.status && delegation.status !== 'ACTIVE') return false;
+        if (delegation.semesterId !== null && delegation.semesterId !== undefined) {
+            if (
+                semesterId === null ||
+                semesterId === undefined ||
+                Number(delegation.semesterId) !== Number(semesterId)
+            ) {
+                return false;
+            }
         }
         const canonical = normalizeCode(delegation.capabilityCode);
         return requiredCaps.includes(canonical);
     });
 }
 
+function normalizeDepartment(dept) {
+    if (typeof dept !== 'string') return null;
+    const trimmed = dept.trim();
+    return trimmed || null;
+}
+
+function hasGlobalOversight(actor) {
+    if (!actor || typeof actor !== 'object') return false;
+    if (actor.scope && actor.scope.global === false) return false;
+    if (actor.scope?.global === true) return true;
+    const groups = Array.isArray(actor.permissionGroups) ? actor.permissionGroups : [];
+    return groups.some((entry) => {
+        const code = typeof entry === 'string'
+            ? entry
+            : (entry?.permissionGroup?.code || entry?.code || null);
+        return Boolean(code && GLOBAL_INSTITUTE_GROUP_CODES.has(String(code).trim().toUpperCase()));
+    });
+}
+
 function matchesDepartment(actorDept, resourceDept) {
-    if (!resourceDept) return true;
-    if (!actorDept) return false;
-    return String(actorDept).trim().toUpperCase() === String(resourceDept).trim().toUpperCase();
+    const normalizedActor = normalizeDepartment(actorDept);
+    const normalizedResource = normalizeDepartment(resourceDept);
+    if (!normalizedActor || !normalizedResource) return false;
+    return normalizedActor.toUpperCase() === normalizedResource.toUpperCase();
 }
 
 async function resolveRegistrationScopeInfo({ db, registrationId, fallbackSemesterId, fallbackDepartment }) {
-    if (fallbackSemesterId && fallbackDepartment !== undefined) {
+    const normalizedFallbackDept = normalizeDepartment(fallbackDepartment);
+    if (fallbackSemesterId && fallbackDepartment !== undefined && normalizedFallbackDept !== null) {
         return {
             semesterId: fallbackSemesterId,
-            department: fallbackDepartment || null,
+            department: normalizedFallbackDept,
         };
     }
     const resolved = await resolveResourceScope({
@@ -125,12 +154,12 @@ async function resolveRegistrationScopeInfo({ db, registrationId, fallbackSemest
     if (!resolved) {
         return {
             semesterId: fallbackSemesterId || null,
-            department: fallbackDepartment || null,
+            department: normalizedFallbackDept,
         };
     }
     return {
         semesterId: resolved.semesterId || fallbackSemesterId || null,
-        department: resolved.department || fallbackDepartment || null,
+        department: normalizeDepartment(resolved.department) || normalizedFallbackDept,
     };
 }
 
@@ -143,6 +172,8 @@ async function checkRegistrationCapability({
     capabilityCodes,
     now,
 }) {
+    if (!actor || !actor.id) return false;
+
     const scopeInfo = await resolveRegistrationScopeInfo({
         db,
         registrationId,
@@ -171,44 +202,123 @@ async function checkRegistrationCapability({
 
     if (matchingCaps.length === 0) return false;
 
-    if (!scopeInfo.department) return true;
+    if (!scopeInfo.department) {
+        return hasGlobalOversight(actor);
+    }
+    if (hasGlobalOversight(actor)) {
+        const effectiveWithoutDept = getScopedEffectivePermissions(actor, {
+            semesterId: scopeInfo.semesterId,
+            department: null,
+        });
+        if (hasAnyCapability(effectiveWithoutDept, capabilityCodes)) {
+            return true;
+        }
+    }
     if (matchesDepartment(actor.department, scopeInfo.department)) return true;
 
     const canUseDbValidation =
         typeof db?.user?.findUnique === 'function' &&
         typeof db?.topicRegistration?.findUnique === 'function';
 
+    const hasActiveDelegationForCap = (cap) => (actor.activeDelegations || []).some((d) => {
+        if (d.status && d.status !== 'ACTIVE') return false;
+        const canonical = normalizeCode(d.capabilityCode);
+        if (canonical !== cap) return false;
+        if (d.semesterId !== null && d.semesterId !== undefined) {
+            if (
+                scopeInfo.semesterId === null ||
+                scopeInfo.semesterId === undefined ||
+                Number(d.semesterId) !== Number(scopeInfo.semesterId)
+            ) {
+                return false;
+            }
+        }
+        return matchesDepartment(d.department, scopeInfo.department);
+    });
+
     for (const cap of matchingCaps) {
         if (canUseDbValidation) {
             try {
-                await validateAcademicScope(db, {
+                const scopeResult = await validateAcademicScope(db, {
                     actorId: actor.id,
                     registrationId,
                     capabilityCode: cap,
                     now,
                 });
-                return true;
+                if (scopeResult && scopeResult.grantedVia) {
+                    return true;
+                }
+                if (hasActiveDelegationForCap(cap)) {
+                    return true;
+                }
             } catch (_) {
                 // Continue checking remaining matching capabilities
             }
-        } else {
-            const hasDelegation = (actor.activeDelegations || []).some((d) => {
-                const canonical = normalizeCode(d.capabilityCode);
-                if (canonical !== cap) return false;
-                if (
-                    d.semesterId !== null &&
-                    d.semesterId !== undefined &&
-                    Number(d.semesterId) !== Number(scopeInfo.semesterId)
-                ) {
-                    return false;
-                }
-                return matchesDepartment(d.department, scopeInfo.department);
-            });
-            if (hasDelegation) return true;
+        } else if (hasActiveDelegationForCap(cap)) {
+            return true;
         }
     }
 
     return false;
+}
+
+async function checkBatchRegistrationsCapability({
+    actor,
+    db,
+    items,
+    batchSemesterId,
+    capabilityCodes,
+    now,
+}) {
+    if (!actor || !actor.id) return false;
+    const rawItems = Array.isArray(items) ? items : [];
+    if (rawItems.length === 0) {
+        if (!hasGlobalOversight(actor)) return false;
+        const effective = getScopedEffectivePermissions(actor, {
+            semesterId: batchSemesterId,
+            department: null,
+        });
+        return hasAnyCapability(effective, capabilityCodes);
+    }
+
+    const regs = rawItems.map((entry) => entry?.registration).filter(Boolean);
+    if (regs.length !== rawItems.length) {
+        return false;
+    }
+
+    const checks = await Promise.all(
+        regs.map((reg) => {
+            if (
+                batchSemesterId !== null &&
+                batchSemesterId !== undefined &&
+                reg.semesterId !== null &&
+                reg.semesterId !== undefined &&
+                Number(reg.semesterId) !== Number(batchSemesterId)
+            ) {
+                return false;
+            }
+            return checkRegistrationCapability({
+                actor,
+                db,
+                registrationId: reg.id,
+                semesterId: batchSemesterId ?? reg.semesterId ?? null,
+                department: getDepartmentFromRegistration(reg),
+                capabilityCodes,
+                now,
+            });
+        })
+    );
+
+    return checks.every(Boolean);
+}
+
+function resolveBatchDepartment(items) {
+    const regs = (Array.isArray(items) ? items : []).map((entry) => entry?.registration).filter(Boolean);
+    if (regs.length === 0) return null;
+    const departments = regs.map((reg) => getDepartmentFromRegistration(reg));
+    if (departments.some((d) => !d)) return null;
+    const uniqueNormalized = new Set(departments.map((d) => d.toUpperCase()));
+    return uniqueNormalized.size === 1 ? departments[0] : null;
 }
 
 function getStudentLabel(registration) {
@@ -230,8 +340,8 @@ function getTopicTitle(registration) {
 
 function getDepartmentFromRegistration(registration) {
     return (
-        registration?.topic?.mentor?.department ||
-        registration?.topic?.proposedBy?.department ||
+        normalizeDepartment(registration?.topic?.mentor?.department) ||
+        normalizeDepartment(registration?.topic?.proposedBy?.department) ||
         null
     );
 }
@@ -637,23 +747,38 @@ async function collectAssignmentDecisionItems({ actor, semesterId, db, now }) {
         });
 
         for (const decision of draftDecisions || []) {
-            const firstReg = decision.items?.[0]?.registration;
-            const department = firstReg ? getDepartmentFromRegistration(firstReg) : null;
-            const effective = getScopedEffectivePermissions(actor, { semesterId, department });
+            const batchSemesterId = decision.semesterId ?? semesterId;
+            if (
+                semesterId !== null &&
+                semesterId !== undefined &&
+                batchSemesterId !== null &&
+                batchSemesterId !== undefined &&
+                Number(batchSemesterId) !== Number(semesterId)
+            ) {
+                continue;
+            }
 
-            const canView = hasAnyCapability(effective, viewCaps) &&
-                (!department || matchesDepartment(actor.department, department) ||
-                    (actor.activeDelegations || []).some((d) =>
-                        viewCaps.map(normalizeCode).includes(normalizeCode(d.capabilityCode)) &&
-                        matchesDepartment(d.department, department)));
-
+            const canView = await checkBatchRegistrationsCapability({
+                actor,
+                db,
+                items: decision.items,
+                batchSemesterId,
+                capabilityCodes: viewCaps,
+                now,
+            });
             if (!canView) continue;
 
-            const canAct = hasAnyCapability(effective, actionCaps) &&
-                (!department || matchesDepartment(actor.department, department) ||
-                    (actor.activeDelegations || []).some((d) =>
-                        actionCaps.map(normalizeCode).includes(normalizeCode(d.capabilityCode)) &&
-                        matchesDepartment(d.department, department)));
+            const canAct = await checkBatchRegistrationsCapability({
+                actor,
+                db,
+                items: decision.items,
+                batchSemesterId,
+                capabilityCodes: actionCaps,
+                now,
+            });
+
+            const firstReg = decision.items?.[0]?.registration;
+            const department = resolveBatchDepartment(decision.items);
 
             items.push({
                 id: `topic-decision-${decision.id}`,
@@ -769,23 +894,40 @@ async function collectAppendixItems({ actor, semesterId, db, now }) {
             orderBy: { createdAt: 'asc' },
         });
 
+        const appendixActionCaps = ['TITLE_ADJUSTMENT_APPENDIX_ISSUE'];
         for (const appendix of draftAppendices || []) {
-            const firstReg = appendix.items?.[0]?.registration;
-            const department = firstReg ? getDepartmentFromRegistration(firstReg) : null;
-            const effective = getScopedEffectivePermissions(actor, { semesterId, department });
+            const batchSemesterId = appendix.decision?.semesterId ?? semesterId;
+            if (
+                semesterId !== null &&
+                semesterId !== undefined &&
+                batchSemesterId !== null &&
+                batchSemesterId !== undefined &&
+                Number(batchSemesterId) !== Number(semesterId)
+            ) {
+                continue;
+            }
 
-            const canView = hasAnyCapability(effective, viewCaps) &&
-                (!department || matchesDepartment(actor.department, department) ||
-                    (actor.activeDelegations || []).some((d) =>
-                        viewCaps.map(normalizeCode).includes(normalizeCode(d.capabilityCode)) &&
-                        matchesDepartment(d.department, department)));
+            const canView = await checkBatchRegistrationsCapability({
+                actor,
+                db,
+                items: appendix.items,
+                batchSemesterId,
+                capabilityCodes: viewCaps,
+                now,
+            });
             if (!canView) continue;
 
-            const canIssue = effective.has('TITLE_ADJUSTMENT_APPENDIX_ISSUE') &&
-                (!department || matchesDepartment(actor.department, department) ||
-                    (actor.activeDelegations || []).some((d) =>
-                        normalizeCode(d.capabilityCode) === 'TITLE_ADJUSTMENT_APPENDIX_ISSUE' &&
-                        matchesDepartment(d.department, department)));
+            const canIssue = await checkBatchRegistrationsCapability({
+                actor,
+                db,
+                items: appendix.items,
+                batchSemesterId,
+                capabilityCodes: appendixActionCaps,
+                now,
+            });
+
+            const firstReg = appendix.items?.[0]?.registration;
+            const department = resolveBatchDepartment(appendix.items);
 
             items.push({
                 id: `title-appendix-${appendix.id}`,
@@ -1151,7 +1293,18 @@ async function collectResultPublicationItems({ actor, semester, db, now }) {
 
     const semesterId = semester.id;
     const effectiveSemester = getScopedEffectivePermissions(actor, { semesterId });
-    if (!hasAnyCapability(effectiveSemester, viewCaps)) return [];
+    const hasSemesterViewDelegation = (actor.activeDelegations || []).some((d) => {
+        if (d.status && d.status !== 'ACTIVE') return false;
+        if (
+            d.semesterId !== null &&
+            d.semesterId !== undefined &&
+            Number(d.semesterId) !== Number(semesterId)
+        ) {
+            return false;
+        }
+        return viewCaps.map(normalizeCode).includes(normalizeCode(d.capabilityCode));
+    });
+    if (!hasAnyCapability(effectiveSemester, viewCaps) && !hasSemesterViewDelegation) return [];
 
     const items = [];
 
@@ -1396,4 +1549,6 @@ module.exports = {
     InstituteOperationsError,
     getInstituteOperations,
     collectDefenseResultApprovalItems,
+    matchesDepartment,
+    checkRegistrationCapability,
 };

@@ -33,7 +33,6 @@ const countActiveVienTruong = async (db = prisma) => {
   if (typeof db.user?.count === 'function') {
     return db.user.count({
       where: {
-        isActive: true,
         permissionGroups: {
           some: {
             permissionGroup: { code: 'VIEN_TRUONG' },

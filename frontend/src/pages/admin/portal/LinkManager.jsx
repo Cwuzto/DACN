@@ -5,6 +5,7 @@ import {
     SafetyCertificateOutlined,
     CompassOutlined,
 } from '@ant-design/icons';
+import { getSafePortalUrl } from '../../../utils/portalSafety';
 
 const { Text } = Typography;
 
@@ -81,8 +82,19 @@ export default function LinkManager({ form }) {
                 rules={[
                     { required: true, message: 'Vui lòng nhập URL.' },
                     {
-                        pattern: /^(https?:\/\/|\/|#|mailto:|tel:)/i,
-                        message: 'URL hợp lệ phải bắt đầu bằng http://, https://, /, # hoặc mailto:',
+                        validator: (_, value) => {
+                            if (!value || !String(value).trim()) return Promise.resolve();
+                            const safe = getSafePortalUrl(String(value), {
+                                allowRelative: true,
+                                allowHash: true,
+                                allowMailto: true,
+                                allowTel: true,
+                            });
+                            if (!safe) {
+                                return Promise.reject(new Error('URL hợp lệ phải bắt đầu bằng http://, https://, /, # hoặc mailto:'));
+                            }
+                            return Promise.resolve();
+                        },
                     },
                 ]}
             >

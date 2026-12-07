@@ -17,7 +17,47 @@ const {
     resolveReportReadScope,
     buildTopicDepartmentWhere,
     buildRegistrationDepartmentWhere,
+    matchesReportDepartment,
 } = require('../auth/reportReadScope');
+
+const PUBLISHED_SCORE_PUBLICATION_TYPES = ['INITIAL', 'SUPPLEMENTARY', 'CORRECTION'];
+
+const OFFICIAL_BM04_STATUSES = new Set([
+    'SIGNED_APPROVED',
+    'PENDING_INSTITUTE_REVIEW',
+    'NOT_ELIGIBLE_FOR_DEFENSE',
+    'ELIGIBLE_BY_INSTITUTE',
+    'AUTO_NOT_ELIGIBLE',
+    'SIGNED',
+    'COMPLETED',
+]);
+
+const getPublishedPublicationItem = (reg) => {
+    const items = reg?.resultPublicationItems;
+    if (!Array.isArray(items) || items.length === 0) return null;
+    return (
+        items.find((item) => {
+            const pub = item?.publication;
+            if (!pub || !PUBLISHED_SCORE_PUBLICATION_TYPES.includes(pub.type)) return false;
+            return !reg.semesterId || !pub.semesterId || reg.semesterId === pub.semesterId;
+        }) || null
+    );
+};
+
+const getOfficialPublishedScore = (reg) => {
+    const publishedItem = getPublishedPublicationItem(reg);
+    if (!publishedItem) return null;
+
+    if (
+        publishedItem.finalScoreSnapshot !== undefined &&
+        publishedItem.finalScoreSnapshot !== null &&
+        publishedItem.finalScoreSnapshot !== '' &&
+        Number.isFinite(Number(publishedItem.finalScoreSnapshot))
+    ) {
+        return Number(publishedItem.finalScoreSnapshot);
+    }
+    return null;
+};
 
 const requireDashboardReportScope = async (req, res, { requireGlobal = false } = {}) => {
     const scope = await resolveReportReadScope({ actor: req.user, db: prisma });
@@ -337,28 +377,52 @@ const getScoreDistribution = async (req, res, next) => {
 
         const regDeptWhere = !scope.global ? buildRegistrationDepartmentWhere(scope.departments) : {};
 
-        const results = await prisma.defenseResult.findMany({
+        let registrations = await prisma.topicRegistration.findMany({
             where: {
-                finalScore: { not: null },
-                ...(!scope.global ? { registration: regDeptWhere } : {}),
+                ...regDeptWhere,
+                resultPublicationItems: {
+                    some: {
+                        publication: { type: { in: PUBLISHED_SCORE_PUBLICATION_TYPES } },
+                    },
+                },
             },
-            select: { finalScore: true },
+            select: {
+                semesterId: true,
+                student: { select: { department: true } },
+                topic: {
+                    select: {
+                        mentor: { select: { department: true } },
+                        proposedBy: { select: { department: true } },
+                    },
+                },
+                resultPublicationItems: {
+                    include: { publication: { select: { semesterId: true, type: true } } },
+                    orderBy: { createdAt: 'desc' },
+                },
+            },
         });
+
+        if (!scope.global) {
+            registrations = (registrations || []).filter((reg) => matchesReportDepartment(reg, scope.departments));
+        }
+
+        const publishedScores = (registrations || [])
+            .map((reg) => getOfficialPublishedScore(reg))
+            .filter((score) => score !== null);
 
         let excellent = 0;
         let good = 0;
         let fair = 0;
         let average = 0;
 
-        results.forEach((result) => {
-            const score = result.finalScore || 0;
+        publishedScores.forEach((score) => {
             if (score >= 9.0) excellent++;
             else if (score >= 8.0) good++;
             else if (score >= 7.0) fair++;
             else average++;
         });
 
-        const total = results.length || 1;
+        const total = publishedScores.length || 1;
 
         res.json({
             success: true,
@@ -368,7 +432,7 @@ const getScoreDistribution = async (req, res, next) => {
                 { label: 'Khá', percent: Math.round((fair / total) * 100) || 0, color: '#52C41A' },
                 { label: 'Trung bình', percent: Math.round((average / total) * 100) || 0, color: '#FAAD14' },
             ],
-            total: results.length,
+            total: publishedScores.length,
         });
     } catch (error) {
         next(error);
@@ -838,7 +902,13 @@ const getStudentDashboard = async (req, res, next) => {
                 ? await prisma.bM04Evaluation.findUnique({ where: { registrationId: registration.id } })
                 : null
         );
-        const isOfficialBm04 = Boolean(bm04 && bm04.status !== 'DRAFT');
+        const isOfficialBm04 = Boolean(
+            bm04
+            && bm04.status !== 'DRAFT'
+            && bm04.isLocked !== false
+            && bm04.signedAt !== null
+            && (!bm04.status || OFFICIAL_BM04_STATUSES.has(bm04.status))
+        );
         if (isOfficialBm04) {
             if (typeof bm04.score === 'number' && Number.isFinite(bm04.score)) {
                 mentorScore = bm04.score;
@@ -1002,6 +1072,11 @@ const getStudentDashboard = async (req, res, next) => {
             registration.defenseResult = null;
         }
 
+        // Hide draft/unsigned bm04Evaluation so pre-signature advisor notes and scores are not leaked
+        if (registration && !isOfficialBm04) {
+            registration.bm04Evaluation = null;
+        }
+
         const allowedActions = computeAllowedActions(
             { ...registration, studentId: registration.studentId ?? studentId },
             { ...req.user, role: req.user?.role || 'STUDENT' }
@@ -1013,7 +1088,7 @@ const getStudentDashboard = async (req, res, next) => {
             outline: registration.outline || null,
             bm02aRequests: registration.bm02aRequests || [],
             bm03Record: registration.bm03Record || null,
-            bm04Record: bm04,
+            bm04Record: isOfficialBm04 ? bm04 : null,
             archive: registration.archive || null,
             allowedActions,
             now,

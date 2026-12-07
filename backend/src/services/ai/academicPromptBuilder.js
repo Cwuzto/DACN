@@ -14,6 +14,7 @@ const { lecturerKnowledge } = require('./knowledge/lecturerKnowledge');
 const { adminKnowledge } = require('./knowledge/adminKnowledge');
 const { hasAnyCapability } = require('../../auth/capabilityResolver');
 const { PERMISSIONS } = require('../../constants/permissions');
+const { wrapUntrustedData } = require('./promptSanitizer');
 
 /**
  * Wraps user message inside XML data boundary tags to prevent prompt injection.
@@ -23,25 +24,7 @@ const { PERMISSIONS } = require('../../constants/permissions');
  * @returns {string} Enclosed XML string: <user_query>\n...\n</user_query>
  */
 function wrapUserMessage(message) {
-  if (message === null || message === undefined) {
-    return '<user_query>\n\n</user_query>';
-  }
-
-  let text = '';
-  if (typeof message === 'string') {
-    text = message;
-  } else if (typeof message === 'object') {
-    text = JSON.stringify(message);
-  } else {
-    text = String(message);
-  }
-
-  // Escape any occurrences of </user_query> or <user_query> to prevent XML sandbox breakout
-  const sanitized = text
-    .replace(/<\/user_query>/gi, '&lt;/user_query&gt;')
-    .replace(/<user_query>/gi, '&lt;user_query&gt;');
-
-  return `<user_query>\n${sanitized}\n</user_query>`;
+  return wrapUntrustedData('user_query', message);
 }
 
 /**

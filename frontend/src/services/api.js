@@ -2,7 +2,15 @@ import axios from 'axios';
 import useAuthStore from '../stores/authStore.js';
 import { normalizeApiError } from '../utils/apiError.js';
 
-const API_BASE_URL = (typeof import.meta !== 'undefined' && import.meta.env?.VITE_API_URL) || 'http://localhost:5000/api';
+const isViteDevBrowser =
+    typeof import.meta !== 'undefined' &&
+    Boolean(import.meta.env?.DEV) &&
+    import.meta.env?.MODE !== 'test' &&
+    typeof window !== 'undefined';
+
+const API_BASE_URL =
+    (typeof import.meta !== 'undefined' && import.meta.env?.VITE_API_URL) ||
+    (isViteDevBrowser ? '/api' : 'http://localhost:5000/api');
 
 // BroadcastChannel for cross-tab session & permission synchronization
 export const authSyncChannel = typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel('dacn_auth_sync') : null;

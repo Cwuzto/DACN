@@ -101,14 +101,27 @@ class StoredAssetService {
         return resolvedPolicy?.bucket === 'hoc-vu';
     }
 
+    _sanitizeResourceContext(documentType, resourceContext = {}, actorId = null) {
+        const sanitized = { ...(resourceContext || {}) };
+        const normalizedType = String(documentType || '').trim().toUpperCase();
+        if (
+            (normalizedType === STORED_DOCUMENT_TYPES.USER_AVATAR || normalizedType === 'AVATAR') &&
+            actorId != null
+        ) {
+            sanitized.userId = actorId;
+        }
+        return sanitized;
+    }
+
     async _buildTargetObjectPath({ documentType, assetId, extension, resourceContext = {}, actorId = null }) {
+        const safeContext = this._sanitizeResourceContext(documentType, resourceContext, actorId);
         const policy = getAssetPolicy(documentType);
-        if (!this._isAcademicDocument(documentType, resourceContext, policy)) {
+        if (!this._isAcademicDocument(documentType, safeContext, policy)) {
             return buildObjectPath({
                 documentType,
                 uuid: assetId,
                 extension,
-                context: resourceContext,
+                context: safeContext,
             });
         }
 
@@ -234,10 +247,68 @@ class StoredAssetService {
         };
     }
 
+    async _assertIngestAuthorization({ documentType, resourceContext = {}, actor }) {
+        const normalizedType = String(documentType || '').trim().toUpperCase();
+        if (normalizedType === STORED_DOCUMENT_TYPES.TEMP_STAGING || normalizedType === 'TEMP_STAGING') {
+            throw new StoredAssetServiceError(
+                'Không được phép tải trực tiếp loại tài liệu tạm.',
+                'FORBIDDEN',
+                403
+            );
+        }
+
+        if (!actor) return;
+
+        if (normalizedType.startsWith('PORTAL_')) {
+            const canManagePortal = hasAnyCapability(actor, [
+                PERMISSIONS.PORTAL_CONTENT_MANAGE,
+                PERMISSIONS.PUBLIC_ANNOUNCEMENT_MANAGE,
+            ]);
+            if (!canManagePortal) {
+                throw new StoredAssetServiceError(
+                    'Không có quyền tải tệp cổng thông tin.',
+                    'FORBIDDEN',
+                    403
+                );
+            }
+        }
+
+        const registrationId = resourceContext?.registrationId != null
+            ? Number(resourceContext.registrationId)
+            : null;
+        if (registrationId !== null && Number.isInteger(registrationId) && registrationId > 0) {
+            const hasOversight = hasAnyCapability(actor, [
+                PERMISSIONS.PROJECT_OVERSIGHT_MANAGE,
+                PERMISSIONS.ARCHIVE_ACADEMIC_AFFAIRS_REVIEW,
+                PERMISSIONS.DEFENSE_COUNCIL_MANAGE,
+                PERMISSIONS.OUTLINE_COUNCIL_MANAGE,
+            ]);
+            if (!hasOversight) {
+                const reg = await this.prisma.topicRegistration.findUnique({
+                    where: { id: registrationId },
+                    select: {
+                        studentId: true,
+                        topic: { select: { mentorId: true } },
+                    },
+                });
+                const isOwner = Boolean(reg && (reg.studentId === actor.id || reg.topic?.mentorId === actor.id));
+                if (!isOwner) {
+                    throw new StoredAssetServiceError(
+                        'Không có quyền tải tệp cho hồ sơ đăng ký này.',
+                        'FORBIDDEN',
+                        403
+                    );
+                }
+            }
+        }
+    }
+
     /**
      * Ingest an asset via multipart upload (files <= 6MB).
      */
     async ingestAsset({ tempFile, documentType, resourceContext = {}, actor, uploadSessionId }) {
+        await this._assertIngestAuthorization({ documentType, resourceContext, actor });
+
         if (!tempFile || !tempFile.path) {
             throw new StoredAssetServiceError('No valid file provided for ingestion', 'ASSET_FILE_MISSING', 400);
         }
@@ -296,12 +367,14 @@ class StoredAssetService {
             upsert: false,
         });
 
+        const safeResourceContext = this._sanitizeResourceContext(documentType, resourceContext, numericActorId);
+
         // 3. Build target path in destination bucket
         const target = await this._buildTargetObjectPath({
             documentType,
             assetId,
             extension: inspected.extension,
-            resourceContext,
+            resourceContext: safeResourceContext,
             actorId: numericActorId,
         });
 
@@ -376,10 +449,22 @@ class StoredAssetService {
         sizeBytes,
         idempotencyKey,
     }) {
+        await this._assertIngestAuthorization({ documentType, resourceContext, actor });
+
         const policy = getAssetPolicy(documentType);
 
-        // Check ceiling limits
-        const size = Number(sizeBytes);
+        // Validate sizeBytes and check ceiling limits
+        const size = typeof sizeBytes === 'number'
+            ? sizeBytes
+            : (typeof sizeBytes === 'string' && /^\d+$/.test(sizeBytes.trim()) ? Number(sizeBytes.trim()) : NaN);
+        if (!Number.isSafeInteger(size) || size <= 0) {
+            throw new StoredAssetServiceError(
+                'Invalid file size: sizeBytes must be a positive safe integer',
+                'ASSET_INVALID_SIZE',
+                400
+            );
+        }
+
         if (size > MAX_UPLOAD_BYTES) {
             throw new StoredAssetServiceError(
                 `File size (${size} bytes) exceeds maximum ceiling of 50 MB`,
@@ -440,6 +525,8 @@ class StoredAssetService {
 
         const expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000); // 24 hours
 
+        const safeResourceContext = this._sanitizeResourceContext(documentType, resourceContext, actor?.id ?? null);
+
         // Create upload session in DB
         const session = await this.prisma.storedAssetUploadSession.create({
             data: {
@@ -447,7 +534,7 @@ class StoredAssetService {
                 actorId: actor?.id || null,
                 documentType,
                 resourceContext: {
-                    ...(resourceContext || {}),
+                    ...(safeResourceContext || {}),
                     ...(idempotencyKey ? { idempotencyKey } : {}),
                 },
                 stagingBucket: 'TAM',
@@ -533,10 +620,36 @@ class StoredAssetService {
             throw new StoredAssetServiceError('Staged upload object not found in temporary storage', 'ASSET_STAGING_OBJECT_INVALID', 400);
         }
 
-        await this.prisma.storedAssetUploadSession.update({
-            where: { id: sessionId },
-            data: { status: 'FINALIZING' },
-        });
+        const policy = getAssetPolicy(session.documentType);
+        const effectiveMaxBytes = policy?.maxBytes
+            ? Math.min(MAX_UPLOAD_BYTES, policy.maxBytes)
+            : MAX_UPLOAD_BYTES;
+        if (stat && typeof stat.size === 'number' && stat.size > effectiveMaxBytes) {
+            throw new StoredAssetServiceError(
+                `Staged file size (${stat.size} bytes) exceeds maximum allowed limit (${effectiveMaxBytes} bytes)`,
+                'ASSET_FILE_TOO_LARGE',
+                413
+            );
+        }
+
+        if (typeof this.prisma.storedAssetUploadSession?.updateMany === 'function') {
+            const claimResult = await this.prisma.storedAssetUploadSession.updateMany({
+                where: { id: sessionId, status: 'CREATED' },
+                data: { status: 'FINALIZING' },
+            });
+            if (!claimResult || claimResult.count === 0) {
+                throw new StoredAssetServiceError(
+                    'Upload session is already being finalized or no longer in CREATED state',
+                    'ASSET_SESSION_CONFLICT',
+                    409
+                );
+            }
+        } else {
+            await this.prisma.storedAssetUploadSession.update({
+                where: { id: sessionId },
+                data: { status: 'FINALIZING' },
+            });
+        }
 
         // Download staged file from storage to inspect
         const tempPath = createTempFilePath(session.originalName ? path.extname(session.originalName) : 'tmp');
@@ -553,7 +666,6 @@ class StoredAssetService {
             }
             fs.writeFileSync(tempPath, bufferData);
 
-            const policy = getAssetPolicy(session.documentType);
             const inspected = await inspectFile({
                 path: tempPath,
                 originalName: session.originalName,
@@ -802,7 +914,14 @@ class StoredAssetService {
         }
 
         const isOwner = asset.ownerUserId === actor.id || asset.uploadedById === actor.id;
-        const isPrivileged = ['ADMIN', 'ACADEMIC_AFFAIRS', 'DEAN'].includes(actor.role);
+        const isPrivileged = hasAnyCapability(actor, [
+            PERMISSIONS.PROJECT_OVERSIGHT_MANAGE,
+            PERMISSIONS.VIEW_PROJECT_OVERSIGHT,
+            PERMISSIONS.ARCHIVE_ACADEMIC_AFFAIRS_REVIEW,
+            PERMISSIONS.DEFENSE_COUNCIL_MANAGE,
+            PERMISSIONS.OUTLINE_COUNCIL_MANAGE,
+            PERMISSIONS.USER_MANAGE,
+        ]);
         if (!isOwner && !isPrivileged) {
             let hasContextAccess = false;
             if (asset.registrationId) {
@@ -894,12 +1013,20 @@ class StoredAssetService {
     /**
      * Verifies that an asset exists, is active, belongs to the actor, and matches expected policy.
      */
-    async assertAssetAccess({ assetId, actorId, expectedDocumentTypes = null, expectedBucket = null }) {
+    async assertAssetAccess({
+        assetId,
+        actorId,
+        expectedDocumentTypes = null,
+        expectedBucket = null,
+        allowedStatuses = ['ACTIVE'],
+        prismaClientOverride = null,
+    }) {
         if (!assetId) {
             throw new StoredAssetServiceError('Asset ID is required', 'ASSET_ID_REQUIRED', 400);
         }
 
-        const asset = await this.prisma.storedAsset.findUnique({
+        const db = prismaClientOverride || this.prisma;
+        const asset = await db.storedAsset.findUnique({
             where: { id: assetId },
         });
 
@@ -907,18 +1034,23 @@ class StoredAssetService {
             throw new StoredAssetServiceError('Asset not found', 'ASSET_NOT_FOUND', 404);
         }
 
-        if (asset.status !== 'ACTIVE') {
+        const validStatuses = Array.isArray(allowedStatuses) ? allowedStatuses : [allowedStatuses];
+        if (!validStatuses.includes(asset.status)) {
             throw new StoredAssetServiceError('Asset is not active', 'ASSET_NOT_ACTIVE', 400);
         }
 
         if (expectedBucket) {
-            const expectedEnum = mapBucketToEnum(expectedBucket);
-            if (asset.bucket !== expectedEnum && asset.bucket !== expectedBucket) {
+            const expectedBuckets = Array.isArray(expectedBucket) ? expectedBucket : [expectedBucket];
+            const matchesBucket = expectedBuckets.some((bucket) => {
+                const expectedEnum = mapBucketToEnum(bucket);
+                return asset.bucket === expectedEnum || asset.bucket === bucket;
+            });
+            if (!matchesBucket) {
                 throw new StoredAssetServiceError('Invalid asset bucket', 'INVALID_ASSET_BUCKET', 400);
             }
         }
 
-        if (actorId && asset.ownerUserId !== actorId && asset.uploadedById !== actorId) {
+        if (actorId !== null && actorId !== undefined && asset.ownerUserId !== actorId && asset.uploadedById !== actorId) {
             throw new StoredAssetServiceError('Unauthorized asset access', 'FORBIDDEN', 403);
         }
 
@@ -927,6 +1059,50 @@ class StoredAssetService {
             if (!types.includes(asset.documentType)) {
                 throw new StoredAssetServiceError('Invalid document type for this submission', 'INVALID_DOCUMENT_TYPE', 400);
             }
+        }
+
+        return asset;
+    }
+
+    /**
+     * Verifies that an asset is a valid portal asset owned by the actor (when provided)
+     * and eligible for portal linking/promotion without hijacking private or deleted files.
+     */
+    async assertPortalAssetAccess({
+        assetId,
+        actorId = null,
+        expectedDocumentTypes = [
+            STORED_DOCUMENT_TYPES.PORTAL_DOCUMENT,
+            STORED_DOCUMENT_TYPES.PORTAL_IMAGE,
+            STORED_DOCUMENT_TYPES.PORTAL_TEMPLATE,
+        ],
+        tx = null,
+    }) {
+        const allowedPortalTypes = new Set([
+            STORED_DOCUMENT_TYPES.PORTAL_DOCUMENT,
+            STORED_DOCUMENT_TYPES.PORTAL_IMAGE,
+            STORED_DOCUMENT_TYPES.PORTAL_TEMPLATE,
+        ]);
+        const requestedTypes = Array.isArray(expectedDocumentTypes)
+            ? expectedDocumentTypes.filter((t) => allowedPortalTypes.has(t))
+            : (allowedPortalTypes.has(expectedDocumentTypes) ? [expectedDocumentTypes] : []);
+        const effectiveTypes = requestedTypes.length > 0 ? requestedTypes : Array.from(allowedPortalTypes);
+
+        const asset = await this.assertAssetAccess({
+            assetId,
+            actorId,
+            expectedDocumentTypes: effectiveTypes,
+            expectedBucket: ['CONG_KHAI', 'TAM'],
+            allowedStatuses: ['ACTIVE', 'STAGED'],
+            prismaClientOverride: tx,
+        });
+
+        if (asset.bucket === 'TAM' && asset.status !== 'STAGED') {
+            throw new StoredAssetServiceError('Staged portal asset is not in STAGED status', 'ASSET_NOT_ACTIVE', 400);
+        }
+
+        if (asset.bucket === 'CONG_KHAI' && asset.status !== 'ACTIVE') {
+            throw new StoredAssetServiceError('Public portal asset is not active', 'ASSET_NOT_ACTIVE', 400);
         }
 
         return asset;

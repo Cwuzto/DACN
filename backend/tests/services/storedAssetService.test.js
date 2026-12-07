@@ -46,7 +46,11 @@ describe('Task 5: StoredAssetService Unit and Service Tests', () => {
                 create: jest.fn().mockResolvedValue({ id: 'job-1' }),
             },
             topicRegistration: {
-                findUnique: jest.fn(),
+                findUnique: jest.fn().mockResolvedValue({
+                    id: 101,
+                    studentId: 101,
+                    topic: { mentorId: 201 },
+                }),
             },
             $transaction: jest.fn().mockImplementation((fn) => {
                 if (typeof fn === 'function') {
@@ -185,8 +189,9 @@ describe('Task 5: StoredAssetService Unit and Service Tests', () => {
                 size: 1024,
             };
 
-            mockPrisma.topicRegistration.findUnique.mockResolvedValueOnce({
+            mockPrisma.topicRegistration.findUnique.mockResolvedValue({
                 id: 505,
+                studentId: 101,
                 student: { id: 101, code: '2224802010001', fullName: 'Đặng Minh Quân' },
                 semester: { id: 10, code: 'HK1-2026-2027', name: 'Học kỳ 1 năm học 2026-2027', startDate: new Date('2026-09-01T00:00:00Z') },
                 topic: { projectCatalog: { code: 'DATN' } },

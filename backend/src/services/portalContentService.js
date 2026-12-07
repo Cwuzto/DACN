@@ -1,6 +1,25 @@
 const prisma = require('../config/database');
 const { auditLog } = require('./auditLogService');
-const { sanitizePortalHtml } = require('./portalContentSanitizer');
+const {
+  sanitizePortalHtml,
+  normalizeSafeHttpUrl,
+  assertSafePortalUrl,
+} = require('./portalContentSanitizer');
+const { storedAssetService } = require('./storedAssetService');
+const { STORED_DOCUMENT_TYPES } = require('../storage/assetPolicyCatalog');
+
+const PORTAL_ASSET_DOCUMENT_TYPES = [
+  STORED_DOCUMENT_TYPES.PORTAL_IMAGE,
+  STORED_DOCUMENT_TYPES.PORTAL_DOCUMENT,
+  STORED_DOCUMENT_TYPES.PORTAL_TEMPLATE,
+];
+
+const createPortalValidationError = (message, statusCode = 400, code = 'PORTAL_VALIDATION_ERROR') => {
+  const err = new Error(message);
+  err.statusCode = statusCode;
+  err.code = code;
+  return err;
+};
 
 const RESOURCE_TYPES = new Set(['CONFIGURATION', 'LINK', 'TEMPLATE', 'ANNOUNCEMENT']);
 const RESOURCE_MODEL_BY_TYPE = {
@@ -11,7 +30,9 @@ const RESOURCE_MODEL_BY_TYPE = {
 };
 
 const assertResourceType = (resourceType) => {
-  if (!RESOURCE_TYPES.has(resourceType)) throw new Error('Unsupported portal resource type');
+  if (!RESOURCE_TYPES.has(resourceType)) {
+    throw createPortalValidationError('Unsupported portal resource type', 400);
+  }
 };
 
 const createPortalResource = async ({ resourceType, actorId }) => {
@@ -69,27 +90,100 @@ const getAdminResources = async (resourceType) => {
 
 const requireNonEmptyString = (value, fieldName) => {
   if (typeof value !== 'string' || !value.trim()) {
-    throw new Error(`${fieldName} is required`);
+    throw createPortalValidationError(`${fieldName} is required`, 400);
   }
 };
 
 const validateAnnouncementPayload = (payload) => {
   requireNonEmptyString(payload?.title, 'Announcement title');
+  const normalized = {
+    ...payload,
+    title: payload.title.trim(),
+  };
 
-  if (payload.type === 'PDF') {
-    requireNonEmptyString(payload.fileUrl, 'PDF fileUrl');
-    requireNonEmptyString(payload.fileName, 'PDF fileName');
-    if (payload.richContentHtml) throw new Error('PDF announcement cannot include rich text');
-    return;
+  if (normalized.content !== undefined && normalized.content !== null) {
+    if (typeof normalized.content !== 'string') {
+      throw createPortalValidationError('Announcement content must be a string', 400);
+    }
+    normalized.content = sanitizePortalHtml(normalized.content);
   }
 
-  if (payload.type === 'RICH_TEXT') {
-    requireNonEmptyString(payload.richContentHtml, 'Rich text content');
-    if (payload.fileUrl || payload.fileName) throw new Error('Rich text announcement cannot include a PDF attachment');
-    return;
+  if (normalized.coverImageUrl !== undefined && normalized.coverImageUrl !== null) {
+    normalized.coverImageUrl = assertSafePortalUrl(
+      normalized.coverImageUrl,
+      'Announcement coverImageUrl',
+      { allowRelative: true, allowHash: false },
+    );
   }
 
-  throw new Error('Announcement type must be PDF or RICH_TEXT');
+  if (normalized.fileUrl !== undefined && normalized.fileUrl !== null) {
+    normalized.fileUrl = assertSafePortalUrl(
+      normalized.fileUrl,
+      'Announcement fileUrl',
+      { allowRelative: true, allowHash: false },
+    );
+  }
+
+  if (normalized.type === 'PDF') {
+    requireNonEmptyString(normalized.fileUrl, 'PDF fileUrl');
+    requireNonEmptyString(normalized.fileName, 'PDF fileName');
+    if (normalized.richContentHtml) {
+      throw createPortalValidationError('PDF announcement cannot include rich text', 400);
+    }
+    return normalized;
+  }
+
+  if (normalized.type === 'RICH_TEXT') {
+    requireNonEmptyString(normalized.richContentHtml, 'Rich text content');
+    if (normalized.fileUrl || normalized.fileName) {
+      throw createPortalValidationError('Rich text announcement cannot include a PDF attachment', 400);
+    }
+    normalized.richContentHtml = sanitizePortalHtml(normalized.richContentHtml);
+    return normalized;
+  }
+
+  throw createPortalValidationError('Announcement type must be PDF or RICH_TEXT', 400);
+};
+
+const validateLinkPayload = (payload) => {
+  const normalized = { ...payload };
+  if (typeof normalized.label === 'string') {
+    normalized.label = normalized.label.trim();
+  }
+  if (typeof normalized.title === 'string') {
+    normalized.title = normalized.title.trim();
+  }
+  const linkUrlOptions = { allowRelative: true, allowHash: true, allowMailto: true, allowTel: true };
+  if (normalized.href !== undefined && normalized.href !== null) {
+    normalized.href = assertSafePortalUrl(normalized.href, 'Link href', linkUrlOptions);
+  }
+  if (normalized.url !== undefined && normalized.url !== null) {
+    normalized.url = assertSafePortalUrl(normalized.url, 'Link url', linkUrlOptions);
+  }
+  return normalized;
+};
+
+const validateTemplatePayload = (payload) => {
+  const normalized = { ...payload };
+  if (typeof normalized.title === 'string') {
+    normalized.title = normalized.title.trim();
+  }
+  if (typeof normalized.code === 'string') {
+    normalized.code = normalized.code.trim();
+  }
+  if (normalized.fileUrl !== undefined && normalized.fileUrl !== null) {
+    normalized.fileUrl = assertSafePortalUrl(normalized.fileUrl, 'Template fileUrl', {
+      allowRelative: true,
+      allowHash: false,
+    });
+  }
+  if (normalized.url !== undefined && normalized.url !== null) {
+    normalized.url = assertSafePortalUrl(normalized.url, 'Template url', {
+      allowRelative: true,
+      allowHash: false,
+    });
+  }
+  return normalized;
 };
 
 const CONFIG_URL_FIELDS = [
@@ -102,8 +196,8 @@ const CONFIG_URL_FIELDS = [
   'zaloUrl',
   'mapEmbedUrl',
 ];
+const CONFIG_HASH_ALLOWED_FIELDS = new Set(['primaryCtaHref', 'secondaryCtaHref']);
 const CONFIG_TRIMMED_STRING_FIELDS = ['mapQuery', 'email', 'phone', 'address'];
-const ALLOWED_URL_PREFIX_REGEX = /^(https?:\/\/|\/|#)/i;
 const MAX_ROADMAP_STAGES = 12;
 
 const isPlainObject = (value) => (
@@ -119,14 +213,14 @@ const normalizeOptionalStringList = (value, fieldLabel) => {
     const cleaned = [];
     for (const item of value) {
       if (typeof item !== 'string') {
-        throw new Error(`${fieldLabel} must contain only strings`);
+        throw createPortalValidationError(`${fieldLabel} must contain only strings`, 400);
       }
       const trimmed = item.trim();
       if (trimmed) cleaned.push(trimmed);
     }
     return cleaned;
   }
-  throw new Error(`${fieldLabel} must be a string or an array of strings`);
+  throw createPortalValidationError(`${fieldLabel} must be a string or an array of strings`, 400);
 };
 
 const validateConfigurationPayload = (payload) => {
@@ -134,14 +228,10 @@ const validateConfigurationPayload = (payload) => {
 
   for (const field of CONFIG_URL_FIELDS) {
     if (normalized[field] === undefined || normalized[field] === null) continue;
-    if (typeof normalized[field] !== 'string') {
-      throw new Error(`Configuration ${field} must be a string`);
-    }
-    const trimmed = normalized[field].trim();
-    if (trimmed && !ALLOWED_URL_PREFIX_REGEX.test(trimmed)) {
-      throw new Error(`Configuration ${field} must start with https://, http://, /, or #`);
-    }
-    normalized[field] = trimmed;
+    normalized[field] = assertSafePortalUrl(normalized[field], `Configuration ${field}`, {
+      allowRelative: true,
+      allowHash: CONFIG_HASH_ALLOWED_FIELDS.has(field),
+    });
   }
 
   for (const field of CONFIG_TRIMMED_STRING_FIELDS) {
@@ -153,15 +243,15 @@ const validateConfigurationPayload = (payload) => {
 
   if (normalized.roadmapStages !== undefined && normalized.roadmapStages !== null) {
     if (!Array.isArray(normalized.roadmapStages)) {
-      throw new Error('Configuration roadmapStages must be an array');
+      throw createPortalValidationError('Configuration roadmapStages must be an array', 400);
     }
     if (normalized.roadmapStages.length > MAX_ROADMAP_STAGES) {
-      throw new Error(`Configuration roadmapStages cannot exceed ${MAX_ROADMAP_STAGES} items`);
+      throw createPortalValidationError(`Configuration roadmapStages cannot exceed ${MAX_ROADMAP_STAGES} items`, 400);
     }
 
     normalized.roadmapStages = normalized.roadmapStages.map((stage, index) => {
       if (!isPlainObject(stage)) {
-        throw new Error(`Configuration roadmapStages[${index}] must be an object`);
+        throw createPortalValidationError(`Configuration roadmapStages[${index}] must be an object`, 400);
       }
       requireNonEmptyString(stage.title, `roadmapStages[${index}].title`);
 
@@ -201,7 +291,7 @@ const validateConfigurationPayload = (payload) => {
 
   if (normalized.sections !== undefined && normalized.sections !== null) {
     if (!isPlainObject(normalized.sections)) {
-      throw new Error('Configuration sections must be a plain object');
+      throw createPortalValidationError('Configuration sections must be a plain object', 400);
     }
     const cleanedSections = {};
     for (const [sectionKey, sectionValue] of Object.entries(normalized.sections)) {
@@ -223,24 +313,46 @@ const validateConfigurationPayload = (payload) => {
 
 const validatePortalPayload = (resourceType, payload) => {
   assertResourceType(resourceType);
-  if (!payload || typeof payload !== 'object' || Array.isArray(payload)) throw new Error('Portal payload must be an object');
+  if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
+    throw createPortalValidationError('Portal payload must be an object', 400);
+  }
 
   if (resourceType === 'CONFIGURATION') {
     return validateConfigurationPayload(payload);
   }
 
-  if (resourceType === 'ANNOUNCEMENT') {
-    validateAnnouncementPayload(payload);
-    if (payload.richContentHtml) {
-      payload.richContentHtml = sanitizePortalHtml(payload.richContentHtml);
-    }
+  if (resourceType === 'LINK') {
+    return validateLinkPayload(payload);
   }
-  return payload;
+
+  if (resourceType === 'TEMPLATE') {
+    return validateTemplatePayload(payload);
+  }
+
+  if (resourceType === 'ANNOUNCEMENT') {
+    return validateAnnouncementPayload(payload);
+  }
+
+  return { ...payload };
 };
 
 const createDraftRevision = async ({ resourceType, resourceId, payload, actorId }) => {
-  if (!Number.isInteger(resourceId) || resourceId <= 0) throw new Error('Portal resource id must be a positive integer');
+  if (!Number.isInteger(resourceId) || resourceId <= 0) {
+    throw createPortalValidationError('Portal resource id must be a positive integer', 400);
+  }
   const validatedPayload = validatePortalPayload(resourceType, payload);
+
+  if (validatedPayload?.assetId !== undefined && validatedPayload?.assetId !== null && validatedPayload?.assetId !== '') {
+    if (typeof validatedPayload.assetId !== 'string' || !validatedPayload.assetId.trim()) {
+      throw createPortalValidationError('Portal assetId must be a non-empty string', 400);
+    }
+    validatedPayload.assetId = validatedPayload.assetId.trim();
+    await storedAssetService.assertPortalAssetAccess({
+      assetId: validatedPayload.assetId,
+      actorId: actorId ?? null,
+      expectedDocumentTypes: PORTAL_ASSET_DOCUMENT_TYPES,
+    });
+  }
 
   const draft = await prisma.$transaction(async (tx) => {
     const latest = await tx.portalContentRevision.aggregate({
@@ -280,9 +392,13 @@ const createDraftRevision = async ({ resourceType, resourceId, payload, actorId 
 };
 
 const publishRevision = async ({ resourceType, resourceId, revisionId, actorId }) => {
-  if (!RESOURCE_TYPES.has(resourceType)) throw new Error('Unsupported portal resource type');
-  if (!Number.isInteger(resourceId) || resourceId <= 0) throw new Error('Portal resource id must be a positive integer');
-  if (!Number.isInteger(revisionId) || revisionId <= 0) throw new Error('Portal revision id must be a positive integer');
+  assertResourceType(resourceType);
+  if (!Number.isInteger(resourceId) || resourceId <= 0) {
+    throw createPortalValidationError('Portal resource id must be a positive integer', 400);
+  }
+  if (!Number.isInteger(revisionId) || revisionId <= 0) {
+    throw createPortalValidationError('Portal revision id must be a positive integer', 400);
+  }
 
   return prisma.$transaction(async (tx) => {
     const revision = await tx.portalContentRevision.findUnique({
@@ -290,22 +406,46 @@ const publishRevision = async ({ resourceType, resourceId, revisionId, actorId }
       include: { revisionAssets: true },
     });
     if (!revision || revision.resourceType !== resourceType || revision.resourceId !== resourceId) {
-      throw new Error('Portal revision does not belong to this resource');
+      throw createPortalValidationError('Portal revision does not belong to this resource', 404);
     }
-    if (revision.status !== 'DRAFT') throw new Error('Only draft portal revisions can be published');
+    if (revision.status !== 'DRAFT') {
+      throw createPortalValidationError('Only draft portal revisions can be published', 400);
+    }
 
-    // Promote associated assets to CONG_KHAI (PUBLIC, ACTIVE)
+    const sanitizedPayload = isPlainObject(revision.payload)
+      ? validatePortalPayload(resourceType, revision.payload)
+      : revision.payload;
+
+    // Validate and promote associated portal assets to CONG_KHAI (PUBLIC, ACTIVE)
     const assetIds = [];
     if (revision.revisionAssets && revision.revisionAssets.length > 0) {
-      assetIds.push(...revision.revisionAssets.map((ra) => ra.assetId));
+      for (const ra of revision.revisionAssets) {
+        if (ra?.assetId && !assetIds.includes(ra.assetId)) {
+          assetIds.push(ra.assetId);
+        }
+      }
     }
-    if (revision.payload?.assetId && !assetIds.includes(revision.payload.assetId)) {
-      assetIds.push(revision.payload.assetId);
+    if (sanitizedPayload?.assetId && !assetIds.includes(sanitizedPayload.assetId)) {
+      assetIds.push(sanitizedPayload.assetId);
+    }
+
+    for (const assetId of assetIds) {
+      await storedAssetService.assertPortalAssetAccess({
+        assetId,
+        actorId: actorId ?? null,
+        expectedDocumentTypes: PORTAL_ASSET_DOCUMENT_TYPES,
+        tx,
+      });
     }
 
     if (assetIds.length > 0) {
       await tx.storedAsset.updateMany({
-        where: { id: { in: assetIds } },
+        where: {
+          id: { in: assetIds },
+          documentType: { in: PORTAL_ASSET_DOCUMENT_TYPES },
+          status: { in: ['ACTIVE', 'STAGED'] },
+          bucket: { in: ['CONG_KHAI', 'TAM'] },
+        },
         data: {
           bucket: 'CONG_KHAI',
           visibility: 'PUBLIC',
@@ -316,7 +456,12 @@ const publishRevision = async ({ resourceType, resourceId, revisionId, actorId }
 
     const published = await tx.portalContentRevision.update({
       where: { id: revisionId },
-      data: { status: 'PUBLISHED', publishedById: actorId || null, publishedAt: new Date() },
+      data: {
+        status: 'PUBLISHED',
+        publishedById: actorId || null,
+        publishedAt: new Date(),
+        ...(isPlainObject(sanitizedPayload) ? { payload: sanitizedPayload } : {}),
+      },
     });
     await tx[RESOURCE_MODEL_BY_TYPE[resourceType]].update({
       where: { id: resourceId },
@@ -327,14 +472,49 @@ const publishRevision = async ({ resourceType, resourceId, revisionId, actorId }
 };
 
 const archiveResource = async ({ resourceType, resourceId }) => {
-  if (!RESOURCE_TYPES.has(resourceType)) throw new Error('Unsupported portal resource type');
-  if (!Number.isInteger(resourceId) || resourceId <= 0) throw new Error('Portal resource id must be a positive integer');
+  assertResourceType(resourceType);
+  if (!Number.isInteger(resourceId) || resourceId <= 0) {
+    throw createPortalValidationError('Portal resource id must be a positive integer', 400);
+  }
 
   return prisma.$transaction((tx) => tx[RESOURCE_MODEL_BY_TYPE[resourceType]].update({
     where: { id: resourceId },
     data: { currentPublishedRevisionId: null },
   }));
 };
+
+const sanitizePublicConfiguration = (config) => {
+  if (!isPlainObject(config)) return config;
+  const sanitized = { ...config };
+  for (const field of CONFIG_URL_FIELDS) {
+    if (sanitized[field]) {
+      sanitized[field] = normalizeSafeHttpUrl(sanitized[field], {
+        allowRelative: true,
+        allowHash: CONFIG_HASH_ALLOWED_FIELDS.has(field),
+      }) || '';
+    }
+  }
+  return sanitized;
+};
+
+const sanitizePublicLink = (link) => {
+  const linkUrlOptions = { allowRelative: true, allowHash: true, allowMailto: true, allowTel: true };
+  return {
+    ...link,
+    ...(link.href !== undefined ? { href: normalizeSafeHttpUrl(link.href, linkUrlOptions) || '#' } : {}),
+    ...(link.url !== undefined ? { url: normalizeSafeHttpUrl(link.url, linkUrlOptions) || '#' } : {}),
+  };
+};
+
+const sanitizePublicTemplate = (tpl) => ({
+  ...tpl,
+  ...(tpl.fileUrl !== undefined
+    ? { fileUrl: tpl.fileUrl ? (normalizeSafeHttpUrl(tpl.fileUrl, { allowRelative: true }) || null) : tpl.fileUrl }
+    : {}),
+  ...(tpl.url !== undefined
+    ? { url: tpl.url ? (normalizeSafeHttpUrl(tpl.url, { allowRelative: true }) || null) : tpl.url }
+    : {}),
+});
 
 const getPublicPortalContent = async () => {
   const [configuration, links, templates, announcements] = await Promise.all([
@@ -373,34 +553,63 @@ const getPublicPortalContent = async () => {
     })
     : [];
   const payloadByRevision = new Map(revisions.map((revision) => [revision.id, revision.payload]));
-  const withPayload = (resource) => ({ id: resource.id, ...(payloadByRevision.get(resource.currentPublishedRevisionId) || {}) });
+  const withPayload = (resource) => ({
+    ...(payloadByRevision.get(resource.currentPublishedRevisionId) || {}),
+    id: resource.id,
+  });
 
   const formattedAnnouncements = announcements
     .map((ann) => {
       const revisionPayload = ann.currentPublishedRevisionId ? payloadByRevision.get(ann.currentPublishedRevisionId) : null;
       if (revisionPayload) {
+        const safeRichContentHtml = typeof revisionPayload.richContentHtml === 'string'
+          ? sanitizePortalHtml(revisionPayload.richContentHtml)
+          : undefined;
+        const safeRevisionContent = typeof revisionPayload.content === 'string'
+          ? sanitizePortalHtml(revisionPayload.content)
+          : undefined;
+        const safeAnnContent = typeof ann.content === 'string'
+          ? sanitizePortalHtml(ann.content)
+          : ann.content;
+        const rawFileUrl = revisionPayload.fileUrl || ann.fileUrl;
+        const safeFileUrl = rawFileUrl
+          ? (normalizeSafeHttpUrl(rawFileUrl, { allowRelative: true }) || null)
+          : rawFileUrl;
+        const rawCoverImageUrl = revisionPayload.coverImageUrl;
+        const safeCoverImageUrl = rawCoverImageUrl
+          ? (normalizeSafeHttpUrl(rawCoverImageUrl, { allowRelative: true }) || null)
+          : undefined;
+
         return {
+          ...revisionPayload,
+          ...(safeRichContentHtml !== undefined ? { richContentHtml: safeRichContentHtml } : {}),
+          ...(rawCoverImageUrl !== undefined ? { coverImageUrl: safeCoverImageUrl } : {}),
           id: ann.id,
           title: revisionPayload.title || ann.title,
-          content: revisionPayload.richContentHtml || revisionPayload.content || ann.content,
+          content: safeRichContentHtml || safeRevisionContent || safeAnnContent,
           category: revisionPayload.category || ann.category || 'ANNOUNCEMENT',
-          fileUrl: revisionPayload.fileUrl || ann.fileUrl,
+          fileUrl: safeFileUrl,
           fileName: revisionPayload.fileName || ann.fileName,
           isPinned: revisionPayload.isPinned ?? ann.isPinned,
           isPublished: ann.isPublished,
           authorName: ann.author?.fullName || null,
           createdAt: ann.createdAt,
           updatedAt: ann.updatedAt,
-          ...revisionPayload,
         };
       }
       if (ann.isPublished) {
+        const safeAnnContent = typeof ann.content === 'string'
+          ? sanitizePortalHtml(ann.content)
+          : ann.content;
+        const safeFileUrl = ann.fileUrl
+          ? (normalizeSafeHttpUrl(ann.fileUrl, { allowRelative: true }) || null)
+          : ann.fileUrl;
         return {
           id: ann.id,
           title: ann.title,
-          content: ann.content,
+          content: safeAnnContent,
           category: ann.category || 'ANNOUNCEMENT',
-          fileUrl: ann.fileUrl,
+          fileUrl: safeFileUrl,
           fileName: ann.fileName,
           isPinned: ann.isPinned,
           isPublished: ann.isPublished,
@@ -415,9 +624,9 @@ const getPublicPortalContent = async () => {
     .filter(Boolean);
 
   return {
-    configuration: payloadByRevision.get(configuration?.currentPublishedRevisionId) || null,
-    links: links.filter((item) => payloadByRevision.has(item.currentPublishedRevisionId)).map(withPayload),
-    templates: templates.filter((item) => payloadByRevision.has(item.currentPublishedRevisionId)).map(withPayload),
+    configuration: sanitizePublicConfiguration(payloadByRevision.get(configuration?.currentPublishedRevisionId) || null),
+    links: links.filter((item) => payloadByRevision.has(item.currentPublishedRevisionId)).map(withPayload).map(sanitizePublicLink),
+    templates: templates.filter((item) => payloadByRevision.has(item.currentPublishedRevisionId)).map(withPayload).map(sanitizePublicTemplate),
     announcements: formattedAnnouncements,
   };
 };

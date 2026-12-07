@@ -8,6 +8,9 @@ const mockPrisma = {
     user: {
         findMany: jest.fn(),
     },
+    topicRegistration: {
+        findMany: jest.fn(),
+    },
     studentProjectEnrollment: {
         findUnique: jest.fn(),
         create: jest.fn(),
@@ -56,11 +59,12 @@ describe('projectEnrollmentController Excel Import & Export', () => {
             ],
         };
 
-        mockPrisma.semester.findUnique.mockResolvedValue({ id: 1, name: 'Học kỳ 1 2026-2027' });
-        mockPrisma.projectCatalog.findUnique.mockResolvedValue({ id: 2, name: 'Đồ án tốt nghiệp', code: 'DATN' });
+        mockPrisma.semester.findUnique.mockResolvedValue({ id: 1, name: 'Học kỳ 1 2026-2027', status: 'ONGOING' });
+        mockPrisma.projectCatalog.findUnique.mockResolvedValue({ id: 2, name: 'Đồ án tốt nghiệp', code: 'DATN', isActive: true });
         mockPrisma.user.findMany.mockResolvedValue([
             { id: 101, code: 'SV001', fullName: 'Nguyễn Văn A', isActive: true },
         ]);
+        mockPrisma.topicRegistration.findMany.mockResolvedValue([]);
         mockPrisma.studentProjectEnrollment.findUnique.mockResolvedValue(null);
         mockPrisma.studentProjectEnrollment.create.mockResolvedValue({ id: 501 });
 

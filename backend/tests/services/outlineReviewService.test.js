@@ -228,6 +228,7 @@ describe('outlineReviewService & outlineSweepService', () => {
                     councilId: 1,
                     lecturerId: 99,
                     roleInCouncil: { in: ['CHAIRMAN', 'SECRETARY'] },
+                    isActive: true,
                 },
             });
         });
@@ -259,6 +260,7 @@ describe('outlineReviewService & outlineSweepService', () => {
                     councilId: 1,
                     lecturerId: 6,
                     roleInCouncil: { in: ['CHAIRMAN', 'SECRETARY'] },
+                    isActive: true,
                 },
             });
             expect(mockTx.council.update).toHaveBeenCalled();

@@ -4,6 +4,7 @@ const mockPrisma = {
         findUnique: jest.fn(),
         create: jest.fn(),
         update: jest.fn(),
+        delete: jest.fn(),
         count: jest.fn(),
     },
     studentProfile: {
@@ -321,6 +322,7 @@ describe('userController.getUserById and getAllUsers studentProfile inclusion', 
     });
 
     test('getAllUsers includes studentProfile in select query', async () => {
+        req.user = { id: 1, permissions: ['VIEW_USERS'] };
         mockPrisma.user.findMany.mockResolvedValue([]);
         mockPrisma.user.count.mockResolvedValue(0);
 
@@ -621,6 +623,7 @@ describe('userController STUDENT academicYear and placeOfBirth', () => {
     });
 
     test('getAllUsers and getUserById select academicYear and placeOfBirth', async () => {
+        req.user = { id: 1, permissions: ['VIEW_USERS'] };
         mockPrisma.user.findMany.mockResolvedValue([]);
         mockPrisma.user.count.mockResolvedValue(0);
 
@@ -648,6 +651,94 @@ describe('userController STUDENT academicYear and placeOfBirth', () => {
 
         const detailSelect = mockPrisma.user.findUnique.mock.calls[0][0].select.studentProfile.select;
         expect(detailSelect).toMatchObject({ academicYear: true, placeOfBirth: true });
+    });
+});
+
+describe('H10 & H3 security guards in userController', () => {
+    let req, res, next;
+
+    beforeEach(() => {
+        jest.clearAllMocks();
+        req = { params: {}, query: {}, body: {}, user: { id: 10, permissions: ['USER_MANAGE'] } };
+        res = {
+            status: jest.fn().mockReturnThis(),
+            json: jest.fn().mockReturnThis(),
+        };
+        next = jest.fn();
+    });
+
+    test('H10: LECTURER_DIRECTORY_VIEW-only caller gets clamped limit, forced active LECTURER filter, and public fields only', async () => {
+        req.user = { id: 50, permissions: ['LECTURER_DIRECTORY_VIEW'] };
+        req.query = { role: 'STUDENT', status: 'locked', limit: '9999', page: '1' };
+        mockPrisma.user.findMany.mockResolvedValue([
+            {
+                id: 20,
+                fullName: 'TS. Nguyen Van B',
+                code: 'GV000020',
+                email: 'b@tdmu.edu.vn',
+                department: 'Công Nghệ Thông Tin',
+                academicTitle: 'TIEN_SI',
+                expertiseAreas: ['AI'],
+                avatarUrl: null,
+                role: 'LECTURER',
+                isActive: true,
+            },
+        ]);
+        mockPrisma.user.count.mockResolvedValue(1);
+
+        await userController.getAllUsers(req, res, next);
+
+        const callArg = mockPrisma.user.findMany.mock.calls[0][0];
+        expect(callArg.take).toBe(100);
+        expect(callArg.where).toEqual({ AND: [{ role: 'LECTURER' }, { isActive: true }] });
+        expect(callArg.select.phone).toBeUndefined();
+        expect(callArg.select.studentProfile).toBeUndefined();
+        expect(callArg.select.permissionGroups).toBeUndefined();
+        expect(callArg.select.passwordHash).toBeUndefined();
+        expect(res.json).toHaveBeenCalledWith(
+            expect.objectContaining({
+                success: true,
+                pagination: expect.objectContaining({ limit: 100 }),
+            })
+        );
+    });
+
+    test('H3: createUser rejects role ADMIN without PERMISSION_ASSIGN_ACADEMIC', async () => {
+        req.user = { id: 10, permissions: ['USER_MANAGE'], permissionGroups: ['QUAN_TRI_VIEN'] };
+        req.body = { email: 'newadmin@tdmu.edu.vn', fullName: 'New Admin', role: 'ADMIN' };
+
+        await userController.createUser(req, res, next);
+
+        expect(res.status).toHaveBeenCalledWith(403);
+        expect(mockPrisma.user.create).not.toHaveBeenCalled();
+    });
+
+    test('H3: toggleActive, deleteUser, and resetPassword reject VIEN_TRUONG target without PERMISSION_ASSIGN_ACADEMIC', async () => {
+        const vienTruongTarget = {
+            id: 99,
+            fullName: 'PGS.TS Vien Truong',
+            code: 'GV000099',
+            isActive: true,
+            permissionGroups: [{ permissionGroup: { code: 'VIEN_TRUONG' } }],
+        };
+        req.params = { id: '99' };
+        req.user = { id: 10, permissions: ['USER_MANAGE'], permissionGroups: ['QUAN_TRI_VIEN'] };
+        mockPrisma.user.findUnique.mockResolvedValue(vienTruongTarget);
+
+        await userController.toggleActive(req, res, next);
+        expect(res.status).toHaveBeenLastCalledWith(403);
+        expect(res.json).toHaveBeenLastCalledWith(expect.objectContaining({ code: 'FORBIDDEN_ACADEMIC_PROTECTED' }));
+        expect(mockPrisma.user.update).not.toHaveBeenCalled();
+
+        await userController.deleteUser(req, res, next);
+        expect(res.status).toHaveBeenLastCalledWith(403);
+        expect(res.json).toHaveBeenLastCalledWith(expect.objectContaining({ code: 'FORBIDDEN_ACADEMIC_PROTECTED' }));
+        expect(mockPrisma.user.delete).not.toHaveBeenCalled();
+
+        await userController.resetPassword(req, res, next);
+        expect(res.status).toHaveBeenLastCalledWith(403);
+        expect(res.json).toHaveBeenLastCalledWith(expect.objectContaining({ code: 'FORBIDDEN_ACADEMIC_PROTECTED' }));
+        expect(mockPrisma.user.update).not.toHaveBeenCalled();
     });
 });
 

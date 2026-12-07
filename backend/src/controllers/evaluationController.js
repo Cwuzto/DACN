@@ -276,8 +276,8 @@ const getGradingStudents = async (req, res, next) => {
         if (role === 'LECTURER') {
             andConditions.push({
                 OR: [
-                    { council: { members: { some: { lecturerId: userId } } } },
-                    { defenseCouncil: { members: { some: { lecturerId: userId } } } },
+                    { council: { members: { some: { lecturerId: userId, isActive: true } } } },
+                    { defenseCouncil: { members: { some: { lecturerId: userId, isActive: true } } } },
                 ],
             });
         }
@@ -692,7 +692,6 @@ const getScoreSheet = async (req, res, next) => {
 
         const hasGlobalGradingOversight = hasAnyCapability(req.user, [
             PERMISSIONS.DEFENSE_COUNCIL_MANAGE,
-            PERMISSIONS.DEFENSE_SCORE_VIEW,
             PERMISSIONS.DEFENSE_RESULT_APPROVE,
             PERMISSIONS.RESULT_PUBLICATION_PUBLISH,
             PERMISSIONS.RESULT_LOCK,
@@ -1299,6 +1298,7 @@ const publishDefenseResults = async (req, res, next) => {
         const result = await createResultPublication({
             semesterId,
             actorId: req.user.id,
+            actor: req.user,
             type: req.body.type || req.body.publicationType,
             publicationType: req.body.publicationType || req.body.type,
             title: req.body.title,
@@ -1351,6 +1351,7 @@ const exportScoreSheetPdf = async (req, res, next) => {
                             select: {
                                 lecturerId: true,
                                 roleInCouncil: true,
+                                isActive: true,
                                 lecturer: { select: { fullName: true } },
                             },
                         },
@@ -1364,6 +1365,7 @@ const exportScoreSheetPdf = async (req, res, next) => {
                             select: {
                                 lecturerId: true,
                                 roleInCouncil: true,
+                                isActive: true,
                                 lecturer: { select: { fullName: true } },
                             },
                         },
@@ -1385,13 +1387,32 @@ const exportScoreSheetPdf = async (req, res, next) => {
         }
 
         const effectiveCouncil = registration.defenseCouncil || registration.council;
+        const effectiveMembers = effectiveCouncil?.members || [];
         const adminFallbackEvaluatorId = registration.memberScores?.[0]?.evaluatorId || null;
         const canExportOtherEvaluator = hasAnyCapability(req.user, [
-            PERMISSIONS.DEFENSE_SCORE_VIEW,
             PERMISSIONS.DEFENSE_COUNCIL_MANAGE,
             PERMISSIONS.DEFENSE_RESULT_APPROVE,
             PERMISSIONS.PROJECT_OVERSIGHT_MANAGE,
         ]);
+
+        if (!canExportOtherEvaluator) {
+            const isActiveCouncilMember = effectiveMembers.some(
+                (m) => m.lecturerId === req.user.id && m.isActive === true,
+            );
+            if (!isActiveCouncilMember) {
+                return res.status(403).json({
+                    success: false,
+                    message: 'Bạn không phải thành viên đang hoạt động của hội đồng bảo vệ được gán cho hồ sơ này.',
+                });
+            }
+            if (requestedEvaluatorId && requestedEvaluatorId !== req.user.id) {
+                return res.status(403).json({
+                    success: false,
+                    message: 'Bạn không có quyền xuất phiếu điểm của giám khảo khác.',
+                });
+            }
+        }
+
         const evaluatorId = canExportOtherEvaluator
             ? (requestedEvaluatorId || adminFallbackEvaluatorId)
             : req.user.id;
@@ -1855,11 +1876,15 @@ const handleCheckpointOverdue = async (req, res, next) => {
             return res.status(400).json({ success: false, code: 'IDEMPOTENCY_KEY_REQUIRED', message: 'Yêu cầu Idempotency-Key header.' });
         }
         const { checkpointEvaluationId } = req.body;
+        const allowOversight = hasAnyCapability(req.user, [
+            PERMISSIONS.PROJECT_OVERSIGHT_MANAGE,
+            PERMISSIONS.BM03_STOP_REVIEW,
+        ]);
         const result = await handleSignatureOverdue({
             checkpointEvaluationId: parseInt(checkpointEvaluationId, 10),
             actorId: req.user.id,
             idempotencyKey,
-        });
+        }, { allowOversight });
         res.json({ success: true, message: 'Đã chuyển sang trạng thái quá hạn ký Checkpoint.', data: result });
     } catch (error) {
         if (sendWorkflowError(res, error)) return;
@@ -1974,9 +1999,9 @@ const getCheckpointEvaluations = async (req, res, next) => {
                 id: true,
                 studentId: true,
                 topic: { select: { mentorId: true } },
-                outlineCouncil: { select: { members: { select: { lecturerId: true } } } },
-                defenseCouncil: { select: { members: { select: { lecturerId: true } } } },
-                council: { select: { members: { select: { lecturerId: true } } } },
+                outlineCouncil: { select: { members: { where: { isActive: true }, select: { lecturerId: true } } } },
+                defenseCouncil: { select: { members: { where: { isActive: true }, select: { lecturerId: true } } } },
+                council: { select: { members: { where: { isActive: true }, select: { lecturerId: true } } } },
             },
         });
 
@@ -1990,7 +2015,6 @@ const getCheckpointEvaluations = async (req, res, next) => {
             PERMISSIONS.VIEW_PROJECT_OVERSIGHT,
             PERMISSIONS.DEFENSE_COUNCIL_MANAGE,
             PERMISSIONS.OUTLINE_COUNCIL_MANAGE,
-            PERMISSIONS.BM03_REVIEW,
         ]);
         const isOwnerStudent = registration.studentId === userId;
         const isMentor = registration.topic?.mentorId === userId;
@@ -2040,7 +2064,7 @@ const getScoreBookReturnLogs = async (req, res, next) => {
         const council = await prisma.council.findUnique({
             where: { id: councilId },
             include: {
-                members: { select: { lecturerId: true } },
+                members: { where: { isActive: true }, select: { lecturerId: true } },
             },
         });
 

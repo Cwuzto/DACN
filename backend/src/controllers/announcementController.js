@@ -2,6 +2,28 @@ const prisma = require('../config/database');
 const { safeNotifyMany } = require('../services/notificationService');
 const { hasAnyCapability } = require('../auth/capabilityResolver');
 const { PERMISSIONS } = require('../constants/permissions');
+const {
+    sanitizePortalHtml,
+    normalizeSafeHttpUrl,
+    assertSafePortalUrl,
+} = require('../services/portalContentSanitizer');
+const { storedAssetService } = require('../services/storedAssetService');
+const { STORED_DOCUMENT_TYPES } = require('../storage/assetPolicyCatalog');
+
+const ANNOUNCEMENT_ASSET_TYPES = [
+    STORED_DOCUMENT_TYPES.PORTAL_DOCUMENT,
+    STORED_DOCUMENT_TYPES.PORTAL_IMAGE,
+    STORED_DOCUMENT_TYPES.PORTAL_TEMPLATE,
+];
+
+const sanitizeAnnouncementRecord = (ann) => {
+    if (!ann) return ann;
+    return {
+        ...ann,
+        ...(typeof ann.content === 'string' ? { content: sanitizePortalHtml(ann.content) } : {}),
+        ...(ann.fileUrl ? { fileUrl: normalizeSafeHttpUrl(ann.fileUrl, { allowRelative: true }) || null } : {}),
+    };
+};
 
 const notifyUsersForPublicAnnouncement = async (announcement) => {
     if (!announcement?.id || !announcement?.isPublished) return 0;
@@ -89,7 +111,7 @@ const getAnnouncements = async (req, res, next) => {
 
         res.json({
             success: true,
-            data: announcements,
+            data: announcements.map(sanitizeAnnouncementRecord),
             pagination: {
                 page: pageNumber,
                 limit: pageSize,
@@ -151,7 +173,7 @@ const getAnnouncementById = async (req, res, next) => {
 
         res.json({
             success: true,
-            data: announcement,
+            data: sanitizeAnnouncementRecord(announcement),
         });
     } catch (error) {
         next(error);
@@ -172,12 +194,69 @@ const createAnnouncement = async (req, res, next) => {
             });
         }
 
+        if (content !== undefined && content !== null && typeof content !== 'string') {
+            return res.status(400).json({
+                success: false,
+                message: 'Nội dung thông báo không hợp lệ.',
+            });
+        }
+
+        let sanitizedFileUrl = null;
+        if (fileUrl !== undefined && fileUrl !== null) {
+            try {
+                const validated = assertSafePortalUrl(fileUrl, 'URL tệp đính kèm', {
+                    allowRelative: true,
+                    allowHash: false,
+                });
+                sanitizedFileUrl = validated || null;
+            } catch (urlError) {
+                return res.status(urlError.statusCode || 400).json({
+                    success: false,
+                    message: 'URL tệp đính kèm không hợp lệ.',
+                });
+            }
+        }
+
+        const sanitizedContent = typeof content === 'string'
+            ? (sanitizePortalHtml(content) || null)
+            : null;
+
         const published = typeof isPublished === 'boolean' ? isPublished : true;
         const normalizedFileAssetId = fileAssetId ? String(fileAssetId).trim() : null;
 
+        if (normalizedFileAssetId) {
+            if (!req.user?.id) {
+                return res.status(403).json({
+                    success: false,
+                    message: 'Không xác định được người dùng thực hiện gắn tệp.',
+                });
+            }
+            try {
+                await storedAssetService.assertPortalAssetAccess({
+                    assetId: normalizedFileAssetId,
+                    actorId: req.user.id,
+                    expectedDocumentTypes: ANNOUNCEMENT_ASSET_TYPES,
+                });
+            } catch (assetError) {
+                if (assetError?.statusCode) {
+                    return res.status(assetError.statusCode).json({
+                        success: false,
+                        code: assetError.code,
+                        message: assetError.message,
+                    });
+                }
+                throw assetError;
+            }
+        }
+
         if (normalizedFileAssetId && published) {
             await prisma.storedAsset.updateMany({
-                where: { id: normalizedFileAssetId },
+                where: {
+                    id: normalizedFileAssetId,
+                    documentType: { in: ANNOUNCEMENT_ASSET_TYPES },
+                    status: { in: ['ACTIVE', 'STAGED'] },
+                    bucket: { in: ['CONG_KHAI', 'TAM'] },
+                },
                 data: {
                     bucket: 'CONG_KHAI',
                     visibility: 'PUBLIC',
@@ -189,9 +268,9 @@ const createAnnouncement = async (req, res, next) => {
         const newAnnouncement = await prisma.publicAnnouncement.create({
             data: {
                 title: title.trim(),
-                content: content || null,
+                content: sanitizedContent,
                 category: category || 'ANNOUNCEMENT',
-                fileUrl: fileUrl || null,
+                fileUrl: sanitizedFileUrl,
                 fileName: fileName || null,
                 fileAssetId: normalizedFileAssetId,
                 isPinned: typeof isPinned === 'boolean' ? isPinned : false,
@@ -253,14 +332,85 @@ const updateAnnouncement = async (req, res, next) => {
 
         const { title, content, category, fileUrl, fileName, fileAssetId, isPinned, isPublished, notifyUsers } = req.body;
 
+        if (title !== undefined && (typeof title !== 'string' || !title.trim())) {
+            return res.status(400).json({
+                success: false,
+                message: 'Tiêu đề thông báo không hợp lệ.',
+            });
+        }
+
+        let sanitizedContent;
+        if (content !== undefined) {
+            if (content === null) {
+                sanitizedContent = null;
+            } else if (typeof content === 'string') {
+                sanitizedContent = sanitizePortalHtml(content);
+            } else {
+                return res.status(400).json({
+                    success: false,
+                    message: 'Nội dung thông báo không hợp lệ.',
+                });
+            }
+        }
+
+        let sanitizedFileUrl;
+        if (fileUrl !== undefined) {
+            if (fileUrl === null) {
+                sanitizedFileUrl = null;
+            } else {
+                try {
+                    const validated = assertSafePortalUrl(fileUrl, 'URL tệp đính kèm', {
+                        allowRelative: true,
+                        allowHash: false,
+                    });
+                    sanitizedFileUrl = validated || null;
+                } catch (urlError) {
+                    return res.status(urlError.statusCode || 400).json({
+                        success: false,
+                        message: 'URL tệp đính kèm không hợp lệ.',
+                    });
+                }
+            }
+        }
+
         const willBePublished = typeof isPublished === 'boolean' ? isPublished : existing.isPublished;
         const targetAssetId = fileAssetId !== undefined
             ? (fileAssetId ? String(fileAssetId).trim() : null)
             : existing.fileAssetId;
 
+        if (targetAssetId && (fileAssetId !== undefined || willBePublished)) {
+            if (!req.user?.id) {
+                return res.status(403).json({
+                    success: false,
+                    message: 'Không xác định được người dùng thực hiện gắn tệp.',
+                });
+            }
+            try {
+                await storedAssetService.assertPortalAssetAccess({
+                    assetId: targetAssetId,
+                    actorId: req.user.id,
+                    expectedDocumentTypes: ANNOUNCEMENT_ASSET_TYPES,
+                });
+            } catch (assetError) {
+                if (assetError?.statusCode) {
+                    return res.status(assetError.statusCode).json({
+                        success: false,
+                        code: assetError.code,
+                        message: assetError.message,
+                    });
+                }
+                throw assetError;
+            }
+        }
+
         if (willBePublished && targetAssetId) {
             await prisma.storedAsset.updateMany({
-                where: { id: targetAssetId },
+                where: {
+                    id: targetAssetId,
+                    documentType: { in: ANNOUNCEMENT_ASSET_TYPES },
+                    status: { in: ['ACTIVE', 'STAGED'] },
+                    bucket: { in: ['CONG_KHAI', 'TAM'] },
+                },
                 data: {
                     bucket: 'CONG_KHAI',
                     visibility: 'PUBLIC',
@@ -273,9 +423,9 @@ const updateAnnouncement = async (req, res, next) => {
             where: { id: announcementId },
             data: {
                 ...(title !== undefined && { title: title.trim() }),
-                ...(content !== undefined && { content }),
+                ...(content !== undefined && { content: sanitizedContent }),
                 ...(category !== undefined && { category }),
-                ...(fileUrl !== undefined && { fileUrl }),
+                ...(fileUrl !== undefined && { fileUrl: sanitizedFileUrl }),
                 ...(fileName !== undefined && { fileName }),
                 ...(fileAssetId !== undefined && { fileAssetId: targetAssetId }),
                 ...(typeof isPinned === 'boolean' && { isPinned }),

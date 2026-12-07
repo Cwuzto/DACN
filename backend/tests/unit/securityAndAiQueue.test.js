@@ -1,3 +1,11 @@
+const mockPrisma = {
+    user: {
+        findUnique: jest.fn(),
+    },
+};
+
+jest.mock('../../src/config/database', () => mockPrisma);
+
 const http = require('http');
 const jwt = require('jsonwebtoken');
 const WebSocket = require('ws');
@@ -9,6 +17,7 @@ const {
     WS_PATH,
     attachRealtimeNotificationServer,
     closeRealtimeNotificationServer,
+    issueWsTicket,
 } = require('../../src/services/realtimeNotificationHub');
 
 describe('Security, CORS, WebSocket Origin, AIQueue & Prompt Cache', () => {
@@ -49,6 +58,12 @@ describe('Security, CORS, WebSocket Origin, AIQueue & Prompt Cache', () => {
             process.env.CORS_ORIGIN = 'https://allowed-frontend.example.com';
             process.env.NODE_ENV = 'production';
             process.env.JWT_SECRET = 'test-ws-origin-secret';
+            mockPrisma.user.findUnique.mockImplementation(async ({ where }) => ({
+                id: where.id,
+                isActive: true,
+                permissionVersion: 0,
+                passwordHash: null,
+            }));
             server = http.createServer();
             attachRealtimeNotificationServer(server);
             server.listen(0, '127.0.0.1', () => {
@@ -68,8 +83,8 @@ describe('Security, CORS, WebSocket Origin, AIQueue & Prompt Cache', () => {
         });
 
         it('rejects WebSocket handshake from disallowed Origin in production', async () => {
-            const token = jwt.sign({ userId: 1, role: 'STUDENT' }, process.env.JWT_SECRET);
-            const ws = new WebSocket(`ws://127.0.0.1:${port}${WS_PATH}?token=${token}`, {
+            const { ticket } = issueWsTicket({ userId: 1, role: 'STUDENT', permissionVersion: 0 });
+            const ws = new WebSocket(`ws://127.0.0.1:${port}${WS_PATH}?ticket=${encodeURIComponent(ticket)}`, {
                 headers: { Origin: 'https://malicious.example.net' },
             });
 
@@ -80,9 +95,20 @@ describe('Security, CORS, WebSocket Origin, AIQueue & Prompt Cache', () => {
             expect(err.message).toMatch(/403|Unexpected server response/i);
         });
 
-        it('accepts WebSocket handshake from allowed Origin with valid JWT', async () => {
-            const token = jwt.sign({ userId: 2, role: 'STUDENT' }, process.env.JWT_SECRET);
-            const ws = new WebSocket(`ws://127.0.0.1:${port}${WS_PATH}?token=${token}`, {
+        it('rejects WebSocket handshake with empty Origin in production', async () => {
+            const { ticket } = issueWsTicket({ userId: 1, role: 'STUDENT', permissionVersion: 0 });
+            const ws = new WebSocket(`ws://127.0.0.1:${port}${WS_PATH}?ticket=${encodeURIComponent(ticket)}`);
+
+            const err = await new Promise((resolve) => {
+                ws.on('error', (error) => resolve(error));
+            });
+
+            expect(err.message).toMatch(/403|Unexpected server response/i);
+        });
+
+        it('accepts WebSocket handshake from allowed Origin with valid single-use ticket', async () => {
+            const { ticket } = issueWsTicket({ userId: 2, role: 'STUDENT', permissionVersion: 0 });
+            const ws = new WebSocket(`ws://127.0.0.1:${port}${WS_PATH}?ticket=${encodeURIComponent(ticket)}`, {
                 headers: { Origin: 'https://allowed-frontend.example.com' },
             });
 

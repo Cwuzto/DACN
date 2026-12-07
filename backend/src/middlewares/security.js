@@ -25,13 +25,13 @@ function getClientIp(req) {
 function createRateLimiter({
     windowMs = 60 * 1000,
     max = 120,
+    maxBuckets = 5000,
     keyGenerator = (req) => getClientIp(req),
     message = 'Quá nhiều yêu cầu từ thiết bị của bạn. Vui lòng thử lại sau.',
     errorCode = 'RATE_LIMIT_EXCEEDED',
     skip = () => process.env.NODE_ENV === 'test',
 } = {}) {
     const buckets = new Map();
-    const maxBuckets = 5000;
 
     const cleanupTimer = setInterval(() => {
         const now = Date.now();
@@ -55,15 +55,47 @@ function createRateLimiter({
         const key = String(keyGenerator(req) || 'unknown');
         let entry = buckets.get(key);
 
-        if (!entry || now >= entry.resetAt) {
-            if (!entry && buckets.size >= maxBuckets) {
-                const oldestKey = buckets.keys().next().value;
-                if (oldestKey !== undefined) buckets.delete(oldestKey);
+        if (entry && now >= entry.resetAt) {
+            buckets.delete(key);
+            entry = undefined;
+        }
+
+        if (!entry) {
+            if (buckets.size >= maxBuckets) {
+                for (const [existingKey, existingEntry] of buckets.entries()) {
+                    if (now >= existingEntry.resetAt) {
+                        buckets.delete(existingKey);
+                    }
+                }
             }
+
+            if (buckets.size >= maxBuckets) {
+                for (const [existingKey, existingEntry] of buckets.entries()) {
+                    if (existingEntry.count <= max) {
+                        buckets.delete(existingKey);
+                        break;
+                    }
+                }
+            }
+
+            if (buckets.size >= maxBuckets) {
+                const retryAfterSec = Math.max(1, Math.ceil(windowMs / 1000));
+                res.setHeader('Retry-After', String(retryAfterSec));
+                return res.status(429).json({
+                    success: false,
+                    error: errorCode,
+                    message,
+                    retryAfterSeconds: retryAfterSec,
+                });
+            }
+
             entry = {
                 count: 0,
                 resetAt: now + windowMs,
             };
+        } else {
+            // Refresh insertion order for LRU eviction of unblocked entries
+            buckets.delete(key);
         }
 
         entry.count += 1;
@@ -111,6 +143,14 @@ const loginRateLimiter = createRateLimiter({
     errorCode: 'LOGIN_RATE_LIMITED',
 });
 
+const loginIpRateLimiter = createRateLimiter({
+    windowMs: 15 * 60 * 1000,
+    max: parseInt(process.env.LOGIN_IP_RATE_LIMIT_MAX, 10) || 30,
+    keyGenerator: (req) => `ip:${getClientIp(req)}`,
+    message: 'Quá nhiều lần thử đăng nhập từ địa chỉ IP của bạn. Vui lòng thử lại sau 15 phút.',
+    errorCode: 'LOGIN_IP_RATE_LIMITED',
+});
+
 const aiRateLimiter = createRateLimiter({
     windowMs: 60 * 1000,
     max: parseInt(process.env.AI_RATE_LIMIT_MAX, 10) || 15,
@@ -125,6 +165,7 @@ module.exports = {
     createRateLimiter,
     apiRateLimiter,
     loginRateLimiter,
+    loginIpRateLimiter,
     aiRateLimiter,
 };
 

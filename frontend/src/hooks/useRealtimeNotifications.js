@@ -1,21 +1,30 @@
 import { useEffect, useRef } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { queryKeys } from '../query/queryKeys';
+import authService from '../services/authService';
+import { getErrorStatus } from '../utils/apiError';
 
 const MAX_RECONNECT_DELAY_MS = 30000;
 const BASE_RECONNECT_DELAY_MS = 2000;
 const INVALIDATE_DEBOUNCE_MS = 250;
 
-function resolveNotificationWsUrl(token) {
+function resolveNotificationWsUrl(ticket) {
     const explicitWsUrl = typeof import.meta !== 'undefined' ? import.meta.env?.VITE_WS_URL : '';
-    const apiUrl = (typeof import.meta !== 'undefined' && import.meta.env?.VITE_API_URL) || 'http://localhost:5000/api';
+    const isViteDevBrowser =
+        typeof import.meta !== 'undefined' &&
+        Boolean(import.meta.env?.DEV) &&
+        import.meta.env?.MODE !== 'test' &&
+        typeof window !== 'undefined';
+    const apiUrl =
+        (typeof import.meta !== 'undefined' && import.meta.env?.VITE_API_URL) ||
+        (isViteDevBrowser ? '/api' : 'http://localhost:5000/api');
 
     if (explicitWsUrl && typeof explicitWsUrl === 'string' && explicitWsUrl.trim()) {
         try {
             const parsedWs = new URL(explicitWsUrl.trim(), typeof window !== 'undefined' ? window.location.origin : 'http://localhost:5000');
             const wsProtocol = parsedWs.protocol === 'https:' || parsedWs.protocol === 'wss:' ? 'wss:' : 'ws:';
             const cleanPath = parsedWs.pathname && parsedWs.pathname !== '/' ? parsedWs.pathname.replace(/\/+$/, '') : '/ws/notifications';
-            return `${wsProtocol}//${parsedWs.host}${cleanPath}?token=${encodeURIComponent(token)}`;
+            return `${wsProtocol}//${parsedWs.host}${cleanPath}?ticket=${encodeURIComponent(ticket)}`;
         } catch {
             // Fall through to VITE_API_URL resolution
         }
@@ -24,9 +33,9 @@ function resolveNotificationWsUrl(token) {
     try {
         const parsed = new URL(apiUrl, typeof window !== 'undefined' ? window.location.origin : 'http://localhost:5000');
         const wsProtocol = parsed.protocol === 'https:' ? 'wss:' : 'ws:';
-        return `${wsProtocol}//${parsed.host}/ws/notifications?token=${encodeURIComponent(token)}`;
+        return `${wsProtocol}//${parsed.host}/ws/notifications?ticket=${encodeURIComponent(ticket)}`;
     } catch {
-        return `ws://localhost:5000/ws/notifications?token=${encodeURIComponent(token)}`;
+        return `ws://localhost:5000/ws/notifications?ticket=${encodeURIComponent(ticket)}`;
     }
 }
 
@@ -193,12 +202,31 @@ export default function useRealtimeNotifications(user, scope) {
             }
         };
 
-        const connect = () => {
+        const connect = async () => {
             if (disposed) return;
             const token = getAuthToken();
             if (!token) return;
 
-            const wsUrl = resolveNotificationWsUrl(token);
+            let ticket = null;
+            try {
+                const ticketRes = await authService.issueWsTicket();
+                ticket = ticketRes?.data?.ticket || ticketRes?.ticket || null;
+            } catch (err) {
+                if (disposed) return;
+                const status = getErrorStatus(err);
+                if (status === 401 || status === 403) {
+                    return;
+                }
+                scheduleReconnect();
+                return;
+            }
+
+            if (disposed || !ticket) {
+                if (!disposed) scheduleReconnect();
+                return;
+            }
+
+            const wsUrl = resolveNotificationWsUrl(ticket);
             try {
                 socket = new WebSocket(wsUrl);
             } catch {

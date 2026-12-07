@@ -54,8 +54,16 @@ const authenticate = async (req, res, next) => {
         const token = authHeader.split(' ')[1];
         const decoded = jwt.verify(token, process.env.JWT_SECRET);
         const userId = decoded.userId;
+        req.authTokenPayload = decoded;
 
-        const isGetMe = req.method === 'GET' && Boolean((req.originalUrl && req.originalUrl.includes('/api/auth/me')) || req.path === '/me');
+        const requestPath = `${req.baseUrl || ''}${req.path || ''}`;
+        const normalizedOriginalPath = typeof req.originalUrl === 'string'
+            ? req.originalUrl.split('?')[0]
+            : '';
+        const isGetMe = req.method === 'GET' && (
+            requestPath === '/api/auth/me'
+            || (!req.baseUrl && normalizedOriginalPath === '/api/auth/me')
+        );
         const tokenVersion = decoded.permissionVersion;
         const nowMs = Date.now();
         const ttl = getAuthCacheTtl();
@@ -69,11 +77,12 @@ const authenticate = async (req, res, next) => {
             ) {
                 clearAuthCache(userId);
             } else {
+                const cachedVersion = cachedEntry.permissionVersion;
                 if (
                     !isGetMe &&
-                    typeof tokenVersion === 'number' &&
-                    typeof cachedEntry.permissionVersion === 'number' &&
-                    tokenVersion < cachedEntry.permissionVersion
+                    typeof cachedVersion === 'number' &&
+                    cachedVersion > 0 &&
+                    (typeof tokenVersion !== 'number' || tokenVersion < cachedVersion)
                 ) {
                     return res.status(409).json({
                         success: false,
@@ -104,9 +113,9 @@ const authenticate = async (req, res, next) => {
 
         if (
             !isGetMe &&
-            typeof tokenVersion === 'number' &&
             typeof userVersion === 'number' &&
-            tokenVersion < userVersion
+            userVersion > 0 &&
+            (typeof tokenVersion !== 'number' || tokenVersion < userVersion)
         ) {
             return res.status(409).json({
                 success: false,
@@ -248,10 +257,20 @@ const optionalAuthenticate = async (req, res, next) => {
         const token = authHeader.split(' ')[1];
         const decoded = jwt.verify(token, process.env.JWT_SECRET);
         const userId = decoded.userId;
+        const tokenVersion = decoded.permissionVersion;
 
         if (userId) {
             const resolvedUser = await resolveUserCapabilities({ userId, db: prisma });
             if (resolvedUser && resolvedUser.isActive) {
+                const userVersion = resolvedUser.permissionVersion;
+                if (
+                    typeof userVersion === 'number' &&
+                    userVersion > 0 &&
+                    (typeof tokenVersion !== 'number' || tokenVersion < userVersion)
+                ) {
+                    req.user = null;
+                    return next();
+                }
                 req.user = {
                     ...resolvedUser,
                     permissions: [...(resolvedUser.permissions || [])],
@@ -316,6 +335,7 @@ const requireCouncilRole = (...allowedRoles) => {
                     where: {
                         councilId,
                         lecturerId: req.user.id,
+                        isActive: true,
                     },
                 });
             }
@@ -377,6 +397,7 @@ const requireCouncilRoleOrPermission = (allowedRoles = [], permissionCodes = [])
                     where: {
                         councilId,
                         lecturerId: req.user.id,
+                        isActive: true,
                     },
                 });
             }

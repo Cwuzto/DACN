@@ -1,6 +1,9 @@
 const prisma = require('../config/database');
 const { safeNotifyMany } = require('../services/notificationService');
 
+const RESTRICTED_GRADUATION_STATUSES = ['COMPLETED', 'DEFENDED', 'DEFENSE_PASSED'];
+const CLOSED_SEMESTER_STATUSES = new Set(['COMPLETED', 'CLOSED']);
+
 const parsePositiveInt = (value) => {
     const parsed = parseInt(value, 10);
     return Number.isInteger(parsed) && parsed > 0 ? parsed : null;
@@ -74,12 +77,85 @@ const bulkUpsertStudentProjectEnrollments = async (req, res, next) => {
             });
         }
 
+        const dedupedMap = new Map();
+        for (const row of normalized) {
+            dedupedMap.set(`${row.studentId}:${row.semesterId}:${row.projectCatalogId}`, row);
+        }
+        const dedupedRows = Array.from(dedupedMap.values());
+
         const newlyAssignedRows = [];
-        const result = await prisma.$transaction(async (tx) => {
+        const txResult = await prisma.$transaction(async (tx) => {
+            const db =
+                tx.semester?.findMany &&
+                tx.projectCatalog?.findMany &&
+                tx.user?.findMany &&
+                tx.topicRegistration?.findMany
+                    ? tx
+                    : prisma;
+
+            const uniqueSemesterIds = Array.from(new Set(dedupedRows.map((r) => r.semesterId)));
+            const uniqueCatalogIds = Array.from(new Set(dedupedRows.map((r) => r.projectCatalogId)));
+            const uniqueStudentIds = Array.from(new Set(dedupedRows.map((r) => r.studentId)));
+            const activeStudentIds = Array.from(
+                new Set(dedupedRows.filter((r) => r.status === 'ACTIVE').map((r) => r.studentId))
+            );
+
+            const [semesters, catalogs, users, restrictedRegistrations] = await Promise.all([
+                db.semester?.findMany
+                    ? db.semester.findMany({ where: { id: { in: uniqueSemesterIds } }, select: { id: true, name: true, status: true } })
+                    : Promise.all(uniqueSemesterIds.map((id) => db.semester.findUnique({ where: { id }, select: { id: true, name: true, status: true } }))).then((rows) => rows.filter(Boolean)),
+                db.projectCatalog.findMany({ where: { id: { in: uniqueCatalogIds } }, select: { id: true, name: true, isActive: true } }),
+                db.user.findMany({ where: { id: { in: uniqueStudentIds } }, select: { id: true, fullName: true, role: true, isActive: true } }),
+                activeStudentIds.length > 0
+                    ? db.topicRegistration.findMany({
+                        where: {
+                            studentId: { in: activeStudentIds },
+                            status: { in: RESTRICTED_GRADUATION_STATUSES },
+                        },
+                        select: { studentId: true },
+                        distinct: ['studentId'],
+                    })
+                    : [],
+            ]);
+
+            const semesterMap = new Map((semesters || []).map((s) => [s.id, s]));
+            const catalogMap = new Map((catalogs || []).map((c) => [c.id, c]));
+            const userMap = new Map((users || []).map((u) => [u.id, u]));
+            const restrictedStudentIds = new Set((restrictedRegistrations || []).map((r) => r.studentId));
+
+            for (const row of dedupedRows) {
+                const sem = semesterMap.get(row.semesterId);
+                if (!sem) {
+                    return { validationError: { status: 400, message: `Đợt đồ án ${row.semesterId} không tồn tại.` } };
+                }
+                if (CLOSED_SEMESTER_STATUSES.has(sem.status)) {
+                    return { validationError: { status: 400, message: `Đợt đồ án ${sem.name || row.semesterId} đã kết thúc.` } };
+                }
+
+                const catalog = catalogMap.get(row.projectCatalogId);
+                if (!catalog) {
+                    return { validationError: { status: 400, message: `Danh mục đồ án ${row.projectCatalogId} không tồn tại.` } };
+                }
+                if (row.status === 'ACTIVE' && !catalog.isActive) {
+                    return { validationError: { status: 400, message: `Danh mục đồ án ${catalog.name || row.projectCatalogId} đã ngừng áp dụng.` } };
+                }
+
+                const student = userMap.get(row.studentId);
+                if (!student || student.role !== 'STUDENT') {
+                    return { validationError: { status: 400, message: `Người dùng ID ${row.studentId} không phải là sinh viên hợp lệ.` } };
+                }
+                if (row.status === 'ACTIVE' && !student.isActive) {
+                    return { validationError: { status: 400, message: `Tài khoản sinh viên (${student.fullName || row.studentId}) hiện đang bị khóa.` } };
+                }
+                if (row.status === 'ACTIVE' && restrictedStudentIds.has(row.studentId)) {
+                    return { validationError: { status: 400, message: `Sinh viên (${student.fullName || row.studentId}) đã hoàn thành hoặc bảo vệ đồ án tốt nghiệp.` } };
+                }
+            }
+
             let created = 0;
             let updated = 0;
 
-            for (const row of normalized) {
+            for (const row of dedupedRows) {
                 const existing = await tx.studentProjectEnrollment.findUnique({
                     where: {
                         studentId_semesterId_projectCatalogId: {
@@ -115,6 +191,15 @@ const bulkUpsertStudentProjectEnrollments = async (req, res, next) => {
 
             return { created, updated };
         });
+
+        if (txResult?.validationError) {
+            return res.status(txResult.validationError.status).json({
+                success: false,
+                message: txResult.validationError.message,
+            });
+        }
+
+        const result = { created: txResult.created, updated: txResult.updated };
 
         if (newlyAssignedRows.length > 0) {
             const semesterNameMap = new Map();
@@ -199,15 +284,21 @@ const importEnrollmentsExcel = async (req, res, next) => {
         }
 
         const [semester, catalog] = await Promise.all([
-            prisma.semester.findUnique({ where: { id: semesterId }, select: { id: true, name: true } }),
-            prisma.projectCatalog.findUnique({ where: { id: projectCatalogId }, select: { id: true, name: true } }),
+            prisma.semester.findUnique({ where: { id: semesterId }, select: { id: true, name: true, status: true } }),
+            prisma.projectCatalog.findUnique({ where: { id: projectCatalogId }, select: { id: true, name: true, isActive: true } }),
         ]);
 
         if (!semester) {
             return res.status(404).json({ success: false, message: 'Không tìm thấy thông tin học kỳ.' });
         }
+        if (CLOSED_SEMESTER_STATUSES.has(semester.status)) {
+            return res.status(400).json({ success: false, message: 'Không thể import sinh viên vào học kỳ đã kết thúc.' });
+        }
         if (!catalog) {
             return res.status(404).json({ success: false, message: 'Không tìm thấy danh mục đồ án.' });
+        }
+        if (!catalog.isActive) {
+            return res.status(400).json({ success: false, message: 'Danh mục đồ án đã ngừng áp dụng.' });
         }
 
         const batchCode = typeof importBatchId === 'string' && importBatchId.trim()
@@ -249,6 +340,18 @@ const importEnrollmentsExcel = async (req, res, next) => {
         });
 
         const studentMap = new Map(students.map((s) => [s.code, s]));
+        const activeFoundIds = students.filter((s) => s.isActive).map((s) => s.id);
+        const restrictedRegistrations = activeFoundIds.length > 0 && prisma.topicRegistration?.findMany
+            ? await prisma.topicRegistration.findMany({
+                where: {
+                    studentId: { in: activeFoundIds },
+                    status: { in: RESTRICTED_GRADUATION_STATUSES },
+                },
+                select: { studentId: true },
+                distinct: ['studentId'],
+            })
+            : [];
+        const restrictedStudentIds = new Set((restrictedRegistrations || []).map((r) => r.studentId));
         const validStudentRows = [];
 
         for (const item of uniqueItems) {
@@ -266,6 +369,14 @@ const importEnrollmentsExcel = async (req, res, next) => {
                     row: item.rowIdx,
                     code: item.code,
                     message: `Tài khoản sinh viên (${foundStudent.fullName}) hiện đang bị khóa`,
+                });
+                continue;
+            }
+            if (restrictedStudentIds.has(foundStudent.id)) {
+                errorRows.push({
+                    row: item.rowIdx,
+                    code: item.code,
+                    message: `Sinh viên (${foundStudent.fullName}) đã hoàn thành hoặc bảo vệ đồ án tốt nghiệp`,
                 });
                 continue;
             }

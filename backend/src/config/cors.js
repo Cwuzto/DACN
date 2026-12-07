@@ -30,7 +30,13 @@ function matchWildcardOrigin(origin, pattern) {
 }
 
 function isOriginAllowed(origin, options = {}) {
-    if (!origin) return true;
+    const nodeEnv = options.nodeEnv !== undefined ? options.nodeEnv : process.env.NODE_ENV;
+    if (!origin) {
+        if (options.requireOrigin && nodeEnv === 'production') {
+            return false;
+        }
+        return true;
+    }
 
     const normalized = normalizeOrigin(origin);
     if (!normalized) return false;
@@ -40,7 +46,6 @@ function isOriginAllowed(origin, options = {}) {
         return true;
     }
 
-    const nodeEnv = options.nodeEnv !== undefined ? options.nodeEnv : process.env.NODE_ENV;
     if (nodeEnv !== 'production' && LOCALHOST_ORIGIN_REGEX.test(normalized)) {
         return true;
     }
@@ -65,7 +70,7 @@ const expressCorsOptions = {
 
 function verifyWebSocketOrigin(info, callback) {
     const origin = info?.origin || info?.req?.headers?.origin;
-    if (isOriginAllowed(origin)) {
+    if (isOriginAllowed(origin, { requireOrigin: true })) {
         return callback(true);
     }
     console.warn(`[CORS] Blocked WebSocket origin: "${origin || '(empty)'}"`);

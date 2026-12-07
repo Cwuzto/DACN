@@ -5,6 +5,7 @@ import {
     EnvironmentOutlined,
     ExportOutlined,
 } from '@ant-design/icons';
+import { getSafePortalUrl } from '../../utils/portalSafety';
 
 const FALLBACK_NAV_LINKS = [
     { id: 'nav-roadmap', label: 'Lộ trình 6 chặng', url: '#roadmap' },
@@ -42,10 +43,12 @@ export default function PortalFooter({
     linksByGroup = { QUICK_LINK: [], SOCIAL: [], LEGAL: [] },
     onNavigateSection,
 }) {
-    const [logoSrc, setLogoSrc] = useState(configuration?.logoUrl || '/assets/tdmu-logo.svg');
+    const [logoSrc, setLogoSrc] = useState(
+        getSafePortalUrl(configuration?.logoUrl, { allowRelative: true }) || '/assets/tdmu-logo.svg',
+    );
 
     useEffect(() => {
-        setLogoSrc(configuration?.logoUrl || '/assets/tdmu-logo.svg');
+        setLogoSrc(getSafePortalUrl(configuration?.logoUrl, { allowRelative: true }) || '/assets/tdmu-logo.svg');
     }, [configuration?.logoUrl]);
 
     const socialButtons = useMemo(() => {
@@ -53,21 +56,21 @@ export default function PortalFooter({
             {
                 key: 'facebook',
                 label: 'Facebook',
-                url: configuration?.facebookUrl?.trim(),
+                url: getSafePortalUrl(configuration?.facebookUrl, { allowRelative: false }),
                 bgClass: 'bg-[#1877F2]',
                 Icon: FacebookIcon,
             },
             {
                 key: 'youtube',
                 label: 'YouTube',
-                url: configuration?.youtubeUrl?.trim(),
+                url: getSafePortalUrl(configuration?.youtubeUrl, { allowRelative: false }),
                 bgClass: 'bg-[#FF0000]',
                 Icon: YouTubeIcon,
             },
             {
                 key: 'zalo',
                 label: 'Zalo',
-                url: configuration?.zaloUrl?.trim(),
+                url: getSafePortalUrl(configuration?.zaloUrl, { allowRelative: false }),
                 bgClass: 'bg-[#0068FF]',
                 Icon: ZaloIcon,
             },
@@ -91,10 +94,18 @@ export default function PortalFooter({
     }, [configuration?.mapQuery, configuration?.address]);
 
     const mapEmbedSrc = useMemo(() => {
-        const customEmbed = (configuration?.mapEmbedUrl || '').trim();
+        const customEmbed = getSafePortalUrl(configuration?.mapEmbedUrl, { allowRelative: false });
         if (customEmbed) return customEmbed;
         return `https://maps.google.com/maps?q=${encodeURIComponent(mapQuery)}&t=&z=16&ie=UTF8&iwloc=&output=embed`;
     }, [configuration?.mapEmbedUrl, mapQuery]);
+
+    const safeEmailHref = configuration?.email
+        ? getSafePortalUrl(`mailto:${String(configuration.email).trim()}`, { allowRelative: false, allowMailto: true })
+        : null;
+
+    const safePhoneHref = configuration?.phone
+        ? getSafePortalUrl(`tel:${String(configuration.phone).trim()}`, { allowRelative: false, allowTel: true })
+        : null;
 
     const mapExternalHref = useMemo(
         () => `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(mapQuery)}`,
@@ -158,23 +169,31 @@ export default function PortalFooter({
                                 {configuration.email && (
                                     <li className="flex items-center gap-2.5">
                                         <MailOutlined className="text-[#2DD4BF] shrink-0" />
-                                        <a
-                                            href={`mailto:${configuration.email}`}
-                                            className="hover:text-white transition-colors break-all"
-                                        >
-                                            {configuration.email}
-                                        </a>
+                                        {safeEmailHref ? (
+                                            <a
+                                                href={safeEmailHref}
+                                                className="hover:text-white transition-colors break-all"
+                                            >
+                                                {configuration.email}
+                                            </a>
+                                        ) : (
+                                            <span className="break-all">{configuration.email}</span>
+                                        )}
                                     </li>
                                 )}
                                 {configuration.phone && (
                                     <li className="flex items-center gap-2.5">
                                         <PhoneOutlined className="text-[#2DD4BF] shrink-0" />
-                                        <a
-                                            href={`tel:${configuration.phone}`}
-                                            className="hover:text-white transition-colors portal-nums"
-                                        >
-                                            {configuration.phone}
-                                        </a>
+                                        {safePhoneHref ? (
+                                            <a
+                                                href={safePhoneHref}
+                                                className="hover:text-white transition-colors portal-nums"
+                                            >
+                                                {configuration.phone}
+                                            </a>
+                                        ) : (
+                                            <span className="portal-nums">{configuration.phone}</span>
+                                        )}
                                     </li>
                                 )}
                             </ul>
@@ -209,19 +228,31 @@ export default function PortalFooter({
                             </h3>
                             <ul className="mt-4 space-y-2.5 list-none p-0 m-0 text-[14px]">
                                 {quickLinks.map((link) => {
-                                    const href = link.href || link.url || '#';
-                                    const isExternal = /^https?:\/\//i.test(href) || Boolean(link.openInNewTab);
+                                    const rawHref = link.href || link.url || '#';
+                                    const href = getSafePortalUrl(rawHref, {
+                                        allowRelative: true,
+                                        allowHash: true,
+                                        allowMailto: true,
+                                        allowTel: true,
+                                    });
+                                    const isExternal = Boolean(href && /^https?:\/\//i.test(href)) || Boolean(link.openInNewTab);
                                     return (
                                         <li key={link.id || link.label}>
-                                            <a
-                                                href={href}
-                                                onClick={(e) => handleLinkClick(e, href)}
-                                                target={isExternal ? '_blank' : undefined}
-                                                rel={isExternal ? 'noopener noreferrer' : undefined}
-                                                className="text-slate-400 hover:text-[#2DD4BF] transition-colors inline-block"
-                                            >
-                                                {link.label || link.title}
-                                            </a>
+                                            {href ? (
+                                                <a
+                                                    href={href}
+                                                    onClick={(e) => handleLinkClick(e, href)}
+                                                    target={isExternal ? '_blank' : undefined}
+                                                    rel={isExternal ? 'noopener noreferrer' : undefined}
+                                                    className="text-slate-400 hover:text-[#2DD4BF] transition-colors inline-block"
+                                                >
+                                                    {link.label || link.title}
+                                                </a>
+                                            ) : (
+                                                <span className="text-slate-500 inline-block">
+                                                    {link.label || link.title}
+                                                </span>
+                                            )}
                                         </li>
                                     );
                                 })}
@@ -235,19 +266,31 @@ export default function PortalFooter({
                                 </h3>
                                 <ul className="mt-4 space-y-2.5 list-none p-0 m-0 text-[14px]">
                                     {legalLinks.map((link) => {
-                                        const href = link.href || link.url || '#';
-                                        const isExternal = /^https?:\/\//i.test(href) || Boolean(link.openInNewTab);
+                                        const rawHref = link.href || link.url || '#';
+                                        const href = getSafePortalUrl(rawHref, {
+                                            allowRelative: true,
+                                            allowHash: true,
+                                            allowMailto: true,
+                                            allowTel: true,
+                                        });
+                                        const isExternal = Boolean(href && /^https?:\/\//i.test(href)) || Boolean(link.openInNewTab);
                                         return (
                                             <li key={link.id || link.label}>
-                                                <a
-                                                    href={href}
-                                                    onClick={(e) => handleLinkClick(e, href)}
-                                                    target={isExternal ? '_blank' : undefined}
-                                                    rel={isExternal ? 'noopener noreferrer' : undefined}
-                                                    className="text-slate-400 hover:text-[#2DD4BF] transition-colors inline-block"
-                                                >
-                                                    {link.label || link.title}
-                                                </a>
+                                                {href ? (
+                                                    <a
+                                                        href={href}
+                                                        onClick={(e) => handleLinkClick(e, href)}
+                                                        target={isExternal ? '_blank' : undefined}
+                                                        rel={isExternal ? 'noopener noreferrer' : undefined}
+                                                        className="text-slate-400 hover:text-[#2DD4BF] transition-colors inline-block"
+                                                    >
+                                                        {link.label || link.title}
+                                                    </a>
+                                                ) : (
+                                                    <span className="text-slate-500 inline-block">
+                                                        {link.label || link.title}
+                                                    </span>
+                                                )}
                                             </li>
                                         );
                                     })}

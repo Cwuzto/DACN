@@ -128,7 +128,6 @@ router.post(
 router.get(
     '/admin-defense-center',
     authorizePermission(
-        PERMISSIONS.DEFENSE_SCORE_VIEW,
         PERMISSIONS.VIEW_DEFENSE_LOCK_LEDGER,
         PERMISSIONS.VIEW_RESULT_LOCKS,
         PERMISSIONS.VIEW_DEFENSE_RESULT_APPROVALS,
@@ -140,7 +139,12 @@ router.get(
 
 router.post(
     '/admin-defense-center/remind-grading',
-    authorizePermission(PERMISSIONS.DEFENSE_SCORE_VIEW),
+    authorizePermission(
+        PERMISSIONS.DEFENSE_COUNCIL_MANAGE,
+        PERMISSIONS.RESULT_LOCK,
+        PERMISSIONS.DEFENSE_RESULT_APPROVE,
+        PERMISSIONS.PROJECT_OVERSIGHT_MANAGE,
+    ),
     [
         body('registrationIds')
             .isArray({ min: 1 })
@@ -217,7 +221,7 @@ router.post(
 
 router.get(
     '/admin-defense-center/:id/result-approval',
-    authorizePermission(PERMISSIONS.DEFENSE_SCORE_VIEW, PERMISSIONS.VIEW_DEFENSE_RESULT_APPROVALS, PERMISSIONS.VIEW_DEFENSE_RESULTS_APPROVAL, PERMISSIONS.DEFENSE_RESULT_APPROVE),
+    authorizePermission(PERMISSIONS.VIEW_DEFENSE_RESULT_APPROVALS, PERMISSIONS.VIEW_DEFENSE_RESULTS_APPROVAL, PERMISSIONS.DEFENSE_RESULT_APPROVE),
     [param('id').isInt({ min: 1 }).withMessage('id phải là số nguyên dương.'), validateRequest],
     evaluationController.getDefenseResultApprovalAction,
 );

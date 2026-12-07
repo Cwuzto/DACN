@@ -155,6 +155,7 @@ const resolveUserCapabilities = async ({
                     },
                 },
                 councilMembers: {
+                    where: { isActive: true },
                     select: {
                         id: true,
                         council: {
@@ -327,11 +328,15 @@ const hasAnyCapability = (identity, permissionCodes, scope) => {
         return required.some((code) => effective.has(code));
     }
 
+    const hasResolvedCapabilityStructure =
+        Array.isArray(identity.basePermissions)
+        || (Array.isArray(identity.activeDelegations) && identity.activeDelegations.length > 0);
+
     const combined = new Set();
-    const rawUserPerms = [
-        ...(Array.isArray(identity.basePermissions) ? identity.basePermissions : []),
-        ...(Array.isArray(identity.permissions) ? identity.permissions : []),
-    ];
+    const rawUserPerms = hasResolvedCapabilityStructure
+        ? [...getEffectivePermissions(identity, {})]
+        : (Array.isArray(identity.permissions) ? identity.permissions : []);
+
     for (const code of rawUserPerms) {
         if (!code) continue;
         combined.add(code);

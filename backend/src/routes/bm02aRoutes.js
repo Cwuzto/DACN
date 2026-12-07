@@ -53,6 +53,11 @@ router.post(
 router.get(
     '/bm02a/pending',
     authenticate,
+    authorizePermission(
+        PERMISSIONS.BM02A_ADVISOR_SIGN,
+        PERMISSIONS.BM02A_FINAL_APPROVE,
+        PERMISSIONS.TITLE_ADJUSTMENT_APPENDIX_ISSUE,
+    ),
     bm02aController.getPendingBM02AQueueController,
 );
 

@@ -6,6 +6,7 @@ import {
     FileWordOutlined,
     FileExcelOutlined,
 } from '@ant-design/icons';
+import { getSafePortalUrl } from '../../utils/portalSafety';
 
 function formatFileSize(bytes) {
     const num = Number(bytes);
@@ -95,6 +96,7 @@ export default function PortalTemplatesSection({
                         {sortedTemplates.map((tpl) => {
                             const { label: formatLabel, Icon, iconClass } = getFileFormatMeta(tpl);
                             const sizeText = formatFileSize(tpl.fileSize);
+                            const safeFileUrl = getSafePortalUrl(tpl.fileUrl, { allowRelative: true });
 
                             return (
                                 <article
@@ -144,9 +146,9 @@ export default function PortalTemplatesSection({
 
                                     {/* Download CTA */}
                                     <div className="mt-4 pt-3.5 border-t border-slate-100">
-                                        {tpl.fileUrl ? (
+                                        {safeFileUrl ? (
                                             <a
-                                                href={tpl.fileUrl}
+                                                href={safeFileUrl}
                                                 download={tpl.fileName || undefined}
                                                 target="_blank"
                                                 rel="noopener noreferrer"

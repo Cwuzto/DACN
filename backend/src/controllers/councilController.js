@@ -2390,7 +2390,10 @@ const getScheduleAdjustments = async (req, res, next) => {
         const council = await prisma.council.findUnique({
             where: { id: councilId },
             include: {
-                members: { select: { lecturerId: true } },
+                members: {
+                    where: { isActive: true },
+                    select: { lecturerId: true },
+                },
             },
         });
 

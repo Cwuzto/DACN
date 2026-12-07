@@ -12,6 +12,7 @@ import {
     CheckCircleOutlined,
 } from '@ant-design/icons';
 import portalContentService from '../../../services/portalContentService';
+import { getSafePortalUrl } from '../../../utils/portalSafety';
 
 const { Text } = Typography;
 
@@ -42,6 +43,7 @@ export default function TemplateManager({ form }) {
 
     // Watch fields from form to update preview live
     const fileUrl = Form.useWatch('fileUrl', form);
+    const safeFileUrl = getSafePortalUrl(fileUrl, { allowRelative: true });
     const fileName = Form.useWatch('fileName', form);
     const mimeType = Form.useWatch('mimeType', form);
     const fileSize = Form.useWatch('fileSize', form);
@@ -142,9 +144,10 @@ export default function TemplateManager({ form }) {
                                     size="small"
                                     type="default"
                                     icon={<LinkOutlined />}
-                                    href={fileUrl}
+                                    href={safeFileUrl || undefined}
+                                    disabled={!safeFileUrl}
                                     target="_blank"
-                                    rel="noreferrer"
+                                    rel="noopener noreferrer"
                                 >
                                     Tải về / Xem
                                 </Button>
@@ -191,7 +194,18 @@ export default function TemplateManager({ form }) {
                 {/* Hidden form item to enforce validation on fileUrl */}
                 <Form.Item
                     name="fileUrl"
-                    rules={[{ required: true, message: 'Vui lòng tải lên hoặc cung cấp URL tệp biểu mẫu.' }]}
+                    rules={[
+                        { required: true, message: 'Vui lòng tải lên hoặc cung cấp URL tệp biểu mẫu.' },
+                        {
+                            validator: (_, value) => {
+                                if (!value || !String(value).trim()) return Promise.resolve();
+                                if (!getSafePortalUrl(String(value), { allowRelative: true })) {
+                                    return Promise.reject(new Error('URL tệp biểu mẫu chỉ được sử dụng http://, https:// hoặc đường dẫn /...'));
+                                }
+                                return Promise.resolve();
+                            },
+                        },
+                    ]}
                     className="mb-0 h-0 overflow-hidden"
                 >
                     <Input type="hidden" />
@@ -254,7 +268,22 @@ export default function TemplateManager({ form }) {
                         label: <span className="text-xs text-slate-500 hover:text-slate-700">Tùy chọn kỹ thuật nâng cao (Chỉnh sửa URL/MIME thủ công)</span>,
                         children: (
                             <div className="bg-slate-50 p-3 rounded-lg border border-slate-200 grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
-                                <Form.Item name="fileUrl" label="Đường dẫn tệp" className="mb-2">
+                                <Form.Item
+                                    name="fileUrl"
+                                    label="Đường dẫn tệp"
+                                    className="mb-2"
+                                    rules={[
+                                        {
+                                            validator: (_, value) => {
+                                                if (!value || !String(value).trim()) return Promise.resolve();
+                                                if (!getSafePortalUrl(String(value), { allowRelative: true })) {
+                                                    return Promise.reject(new Error('URL tệp chỉ được sử dụng http://, https:// hoặc đường dẫn /...'));
+                                                }
+                                                return Promise.resolve();
+                                            },
+                                        },
+                                    ]}
+                                >
                                     <Input placeholder="https://..." />
                                 </Form.Item>
                                 <Form.Item name="fileName" label="Tên tệp hiển thị" className="mb-2">

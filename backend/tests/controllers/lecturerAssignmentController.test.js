@@ -134,6 +134,8 @@ describe('Lecturer Project Assignment Controller (/api/lecturer-assignments)', (
         email: 'nguyenvana@test.vn',
         department: 'CNTT',
         academicTitle: 'TIEN_SI',
+        role: 'LECTURER',
+        isActive: true,
     };
 
     beforeEach(() => {
@@ -156,6 +158,13 @@ describe('Lecturer Project Assignment Controller (/api/lecturer-assignments)', (
         });
 
         mockAcademicDelegation.findMany.mockResolvedValue([]);
+        mockProjectCatalog.findUnique.mockResolvedValue({ id: 1, name: 'Đồ án tốt nghiệp', code: 'DATN', isActive: true });
+        mockProjectCatalog.findMany.mockResolvedValue([{ id: 1, name: 'Đồ án tốt nghiệp', code: 'DATN', isActive: true }]);
+        mockSemester.findMany.mockResolvedValue([mockSem1, mockSem2]);
+        mockUser.findMany.mockResolvedValue([
+            mockLecturer,
+            { id: 11, fullName: 'GV B', code: 'GV002', role: 'LECTURER', isActive: true },
+        ]);
     });
 
     describe('GET /api/lecturer-assignments', () => {
@@ -354,7 +363,9 @@ describe('Lecturer Project Assignment Controller (/api/lecturer-assignments)', (
                 projectCatalogId: 1,
                 plannedQuota: 4,
                 status: 'ACTIVE',
+                lecturer: mockLecturer,
                 semester: mockSem2,
+                projectCatalog: { id: 1, name: 'Đồ án tốt nghiệp', code: 'DATN', isActive: true },
             };
 
             mockLecturerProjectAssignment.findUnique.mockResolvedValue(currentAssignment);
@@ -394,7 +405,9 @@ describe('Lecturer Project Assignment Controller (/api/lecturer-assignments)', (
                 projectCatalogId: 1,
                 plannedQuota: 4,
                 status: 'ACTIVE',
+                lecturer: mockLecturer,
                 semester: mockSem2,
+                projectCatalog: { id: 1, name: 'Đồ án tốt nghiệp', code: 'DATN', isActive: true },
             };
 
             mockLecturerProjectAssignment.findUnique.mockResolvedValue(currentAssignment);
@@ -658,6 +671,46 @@ describe('Lecturer Project Assignment Controller (/api/lecturer-assignments)', (
 
     describe('POST /api/lecturer-assignments/publish', () => {
         it('publishes draft lecturer assignments for a semester successfully', async () => {
+            const draftRows = [
+                {
+                    id: 201,
+                    lecturerId: 10,
+                    semesterId: 1,
+                    projectCatalogId: 1,
+                    plannedQuota: 3,
+                    status: 'DRAFT',
+                    lecturer: mockLecturer,
+                    semester: mockSem1,
+                    projectCatalog: { id: 1, name: 'Đồ án tốt nghiệp', isActive: true },
+                },
+                {
+                    id: 202,
+                    lecturerId: 11,
+                    semesterId: 1,
+                    projectCatalogId: 1,
+                    plannedQuota: 4,
+                    status: 'DRAFT',
+                    lecturer: { id: 11, fullName: 'GV B', role: 'LECTURER', isActive: true },
+                    semester: mockSem1,
+                    projectCatalog: { id: 1, name: 'Đồ án tốt nghiệp', isActive: true },
+                },
+                {
+                    id: 203,
+                    lecturerId: 12,
+                    semesterId: 1,
+                    projectCatalogId: 1,
+                    plannedQuota: 5,
+                    status: 'DRAFT',
+                    lecturer: { id: 12, fullName: 'GV C', role: 'LECTURER', isActive: true },
+                    semester: mockSem1,
+                    projectCatalog: { id: 1, name: 'Đồ án tốt nghiệp', isActive: true },
+                },
+            ];
+            mockLecturerProjectAssignment.findMany
+                .mockResolvedValueOnce(draftRows)
+                .mockResolvedValueOnce([draftRows[0]])
+                .mockResolvedValueOnce([draftRows[1]])
+                .mockResolvedValueOnce([draftRows[2]]);
             mockLecturerProjectAssignment.updateMany.mockResolvedValue({ count: 3 });
 
             const res = await request(app)
@@ -673,9 +726,8 @@ describe('Lecturer Project Assignment Controller (/api/lecturer-assignments)', (
             expect(res.body.data.count).toBe(3);
             expect(mockLecturerProjectAssignment.updateMany).toHaveBeenCalledWith({
                 where: {
+                    id: { in: [201, 202, 203] },
                     status: 'DRAFT',
-                    semesterId: 1,
-                    projectCatalogId: 1,
                 },
                 data: {
                     status: 'ACTIVE',

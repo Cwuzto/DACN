@@ -7,6 +7,8 @@ const {
     resolveBM02AFinalReviewRecipients,
     resolveAppendixIssuerRecipients,
 } = require('./notificationRoutingService');
+const { hasAnyCapability } = require('../auth/capabilityResolver');
+const { PERMISSIONS } = require('../constants/permissions');
 
 class BM02AWorkflowError extends Error {
     constructor(message, code, statusCode = 400) {
@@ -871,12 +873,26 @@ async function getBM02ARequestsByRegistration(registrationId, options = {}) {
 async function getPendingBM02AQueue(user = {}, options = {}) {
     const db = options.tx || options.prisma || prisma;
     const where = {};
-    if (user.role === 'LECTURER') {
-        where.registration = {
-            topic: {
-                mentorId: user.id,
-            },
-        };
+    const hasOversight = hasAnyCapability(user, [
+        PERMISSIONS.BM02A_FINAL_APPROVE,
+        PERMISSIONS.TITLE_ADJUSTMENT_APPENDIX_ISSUE,
+        PERMISSIONS.VIEW_PROJECT_OVERSIGHT,
+    ]);
+
+    if (!hasOversight) {
+        if (hasAnyCapability(user, [PERMISSIONS.BM02A_ADVISOR_SIGN])) {
+            where.registration = {
+                topic: {
+                    mentorId: user.id,
+                },
+            };
+        } else {
+            throw new BM02AWorkflowError(
+                'Bạn không có quyền xem danh sách yêu cầu BM02-A.',
+                'FORBIDDEN',
+                403,
+            );
+        }
     }
     return db.bM02AAdjustmentRequest.findMany({
         where,

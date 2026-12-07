@@ -337,6 +337,7 @@ async function handleSignatureOverdue(input, options = {}) {
                         studentId: true,
                         status: true,
                         stateVersion: true,
+                        topic: { select: { mentorId: true } },
                         periodPolicyVersion: { select: { policy: true } },
                     },
                 },
@@ -345,6 +346,9 @@ async function handleSignatureOverdue(input, options = {}) {
         if (!evaluation) throw new WorkflowTransitionError('CHECKPOINT_NOT_FOUND', 404);
 
         const { registration } = evaluation;
+        if (!options.allowOversight && registration.topic?.mentorId !== input.actorId) {
+            throw new WorkflowTransitionError('ONLY_CURRENT_MENTOR_ALLOWED', 403);
+        }
         if (registration.status !== 'BM03_SIGNATURE_PENDING') {
             throw new WorkflowTransitionError('INVALID_TRANSITION', 409);
         }

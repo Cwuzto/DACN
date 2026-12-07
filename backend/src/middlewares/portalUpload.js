@@ -1,7 +1,8 @@
+const path = require('path');
 const multer = require('multer');
 const { validateFileMagicBytes } = require('./upload');
 
-const PORTAL_IMAGE_MIME_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/svg+xml'];
+const PORTAL_IMAGE_MIME_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
 const PORTAL_DOCUMENT_MIME_TYPES = [
   'application/pdf',
   'application/msword',
@@ -39,9 +40,27 @@ const validateSafeSvgBuffer = (buffer) => {
   return { valid: true };
 };
 
+const validateGifMagicBytes = (buffer) => {
+  if (!Buffer.isBuffer(buffer) || buffer.length < 6) {
+    return { valid: false, error: 'Nội dung tệp không khớp với định dạng GIF.' };
+  }
+  const header = buffer.subarray(0, 6).toString('ascii');
+  if (header !== 'GIF87a' && header !== 'GIF89a') {
+    return { valid: false, error: 'Nội dung tệp không khớp với định dạng GIF.' };
+  }
+  return { valid: true };
+};
+
+const isSvgFile = (file) => {
+  const normalizedMime = (file?.mimetype || '').toLowerCase().trim();
+  const ext = path.extname(file?.originalname || '').toLowerCase();
+  return ext === '.svg' || normalizedMime === 'image/svg+xml';
+};
+
 const isAllowedPortalMime = (kind, mimeType) => {
+  const normalizedMime = (mimeType || '').toLowerCase().trim();
   const allowed = kind === 'image' ? PORTAL_IMAGE_MIME_TYPES : PORTAL_DOCUMENT_MIME_TYPES;
-  return allowed.includes(mimeType);
+  return allowed.includes(normalizedMime);
 };
 
 const createPortalUpload = (kind) => {
@@ -49,8 +68,15 @@ const createPortalUpload = (kind) => {
     storage: multer.memoryStorage(),
     limits: { fileSize: kind === 'image' ? 5 * 1024 * 1024 : 20 * 1024 * 1024 },
     fileFilter: (req, file, callback) => {
+      if (isSvgFile(file)) {
+        const err = new Error('Định dạng SVG không được phép tải lên vì lý do bảo mật.');
+        err.statusCode = 400;
+        return callback(err, false);
+      }
       if (isAllowedPortalMime(kind, file.mimetype)) return callback(null, true);
-      return callback(new Error('Định dạng file Portal không được hỗ trợ.'), false);
+      const err = new Error('Định dạng file Portal không được hỗ trợ.');
+      err.statusCode = 400;
+      return callback(err, false);
     },
   });
 
@@ -66,9 +92,14 @@ const createPortalUpload = (kind) => {
         });
       }
       for (const file of filesToValidate) {
+        if (isSvgFile(file)) {
+          const error = new Error('Định dạng SVG không được phép tải lên vì lý do bảo mật.');
+          error.statusCode = 400;
+          return next(error);
+        }
         const normalizedMime = (file.mimetype || '').toLowerCase().trim();
-        const check = normalizedMime === 'image/svg+xml'
-          ? validateSafeSvgBuffer(file.buffer)
+        const check = normalizedMime === 'image/gif'
+          ? validateGifMagicBytes(file.buffer)
           : validateFileMagicBytes(file.buffer, file.mimetype);
         if (!check.valid) {
           const error = new Error(check.error || 'Nội dung tệp không khớp với định dạng khai báo.');
