@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { openSafeExternalUrl } from '../../utils/portalSafety';
 import {
     Modal,
     Button,
@@ -526,14 +527,14 @@ export default function ArchiveSubmissionModal({
                                     if (latestDoc.assetId) {
                                         try {
                                             const dl = await getAssetDownloadUrl(latestDoc.assetId);
-                                            window.open(dl.downloadUrl || dl.url, '_blank');
+                                            openSafeExternalUrl(dl.downloadUrl || dl.url);
                                             return;
                                         } catch {
                                             // fallback to direct url
                                         }
                                     }
                                     if (latestDoc.fileUrl) {
-                                        window.open(latestDoc.fileUrl, '_blank');
+                                        openSafeExternalUrl(latestDoc.fileUrl);
                                     }
                                 }}
                                 className="p-0 text-xs min-h-[36px] sm:min-h-0"

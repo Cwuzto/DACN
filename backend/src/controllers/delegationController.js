@@ -73,7 +73,16 @@ const createDelegation = async (req, res, next) => {
             });
         }
 
-        // Idempotency check: nếu đã tồn tại record với idempotencyKey này, trả về kết quả cũ
+        // Kiểm tra delegator có cấu hình department trước khi tra cứu idempotency
+        if (!req.user.department) {
+            return res.status(403).json({
+                success: false,
+                error: 'DEPARTMENT_REQUIRED',
+                message: 'Tài khoản ủy quyền chưa được cấu hình đơn vị khoa/viện.',
+            });
+        }
+
+        // Idempotency check: nếu đã tồn tại record với idempotencyKey này, kiểm tra cùng đơn vị/người tạo
         const existing = await prisma.academicDelegation.findUnique({
             where: { idempotencyKey: idempotencyKey.trim() },
             include: {
@@ -82,6 +91,13 @@ const createDelegation = async (req, res, next) => {
             },
         });
         if (existing) {
+            if (existing.department !== req.user.department || existing.delegatorId !== req.user.id) {
+                return res.status(409).json({
+                    success: false,
+                    error: 'IDEMPOTENCY_KEY_CONFLICT',
+                    message: 'Idempotency-Key đã được sử dụng cho một yêu cầu ủy quyền khác.',
+                });
+            }
             return res.status(200).json({
                 success: true,
                 data: existing,

@@ -66,6 +66,13 @@ const useAuthStore = create((set, get) => ({
             }
         }
         set({ token, user, isAuthenticated: true });
+        if (typeof BroadcastChannel !== 'undefined') {
+            try {
+                const ch = new BroadcastChannel('dacn_auth_sync');
+                ch.postMessage({ type: 'AUTH_SESSION_CHANGED', userId: user?.id || null });
+                ch.close();
+            } catch {}
+        }
     },
 
     // Hành động: Đăng xuất -> xoá token & user khỏi cả 2 storage
@@ -79,6 +86,13 @@ const useAuthStore = create((set, get) => ({
             sessionStorage.removeItem('user');
         }
         set({ token: null, user: null, isAuthenticated: false });
+        if (typeof BroadcastChannel !== 'undefined') {
+            try {
+                const ch = new BroadcastChannel('dacn_auth_sync');
+                ch.postMessage({ type: 'AUTH_LOGOUT' });
+                ch.close();
+            } catch {}
+        }
     },
 
     // Cập nhật thông tin user (sau khi edit profile)

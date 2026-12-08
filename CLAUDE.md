@@ -31,6 +31,75 @@ Tài liệu này là điểm bắt đầu ngắn gọn cho AI Agent (giữ `< 24
 
 > Đối chiếu `schema.prisma` và mã nguồn khi tài liệu mô tả enum/API khác hiện trạng. Chỉ giữ **1–2 phiên gần nhất** trong file này; các phiên cũ lưu sang `docs/sessions/`.
 
+## Session Update — 08/12/2026 (Phiên 3 — Security Audit Run-3 & Vá lỗi Đợt 1–4)
+
+### 1. Những phần đã hoàn thành
+
+- **Thực hiện full security audit `run-3` (`~/security-audit-skill/DACN/run-3/`)** trên `backend/`, `frontend/` và cấu hình triển khai.
+- **Vá hoàn chỉnh toàn bộ 4 đợt (Batch 1–4) theo thứ tự DACN**:
+  - **Đợt 1 (Scope, AI PDF/Cross-Check, Clearance)**: Chặn reverse substring bypass & `authoritativeDepartment === null` fail-closed trong `academicScopeService.js`; xác thực `assetId` + `fileUrl` trước khi đọc cache ở `aiController.js` & `bm01PdfExtractor.js`, giới hạn payload `topicSimilarity`, bắt buộc bằng chứng đối soát lưu chiểu ở `localFallbackProvider.js` & `archivalCrossCheckVerifier.js`; ẩn điểm/xếp loại chưa công bố trong `getClearanceCertificate` (`archiveController.js`).
+  - **Đợt 2 (Auth, RBAC, Users, Delegation, Upload/DOCX, Archive & Frontend Sync)**: Xác thực `avatarAssetId` + `isSafeAvatarUrl` + `clearAuthCache` (`authController.js`); gỡ alias `VIEW_ALL_TOPICS` khỏi `TECHNICAL_PERMISSIONS`/`QUAN_TRI_VIEN` (`permissions.js`); kiểm tra scope trước `idempotencyKey` (`delegationController.js`); bảo vệ `VIEN_TRUONG`/`GIAO_VU` ở `userController.js`; thêm `urlValidator.js` (`isSafeAttachmentUrl`), allowlist `uploadController.js`, kiểm tra ZIP/macro/path-traversal DOCX (`portalUpload.js`); chặn sửa đổi kết quả khóa / `COMPLETED` / Day-15 window & `fileUrl` override ở `evaluationController.js`, `archiveController.js`, `outlineReviewService.js`, `checkpointWorkflowService.js`; đồng bộ `AUTH_LOGOUT` / `AUTH_SESSION_CHANGED` qua `BroadcastChannel` và lọc URL an toàn phía Frontend (`portalSafety.js`, `authStore.js`, `api.js`, `ArchiveSubmissionModal.jsx`, `CheckpointAppealReviewModal.jsx`, `ProjectOversightPage.jsx`).
+  - **Đợt 3 (Councils, Scoring, Rate-Limit, Puppeteer, Headers)**: Lọc `isEffective !== false` & `isActive !== false` & `isScoringMember !== false` khi khóa/thay thế hội đồng (`councilController.js`, `defenseScoringService.js`, `outlineReviewService.js`, `registrationController.js`); đặt `apiRateLimiter` trước `express.json`/`urlencoded` (`app.js`); giới hạn hàng đợi & timeout Puppeteer (`scoreSheetPdfService.js`); bổ sung security headers vào `frontend/vercel.json`.
+  - **Đợt 4 (Topics, BM02-A, Outline Auto-Setup, Semester/Decision Assets)**: Chặn bypass `registrationOpen`/`StudentProjectEnrollment`/`PeriodWorkflowPolicyVersion` và khóa sửa trực tiếp `title`/`mentorId` khi có `TopicRegistration` hoạt động (`topicController.js`); chặn `reviewTitleAdjustment` sau `DECISION_ISSUED` và gỡ `RENAME_TOPIC` (`registrationController.js`); xác thực `proposedCouncils` (`outlineAutoSetupService.js`) và siết quyền route đề cương về `OUTLINE_COUNCIL_MANAGE` (`councilRoutes.js`); xác thực `assetId` & `isSafeAttachmentUrl` tại `semesterController.js` & `academicDocumentService.js`.
+- **Đối chiếu `run-1/FINDINGS-DETAIL.md`**: Xác nhận 0 `critical` và toàn bộ 11 `high` (`H1`–`H11`) đã được vá sẵn và pass **48/48** test trong `auditRun1Remediation.test.js`.
+
+### 2. Trạng thái cập nhật của từng phần
+
+- **Backend Security/Contract/Controller Suites**: **19/19 suites PASS, 239/239 tests PASS** (`tests/security`, `tests/contracts`, `topicController.test.js`, `semesterController.test.js`, `outlineReviewService.test.js`, `permissionCatalog.test.js`, `authController.test.js`), bao gồm các suite mới `auditRun3Batch1Remediation.test.js`, `auditRun3Batch2Remediation.test.js`, `auditRun3Batch4Remediation.test.js` và `auditRun1Remediation.test.js` (**48/48 PASS**).
+- **Frontend Build**: `npm --prefix frontend run build` **PASS** (`✓ built in 15.81s`).
+- **UTF-8 (no BOM)**: Kiểm tra các tệp đã chỉnh sửa/tạo mới đều **PASS** (`BOM_OK`).
+
+### 3. Bước tiếp theo cần làm (Next Session Plan)
+
+- Rà soát và xử lý 2 failure tiền tồn tại về format dấu gạch ngang trong `backend/src/controllers/userController.test.js` (`'2022–2026'` vs `'2022 - 2026'`) và các test frontend tiền tồn tại (`AcademicChatWidget`, `Archival Cross-Check`, `BM01 Copilot`, `GradingDefensePage`) nếu có nhu cầu làm sạch 100% test suite.
+- Chạy smoke test E2E trên môi trường chạy thật (sau deploy/staging) cho các luồng đăng ký đề tài, BM02-A, lập hội đồng, chấm điểm, đối soát lưu chiểu và xuất PDF.
+
+### 4. Quyết định quan trọng (Decisions & Rationale)
+
+- **Fail-closed theo mặc định cho scope, asset và URL**: Khi `authoritativeDepartment === null`, `assetId` không hợp lệ/không `ACTIVE`, hoặc thiếu bằng chứng đối soát lưu chiểu, hệ thống từ chối thay vì fallback mở rộng quyền; `assetId` luôn ép `fileUrl` về `/api/assets/<id>/download` để tránh giả mạo liên kết ngoài.
+- **Giữ nguyên mô hình `TopicRegistration` & tách quy trình BM02-A / BM04**: Không cho phép `updateTopic` hoặc `reviewTitleAdjustment` cũ ghi đè trực tiếp tên đề tài hoặc GVHD khi đã có `TopicRegistration` hoạt động / `DECISION_ISSUED`.
+
+## Session Update — 08/12/2026 (Phiên 2 — AI Local 7/7, Hardening & UI Fixes)
+
+### 1. Những phần đã hoàn thành
+
+- **Sửa 2 lỗi runtime P0 phát sinh ngay đầu phiên**:
+  - Sửa `PrismaClientValidationError` ở `getAllowedActions` ([registrationController.js](backend/src/controllers/registrationController.js)): đổi `select: { lecturerId: true, role: true }` → `roleInCouncil: true` trên `CouncilMember`.
+  - Sửa vòng lặp vô hạn (`Maximum update depth exceeded`) khi Admin mở modal "Lập Quyết định giao đề tài" ở đợt mới tạo: cố định `EMPTY_ARRAY` & thêm `initializedKeyRef` trong [TopicDecisionEditorModal.jsx](frontend/src/components/decisions/TopicDecisionEditorModal.jsx), memoize `decisionEditorSemester` và sửa fallback `resolvedDecisionId` từ `semester.id` về `null` trong [ProjectPeriodDetailPage.jsx](frontend/src/pages/admin/ProjectPeriodDetailPage.jsx).
+- **Nối 100% (7/7) tính năng AI sang Ollama Local (`qwen2.5:3b` + `embeddinggemma-2:270m`) & siết chặt đầu ra theo hướng Deterministic-First**:
+  - Bổ sung 3 luồng mới (`checkTopicSimilarity`, `generateDefenseQuestions`, `generateBM04SuggestionFromBM03`) trong [ollamaProvider.js](backend/src/services/ai/ollamaProvider.js) và thống nhất router `resolveProviderMode` / `canUseOllama` trong [aiProviderService.js](backend/src/services/ai/aiProviderService.js) (chặn rò rỉ sang Gemini Cloud khi `AI_PROVIDER=ollama`).
+  - **BM04 Suggestion**: đưa `stageEvaluations` vào prompt, bổ sung enum phủ định, tính 100% deterministic `evidenceSummary` từ DB (`ALLOWED_TO_CONTINUE → PASS`, `NOT_ALLOWED_TO_CONTINUE → FAIL`), ép luật bất biến `NOT_APPROVE_FOR_DEFENSE` khi tiến độ không đạt, thêm `latestBm03UpdatedAt` vào cache key ([aiController.js](backend/src/controllers/aiController.js)), chuẩn hóa badge Checkpoint 3 trạng thái & nhãn provider ở [BM04AiSuggestionDrawer.jsx](frontend/src/components/lecturer/BM04AiSuggestionDrawer.jsx).
+  - **Topic Similarity**: sửa lỗi rớt `summary`, tiền lọc & neo `%` bằng `localEmbeddingService` + `embeddinggemma-2:270m` (`preScoreTopicsForSimilarity`), loại bỏ `matchedTopics` có `topicId` bịa không nằm trong DB, hỗ trợ `excludeTopicId` + query `semester` (150 đề tài gần nhất), sửa nhãn cứng `"Gemini 2.0 Flash"` ở [TopicSimilarityModal.jsx](frontend/src/components/topics/TopicSimilarityModal.jsx).
+  - **BM01 Copilot & Đối soát lưu chiểu**: sửa payload `outlineContent` dạng object phía GV ([OutlineReviewPage.jsx](frontend/src/pages/lecturer/OutlineReviewPage.jsx)) + fallback ở `aiController.js`; đồng bộ nhất quán `overallScore ↔ status ↔ readinessLevel` và hiển thị thêm `strengths`, `missingItems`, `readinessLevel` + nút Sao chép ở [BM01CopilotDrawer.jsx](frontend/src/components/student/BM01CopilotDrawer.jsx); lọc lấy đúng version mới nhất mỗi `documentType` (ưu tiên `POST_DEFENSE`) và chặn lời khuyên LLM mâu thuẫn khi `overallStatus === 'MISMATCH'`.
+  - **3 câu hỏi phản biện & Nhận xét Bảo vệ**: truyền `registrationId` từ [LecturerGradingSheetPage.jsx](frontend/src/pages/lecturer/LecturerGradingSheetPage.jsx) (bỏ `topic.technology` không tồn tại, map tiêu chí chấm sang tên tiếng Việt), nạp thêm `topic.description` + nhận xét BM04 ở backend, ép đủ 3 cấp độ câu hỏi duy nhất.
+  - **Chatbot Quy chế (RAG)**: siết `temperature: 0.2`, `numCtx: 8192`, `numPredict: 600`, bỏ `(Mã hệ thống: ...)` ở [liveContextService.js](backend/src/services/ai/liveContextService.js), bổ sung **RAG Keyword Fallback tôn trọng RBAC** ở [ragService.js](backend/src/services/ai/ragService.js), thêm nút điều hướng nhanh theo vai trò `suggestedActions` ([AcademicChatWidget.jsx](frontend/src/components/common/AcademicChatWidget.jsx)), đổi câu gợi ý `"5 Sweep Jobs"` sang ngôn ngữ nghiệp vụ, hỗ trợ cờ `AI_CHAT_STRICT_LOCAL=true`.
+- **Dọn gọn UI theo yêu cầu (`ui-ux-pro-max`)**:
+  - Gỡ bỏ hoàn toàn `"Tên đề tài tiếng Anh"` (`englishTitle`) khỏi [lecturer/TopicManagementPage.jsx](frontend/src/pages/lecturer/TopicManagementPage.jsx) và [topicController.js](backend/src/controllers/topicController.js).
+  - Gỡ bỏ nút **Thông tin tài khoản** trên thanh navbar PC & mobile tại [AppLayout.jsx](frontend/src/components/layout/AppLayout.jsx) (giữ truy cập hồ sơ trong sidebar/menu mobile).
+- **Git**: Đã commit (`372c51f`), push `develop`, fast-forward merge & push `main`.
+
+### 2. Trạng thái cập nhật của từng phần
+
+- **Database / Prisma**: Không thay đổi `schema.prisma` (không cần migration).
+- **Backend**: 4 bộ test AI (gồm 8 unit test mới tại [ollamaHardeningGuards.test.js](backend/tests/unit/ollamaHardeningGuards.test.js)) **4/4 suites, 34/34 tests PASS**; `node --check` trên toàn bộ file sửa **PASS**.
+- **Frontend**: `npm run build` (`vite build`) **PASS** (`16.30s`); kiểm tra xóa sạch `englishTitle` = **0 kết quả còn sót**.
+- **Git**: `develop` và `main` đồng bộ tại `372c51f` trên `origin` (đang ở nhánh `develop`).
+- **MCP**: `agy-fast` hoạt động ổn định.
+
+### 3. Bước tiếp theo cần làm (Next Session Plan)
+
+1. **Commit cập nhật `CLAUDE.md` & kiểm thử thực tế trên trình duyệt với Ollama daemon thật**: Kiểm tra thời gian phản hồi thực tế của `qwen2.5:3b` + `embeddinggemma-2:270m` trên cả 7 tính năng AI và nút `suggestedActions` trong Chatbot.
+2. **Xác minh 3 hạng mục `NEEDS-VALIDATION.md` (`run-2`) trên môi trường deploy thật (`main`)**: `NODE_ENV=production`, `CORS_ORIGIN`, `HOST=127.0.0.1` sau Cloudflare Named Tunnel, ACL private bucket `hoc-vu` trên Supabase, và thêm `AI_CHAT_STRICT_LOCAL=true` nếu muốn khóa Chatbot 100% nội bộ.
+3. **Dọn 2 assertion cũ trong `academicChatWidgetUi.test.js`**: Đồng bộ 2 assertion pre-existing (`Hạn nộp BM01 khi nào?` và regex export `aiService.js`) để suite UI test widget xanh 10/10.
+
+### 4. Quyết định quan trọng (Decisions & Rationale)
+
+- **Nguyên tắc Deterministic-First cho AI Local (`qwen2.5:3b`)**: Model nhỏ 3B mạnh về diễn đạt tiếng Việt nhưng dễ bịa số liệu/ID/trạng thái; do đó mọi sự thật nghiệp vụ (điểm `%` trùng lặp từ embedding, `topicId` hợp lệ, `evidenceSummary` & luật bất biến BM04, `overallStatus`/`academicAffairsGuidance` đối soát lưu chiểu, đồng bộ điểm/trạng thái BM01) được tính và kiểm chứng bằng code Node.js từ DB, chỉ giao phần phân tích ngôn ngữ cho LLM.
+- **Hybrid RAG (Vector + Keyword Fallback theo RBAC) & `AI_CHAT_STRICT_LOCAL`**: Bảo đảm câu hỏi ngắn/viết tắt vẫn truy xuất đúng quy chế theo phân quyền ngay cả khi embedding tạm lỗi; tách cờ `AI_CHAT_STRICT_LOCAL=true` giúp giữ nguyên tính tương thích với test Dual-Engine Fallback hiện có (`ollamaRagWorkflow.test.js`).
+- **Gỡ `englishTitle` không đụng CSDL**: Vì `englishTitle` không phải cột trong `schema.prisma` (trước đây chỉ nối chuỗi vào `Topic.description`), việc gỡ ở FE và `topicController.js` không ảnh hưởng dữ liệu cũ và không cần migration.
+
+---
+
 ## Session Update — 08/12/2026
 
 ### 1. Những phần đã hoàn thành

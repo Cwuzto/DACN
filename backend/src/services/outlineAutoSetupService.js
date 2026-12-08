@@ -311,6 +311,7 @@ const runAutoOutlineCouncilSetupForSemester = async (semesterId, options = {}, d
                 (c) => c.councilType === 'OUTLINE_REVIEW'
             );
             let nextIndex = getNextOutlineCouncilIndex(existingOutlineCouncils);
+            const seenRegIds = new Set();
 
             for (const item of options.proposedCouncils) {
                 // Validate that members has exactly 3 elements with distinct lecturerIds and roles matching ['CHAIRMAN', 'SECRETARY', 'REVIEWER']
@@ -337,6 +338,77 @@ const runAutoOutlineCouncilSetupForSemester = async (semesterId, options = {}, d
                     throw error;
                 }
 
+                // Validate all 3 members are active LECTURER users
+                if (tx.user?.findMany) {
+                    const validLecturers = await tx.user.findMany({
+                        where: {
+                            id: { in: Array.from(uniqueLecturers) },
+                            role: 'LECTURER',
+                            isActive: true,
+                        },
+                        select: { id: true },
+                    });
+                    if (validLecturers.length !== 3) {
+                        const error = new Error('Tất cả 3 thành viên hội đồng phải là giảng viên đang hoạt động.');
+                        error.statusCode = 400;
+                        throw error;
+                    }
+                }
+
+                // Determine and validate registration IDs before creating council
+                const rawRegIds = Array.isArray(item.registrationIds)
+                    ? item.registrationIds
+                    : (Array.isArray(item.registrations)
+                        ? item.registrations.map((r) => (typeof r === 'object' && r !== null ? r.id : r)).filter((id) => id !== undefined && id !== null)
+                        : []);
+
+                const regIds = Array.from(
+                    new Set(rawRegIds.map((id) => Number(id)).filter((id) => Number.isInteger(id) && id > 0))
+                );
+
+                if (regIds.length > CHUNK_SIZE) {
+                    const error = new Error(`Mỗi hội đồng xét duyệt đề cương chỉ được phân công tối đa ${CHUNK_SIZE} sinh viên.`);
+                    error.statusCode = 400;
+                    throw error;
+                }
+
+                for (const regId of regIds) {
+                    if (seenRegIds.has(regId)) {
+                        const error = new Error('Một sinh viên không thể được phân công vào nhiều hội đồng xét duyệt đề cương cùng lúc.');
+                        error.statusCode = 400;
+                        throw error;
+                    }
+                    seenRegIds.add(regId);
+                }
+
+                if (regIds.length > 0 && tx.topicRegistration?.findMany) {
+                    const eligibleRegs = await tx.topicRegistration.findMany({
+                        where: {
+                            id: { in: regIds },
+                            semesterId: parsedSemesterId,
+                            status: 'BM01_SUBMITTED',
+                            outlineCouncilId: null,
+                        },
+                        select: {
+                            id: true,
+                            topic: { select: { mentorId: true } },
+                        },
+                    });
+                    if (eligibleRegs.length !== regIds.length) {
+                        const error = new Error('Danh sách đăng ký không hợp lệ: có sinh viên không thuộc học kỳ này, chưa nộp BM01 hoặc đã thuộc hội đồng khác.');
+                        error.statusCode = 400;
+                        throw error;
+                    }
+                    const hasMentorCoi = eligibleRegs.some(
+                        (reg) => reg.topic?.mentorId && uniqueLecturers.has(reg.topic.mentorId)
+                    );
+                    if (hasMentorCoi) {
+                        const error = new Error('Giảng viên hướng dẫn không được tham gia hội đồng xét duyệt đề cương của chính sinh viên mình hướng dẫn.');
+                        error.statusCode = 400;
+                        throw error;
+                    }
+                }
+
                 // Create Council record
                 const councilName = item.name || `${OUTLINE_COUNCIL_NAME_PREFIX} ${nextIndex++}`;
                 const council = await tx.council.create({
@@ -351,18 +423,14 @@ const runAutoOutlineCouncilSetupForSemester = async (semesterId, options = {}, d
                 });
                 createdCouncils += 1;
 
-                // Determine registration IDs to assign
-                const rawRegIds = Array.isArray(item.registrationIds)
-                    ? item.registrationIds
-                    : (Array.isArray(item.registrations)
-                        ? item.registrations.map((r) => (typeof r === 'object' && r !== null ? r.id : r)).filter((id) => id !== undefined && id !== null)
-                        : []);
-
-                const regIds = rawRegIds.map((id) => Number(id)).filter((id) => Number.isInteger(id) && id > 0);
-
                 if (regIds.length > 0) {
                     await tx.topicRegistration.updateMany({
-                        where: { id: { in: regIds } },
+                        where: {
+                            id: { in: regIds },
+                            semesterId: parsedSemesterId,
+                            status: 'BM01_SUBMITTED',
+                            outlineCouncilId: null,
+                        },
                         data: { outlineCouncilId: council.id },
                     });
                     assignedStudents += regIds.length;

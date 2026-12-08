@@ -9,6 +9,7 @@ const {
     UnprocessableEntityError,
 } = require('../utils/errors');
 const { storedAssetService, StoredAssetServiceError } = require('./storedAssetService');
+const { isSafeAttachmentUrl } = require('../utils/urlValidator');
 const { safeNotify, safeNotifyMany } = require('./notificationService');
 const { notifyOutlineSchedulePublished, notifyOutlineSchedulePublishedToStudents } = require('./councilNotificationHelper');
 
@@ -157,8 +158,12 @@ async function validateAndResolveBM01PdfAsset({ fileData, regId, userId, maxSize
         return {
             assetId: fileData.assetId,
             fileName: fileData?.fileName || asset.originalName || null,
-            fileUrl: fileData?.fileUrl || null,
+            fileUrl: `/api/assets/${asset.id}/download`,
         };
+    }
+
+    if (fileData?.fileUrl && !isSafeAttachmentUrl(fileData.fileUrl)) {
+        throw new BadRequestError('Đường dẫn tệp BM01 không hợp lệ.');
     }
 
     return {
@@ -578,11 +583,35 @@ async function saveDraftResults(councilId, registrationId, resultData, actorId, 
             throw new ForbiddenError('UNAUTHORIZED_COUNCIL_ROLE');
         }
 
+        if (typeof tx.council?.findUnique === 'function') {
+            const council = await tx.council.findUnique({
+                where: { id: cId },
+                select: { id: true, councilType: true },
+            });
+            if (council && council.councilType && council.councilType !== 'OUTLINE_REVIEW') {
+                throw new BadRequestError('INVALID_COUNCIL_TYPE');
+            }
+        }
+
         const registration = await tx.topicRegistration.findUnique({
             where: { id: regId },
+            include: { topic: { select: { mentorId: true } } },
         });
         if (!registration) {
             throw new NotFoundError('REGISTRATION_NOT_FOUND');
+        }
+        const assignedOutlineCouncilId = registration.outlineCouncilId ?? registration.councilId ?? null;
+        if (assignedOutlineCouncilId !== null && Number(assignedOutlineCouncilId) !== Number(cId)) {
+            throw new ForbiddenError('REGISTRATION_NOT_IN_COUNCIL');
+        }
+        if (registration.topic?.mentorId && Number(registration.topic.mentorId) === Number(aId)) {
+            throw new ForbiddenError('MENTOR_COI_CONFLICT');
+        }
+        if (
+            registration.status &&
+            !['BM01_SUBMITTED', 'BM01_NEEDS_REVISION', 'BM01_RESUBMITTED', 'BM01_REVISION_SUBMITTED', 'OUTLINE_IN_REVIEW'].includes(registration.status)
+        ) {
+            throw new ConflictError('REGISTRATION_NOT_IN_OUTLINE_REVIEW');
         }
 
         let currentBatch = await tx.councilResultBatch.findFirst({

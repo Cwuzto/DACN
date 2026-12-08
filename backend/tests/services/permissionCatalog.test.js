@@ -165,7 +165,7 @@ describe('Permission catalog invariants & 2-tier capability foundation', () => {
             'PORTAL_CONTENT_MANAGE',
             'REPORT_VIEW',
             'LECTURER_DIRECTORY_VIEW',
-            'VIEW_ALL_TOPICS',
+            'VIEW_PROJECT_OVERSIGHT',
         ];
         for (const p of requiredTechnicalPermissions) {
             expect(perms.has(p)).toBe(true);

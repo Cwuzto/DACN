@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { getSafeAttachmentUrl } from '../../utils/portalSafety';
 import {
     Modal,
     Button,
@@ -233,11 +234,11 @@ export default function CheckpointAppealReviewModal({
                         {appeal.reason || 'Sinh viên không nhập nội dung giải trình.'}
                     </div>
 
-                    {appeal.evidenceUrl && (
+                    {appeal.evidenceUrl && getSafeAttachmentUrl(appeal.evidenceUrl) && (
                         <div className="pt-2 border-t border-amber-200/60 flex flex-wrap items-center gap-2">
                             <LinkOutlined className="text-blue-600 shrink-0" />
                             <a
-                                href={appeal.evidenceUrl}
+                                href={getSafeAttachmentUrl(appeal.evidenceUrl)}
                                 target="_blank"
                                 rel="noreferrer"
                                 className="text-xs text-blue-600 underline font-medium hover:text-blue-800 break-all"

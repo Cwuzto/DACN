@@ -43,7 +43,7 @@ function isDepartmentUnderInstitute(instituteName, departmentName) {
   if (normInst === normDept) return true;
 
   for (const [instKey, deptList] of Object.entries(INSTITUTE_DEPARTMENTS_MAP)) {
-    if (normInst.includes(instKey) || instKey.includes(normInst) || normInst === 'CNTT') {
+    if (normInst === instKey || normInst.includes(instKey) || normInst === 'CNTT') {
       if (deptList.some((d) => normDept.includes(d) || d.includes(normDept))) {
         return true;
       }
@@ -131,6 +131,46 @@ async function validateAcademicScope(tx, { actorId, registrationId, capabilityCo
     hasBaseCapability = basePerms.has(canonicalCapability);
   }
 
+  if (!authoritativeDepartment) {
+    if (hasBaseCapability) {
+      const groupCodes = (actor?.permissionGroups || [])
+        .map((g) => g.permissionGroup?.code || (typeof g === 'string' ? g : null))
+        .filter(Boolean);
+      const isInstituteScopeGroup =
+        groupCodes.includes('VIEN_TRUONG') ||
+        groupCodes.includes('INSTITUTE_DIRECTOR') ||
+        groupCodes.includes('GIAO_VU') ||
+        groupCodes.includes('QUAN_TRI_VIEN') ||
+        (!hasPermissionGroupData && actor?.role === 'INSTITUTE_DIRECTOR');
+      if (isInstituteScopeGroup) {
+        return { authoritativeDepartment: null, grantedVia: 'INSTITUTE_SCOPE' };
+      }
+    }
+    if (capabilityCode === 'OUTLINE_REVIEW' && typeof tx?.councilMember?.findFirst === 'function') {
+      const councilIds = [registration.outlineCouncilId, registration.councilId].filter(Boolean);
+      if (councilIds.length > 0) {
+        const activeCouncilMember = await tx.councilMember.findFirst({
+          where: {
+            councilId: { in: councilIds },
+            lecturerId: actorId,
+            isActive: true,
+          },
+          select: { id: true },
+        });
+        if (activeCouncilMember) {
+          return { authoritativeDepartment: null, grantedVia: 'OUTLINE_COUNCIL_MEMBERSHIP' };
+        }
+      }
+    }
+    const err = new WorkflowTransitionError(
+      'DELEGATION_SCOPE_MISMATCH',
+      403,
+      'Không xác định được khoa/bộ môn quản lý của hồ sơ hoặc người thực hiện không có thẩm quyền toàn viện.',
+    );
+    err.statusCode = 403;
+    throw err;
+  }
+
   if (authoritativeDepartment) {
     if (hasBaseCapability) {
       const isDirectDepartmentMatch = Boolean(actor?.department && actor.department === authoritativeDepartment);
@@ -145,7 +185,8 @@ async function validateAcademicScope(tx, { actorId, registrationId, capabilityCo
         groupCodes.includes('VIEN_TRUONG') ||
         groupCodes.includes('INSTITUTE_DIRECTOR') ||
         groupCodes.includes('GIAO_VU') ||
-        groupCodes.includes('QUAN_TRI_VIEN');
+        groupCodes.includes('QUAN_TRI_VIEN') ||
+        (!hasPermissionGroupData && actor?.role === 'INSTITUTE_DIRECTOR');
 
       if (isInstituteScopeGroup) {
         const bothUnderCsIt = Boolean(
@@ -174,10 +215,6 @@ async function validateAcademicScope(tx, { actorId, registrationId, capabilityCo
           return { authoritativeDepartment, grantedVia: 'OUTLINE_COUNCIL_MEMBERSHIP' };
         }
       }
-    }
-
-    if (hasBaseCapability && actor?.department && isDepartmentUnderInstitute(actor.department, authoritativeDepartment)) {
-      return { authoritativeDepartment, grantedVia: 'INSTITUTE_SCOPE' };
     }
 
     if (typeof tx?.academicDelegation?.findFirst === 'function') {

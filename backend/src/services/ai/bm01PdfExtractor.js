@@ -288,7 +288,7 @@ async function assertAssetAccess({
   });
 
   if (!asset) {
-    throw new Error(`StoredAsset ${assetId} not found`);
+    throw new BM01PdfAccessError(`StoredAsset ${assetId} not found`, 'ASSET_ACCESS_DENIED', 403);
   }
 
   if (asset.bucket === 'TAM') {
@@ -296,7 +296,7 @@ async function assertAssetAccess({
   }
 
   if (asset.status && asset.status !== 'ACTIVE') {
-    throw new Error(`StoredAsset ${assetId} is not active (${asset.status})`);
+    throw new BM01PdfAccessError(`StoredAsset ${assetId} is not active (${asset.status})`, 'ASSET_ACCESS_DENIED', 403);
   }
 
   // Authorization check: owner/uploader, privileged staff, or registration's student/mentor/council member
@@ -517,17 +517,15 @@ async function extractBM01Pdf({
         throw err;
       }
       console.warn(`[BM01PdfExtractor] Failed to download assetId=${assetId}: ${err.message}`);
-      // Fall back to fileUrl if provided
-      if (!fileUrl) {
-        return {
-          text: '',
-          pageCount: 0,
-          isScannedOrEmpty: true,
-          charCount: 0,
-          source: 'asset',
-          warning: 'Không thể tải tệp PDF BM01 từ kho lưu trữ; AI đánh giá dựa trên thông tin biểu mẫu.',
-        };
-      }
+      // Do not fall back to unauthenticated fileUrl when explicit assetId failed
+      return {
+        text: '',
+        pageCount: 0,
+        isScannedOrEmpty: true,
+        charCount: 0,
+        source: 'asset',
+        warning: 'Không thể tải tệp PDF BM01 từ kho lưu trữ; AI đánh giá dựa trên thông tin biểu mẫu.',
+      };
     }
   }
 

@@ -11,6 +11,45 @@ const {
 } = require('../services/academicDocumentService');
 const { WorkflowTransitionError } = require('../services/registrationTransitionService');
 const { createPolicyVersion, getActivePolicyVersion, DEFAULT_POLICY } = require('../services/workflowPolicyService');
+const { storedAssetService, StoredAssetServiceError } = require('../services/storedAssetService');
+const { isSafeAttachmentUrl } = require('../utils/urlValidator');
+
+const resolveValidatedAssetAndUrl = async ({ assetId, fileUrl, actorId, fallbackAssetId = null, fallbackFileUrl = null }) => {
+    if (assetId !== undefined) {
+        const normalizedAssetId = assetId ? String(assetId).trim() : null;
+        if (normalizedAssetId) {
+            await storedAssetService.assertAssetAccess({
+                assetId: normalizedAssetId,
+                actorId: actorId ?? null,
+                allowedStatuses: ['ACTIVE'],
+                prismaClientOverride: prisma,
+            });
+            return {
+                assetId: normalizedAssetId,
+                fileUrl: `/api/assets/${normalizedAssetId}/download`,
+            };
+        }
+    }
+
+    if (fileUrl !== undefined) {
+        const normalizedUrl = fileUrl ? String(fileUrl).trim() : null;
+        if (normalizedUrl && !isSafeAttachmentUrl(normalizedUrl)) {
+            const err = new Error('Đường dẫn tệp đính kèm không hợp lệ hoặc không được phép.');
+            err.statusCode = 400;
+            err.code = 'INVALID_ATTACHMENT_URL';
+            throw err;
+        }
+        return {
+            assetId: assetId !== undefined ? null : fallbackAssetId,
+            fileUrl: normalizedUrl,
+        };
+    }
+
+    return {
+        assetId: assetId !== undefined ? null : fallbackAssetId,
+        fileUrl: assetId !== undefined ? null : fallbackFileUrl,
+    };
+};
 
 const REGISTRATION_TOGGLE_WARNING_WINDOW_DAYS = 14;
 const LOCKED_BM01_OUTLINE_EXTENSIONS = ['.pdf'];
@@ -473,6 +512,20 @@ const createSemester = async (req, res, next) => {
         });
 
         const finalCode = deriveSemesterCode({ code, name, startDate });
+        let resolvedOutline;
+        try {
+            resolvedOutline = await resolveValidatedAssetAndUrl({
+                assetId: outlineTemplateAssetId,
+                fileUrl: outlineTemplateFileUrl,
+                actorId: req.user?.id,
+            });
+        } catch (assetErr) {
+            return res.status(assetErr.statusCode || 400).json({
+                success: false,
+                code: assetErr.code || 'INVALID_ASSET_OR_URL',
+                message: assetErr.message,
+            });
+        }
 
         const newSemester = await prisma.semester.create({
             data: {
@@ -488,10 +541,8 @@ const createSemester = async (req, res, next) => {
                 bm03FinalizationOpenAt: nextFinalOpenAt,
                 outlineSubmissionOpenAt: nextOutlineOpenAt,
                 outlineSubmissionDeadline: nextOutlineDeadline,
-                outlineTemplateAssetId: outlineTemplateAssetId ? String(outlineTemplateAssetId).trim() : null,
-                outlineTemplateFileUrl: outlineTemplateFileUrl
-                    ? String(outlineTemplateFileUrl).trim()
-                    : (outlineTemplateAssetId ? `/api/assets/${String(outlineTemplateAssetId).trim()}/download` : null),
+                outlineTemplateAssetId: resolvedOutline.assetId,
+                outlineTemplateFileUrl: resolvedOutline.fileUrl,
                 outlineAllowedExtensions: LOCKED_BM01_OUTLINE_EXTENSIONS,
                 registrationOpen: typeof registrationOpen === 'boolean' ? registrationOpen : true,
                 status: calculatedStatus,
@@ -649,14 +700,24 @@ const updateSemester = async (req, res, next) => {
             defenseDate: nextDefenseDate,
         });
 
-        const nextOutlineAssetId = outlineTemplateAssetId !== undefined
-            ? (outlineTemplateAssetId ? String(outlineTemplateAssetId).trim() : null)
-            : semester.outlineTemplateAssetId;
-        const nextOutlineFileUrl = outlineTemplateFileUrl !== undefined
-            ? (outlineTemplateFileUrl ? String(outlineTemplateFileUrl).trim() : null)
-            : (outlineTemplateAssetId !== undefined && outlineTemplateAssetId
-                ? `/api/assets/${String(outlineTemplateAssetId).trim()}/download`
-                : semester.outlineTemplateFileUrl);
+        let resolvedOutline;
+        try {
+            resolvedOutline = await resolveValidatedAssetAndUrl({
+                assetId: outlineTemplateAssetId,
+                fileUrl: outlineTemplateFileUrl,
+                actorId: req.user?.id,
+                fallbackAssetId: semester.outlineTemplateAssetId,
+                fallbackFileUrl: semester.outlineTemplateFileUrl,
+            });
+        } catch (assetErr) {
+            return res.status(assetErr.statusCode || 400).json({
+                success: false,
+                code: assetErr.code || 'INVALID_ASSET_OR_URL',
+                message: assetErr.message,
+            });
+        }
+        const nextOutlineAssetId = resolvedOutline.assetId;
+        const nextOutlineFileUrl = resolvedOutline.fileUrl;
 
         const updatedSemester = await prisma.semester.update({
             where: { id: semesterId },
@@ -918,8 +979,22 @@ const issuePeriodDecision = async (req, res, next) => {
             ? String(decisionNumber).trim()
             : null;
         const normalizedDecisionDate = decisionDate ? new Date(decisionDate).toISOString().split('T')[0] : null;
-        const effectiveAssetId = assetId ? String(assetId).trim() : null;
-        const effectiveFileUrl = decisionFileUrl || fileUrl || (effectiveAssetId ? `/api/assets/${effectiveAssetId}/download` : null);
+        let resolvedDecisionAsset;
+        try {
+            resolvedDecisionAsset = await resolveValidatedAssetAndUrl({
+                assetId,
+                fileUrl: decisionFileUrl !== undefined ? decisionFileUrl : fileUrl,
+                actorId: req.user?.id,
+            });
+        } catch (assetErr) {
+            return res.status(assetErr.statusCode || 400).json({
+                success: false,
+                code: assetErr.code || 'INVALID_ASSET_OR_URL',
+                message: assetErr.message,
+            });
+        }
+        const effectiveAssetId = resolvedDecisionAsset.assetId;
+        const effectiveFileUrl = resolvedDecisionAsset.fileUrl;
         const commandPayload = {
             semesterId,
             decisionNumber: normalizedDecisionNumber,

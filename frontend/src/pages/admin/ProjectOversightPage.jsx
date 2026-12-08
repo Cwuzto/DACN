@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
+import { getSafeAttachmentUrl } from '../../utils/portalSafety';
 import {
     Alert,
     Card,
@@ -1239,13 +1240,13 @@ function ProjectOversightPage() {
                 width: 250,
                 render: (_, record) => (
                     <div className="flex flex-wrap gap-1.5">
-                        {record.reportFileUrl && (
+                        {record.reportFileUrl && getSafeAttachmentUrl(record.reportFileUrl) && (
                             <Tooltip title={`Báo cáo toàn văn: ${record.reportFileName || 'Tệp báo cáo'}`}>
                                 <Button
                                     size="small"
                                     type="dashed"
                                     icon={<FilePdfOutlined className="text-rose-500" />}
-                                    href={record.reportFileUrl}
+                                    href={getSafeAttachmentUrl(record.reportFileUrl)}
                                     target="_blank"
                                     rel="noopener noreferrer"
                                     className="text-xs flex items-center gap-1"
@@ -1254,13 +1255,13 @@ function ProjectOversightPage() {
                                 </Button>
                             </Tooltip>
                         )}
-                        {record.slideFileUrl && (
+                        {record.slideFileUrl && getSafeAttachmentUrl(record.slideFileUrl) && (
                             <Tooltip title={`Slide báo cáo: ${record.slideFileName || 'Tệp trình chiếu'}`}>
                                 <Button
                                     size="small"
                                     type="dashed"
                                     icon={<FilePptOutlined className="text-amber-500" />}
-                                    href={record.slideFileUrl}
+                                    href={getSafeAttachmentUrl(record.slideFileUrl)}
                                     target="_blank"
                                     rel="noopener noreferrer"
                                     className="text-xs flex items-center gap-1"
@@ -1269,13 +1270,13 @@ function ProjectOversightPage() {
                                 </Button>
                             </Tooltip>
                         )}
-                        {record.demoVideoUrl && (
+                        {record.demoVideoUrl && getSafeAttachmentUrl(record.demoVideoUrl) && (
                             <Tooltip title={`Video demo: ${record.demoVideoUrl}`}>
                                 <Button
                                     size="small"
                                     type="dashed"
                                     icon={<YoutubeOutlined className="text-red-600" />}
-                                    href={record.demoVideoUrl}
+                                    href={getSafeAttachmentUrl(record.demoVideoUrl)}
                                     target="_blank"
                                     rel="noopener noreferrer"
                                     className="text-xs flex items-center gap-1"
@@ -1284,13 +1285,13 @@ function ProjectOversightPage() {
                                 </Button>
                             </Tooltip>
                         )}
-                        {record.sourceCodeUrl && (
+                        {record.sourceCodeUrl && getSafeAttachmentUrl(record.sourceCodeUrl) && (
                             <Tooltip title={`Mã nguồn: ${record.sourceCodeUrl}`}>
                                 <Button
                                     size="small"
                                     type="dashed"
                                     icon={<GithubOutlined className="text-slate-800" />}
-                                    href={record.sourceCodeUrl}
+                                    href={getSafeAttachmentUrl(record.sourceCodeUrl)}
                                     target="_blank"
                                     rel="noopener noreferrer"
                                     className="text-xs flex items-center gap-1"
@@ -1563,10 +1564,10 @@ function ProjectOversightPage() {
                     <Tooltip title={text}>
                         <span className="text-slate-700">{text || '—'}</span>
                     </Tooltip>
-                    {record.evidenceUrl && (
+                    {record.evidenceUrl && getSafeAttachmentUrl(record.evidenceUrl) && (
                         <div className="mt-1">
                             <a
-                                href={record.evidenceUrl}
+                                href={getSafeAttachmentUrl(record.evidenceUrl)}
                                 target="_blank"
                                 rel="noreferrer"
                                 className="text-xs text-blue-600 underline flex items-center gap-1"

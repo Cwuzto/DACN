@@ -1,6 +1,7 @@
 const crypto = require('crypto');
 const prisma = require('../config/database');
 const { transitionRegistration, WorkflowTransitionError } = require('./registrationTransitionService');
+const { isSafeAttachmentUrl } = require('../utils/urlValidator');
 
 const ISSUE_SCOPE = 'checkpoint-issue-command';
 const SIGN_SCOPE = 'checkpoint-sign-command';
@@ -461,6 +462,10 @@ async function submitSignatureAppeal(input, options = {}) {
 
         if (!input.reason || !String(input.reason).trim()) {
             throw new WorkflowTransitionError('APPEAL_REASON_REQUIRED', 400);
+        }
+
+        if (input.evidenceUrl && !isSafeAttachmentUrl(input.evidenceUrl)) {
+            throw new WorkflowTransitionError('INVALID_EVIDENCE_URL', 400, 'Đường dẫn minh chứng không hợp lệ.');
         }
 
         const updatedAppeal = await tx.checkpointSignatureAppeal.update({

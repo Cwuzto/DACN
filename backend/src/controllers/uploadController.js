@@ -50,7 +50,10 @@ const buildSubmissionFolder = async (req) => {
         throw error;
     }
 
-    if (req.user?.role === 'STUDENT' && task.registration?.studentId !== req.user.id) {
+    const { hasAnyCapability } = require('../auth/capabilityResolver');
+    const { PERMISSIONS } = require('../constants/permissions');
+    const hasOversight = hasAnyCapability(req.user, [PERMISSIONS.PROJECT_OVERSIGHT_MANAGE]);
+    if (!hasOversight && task.registration?.studentId !== req.user.id) {
         const error = new Error('Ban khong co quyen upload file cho task nay.');
         error.statusCode = 403;
         throw error;
@@ -74,7 +77,13 @@ const uploadFile = async (req, res, next) => {
         }
 
         const requestedFolder = req.body.folder || 'general';
-        if (req.user?.role === 'STUDENT' && !STUDENT_ALLOWED_FOLDERS.has(requestedFolder)) {
+        const { hasAnyCapability } = require('../auth/capabilityResolver');
+        const { PERMISSIONS } = require('../constants/permissions');
+        const canUploadArbitraryFolder = hasAnyCapability(req.user, [
+            PERMISSIONS.PORTAL_CONTENT_MANAGE,
+            PERMISSIONS.PROJECT_OVERSIGHT_MANAGE,
+        ]);
+        if (!canUploadArbitraryFolder && !STUDENT_ALLOWED_FOLDERS.has(requestedFolder)) {
             return res.status(403).json({
                 success: false,
                 message: 'Bạn không có quyền tải tệp vào thư mục này.',

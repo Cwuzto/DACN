@@ -164,3 +164,26 @@ export function sanitizePortalHtml(rawHtml) {
     sanitizeDomNode(doc.body);
     return doc.body.innerHTML;
 }
+
+export function getSafeAttachmentUrl(rawUrl) {
+    if (typeof rawUrl !== 'string') return '';
+    const trimmed = rawUrl.trim();
+    if (!trimmed) return '';
+    if (hasControlChars(trimmed)) return '';
+    if (trimmed.startsWith('//') || trimmed.startsWith('/\\')) return '';
+    if (trimmed.startsWith('/')) return trimmed;
+    if (/^blob:/i.test(trimmed)) return trimmed;
+    return getSafePortalUrl(trimmed, {
+        allowRelative: true,
+        allowHash: false,
+        allowMailto: false,
+        allowTel: false,
+    });
+}
+
+export function openSafeExternalUrl(rawUrl) {
+    const safeUrl = getSafeAttachmentUrl(rawUrl);
+    if (!safeUrl || typeof window === 'undefined') return false;
+    window.open(safeUrl, '_blank', 'noopener,noreferrer');
+    return true;
+}

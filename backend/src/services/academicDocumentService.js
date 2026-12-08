@@ -10,6 +10,57 @@ const {
     verifyBM02SignatureChain,
 } = require('./bm02SignatureService');
 const { canonicalize } = require('./electronicSignatureService');
+const { isSafeAttachmentUrl } = require('../utils/urlValidator');
+
+const resolveDecisionAttachment = async ({ assetId, fileUrl, actorId, tx }) => {
+    if (assetId !== undefined) {
+        const resolvedAssetId = assetId ? String(assetId).trim() : null;
+        if (resolvedAssetId) {
+            await storedAssetService.assertAssetAccess({
+                assetId: resolvedAssetId,
+                actorId: actorId || null,
+                allowedStatuses: ['ACTIVE'],
+                prismaClientOverride: tx,
+            });
+            return {
+                hasAssetUpdate: true,
+                assetId: resolvedAssetId,
+                hasFileUrlUpdate: true,
+                fileUrl: `/api/assets/${resolvedAssetId}/download`,
+            };
+        }
+        const normalizedUrl = fileUrl ? String(fileUrl).trim() : null;
+        if (normalizedUrl && !isSafeAttachmentUrl(normalizedUrl)) {
+            throw new WorkflowTransitionError('INVALID_ATTACHMENT_URL', 400, 'Đường dẫn tệp đính kèm không hợp lệ hoặc không được phép.');
+        }
+        return {
+            hasAssetUpdate: true,
+            assetId: null,
+            hasFileUrlUpdate: fileUrl !== undefined,
+            fileUrl: normalizedUrl,
+        };
+    }
+
+    if (fileUrl !== undefined) {
+        const normalizedUrl = fileUrl ? String(fileUrl).trim() : null;
+        if (normalizedUrl && !isSafeAttachmentUrl(normalizedUrl)) {
+            throw new WorkflowTransitionError('INVALID_ATTACHMENT_URL', 400, 'Đường dẫn tệp đính kèm không hợp lệ hoặc không được phép.');
+        }
+        return {
+            hasAssetUpdate: false,
+            assetId: undefined,
+            hasFileUrlUpdate: true,
+            fileUrl: normalizedUrl,
+        };
+    }
+
+    return {
+        hasAssetUpdate: false,
+        assetId: undefined,
+        hasFileUrlUpdate: false,
+        fileUrl: undefined,
+    };
+};
 
 function commandKey(prefix, key) {
     if (!key || key.length < 8) throw new WorkflowTransitionError('IDEMPOTENCY_KEY_REQUIRED', 400);
@@ -501,8 +552,14 @@ async function createTopicDecision({
             });
         }
 
-        const resolvedAssetId = assetId ? String(assetId).trim() : null;
-        const resolvedFileUrl = fileUrl || (resolvedAssetId ? `/api/assets/${resolvedAssetId}/download` : null);
+        const attachment = await resolveDecisionAttachment({
+            assetId,
+            fileUrl,
+            actorId: uId || null,
+            tx,
+        });
+        const resolvedAssetId = attachment.assetId || null;
+        const resolvedFileUrl = attachment.fileUrl || null;
 
         const decision = await tx.topicAssignmentDecision.create({
             data: {
@@ -813,18 +870,20 @@ async function updateDraftTopicDecision({
             updateData.decisionDate = parsedDate;
         }
 
-        if (fileUrl !== undefined) {
-            updateData.fileUrl = fileUrl || null;
+        const attachment = await resolveDecisionAttachment({
+            assetId,
+            fileUrl,
+            actorId: actorUserId ? Number(actorUserId) : null,
+            tx,
+        });
+        if (attachment.hasFileUrlUpdate) {
+            updateData.fileUrl = attachment.fileUrl;
         }
         if (fileName !== undefined) {
             updateData.fileName = fileName || null;
         }
-        if (assetId !== undefined) {
-            const resolvedAssetId = assetId ? String(assetId).trim() : null;
-            updateData.assetId = resolvedAssetId;
-            if (fileUrl === undefined && resolvedAssetId) {
-                updateData.fileUrl = `/api/assets/${resolvedAssetId}/download`;
-            }
+        if (attachment.hasAssetUpdate) {
+            updateData.assetId = attachment.assetId;
         }
 
         let updatedItems = decision.items || [];
@@ -1130,18 +1189,20 @@ async function publishTopicDecision({
             status: 'PUBLISHED',
             decisionPublishedAt: pubAt,
         };
-        if (fileUrl !== undefined) {
-            updateData.fileUrl = fileUrl || null;
+        const attachment = await resolveDecisionAttachment({
+            assetId,
+            fileUrl,
+            actorId: Number(publishedById) || null,
+            tx,
+        });
+        if (attachment.hasFileUrlUpdate) {
+            updateData.fileUrl = attachment.fileUrl;
         }
         if (fileName !== undefined) {
             updateData.fileName = fileName || null;
         }
-        if (assetId !== undefined) {
-            const resolvedAssetId = assetId ? String(assetId).trim() : null;
-            updateData.assetId = resolvedAssetId;
-            if (fileUrl === undefined && resolvedAssetId) {
-                updateData.fileUrl = `/api/assets/${resolvedAssetId}/download`;
-            }
+        if (attachment.hasAssetUpdate) {
+            updateData.assetId = attachment.assetId;
         }
 
         const updatedDecision = await tx.topicAssignmentDecision.update({

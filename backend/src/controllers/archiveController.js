@@ -9,7 +9,8 @@ const defenseAndArchivalSweepService = require('../services/defenseAndArchivalSw
 const { WorkflowTransitionError } = require('../services/registrationTransitionService');
 const { storedAssetService } = require('../services/storedAssetService');
 const { STORAGE_BUCKETS } = require('../config/storageConfig');
-const { buildArchiveDeadlineSummary } = require('../utils/defenseTimeWindowUtils');
+const { buildArchiveDeadlineSummary, computeDefenseTimeWindows } = require('../utils/defenseTimeWindowUtils');
+const { isSafeAttachmentUrl } = require('../utils/urlValidator');
 
 const parsePositiveInt = (value) => {
     const parsed = parseInt(value, 10);
@@ -236,14 +237,45 @@ const submitArchive = async (req, res, next) => {
         }
 
         // Điểm khóa không phải là kết quả chính thức; chỉ outcome đã duyệt đạt
-        // (hoặc bản ghi legacy DEFENDED) mới được nộp lưu chiểu.
-        const hasPassedDefense = ['DEFENSE_PASSED', 'DEFENDED', 'COMPLETED'].includes(registration.status);
+        // (hoặc bản ghi legacy DEFENDED) mới được nộp lưu chiểu; hồ sơ đã COMPLETED bị khóa bất biến.
+        if (registration.status === 'COMPLETED') {
+            return res.status(409).json({
+                success: false,
+                code: 'ARCHIVE_ALREADY_COMPLETED',
+                message: 'Hồ sơ đã hoàn tất và ký xác nhận, không thể chỉnh sửa hoặc nộp lại.',
+            });
+        }
+
+        const hasPassedDefense = ['DEFENSE_PASSED', 'DEFENDED'].includes(registration.status);
 
         if (!hasPassedDefense) {
             return res.status(400).json({
                 success: false,
                 message: 'Đề tài chưa có kết quả bảo vệ ĐẠT đã được phê duyệt để nộp hồ sơ lưu chiểu.',
             });
+        }
+
+        const existingArchive = await prisma.projectArchive?.findUnique?.({
+            where: { registrationId },
+            select: { windowClosedAt: true },
+        });
+        if (existingArchive?.windowClosedAt) {
+            return res.status(400).json({
+                success: false,
+                code: 'ARCHIVE_WINDOW_CLOSED',
+                message: 'Cửa sổ nộp hồ sơ lưu chiểu (15 ngày) đã đóng.',
+            });
+        }
+        const defenseDate = registration.defenseCouncil?.defenseDate || registration.council?.defenseDate || null;
+        if (defenseDate) {
+            const windows = computeDefenseTimeWindows(defenseDate);
+            if (windows?.windowClosesAt && new Date() >= new Date(windows.windowClosesAt)) {
+                return res.status(400).json({
+                    success: false,
+                    code: 'ARCHIVE_WINDOW_CLOSED',
+                    message: 'Đã quá hạn 15 ngày kể từ ngày bảo vệ, không thể nộp hồ sơ lưu chiểu.',
+                });
+            }
         }
 
         const {
@@ -263,6 +295,16 @@ const submitArchive = async (req, res, next) => {
                 success: false,
                 message: 'Vui lòng cung cấp ít nhất tệp báo cáo toàn văn, link mã nguồn hoặc link video demo.',
             });
+        }
+
+        for (const candidateUrl of [reportFileUrl, slideFileUrl, sourceCodeUrl, bm03FileUrl, bm04FileUrl]) {
+            if (candidateUrl && !isSafeAttachmentUrl(candidateUrl)) {
+                return res.status(400).json({
+                    success: false,
+                    code: 'INVALID_ARCHIVE_URL',
+                    message: 'Đường dẫn tài liệu lưu chiểu không hợp lệ.',
+                });
+            }
         }
 
         if (demoVideoUrl) {
@@ -588,18 +630,27 @@ const getClearanceCertificate = async (req, res, next) => {
         }
 
         const { generateCertificateVerificationHash } = require('../services/archivalWorkflowService');
-        const finalScore = registration.defenseResult?.finalScore ?? null;
-        const gradeInfo = getLetterGrade(finalScore);
+        const isMentor = registration.topic?.mentorId === req.user?.id
+            && hasPermission(req.user, PERMISSIONS.FINAL_DOCUMENT_REVIEW);
+        const canViewUnpublishedScore = hasInstituteArchiveScope(req.user) || isMentor;
+        const resultPublished = canViewUnpublishedScore ? true : await isResultPublished(registration);
+        const canExposeScore = canViewUnpublishedScore || resultPublished;
+        const finalScore = canExposeScore ? (registration.defenseResult?.finalScore ?? null) : null;
+        const gradeInfo = canExposeScore
+            ? getLetterGrade(finalScore)
+            : { letter: 'N/A', text: 'Chưa công bố' };
         const year = new Date().getFullYear();
         const certCode = archive?.certificateNumber || `TDMU-DA-CERT-${year}-${String(registration.id).padStart(5, '0')}`;
         const issueDate = archive?.certificateSignedAt || archive?.reviewedAt || new Date();
-        const verificationHash = archive?.certificatePayloadHash || generateCertificateVerificationHash({
-            certificateNumber: certCode,
-            studentCode: registration.student?.code,
-            topicTitle: registration.topic?.title,
-            finalScore: finalScore ?? '0',
-            issueDate: new Date(issueDate).toISOString().split('T')[0],
-        });
+        const verificationHash = canExposeScore
+            ? (archive?.certificatePayloadHash || generateCertificateVerificationHash({
+                certificateNumber: certCode,
+                studentCode: registration.student?.code,
+                topicTitle: registration.topic?.title,
+                finalScore: finalScore ?? '0',
+                issueDate: new Date(issueDate).toISOString().split('T')[0],
+            }))
+            : null;
 
         res.json({
             success: true,
@@ -852,6 +903,16 @@ const submitPreDefenseArchive = async (req, res, next) => {
             });
         }
 
+        for (const candidateUrl of [reportFileUrl, reportPdfFileUrl, reportWordFileUrl, slideFileUrl, sourceCodeUrl, demoVideoUrl]) {
+            if (candidateUrl && !isSafeAttachmentUrl(candidateUrl)) {
+                return res.status(400).json({
+                    success: false,
+                    code: 'INVALID_ARCHIVE_URL',
+                    message: 'Đường dẫn tài liệu lưu chiểu không hợp lệ.',
+                });
+            }
+        }
+
         const isLegacyWord = Boolean(reportFileUrl && /\.(doc|docx)(\?.*)?$/i.test(reportFileUrl));
         const resolvedPdfUrl = reportPdfFileUrl || (!isLegacyWord ? reportFileUrl : null) || null;
         const resolvedPdfName = reportPdfFileName || (!isLegacyWord ? reportFileName : null) || null;
@@ -1027,7 +1088,14 @@ const uploadDocumentVersion = async (req, res, next) => {
             });
         }
 
-        const ineligibleStatuses = ['DEFENSE_FAILED', 'NOT_ELIGIBLE_FOR_DEFENSE', 'AUTO_TERMINATED'];
+        const ineligibleStatuses = [
+            'DEFENSE_FAILED',
+            'NOT_ELIGIBLE_FOR_DEFENSE',
+            'AUTO_TERMINATED',
+            'COMPLETED',
+            'ARCHIVE_REJECTED',
+            'ARCHIVE_INCOMPLETE',
+        ];
         if (ineligibleStatuses.includes(registration.status)) {
             return res.status(400).json({
                 success: false,
@@ -1107,11 +1175,17 @@ const uploadDocumentVersion = async (req, res, next) => {
                     message: err.message,
                 });
             }
-            finalFileUrl = fileUrl || `/api/assets/${asset.id}/download`;
+            finalFileUrl = `/api/assets/${asset.id}/download`;
             finalFileName = fileName || asset.originalName;
             finalSizeBytes = Number(asset.sizeBytes);
             finalChecksum = asset.sha256;
             boundAssetId = asset.id;
+        } else if (fileUrl && !isSafeAttachmentUrl(fileUrl)) {
+            return res.status(400).json({
+                success: false,
+                code: 'INVALID_ARCHIVE_URL',
+                message: 'Đường dẫn tài liệu lưu chiểu không hợp lệ.',
+            });
         }
 
         const result = await defenseDossierService.uploadDefenseDocumentVersion({

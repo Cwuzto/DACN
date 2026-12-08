@@ -1,6 +1,65 @@
 const path = require('path');
+const yauzl = require('yauzl');
 const multer = require('multer');
 const { validateFileMagicBytes } = require('./upload');
+
+const DOCX_MIME = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+const FORBIDDEN_ZIP_EXTENSIONS = new Set([
+  '.exe', '.bat', '.cmd', '.sh', '.vbs', '.ps1', '.msi', '.dll',
+  '.com', '.scr', '.jar', '.app', '.apk', '.bin', '.docm', '.xlsm', '.pptm',
+]);
+
+const inspectDocxBuffer = (buffer, originalname) => new Promise((resolve) => {
+  const ext = path.extname(String(originalname || '')).toLowerCase();
+  if (ext !== '.docx') {
+    return resolve({ valid: false, error: 'Tệp Word tải lên phải có phần mở rộng .docx hợp lệ.' });
+  }
+  yauzl.fromBuffer(buffer, { lazyEntries: true }, (err, zipfile) => {
+    if (err || !zipfile) {
+      return resolve({ valid: false, error: 'Tệp DOCX không hợp lệ hoặc bị hỏng.' });
+    }
+    let settled = false;
+    let entryCount = 0;
+    let totalUncompressed = 0;
+    const entries = [];
+    const done = (result) => {
+      if (settled) return;
+      settled = true;
+      try { zipfile.close(); } catch { /* ignore */ }
+      resolve(result);
+    };
+    zipfile.on('error', () => done({ valid: false, error: 'Tệp DOCX không hợp lệ.' }));
+    zipfile.on('entry', (entry) => {
+      entryCount++;
+      totalUncompressed += entry.uncompressedSize || 0;
+      if (entryCount > 2000 || totalUncompressed > 100 * 1024 * 1024) {
+        return done({ valid: false, error: 'Tệp DOCX vượt quá giới hạn giải nén cho phép.' });
+      }
+      const name = String(entry.fileName || '');
+      if (name.includes('..') || name.startsWith('/') || name.includes('\\') || /^[A-Za-z]:/.test(name)) {
+        return done({ valid: false, error: 'Tệp DOCX chứa đường dẫn không an toàn.' });
+      }
+      const lower = name.toLowerCase();
+      if (lower.includes('vbaproject.bin')) {
+        return done({ valid: false, error: 'Không cho phép tải lên tài liệu chứa Macro (VBA).' });
+      }
+      const entryExt = path.extname(lower);
+      if (entryExt && FORBIDDEN_ZIP_EXTENSIONS.has(entryExt)) {
+        return done({ valid: false, error: `Tệp DOCX chứa thành phần bị cấm (${entryExt}).` });
+      }
+      entries.push(name);
+      zipfile.readEntry();
+    });
+    zipfile.on('end', () => {
+      const hasDocxStructure = entries.includes('[Content_Types].xml') || entries.some((n) => n.startsWith('word/'));
+      if (!hasDocxStructure) {
+        return done({ valid: false, error: 'Tệp không phải tài liệu DOCX chuẩn.' });
+      }
+      done({ valid: true });
+    });
+    zipfile.readEntry();
+  });
+});
 
 const PORTAL_IMAGE_MIME_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
 const PORTAL_DOCUMENT_MIME_TYPES = [
@@ -81,7 +140,7 @@ const createPortalUpload = (kind) => {
   });
 
   const wrap = (multerFn) => (req, res, next) => {
-    multerFn(req, res, (err) => {
+    multerFn(req, res, async (err) => {
       if (err) return next(err);
       const filesToValidate = [];
       if (req.file) filesToValidate.push(req.file);
@@ -105,6 +164,14 @@ const createPortalUpload = (kind) => {
           const error = new Error(check.error || 'Nội dung tệp không khớp với định dạng khai báo.');
           error.statusCode = 400;
           return next(error);
+        }
+        if (normalizedMime === DOCX_MIME) {
+          const docxCheck = await inspectDocxBuffer(file.buffer, file.originalname);
+          if (!docxCheck.valid) {
+            const error = new Error(docxCheck.error || 'Tệp DOCX không hợp lệ.');
+            error.statusCode = 400;
+            return next(error);
+          }
         }
       }
       next();

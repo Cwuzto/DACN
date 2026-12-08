@@ -567,10 +567,41 @@ const updateUser = async (req, res, next) => {
 
         const existing = await prisma.user.findUnique({
             where: { id: targetUserId },
-            include: { studentProfile: true },
+            include: {
+                studentProfile: true,
+                permissionGroups: {
+                    include: { permissionGroup: { select: { code: true } } },
+                },
+            },
         });
         if (!existing) {
             return res.status(404).json({ success: false, message: 'Không tìm thấy người dùng.' });
+        }
+
+        if (targetBelongsToVienTruong(existing) && !hasAnyCapability(req.user, PERMISSIONS.PERMISSION_ASSIGN_ACADEMIC)) {
+            return res.status(403).json({
+                success: false,
+                code: 'FORBIDDEN_ACADEMIC_PROTECTED',
+                error: 'FORBIDDEN_ACADEMIC_PROTECTED',
+                message: 'Không có thẩm quyền chỉnh sửa tài khoản Viện trưởng.',
+            });
+        }
+
+        const existingGroupCodes = (existing.permissionGroups || [])
+            .map((g) => g?.permissionGroup?.code || g?.code)
+            .filter(Boolean);
+        if (
+            role &&
+            role !== existing.role &&
+            (existingGroupCodes.includes('VIEN_TRUONG') || existingGroupCodes.includes('GIAO_VU')) &&
+            !hasAnyCapability(req.user, PERMISSIONS.PERMISSION_ASSIGN_ACADEMIC)
+        ) {
+            return res.status(403).json({
+                success: false,
+                code: 'FORBIDDEN_ACADEMIC_PROTECTED',
+                error: 'FORBIDDEN_ACADEMIC_PROTECTED',
+                message: 'Không có thẩm quyền thay đổi vai trò của tài khoản thuộc nhóm học vụ được bảo vệ.',
+            });
         }
 
         // Kiểm tra 1: Cấm người dùng tự thay đổi vai trò của chính mình
@@ -1369,7 +1400,10 @@ const importUsersExcel = async (req, res, next) => {
                     const existing = existingByCodeMap.get(user.code) || existingByEmailMap.get(user.email);
 
                     if (existing && onDuplicate === 'UPDATE') {
-                        const isExistingAdmin = existing.role === 'ADMIN';
+                        if (existing.role !== 'STUDENT') {
+                            skippedCount++;
+                            continue;
+                        }
 
                         await tx.user.update({
                             where: { id: existing.id },
@@ -1377,37 +1411,33 @@ const importUsersExcel = async (req, res, next) => {
                                 fullName: user.fullName,
                                 email: user.email,
                                 code: user.code,
-                                ...(isExistingAdmin ? {} : {
-                                    role: 'STUDENT',
-                                    department: null,
-                                    academicTitle: null,
-                                }),
+                                role: 'STUDENT',
+                                department: null,
+                                academicTitle: null,
                                 phone: user.phone,
                             },
                         });
 
-                        if (!isExistingAdmin) {
-                            await tx.studentProfile.upsert({
-                                where: { studentId: existing.id },
-                                create: {
-                                    studentId: existing.id,
-                                    gender: studentProfile.gender,
-                                    dateOfBirth: studentProfile.dateOfBirth,
-                                    className: studentProfile.className,
-                                    major: studentProfile.major,
-                                    academicYear: studentProfile.academicYear,
-                                    placeOfBirth: studentProfile.placeOfBirth,
-                                },
-                                update: {
-                                    gender: studentProfile.gender,
-                                    dateOfBirth: studentProfile.dateOfBirth,
-                                    className: studentProfile.className,
-                                    major: studentProfile.major,
-                                    ...(row.normalized?._hasAcademicYear ? { academicYear: studentProfile.academicYear } : {}),
-                                    ...(row.normalized?._hasPlaceOfBirth ? { placeOfBirth: studentProfile.placeOfBirth } : {}),
-                                },
-                            });
-                        }
+                        await tx.studentProfile.upsert({
+                            where: { studentId: existing.id },
+                            create: {
+                                studentId: existing.id,
+                                gender: studentProfile.gender,
+                                dateOfBirth: studentProfile.dateOfBirth,
+                                className: studentProfile.className,
+                                major: studentProfile.major,
+                                academicYear: studentProfile.academicYear,
+                                placeOfBirth: studentProfile.placeOfBirth,
+                            },
+                            update: {
+                                gender: studentProfile.gender,
+                                dateOfBirth: studentProfile.dateOfBirth,
+                                className: studentProfile.className,
+                                major: studentProfile.major,
+                                ...(row.normalized?._hasAcademicYear ? { academicYear: studentProfile.academicYear } : {}),
+                                ...(row.normalized?._hasPlaceOfBirth ? { placeOfBirth: studentProfile.placeOfBirth } : {}),
+                            },
+                        });
 
                         updatedCount++;
                     } else {
@@ -1490,7 +1520,7 @@ const importUsersExcel = async (req, res, next) => {
             const cleanEmail = String(email).trim().toLowerCase();
             const cleanFullName = String(fullName).trim();
             const cleanPhone = phone ? String(phone).trim() : null;
-            const cleanDept = department ? String(department).trim() : null;
+            const cleanDept = department ? (normalizeLecturerDepartment(department) || String(department).trim()) : null;
             const academicTitle = validRole === 'LECTURER' ? normalizeAcademicTitle(rawTitle) : null;
             const expertiseAreas = validRole === 'LECTURER' ? normalizeExpertiseAreas(rawExpertise) : [];
 
@@ -1539,19 +1569,27 @@ const importUsersExcel = async (req, res, next) => {
                             { email: row.email },
                         ],
                     },
+                    include: {
+                        permissionGroups: {
+                            include: { permissionGroup: { select: { code: true } } },
+                        },
+                    },
                 });
 
                 if (existing) {
                     if (onDuplicate === 'UPDATE') {
-                        const isExistingAdmin = existing.role === 'ADMIN';
+                        if (existing.role === 'ADMIN' || targetBelongsToVienTruong(existing)) {
+                            skippedCount++;
+                            continue;
+                        }
                         await tx.user.update({
                             where: { id: existing.id },
                             data: {
                                 fullName: row.fullName,
                                 phone: row.phone || existing.phone,
                                 department: row.department || existing.department,
-                                ...(!isExistingAdmin && validRole === 'LECTURER' && row.academicTitle ? { academicTitle: row.academicTitle } : {}),
-                                ...(!isExistingAdmin && validRole === 'LECTURER' && row.expertiseAreas?.length ? { expertiseAreas: row.expertiseAreas } : {}),
+                                ...(validRole === 'LECTURER' && row.academicTitle ? { academicTitle: row.academicTitle } : {}),
+                                ...(validRole === 'LECTURER' && row.expertiseAreas?.length ? { expertiseAreas: row.expertiseAreas } : {}),
                             },
                         });
                         updatedCount++;

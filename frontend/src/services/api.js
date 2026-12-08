@@ -42,6 +42,30 @@ if (authSyncChannel) {
     authSyncChannel.onmessage = (event) => {
         const data = event?.data;
         const type = data?.type;
+        if (type === 'AUTH_LOGOUT') {
+            try {
+                useAuthStore.setState({ token: null, user: null, isAuthenticated: false });
+                if (typeof window !== 'undefined' && window.location?.pathname !== '/') {
+                    window.location.replace('/');
+                }
+            } catch {}
+            return;
+        }
+        if (type === 'AUTH_SESSION_CHANGED') {
+            try {
+                const store = useAuthStore.getState();
+                const currentUserId = store?.user?.id || null;
+                if (data?.userId && currentUserId && data.userId !== currentUserId) {
+                    const nextToken = typeof localStorage !== 'undefined' ? localStorage.getItem('token') : null;
+                    const nextUserRaw = typeof localStorage !== 'undefined' ? localStorage.getItem('user') : null;
+                    const nextUser = nextUserRaw ? JSON.parse(nextUserRaw) : null;
+                    if (nextToken && nextUser && nextUser.id === data.userId) {
+                        useAuthStore.setState({ token: nextToken, user: nextUser, isAuthenticated: true });
+                    }
+                }
+            } catch {}
+            return;
+        }
         if (type === 'PERMISSIONS_UPDATED' || type === 'PERMISSION_VERSION_UPDATED') {
             try {
                 const store = useAuthStore.getState();

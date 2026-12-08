@@ -500,6 +500,30 @@ function crossCheckArchivalDossier(registrationData = {}, dossierFiles = []) {
   const hasExtractedText = files.some(
     (f) => typeof f.extractedText === 'string' && f.extractedText.trim().length > 0
   );
+  const hasFileMeta = files.some(
+    (f) => f.extractedTitle || f.extractedStudentCode || f.extractedStudentName || f.extractedMentorName
+  );
+  if (!hasExtractedText && !hasFileMeta) {
+    return {
+      overallStatus: 'DISCREPANCY_FOUND',
+      effectiveOfficialTitle,
+      checklist: [
+        {
+          field: 'Nội dung tệp hồ sơ lưu chiểu',
+          expected: 'Có lớp văn bản (PDF/DOCX) đọc được để đối soát tự động',
+          extracted: 'Không trích xuất được văn bản (tệp scan dạng ảnh, rỗng hoặc lỗi tải)',
+          status: 'MISMATCH',
+          notes: 'Hệ thống không thể trích xuất văn bản để đối soát tự động.',
+        },
+      ],
+      discrepancies: [
+        'Không thể trích xuất văn bản từ tệp hồ sơ lưu chiểu (tệp scan dạng ảnh, rỗng hoặc lỗi tải). Cần kiểm tra thủ công hoặc nộp tệp PDF có lớp văn bản.',
+      ],
+      academicAffairsGuidance:
+        'Không thể trích xuất văn bản từ tệp lưu chiểu để đối soát tự động. Yêu cầu kiểm tra thủ công hoặc yêu cầu sinh viên nộp tệp PDF/DOCX có lớp văn bản.',
+      provider: 'local_fallback',
+    };
+  }
   const detFlags = hasExtractedText
     ? computeDeterministicCrossCheckFlags(registrationData, files, {})
     : null;

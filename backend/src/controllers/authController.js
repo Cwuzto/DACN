@@ -4,6 +4,31 @@ const prisma = require('../config/database');
 const { resolveUserCapabilities, clearAuthCache } = require('../auth/capabilityResolver');
 const { computePasswordFingerprint } = require('../auth/passwordFingerprint');
 const { issueWsTicket, closeUserConnections } = require('../services/realtimeNotificationHub');
+const { storedAssetService } = require('../services/storedAssetService');
+
+const isSafeAvatarUrl = (value) => {
+    if (value === null || value === '') return true;
+    if (typeof value !== 'string') return false;
+    const trimmed = value.trim();
+    if (!trimmed) return true;
+    if (/^\/api\/assets\/[^/\s]+\/download$/i.test(trimmed) || trimmed.startsWith('/uploads/')) {
+        return !trimmed.startsWith('//');
+    }
+    try {
+        const parsed = new URL(trimmed);
+        if (parsed.protocol === 'https:') return true;
+        if (
+            process.env.NODE_ENV !== 'production' &&
+            parsed.protocol === 'http:' &&
+            (parsed.hostname === 'localhost' || parsed.hostname === '127.0.0.1')
+        ) {
+            return true;
+        }
+        return false;
+    } catch {
+        return false;
+    }
+};
 
 /**
  * POST /api/auth/login
@@ -221,10 +246,32 @@ const updateProfile = async (req, res, next) => {
         const updateData = {};
         const resolvedAvatar = avatarUrl !== undefined ? avatarUrl : avatar;
         if (resolvedAvatar !== undefined) {
-            updateData.avatarUrl = resolvedAvatar;
+            if (!isSafeAvatarUrl(resolvedAvatar)) {
+                return res.status(400).json({
+                    success: false,
+                    error: 'INVALID_AVATAR_URL',
+                    message: 'Đường dẫn ảnh đại diện không hợp lệ.',
+                });
+            }
+            updateData.avatarUrl = typeof resolvedAvatar === 'string' ? resolvedAvatar.trim() || null : resolvedAvatar;
         }
 
         if (avatarAssetId !== undefined && avatarAssetId !== null) {
+            try {
+                await storedAssetService.assertAssetAccess({
+                    assetId: avatarAssetId,
+                    actorId: req.user.id,
+                    expectedDocumentTypes: ['USER_AVATAR'],
+                    allowedStatuses: ['ACTIVE'],
+                });
+            } catch (assetErr) {
+                return res.status(assetErr?.statusCode || 403).json({
+                    success: false,
+                    error: assetErr?.code || 'FORBIDDEN',
+                    message: assetErr?.message || 'Không có quyền sử dụng tệp ảnh đại diện này.',
+                });
+            }
+
             updateData.avatarAssetId = avatarAssetId;
             updateData.avatarUrl = `/api/assets/${avatarAssetId}/download`;
 
@@ -236,7 +283,12 @@ const updateProfile = async (req, res, next) => {
             if (currentUser?.avatarAssetId && currentUser.avatarAssetId !== avatarAssetId) {
                 const sevenDaysLater = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
                 await prisma.storedAsset.updateMany({
-                    where: { id: currentUser.avatarAssetId },
+                    where: {
+                        id: currentUser.avatarAssetId,
+                        ownerUserId: req.user.id,
+                        documentType: 'USER_AVATAR',
+                        status: 'ACTIVE',
+                    },
                     data: {
                         status: 'REPLACED',
                         replacedById: avatarAssetId,
@@ -282,6 +334,8 @@ const updateProfile = async (req, res, next) => {
                 } : {}),
             },
         });
+
+        clearAuthCache(req.user.id);
 
         res.json({
             success: true,

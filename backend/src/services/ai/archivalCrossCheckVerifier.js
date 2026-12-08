@@ -182,13 +182,15 @@ function verifySingleField({
     }
   }
 
+  if (fileMetaValues.length === 0 && !hasTextEvidence) {
+    // Fail closed when neither file metadata nor extracted text evidence exists
+    return false;
+  }
+
   if (!isMissingExtractedPlaceholder(llmExtractedValue)) {
     if (!valuesMatchDeterministically(expected, llmExtractedValue, opts)) {
       return false;
     }
-  } else if (fileMetaValues.length === 0 && !hasTextEvidence) {
-    // Neither file metadata, nor extracted text, nor LLM extracted value exists
-    return false;
   }
 
   return true;
@@ -212,10 +214,13 @@ function computeDeterministicCrossCheckFlags(registrationData = {}, dossierFiles
   const filesWithText = files.filter(
     (f) => typeof f.extractedText === 'string' && f.extractedText.trim().length > 0
   );
+  const reportFiles = files.filter((f) =>
+    /REPORT/i.test(String(f.documentType || f.type || ''))
+  );
   const reportFilesWithText = filesWithText.filter((f) =>
     /REPORT/i.test(String(f.documentType || f.type || ''))
   );
-  const targetTextFiles = reportFilesWithText.length > 0 ? reportFilesWithText : filesWithText;
+  const targetTextFiles = reportFiles.length > 0 ? reportFilesWithText : filesWithText;
 
   const topicTitleMatch = verifySingleField({
     expected: effectiveOfficialTitle,

@@ -96,20 +96,59 @@ const buildA4ScoreSheetHtml = ({ registration, defenseResult, scorerInfo = {} })
     return html;
 };
 
+const MAX_CONCURRENT_PDF_JOBS = 2;
+const MAX_PDF_QUEUE_SIZE = 10;
+const PDF_RENDER_TIMEOUT_MS = 15000;
+let activePdfJobs = 0;
+const pdfWaitQueue = [];
+
+const acquirePdfSlot = () => new Promise((resolve, reject) => {
+    if (activePdfJobs < MAX_CONCURRENT_PDF_JOBS) {
+        activePdfJobs++;
+        return resolve();
+    }
+    if (pdfWaitQueue.length >= MAX_PDF_QUEUE_SIZE) {
+        const err = new Error('Hệ thống xuất PDF đang bận, vui lòng thử lại sau.');
+        err.statusCode = 429;
+        return reject(err);
+    }
+    pdfWaitQueue.push(resolve);
+});
+
+const releasePdfSlot = () => {
+    const next = pdfWaitQueue.shift();
+    if (next) {
+        next();
+    } else {
+        activePdfJobs = Math.max(0, activePdfJobs - 1);
+    }
+};
+
 const generateByPuppeteer = async (html) => {
+    await acquirePdfSlot();
     const puppeteer = require('puppeteer');
-    const browser = await puppeteer.launch({ headless: true, args: ['--no-sandbox', '--disable-setuid-sandbox'] });
+    let browser;
     try {
+        browser = await puppeteer.launch({
+            headless: true,
+            timeout: PDF_RENDER_TIMEOUT_MS,
+            args: ['--no-sandbox', '--disable-setuid-sandbox'],
+        });
         const page = await browser.newPage();
-        await page.setContent(html, { waitUntil: 'networkidle0' });
+        page.setDefaultTimeout(PDF_RENDER_TIMEOUT_MS);
+        await page.setContent(html, { waitUntil: 'networkidle0', timeout: PDF_RENDER_TIMEOUT_MS });
         return await page.pdf({
             format: 'A4',
             printBackground: true,
             preferCSSPageSize: true,
+            timeout: PDF_RENDER_TIMEOUT_MS,
             margin: { top: '0mm', right: '0mm', bottom: '0mm', left: '0mm' },
         });
     } finally {
-        await browser.close();
+        if (browser) {
+            await browser.close().catch(() => {});
+        }
+        releasePdfSlot();
     }
 };
 

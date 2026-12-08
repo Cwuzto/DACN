@@ -1416,13 +1416,14 @@ const exportScoreSheetPdf = async (req, res, next) => {
         const evaluatorId = canExportOtherEvaluator
             ? (requestedEvaluatorId || adminFallbackEvaluatorId)
             : req.user.id;
-        const memberScore = (registration.memberScores || []).find((row) => row.evaluatorId === evaluatorId);
+        const effectiveScores = (registration.memberScores || []).filter((row) => row.isEffective !== false);
+        const memberScore = effectiveScores.find((row) => row.evaluatorId === evaluatorId);
         if (!memberScore || memberScore.finalScore === null || memberScore.finalScore === undefined) {
             return res.status(400).json({ success: false, message: 'Bạn chưa có phiếu chấm hợp lệ để xuất PDF.' });
         }
 
         const roleInCouncil = effectiveCouncil?.members?.find((m) => m.lecturerId === evaluatorId)?.roleInCouncil || null;
-        const aggregateFinalScore = registration.defenseResult?.finalScore ?? computeRegistrationFinalScore(registration.memberScores || []);
+        const aggregateFinalScore = registration.defenseResult?.finalScore ?? computeRegistrationFinalScore(effectiveScores);
 
         const pdfBuffer = await generateScoreSheetPdfBuffer({
             registration: { ...registration, council: effectiveCouncil },
@@ -1456,25 +1457,36 @@ const exportScoreSheetPdf = async (req, res, next) => {
             },
         });
 
-        await prisma.defenseResult.upsert({
-            where: { registrationId },
-            update: {
-                finalScore: aggregateFinalScore,
-                pdfUrl,
-                pdfGeneratedAt: new Date(),
-                evaluatorId,
-                scoreRubricVersion: memberScore.scoreRubricVersion || RUBRIC_V1.version,
-            },
-            create: {
-                registrationId,
-                finalScore: aggregateFinalScore,
-                comments: '',
-                evaluatorId,
-                pdfUrl,
-                pdfGeneratedAt: new Date(),
-                scoreRubricVersion: memberScore.scoreRubricVersion || RUBRIC_V1.version,
-            },
-        });
+        const isLockedOrPublished = Boolean(registration.scoreLocked || registration.defenseResult?.isLocked);
+        if (isLockedOrPublished) {
+            await prisma.defenseResult.updateMany({
+                where: { registrationId },
+                data: {
+                    pdfUrl,
+                    pdfGeneratedAt: new Date(),
+                },
+            });
+        } else {
+            await prisma.defenseResult.upsert({
+                where: { registrationId },
+                update: {
+                    finalScore: aggregateFinalScore,
+                    pdfUrl,
+                    pdfGeneratedAt: new Date(),
+                    evaluatorId,
+                    scoreRubricVersion: memberScore.scoreRubricVersion || RUBRIC_V1.version,
+                },
+                create: {
+                    registrationId,
+                    finalScore: aggregateFinalScore,
+                    comments: '',
+                    evaluatorId,
+                    pdfUrl,
+                    pdfGeneratedAt: new Date(),
+                    scoreRubricVersion: memberScore.scoreRubricVersion || RUBRIC_V1.version,
+                },
+            });
+        }
 
         await auditLog(
             req.user.id,

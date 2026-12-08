@@ -707,6 +707,7 @@ const getAllRegistrations = async (req, res, next) => {
                     members: {
                         some: {
                             lecturerId: userId,
+                            isActive: true,
                             ...(asCouncilChairman === 'true' && asCouncilMember !== 'true' ? { roleInCouncil: 'CHAIRMAN' } : {}),
                         },
                     },
@@ -1847,14 +1848,45 @@ const reviewTitleAdjustment = async (req, res, next) => {
         }
 
         const isMentor = adjustment.registration.topic?.mentorId === userId;
-        const canManage = (req.user.permissions || []).includes('BM02A_FINAL_APPROVE')
-            || (req.user.permissions || []).includes('RENAME_TOPIC');
+        const canManage = (req.user.permissions || []).includes('BM02A_FINAL_APPROVE');
 
         if (!isMentor && !canManage) {
             return res.status(403).json({ success: false, message: 'Chỉ giảng viên hướng dẫn của đề tài mới có quyền duyệt đơn này.' });
         }
 
         const isApproved = action === 'APPROVE';
+
+        if (isApproved) {
+            const POST_DECISION_STATUSES = [
+                'DECISION_ISSUED',
+                'TITLE_ADJUSTMENT_PENDING',
+                'IMPLEMENTATION_IN_PROGRESS',
+                'CHECKPOINT_SUBMITTED',
+                'CHECKPOINT_ELIGIBLE',
+                'DEFENSE_SCHEDULED',
+                'DEFENSE_EVALUATED',
+                'RESULT_PUBLISHED',
+                'ARCHIVED',
+                'COMPLETED',
+            ];
+            let hasIssuedDecision = POST_DECISION_STATUSES.includes(adjustment.registration.status);
+            if (!hasIssuedDecision && prisma.topicAssignmentDecisionItem?.findFirst) {
+                const existingDecisionItem = await prisma.topicAssignmentDecisionItem.findFirst({
+                    where: { registrationId: adjustment.registrationId },
+                    select: { id: true },
+                });
+                if (existingDecisionItem) {
+                    hasIssuedDecision = true;
+                }
+            }
+            if (hasIssuedDecision) {
+                return res.status(409).json({
+                    success: false,
+                    code: 'BM02A_REQUIRED_AFTER_DECISION',
+                    message: 'Đăng ký đã có Quyết định giao đề tài. Vui lòng thực hiện điều chỉnh tên đề tài theo quy trình BM02-A chính thức.',
+                });
+            }
+        }
 
         const updated = await prisma.$transaction(async (tx) => {
             const adjUpdated = await tx.topicTitleAdjustment.update({

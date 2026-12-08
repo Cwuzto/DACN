@@ -30,10 +30,11 @@ async function verifyAssetAccessBeforeCache({
   registration,
   dbFileUrls = [],
 }) {
-  let targetAssetId = assetId || null;
+  const explicitAssetId = assetId || null;
+  let targetAssetId = explicitAssetId;
+  let urlAssetId = null;
 
   if (
-    !targetAssetId &&
     fileUrl &&
     !dbFileUrls.includes(fileUrl) &&
     typeof bm01PdfExtractor.isAllowedSupabaseUrl === 'function' &&
@@ -43,7 +44,7 @@ async function verifyAssetAccessBeforeCache({
   ) {
     try {
       const parsed = new URL(fileUrl.trim());
-      const match = parsed.pathname.match(/^\/storage\/v1\/object\/(?:public|sign|authenticated)\/[^/]+\/(.+)$/);
+      const match = parsed.pathname.match(/^\/storage\/v1\/object\/(?:(?:public|sign|authenticated)\/)?[^/]+\/(.+)$/);
       if (match && match[1]) {
         const objectKey = decodeURIComponent(match[1]);
         const matchedAsset = await prisma.storedAsset.findFirst({
@@ -51,7 +52,7 @@ async function verifyAssetAccessBeforeCache({
           select: { id: true },
         });
         if (matchedAsset?.id) {
-          targetAssetId = matchedAsset.id;
+          urlAssetId = matchedAsset.id;
         }
       }
     } catch (_urlErr) {
@@ -59,35 +60,39 @@ async function verifyAssetAccessBeforeCache({
     }
   }
 
-  if (!targetAssetId || typeof bm01PdfExtractor.assertAssetAccess !== 'function') {
+  const assetIdsToCheck = Array.from(new Set([targetAssetId, urlAssetId].filter(Boolean)));
+  if (assetIdsToCheck.length === 0 || typeof bm01PdfExtractor.assertAssetAccess !== 'function') {
     return null;
   }
 
-  try {
-    await bm01PdfExtractor.assertAssetAccess({
-      assetId: targetAssetId,
-      actor,
-      registration,
-      prisma,
-    });
-    return null;
-  } catch (err) {
-    if (
-      err?.statusCode === 403 ||
-      err?.code === 'FORBIDDEN' ||
-      err?.code === 'ASSET_ACCESS_DENIED'
-    ) {
-      return {
-        status: 403,
-        body: {
-          success: false,
-          error: 'FORBIDDEN',
-          message: err.message || 'Bạn không có quyền truy cập tệp PDF BM01 này.',
-        },
-      };
+  for (const checkAssetId of assetIdsToCheck) {
+    try {
+      await bm01PdfExtractor.assertAssetAccess({
+        assetId: checkAssetId,
+        actor,
+        registration,
+        prisma,
+      });
+    } catch (err) {
+      if (
+        err?.statusCode === 403 ||
+        err?.code === 'FORBIDDEN' ||
+        err?.code === 'ASSET_ACCESS_DENIED' ||
+        checkAssetId === explicitAssetId
+      ) {
+        return {
+          status: 403,
+          body: {
+            success: false,
+            error: 'FORBIDDEN',
+            message: err.message || 'Bạn không có quyền truy cập tệp PDF BM01 này.',
+          },
+        };
+      }
+      return null;
     }
-    return null;
   }
+  return null;
 }
 
 /**
@@ -323,7 +328,15 @@ async function topicSimilarity(req, res, next) {
     }
 
     const cleanTitle = title.trim();
-    const cleanSummary = (summary || '').trim();
+    const cleanSummary = typeof summary === 'string' ? summary.trim() : '';
+
+    if (cleanTitle.length > 500 || cleanSummary.length > 3000) {
+      return res.status(400).json({
+        success: false,
+        error: 'BAD_REQUEST',
+        message: 'Tiêu đề (tối đa 500 ký tự) hoặc tóm tắt (tối đa 3000 ký tự) vượt quá giới hạn cho phép.',
+      });
+    }
     const parsedExcludeId =
       excludeTopicId !== undefined && excludeTopicId !== null && excludeTopicId !== ''
         ? parseInt(excludeTopicId, 10)
@@ -617,7 +630,13 @@ async function crossCheckArchive(req, res, next) {
 
     const rawResult = await aiProviderService.crossCheckArchivalDossier(registrationData, enrichedFiles);
 
+    const hasCrossCheckEvidence = Array.isArray(enrichedFiles) && enrichedFiles.some(
+      (f) =>
+        (typeof f?.extractedText === 'string' && f.extractedText.trim().length > 0) ||
+        Boolean(f?.extractedTitle || f?.extractedStudentName || f?.extractedStudentCode || f?.extractedMentorName)
+    );
     const isReadyForArchiving =
+      hasCrossCheckEvidence &&
       rawResult.overallStatus === 'MATCHED' &&
       (!rawResult.discrepancies || rawResult.discrepancies.length === 0);
 

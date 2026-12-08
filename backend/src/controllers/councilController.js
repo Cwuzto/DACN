@@ -2275,11 +2275,16 @@ const replaceDefenseCouncilMember = async (req, res, next) => {
             });
         }
 
+        const councilRegistrationScope = {
+            OR: [{ defenseCouncilId: councilId }, { councilId }],
+        };
+
         const lockedScores = await prisma.defenseMemberScore.findMany({
             where: {
                 evaluatorId: oldMember.lecturerId,
                 scoreLocked: true,
                 isEffective: true,
+                registration: councilRegistrationScope,
             },
         });
 
@@ -2299,6 +2304,7 @@ const replaceDefenseCouncilMember = async (req, res, next) => {
                 where: {
                     evaluatorId: oldMember.lecturerId,
                     isEffective: true,
+                    registration: councilRegistrationScope,
                 },
                 data: {
                     isEffective: false,

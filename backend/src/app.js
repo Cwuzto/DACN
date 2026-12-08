@@ -42,14 +42,14 @@ app.use((req, res, next) => {
 // Cho phép Frontend gọi API (Cross-Origin) theo CORS_ORIGIN
 app.use(cors(expressCorsOptions));
 
+// Giới hạn tần suất chung cho toàn bộ API trước khi parse body kích thước lớn
+app.use('/api', apiRateLimiter);
+
 // Parse JSON body
-app.use(express.json({ limit: '10mb' }));
+app.use(express.json({ limit: '2mb' }));
 
 // Parse URL-encoded body (cho form submit)
-app.use(express.urlencoded({ extended: true }));
-
-// Giới hạn tần suất chung cho toàn bộ API
-app.use('/api', apiRateLimiter);
+app.use(express.urlencoded({ extended: true, limit: '2mb' }));
 
 // ============================
 // ROUTES

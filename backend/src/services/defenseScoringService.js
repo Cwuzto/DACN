@@ -1358,6 +1358,14 @@ async function lockDefenseScoreBookByChairman(input, options = {}) {
             );
         }
 
+        if (!chairman || chairman.lecturerId !== actorId) {
+            await validateAcademicScope(tx, {
+                actorId,
+                registrationId,
+                capabilityCode: 'RESULT_LOCK',
+            });
+        }
+
         const activeScorers = resolveActiveScoringMembers(effectiveCouncil);
         const activeScorerCount = activeScorers.length > 0 ? activeScorers.length : 3;
         const isAbsent = registration.defenseResult?.attendanceStatus === 'ABSENT';
@@ -1872,9 +1880,12 @@ async function lockDefenseScores(input, options = {}) {
             let aggregateFinalScore;
 
             if (effectiveCouncil && Array.isArray(effectiveCouncil.members) && effectiveCouncil.members.length > 0) {
+                const activeScoringMembers = effectiveCouncil.members.filter(
+                    (m) => m && m.isActive !== false && m.isScoringMember !== false,
+                );
                 const councilMembersByRole = {};
                 for (const role of REQUIRED_COUNCIL_ROLES) {
-                    const member = effectiveCouncil.members.find((m) => m.roleInCouncil === role);
+                    const member = activeScoringMembers.find((m) => m.roleInCouncil === role);
                     if (!member) {
                         throw new WorkflowTransitionError(
                             'INVALID_COUNCIL_COMPOSITION',
@@ -1885,30 +1896,33 @@ async function lockDefenseScores(input, options = {}) {
                     councilMembersByRole[role] = member;
                 }
 
-                // 1. Check that all 3 roles have submitted score sheets
-                for (const role of REQUIRED_COUNCIL_ROLES) {
-                    const member = councilMembersByRole[role];
-                    const memberScore = (registration.memberScores || []).find((s) => s.evaluatorId === member.lecturerId);
+                const scoringMembers = activeScoringMembers.length >= REQUIRED_COUNCIL_ROLES.length
+                    ? activeScoringMembers
+                    : REQUIRED_COUNCIL_ROLES.map((r) => councilMembersByRole[r]);
+                const effectiveScores = (registration.memberScores || []).filter((s) => s.isEffective !== false);
+
+                // 1. Check that all active scoring members have submitted score sheets
+                for (const member of scoringMembers) {
+                    const memberScore = effectiveScores.find((s) => s.evaluatorId === member.lecturerId);
                     if (!memberScore) {
                         throw new WorkflowTransitionError(
                             'MISSING_COUNCIL_MEMBER_SCORES',
                             400,
-                            `Chưa thể khóa điểm: Còn thiếu phiếu điểm của thành viên ${role}.`,
+                            `Chưa thể khóa điểm: Còn thiếu phiếu điểm của thành viên ${member.roleInCouncil || member.lecturerId}.`,
                         );
                     }
                 }
 
-                // 2. Check that all 3 member scores are locked and have valid scores
+                // 2. Check that all active scoring member scores are locked and have valid scores
                 const lockedMemberScores = [];
-                for (const role of REQUIRED_COUNCIL_ROLES) {
-                    const member = councilMembersByRole[role];
-                    const memberScore = (registration.memberScores || []).find((s) => s.evaluatorId === member.lecturerId);
+                for (const member of scoringMembers) {
+                    const memberScore = effectiveScores.find((s) => s.evaluatorId === member.lecturerId);
 
                     if (!memberScore.scoreLocked) {
                         throw new WorkflowTransitionError(
                             'MEMBER_SCORE_NOT_LOCKED',
                             400,
-                            `Chưa thể khóa điểm: Phiếu điểm của thành viên ${role} chưa được khóa cá nhân.`,
+                            `Chưa thể khóa điểm: Phiếu điểm của thành viên ${member.roleInCouncil || member.lecturerId} chưa được khóa cá nhân.`,
                         );
                     }
 
@@ -1917,7 +1931,7 @@ async function lockDefenseScores(input, options = {}) {
                         throw new WorkflowTransitionError(
                             'INVALID_MEMBER_SCORE',
                             400,
-                            `Chưa thể khóa điểm: Điểm của ${role} không được để trống (null hoặc undefined).`,
+                            `Chưa thể khóa điểm: Điểm của ${member.roleInCouncil || member.lecturerId} không được để trống (null hoặc undefined).`,
                         );
                     }
 
@@ -1926,7 +1940,7 @@ async function lockDefenseScores(input, options = {}) {
                         throw new WorkflowTransitionError(
                             'INVALID_MEMBER_SCORE',
                             400,
-                            `Chưa thể khóa điểm: Điểm của ${role} không hợp lệ (phải là số thực từ 0.0 đến 10.0, không được NaN).`,
+                            `Chưa thể khóa điểm: Điểm của ${member.roleInCouncil || member.lecturerId} không hợp lệ (phải là số thực từ 0.0 đến 10.0, không được NaN).`,
                         );
                     }
 
@@ -1934,7 +1948,7 @@ async function lockDefenseScores(input, options = {}) {
                 }
 
                 const sum = lockedMemberScores.reduce((acc, score) => acc + score, 0);
-                aggregateFinalScore = round2(sum / 3);
+                aggregateFinalScore = round2(sum / lockedMemberScores.length);
             } else {
                 aggregateFinalScore = computeAggregateDefenseScore(registration.memberScores);
             }

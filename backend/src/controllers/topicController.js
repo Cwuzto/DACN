@@ -234,7 +234,16 @@ const createTopic = async (req, res, next) => {
             return res.status(400).json({ success: false, message: 'Vui lòng chọn đợt đồ án hoặc liên hệ quản trị viên để mở học kỳ.' });
         }
 
-        const semester = await prisma.semester.findUnique({ where: { id: semesterIdInt }, select: { id: true } });
+        const semester = await prisma.semester.findUnique({
+            where: { id: semesterIdInt },
+            select: {
+                id: true,
+                registrationOpen: true,
+                registrationDeadline: true,
+                startDate: true,
+                endDate: true,
+            },
+        });
         if (!semester) {
             return res.status(404).json({ success: false, message: 'Không tìm thấy đợt đồ án.' });
         }
@@ -251,6 +260,37 @@ const createTopic = async (req, res, next) => {
             topicStatus = status === 'DRAFT' ? 'DRAFT' : 'APPROVED';
             finalMentorId = userId;
         } else if (role === 'STUDENT') {
+            if (semester.registrationOpen === false) {
+                return res.status(400).json({
+                    success: false,
+                    message: 'Đợt đồ án hiện đang đóng đăng ký. Vui lòng liên hệ quản trị viên.',
+                });
+            }
+            const now = new Date();
+            if (semester.registrationDeadline && now > new Date(semester.registrationDeadline)) {
+                return res.status(400).json({
+                    success: false,
+                    message: 'Đã quá hạn đăng ký đề tài cho đợt đồ án này.',
+                });
+            }
+            if (prisma.studentProjectEnrollment?.findFirst) {
+                const enrollment = await prisma.studentProjectEnrollment.findFirst({
+                    where: {
+                        studentId: userId,
+                        semesterId: semesterIdInt,
+                        projectCatalogId: finalProjectCatalogId,
+                        status: 'ACTIVE',
+                    },
+                    select: { id: true },
+                });
+                if (!enrollment) {
+                    return res.status(403).json({
+                        success: false,
+                        code: 'STUDENT_ENROLLMENT_REQUIRED',
+                        message: 'Bạn chưa đăng ký môn đồ án tương ứng trong đợt hiện tại nên không thể đề xuất đề tài.',
+                    });
+                }
+            }
             const existingReg = await prisma.topicRegistration.findUnique({
                 where: { studentId_semesterId: { studentId: userId, semesterId: semesterIdInt } },
             });
@@ -413,6 +453,42 @@ const updateTopic = async (req, res, next) => {
 
         if (!canManageAnyTopic && existing.proposedById !== userId) {
             return res.status(403).json({ success: false, message: 'Bạn chỉ có thể sửa đề tài do mình tạo.' });
+        }
+
+        const nextTitleTrimmed = typeof title === 'string' ? title.trim() : null;
+        const isTitleChanging = Boolean(nextTitleTrimmed && nextTitleTrimmed !== existing.title);
+        const parsedNextMentorId = canManageAnyTopic && mentorId !== undefined && mentorId !== null && mentorId !== ''
+            ? parseInt(mentorId, 10)
+            : null;
+        const isMentorChanging = Boolean(
+            canManageAnyTopic && mentorId !== undefined && mentorId !== null && mentorId !== ''
+            && Number.isInteger(parsedNextMentorId) && parsedNextMentorId !== existing.mentorId
+        );
+
+        let activeRegsCount = 0;
+        if (isTitleChanging || isMentorChanging || (canManageAnyTopic && mentorId)) {
+            activeRegsCount = await prisma.topicRegistration.count({
+                where: {
+                    topicId,
+                    status: { in: ACTIVE_MENTOR_OCCUPANCY_STATUSES },
+                },
+            });
+        }
+
+        if (activeRegsCount > 0 && isTitleChanging) {
+            return res.status(409).json({
+                success: false,
+                code: 'TOPIC_TITLE_LOCKED_BY_ACTIVE_REGISTRATION',
+                message: 'Đề tài đã có sinh viên đăng ký đang hoạt động, không thể sửa tên trực tiếp. Vui lòng thực hiện qua quy trình điều chỉnh tên đề tài (BM02-A).',
+            });
+        }
+
+        if (activeRegsCount > 0 && isMentorChanging) {
+            return res.status(409).json({
+                success: false,
+                code: 'TOPIC_MENTOR_LOCKED_BY_ACTIVE_REGISTRATION',
+                message: 'Đề tài đã có sinh viên đăng ký đang hoạt động, không thể đổi giảng viên hướng dẫn trực tiếp. Vui lòng thực hiện qua quy trình chuyển GVHD (BM04).',
+            });
         }
 
         const updateData = {};
@@ -663,19 +739,56 @@ const changeTopicStatus = async (req, res, next) => {
                 });
 
                 if (isStudentProposal) {
+                    if (tx.semester?.findUnique) {
+                        const sem = await tx.semester.findUnique({
+                            where: { id: existing.semesterId },
+                            select: { id: true, registrationOpen: true, registrationDeadline: true },
+                        });
+                        if (sem && sem.registrationOpen === false) {
+                            const err = new Error('Đợt đồ án hiện đang đóng đăng ký, không thể phê duyệt đề xuất mới.');
+                            err.statusCode = 400;
+                            throw err;
+                        }
+                        if (sem?.registrationDeadline && new Date() > new Date(sem.registrationDeadline)) {
+                            const err = new Error('Đã quá hạn đăng ký đề tài cho đợt đồ án này.');
+                            err.statusCode = 400;
+                            throw err;
+                        }
+                    }
+
+                    if (tx.studentProjectEnrollment?.findFirst && existing.projectCatalogId) {
+                        const enrollment = await tx.studentProjectEnrollment.findFirst({
+                            where: {
+                                studentId: proposer.id,
+                                semesterId: existing.semesterId,
+                                projectCatalogId: existing.projectCatalogId,
+                                status: 'ACTIVE',
+                            },
+                            select: { id: true },
+                        });
+                        if (!enrollment) {
+                            const err = new Error('Sinh viên chưa đăng ký môn đồ án tương ứng trong đợt hiện tại.');
+                            err.statusCode = 403;
+                            err.code = 'STUDENT_ENROLLMENT_REQUIRED';
+                            throw err;
+                        }
+                    }
+
                     const hasReg = await tx.topicRegistration.findUnique({
                         where: { studentId_semesterId: { studentId: proposer.id, semesterId: existing.semesterId } },
                     });
                     if (!hasReg) {
                         let activePolicy = null;
                         if (tx.periodWorkflowPolicyVersion?.findFirst) {
-                            try {
-                                activePolicy = await tx.periodWorkflowPolicyVersion.findFirst({
-                                    where: { semesterId: existing.semesterId, isActive: true },
-                                    orderBy: { version: 'desc' },
-                                });
-                            } catch (_err) {
-                                // Non-fatal if policy version model is mocked or missing in tests
+                            activePolicy = await tx.periodWorkflowPolicyVersion.findFirst({
+                                where: { semesterId: existing.semesterId, isActive: true },
+                                orderBy: { version: 'desc' },
+                            });
+                            if (!activePolicy) {
+                                const err = new Error('Đợt đồ án chưa có phiên bản quy chế đang hiệu lực.');
+                                err.statusCode = 400;
+                                err.code = 'ACTIVE_WORKFLOW_POLICY_REQUIRED';
+                                throw err;
                             }
                         }
 
