@@ -816,27 +816,82 @@ function getSuggestedActionsForQuery(query = '', user = null, ragChunks = []) {
  * @param {object} [options]
  * @returns {Promise<object>}
  */
-async function answerAcademicChat({ message = '', history = [], user = null } = {}, options = {}) {
+const ACADEMIC_QUERY_HINT_REGEX =
+  /(bm\s*0?[1-4]|đề\s*tài|de\s*tai|đề\s*cương|de\s*cuong|nhiệm\s*vụ|tiến\s*độ|hội\s*đồng|bảo\s*vệ|điểm|hạn|deadline|lưu\s*chiểu|giấy\s*xác\s*nhận|công\s*bố|phúc\s*khảo|mốc|báo\s*cáo|mã\s*nguồn|quy\s*chế|quy\s*định|gvhd|giảng\s*viên|đăng\s*ký|checkpoint|phụ\s*lục|quyết\s*định|khiếu\s*nại|thẩm\s*định|duyệt|nộp|dừng|học\s*kỳ|sinh\s*viên|tốt\s*nghiệp|đồ\s*án|khóa\s*luận|168h|168\s*giờ|48h|48\s*giờ|72h|v1|v2|pdf)/i;
+
+function normalizeGreetingText(text = '') {
+  return String(text || '')
+    .toLowerCase()
+    .replace(/[!?.~,;:'"()[\]{}]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function tryBuildInstantChitchatReply(cleanMessage = '', user = null) {
+  const normalized = normalizeGreetingText(cleanMessage);
+  if (!normalized || normalized.length > 48 || ACADEMIC_QUERY_HINT_REGEX.test(normalized)) {
+    return null;
+  }
+
+  const greetingSet = new Set([
+    'hello', 'hi', 'hey', 'helo', 'hii', 'alo', 'alooo',
+    'chao', 'chào', 'xin chao', 'xin chào', 'chao ban', 'chào bạn',
+    'chao ad', 'chào ad', 'chao tro ly', 'chào trợ lý',
+    'good morning', 'good afternoon', 'good evening',
+  ]);
+  const thanksSet = new Set([
+    'cam on', 'cảm ơn', 'cam on ban', 'cảm ơn bạn', 'thank', 'thanks', 'thank you', 'tks', 'ty',
+  ]);
+  const ackOrByeSet = new Set([
+    'ok', 'oke', 'okay', 'okie', 'duoc roi', 'được rồi', 'ro roi', 'rõ rồi',
+    'bye', 'tam biet', 'tạm biệt', 'goodbye',
+  ]);
+
+  const safeRole = user?.role || 'STUDENT';
+  const roleLabel =
+    safeRole === 'LECTURER'
+      ? 'Giảng viên / Hội đồng'
+      : safeRole === 'ADMIN'
+      ? 'Quản trị viên'
+      : 'Sinh viên';
+
+  let reply = null;
+  if (greetingSet.has(normalized)) {
+    reply = `Xin chào! Tôi là Trợ lý Học vụ của Viện Công nghệ Số (đang hỗ trợ theo vai trò ${roleLabel}). Bạn muốn tra cứu hạn nộp, quy trình Đề cương/BM01–BM04, hay quy chế bảo vệ đồ án?`;
+  } else if (thanksSet.has(normalized)) {
+    reply = 'Rất vui được hỗ trợ bạn! Nếu cần tra cứu thêm về quy chế hoặc tiến độ đồ án, bạn cứ nhắn câu hỏi nhé.';
+  } else if (ackOrByeSet.has(normalized)) {
+    reply = 'Đã rõ! Khi nào cần hỗ trợ tra cứu quy chế học vụ, bạn cứ nhắn lại cho tôi nhé.';
+  }
+
+  if (!reply) return null;
+
+  return {
+    reply,
+    role: safeRole,
+    provider: 'fast_path',
+    model: 'instant-greeting',
+    relatedRegulations: getSuggestedRegulationsForUser(user),
+    suggestedQuickQuestions: getSuggestedQuickQuestionsForUser(user),
+    suggestedActions: [],
+  };
+}
+
+function isShortNonAcademicQuery(cleanMessage = '') {
+  const words = String(cleanMessage || '').trim().split(/\s+/).filter(Boolean);
+  return words.length <= 4 && !ACADEMIC_QUERY_HINT_REGEX.test(cleanMessage);
+}
+
+async function prepareAcademicChatContext({ message = '', history = [], user = null } = {}, options = {}) {
   const cleanMessage = String(message || '').trim();
   const safeRole = user?.role || 'STUDENT';
   const defaultGeminiModel = process.env.GEMINI_MODEL || geminiProvider.DEFAULT_MODEL || 'gemini-3.8-flash';
   const defaultOllamaModel = process.env.OLLAMA_CHAT_MODEL || 'qwen3:4b';
   const aiProviderMode = (process.env.AI_PROVIDER || 'hybrid').toLowerCase();
 
-  let liveContextText = '';
-  try {
-    const liveContext = await liveContextService.getLiveContext(user);
-    liveContextText = liveContext?.formattedText || '';
-  } catch (err) {
-    console.warn(
-      `[AIProviderService] Failed to load live database context (${err.message}). Proceeding with standard static regulations.`
-    );
-    liveContextText = '';
-  }
-
   const formattedHistory = sanitizeChatHistory(history, {
-    maxTurns: 10,
-    maxCharsPerTurn: 1000,
+    maxTurns: 6,
+    maxCharsPerTurn: 600,
   });
 
   const effectiveRagRole = isAcademicOversightTier(user)
@@ -846,13 +901,47 @@ async function answerAcademicChat({ message = '', history = [], user = null } = 
     : 'STUDENT';
 
   const wrappedUserMessage = wrapUserMessage(cleanMessage);
-
   const messages = [
     ...formattedHistory,
     { role: 'user', text: wrappedUserMessage },
   ];
 
-  // Helper to build system instruction with live database context and RAG context
+  const isTestEnvironment = process.env.NODE_ENV === 'test';
+  const isOllamaMockedInTest = Boolean(
+    (ollamaProvider.chatWithOllama && ollamaProvider.chatWithOllama._isMockFunction)
+    || (ollamaProvider.streamChatWithOllama && ollamaProvider.streamChatWithOllama._isMockFunction)
+  );
+
+  const allowOllama = !isTestEnvironment || isOllamaMockedInTest;
+  const canTryOllamaMode = allowOllama && !options.forceGemini && (aiProviderMode === 'ollama' || aiProviderMode === 'hybrid');
+  const skipVectorRag = isShortNonAcademicQuery(cleanMessage);
+
+  const [liveContextOutcome, ollamaAvailOutcome, ragOutcome] = await Promise.allSettled([
+    liveContextService.getLiveContext(user),
+    canTryOllamaMode && aiProviderMode === 'hybrid'
+      ? ollamaProvider.isOllamaAvailable({ timeoutMs: 1000 })
+      : Promise.resolve(canTryOllamaMode && aiProviderMode === 'ollama'),
+    canTryOllamaMode && !skipVectorRag
+      ? ragService.retrieveRelevantChunks({
+          query: cleanMessage,
+          userRole: effectiveRagRole,
+          topK: 3,
+        })
+      : Promise.resolve([]),
+  ]);
+
+  let liveContextText = '';
+  if (liveContextOutcome.status === 'fulfilled') {
+    liveContextText = liveContextOutcome.value?.formattedText || '';
+  } else {
+    console.warn(
+      `[AIProviderService] Failed to load live database context (${liveContextOutcome.reason?.message}). Proceeding with standard static regulations.`
+    );
+  }
+
+  const shouldTryOllama =
+    canTryOllamaMode && ollamaAvailOutcome.status === 'fulfilled' && Boolean(ollamaAvailOutcome.value);
+
   const buildSystemInstructionWithRag = (ragContextText = '', promptOptions = {}) => {
     let combinedContext = liveContextText;
     if (ragContextText) {
@@ -867,91 +956,32 @@ async function answerAcademicChat({ message = '', history = [], user = null } = 
     return systemInstruction;
   };
 
-  // Determine whether to invoke local Ollama engine first
-  let shouldTryOllama = false;
+  return {
+    cleanMessage,
+    safeRole,
+    defaultGeminiModel,
+    defaultOllamaModel,
+    messages,
+    liveContextText,
+    shouldTryOllama,
+    skipVectorRag,
+    ragOutcome,
+    buildSystemInstructionWithRag,
+  };
+}
 
-  const isTestEnvironment = process.env.NODE_ENV === 'test';
-  const isOllamaMockedInTest = Boolean(
-    ollamaProvider.chatWithOllama && ollamaProvider.chatWithOllama._isMockFunction
-  );
-
-  // In test environment:
-  // - If Ollama is mocked (e.g. ollamaRagWorkflow.test.js), allow Ollama testing.
-  // - If Ollama is not mocked (e.g. general regression & legacy AI unit tests),
-  //   do NOT invoke live unmocked Ollama daemon to avoid long timeouts and test flakiness.
-  const allowOllama = !isTestEnvironment || isOllamaMockedInTest;
-
-  if (allowOllama && !options.forceGemini) {
-    if (aiProviderMode === 'ollama') {
-      shouldTryOllama = true;
-    } else if (aiProviderMode === 'hybrid') {
-      try {
-        shouldTryOllama = await ollamaProvider.isOllamaAvailable({ timeoutMs: 1000 });
-      } catch (_e) {
-        shouldTryOllama = false;
-      }
-    }
-  }
-
-  // 1. Ollama RAG Flow
-  if (shouldTryOllama) {
-    try {
-      let ragChunks = [];
-      try {
-        ragChunks = await ragService.retrieveRelevantChunks({
-          query: cleanMessage,
-          userRole: effectiveRagRole,
-          topK: 3,
-        });
-      } catch (ragErr) {
-        console.warn(`[AIProviderService] RAG retrieval error (${ragErr.message}). Continuing without RAG chunks.`);
-        ragChunks = [];
-      }
-
-      const ragContextText =
-        Array.isArray(ragChunks) && ragChunks.length > 0
-          ? ragService.formatRagContext(ragChunks)
-          : '[LƯU Ý QUY CHẾ]: Không tìm thấy điều khoản quy chế trùng khớp trực tiếp cho câu hỏi này. Chỉ trả lời dựa trên thông tin thực tế học kỳ được cung cấp ở trên; nếu không có thông tin chắc chắn, hãy nói rõ cần liên hệ Giáo vụ Viện Công nghệ Số và KHÔNG tự bịa quy định hay mốc thời gian.';
-      const systemInstruction = buildSystemInstructionWithRag(ragContextText, { omitStaticKnowledge: true });
-
-      const timeoutMs =
-        options.timeoutMs || parseInt(process.env.OLLAMA_TIMEOUT_MS, 10) || 30000;
-
-      const result = await ollamaProvider.chatWithOllama({
-        messages,
-        systemInstruction,
-        model: defaultOllamaModel,
-        temperature: options.temperature !== undefined ? options.temperature : 0.2,
-        numCtx: options.numCtx || 8192,
-        numPredict: options.numPredict || 600,
-        timeoutMs,
-        ...options,
-      });
-
-      const relatedRegulations =
-        Array.isArray(ragChunks) && ragChunks.length > 0
-          ? ragChunks.map((c) => c.title)
-          : getSuggestedRegulationsForUser(user);
-
-      return {
-        reply: sanitizeAiReply(result.reply || ''),
-        role: safeRole,
-        provider: 'ollama',
-        model: result.model || defaultOllamaModel,
-        relatedRegulations,
-        suggestedQuickQuestions: getSuggestedQuickQuestionsForUser(user),
-        suggestedActions: getSuggestedActionsForQuery(cleanMessage, user, ragChunks),
-      };
-    } catch (ollamaErr) {
-      console.warn(
-        `[AIProviderService] Ollama chat failed (${ollamaErr.message}). Engaging Dual-Engine Fallback.`
-      );
-    }
-  }
-
+async function answerNonOllamaAcademicChat({
+  cleanMessage,
+  history,
+  messages,
+  liveContextText,
+  safeRole,
+  user,
+  options,
+  defaultGeminiModel,
+}) {
   const isStrictLocalChat = String(process.env.AI_CHAT_STRICT_LOCAL || '').trim().toLowerCase() === 'true';
 
-  // 2. Gemini Flow (Primary or Dual-Engine Fallback from Ollama; skipped when AI_CHAT_STRICT_LOCAL=true)
   if ((!isStrictLocalChat || options.forceGemini) && (isGeminiConfigured() || options.forceGemini)) {
     try {
       const { systemInstruction } = buildAcademicSystemInstruction({ user, liveContextText });
@@ -983,7 +1013,6 @@ async function answerAcademicChat({ message = '', history = [], user = null } = 
     }
   }
 
-  // 3. Local Heuristic Provider Fallback (Zero Crash Guarantee)
   const fallback = localFallbackProvider.answerRegulationChat({ message: cleanMessage, history });
   return {
     ...fallback,
@@ -1000,6 +1029,195 @@ async function answerAcademicChat({ message = '', history = [], user = null } = 
         : getSuggestedQuickQuestionsForUser(user),
     suggestedActions: getSuggestedActionsForQuery(cleanMessage, user, []),
   };
+}
+
+async function answerAcademicChat({ message = '', history = [], user = null } = {}, options = {}) {
+  const cleanInput = String(message || '').trim();
+  if (process.env.NODE_ENV !== 'test' && !options.forceGemini) {
+    const instantReply = tryBuildInstantChitchatReply(cleanInput, user);
+    if (instantReply) return instantReply;
+  }
+
+  const ctx = await prepareAcademicChatContext({ message, history, user }, options);
+
+  // 1. Ollama RAG Flow
+  if (ctx.shouldTryOllama) {
+    try {
+      let ragChunks = [];
+      if (ctx.ragOutcome.status === 'fulfilled') {
+        ragChunks = Array.isArray(ctx.ragOutcome.value) ? ctx.ragOutcome.value : [];
+      } else {
+        console.warn(`[AIProviderService] RAG retrieval error (${ctx.ragOutcome.reason?.message}). Continuing without RAG chunks.`);
+      }
+
+      const ragContextText =
+        Array.isArray(ragChunks) && ragChunks.length > 0
+          ? ragService.formatRagContext(ragChunks)
+          : '[LƯU Ý QUY CHẾ]: Không tìm thấy điều khoản quy chế trùng khớp trực tiếp cho câu hỏi này. Chỉ trả lời dựa trên thông tin thực tế học kỳ được cung cấp ở trên; nếu không có thông tin chắc chắn, hãy nói rõ cần liên hệ Giáo vụ Viện Công nghệ Số và KHÔNG tự bịa quy định hay mốc thời gian.';
+      const systemInstruction = ctx.buildSystemInstructionWithRag(ragContextText, { omitStaticKnowledge: true });
+
+      const timeoutMs =
+        options.timeoutMs || parseInt(process.env.OLLAMA_TIMEOUT_MS, 10) || 30000;
+
+      const result = await ollamaProvider.chatWithOllama({
+        messages: ctx.messages,
+        systemInstruction,
+        model: ctx.defaultOllamaModel,
+        temperature: options.temperature !== undefined ? options.temperature : 0.2,
+        numCtx: options.numCtx || 4096,
+        numPredict: options.numPredict || (ctx.skipVectorRag ? 256 : 600),
+        timeoutMs,
+        ...options,
+      });
+
+      const relatedRegulations =
+        Array.isArray(ragChunks) && ragChunks.length > 0
+          ? ragChunks.map((c) => c.title)
+          : getSuggestedRegulationsForUser(user);
+
+      return {
+        reply: sanitizeAiReply(result.reply || ''),
+        role: ctx.safeRole,
+        provider: 'ollama',
+        model: result.model || ctx.defaultOllamaModel,
+        relatedRegulations,
+        suggestedQuickQuestions: getSuggestedQuickQuestionsForUser(user),
+        suggestedActions: getSuggestedActionsForQuery(ctx.cleanMessage, user, ragChunks),
+      };
+    } catch (ollamaErr) {
+      console.warn(
+        `[AIProviderService] Ollama chat failed (${ollamaErr.message}). Engaging Dual-Engine Fallback.`
+      );
+    }
+  }
+
+  return answerNonOllamaAcademicChat({
+    cleanMessage: ctx.cleanMessage,
+    history,
+    messages: ctx.messages,
+    liveContextText: ctx.liveContextText,
+    safeRole: ctx.safeRole,
+    user,
+    options,
+    defaultGeminiModel: ctx.defaultGeminiModel,
+  });
+}
+
+/**
+ * Streaming academic chatbot Q&A assistant via SSE callbacks.
+ */
+async function answerAcademicChatStream({ message = '', history = [], user = null } = {}, options = {}) {
+  const onMeta = typeof options.onMeta === 'function' ? options.onMeta : () => {};
+  const onToken = typeof options.onToken === 'function' ? options.onToken : () => {};
+
+  const cleanInput = String(message || '').trim();
+  if (process.env.NODE_ENV !== 'test' && !options.forceGemini) {
+    const instantReply = tryBuildInstantChitchatReply(cleanInput, user);
+    if (instantReply) {
+      onMeta({
+        role: instantReply.role,
+        relatedRegulations: instantReply.relatedRegulations,
+        suggestedQuickQuestions: instantReply.suggestedQuickQuestions,
+        suggestedActions: instantReply.suggestedActions,
+      });
+      onToken(instantReply.reply);
+      return instantReply;
+    }
+  }
+
+  const ctx = await prepareAcademicChatContext({ message, history, user }, options);
+
+  if (ctx.shouldTryOllama) {
+    let emittedAnyToken = false;
+    try {
+      let ragChunks = [];
+      if (ctx.ragOutcome.status === 'fulfilled') {
+        ragChunks = Array.isArray(ctx.ragOutcome.value) ? ctx.ragOutcome.value : [];
+      } else {
+        console.warn(`[AIProviderService] RAG retrieval error (${ctx.ragOutcome.reason?.message}). Continuing without RAG chunks.`);
+      }
+
+      const relatedRegulations =
+        Array.isArray(ragChunks) && ragChunks.length > 0
+          ? ragChunks.map((c) => c.title)
+          : getSuggestedRegulationsForUser(user);
+      const suggestedQuickQuestions = getSuggestedQuickQuestionsForUser(user);
+      const suggestedActions = getSuggestedActionsForQuery(ctx.cleanMessage, user, ragChunks);
+
+      onMeta({
+        role: ctx.safeRole,
+        relatedRegulations,
+        suggestedQuickQuestions,
+        suggestedActions,
+      });
+
+      const ragContextText =
+        Array.isArray(ragChunks) && ragChunks.length > 0
+          ? ragService.formatRagContext(ragChunks)
+          : '[LƯU Ý QUY CHẾ]: Không tìm thấy điều khoản quy chế trùng khớp trực tiếp cho câu hỏi này. Chỉ trả lời dựa trên thông tin thực tế học kỳ được cung cấp ở trên; nếu không có thông tin chắc chắn, hãy nói rõ cần liên hệ Giáo vụ Viện Công nghệ Số và KHÔNG tự bịa quy định hay mốc thời gian.';
+      const systemInstruction = ctx.buildSystemInstructionWithRag(ragContextText, { omitStaticKnowledge: true });
+      const timeoutMs = options.timeoutMs || parseInt(process.env.OLLAMA_TIMEOUT_MS, 10) || 30000;
+
+      const result = await ollamaProvider.streamChatWithOllama({
+        messages: ctx.messages,
+        systemInstruction,
+        model: ctx.defaultOllamaModel,
+        temperature: options.temperature !== undefined ? options.temperature : 0.2,
+        numCtx: options.numCtx || 4096,
+        numPredict: options.numPredict || (ctx.skipVectorRag ? 256 : 600),
+        timeoutMs,
+        signal: options.signal,
+        onToken: (delta) => {
+          if (delta) {
+            emittedAnyToken = true;
+            onToken(delta);
+          }
+        },
+      });
+
+      return {
+        reply: sanitizeAiReply(result.reply || ''),
+        role: ctx.safeRole,
+        provider: 'ollama',
+        model: result.model || ctx.defaultOllamaModel,
+        relatedRegulations,
+        suggestedQuickQuestions,
+        suggestedActions,
+      };
+    } catch (ollamaErr) {
+      if (ollamaErr?.name === 'AbortError' || options.signal?.aborted) {
+        throw ollamaErr;
+      }
+      if (emittedAnyToken) {
+        throw ollamaErr;
+      }
+      console.warn(
+        `[AIProviderService] Ollama stream failed (${ollamaErr.message}). Engaging Dual-Engine Fallback.`
+      );
+    }
+  }
+
+  const fallbackResult = await answerNonOllamaAcademicChat({
+    cleanMessage: ctx.cleanMessage,
+    history,
+    messages: ctx.messages,
+    liveContextText: ctx.liveContextText,
+    safeRole: ctx.safeRole,
+    user,
+    options,
+    defaultGeminiModel: ctx.defaultGeminiModel,
+  });
+
+  onMeta({
+    role: fallbackResult.role,
+    relatedRegulations: fallbackResult.relatedRegulations,
+    suggestedQuickQuestions: fallbackResult.suggestedQuickQuestions,
+    suggestedActions: fallbackResult.suggestedActions,
+  });
+  if (fallbackResult.reply) {
+    onToken(fallbackResult.reply);
+  }
+  return fallbackResult;
 }
 
 /**
@@ -1044,6 +1262,7 @@ module.exports = {
   generateDefenseQuestions,
   generateBM04Suggestion,
   answerAcademicChat,
+  answerAcademicChatStream,
   answerRegulationChat,
   getSuggestedActionsForQuery,
   chatWithGemini,

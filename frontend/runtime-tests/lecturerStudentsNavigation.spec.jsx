@@ -11,6 +11,7 @@ import useAuthStore from '../src/stores/authStore.js';
 import dashboardService from '../src/services/dashboardService.js';
 import registrationService from '../src/services/registrationService.js';
 import bm02aService from '../src/services/bm02aService.js';
+import { topicService } from '../src/services/topicService.js';
 
 let client;
 
@@ -20,11 +21,13 @@ function LocationProbe() {
 }
 
 beforeEach(() => {
+    vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} });
     vi.stubGlobal('matchMedia', vi.fn(() => ({ matches: false, addListener() {}, removeListener() {}, addEventListener() {}, removeEventListener() {} })));
     client = createAppQueryClient();
     client.setDefaultOptions({ queries: { retry: false }, mutations: { retry: false } });
     vi.spyOn(registrationService, 'getAllRegistrations').mockResolvedValue({ success: true, data: [] });
     vi.spyOn(bm02aService, 'getPendingQueue').mockResolvedValue({ success: true, data: [] });
+    vi.spyOn(topicService, 'getAll').mockResolvedValue({ success: true, data: [] });
 });
 
 afterEach(() => {
@@ -54,6 +57,7 @@ function renderLecturerApp(initialEntries = ['/lecturer/students'], userOverride
                     <Routes>
                         <Route path="/lecturer/students" element={<LecturerStudentsPage />} />
                         <Route path="/lecturer/approvals" element={<TopicApprovalPage />} />
+                        <Route path="/lecturer/outline-evaluations" element={<div data-testid="outline-evaluations-page">Outline Evaluations</div>} />
                     </Routes>
                 </MemoryRouter>
             </AppQueryProvider>
@@ -110,13 +114,24 @@ describe('LecturerStudentsPage and TopicApprovalPage navigation', () => {
     });
 
     it('synchronizes TopicApprovalPage tabs with query params without BM02-A tab', async () => {
-        renderLecturerApp(['/lecturer/approvals?tab=bm01']);
-        expect(await screen.findByText(/Hội Đồng Thẩm Định Đề Cương Chi Tiết/)).toBeInTheDocument();
+        const { unmount } = renderLecturerApp(['/lecturer/approvals?tab=bm01']);
+        await waitFor(() => {
+            expect(screen.getByTestId('location-probe').textContent).toBe('/lecturer/outline-evaluations');
+        });
+        unmount();
+
+        renderLecturerApp(['/lecturer/approvals?tab=mentor']);
+        expect(await screen.findByText(/Phê Duyệt Nguyện Vọng Hướng Dẫn/)).toBeInTheDocument();
         expect(screen.queryByText(/Duyệt phiếu đổi tên BM02-A/)).not.toBeInTheDocument();
 
-        await userEvent.click(screen.getByText(/Nguyện Vọng Đăng Ký Hướng Dẫn/));
+        await userEvent.click(screen.getByText(/Đề tài sinh viên đề xuất/));
         await waitFor(() => {
-            expect(screen.getByTestId('location-probe').textContent).toBe('/lecturer/approvals?tab=mentor');
+            expect(screen.getByTestId('location-probe').textContent).toBe('/lecturer/approvals?tab=proposals');
+        });
+
+        await userEvent.click(screen.getByText(/Nguyện vọng đăng ký đề tài/));
+        await waitFor(() => {
+            expect(screen.getByTestId('location-probe').textContent).toBe('/lecturer/approvals');
         });
     });
 });

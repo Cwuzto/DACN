@@ -206,7 +206,7 @@ describe('DefenseAssignmentPreview Component', () => {
         expect(screen.getByText(/Không có giảng viên khớp chuyên môn cho đề tài/i)).toBeInTheDocument();
 
         // Nút xác nhận phân công KHÔNG xuất hiện
-        expect(screen.queryByText('Xác nhận phân công hội đồng')).not.toBeInTheDocument();
+        expect(screen.queryByText('Xác nhận phân công')).not.toBeInTheDocument();
     });
 
     test('3. Test phân chia 2 ca (11/11 cho 22 SV, 12/11 cho 23 SV)', () => {
@@ -257,7 +257,7 @@ describe('DefenseAssignmentPreview Component', () => {
             </AppQueryProvider>
         );
 
-        const confirmBtn = screen.getByText('Xác nhận phân công hội đồng');
+        const confirmBtn = screen.getByText('Xác nhận phân công');
         expect(confirmBtn).toBeInTheDocument();
 
         unmount();
@@ -273,7 +273,7 @@ describe('DefenseAssignmentPreview Component', () => {
             </AppQueryProvider>
         );
 
-        expect(screen.queryByText('Xác nhận phân công hội đồng')).not.toBeInTheDocument();
+        expect(screen.queryByText('Xác nhận phân công')).not.toBeInTheDocument();
         expect(screen.getByText(/Chế độ xem dành cho Giáo vụ/i)).toBeInTheDocument();
     });
 
@@ -298,8 +298,8 @@ describe('DefenseAssignmentPreview Component', () => {
             </AppQueryProvider>
         );
 
-        const confirmBtn = screen.getByText('Xác nhận phân công hội đồng');
-        await user.click(confirmBtn);
+        const confirmBtn = screen.getByRole('button', { name: /Xác nhận phân công/i });
+        fireEvent.click(confirmBtn);
 
         // Thông báo lỗi 409 xuất hiện
         await waitFor(() => {
@@ -307,7 +307,7 @@ describe('DefenseAssignmentPreview Component', () => {
         });
 
         // Nút Tạo lại xem trước có thể bấm
-        const regenerateButtons = screen.getAllByText('Tạo lại xem trước');
+        const regenerateButtons = screen.getAllByRole('button', { name: /Tạo lại xem trước/i });
         expect(regenerateButtons.length).toBeGreaterThan(0);
 
         await user.click(regenerateButtons[0]);

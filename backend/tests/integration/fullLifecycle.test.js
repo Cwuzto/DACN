@@ -134,7 +134,7 @@ describe('Full 6-Stage Graduation Project Lifecycle Integration Test Suite', () 
             if (where.id === 10) return { id: 10, role: 'STUDENT', fullName: 'Nguyen Van A', code: 'SV010', isActive: true, department: 'CNTT' };
             if (where.id === 20) return { id: 20, role: 'LECTURER', fullName: 'TS. Tran Huong Dan', code: 'GV020', isActive: true, department: 'CNTT', permissionGroups: permissionGroups('MENTOR_REQUEST_REVIEW', 'BM03_SUBMIT', 'BM03_CHECKPOINT_DECIDE', 'BM04_SUBMIT', 'FINAL_DOCUMENT_REVIEW') };
             if (where.id === 30) return { id: 30, role: 'LECTURER', fullName: 'ThS. Le Phan Bien', code: 'GV030', isActive: true, department: 'CNTT', permissionGroups: permissionGroups('DEFENSE_SCORE_VIEW', 'DEFENSE_SCORE_SUBMIT') };
-            if (where.id === 1) return { id: 1, role: 'ADMIN', fullName: 'Vien Truong', code: 'AD001', isActive: true, department: 'BGH', permissionGroups: permissionGroups('DEFENSE_COUNCIL_MANAGE', 'DEFENSE_SCORE_VIEW', 'RESULT_LOCK', 'FINAL_DOCUMENT_REVIEW', 'PROJECT_ASSIGNMENT_PUBLISH') };
+            if (where.id === 1) return { id: 1, role: 'ADMIN', fullName: 'Vien Truong', code: 'AD001', isActive: true, department: 'BGH', permissionGroups: [{ permissionGroup: { code: 'QUAN_TRI_VIEN', permissions: ['DEFENSE_COUNCIL_MANAGE', 'DEFENSE_SCORE_VIEW', 'RESULT_LOCK', 'FINAL_DOCUMENT_REVIEW', 'PROJECT_ASSIGNMENT_PUBLISH'].map((code) => ({ permission: { code } })) } }] };
             return null;
         });
     });
@@ -589,6 +589,7 @@ describe('Full 6-Stage Graduation Project Lifecycle Integration Test Suite', () 
                     semester: { name: 'Đồ án tốt nghiệp - HK1 2026-2027' },
                 },
                 defenseResult: { finalScore: 9.0 },
+                resultPublicationItems: [{ publication: { type: 'INITIAL', semesterId: 1 } }],
                 archive: {
                     status: 'APPROVED',
                     reviewedAt: new Date('2026-09-21'),

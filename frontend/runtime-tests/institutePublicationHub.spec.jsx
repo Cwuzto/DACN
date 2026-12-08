@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
@@ -89,11 +89,14 @@ beforeEach(() => {
     });
     vi.spyOn(evaluationService, 'publishDefenseResults').mockResolvedValue({ success: true });
     vi.spyOn(councilService, 'publishEligibleDefenseList').mockResolvedValue({ success: true });
+    vi.spyOn(councilService, 'getEligibleDefenseList').mockResolvedValue({ success: true, data: { items: [], totalEligible: 0 } });
 });
 
 afterEach(() => {
+    cleanup();
     client.clear();
     message.destroy();
+    useAuthStore.setState({ user: null, isAuthenticated: false });
     vi.restoreAllMocks();
     vi.unstubAllGlobals();
 });
@@ -119,7 +122,7 @@ function mountHub(permissions, initialEntry = '/lecturer/institute?tab=publish')
 test('view-only publication actor sees preview/history without publish actions or unpublished BM05 scores', async () => {
     mountHub(['VIEW_RESULT_PUBLICATIONS']);
 
-    expect(await screen.findByText('Công bố kết quả bảo vệ: SV101 - Phạm Văn D')).toBeInTheDocument();
+    expect(await screen.findByText('Công bố kết quả bảo vệ: SV101 - Phạm Văn D', {}, { timeout: 5000 })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Công bố kết quả/ })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Công bố DS đủ ĐK/ })).not.toBeInTheDocument();
     expect(screen.getAllByRole('button', { name: /Xem trước công bố/ }).length).toBeGreaterThan(0);
@@ -142,7 +145,7 @@ test('publisher actor sees publish action and opens publication modal', async ()
 
     mountHub(['RESULT_PUBLICATION_PUBLISH']);
 
-    const publishBtn = await screen.findByRole('button', { name: /Công bố kết quả/ });
+    const publishBtn = await screen.findByRole('button', { name: /Công bố kết quả/ }, { timeout: 5000 });
     await userEvent.click(publishBtn);
     expect(await screen.findByRole('dialog')).toBeInTheDocument();
 });

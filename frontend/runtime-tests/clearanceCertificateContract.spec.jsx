@@ -62,7 +62,7 @@ describe('ClearanceCertificateModal Contract', () => {
         expect(screen.queryByText('Hệ thống Quản lý Đề tài Cũ')).not.toBeInTheDocument();
     });
 
-    test('displays verification hash and certificate number', () => {
+    test('displays verification code and certificate number', () => {
         render(
             <ConfigProvider theme={{ token: { motion: false } }}>
                 <ClearanceCertificateModal open certificate={mockCertData} />
@@ -70,7 +70,8 @@ describe('ClearanceCertificateModal Contract', () => {
         );
 
         expect(screen.getAllByText(/XNHT-20261119-101/)[0]).toBeInTheDocument();
-        expect(screen.getByText(/9A8B7C6D5E4F3A2B/)).toBeInTheDocument();
+        expect(screen.getByText(/Mã xác thực:/i)).toBeInTheDocument();
+        expect(screen.getByText(/XN-ĐATH/i)).toBeInTheDocument();
     });
 
     test('displays Institute Director digital signature and student score', () => {

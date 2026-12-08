@@ -83,9 +83,9 @@ describe('Integration - Lecturer Broadcast Notification (/api/notifications/lect
         process.env.JWT_SECRET = 'test-jwt-secret';
 
         jwt.verify.mockImplementation((token) => {
-            if (token === lecturerToken) return { userId: lecturerUser.id, role: lecturerUser.role };
-            if (token === noMenteeToken) return { userId: noMenteeLecturer.id, role: noMenteeLecturer.role };
-            if (token === studentToken) return { userId: studentUser.id, role: studentUser.role };
+            if (token === lecturerToken) return { userId: lecturerUser.id, role: lecturerUser.role, permissionVersion: lecturerUser.permissionVersion ?? 1 };
+            if (token === noMenteeToken) return { userId: noMenteeLecturer.id, role: noMenteeLecturer.role, permissionVersion: noMenteeLecturer.permissionVersion ?? 1 };
+            if (token === studentToken) return { userId: studentUser.id, role: studentUser.role, permissionVersion: studentUser.permissionVersion ?? 1 };
             throw new Error('invalid token');
         });
 
@@ -128,14 +128,12 @@ describe('Integration - Lecturer Broadcast Notification (/api/notifications/lect
             title: 'Nhắc nhở nộp báo cáo tuần 8',
             content: 'Các em vui lòng cập nhật báo cáo tiến độ trước 17h thứ 6.',
             type: 'SYSTEM',
-            isRead: false,
         });
         expect(createCallArgs.data[1]).toMatchObject({
             userId: 302,
             title: 'Nhắc nhở nộp báo cáo tuần 8',
             content: 'Các em vui lòng cập nhật báo cáo tiến độ trước 17h thứ 6.',
             type: 'SYSTEM',
-            isRead: false,
         });
     });
 

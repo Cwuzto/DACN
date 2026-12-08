@@ -55,6 +55,9 @@ describe('Mentor Quota UI Verification (UserManagementPage)', () => {
             unobserve() {}
             disconnect() {}
         });
+        if (typeof BroadcastChannel !== 'undefined') {
+            vi.spyOn(BroadcastChannel.prototype, 'postMessage').mockImplementation(() => {});
+        }
         vi.stubGlobal('matchMedia', vi.fn(() => ({
             matches: false,
             addListener() {},

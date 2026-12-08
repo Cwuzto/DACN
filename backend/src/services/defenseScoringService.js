@@ -738,6 +738,8 @@ async function saveMemberScoreSheet(input, options = {}) {
             roundedFinalScore: null,
         };
     });
+
+    return txResult;
 }
 
 /**
@@ -1252,6 +1254,8 @@ async function markStudentAbsentByChairman(input, options = {}) {
 
         return defenseResult;
     });
+
+    return txResult;
 }
 
 /**
@@ -2094,6 +2098,8 @@ async function lockDefenseScores(input, options = {}) {
             };
         }
     });
+
+    return txResult;
 }
 
 module.exports = {

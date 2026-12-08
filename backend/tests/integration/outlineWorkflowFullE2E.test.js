@@ -796,7 +796,7 @@ describe('Full E2E Outline Review & Council Lifecycle (Task 7 - Steps 1 to 9)', 
         );
         expect(bm02Task).toBeDefined();
         expect(bm02Task.status).toBe('OPEN');
-        expect(bm02Task.title).toContain('BM02');
+        expect(bm02Task.title).toContain('đơn đăng ký đề tài');
     });
 
     test('Bước 9: Kiểm thử Reopen an toàn: Giả lập sinh viên đã có đơn BM02 -> Admin mở khóa bị chặn với 409 BM02_DEPENDENCY_EXISTS', async () => {

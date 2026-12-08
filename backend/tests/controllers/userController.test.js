@@ -540,7 +540,7 @@ describe('userController STUDENT academicYear and placeOfBirth', () => {
         expect(mockPrisma.studentProfile.create).toHaveBeenCalledWith(
             expect.objectContaining({
                 data: expect.objectContaining({
-                    academicYear: '2022–2026',
+                    academicYear: '2022 - 2026',
                     placeOfBirth: 'Bình Dương',
                 }),
                 select: expect.objectContaining({
@@ -611,7 +611,7 @@ describe('userController STUDENT academicYear and placeOfBirth', () => {
         expect(mockPrisma.studentProfile.upsert).toHaveBeenCalledWith(
             expect.objectContaining({
                 update: expect.objectContaining({
-                    academicYear: '2022–2026',
+                    academicYear: '2022 - 2026',
                     placeOfBirth: null,
                 }),
                 select: expect.objectContaining({

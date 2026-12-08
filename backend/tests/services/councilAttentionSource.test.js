@@ -3,7 +3,7 @@ jest.mock('../../src/services/notificationService', () => ({
     safeNotifyMany: jest.fn().mockResolvedValue({ ok: true, count: 0 }),
 }));
 
-const { safeNotify } = require('../../src/services/notificationService');
+const { safeNotify, safeNotifyMany } = require('../../src/services/notificationService');
 const { buildCouncilAttention } = require('../../src/services/councilAttentionSource');
 const {
     notifyCouncilMembersAssigned,
@@ -17,6 +17,7 @@ describe('councilAttentionSource & councilNotificationHelper', () => {
     beforeEach(() => {
         jest.clearAllMocks();
         safeNotify.mockResolvedValue({ ok: true, created: { id: 1 } });
+        safeNotifyMany.mockImplementation(async (rows) => ({ ok: true, count: Array.isArray(rows) ? rows.length : 0 }));
     });
 
     describe('buildCouncilAttention', () => {
@@ -254,37 +255,26 @@ describe('councilAttentionSource & councilNotificationHelper', () => {
             });
 
             expect(res).toMatchObject({ ok: true, notifiedCount: 3 });
-            expect(safeNotify).toHaveBeenCalledTimes(3);
+            expect(safeNotifyMany).toHaveBeenCalledTimes(1);
 
-            expect(safeNotify).toHaveBeenNthCalledWith(
-                1,
-                expect.objectContaining({
-                    userId: 1,
-                    type: 'DEFENSE',
-                    referenceUrl: '/lecturer/outline-evaluations',
-                    title: 'Bạn được phân công tham gia Hội đồng Xét duyệt Đề cương: Hội đồng Xét duyệt Đề cương 1',
-                    content: expect.stringContaining('Vai trò: Chủ tịch Hội đồng.'),
-                }),
-                'councilNotificationHelper:assigned'
-            );
-
-            expect(safeNotify).toHaveBeenNthCalledWith(
-                2,
-                expect.objectContaining({
-                    userId: 2,
-                    content: expect.stringContaining('Vai trò: Thư ký Hội đồng.'),
-                }),
-                'councilNotificationHelper:assigned'
-            );
-
-            expect(safeNotify).toHaveBeenNthCalledWith(
-                3,
-                expect.objectContaining({
-                    userId: 3,
-                    content: expect.stringContaining('Vai trò: Phản biện viên.'),
-                }),
-                'councilNotificationHelper:assigned'
-            );
+            const [rows, context] = safeNotifyMany.mock.calls[0];
+            expect(context).toBe('councilNotificationHelper:assigned');
+            expect(rows).toHaveLength(3);
+            expect(rows[0]).toMatchObject({
+                userId: 1,
+                type: 'DEFENSE',
+                referenceUrl: '/lecturer/outline-evaluations',
+                title: 'Bạn được phân công tham gia Hội đồng Xét duyệt Đề cương: Hội đồng Xét duyệt Đề cương 1',
+                content: expect.stringContaining('Vai trò: Chủ tịch Hội đồng.'),
+            });
+            expect(rows[1]).toMatchObject({
+                userId: 2,
+                content: expect.stringContaining('Vai trò: Thư ký Hội đồng.'),
+            });
+            expect(rows[2]).toMatchObject({
+                userId: 3,
+                content: expect.stringContaining('Vai trò: Phản biện viên.'),
+            });
         });
 
         it('uses /lecturer/grading for DEFENSE_COUNCIL and sends removal / schedule published notifications safely', async () => {
@@ -297,13 +287,15 @@ describe('councilAttentionSource & councilNotificationHelper', () => {
                 members: [{ lecturerId: 11, roleInCouncil: 'MEMBER' }],
             });
 
-            expect(safeNotify).toHaveBeenCalledWith(
-                expect.objectContaining({
-                    userId: 11,
-                    type: 'DEFENSE',
-                    referenceUrl: '/lecturer/grading',
-                    content: expect.stringContaining('Vai trò: Phản biện viên.'),
-                }),
+            expect(safeNotifyMany).toHaveBeenCalledWith(
+                [
+                    expect.objectContaining({
+                        userId: 11,
+                        type: 'DEFENSE',
+                        referenceUrl: '/lecturer/grading',
+                        content: expect.stringContaining('Vai trò: Phản biện viên.'),
+                    }),
+                ],
                 'councilNotificationHelper:assigned'
             );
 
@@ -339,13 +331,15 @@ describe('councilAttentionSource & councilNotificationHelper', () => {
                 members: [{ lecturerId: 15, roleInCouncil: 'CHAIRMAN' }],
             });
 
-            expect(safeNotify).toHaveBeenCalledWith(
-                expect.objectContaining({
-                    userId: 15,
-                    type: 'DEFENSE',
-                    referenceUrl: '/lecturer/outline-evaluations',
-                    title: 'Công bố lịch Hội đồng Xét duyệt Đề cương: HĐ Đề cương 3',
-                }),
+            expect(safeNotifyMany).toHaveBeenCalledWith(
+                [
+                    expect.objectContaining({
+                        userId: 15,
+                        type: 'DEFENSE',
+                        referenceUrl: '/lecturer/outline-evaluations',
+                        title: 'Công bố lịch Hội đồng Xét duyệt Đề cương: HĐ Đề cương 3',
+                    }),
+                ],
                 'councilNotificationHelper:outlineSchedulePublished'
             );
         });

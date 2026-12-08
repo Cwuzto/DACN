@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import React from 'react';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 
 // Browser polyfills for Ant Design in jsdom
 if (typeof window !== 'undefined') {
@@ -81,18 +81,9 @@ describe('Task 6 Frontend: Submission Asset Binding & UI Tests', () => {
             />
         );
 
-        // Fill required fields
+        // Fill required field
         const topicInput = screen.getByPlaceholderText(/Nhập tên đề tài chính xác/i);
         fireEvent.change(topicInput, { target: { value: 'Hệ thống Quản lý Đồ án Tốt nghiệp' } });
-
-        const objInput = screen.getByPlaceholderText(/Nêu rõ mục tiêu đề tài/i);
-        fireEvent.change(objInput, { target: { value: 'Mục tiêu hoàn thành dự án' } });
-
-        const techInput = screen.getByPlaceholderText(/VD: React, Node.js/i);
-        fireEvent.change(techInput, { target: { value: 'React, Node, Postgres' } });
-
-        const delivInput = screen.getByPlaceholderText(/Sản phẩm phần mềm/i);
-        fireEvent.change(delivInput, { target: { value: 'Mã nguồn và báo cáo' } });
 
         // Simulate file upload
         const fakeFile = new File(['content'], 'de_cuong.pdf', { type: 'application/pdf' });
@@ -101,7 +92,19 @@ describe('Task 6 Frontend: Submission Asset Binding & UI Tests', () => {
             fireEvent.change(fileInput, { target: { files: [fakeFile] } });
         }
 
-        const submitBtn = screen.getByRole('button', { name: /Nộp biểu mẫu/i });
+        await screen.findByText('de_cuong.pdf');
+
+        const submitBtn = screen.getByRole('button', { name: /Xác nhận và nộp/i });
         expect(submitBtn).toBeDefined();
+        fireEvent.click(submitBtn);
+
+        await waitFor(() => {
+            expect(onSubmitMock).toHaveBeenCalledWith(
+                expect.objectContaining({
+                    assetId: 'asset-uuid-1234',
+                    fileName: 'de_cuong.pdf',
+                })
+            );
+        });
     });
 });

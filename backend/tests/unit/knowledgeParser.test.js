@@ -108,17 +108,17 @@ Nội dung quy định tại đây.
   });
 
   describe('loadChunksFromDocs()', () => {
-    it('should load all 19 chunks from the docs directory in consistent order', () => {
+    it('should load all 23 chunks from the docs directory in consistent order', () => {
       const chunks = loadChunksFromDocs(DOCS_DIR);
-      expect(chunks.length).toBe(19);
+      expect(chunks.length).toBe(23);
 
       const studentChunks = chunks.filter((c) => c.roleScope === 'STUDENT');
       const lecturerChunks = chunks.filter((c) => c.roleScope === 'LECTURER');
       const adminChunks = chunks.filter((c) => c.roleScope === 'ADMIN');
 
-      expect(studentChunks.length).toBe(10);
-      expect(lecturerChunks.length).toBe(5);
-      expect(adminChunks.length).toBe(4);
+      expect(studentChunks.length).toBe(12);
+      expect(lecturerChunks.length).toBe(6);
+      expect(adminChunks.length).toBe(5);
 
       // Verify unique IDs
       const ids = chunks.map((c) => c.id);
@@ -152,8 +152,8 @@ Nội dung quy định tại đây.
       expect(lecturerText).toContain('BM04');
 
       const adminText = loadKnowledgeTextByRole('ADMIN');
-      expect(adminText).toContain('TitleAdjustmentAppendix');
-      expect(adminText).toContain('5 Sweep Jobs');
+      expect(adminText).toContain('Phụ lục điều chỉnh tên đề tài');
+      expect(adminText).toContain('5 tác vụ rà soát hạn nộp');
     });
   });
 });

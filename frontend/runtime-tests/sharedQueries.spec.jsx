@@ -117,6 +117,7 @@ beforeEach(() => {
         },
     });
     vi.spyOn(registrationService, 'getAllRegistrations').mockResolvedValue({ success: true, data: [] });
+    vi.spyOn(registrationService, 'getMyRegistration').mockResolvedValue({ success: true, data: null });
     vi.spyOn(registrationService, 'getRegistrationHistory').mockResolvedValue({
         success: true,
         data: [
@@ -174,7 +175,7 @@ test('NotificationsPage renders notifications and handles mark as read mutation'
     });
 
     // Unread count should reflect 1 unread
-    expect(screen.getByText('1 thông báo chưa đọc')).toBeInTheDocument();
+    expect(screen.getByText('1 chưa đọc')).toBeInTheDocument();
 
     // Mark single notification as read
     const unreadItem = screen.getByText('Nhắc nhở nộp báo cáo tiến độ');
@@ -189,8 +190,8 @@ test('NotificationsPage displays empty state when notifications list is empty', 
     renderWithClient(<NotificationsPage />);
 
     await waitFor(() => {
-        expect(screen.getByText('Bạn hiện không có thông báo nào trong mục này.')).toBeInTheDocument();
-        expect(screen.getByText('0 thông báo chưa đọc')).toBeInTheDocument();
+        expect(screen.getByText('Không có thông báo nào phù hợp với bộ lọc hiện tại.')).toBeInTheDocument();
+        expect(screen.getByText('0 chưa đọc')).toBeInTheDocument();
     });
 });
 
@@ -234,7 +235,7 @@ test('MentorTransferModal queries lecturers only when open', async () => {
     );
 
     // When closed, should not fetch lecturers
-    expect(userService.getUsers).not.toHaveBeenCalled();
+    expect(userService.getPublicLecturers).not.toHaveBeenCalled();
 
     rerender(
         <AppQueryProvider client={client}>
@@ -251,7 +252,7 @@ test('MentorTransferModal queries lecturers only when open', async () => {
     );
 
     await waitFor(() => {
-        expect(userService.getUsers).toHaveBeenCalled();
+        expect(userService.getPublicLecturers).toHaveBeenCalled();
     });
 });
 

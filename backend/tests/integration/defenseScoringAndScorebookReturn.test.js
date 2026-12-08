@@ -99,7 +99,7 @@ const buildFullV1Scores = (overrideMap = {}) => ([
 
 const adminPerms = [{
     permissionGroup: {
-        code: 'ADMIN_GROUP',
+        code: 'QUAN_TRI_VIEN',
         permissions: [
             { permission: { code: 'DEFENSE_SCORE_VIEW' } },
             { permission: { code: 'RESULT_LOCK' } },
@@ -139,6 +139,7 @@ describe('Task 4: 3-or-4-Member Rubric Scoring, Chairman ABSENT Minutes, Chairma
         process.env.JWT_SECRET = 'test-secret';
 
         prisma.$transaction.mockImplementation(async (cb) => cb(prisma));
+        prisma.user.findMany.mockResolvedValue([]);
         prisma.topicRegistration.updateMany.mockResolvedValue({ count: 1 });
         prisma.defenseScoreBookReturnLog.create.mockResolvedValue({ id: 1 });
 
@@ -845,7 +846,7 @@ describe('Task 4: 3-or-4-Member Rubric Scoring, Chairman ABSENT Minutes, Chairma
         expect(resBadPut.status).toBe(400);
         expect(resBadPost.status).toBe(400);
 
-        // 6D: Admin delegation audits actorId (2) and evaluatorId (102)
+        // 6D: Security guard blocks editing another evaluator's score sheet via HTTP even for admin
         const resAdminDelegation = await request(app)
             .put('/api/evaluations/601/score-sheet')
             .set('Authorization', 'Bearer scoring-admin-token')
@@ -854,20 +855,8 @@ describe('Task 4: 3-or-4-Member Rubric Scoring, Chairman ABSENT Minutes, Chairma
                 scores: [{ criterionCode: 'STRUCTURE', score: 0.5 }],
             });
 
-        expect(resAdminDelegation.status).toBe(200);
-        expect(auditLog).toHaveBeenCalledWith(
-            2,
-            'SAVE_SCORE_SHEET',
-            'DefenseMemberScore',
-            expect.any(Number),
-            expect.objectContaining({
-                registrationId: 601,
-                actorId: 2,
-                evaluatorId: 102,
-                delegatedByAdmin: true,
-            }),
-            expect.anything(),
-        );
+        expect(resAdminDelegation.status).toBe(403);
+        expect(resAdminDelegation.body.code).toBe('CANNOT_EDIT_OTHER_EVALUATOR_SCORE');
     });
 
     test('7. Member lock route aliases reject incomplete criteria and lock complete sheets without writing official DefenseResult.finalScore', async () => {

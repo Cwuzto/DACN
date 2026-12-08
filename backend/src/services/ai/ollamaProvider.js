@@ -154,19 +154,7 @@ async function isOllamaAvailable(options = {}) {
   }
 }
 
-/**
- * Chat with Ollama using /api/chat.
- * @param {object} options
- * @param {Array<object>} options.messages
- * @param {string} [options.systemInstruction]
- * @param {string} [options.model]
- * @param {number} [options.temperature]
- * @param {number} [options.timeoutMs]
- * @param {string} [options.baseUrl]
- * @param {Function} [options.fetchFn]
- * @returns {Promise<{ reply: string, provider: string, model: string }>}
- */
-async function chatWithOllama(options = {}) {
+function prepareOllamaChatRequest(options = {}) {
   const {
     messages = [],
     systemInstruction = '',
@@ -177,13 +165,13 @@ async function chatWithOllama(options = {}) {
       : (parseInt(process.env.OLLAMA_TIMEOUT_MS, 10) || DEFAULT_TIMEOUT_MS),
     baseUrl = options.baseUrl || process.env.OLLAMA_BASE_URL || DEFAULT_BASE_URL,
     fetchFn = options.fetchFn || fetch,
+    stream = false,
   } = options;
 
   const normalizedBaseUrl = baseUrl.replace(/\/+$/, '');
   const url = `${normalizedBaseUrl}/api/chat`;
 
   const formattedMessages = [];
-
   if (systemInstruction && typeof systemInstruction === 'string' && systemInstruction.trim()) {
     formattedMessages.push({
       role: 'system',
@@ -204,10 +192,20 @@ async function chatWithOllama(options = {}) {
     });
   }
 
+  const keepAlive = options.keepAlive || process.env.OLLAMA_KEEP_ALIVE || '15m';
+  const disableThinkForQwen3 =
+    options.think === false
+    || (options.think !== true
+      && String(process.env.OLLAMA_ENABLE_THINKING || '').trim().toLowerCase() !== 'true'
+      && /qwen3/i.test(String(model || '')));
+
   const payload = {
     model,
     messages: formattedMessages,
-    stream: false,
+    stream,
+    keep_alive: keepAlive,
+    ...(disableThinkForQwen3 ? { think: false } : {}),
+    ...(options.think === true ? { think: true } : {}),
     ...(options.format ? { format: options.format } : {}),
     options: {
       temperature,
@@ -233,6 +231,39 @@ async function chatWithOllama(options = {}) {
   };
 
   const usePromptCache = !options.skipPromptCache && typeof options.fetchFn !== 'function';
+  return {
+    url,
+    model,
+    timeoutMs,
+    fetchFn,
+    payload,
+    promptCachePayload,
+    usePromptCache,
+  };
+}
+
+/**
+ * Chat with Ollama using /api/chat.
+ * @param {object} options
+ * @param {Array<object>} options.messages
+ * @param {string} [options.systemInstruction]
+ * @param {string} [options.model]
+ * @param {number} [options.temperature]
+ * @param {number} [options.timeoutMs]
+ * @param {string} [options.baseUrl]
+ * @param {Function} [options.fetchFn]
+ * @returns {Promise<{ reply: string, provider: string, model: string }>}
+ */
+async function chatWithOllama(options = {}) {
+  const {
+    url,
+    model,
+    timeoutMs,
+    fetchFn,
+    payload,
+    promptCachePayload,
+    usePromptCache,
+  } = prepareOllamaChatRequest({ ...options, stream: false });
   if (usePromptCache) {
     const cached = aiCache.get('ollama_prompt', promptCachePayload);
     if (cached && typeof cached.reply === 'string') {
@@ -302,6 +333,204 @@ async function chatWithOllama(options = {}) {
 }
 
 /**
+ * Stream chat completion tokens from Ollama /api/chat (NDJSON).
+ * Supports external AbortSignal for immediate client cancellation.
+ */
+async function streamChatWithOllama(options = {}) {
+  const {
+    url,
+    model,
+    timeoutMs,
+    fetchFn,
+    payload,
+    promptCachePayload,
+    usePromptCache,
+  } = prepareOllamaChatRequest({ ...options, stream: true });
+
+  const onToken = typeof options.onToken === 'function' ? options.onToken : () => {};
+  const externalSignal = options.signal;
+
+  if (externalSignal?.aborted) {
+    const abortErr = new Error('Ollama stream aborted by client');
+    abortErr.name = 'AbortError';
+    throw abortErr;
+  }
+
+  if (usePromptCache) {
+    const cached = aiCache.get('ollama_prompt', promptCachePayload);
+    if (cached && typeof cached.reply === 'string') {
+      if (cached.reply) onToken(cached.reply);
+      return {
+        reply: cached.reply,
+        provider: cached.provider || 'ollama',
+        model: cached.model || model,
+      };
+    }
+  }
+
+  const executeStream = async () => {
+    const controller = new AbortController();
+    let timedOut = false;
+    const resetTimer = () => setTimeout(() => {
+      timedOut = true;
+      controller.abort();
+    }, timeoutMs);
+    let timer = resetTimer();
+
+    const onExternalAbort = () => controller.abort();
+    if (externalSignal) {
+      externalSignal.addEventListener('abort', onExternalAbort, { once: true });
+    }
+
+    try {
+      const res = await fetchFn(url, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(payload),
+        signal: controller.signal,
+      });
+
+      if (!res.ok) {
+        let errText = `Ollama stream request failed with status ${res.status}`;
+        try {
+          const errJson = await res.json();
+          if (errJson?.error) errText = errJson.error;
+        } catch {}
+        throw new Error(errText);
+      }
+
+      if (!res.body) {
+        throw new Error('Ollama stream response has no body');
+      }
+
+      const decoder = new TextDecoder('utf-8');
+      let lineBuffer = '';
+      let fullRawReply = '';
+      let actualModel = model;
+      let inThink = false;
+
+      const emitFilteredDelta = (delta) => {
+        if (!delta) return;
+        fullRawReply += delta;
+        // Filter <think>...</think> blocks on the fly when streaming
+        let text = delta;
+        let out = '';
+        while (text.length > 0) {
+          if (inThink) {
+            const endIdx = text.indexOf('</think>');
+            if (endIdx === -1) {
+              text = '';
+            } else {
+              inThink = false;
+              text = text.slice(endIdx + '</think>'.length);
+            }
+          } else {
+            const startIdx = text.indexOf('<think>');
+            if (startIdx === -1) {
+              out += text;
+              text = '';
+            } else {
+              out += text.slice(0, startIdx);
+              inThink = true;
+              text = text.slice(startIdx + '<think>'.length);
+            }
+          }
+        }
+        if (out) {
+          onToken(out);
+        }
+      };
+
+      const processLine = (rawLine) => {
+        const line = rawLine.trim();
+        if (!line) return;
+        let parsed;
+        try {
+          parsed = JSON.parse(line);
+        } catch {
+          return;
+        }
+        if (parsed?.model) actualModel = parsed.model;
+        if (parsed?.error) {
+          throw new Error(parsed.error);
+        }
+        const delta = parsed?.message?.content ?? parsed?.response ?? '';
+        if (delta) {
+          emitFilteredDelta(String(delta));
+        }
+      };
+
+      if (typeof res.body.getReader === 'function') {
+        const reader = res.body.getReader();
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          clearTimeout(timer);
+          timer = resetTimer();
+          lineBuffer += decoder.decode(value, { stream: true });
+          const lines = lineBuffer.split('\n');
+          lineBuffer = lines.pop() || '';
+          for (const line of lines) {
+            processLine(line);
+          }
+        }
+      } else {
+        for await (const chunk of res.body) {
+          clearTimeout(timer);
+          timer = resetTimer();
+          const textChunk = typeof chunk === 'string' ? chunk : decoder.decode(chunk, { stream: true });
+          lineBuffer += textChunk;
+          const lines = lineBuffer.split('\n');
+          lineBuffer = lines.pop() || '';
+          for (const line of lines) {
+            processLine(line);
+          }
+        }
+      }
+
+      if (lineBuffer.trim()) {
+        processLine(lineBuffer);
+      }
+
+      const reply = stripThinking(fullRawReply) || fullRawReply;
+      const responseObj = {
+        reply,
+        provider: 'ollama',
+        model: actualModel,
+      };
+
+      if (usePromptCache && reply) {
+        aiCache.set('ollama_prompt', promptCachePayload, responseObj);
+      }
+
+      return responseObj;
+    } catch (err) {
+      if (externalSignal?.aborted) {
+        const abortErr = new Error('Ollama stream aborted by client');
+        abortErr.name = 'AbortError';
+        throw abortErr;
+      }
+      if (timedOut || err.name === 'AbortError') {
+        throw new Error(`Ollama stream timed out after ${timeoutMs}ms`);
+      }
+      throw err;
+    } finally {
+      clearTimeout(timer);
+      if (externalSignal) {
+        externalSignal.removeEventListener('abort', onExternalAbort);
+      }
+    }
+  };
+
+  if (!options.skipQueue && typeof options.fetchFn !== 'function') {
+    return aiQueue.enqueue(executeStream);
+  }
+  return executeStream();
+}
+
+/**
  * Generate embedding vector using /api/embed (with fallback to legacy /api/embeddings).
  * @param {object} options
  * @param {string} options.text
@@ -353,6 +582,7 @@ async function generateEmbedding(options = {}) {
       body: JSON.stringify({
         model,
         input: text,
+        keep_alive: options.keepAlive || process.env.OLLAMA_KEEP_ALIVE || '15m',
       }),
     },
     timeoutMs,
@@ -372,6 +602,7 @@ async function generateEmbedding(options = {}) {
         body: JSON.stringify({
           model,
           prompt: text,
+          keep_alive: options.keepAlive || process.env.OLLAMA_KEEP_ALIVE || '15m',
         }),
       },
       timeoutMs,
@@ -1678,6 +1909,7 @@ module.exports = {
   fetchWithTimeout,
   isOllamaAvailable,
   chatWithOllama,
+  streamChatWithOllama,
   generateEmbedding,
   parseJsonSafe,
   formatBM01Prompt,

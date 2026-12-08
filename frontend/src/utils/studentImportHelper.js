@@ -1,4 +1,4 @@
-import { STUDENT_MAJORS } from '../constants/academicUnits';
+import { STUDENT_MAJORS } from '../constants/academicUnits.js';
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const PHONE_REGEX = /^[0-9+() -]{8,20}$/;

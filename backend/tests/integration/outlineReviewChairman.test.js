@@ -235,6 +235,7 @@ describe('Council Chairman Outline Review BM01 (Task 10)', () => {
                 some: {
                     lecturerId: 201,
                     roleInCouncil: 'CHAIRMAN',
+                    isActive: true,
                 },
             },
         });

@@ -221,8 +221,8 @@ describe('BM02-A and BM02 Review UI Contracts (Task 3 Remediation)', () => {
             expect(getRegistrationByIdSpy).toHaveBeenCalledWith(77);
         });
 
-        // Verify that real student info appears in Drawer
-        expect(await screen.findByText('Nguyễn Văn Học Vụ')).toBeInTheDocument();
+        // Verify that real student info appears in Drawer/Modal
+        expect((await screen.findAllByText('Nguyễn Văn Học Vụ')).length).toBeGreaterThan(0);
         expect(screen.getByText('(SV77001)')).toBeInTheDocument();
     });
 

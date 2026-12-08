@@ -39,10 +39,20 @@ function traverse(node, visitor) {
     }
 }
 
-// Approved exceptions for intentional session synchronization effects only
+// Approved exceptions for intentional session synchronization, debounced preview, and modal/deep-link fetches
 const APPROVED_AUDIT_EXCEPTIONS = {
     'src/components/layout/AppLayout.jsx': [
         'authService.getMe', // Intentional session sync across tabs & BroadcastChannel
+    ],
+    'src/pages/admin/NotificationCenterPage.jsx': [
+        'notificationService.previewAudience', // Debounced live audience preview in compose form
+    ],
+    'src/pages/student/TopicListPage.jsx': [
+        'topicService.getById', // Deep-link detail modal open via URL query param
+    ],
+    'src/components/topics/StudentTopicDetailModal.jsx': [
+        'topicService.getById', // Modal-on-open detail fetch with cancellation guard
+        'topicService.getAll', // Modal-on-open fallback for latest rejected proposal
     ],
 };
 

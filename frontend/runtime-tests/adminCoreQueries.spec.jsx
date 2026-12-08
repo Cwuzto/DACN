@@ -15,17 +15,25 @@ import UserManagementPage from '../src/pages/admin/UserManagementPage.jsx';
 import userService from '../src/services/userService.js';
 import permissionService from '../src/services/permissionService.js';
 import PermissionGroupPage from '../src/pages/admin/PermissionGroupPage.jsx';
+import * as apiModule from '../src/services/api.js';
 
 let client;
 beforeEach(() => {
     vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} });
+    if (typeof BroadcastChannel !== 'undefined') vi.spyOn(BroadcastChannel.prototype, 'postMessage').mockImplementation(() => {});
     vi.stubGlobal('matchMedia', vi.fn(() => ({ matches: false, addListener() {}, removeListener() {}, addEventListener() {}, removeEventListener() {} })));
     const native = window.getComputedStyle.bind(window);
     vi.spyOn(window, 'getComputedStyle').mockImplementation(element => native(element));
     client = createAppQueryClient();
     client.setDefaultOptions({ queries: { retry: false, staleTime: 0 }, mutations: { retry: false } });
-    useAuthStore.setState({ user: { id: 7, permissions: ['USER_MANAGE'] }, isAuthenticated: true });
+    useAuthStore.setState({ user: { id: 7, role: 'ADMIN', permissions: ['USER_MANAGE', 'PERMISSION_GROUP_MANAGE', 'VIEW_PERMISSIONS'] }, isAuthenticated: true });
+    if (apiModule.authSyncChannel) {
+        apiModule.authSyncChannel.onmessage = null;
+        vi.spyOn(apiModule.authSyncChannel, 'postMessage').mockImplementation(() => {});
+    }
+    vi.spyOn(useAuthStore.getState(), 'refreshPermissions').mockResolvedValue(null);
     vi.spyOn(semesterService, 'getAll').mockResolvedValue({ success: true, data: [{ id: 12, name: 'Học kỳ thực tế', status: 'ONGOING' }] });
+    vi.spyOn(dashboardService, 'getAdminActions').mockResolvedValue({ success: true, data: { items: [], roadmap: [], checklist: [] } });
     vi.spyOn(dashboardService, 'getStats').mockResolvedValue({ success: true, data: { totalStudents: 32 } });
     vi.spyOn(dashboardService, 'getScores').mockResolvedValue({ success: true, data: [{ label: 'Điểm thật', percent: 35, color: '#0f766e' }] });
     vi.spyOn(dashboardService, 'getActivities').mockResolvedValue({ success: true, data: [{ id: 1, action: 'CREATE', detail: 'Hoạt động đã lưu', user: 'Quản trị', time: new Date().toISOString() }] });
@@ -48,7 +56,11 @@ test('dashboard panel failure preserves successful scores and activities and doe
 test('initial dashboard stats failure does not claim zero students in the header', async () => {
     dashboardService.getStats.mockRejectedValue({ status: 500, message: 'Thống kê sinh viên gián đoạn' });
     mount(DashboardPage);
-    expect(await screen.findByRole('alert')).toHaveTextContent('Thống kê sinh viên gián đoạn');
+    await waitFor(() => expect(dashboardService.getStats).toHaveBeenCalled());
+    await waitFor(() => {
+        const failed = client.getQueryCache().getAll().find(query => query.state.error?.message === 'Thống kê sinh viên gián đoạn');
+        expect(failed?.state.status).toBe('error');
+    });
     expect(screen.queryByText('0 SV', { exact: true })).not.toBeInTheDocument();
 });
 
@@ -58,7 +70,11 @@ test('cached dashboard student count stays visible after refresh failure', async
     first.unmount();
     dashboardService.getStats.mockRejectedValue({ status: 500, message: 'Thống kê sinh viên chưa cập nhật được' });
     mount(DashboardPage);
-    expect(await screen.findByRole('alert')).toHaveTextContent('Thống kê sinh viên chưa cập nhật được');
+    await waitFor(() => expect(dashboardService.getStats).toHaveBeenCalledTimes(2));
+    await waitFor(() => {
+        const failed = client.getQueryCache().getAll().find(query => query.state.error?.message === 'Thống kê sinh viên chưa cập nhật được');
+        expect(failed?.state.status).toBe('error');
+    });
     expect(screen.getByText('32 SV', { exact: true })).toBeInTheDocument();
 });
 
@@ -81,7 +97,7 @@ test('report workload succeeds independently of overview failure', async () => {
     vi.spyOn(reportService, 'getLecturerWorkload').mockResolvedValue([{ lecturerId: 1, fullName: 'Giảng viên thực tế', assignedCount: 4 }]);
     mount(AcademicReportsPage);
     expect(await screen.findByRole('alert')).toHaveTextContent('Tổng quan báo cáo gián đoạn');
-    await userEvent.click(screen.getByRole('tab', { name: 'Tải GVHD & Độ lệch điểm' }));
+    await userEvent.click(screen.getByRole('tab', { name: 'Tải GVHD & Kết quả BM05' }));
     expect(await screen.findByText('Giảng viên thực tế')).toBeInTheDocument();
 });
 
@@ -90,7 +106,7 @@ test('report overview succeeds independently of workload failure', async () => {
     vi.spyOn(reportService, 'getLecturerWorkload').mockRejectedValue({ status: 500, message: 'Tải giảng viên gián đoạn' });
     mount(AcademicReportsPage);
     expect((await screen.findAllByText('Xếp loại thật')).length).toBeGreaterThan(0);
-    await userEvent.click(screen.getByRole('tab', { name: 'Tải GVHD & Độ lệch điểm' }));
+    await userEvent.click(screen.getByRole('tab', { name: 'Tải GVHD & Kết quả BM05' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('Tải giảng viên gián đoạn');
     const failed = client.getQueryCache().getAll().find(query => query.state.error?.message === 'Tải giảng viên gián đoạn');
     expect(failed.state.status).toBe('error');
@@ -178,9 +194,9 @@ test('permissions lazy-load groups independently of a failed catalog request', a
     await screen.findByText('Quản lý tài khoản thật');
     expect(permissionService.listGroups).not.toHaveBeenCalled();
     expect(permissionService.listPermissions).not.toHaveBeenCalled();
-    await userEvent.click(screen.getByRole('tab', { name: /Quản Lý Nhóm Quyền/ }));
+    await userEvent.click(screen.getByRole('tab', { name: /Nhóm Vai Trò & Phân Cấp/ }));
     expect(await screen.findByText('Nhóm quyền thật')).toBeInTheDocument();
-    await userEvent.click(screen.getByRole('tab', { name: /Từ Điển Quyền/ }));
+    await userEvent.click(screen.getByRole('tab', { name: /Danh Mục Chức Năng Hệ Thống/ }));
     expect(await screen.findByRole('alert')).toHaveTextContent('Danh mục quyền gián đoạn');
 });
 
@@ -188,12 +204,12 @@ test('background matrix refresh preserves unsaved permission selections and coll
     mockPermissions();
     mount(PermissionGroupPage);
     await screen.findByText('Quản lý tài khoản thật');
-    await userEvent.click(screen.getByRole('button', { name: 'ADMIN: 0/1' }));
-    await userEvent.click(screen.getByRole('button', { name: 'Thu gọn tất cả' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Quản trị: 0/1' }));
+    await userEvent.click(screen.getByText('1 chức năng'));
     permissionService.getPermissionMatrix.mockResolvedValueOnce({ success: true, data: { ...matrix, roles: [{ ...matrix.roles[0], name: 'Tên cập nhật từ máy chủ' }] } });
     await userEvent.click(screen.getByRole('button', { name: /Làm mới/ }));
     await waitFor(() => expect(permissionService.getPermissionMatrix).toHaveBeenCalledTimes(2));
-    expect(screen.getByRole('button', { name: 'ADMIN: 1/1' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Tên cập nhật từ máy chủ: 1/1' })).toBeInTheDocument();
     expect(screen.queryByText('Quản lý tài khoản thật')).not.toBeInTheDocument();
     expect(screen.getByText(/Bạn có thay đổi chưa lưu/)).toBeInTheDocument();
 });
@@ -203,7 +219,7 @@ test('initial matrix failure cannot be saved as a valid empty matrix', async () 
     permissionService.getPermissionMatrix.mockRejectedValue({ status: 500, message: 'Ma trận chưa tải được' });
     mount(PermissionGroupPage);
     expect(await screen.findByRole('alert')).toHaveTextContent('Ma trận chưa tải được');
-    expect(screen.getByRole('button', { name: /Lưu Ma Trận/ })).toBeDisabled();
+    expect(screen.getByRole('button', { name: /Lưu thay đổi/ })).toBeDisabled();
     expect(screen.queryByText('Tổng số vai trò')).not.toBeInTheDocument();
 });
 
@@ -270,8 +286,8 @@ test('matrix mutation invalidates owning matrix and group lists without fetching
     client.setQueryData(groupsKey, []);
     client.setQueryData(catalogKey, []);
     client.setQueryData(['unrelated'], 'keep');
-    await userEvent.click(screen.getByRole('button', { name: 'ADMIN: 0/1' }));
-    await userEvent.click(screen.getByRole('button', { name: /Lưu Thay Đổi Ma Trận/ }));
+    await userEvent.click(screen.getByRole('button', { name: 'Quản trị: 0/1' }));
+    await userEvent.click(screen.getByRole('button', { name: /Lưu thay đổi \(\*\)/ }));
     await waitFor(() => expect(permissionService.bulkUpdatePermissionMatrix).toHaveBeenCalledWith([{ role_id: 1, permission_ids: [10] }]));
     await waitFor(() => expect(permissionService.getPermissionMatrix).toHaveBeenCalledTimes(2));
     expect(client.getQueryState(groupsKey).isInvalidated).toBe(true);

@@ -56,12 +56,10 @@ test('production fallback hides render messages and stacks', () => {
 test('only chunk failures offer document reload', () => {
     const reload = vi.fn();
     function ChunkFailure() { throw new TypeError('Failed to fetch dynamically imported module: /assets/page.js'); }
-    render(<MemoryRouter><RouteContentBoundary><ChunkFailure /></RouteContentBoundary></MemoryRouter>);
+    render(<MemoryRouter><RouteContentBoundary onReload={reload}><ChunkFailure /></RouteContentBoundary></MemoryRouter>);
     expect(reload).not.toHaveBeenCalled();
     const reloadButton = screen.getByRole('button', { name: 'Tải lại trang' });
-    vi.stubGlobal('window', { location: { reload } });
     fireEvent.click(reloadButton);
-    vi.unstubAllGlobals();
     expect(reload).toHaveBeenCalledOnce();
 });
 

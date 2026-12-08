@@ -544,6 +544,11 @@ describe('outlineAutoSetupService', () => {
             ];
 
             mockTx.council.create.mockResolvedValue({ id: 55, name: 'Hội đồng Tùy chỉnh 1' });
+            mockTx.user.findMany.mockResolvedValue([{ id: 201 }, { id: 202 }, { id: 203 }]);
+            mockTx.topicRegistration.findMany.mockResolvedValue([
+                { id: 1, topic: { mentorId: 901 } },
+                { id: 2, topic: { mentorId: 902 } },
+            ]);
 
             const result = await runAutoOutlineCouncilSetupForSemester(1, { proposedCouncils: proposed }, mockDb);
 
@@ -559,7 +564,12 @@ describe('outlineAutoSetupService', () => {
             });
 
             expect(mockTx.topicRegistration.updateMany).toHaveBeenCalledWith({
-                where: { id: { in: [1, 2] } },
+                where: {
+                    id: { in: [1, 2] },
+                    semesterId: 1,
+                    status: 'BM01_SUBMITTED',
+                    outlineCouncilId: null,
+                },
                 data: { outlineCouncilId: 55 },
             });
 
@@ -586,13 +596,23 @@ describe('outlineAutoSetupService', () => {
             ];
 
             mockTx.council.create.mockResolvedValue({ id: 60, name: 'Hội đồng Xét duyệt Đề cương 1' });
+            mockTx.user.findMany.mockResolvedValue([{ id: 201 }, { id: 202 }, { id: 203 }]);
+            mockTx.topicRegistration.findMany.mockResolvedValue([
+                { id: 10, topic: { mentorId: 901 } },
+                { id: 20, topic: { mentorId: 902 } },
+            ]);
 
             const result = await runAutoOutlineCouncilSetupForSemester(1, { proposedCouncils: proposed }, mockDb);
 
             expect(result.createdCouncils).toBe(1);
             expect(result.assignedStudents).toBe(2);
             expect(mockTx.topicRegistration.updateMany).toHaveBeenCalledWith({
-                where: { id: { in: [10, 20] } },
+                where: {
+                    id: { in: [10, 20] },
+                    semesterId: 1,
+                    status: 'BM01_SUBMITTED',
+                    outlineCouncilId: null,
+                },
                 data: { outlineCouncilId: 60 },
             });
         });

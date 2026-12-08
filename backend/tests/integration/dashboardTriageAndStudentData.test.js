@@ -120,8 +120,8 @@ describe('Integration - Dashboard Student Data Contract & Triage Metric Queries'
         process.env.JWT_SECRET = 'test-jwt-secret';
 
         jwt.verify.mockImplementation((token) => {
-            if (token === studentToken) return { userId: studentUser.id, role: studentUser.role };
-            if (token === adminToken) return { userId: adminUser.id, role: adminUser.role };
+            if (token === studentToken) return { userId: studentUser.id, role: studentUser.role, permissionVersion: studentUser.permissionVersion ?? 1 };
+            if (token === adminToken) return { userId: adminUser.id, role: adminUser.role, permissionVersion: adminUser.permissionVersion ?? 1 };
             throw new Error('invalid token');
         });
 

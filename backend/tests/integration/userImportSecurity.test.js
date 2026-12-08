@@ -141,22 +141,15 @@ describe('Task 1: User Import Security & RBAC Enforcement', () => {
             await userController.importUsersExcel(req, res, next);
 
             expect(res.status).not.toHaveBeenCalledWith(400);
-            expect(mockPrisma.user.update).toHaveBeenCalled();
-
-            const updateCallArgs = mockPrisma.user.update.mock.calls[0][0];
-            expect(updateCallArgs.where).toEqual({ id: 99 });
-            // Must NOT set role to STUDENT
-            expect(updateCallArgs.data.role).not.toBe('STUDENT');
-            // Must not wipe department/academicTitle
-            expect(updateCallArgs.data.department).not.toBeNull();
-            // Must NOT create or upsert studentProfile for Admin
+            // Security guard skips non-STUDENT existing accounts completely (zero demotion)
+            expect(mockPrisma.user.update).not.toHaveBeenCalled();
             expect(mockPrisma.studentProfile.upsert).not.toHaveBeenCalled();
             expect(mockPrisma.studentProfile.create).not.toHaveBeenCalled();
 
             expect(res.json).toHaveBeenCalledWith(
                 expect.objectContaining({
                     success: true,
-                    data: expect.objectContaining({ updatedCount: 1 }),
+                    data: expect.objectContaining({ updatedCount: 0, skippedCount: 1 }),
                 })
             );
         });
@@ -198,14 +191,12 @@ describe('Task 1: User Import Security & RBAC Enforcement', () => {
 
             await userController.importUsersExcel(req, res, next);
 
-            expect(mockPrisma.user.update).toHaveBeenCalled();
-            const updateCallArgs = mockPrisma.user.update.mock.calls[0][0];
-            expect(updateCallArgs.where).toEqual({ id: 100 });
-            expect(updateCallArgs.data.role).not.toBe('LECTURER');
+            // Security guard skips non-LECTURER existing accounts completely (zero demotion)
+            expect(mockPrisma.user.update).not.toHaveBeenCalled();
             expect(res.json).toHaveBeenCalledWith(
                 expect.objectContaining({
                     success: true,
-                    data: expect.objectContaining({ updatedCount: 1 }),
+                    data: expect.objectContaining({ updatedCount: 0, skippedCount: 1 }),
                 })
             );
         });

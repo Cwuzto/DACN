@@ -1,1 +1,0 @@
-require('../security/routeAuthorizationCoverage.test');

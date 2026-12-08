@@ -33,6 +33,19 @@ describe('Task 3: ScoreBook Rubric Pin Recovery & Council Lock Synchronization (
 
     beforeEach(() => {
         mockTx = {
+            user: {
+                findUnique: jest.fn().mockResolvedValue({
+                    id: 1,
+                    role: 'ADMIN',
+                    department: 'Viện Công nghệ Số',
+                    permissionGroups: [{
+                        permissionGroup: {
+                            code: 'VIEN_TRUONG',
+                            permissions: [{ permission: { code: 'DEFENSE_SCOREBOOK_RETURN' } }],
+                        },
+                    }],
+                }),
+            },
             topicRegistration: {
                 findUnique: jest.fn(),
                 findMany: jest.fn(),
@@ -122,6 +135,7 @@ describe('Task 3: ScoreBook Rubric Pin Recovery & Council Lock Synchronization (
         };
 
         mockTx.topicRegistration.findUnique.mockResolvedValue(registration);
+        mockTx.topicRegistration.findMany.mockResolvedValue([{ id: 100, status: 'DEFENSE_READY', defenseResult: null }]);
         mockTx.rubricVersion.findUnique.mockImplementation(async ({ where }) => {
             if (where.id === 2 || where.version === 'v2') return rubricV2;
             return null; // v1 does NOT exist!
@@ -295,6 +309,7 @@ describe('Task 3: ScoreBook Rubric Pin Recovery & Council Lock Synchronization (
         };
 
         mockTx.topicRegistration.findUnique.mockResolvedValue(registration);
+        mockTx.topicRegistration.findMany.mockResolvedValue([{ id: 101, status: 'DEFENSE_READY', defenseResult: registration.defenseResult }]);
         mockTx.rubricVersion.findUnique.mockImplementation(async ({ where }) => {
             if (where.id === 2 || where.version === 'v2') return rubricV2;
             return null;

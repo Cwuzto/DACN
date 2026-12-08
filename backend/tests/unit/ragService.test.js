@@ -284,17 +284,43 @@ describe('ragService.js - Academic Knowledge RAG Engine', () => {
       expect(results[1].id).toBe('l_questions');
     });
 
-    it('should return empty array gracefully when embedFn fails', async () => {
+    it('should fall back to RBAC-safe keyword retrieval when embedFn fails', async () => {
       const failingEmbedFn = jest.fn().mockRejectedValue(new Error('Ollama service down'));
 
-      const results = await ragService.retrieveRelevantChunks({
+      const matched = await ragService.retrieveRelevantChunks({
         query: 'Đổi tên đề tài',
         userRole: 'STUDENT',
         embedFn: failingEmbedFn,
         chunks: mockChunks,
       });
 
-      expect(results).toEqual([]);
+      expect(matched.length).toBeGreaterThan(0);
+      expect(matched.every((r) => r.roleScope === 'STUDENT')).toBe(true);
+      expect(matched[0].id).toBe('s_bm02a');
+      expect(matched[0].retrievalMethod).toBe('keyword_fallback');
+
+      const unmatched = await ragService.retrieveRelevantChunks({
+        query: 'xyzzyx_khong_ton_tai',
+        userRole: 'STUDENT',
+        embedFn: failingEmbedFn,
+        chunks: mockChunks,
+      });
+      expect(unmatched).toEqual([]);
+    });
+
+    it('should retrieve updated regulation chunks across roles using keyword/synonym matching', () => {
+      const allChunks = ragService.chunkKnowledgeBase();
+      const studentChunks = ragService.filterChunksByRole(allChunks, 'STUDENT');
+      const adminChunks = ragService.filterChunksByRole(allChunks, 'ADMIN');
+
+      const appealHits = ragService.retrieveChunksByKeyword('Khiếu nại quá hạn ký mốc tiến độ?', studentChunks, 3);
+      expect(appealHits.map((c) => c.id)).toContain('student_stage_3_checkpoint_appeal');
+
+      const clearanceHits = ragService.retrieveChunksByKeyword('Nộp lưu chiểu và giấy xác nhận?', studentChunks, 3);
+      expect(clearanceHits.some((c) => c.id === 'student_stage_6_post_defense' || c.id === 'student_stage_6_clearance_certificate')).toBe(true);
+
+      const pubHits = ragService.retrieveChunksByKeyword('Công bố kết quả bảo vệ chính thức?', adminChunks, 3);
+      expect(pubHits.some((c) => c.id === 'admin_result_publication_and_clearance' || c.id === 'student_stage_5_defense_council')).toBe(true);
     });
 
     it('should return empty array if query is empty or whitespace', async () => {
@@ -353,6 +379,9 @@ describe('ragService.js - Academic Knowledge RAG Engine', () => {
       if (fs.existsSync(testIndexPath)) {
         fs.unlinkSync(testIndexPath);
       }
+      if (fs.existsSync(`${testIndexPath}.meta.json`)) {
+        fs.unlinkSync(`${testIndexPath}.meta.json`);
+      }
     });
 
     it('should save and load precomputed index accurately', () => {
@@ -372,6 +401,28 @@ describe('ragService.js - Academic Knowledge RAG Engine', () => {
 
       const loaded = ragService.loadPrecomputedIndex(testIndexPath);
       expect(loaded).toEqual(sampleData);
+    });
+
+    it('should detect stale index when docsHash mismatches', () => {
+      const sampleData = [
+        {
+          id: 'stale_chunk',
+          title: 'Stale',
+          stage: 1,
+          roleScope: 'STUDENT',
+          text: 'Outdated text',
+          embedding: [0.1, 0.2, 0.3],
+        },
+      ];
+      ragService.savePrecomputedIndex(sampleData, testIndexPath, {
+        docsHash: 'outdated-hash',
+        count: 1,
+        dimensions: 3,
+        provider: 'test',
+      });
+      const freshness = ragService.checkIndexFreshness(testIndexPath);
+      expect(freshness.fresh).toBe(false);
+      expect(freshness.reason).toBe('DOCS_HASH_MISMATCH');
     });
 
     it('should return null when file does not exist', () => {

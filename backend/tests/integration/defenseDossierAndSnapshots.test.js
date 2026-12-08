@@ -145,6 +145,8 @@ describe('Task 3: 6-Document Defense Dossier, Multi-Version Uploads, 00:00 Defen
 
     beforeEach(() => {
         jest.clearAllMocks();
+        jest.useFakeTimers({ doNotFake: ['nextTick', 'setImmediate', 'setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] });
+        jest.setSystemTime(new Date('2026-11-15T10:00:00+07:00'));
         process.env.JWT_SECRET = 'test-secret';
         versionsStore = [];
         snapshotsStore = [];
@@ -335,6 +337,10 @@ describe('Task 3: 6-Document Defense Dossier, Multi-Version Uploads, 00:00 Defen
             if (where.registrationId === 100) return sampleRegistration.bm04Evaluation;
             return null;
         });
+    });
+
+    afterEach(() => {
+        jest.useRealTimers();
     });
 
     it('1. Student uploads REPORT_WORD, REPORT_PDF, DEMO_VIDEO, SLIDE_PPTX across multiple versions (v1, v2) with SHA-256 checksum and versionNumber without overwriting v1, and replacing one file type does not require re-uploading the other three', async () => {
@@ -533,7 +539,8 @@ describe('Task 3: 6-Document Defense Dossier, Multi-Version Uploads, 00:00 Defen
             status: 409,
         }));
 
-        // Testing HTTP endpoint for 409
+        // Testing HTTP endpoint for 409 (server uses system clock, ignoring client-supplied now)
+        jest.setSystemTime(windowClosedTime);
         const httpRes = await request(app)
             .post('/api/archives/registration/100/files')
             .set('Authorization', 'Bearer student-token')

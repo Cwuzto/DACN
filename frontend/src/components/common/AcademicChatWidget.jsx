@@ -17,7 +17,8 @@ import {
     UserOutlined,
     UpOutlined,
     DownOutlined,
-    ArrowRightOutlined
+    ArrowRightOutlined,
+    StopOutlined
 } from '@ant-design/icons';
 import aiService from '../../services/aiService';
 import useAuth from '../../hooks/useAuth';
@@ -158,6 +159,13 @@ export default function AcademicChatWidget() {
     const [quickQuestions, setQuickQuestions] = useState(() => getRoleQuickQuestions(user?.role));
     const messagesEndRef = useRef(null);
     const inputRef = useRef(null);
+    const abortControllerRef = useRef(null);
+
+    useEffect(() => {
+        return () => {
+            abortControllerRef.current?.abort();
+        };
+    }, []);
 
     // Synchronize quick questions whenever user role changes
     useEffect(() => {
@@ -189,6 +197,10 @@ export default function AcademicChatWidget() {
         }
     };
 
+    const handleStop = () => {
+        abortControllerRef.current?.abort();
+    };
+
     const handleSend = async (questionText) => {
         const query = (typeof questionText === 'string' ? questionText : inputValue).trim();
         if (!query || loading) return;
@@ -214,50 +226,155 @@ export default function AcademicChatWidget() {
                 content: m.text
             }));
 
-        try {
-            const res = await aiService.chatRegulation({
-                message: query,
-                history
+        const controller = new AbortController();
+        abortControllerRef.current = controller;
+        const botMsgId = `bot-${Date.now()}`;
+        const botTime = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+        let rawStreamedReply = '';
+        let streamMeta = {};
+        let hasCreatedBotMsg = false;
+
+        const upsertBotMessage = (patch) => {
+            setMessages((prev) => {
+                const exists = prev.some((m) => m.id === botMsgId);
+                if (!exists) {
+                    return [
+                        ...prev,
+                        {
+                            id: botMsgId,
+                            sender: 'bot',
+                            text: '',
+                            provider: 'academic_assistant',
+                            relatedRegulations: streamMeta.relatedRegulations || [],
+                            suggestedActions: streamMeta.suggestedActions || [],
+                            time: botTime,
+                            ...patch,
+                        },
+                    ];
+                }
+                return prev.map((m) => (m.id === botMsgId ? { ...m, ...patch } : m));
             });
+        };
 
-            if (res?.success && res.data) {
-                const rawReply = String(res.data.reply || '');
-                const cleanReply = sanitizeChatbotResponse(rawReply);
+        try {
+            if (typeof aiService.chatRegulationStream === 'function') {
+                const finalData = await aiService.chatRegulationStream(
+                    { message: query, history },
+                    {
+                        signal: controller.signal,
+                        onMeta: (meta) => {
+                            streamMeta = meta || {};
+                            if (Array.isArray(streamMeta.suggestedQuickQuestions) && streamMeta.suggestedQuickQuestions.length > 0) {
+                                setQuickQuestions(streamMeta.suggestedQuickQuestions);
+                            }
+                        },
+                        onToken: (delta) => {
+                            rawStreamedReply += delta;
+                            hasCreatedBotMsg = true;
+                            upsertBotMessage({
+                                text: sanitizeChatbotResponse(rawStreamedReply) || '...',
+                                isStreaming: true,
+                            });
+                        },
+                        onDone: (data) => {
+                            const finalText = sanitizeChatbotResponse(String(data?.reply || rawStreamedReply || ''));
+                            hasCreatedBotMsg = true;
+                            upsertBotMessage({
+                                text: finalText || 'Không có phản hồi từ hệ thống.',
+                                relatedRegulations: data?.relatedRegulations || streamMeta.relatedRegulations || [],
+                                suggestedActions: Array.isArray(data?.suggestedActions)
+                                    ? data.suggestedActions
+                                    : (streamMeta.suggestedActions || []),
+                                isStreaming: false,
+                            });
+                            if (Array.isArray(data?.suggestedQuickQuestions) && data.suggestedQuickQuestions.length > 0) {
+                                setQuickQuestions(data.suggestedQuickQuestions);
+                            }
+                        },
+                    }
+                );
 
-                const botMsg = {
-                    id: `bot-${Date.now()}`,
-                    sender: 'bot',
-                    text: cleanReply || 'Không có phản hồi từ hệ thống.',
-                    provider: 'academic_assistant',
-                    relatedRegulations: res.data.relatedRegulations || [],
-                    suggestedActions: Array.isArray(res.data.suggestedActions) ? res.data.suggestedActions : [],
-                    time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-                };
-
-                setMessages((prev) => [...prev, botMsg]);
-
-                if (Array.isArray(res.data.suggestedQuickQuestions) && res.data.suggestedQuickQuestions.length > 0) {
-                    setQuickQuestions(res.data.suggestedQuickQuestions);
+                if (!hasCreatedBotMsg && finalData) {
+                    const cleanReply = sanitizeChatbotResponse(String(finalData.reply || ''));
+                    upsertBotMessage({
+                        text: cleanReply || 'Không có phản hồi từ hệ thống.',
+                        relatedRegulations: finalData.relatedRegulations || [],
+                        suggestedActions: Array.isArray(finalData.suggestedActions) ? finalData.suggestedActions : [],
+                        isStreaming: false,
+                    });
+                } else if (!hasCreatedBotMsg && !controller.signal.aborted) {
+                    const fallbackRes = await aiService.chatRegulation({ message: query, history });
+                    if (fallbackRes?.success && fallbackRes.data) {
+                        const cleanReply = sanitizeChatbotResponse(String(fallbackRes.data.reply || ''));
+                        upsertBotMessage({
+                            text: cleanReply || 'Không có phản hồi từ hệ thống.',
+                            relatedRegulations: fallbackRes.data.relatedRegulations || [],
+                            suggestedActions: Array.isArray(fallbackRes.data.suggestedActions) ? fallbackRes.data.suggestedActions : [],
+                            isStreaming: false,
+                        });
+                        if (Array.isArray(fallbackRes.data.suggestedQuickQuestions) && fallbackRes.data.suggestedQuickQuestions.length > 0) {
+                            setQuickQuestions(fallbackRes.data.suggestedQuickQuestions);
+                        }
+                    } else {
+                        throw new Error(fallbackRes?.message || 'Không nhận được phản hồi từ hệ thống.');
+                    }
                 }
             } else {
-                throw new Error(res?.message || 'Lỗi xử lý phản hồi');
+                const res = await aiService.chatRegulation({
+                    message: query,
+                    history
+                });
+
+                if (res?.success && res.data) {
+                    const rawReply = String(res.data.reply || '');
+                    const cleanReply = sanitizeChatbotResponse(rawReply);
+
+                    const botMsg = {
+                        id: botMsgId,
+                        sender: 'bot',
+                        text: cleanReply || 'Không có phản hồi từ hệ thống.',
+                        provider: 'academic_assistant',
+                        relatedRegulations: res.data.relatedRegulations || [],
+                        suggestedActions: Array.isArray(res.data.suggestedActions) ? res.data.suggestedActions : [],
+                        time: botTime
+                    };
+
+                    setMessages((prev) => [...prev, botMsg]);
+
+                    if (Array.isArray(res.data.suggestedQuickQuestions) && res.data.suggestedQuickQuestions.length > 0) {
+                        setQuickQuestions(res.data.suggestedQuickQuestions);
+                    }
+                } else {
+                    throw new Error(res?.message || 'Lỗi xử lý phản hồi');
+                }
             }
         } catch (error) {
-            const errorMsg = {
-                id: `bot-err-${Date.now()}`,
-                sender: 'bot',
-                text: error?.message || 'Trợ lý hiện chưa thể tra cứu thông tin này. Vui lòng tham khảo Sổ tay Đồ án tốt nghiệp của Viện hoặc liên hệ Giáo vụ.',
-                provider: 'academic_assistant',
-                relatedRegulations: ['Sổ tay Đồ án Tốt nghiệp'],
-                time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-            };
-            setMessages((prev) => [...prev, errorMsg]);
+            const isAborted = controller.signal.aborted || error?.name === 'AbortError' || error?.code === 'ERR_CANCELED';
+            if (isAborted) {
+                if (hasCreatedBotMsg) {
+                    upsertBotMessage({ isStreaming: false });
+                }
+            } else {
+                const errorMsg = {
+                    id: `bot-err-${Date.now()}`,
+                    sender: 'bot',
+                    text: error?.message || 'Trợ lý hiện chưa thể tra cứu thông tin này. Vui lòng tham khảo Sổ tay Đồ án tốt nghiệp của Viện hoặc liên hệ Giáo vụ.',
+                    provider: 'academic_assistant',
+                    relatedRegulations: ['Sổ tay Đồ án Tốt nghiệp'],
+                    time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+                };
+                setMessages((prev) => [...prev, errorMsg]);
+            }
         } finally {
+            if (abortControllerRef.current === controller) {
+                abortControllerRef.current = null;
+            }
             setLoading(false);
         }
     };
 
     const handleReset = () => {
+        abortControllerRef.current?.abort();
         setMessages([INITIAL_MESSAGE]);
         setQuickQuestions(getRoleQuickQuestions(user?.role));
         antdMessage.info('Đã làm mới phiên tư vấn');
@@ -465,8 +582,8 @@ export default function AcademicChatWidget() {
                             );
                         })}
 
-                        {/* Modern Typing / Thinking Indicator */}
-                        {loading && (
+                        {/* Modern Typing / Thinking Indicator (hidden once streaming tokens appear) */}
+                        {loading && !messages.some((m) => m.isStreaming) && (
                             <div className="flex flex-col items-start animate-in fade-in duration-200">
                                 <div className="rounded-2xl rounded-tl-xs p-3.5 max-w-[85%] bg-white text-slate-600 border border-slate-200/90 shadow-sm flex items-center space-x-3">
                                     <div className="flex space-x-1">
@@ -540,16 +657,26 @@ export default function AcademicChatWidget() {
                                 className="rounded-xl text-xs sm:text-sm !py-2 !px-3 border-slate-200 focus:!border-teal-600 focus:!ring-1 focus:!ring-teal-600/20"
                                 maxLength={500}
                             />
-                            <Button
-                                type="primary"
-                                icon={<SendOutlined />}
-                                onClick={() => handleSend(inputValue)}
-                                loading={loading}
-                                disabled={!inputValue.trim() || loading}
-                                className="!bg-teal-700 hover:!bg-teal-800 !font-medium !h-9 !px-4 !rounded-xl !shadow-sm flex items-center justify-center transition-all shrink-0"
-                            >
-                                Gửi
-                            </Button>
+                            {loading ? (
+                                <Button
+                                    danger
+                                    icon={<StopOutlined />}
+                                    onClick={handleStop}
+                                    className="!font-medium !h-9 !px-4 !rounded-xl !shadow-sm flex items-center justify-center transition-all shrink-0"
+                                >
+                                    Dừng
+                                </Button>
+                            ) : (
+                                <Button
+                                    type="primary"
+                                    icon={<SendOutlined />}
+                                    onClick={() => handleSend(inputValue)}
+                                    disabled={!inputValue.trim()}
+                                    className="!bg-teal-700 hover:!bg-teal-800 !font-medium !h-9 !px-4 !rounded-xl !shadow-sm flex items-center justify-center transition-all shrink-0"
+                                >
+                                    Gửi
+                                </Button>
+                            )}
                         </div>
                         <div className="flex justify-between items-center text-[10px] text-slate-400 px-1">
                             <span>Nhấn Enter để gửi</span>

@@ -8,15 +8,10 @@ import BM02APrintSheet from '../src/components/prints/BM02APrintSheet.jsx';
 import BM03PrintSheet from '../src/components/prints/BM03PrintSheet.jsx';
 import BM04PrintSheet from '../src/components/prints/BM04PrintSheet.jsx';
 import BM05PrintSheet from '../src/components/prints/BM05PrintSheet.jsx';
-import AcademicDossierDrawer from '../src/components/prints/AcademicDossierDrawer.jsx';
+import AcademicFormPrintModal from '../src/components/prints/AcademicFormPrintModal.jsx';
 import AppQueryProvider from '../src/providers/AppQueryProvider.jsx';
 import { createAppQueryClient } from '../src/query/queryClient.js';
 import useAuthStore from '../src/stores/authStore.js';
-import taskService from '../src/services/taskService.js';
-import meetingLogService from '../src/services/meetingLogService.js';
-import evaluationService from '../src/services/evaluationService.js';
-import registrationService from '../src/services/registrationService.js';
-import outlineService from '../src/services/outlineService.js';
 
 let client;
 
@@ -68,7 +63,6 @@ test('BM02PrintSheet renders submission fixture without fake student defaults or
         },
     };
     const submission = {
-        id: 901,
         versionNo: 1,
         title: 'Ứng dụng thị giác máy tính nhận diện biển số',
         objectives: 'Xây dựng pipeline nhận diện thời gian thực.',
@@ -86,10 +80,9 @@ test('BM02PrintSheet renders submission fixture without fake student defaults or
     expect(text).toContain('Bình Phước');
     expect(text).not.toContain('D22CNTT01');
     expect(text).not.toContain('2022 - 2026');
-    expect(text).not.toContain('TP. Hồ Chí Minh');
     expect(text).not.toContain('Đã xác thực');
     expect(text).not.toContain('Đã ký');
-    expect(text).toContain('Chờ xác nhận');
+    expect(text).not.toContain('ĐÃ XÁC NHẬN ĐIỆN TỬ');
 });
 
 test('BM03PrintSheet does not fabricate sample meetings or default passed checkpoints when unfinalized', () => {
@@ -167,33 +160,54 @@ test('BM02APrintSheet and BM04PrintSheet omit fake class and fake default review
     expect(bm04.container.textContent).not.toContain('☑');
 });
 
-test('AcademicDossierDrawer separates BM01 PDF action and blocks printing unpublished BM05 / unfinalized BM03', async () => {
-    vi.spyOn(taskService, 'getTasksByRegistration').mockResolvedValue({ success: true, data: [] });
-    vi.spyOn(meetingLogService, 'getMeetingLogs').mockResolvedValue({ success: true, data: [] });
-    vi.spyOn(evaluationService, 'getCheckpointEvaluations').mockResolvedValue({ success: true, data: [] });
-    vi.spyOn(evaluationService, 'getBM03Record').mockResolvedValue({ success: true, data: null });
-    vi.spyOn(evaluationService, 'getBM04Record').mockResolvedValue({ success: true, data: null });
-    vi.spyOn(registrationService, 'getTitleAdjustmentsByRegistration' in registrationService ? 'getTitleAdjustmentsByRegistration' : 'getPendingTitleAdjustments').mockResolvedValue({ success: true, data: [] });
-    vi.spyOn(outlineService, 'getMyOutline').mockResolvedValue({ success: true, data: null });
-
+test('AcademicFormPrintModal blocks printing when canPrint is false and triggers onPrint when allowed', async () => {
     const registration = {
         id: 301,
         status: 'IN_PROGRESS_BM03',
         student: { fullName: 'Ngô Thanh Tùng', code: '2224802010333' },
         topic: { id: 12, title: 'Hệ thống kiểm thử tự động', mentor: { fullName: 'TS. Lê An' } },
     };
+    const onPrint = vi.fn();
 
-    renderWithProviders(<AcademicDossierDrawer open onClose={() => {}} registration={registration} />);
+    const { rerender } = renderWithProviders(
+        <AcademicFormPrintModal
+            open
+            onClose={() => {}}
+            documentCode="BM05"
+            title="Biên bản bảo vệ"
+            canPrint={false}
+            printBlockedReason="Biên bản BM05 chưa được công bố chính thức."
+            onPrint={onPrint}
+        >
+            <BM05PrintSheet registration={registration} summaryRecord={{}} />
+        </AcademicFormPrintModal>
+    );
 
-    // Must clearly state BM01 is a separate PDF action
-    expect(await screen.findByText(/BM01.*PDF riêng/i)).toBeInTheDocument();
+    expect(await screen.findByText(/Biên bản BM05 chưa được công bố chính thức/i)).toBeInTheDocument();
+    const blockedPrintBtn = screen.getByRole('button', { name: /In văn bản/i });
+    expect(blockedPrintBtn).toBeDisabled();
 
-    // Switch to BM05 tab (unpublished) -> Print current button must be disabled
-    await userEvent.click(screen.getByRole('tab', { name: /BM05/i }));
-    const printCurrentBtn = screen.getByRole('button', { name: /In biểu mẫu này/i });
-    expect(printCurrentBtn).toBeDisabled();
+    rerender(
+        <ConfigProvider theme={{ token: { motion: false } }}>
+            <AppQueryProvider client={client}>
+                <MemoryRouter>
+                    <AcademicFormPrintModal
+                        open
+                        onClose={() => {}}
+                        documentCode="BM03"
+                        title="Phiếu theo dõi tiến độ"
+                        canPrint={true}
+                        onPrint={onPrint}
+                    >
+                        <BM03PrintSheet registration={registration} meetingLogs={[]} bm03Record={null} checkpoints={{}} />
+                    </AcademicFormPrintModal>
+                </MemoryRouter>
+            </AppQueryProvider>
+        </ConfigProvider>
+    );
 
-    // Switch to BM03 tab (unfinalized) -> Print current button must be disabled
-    await userEvent.click(screen.getByRole('tab', { name: /BM03/i }));
-    expect(screen.getByRole('button', { name: /In biểu mẫu này/i })).toBeDisabled();
+    const printBtn = screen.getByRole('button', { name: /In văn bản/i });
+    expect(printBtn).toBeEnabled();
+    await userEvent.click(printBtn);
+    expect(onPrint).toHaveBeenCalledTimes(1);
 });

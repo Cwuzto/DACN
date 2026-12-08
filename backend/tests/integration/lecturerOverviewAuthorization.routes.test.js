@@ -94,8 +94,8 @@ describe('Integration - Lecturer Unified Overview Authorization', () => {
         prisma.academicDelegation.findFirst.mockResolvedValue(null);
 
         jwt.verify.mockImplementation((token) => {
-            if (token === 'gvhd-token') return { userId: 77, role: 'LECTURER' };
-            if (token === 'director-token') return { userId: 88, role: 'LECTURER' };
+            if (token === 'gvhd-token') return { userId: 77, role: 'LECTURER', permissionVersion: 1 };
+            if (token === 'director-token') return { userId: 88, role: 'LECTURER', permissionVersion: 1 };
             throw new Error('invalid token');
         });
     });

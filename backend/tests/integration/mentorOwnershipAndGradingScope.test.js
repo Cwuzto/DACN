@@ -115,7 +115,7 @@ describe('Task 2: Lecturer Workflow Specialist - Ownership & Grading Scope', () 
     beforeEach(() => {
         jest.clearAllMocks();
         process.env.JWT_SECRET = 'test-secret-key';
-        jwt.verify.mockImplementation((token) => ({ userId: Number(token) }));
+        jwt.verify.mockImplementation((token) => ({ userId: Number(token), permissionVersion: 1 }));
         prisma.academicDelegation.findMany.mockResolvedValue([]);
     });
 
@@ -211,8 +211,8 @@ describe('Task 2: Lecturer Workflow Specialist - Ownership & Grading Scope', () 
             // First condition: Lecturer is in council or defenseCouncil
             expect(where.AND[0]).toEqual({
                 OR: [
-                    { council: { members: { some: { lecturerId } } } },
-                    { defenseCouncil: { members: { some: { lecturerId } } } },
+                    { council: { members: { some: { lecturerId, isActive: true } } } },
+                    { defenseCouncil: { members: { some: { lecturerId, isActive: true } } } },
                 ],
             });
 
@@ -254,8 +254,8 @@ describe('Task 2: Lecturer Workflow Specialist - Ownership & Grading Scope', () 
             expect(where.AND).toHaveLength(1);
             expect(where.AND[0]).toEqual({
                 OR: [
-                    { council: { members: { some: { lecturerId } } } },
-                    { defenseCouncil: { members: { some: { lecturerId } } } },
+                    { council: { members: { some: { lecturerId, isActive: true } } } },
+                    { defenseCouncil: { members: { some: { lecturerId, isActive: true } } } },
                 ],
             });
         });

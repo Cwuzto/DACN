@@ -971,6 +971,10 @@ describe('BM02 to BM04 Academic Lifecycle Full End-to-End Integration Test', () 
                 },
             };
 
+            mockTopicRegistration.findUnique.mockResolvedValue({
+                ...baseRegistration,
+                status: 'IN_PROGRESS_BM03',
+            });
             mockBM03ProgressRecord.findUnique.mockResolvedValue(baseBM03Record);
             mockBM03ProgressRecord.findFirst.mockResolvedValue(baseBM03Record);
 
@@ -1085,7 +1089,7 @@ describe('BM02 to BM04 Academic Lifecycle Full End-to-End Integration Test', () 
             // -------------------------------------------------------------
             // Step 10: Advisor signs whole BM03 & Student acknowledges (AC11)
             // -------------------------------------------------------------
-            const wholeSignTime = new Date('2026-11-28T10:00:00Z');
+            const wholeSignTime = new Date('2026-12-07T10:00:00Z');
             const expected48hStudentAckDeadline = new Date(wholeSignTime.getTime() + 48 * 3600 * 1000);
 
             mockBM03ProgressRecord.findUnique.mockResolvedValue({
@@ -1133,7 +1137,7 @@ describe('BM02 to BM04 Academic Lifecycle Full End-to-End Integration Test', () 
                 studentId,
                 action: 'ACKNOWLEDGED_WITH_COMMENT',
                 comment: 'Em xin cảm ơn thầy đã tận tình hướng dẫn.',
-            }, { now: new Date('2026-11-29T08:00:00Z') });
+            }, { now: new Date('2026-12-08T08:00:00Z') });
 
             expect(ackRes.studentAckStatus).toBe('ACKNOWLEDGED_WITH_COMMENT');
             expect(mockTopicRegistration.update).toHaveBeenCalledWith(expect.objectContaining({

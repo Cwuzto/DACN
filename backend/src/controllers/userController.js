@@ -1393,6 +1393,7 @@ const importUsersExcel = async (req, res, next) => {
             // 100% valid: Commit all Users and StudentProfiles atomically
             let createdCount = 0;
             let updatedCount = 0;
+            let skippedCount = 0;
 
             await prisma.$transaction(async (tx) => {
                 for (const row of parsedStudentRows) {
@@ -1475,12 +1476,12 @@ const importUsersExcel = async (req, res, next) => {
 
             return res.json({
                 success: true,
-                message: `Import hoàn tất: Tạo mới ${createdCount}, Cập nhật ${updatedCount}, Bỏ qua 0, Lỗi 0`,
+                message: `Import hoàn tất: Tạo mới ${createdCount}, Cập nhật ${updatedCount}, Bỏ qua ${skippedCount}, Lỗi 0`,
                 data: {
                     total: items.length,
                     createdCount,
                     updatedCount,
-                    skippedCount: 0,
+                    skippedCount,
                     errors: [],
                 },
             });

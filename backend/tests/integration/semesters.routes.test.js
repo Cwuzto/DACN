@@ -41,8 +41,18 @@ const mockUser = {
     findUnique: jest.fn(),
 };
 
+const mockStoredAsset = {
+    findUnique: jest.fn().mockImplementation(async ({ where }) => ({
+        id: where?.id || 'asset-bm01-tpl',
+        status: 'ACTIVE',
+        ownerUserId: 1,
+        uploadedById: 1,
+    })),
+};
+
 const mockPrisma = {
     user: mockUser,
+    storedAsset: mockStoredAsset,
     semester: mockSemester,
     projectCatalog: mockProjectCatalog,
     topic: mockTopic,

@@ -289,25 +289,39 @@ describe('studentDashboardActionService - buildStudentNextAction', () => {
         });
     });
 
-    test.each(['BM03_PASSED', 'BM04_REVIEW'])(
-        '%s returns waiting for BM04 with canAct: false',
-        (status) => {
-            const action = buildStudentNextAction({
-                registration: { id: 18, status },
-                semester: baseSemester,
-                tasks: [],
-                allowedActions: [],
-                now,
-            });
+    test('BM03_PASSED returns PRE_DEFENSE with canAct: true', () => {
+        const action = buildStudentNextAction({
+            registration: { id: 18, status: 'BM03_PASSED' },
+            semester: baseSemester,
+            tasks: [],
+            allowedActions: [],
+            now,
+        });
 
-            expect(action).toMatchObject({
-                kind: 'WAIT_BM04_EVALUATION',
-                target: null,
-                sourceStatus: status,
-                canAct: false,
-            });
-        }
-    );
+        expect(action).toMatchObject({
+            kind: 'PRE_DEFENSE',
+            target: '/student/submissions?work=PRE_DEFENSE',
+            sourceStatus: 'BM03_PASSED',
+            canAct: true,
+        });
+    });
+
+    test('BM04_REVIEW returns waiting for BM04 with canAct: false', () => {
+        const action = buildStudentNextAction({
+            registration: { id: 18, status: 'BM04_REVIEW' },
+            semester: baseSemester,
+            tasks: [],
+            allowedActions: [],
+            now,
+        });
+
+        expect(action).toMatchObject({
+            kind: 'WAIT_BM04_EVALUATION',
+            target: null,
+            sourceStatus: 'BM04_REVIEW',
+            canAct: false,
+        });
+    });
 
     test('DEFENSE_READY returns PRE_DEFENSE with semester defenseDate and never leaks unpublished scores', () => {
         const action = buildStudentNextAction({

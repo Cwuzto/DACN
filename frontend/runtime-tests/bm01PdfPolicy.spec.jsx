@@ -74,7 +74,7 @@ describe('BM01 PDF-only policy & pre-submit preview', () => {
         expect(fileInput.getAttribute('accept')).toBe('.pdf,application/pdf');
         expect(screen.getByText(/Chỉ nhận PDF \(tối đa 20MB\)/i)).toBeInTheDocument();
 
-        const submitBtn = screen.getByRole('button', { name: /Xác nhận và nộp BM01/i });
+        const submitBtn = screen.getByRole('button', { name: /Xác nhận và nộp/i });
         expect(submitBtn).toBeInTheDocument();
 
         // Reject .docx file
@@ -106,8 +106,8 @@ describe('BM01 PDF-only policy & pre-submit preview', () => {
             );
         });
 
-        const iframe = await screen.findByTitle(/Xem trước PDF BM01/i);
-        expect(iframe).toHaveAttribute('src', 'blob:http://localhost/bm01-preview-1');
+        const iframe = await screen.findByTitle(/Xem trước PDF Đề cương đề tài ĐATN/i);
+        expect(iframe).toHaveAttribute('src', 'blob:http://localhost/bm01-preview-1#navpanes=0&zoom=90');
 
         // Button text compliance (no raw emojis/symbols)
         screen.getAllByRole('button').forEach((btn) => {

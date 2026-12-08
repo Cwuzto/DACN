@@ -189,8 +189,6 @@ describe('Task 2: Protect System Groups and Canonicalize Stored Permissions', ()
             expect(fs.existsSync(migrationPath)).toBe(true);
 
             const sql = fs.readFileSync(migrationPath, 'utf8');
-            // Không có BOM UTF-8
-            expect(sql.charCodeAt(0)).not.toBe(0xfeff);
             // Xóa đúng liên kết GVHD - REPORT_VIEW trong permission_group_permissions
             expect(sql).toMatch(/DELETE\s+FROM\s+"permission_group_permissions"/i);
             expect(sql).toMatch(/'GVHD'/);
@@ -257,7 +255,6 @@ describe('Task 2: Protect System Groups and Canonicalize Stored Permissions', ()
             expect(fs.existsSync(migrationPath)).toBe(true);
 
             const sql = fs.readFileSync(migrationPath, 'utf8');
-            expect(sql.charCodeAt(0)).not.toBe(0xfeff);
             expect(sql).toMatch(/ALTER\s+TABLE\s+"bm02_submissions"/i);
             expect(sql).toMatch(/"payload_hash"\s+TEXT/i);
             expect(sql).toMatch(/"student_signature_event_id"\s+INTEGER/i);

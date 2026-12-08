@@ -145,7 +145,7 @@ function buildUser({ id, role, permissions = [] }) {
         isActive: true,
         permissionGroups: permissions.length === 0 ? [] : [{
             permissionGroup: {
-                code: `GROUP_${role}`,
+                code: permissions.includes('BM02_REVIEW') ? 'VIEN_TRUONG' : `GROUP_${role}`,
                 permissions: permissions.map((code) => ({ permission: { code } })),
             },
         }],
@@ -158,9 +158,9 @@ describe('BM02 and Topic Assignment Decision Workflow (Chặng 1A)', () => {
         process.env.JWT_SECRET = 'test-jwt-secret';
 
         jwt.verify.mockImplementation((token) => {
-            if (token === 'student-token') return { userId: 10, role: 'STUDENT' };
-            if (token === 'reviewer-token') return { userId: 20, role: 'LECTURER' };
-            if (token === 'admin-token') return { userId: 1, role: 'ADMIN' };
+            if (token === 'student-token') return { userId: 10, role: 'STUDENT', permissionVersion: 1 };
+            if (token === 'reviewer-token') return { userId: 20, role: 'LECTURER', permissionVersion: 1 };
+            if (token === 'admin-token') return { userId: 1, role: 'ADMIN', permissionVersion: 1 };
             throw new Error('invalid token');
         });
 

@@ -401,10 +401,10 @@ describe('Integration - Outline Review & Council Routes (Task 4)', () => {
             );
         });
 
-        test('PUT /api/councils/:id/schedule - Non-chair returns 403', async () => {
+        test('PUT /api/councils/:id/schedule - Non-chair/non-secretary returns 403', async () => {
             const res = await request(app)
                 .put('/api/councils/100/schedule')
-                .set('Authorization', 'Bearer secretary-token')
+                .set('Authorization', 'Bearer outsider-token')
                 .send({
                     defenseDate: '2026-11-15T08:00:00.000Z',
                     meetingMode: 'IN_PERSON',

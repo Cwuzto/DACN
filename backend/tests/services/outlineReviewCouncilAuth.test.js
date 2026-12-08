@@ -191,10 +191,11 @@ describe('Outline Review Council Authorization & Query Separation (Task 1)', () 
                             members: {
                                 some: {
                                     lecturerId: 202,
+                                    isActive: true,
                                 },
                             },
                         },
-                        status: { in: ['BM01_SUBMITTED', 'BM01_RESUBMITTED', 'BM01_NEEDS_REVISION', 'BM01_PASSED'] },
+                        status: { notIn: ['REGISTERED', 'PENDING', 'APPROVED', 'REJECTED'] },
                         semesterId: 1,
                     }),
                 })
@@ -233,10 +234,11 @@ describe('Outline Review Council Authorization & Query Separation (Task 1)', () 
                                 some: {
                                     lecturerId: 201,
                                     roleInCouncil: 'CHAIRMAN',
+                                    isActive: true,
                                 },
                             },
                         },
-                        status: { in: ['BM01_SUBMITTED', 'BM01_RESUBMITTED', 'BM01_NEEDS_REVISION', 'BM01_PASSED'] },
+                        status: { notIn: ['REGISTERED', 'PENDING', 'APPROVED', 'REJECTED'] },
                         semesterId: 1,
                     }),
                 })
@@ -260,6 +262,7 @@ describe('Outline Review Council Authorization & Query Separation (Task 1)', () 
                             members: {
                                 some: {
                                     lecturerId: 203,
+                                    isActive: true,
                                 },
                             },
                         },

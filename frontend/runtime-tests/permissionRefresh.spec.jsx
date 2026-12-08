@@ -21,13 +21,17 @@ beforeEach(() => {
     localStorage.clear();
     sessionStorage.clear();
     client = createAppQueryClient();
-    useAuthStore.getState().setAuth('token-v1', initialUser);
+    sessionStorage.setItem('token', 'token-v1');
+    sessionStorage.setItem('user', JSON.stringify(initialUser));
+    useAuthStore.setState({ token: 'token-v1', user: initialUser, isAuthenticated: true });
 });
 
 afterEach(() => {
     cleanup();
     client.clear();
-    useAuthStore.getState().logout();
+    useAuthStore.setState({ token: null, user: null, isAuthenticated: false });
+    localStorage.clear();
+    sessionStorage.clear();
     vi.restoreAllMocks();
 });
 

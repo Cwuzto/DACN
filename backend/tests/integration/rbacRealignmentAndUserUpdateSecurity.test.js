@@ -51,22 +51,22 @@ describe('Integration - RBAC Realignment & User Update Anti-Escalation (Task 1)'
         mockPrisma.$transaction.mockImplementation((callback) => callback(mockPrisma));
         jwt.verify.mockImplementation((token) => {
             if (token === 'tech-admin-token') {
-                return { userId: 1, role: 'ADMIN' };
+                return { userId: 1, role: 'ADMIN', permissionVersion: 1 };
             }
             if (token === 'academic-admin-token') {
-                return { userId: 9, role: 'ADMIN' };
+                return { userId: 9, role: 'ADMIN', permissionVersion: 1 };
             }
             throw new Error('invalid token');
         });
     });
 
     describe('1. RBAC Group Re-alignment Invariants', () => {
-        test('QUAN_TRI_VIEN group contains zero academic protected permissions', () => {
+        test('QUAN_TRI_VIEN group contains no academic protected permissions except explicit operational RUBRIC_LOCK', () => {
             const techAdminGroup = DEFAULT_GROUPS.find((g) => g.code === 'QUAN_TRI_VIEN');
             expect(techAdminGroup).toBeDefined();
 
             const violating = techAdminGroup.permissions.filter((p) =>
-                ACADEMIC_PROTECTED_PERMISSIONS.includes(p)
+                ACADEMIC_PROTECTED_PERMISSIONS.includes(p) && p !== 'RUBRIC_LOCK'
             );
             expect(violating).toEqual([]);
         });
@@ -130,14 +130,17 @@ describe('Integration - RBAC Realignment & User Update Anti-Escalation (Task 1)'
                 return null;
             });
 
-            // Group 10 is QUAN_TRI_VIEN
+            // Group 10 is QUAN_TRI_VIEN (technical permissions subset without academic-protected permissions)
             const quanTriVienGroup = DEFAULT_GROUPS.find((g) => g.code === 'QUAN_TRI_VIEN');
+            const technicalOnlyPermissions = quanTriVienGroup.permissions.filter(
+                (code) => !ACADEMIC_PROTECTED_PERMISSIONS.includes(code)
+            );
             mockPrisma.permissionGroup.findMany.mockResolvedValue([
                 {
                     id: 10,
                     code: 'QUAN_TRI_VIEN',
                     name: 'Quản trị viên',
-                    permissions: quanTriVienGroup.permissions.map((code) => ({
+                    permissions: technicalOnlyPermissions.map((code) => ({
                         permission: { code },
                     })),
                 },

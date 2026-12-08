@@ -196,7 +196,7 @@ const makePermGroup = (code, perms) => [{
     },
 }];
 
-const adminPerms = makePermGroup('ADMIN_GROUP', [
+const adminPerms = makePermGroup('QUAN_TRI_VIEN', [
     'RUBRIC_MANAGE',
     'RUBRIC_LOCK',
     'VIEW_RUBRIC_CONFIG',
@@ -252,10 +252,13 @@ const studentPerms = makePermGroup('STUDENT_GROUP', [
 describe('Task 8: Defense to Completion Full End-to-End Integration Verification', () => {
     beforeEach(() => {
         jest.clearAllMocks();
+        jest.useFakeTimers({ doNotFake: ['nextTick', 'setImmediate', 'setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] });
+        jest.setSystemTime(new Date('2026-11-25T10:00:00+07:00'));
         clearAuthCache();
         process.env.JWT_SECRET = 'test-secret';
 
         prisma.$transaction.mockImplementation(async (cb) => cb(prisma));
+        prisma.user.findMany.mockResolvedValue([]);
         prisma.projectArchive.upsert.mockResolvedValue({ id: 88 });
 
         jwt.verify.mockImplementation((token) => {
@@ -285,6 +288,10 @@ describe('Task 8: Defense to Completion Full End-to-End Integration Verification
             }
             return null;
         });
+    });
+
+    afterEach(() => {
+        jest.useRealTimers();
     });
 
     // ========================================================================

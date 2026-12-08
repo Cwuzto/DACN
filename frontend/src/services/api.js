@@ -8,7 +8,7 @@ const isViteDevBrowser =
     import.meta.env?.MODE !== 'test' &&
     typeof window !== 'undefined';
 
-const API_BASE_URL =
+export const API_BASE_URL =
     (typeof import.meta !== 'undefined' && import.meta.env?.VITE_API_URL) ||
     (isViteDevBrowser ? '/api' : 'http://localhost:5000/api');
 

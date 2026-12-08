@@ -88,19 +88,20 @@ async function seedRagVectors(options = {}) {
 
   for (let i = 0; i < chunks.length; i++) {
     const chunk = chunks[i];
+    const embedInput = chunk.title ? `${chunk.title}\n${chunk.text}` : chunk.text;
     let embedding = null;
 
     if (isOllamaUp) {
       try {
-        embedding = await ollamaProvider.generateEmbedding({ text: chunk.text });
+        embedding = await ollamaProvider.generateEmbedding({ text: embedInput });
       } catch (err) {
         if (!silent) {
           console.warn(`[SEED-RAG] Ollama embed error for chunk ${chunk.id}: ${err.message}. Using fallback vector.`);
         }
-        embedding = generateDeterministicFallbackVector(chunk.text, TARGET_DIMENSIONS);
+        embedding = generateDeterministicFallbackVector(embedInput, TARGET_DIMENSIONS);
       }
     } else {
-      embedding = generateDeterministicFallbackVector(chunk.text, TARGET_DIMENSIONS);
+      embedding = generateDeterministicFallbackVector(embedInput, TARGET_DIMENSIONS);
     }
 
     embeddedChunks.push({
@@ -109,9 +110,16 @@ async function seedRagVectors(options = {}) {
     });
   }
 
-  ragService.savePrecomputedIndex(embeddedChunks, outputPath);
-
   const sampleDim = embeddedChunks[0]?.embedding?.length || 0;
+  const docsHash = ragService.computeDocsFingerprint(chunks);
+
+  ragService.savePrecomputedIndex(embeddedChunks, outputPath, {
+    docsHash,
+    count: embeddedChunks.length,
+    dimensions: sampleDim,
+    provider: providerName,
+    seededAt: new Date().toISOString(),
+  });
 
   if (!silent) {
     console.log(`[SEED-RAG] Successfully indexed ${embeddedChunks.length} chunks with ${sampleDim}-dimensional vectors.`);

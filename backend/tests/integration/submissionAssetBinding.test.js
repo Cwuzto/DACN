@@ -13,7 +13,7 @@ describe('Submission Asset Binding Integration Tests (Task 6)', () => {
 
     const createTestToken = (user) => {
         return jwt.sign(
-            { userId: user.id, id: user.id, role: user.role, email: user.email },
+            { userId: user.id, id: user.id, role: user.role, email: user.email, permissionVersion: user.permissionVersion ?? 1 },
             process.env.JWT_SECRET || 'test-secret',
             { expiresIn: '1h' }
         );

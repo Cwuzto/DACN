@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
@@ -11,6 +11,7 @@ import instituteOperationsService from '../src/services/instituteOperationsServi
 import { semesterService } from '../src/services/semesterService.js';
 import evaluationService from '../src/services/evaluationService.js';
 import delegationService from '../src/services/delegationService.js';
+import api from '../src/services/api.js';
 
 let client;
 
@@ -70,11 +71,14 @@ beforeEach(() => {
     vi.spyOn(instituteOperationsService, 'getOperations').mockResolvedValue(decisionsQueuePayload);
     vi.spyOn(evaluationService, 'approveDefenseResult').mockResolvedValue({ success: true });
     vi.spyOn(delegationService, 'getDelegations').mockResolvedValue({ success: true, data: [] });
+    vi.spyOn(api, 'get').mockResolvedValue({ success: true, data: [] });
 });
 
 afterEach(() => {
+    cleanup();
     client.clear();
     message.destroy();
+    useAuthStore.setState({ user: null, isAuthenticated: false });
     vi.restoreAllMocks();
     vi.unstubAllGlobals();
 });

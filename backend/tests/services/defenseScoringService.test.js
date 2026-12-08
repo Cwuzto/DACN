@@ -569,6 +569,7 @@ describe('defenseScoringService', () => {
     describe('lockDefenseScores', () => {
         it('ném lỗi nếu chưa có điểm thành viên nào', async () => {
             const mockTx = {
+                user: { findUnique: jest.fn().mockResolvedValue({ id: 1, role: 'ADMIN', permissionGroups: ['QUAN_TRI_VIEN'] }) },
                 topicRegistration: {
                     findUnique: jest.fn().mockResolvedValue({
                         id: 100,
@@ -592,6 +593,7 @@ describe('defenseScoringService', () => {
 
         it('INV-04: ném lỗi nếu thiếu điểm của thành viên hội đồng', async () => {
             const mockTx = {
+                user: { findUnique: jest.fn().mockResolvedValue({ id: 1, role: 'ADMIN', permissionGroups: ['QUAN_TRI_VIEN'] }) },
                 topicRegistration: {
                     findUnique: jest.fn().mockResolvedValue({
                         id: 100,
@@ -627,6 +629,7 @@ describe('defenseScoringService', () => {
 
         it('khóa điểm thành công khi đủ 3 thành viên và chuyển AWAITING_FINAL_APPROVAL', async () => {
             const mockTx = {
+                user: { findUnique: jest.fn().mockResolvedValue({ id: 1, role: 'ADMIN', permissionGroups: ['QUAN_TRI_VIEN'] }) },
                 topicRegistration: {
                     findUnique: jest.fn().mockResolvedValue({
                         id: 100,
@@ -682,6 +685,7 @@ describe('defenseScoringService', () => {
 
         it('mở khóa điểm UNLOCK chuyển từ AWAITING_FINAL_APPROVAL về DEFENSE_READY', async () => {
             const mockTx = {
+                user: { findUnique: jest.fn().mockResolvedValue({ id: 1, role: 'ADMIN', permissionGroups: ['QUAN_TRI_VIEN'] }) },
                 topicRegistration: {
                     findUnique: jest.fn().mockResolvedValue({
                         id: 100,

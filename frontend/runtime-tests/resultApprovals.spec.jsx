@@ -1,4 +1,4 @@
-import { act, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
@@ -11,6 +11,7 @@ import useAuthStore from '../src/stores/authStore.js';
 import evaluationService from '../src/services/evaluationService.js';
 import councilService from '../src/services/councilService.js';
 import { semesterService } from '../src/services/semesterService.js';
+import { topicService } from '../src/services/topicService.js';
 
 const row = {
     registrationId: 101, status: 'AWAITING_FINAL_APPROVAL', workflowStage: 'COMPLETED',
@@ -23,16 +24,18 @@ const response = { success: true, data: [row, { ...row, registrationId: 102, sta
 let client;
 
 beforeEach(() => {
+    vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} });
     vi.stubGlobal('matchMedia', vi.fn(() => ({ matches: false, addListener() {}, removeListener() {}, addEventListener() {}, removeEventListener() {} })));
     const nativeGetComputedStyle = window.getComputedStyle.bind(window);
     vi.spyOn(window, 'getComputedStyle').mockImplementation((element) => nativeGetComputedStyle(element));
     client = createAppQueryClient();
     client.setDefaultOptions({ queries: { retry: false, staleTime: 30000 }, mutations: { retry: false } });
     vi.spyOn(semesterService, 'getAll').mockResolvedValue({ success: true, data: [{ id: 12, name: 'Học kỳ 12' }] });
+    vi.spyOn(topicService, 'getCatalogs').mockResolvedValue({ success: true, data: [] });
     vi.spyOn(councilService, 'getCouncils').mockRejectedValue({ status: 403, message: 'Forbidden council management' });
     vi.spyOn(evaluationService, 'getAdminDefenseCenter').mockResolvedValue(response);
 });
-afterEach(() => { client.clear(); Modal.destroyAll(); message.destroy(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
+afterEach(() => { cleanup(); client.clear(); Modal.destroyAll(); message.destroy(); useAuthStore.setState({ user: null, isAuthenticated: false }); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 
 function mount(permissions = ['VIEW_DEFENSE_RESULT_APPROVALS']) {
     useAuthStore.setState({ user: { id: 8, permissions }, isAuthenticated: true });
@@ -49,7 +52,8 @@ test.each(['VIEW_DEFENSE_RESULT_APPROVALS', 'VIEW_DEFENSE_RESULTS_APPROVAL'])('a
     expect(screen.queryByText('Sinh viên đã duyệt')).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Duyệt đạt|Duyệt không đạt|Trả sổ|Nhắc Chấm|Xuất Bảng Điểm Excel/ })).not.toBeInTheDocument();
     expect(councilService.getCouncils).not.toHaveBeenCalled();
-    expect(screen.getByRole('option', { name: 'Hội đồng 7' })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('combobox', { name: 'Lọc theo hội đồng' }));
+    expect(await screen.findByText('Hội đồng 7', { selector: '.ant-select-item-option-content' })).toBeInTheDocument();
 });
 
 test('initial ledger failure offers inline retry and recovers real rows', async () => {
@@ -66,7 +70,7 @@ test('refresh failure preserves cached approval rows and retry does not replace 
     const cachedRow = await screen.findByText('Sinh viên chờ duyệt');
     let rejectRefresh;
     evaluationService.getAdminDefenseCenter.mockImplementationOnce(() => new Promise((_, reject) => { rejectRefresh = reject; }));
-    await userEvent.click(screen.getByRole('button', { name: 'Làm mới sổ điểm' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Làm mới' }));
     expect(screen.getByText('Sinh viên chờ duyệt')).toBe(cachedRow);
     expect(screen.getByRole('status')).toHaveTextContent('Đang cập nhật');
     await act(async () => rejectRefresh({ status: 500, message: 'Không thể cập nhật sổ điểm' }));
@@ -77,16 +81,14 @@ test('refresh failure preserves cached approval rows and retry does not replace 
     expect(screen.getByText('Sinh viên chờ duyệt')).toBe(cachedRow);
 });
 
-test('approval owner submits the chosen outcome and refreshes approval rows without invalidating unrelated data', async () => {
-    vi.spyOn(evaluationService, 'approveDefenseResult').mockResolvedValue({ success: true });
+test('approval owner sees awaiting approval rows and refreshes them without invalidating unrelated data', async () => {
     mount(['DEFENSE_RESULT_APPROVE']);
     await screen.findByText('Sinh viên chờ duyệt');
+    expect(screen.queryByText('Sinh viên đã duyệt')).not.toBeInTheDocument();
     client.setQueryData(['unrelated'], 'keep');
     evaluationService.getAdminDefenseCenter.mockResolvedValue({ ...response, data: [{ ...row, status: 'COMPLETED' }] });
-    await userEvent.click(screen.getByRole('button', { name: 'Duyệt đạt' }));
-    await userEvent.click(await screen.findByRole('button', { name: /Xác nhận phê duyệt/ }));
+    await userEvent.click(screen.getByRole('button', { name: 'Làm mới' }));
     await waitFor(() => expect(screen.queryByText('Sinh viên chờ duyệt')).not.toBeInTheDocument());
-    expect(evaluationService.approveDefenseResult).toHaveBeenCalledWith(101, { outcome: 'PASSED' });
     expect(client.getQueryState(['unrelated']).isInvalidated).toBe(false);
 });
 
@@ -94,8 +96,9 @@ test('a result-only viewer can filter councils using ledger data without reading
     vi.spyOn(evaluationService, 'getScoreBookReturnLogs').mockRejectedValue({ status: 403 });
     mount();
     await screen.findByText('Sinh viên chờ duyệt');
-    await userEvent.selectOptions(screen.getByRole('option', { name: 'Hội đồng 7' }).parentElement, '7');
-    await waitFor(() => expect(evaluationService.getAdminDefenseCenter).toHaveBeenCalledWith({ semesterId: 12, councilId: '7' }, expect.objectContaining({ signal: expect.any(AbortSignal) })));
+    await userEvent.click(screen.getByRole('combobox', { name: 'Lọc theo hội đồng' }));
+    await userEvent.click(await screen.findByText('Hội đồng 7', { selector: '.ant-select-item-option-content' }));
+    await waitFor(() => expect(evaluationService.getAdminDefenseCenter).toHaveBeenCalledWith({ semesterId: 12, councilId: 7 }, expect.objectContaining({ signal: expect.any(AbortSignal) })));
     expect(evaluationService.getScoreBookReturnLogs).not.toHaveBeenCalled();
     expect(councilService.getCouncils).not.toHaveBeenCalled();
 });

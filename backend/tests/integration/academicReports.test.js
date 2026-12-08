@@ -307,12 +307,12 @@ describe('Academic BI & Reporting Hub - Integration Tests', () => {
         process.env.JWT_SECRET = 'test-secret';
 
         jwt.verify.mockImplementation((token) => {
-            if (token === adminToken) return { userId: mockAdminUser.id, role: mockAdminUser.role };
-            if (token === adminNoReportToken) return { userId: mockAdminNoReportUser.id, role: mockAdminNoReportUser.role };
-            if (token === oversightToken) return { userId: mockOversightUser.id, role: mockOversightUser.role };
-            if (token === studentToken) return { userId: mockStudentUser.id, role: mockStudentUser.role };
-            if (token === lecturerToken) return { userId: mockLecturerPlainUser.id, role: mockLecturerPlainUser.role };
-            if (token === reportViewToken) return { userId: mockReportViewOnlyUser.id, role: mockReportViewOnlyUser.role };
+            if (token === adminToken) return { userId: mockAdminUser.id, role: mockAdminUser.role, permissionVersion: mockAdminUser.permissionVersion ?? 1 };
+            if (token === adminNoReportToken) return { userId: mockAdminNoReportUser.id, role: mockAdminNoReportUser.role, permissionVersion: mockAdminNoReportUser.permissionVersion ?? 1 };
+            if (token === oversightToken) return { userId: mockOversightUser.id, role: mockOversightUser.role, permissionVersion: mockOversightUser.permissionVersion ?? 1 };
+            if (token === studentToken) return { userId: mockStudentUser.id, role: mockStudentUser.role, permissionVersion: mockStudentUser.permissionVersion ?? 1 };
+            if (token === lecturerToken) return { userId: mockLecturerPlainUser.id, role: mockLecturerPlainUser.role, permissionVersion: mockLecturerPlainUser.permissionVersion ?? 1 };
+            if (token === reportViewToken) return { userId: mockReportViewOnlyUser.id, role: mockReportViewOnlyUser.role, permissionVersion: mockReportViewOnlyUser.permissionVersion ?? 1 };
             throw new Error('invalid token');
         });
 

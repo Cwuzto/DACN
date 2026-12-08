@@ -9,6 +9,7 @@ import { createAppQueryClient } from '../src/query/queryClient.js';
 import useAuthStore from '../src/stores/authStore.js';
 import notificationService from '../src/services/notificationService.js';
 import { semesterService } from '../src/services/semesterService.js';
+import authService from '../src/services/authService.js';
 
 let client;
 
@@ -19,6 +20,7 @@ beforeEach(() => {
     vi.spyOn(notificationService, 'getMyNotifications').mockResolvedValue({ success: true, data: [] });
     vi.spyOn(semesterService, 'getAll').mockResolvedValue({ success: true, data: [] });
     vi.spyOn(semesterService, 'getPublic').mockResolvedValue({ success: true, data: [] });
+    vi.spyOn(authService, 'issueWsTicket').mockResolvedValue({ success: false });
     localStorage.clear();
 });
 

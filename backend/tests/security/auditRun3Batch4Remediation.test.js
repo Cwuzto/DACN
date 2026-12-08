@@ -363,7 +363,7 @@ describe('Audit Run-3 Batch 4 security remediations', () => {
                 semesterId: 9,
                 status: 'BM02_APPROVED',
                 periodPolicyVersionId: 1,
-                currentBM02Submission: { id: 5, outcome: 'APPROVED', bm02ProposedTitle: 'Topic A' },
+                currentBM02Submission: { id: 5, bm02ProposedTitle: 'Topic A', outcome: 'APPROVED' },
                 student: { studentCode: 'SV001', fullName: 'Student A' },
                 topic: { title: 'Topic A', mentor: { fullName: 'Mentor A' } },
             });

@@ -1,4 +1,4 @@
-import { UNIFIED_ROADMAP_STAGES } from './academicRoadmap';
+import { UNIFIED_ROADMAP_STAGES } from './academicRoadmap.js';
 
 const STAGE_FORM_CODES = {
     REGISTRATION: '',

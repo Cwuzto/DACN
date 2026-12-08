@@ -106,6 +106,16 @@ beforeEach(() => {
         data: null,
     });
 
+    vi.spyOn(archiveService, 'getDefenseDossier').mockResolvedValue({
+        success: true,
+        data: { registrationId: 101, documents: [], missingTypes: [], currentFiles: {} },
+    });
+
+    vi.spyOn(evaluationService, 'getBM04Record').mockResolvedValue({
+        success: true,
+        data: null,
+    });
+
     vi.spyOn(evaluationService, 'getMyCouncilDefenses').mockResolvedValue({
         success: true,
         data: [
@@ -270,7 +280,7 @@ test('lecturer query modules exist and export expected query hooks', async () =>
 });
 
 test('lecturer dashboard handles partial failure without suppressing successful students list', async () => {
-    registrationService.getPendingTitleAdjustments.mockRejectedValue({
+    bm02aService.getPendingQueue.mockRejectedValue({
         status: 500,
         message: 'Lỗi đồng bộ đề xuất đổi tên',
     });

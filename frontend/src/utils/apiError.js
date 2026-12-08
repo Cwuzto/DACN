@@ -13,6 +13,51 @@ export const getErrorStatus = (error) => {
     return typeof status === 'number' && Number.isFinite(status) ? status : undefined;
 };
 
+const TIMEOUT_MESSAGE_REGEX = /^timeout of \d+ms exceeded$/i;
+
+const resolveFriendlyMessage = ({ error, payload, code, status }) => {
+    if (payload.message) {
+        return { message: payload.message };
+    }
+
+    const rawMessage = error?.message || (typeof error === 'string' ? error : '');
+
+    if (code === 'ERR_CANCELED') {
+        return {
+            message: 'Yêu cầu đã được hủy.',
+            ...(rawMessage && rawMessage !== 'Yêu cầu đã được hủy.' ? { technicalMessage: rawMessage } : {}),
+        };
+    }
+
+    const isNetworkOrNoResponse =
+        status === undefined && (
+            NETWORK_CODES.has(code)
+            || rawMessage === 'Network Error'
+            || TIMEOUT_MESSAGE_REGEX.test(rawMessage)
+            || Boolean(error?.request && !error?.response)
+        );
+
+    if (isNetworkOrNoResponse) {
+        const isOffline = typeof navigator !== 'undefined' && navigator.onLine === false;
+        let friendlyMessage;
+        if (isOffline) {
+            friendlyMessage = 'Thiết bị đang mất kết nối Internet. Vui lòng kiểm tra mạng và thử lại.';
+        } else if (code === 'ECONNABORTED' || code === 'ETIMEDOUT' || TIMEOUT_MESSAGE_REGEX.test(rawMessage)) {
+            friendlyMessage = 'Máy chủ phản hồi quá lâu. Vui lòng thử lại sau giây lát.';
+        } else {
+            friendlyMessage = 'Không thể kết nối đến máy chủ. Vui lòng kiểm tra mạng hoặc thử lại sau ít phút.';
+        }
+        return {
+            message: friendlyMessage,
+            ...(rawMessage ? { technicalMessage: rawMessage } : {}),
+        };
+    }
+
+    return {
+        message: rawMessage || 'Đã xảy ra lỗi. Vui lòng thử lại.',
+    };
+};
+
 export const normalizeApiError = (error) => {
     const data = error?.response ? error.response.data : error;
     // Keep backend envelope fields used by existing callers, without leaking Axios internals.
@@ -27,13 +72,14 @@ export const normalizeApiError = (error) => {
         const value = payload[field] !== undefined ? payload[field] : error?.[field];
         if (value !== undefined) metadata[field] = value;
     }
+    const { message, technicalMessage } = resolveFriendlyMessage({ error, payload, code, status });
 
     return {
         ...payload,
         ...metadata,
         success: false,
-        message: payload.message || error?.message
-            || (typeof error === 'string' && error) || 'Đã xảy ra lỗi. Vui lòng thử lại.',
+        message,
+        ...(technicalMessage !== undefined ? { technicalMessage } : {}),
         ...(status !== undefined ? { status } : {}),
         ...(code !== undefined ? { code } : {}),
     };

@@ -43,6 +43,7 @@ const user = {
 
 beforeEach(() => {
     vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} });
+    if (typeof BroadcastChannel !== 'undefined') vi.spyOn(BroadcastChannel.prototype, 'postMessage').mockImplementation(() => {});
     vi.stubGlobal('matchMedia', vi.fn(() => ({ matches: false, addListener() {}, removeListener() {}, addEventListener() {}, removeEventListener() {} })));
     const native = window.getComputedStyle.bind(window);
     vi.spyOn(window, 'getComputedStyle').mockImplementation(element => native(element));
@@ -87,7 +88,7 @@ afterEach(() => {
     cleanup();
     client?.cancelQueries();
     client?.clear();
-    useAuthStore.getState().logout();
+    useAuthStore.setState({ user: null, token: null, isAuthenticated: false });
     Modal.destroyAll();
     message.destroy();
     vi.restoreAllMocks();

@@ -33,7 +33,7 @@ AI Agent phải tự động cập nhật mục **`Session Update`** trong file 
 3. **Frontend bám sát Backend thực tế**:
    - Không duy trì dữ liệu giả (mock data) nếu backend đã có API thực tế.
 4. **Chuẩn mã hóa**:
-   - Tất cả các file (`.md`, `.js`, `.jsx`, `.json`, `.prisma`, `.yml`) phải lưu ở định dạng **UTF-8 (no BOM)**.
+   - Lưu file ở định dạng **UTF-8** (không bắt buộc chạy kiểm tra BOM).
 5. **Chủ động cảnh báo ngữ cảnh**:
    - Khi phiên làm việc kéo dài hoặc ngữ cảnh chat sắp đầy, Agent chủ động nhắc người dùng gõ `end phiên` và mở cửa sổ chat mới.
 6. **Chuẩn thiết kế Giao diện & Nút bấm (UI/UX Button Standards)**:

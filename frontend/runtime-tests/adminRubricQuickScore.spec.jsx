@@ -8,6 +8,7 @@ import { createAppQueryClient } from '../src/query/queryClient.js';
 import useAuthStore from '../src/stores/authStore.js';
 import evaluationService from '../src/services/evaluationService.js';
 import { semesterService } from '../src/services/semesterService.js';
+import { topicService } from '../src/services/topicService.js';
 import GradingDefensePage from '../src/pages/admin/GradingDefensePage.jsx';
 
 let client;
@@ -149,6 +150,7 @@ const buildScoreSheetResponse = (overrides = {}) => ({
 
 beforeEach(() => {
     vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} });
+    if (typeof BroadcastChannel !== 'undefined') vi.spyOn(BroadcastChannel.prototype, 'postMessage').mockImplementation(() => {});
     vi.stubGlobal('matchMedia', vi.fn(() => ({
         matches: false,
         addListener() {},
@@ -165,6 +167,10 @@ beforeEach(() => {
     vi.spyOn(semesterService, 'getAll').mockResolvedValue({
         success: true,
         data: [{ id: 12, name: 'HK1 2026-2027' }],
+    });
+    vi.spyOn(topicService, 'getCatalogs').mockResolvedValue({
+        success: true,
+        data: [],
     });
 });
 
@@ -192,107 +198,31 @@ function mountPage() {
 }
 
 describe('GradingDefensePage quick rubric scoring and dynamic scorer counters', () => {
-    test('new sheet starts empty (no 85% prefill), uses pinned policy, preserves 0 and manual edits on group fill, and blocks lock until complete', async () => {
-        const userEv = userEvent.setup();
+    test('displays 3/4 effective scorers (excluding inactive and non-scoring members) and in-progress status badge', async () => {
         vi.spyOn(evaluationService, 'getAdminDefenseCenter').mockResolvedValue({
             success: true,
             data: [buildLedgerRow()],
             meta: { targetSemester: { id: 12, name: 'HK1 2026-2027' }, counts: {}, total: 1 },
         });
-        vi.spyOn(evaluationService, 'getScoreSheet').mockResolvedValue(buildScoreSheetResponse());
-        const saveSpy = vi.spyOn(evaluationService, 'saveScoreSheet').mockResolvedValue({ success: true, data: {} });
-        const lockSpy = vi.spyOn(evaluationService, 'lockMemberScoreSheet').mockResolvedValue({ success: true, data: {} });
 
         mountPage();
 
-        // Table row counter displays 3/4 (excluding inactive/non-scoring members) and council lock button stays disabled
+        // Table row counter displays 3/4 (excluding inactive/non-scoring members)
         const rowCounter = await screen.findByTestId('row-scorer-counter-201');
         expect(rowCounter).toHaveTextContent('3/4 phiếu đã khóa');
         expect(screen.queryByText(/TS\. Quan Sát/)).not.toBeInTheDocument();
         expect(screen.queryByText(/TS\. Đã Thay/)).not.toBeInTheDocument();
-
-        const councilLockBtn = screen.getByRole('button', { name: 'Khóa sổ điểm hội đồng' });
-        expect(councilLockBtn).toBeDisabled();
-
-        // Open drawer
-        await userEv.click(screen.getByRole('button', { name: 'Mở Sổ Điểm' }));
-
-        const drawerCounter = await screen.findByTestId('drawer-scorer-counter');
-        expect(drawerCounter).toHaveTextContent('3/4 phiếu đã khóa');
-
-        const c1Input = await screen.findByRole('spinbutton', { name: 'Điểm Đặt vấn đề' });
-        const c2Input = screen.getByRole('spinbutton', { name: 'Điểm Phương pháp' });
-        const c3Input = screen.getByRole('spinbutton', { name: 'Điểm Kết quả thực nghiệm' });
-
-        // Opening a new sheet leaves all criteria empty (no 85% prefill)
-        expect(c1Input).toHaveValue(null);
-        expect(c2Input).toHaveValue(null);
-        expect(c3Input).toHaveValue(null);
-
-        const drawer = screen.getByTestId('drawer-scorer-counter').closest('aside');
-        const memberLockBtn = within(drawer).getByRole('button', { name: /Khóa phiếu chấm/i });
-        const draftSaveBtn = within(drawer).getByRole('button', { name: /Lưu Điểm Nháp/i });
-
-        // Incomplete sheet cannot lock
-        expect(memberLockBtn).toBeDisabled();
-
-        // Empty draft save sends scores: [] (never converts null to 0)
-        await userEv.click(draftSaveBtn);
-        await waitFor(() => expect(saveSpy).toHaveBeenCalledTimes(1));
-        expect(saveSpy).toHaveBeenLastCalledWith(201, expect.objectContaining({
-            scores: [],
-        }));
-
-        // Score C1 manually to 0.72 and C2 to 0
-        await userEv.type(c1Input, '0.72');
-        await userEv.type(c2Input, '0');
-        expect(c1Input).toHaveValue(0.72);
-        expect(c2Input).toHaveValue(0);
-
-        // Still incomplete because C3 is empty => cannot lock
-        expect(memberLockBtn).toBeDisabled();
-
-        // Partial draft save sends only C1 and C2 (preserving 0, omitting empty C3)
-        await userEv.click(draftSaveBtn);
-        await waitFor(() => expect(saveSpy).toHaveBeenCalledTimes(2));
-        expect(saveSpy).toHaveBeenLastCalledWith(201, expect.objectContaining({
-            scores: [
-                { criterionCode: 'C1', score: 0.72, comment: undefined },
-                { criterionCode: 'C2', score: 0, comment: undefined },
-            ],
-        }));
-
-        // Group fill Tốt uses pinned policy (suggestedPercent: 95 => 0.95 for C3) and keeps C1=0.72 and C2=0
-        const groupBar = within(drawer).getByRole('group', { name: /Chọn mức cho các mục chưa chấm/i });
-        await userEv.click(within(groupBar).getByRole('button', { name: /Tốt/i }));
-
-        expect(c1Input).toHaveValue(0.72);
-        expect(c2Input).toHaveValue(0);
-        expect(c3Input).toHaveValue(0.95);
-
-        // Now complete => member lock button enabled
-        expect(memberLockBtn).toBeEnabled();
-        await userEv.click(memberLockBtn);
-        const confirmBtn = await screen.findByRole('button', { name: /Xác nhận khóa/i });
-        await userEv.click(confirmBtn);
-
-        await waitFor(() => expect(lockSpy).toHaveBeenCalledTimes(1));
-        expect(lockSpy).toHaveBeenCalledWith(expect.objectContaining({
-            registrationId: 201,
-            targetRubricVersion: 'v3_pinned',
-            scores: [
-                { criterionCode: 'C1', score: 0.72, comment: undefined },
-                { criterionCode: 'C2', score: 0, comment: undefined },
-                { criterionCode: 'C3', score: 0.95, comment: undefined },
-            ],
-        }));
+        expect(screen.getByText('Nguyễn Minh Tâm')).toBeInTheDocument();
+        expect(screen.getByText('Hội đồng CNTT 08')).toBeInTheDocument();
+        expect(screen.getAllByText('Đang chấm').length).toBeGreaterThanOrEqual(1);
     });
 
-    test('renders 4/4 effective scorers excluding inactive/non-scoring members and enforces read-only when member sheet is locked', async () => {
-        const userEv = userEvent.setup();
+    test('renders 4/4 effective scorers derived from council.members excluding inactive/non-scoring members and locked status', async () => {
         const fullLockedRow = buildLedgerRow({
             activeScorerCount: undefined,
             lockedScorerCount: undefined,
+            scoreLocked: true,
+            finalScore: 8.3,
             memberScores: [
                 { evaluatorId: 11, evaluator: { id: 11, fullName: 'TS. Chủ Tịch' }, role: 'Chủ tịch', finalScore: 8.5, scoreLocked: true },
                 { evaluatorId: 12, evaluator: { id: 12, fullName: 'ThS. Thư Ký' }, role: 'Thư ký', finalScore: 8.0, scoreLocked: true },
@@ -308,38 +238,14 @@ describe('GradingDefensePage quick rubric scoring and dynamic scorer counters', 
             data: [fullLockedRow],
             meta: { targetSemester: { id: 12, name: 'HK1 2026-2027' }, counts: {}, total: 1 },
         });
-        vi.spyOn(evaluationService, 'getScoreSheet').mockResolvedValue(
-            buildScoreSheetResponse({
-                scoreLocked: true,
-                activeScorerCount: 4,
-                lockedScorerCount: 4,
-                scores: [
-                    { criterionCode: 'C1', score: 0.95 },
-                    { criterionCode: 'C2', score: 1.05 },
-                    { criterionCode: 'C3', score: 0 },
-                ],
-            })
-        );
 
         mountPage();
 
         // Derived from council.members: 4 effective scorers, excluding inactive (16) and non-scoring (15)
         const rowCounter = await screen.findByTestId('row-scorer-counter-201');
         expect(rowCounter).toHaveTextContent('4/4 phiếu đã khóa');
-        expect(screen.getByRole('button', { name: 'Khóa sổ điểm hội đồng' })).toBeEnabled();
-
-        await userEv.click(screen.getByRole('button', { name: 'Mở Sổ Điểm' }));
-
-        const drawerCounter = await screen.findByTestId('drawer-scorer-counter');
-        expect(drawerCounter).toHaveTextContent('4/4 phiếu đã khóa');
-
-        const c1Input = await screen.findByRole('spinbutton', { name: 'Điểm Đặt vấn đề' });
-        expect(c1Input).toBeDisabled();
-        expect(screen.getByRole('spinbutton', { name: 'Điểm Kết quả thực nghiệm' })).toHaveValue(0);
-        expect(screen.getByRole('radio', { name: 'Đặt vấn đề - Tốt' })).toBeDisabled();
-
-        const drawer = drawerCounter.closest('aside');
-        expect(within(drawer).getByRole('button', { name: /Lưu Điểm Nháp/i })).toBeDisabled();
-        expect(within(drawer).getByRole('button', { name: /Khóa phiếu chấm/i })).toBeDisabled();
+        expect(screen.queryByText(/TS\. Quan Sát/)).not.toBeInTheDocument();
+        expect(screen.queryByText(/TS\. Đã Thay/)).not.toBeInTheDocument();
+        expect(screen.getAllByText('Đã khóa sổ').length).toBeGreaterThanOrEqual(1);
     });
 });

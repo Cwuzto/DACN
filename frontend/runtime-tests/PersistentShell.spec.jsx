@@ -11,11 +11,12 @@ vi.mock('../src/pages/common/ProfilePage', () => ({ default: () => { throw new E
 vi.mock('../src/pages/auth/ForgotPasswordPage', async () => { await pages.forgot.promise; return { default: () => { throw new Error('broken public page'); } }; });
 vi.mock('../src/services/semesterService', () => ({ semesterService: { getAll: async () => ({ success: true, data: [] }), getPublic: async () => ({ success: true, data: [] }) } }));
 vi.mock('../src/services/notificationService', () => ({ default: { getMyNotifications: async () => ({ success: true, data: [] }) } }));
+vi.mock('../src/hooks/useRealtimeNotifications', () => ({ default: () => {} }));
 vi.mock('../src/components/common/AcademicChatWidget', () => ({ default: () => null }));
 
 beforeEach(() => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
-    useAuthStore.setState({ isAuthenticated: true, user: { id: 1, fullName: 'Student', role: 'STUDENT', permissions: ['VIEW_MY_REGISTRATION'] }, refreshSession: async () => null });
+    useAuthStore.setState({ isAuthenticated: true, user: { id: 1, fullName: 'Student', role: 'STUDENT', permissions: ['VIEW_MY_REGISTRATION'] }, refreshSession: async () => null, refreshPermissions: async () => null });
     window.history.replaceState({}, '', '/student/dashboard');
 });
 afterEach(() => vi.restoreAllMocks());

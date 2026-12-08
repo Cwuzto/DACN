@@ -27,6 +27,19 @@ const baseSubmission = {
 
 function dbFor(registration = baseRegistration, submission = baseSubmission) {
     const tx = {
+        user: {
+            findUnique: jest.fn().mockResolvedValue({
+                id: 20,
+                role: 'LECTURER',
+                department: 'Viện Công nghệ Số',
+                permissionGroups: [{
+                    permissionGroup: {
+                        code: 'VIEN_TRUONG',
+                        permissions: [{ permission: { code: 'BM02_REVIEW' } }],
+                    },
+                }],
+            }),
+        },
         topicRegistration: { findUnique: jest.fn().mockResolvedValue(registration) },
         bM02Submission: {
             findUnique: jest.fn().mockResolvedValue(submission),

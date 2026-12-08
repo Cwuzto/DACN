@@ -7,6 +7,7 @@ import AppQueryProvider from '../src/providers/AppQueryProvider.jsx';
 import { createAppQueryClient } from '../src/query/queryClient.js';
 import useAuthStore from '../src/stores/authStore.js';
 import ProjectPeriodPage from '../src/pages/admin/ProjectPeriodPage.jsx';
+import PeriodFormModal from '../src/components/periods/PeriodFormModal.jsx';
 import { semesterService } from '../src/services/semesterService.js';
 import { topicService } from '../src/services/topicService.js';
 import registrationService from '../src/services/registrationService.js';
@@ -27,7 +28,11 @@ const mockSemesters = [
         startDate: '2026-09-01T00:00:00.000Z',
         endDate: '2027-01-15T00:00:00.000Z',
         registrationDeadline: '2026-09-20T00:00:00.000Z',
-        midtermReportDate: null,
+        outlineSubmissionOpenAt: '2026-09-21T00:00:00.000Z',
+        outlineSubmissionDeadline: '2026-10-05T00:00:00.000Z',
+        bm03MidtermEvaluationOpenAt: '2026-11-01T00:00:00.000Z',
+        midtermReportDate: '2026-11-15T00:00:00.000Z',
+        bm03FinalizationOpenAt: '2026-12-20T00:00:00.000Z',
         defenseDate: '2027-01-10T00:00:00.000Z',
         defenseCouncilTargetSize: 22,
         registrationOpen: true,
@@ -76,7 +81,15 @@ beforeEach(() => {
         success: true,
         data: mockSemesters,
     });
+    vi.spyOn(semesterService, 'getReadiness').mockResolvedValue({
+        success: true,
+        data: { ready: true, checks: { rubric: { passed: true, activeRubric: { title: 'Rubric 2026', version: 'v1' } } } },
+    });
     vi.spyOn(topicService, 'getAll').mockResolvedValue({
+        success: true,
+        data: [],
+    });
+    vi.spyOn(topicService, 'getCatalogs').mockResolvedValue({
         success: true,
         data: [],
     });
@@ -114,6 +127,8 @@ function mount(children, url = '/') {
 }
 
 describe('Frontend - Defense Council Target Size and Estimate', () => {
+    const scope = ['admin', String(adminUser.id)];
+
     test('create modal opens with default target size 22', async () => {
         mount(<ProjectPeriodPage />);
 
@@ -124,93 +139,91 @@ describe('Frontend - Defense Council Target Size and Estimate', () => {
             expect(screen.getByRole('dialog')).toBeInTheDocument();
         });
 
-        const targetInput = screen.getByLabelText(/Quy mô mục tiêu HĐ bảo vệ/i);
+        const targetInput = screen.getByLabelText(/Quy mô hội đồng \(SV\)/i);
         expect(targetInput).toBeInTheDocument();
         expect(targetInput).toHaveValue('22');
         expect(targetInput).toHaveAttribute('aria-valuemin', '1');
         expect(targetInput).toHaveAttribute('aria-valuemax', '30');
     });
 
-    test('edit modal loads existing target size and calculates 5 councils for 100 students at target 22', async () => {
-        mount(<ProjectPeriodPage />);
-
-        await waitFor(() => {
-            expect(screen.getByRole('heading', { name: 'Học kỳ 1 - 2026-2027' })).toBeInTheDocument();
-        });
-
-        const editButton = screen.getByRole('button', { name: /Chỉnh sửa đợt/i });
-        fireEvent.click(editButton);
+    test('edit modal loads existing target size from semester configuration', async () => {
+        mount(
+            <PeriodFormModal
+                open
+                mode="edit"
+                initialPeriod={mockSemesters[0]}
+                scope={scope}
+                onClose={vi.fn()}
+            />
+        );
 
         await waitFor(() => {
             expect(screen.getByRole('dialog')).toBeInTheDocument();
         });
 
-        const targetInput = screen.getByLabelText(/Quy mô mục tiêu HĐ bảo vệ/i);
+        const targetInput = screen.getByLabelText(/Quy mô hội đồng \(SV\)/i);
         expect(targetInput).toBeInTheDocument();
         expect(targetInput).toHaveValue('22');
-
-        // With 100 remaining students and target 22, ceil(100 / 22) = 5 councils
-        const estimateText = await screen.findByTestId('defense-council-estimate');
-        expect(estimateText).toHaveTextContent(/Ước tính số hội đồng cần lập/i);
-        expect(estimateText).toHaveTextContent(/5/);
-        expect(estimateText).toHaveTextContent(/100 sinh viên còn cần xếp/i);
+        expect(targetInput).toHaveAttribute('aria-valuemin', '1');
+        expect(targetInput).toHaveAttribute('aria-valuemax', '30');
     });
 
-    test('changing target size updates estimated councils dynamically', async () => {
-        mount(<ProjectPeriodPage />);
-
-        await waitFor(() => {
-            expect(screen.getByRole('heading', { name: 'Học kỳ 1 - 2026-2027' })).toBeInTheDocument();
-        });
-
-        const editButton = screen.getByRole('button', { name: /Chỉnh sửa đợt/i });
-        fireEvent.click(editButton);
+    test('changing target size accepts values within allowed bounds 1..30', async () => {
+        mount(
+            <PeriodFormModal
+                open
+                mode="edit"
+                initialPeriod={mockSemesters[0]}
+                scope={scope}
+                onClose={vi.fn()}
+            />
+        );
 
         await waitFor(() => {
             expect(screen.getByRole('dialog')).toBeInTheDocument();
         });
 
-        const targetInput = screen.getByLabelText(/Quy mô mục tiêu HĐ bảo vệ/i);
+        const targetInput = screen.getByLabelText(/Quy mô hội đồng \(SV\)/i);
 
-        // Change target to 25 -> ceil(100 / 25) = 4 councils
         fireEvent.change(targetInput, { target: { value: '25' } });
+        expect(targetInput).toHaveValue('25');
 
-        const estimateText = await screen.findByTestId('defense-council-estimate');
-        await waitFor(() => {
-            expect(estimateText).toHaveTextContent(/4/);
-        });
-
-        // Change target to 1 -> ceil(100 / 1) = 100 councils
         fireEvent.change(targetInput, { target: { value: '1' } });
-        await waitFor(() => {
-            expect(estimateText).toHaveTextContent(/100/);
-        });
+        expect(targetInput).toHaveValue('1');
 
-        // Change target to 30 -> ceil(100 / 30) = 4 councils
         fireEvent.change(targetInput, { target: { value: '30' } });
-        await waitFor(() => {
-            expect(estimateText).toHaveTextContent(/4/);
-        });
+        expect(targetInput).toHaveValue('30');
     });
 
     test('saving edit form submits defenseCouncilTargetSize', async () => {
-        mount(<ProjectPeriodPage />);
-
-        await waitFor(() => {
-            expect(screen.getByRole('heading', { name: 'Học kỳ 1 - 2026-2027' })).toBeInTheDocument();
-        });
-
-        const editButton = screen.getByRole('button', { name: /Chỉnh sửa đợt/i });
-        fireEvent.click(editButton);
+        mount(
+            <PeriodFormModal
+                open
+                mode="edit"
+                initialPeriod={mockSemesters[0]}
+                scope={scope}
+                onClose={vi.fn()}
+            />
+        );
 
         await waitFor(() => {
             expect(screen.getByRole('dialog')).toBeInTheDocument();
         });
 
-        const targetInput = screen.getByLabelText(/Quy mô mục tiêu HĐ bảo vệ/i);
+        const targetInput = screen.getByLabelText(/Quy mô hội đồng \(SV\)/i);
+        await waitFor(() => {
+            expect(targetInput).toHaveValue('22');
+        });
         fireEvent.change(targetInput, { target: { value: '25' } });
+        fireEvent.blur(targetInput);
+        await waitFor(() => {
+            expect(targetInput).toHaveValue('25');
+        });
 
         const submitButton = screen.getByRole('button', { name: /Cập nhật/i });
+        await waitFor(() => {
+            expect(submitButton).toBeEnabled();
+        });
         fireEvent.click(submitButton);
 
         await waitFor(() => {

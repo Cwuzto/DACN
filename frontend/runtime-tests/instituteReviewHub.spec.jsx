@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
@@ -86,8 +86,10 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+    cleanup();
     client.clear();
     message.destroy();
+    useAuthStore.setState({ user: null, isAuthenticated: false });
     vi.restoreAllMocks();
     vi.unstubAllGlobals();
 });
@@ -113,10 +115,10 @@ function mountHub(permissions, initialEntry = '/lecturer/institute?tab=review') 
 test('view-only actor sees review items without mutation buttons and only sees authorized tabs', async () => {
     mountHub(['VIEW_BM02_REVIEWS', 'VIEW_CHECKPOINTS']);
 
-    expect(await screen.findByText('Thẩm định BM02 (Lần 1): SV001 - Nguyễn Văn A')).toBeInTheDocument();
-    expect(screen.getByText('Thẩm định dừng đề tài BM03: SV002 - Trần Thị B')).toBeInTheDocument();
+    expect(await screen.findByText('Thẩm định Đơn đăng ký đề tài ĐATN (Lần 1): SV001 - Nguyễn Văn A', {}, { timeout: 5000 })).toBeInTheDocument();
+    expect(screen.getByText('Thẩm định dừng đề tài Phiếu theo dõi tiến độ: SV002 - Trần Thị B')).toBeInTheDocument();
 
-    expect(screen.queryByRole('button', { name: /Thẩm định BM02/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Thẩm định đơn/ })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Quyết định dừng/ })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Yêu cầu bổ sung/ })).not.toBeInTheDocument();
 
@@ -150,7 +152,7 @@ test('authorized actor can decide BM03 stop review and invalidates hub + legacy 
 
     mountHub(['BM03_STOP_REVIEW']);
 
-    const decideBtn = await screen.findByRole('button', { name: /Quyết định dừng/ });
+    const decideBtn = await screen.findByRole('button', { name: /Quyết định dừng/ }, { timeout: 5000 });
     const scope = queryKeys.scope(useAuthStore.getState().user);
     const legacyRegKey = queryKeys.registrations.lists(scope);
     client.setQueryData(legacyRegKey, { success: true, data: [] });
@@ -179,7 +181,7 @@ test('handles loading, error with retry, empty state, and semester switch cleari
 
     expect(await screen.findByRole('alert', {}, { timeout: 5000 })).toHaveTextContent('Lỗi tải hàng đợi thẩm định');
     await userEvent.click(await screen.findByRole('button', { name: /Thử lại/ }));
-    expect(await screen.findByText('Thẩm định BM02 (Lần 1): SV001 - Nguyễn Văn A', {}, { timeout: 5000 })).toBeInTheDocument();
+    expect(await screen.findByText('Thẩm định Đơn đăng ký đề tài ĐATN (Lần 1): SV001 - Nguyễn Văn A', {}, { timeout: 5000 })).toBeInTheDocument();
 
     // Switch semester -> old data disappears and empty state shows when new semester is empty
     instituteOperationsService.getOperations.mockResolvedValueOnce({
@@ -196,8 +198,8 @@ test('handles loading, error with retry, empty state, and semester switch cleari
 
     const semesterSelect = screen.getByRole('combobox', { name: 'Chọn học kỳ' });
     await userEvent.click(semesterSelect);
-    await userEvent.click(await screen.findByText('Học kỳ 2'));
+    await userEvent.click(await screen.findByText(/Học kỳ 2/));
 
     expect(await screen.findByText('Không có hồ sơ nào cần xử lý trong hàng đợi.')).toBeInTheDocument();
-    expect(screen.queryByText('Thẩm định BM02 (Lần 1): SV001 - Nguyễn Văn A')).not.toBeInTheDocument();
+    expect(screen.queryByText('Thẩm định Đơn đăng ký đề tài ĐATN (Lần 1): SV001 - Nguyễn Văn A')).not.toBeInTheDocument();
 });

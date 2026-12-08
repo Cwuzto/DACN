@@ -52,6 +52,9 @@ describe('Task 6: Academic Action Permissions & Workflow Scope Runtime Tests', (
             unobserve() {}
             disconnect() {}
         });
+        if (typeof BroadcastChannel !== 'undefined') {
+            vi.spyOn(BroadcastChannel.prototype, 'postMessage').mockImplementation(() => {});
+        }
 
         client = createAppQueryClient();
         client.setDefaultOptions({

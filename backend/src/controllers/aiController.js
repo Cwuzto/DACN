@@ -938,43 +938,56 @@ async function generateDefenseQuestions(req, res, next) {
  * POST /api/ai/regulation-chat
  * Body: { message: string, history?: Array<object> }
  */
+function parseRegulationChatRequest(req, res) {
+  const { message, history } = req.body || {};
+
+  if (!message || typeof message !== 'string' || !message.trim()) {
+    res.status(400).json({
+      success: false,
+      error: 'BAD_REQUEST',
+      message: 'Nội dung tin nhắn (message) là bắt buộc.',
+    });
+    return null;
+  }
+
+  const cleanMessage = message.trim();
+  if (cleanMessage.length > DEFAULT_MAX_CHAT_MESSAGE_CHARS) {
+    res.status(400).json({
+      success: false,
+      error: 'BAD_REQUEST',
+      message: `Nội dung tin nhắn không được vượt quá ${DEFAULT_MAX_CHAT_MESSAGE_CHARS} ký tự.`,
+    });
+    return null;
+  }
+
+  const normalizedPromptMessage = aiCache.normalizePromptText(cleanMessage, { lowercase: true });
+  const historyList = sanitizeChatHistory(history, {
+    maxTurns: 10,
+    maxCharsPerTurn: 1000,
+  });
+
+  const isSuperOrAcademic = isAdminOrAcademicAffairs(req.user);
+
+  const cacheKeyPayload = {
+    message: normalizedPromptMessage,
+    history: historyList,
+    role: req.user?.role || 'STUDENT',
+    userId: req.user?.id || 'anonymous',
+    isSuperOrAcademic: Boolean(isSuperOrAcademic),
+  };
+
+  return {
+    cleanMessage,
+    historyList,
+    cacheKeyPayload,
+  };
+}
+
 async function regulationChat(req, res, next) {
   try {
-    const { message, history } = req.body || {};
-
-    if (!message || typeof message !== 'string' || !message.trim()) {
-      return res.status(400).json({
-        success: false,
-        error: 'BAD_REQUEST',
-        message: 'Nội dung tin nhắn (message) là bắt buộc.',
-      });
-    }
-
-    const cleanMessage = message.trim();
-    if (cleanMessage.length > DEFAULT_MAX_CHAT_MESSAGE_CHARS) {
-      return res.status(400).json({
-        success: false,
-        error: 'BAD_REQUEST',
-        message: `Nội dung tin nhắn không được vượt quá ${DEFAULT_MAX_CHAT_MESSAGE_CHARS} ký tự.`,
-      });
-    }
-
-    const normalizedPromptMessage = aiCache.normalizePromptText(cleanMessage, { lowercase: true });
-    const historyList = sanitizeChatHistory(history, {
-      maxTurns: 10,
-      maxCharsPerTurn: 1000,
-    });
-
-    const isSuperOrAcademic = isAdminOrAcademicAffairs(req.user);
-
-    // User-Isolated Cache Key: prevent cross-user and cross-role data leaks between users
-    const cacheKeyPayload = {
-      message: normalizedPromptMessage,
-      history: historyList,
-      role: req.user?.role || 'STUDENT',
-      userId: req.user?.id || 'anonymous',
-      isSuperOrAcademic: Boolean(isSuperOrAcademic),
-    };
+    const parsed = parseRegulationChatRequest(req, res);
+    if (!parsed) return;
+    const { cleanMessage, historyList, cacheKeyPayload } = parsed;
 
     const cachedResult = aiCache.get('regulation_chat', cacheKeyPayload);
     if (cachedResult) {
@@ -1004,6 +1017,95 @@ async function regulationChat(req, res, next) {
       success: true,
       data: result,
     });
+  } catch (error) {
+    next(error);
+  }
+}
+
+/**
+ * POST /api/ai/regulation-chat/stream
+ * Server-Sent Events (SSE) stream for academic chatbot replies.
+ */
+async function regulationChatStream(req, res, next) {
+  try {
+    const parsed = parseRegulationChatRequest(req, res);
+    if (!parsed) return;
+    const { cleanMessage, historyList, cacheKeyPayload } = parsed;
+
+    res.setHeader('Content-Type', 'text/event-stream; charset=utf-8');
+    res.setHeader('Cache-Control', 'no-cache, no-transform');
+    res.setHeader('Connection', 'keep-alive');
+    res.setHeader('X-Accel-Buffering', 'no');
+    if (typeof res.flushHeaders === 'function') {
+      res.flushHeaders();
+    }
+
+    const writeSseEvent = (event, data) => {
+      if (res.writableEnded || res.destroyed) return;
+      res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
+    };
+
+    const cachedResult = aiCache.get('regulation_chat', cacheKeyPayload);
+    if (cachedResult) {
+      if (cachedResult.reply && typeof cachedResult.reply === 'string') {
+        cachedResult.reply = aiProviderService.sanitizeAiReply(cachedResult.reply);
+      }
+      writeSseEvent('meta', {
+        role: cachedResult.role,
+        relatedRegulations: cachedResult.relatedRegulations || [],
+        suggestedQuickQuestions: cachedResult.suggestedQuickQuestions || [],
+        suggestedActions: cachedResult.suggestedActions || [],
+      });
+      if (cachedResult.reply) {
+        writeSseEvent('token', { delta: cachedResult.reply });
+      }
+      writeSseEvent('done', { data: cachedResult, fromCache: true });
+      return res.end();
+    }
+
+    const abortController = new AbortController();
+    const handleClientClose = () => {
+      if (!res.writableEnded && !res.writableFinished) {
+        abortController.abort();
+      }
+    };
+    res.on('close', handleClientClose);
+
+    try {
+      const result = await aiProviderService.answerAcademicChatStream(
+        {
+          message: cleanMessage,
+          history: historyList,
+          user: req.user,
+        },
+        {
+          signal: abortController.signal,
+          onMeta: (meta) => writeSseEvent('meta', meta),
+          onToken: (delta) => writeSseEvent('token', { delta }),
+        }
+      );
+
+      if (!abortController.signal.aborted) {
+        if (result && result.reply && typeof result.reply === 'string') {
+          result.reply = aiProviderService.sanitizeAiReply(result.reply);
+        }
+        aiCache.set('regulation_chat', cacheKeyPayload, result);
+        writeSseEvent('done', { data: result, fromCache: false });
+      }
+    } catch (streamErr) {
+      if (abortController.signal.aborted || streamErr?.name === 'AbortError') {
+        // Client cancelled intentionally; end stream cleanly.
+      } else {
+        writeSseEvent('error', {
+          message: streamErr?.message || 'Không thể tra cứu quy chế học vụ với AI',
+        });
+      }
+    } finally {
+      res.off('close', handleClientClose);
+      if (!res.writableEnded) {
+        res.end();
+      }
+    }
   } catch (error) {
     next(error);
   }
@@ -1173,5 +1275,6 @@ module.exports = {
   generateFeedback,
   generateDefenseQuestions,
   regulationChat,
+  regulationChatStream,
   bm04Suggestion,
 };

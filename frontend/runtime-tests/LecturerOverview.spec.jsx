@@ -9,6 +9,7 @@ import useAuthStore from '../src/stores/authStore.js';
 import LecturerDashboardPage from '../src/pages/lecturer/LecturerDashboardPage.jsx';
 import dashboardService from '../src/services/dashboardService.js';
 import registrationService from '../src/services/registrationService.js';
+import bm02aService from '../src/services/bm02aService.js';
 import { semesterService } from '../src/services/semesterService.js';
 
 let client;
@@ -43,6 +44,10 @@ beforeEach(() => {
         data: [{ id: 10, name: 'HK1 2026-2027', status: 'ONGOING' }],
     });
     vi.spyOn(registrationService, 'getPendingTitleAdjustments').mockResolvedValue({
+        success: true,
+        data: [],
+    });
+    vi.spyOn(bm02aService, 'getPendingQueue').mockResolvedValue({
         success: true,
         data: [],
     });

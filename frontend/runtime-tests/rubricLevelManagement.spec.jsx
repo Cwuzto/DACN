@@ -9,6 +9,7 @@ import useAuthStore from '../src/stores/authStore.js';
 import RubricManagementPage from '../src/pages/admin/RubricManagementPage.jsx';
 import rubricService from '../src/services/rubricService.js';
 import portalContentService from '../src/services/portalContentService.js';
+import { semesterService } from '../src/services/semesterService.js';
 
 let client;
 
@@ -90,6 +91,7 @@ function mountPage() {
 
 beforeEach(() => {
     vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} });
+    if (typeof BroadcastChannel !== 'undefined') vi.spyOn(BroadcastChannel.prototype, 'postMessage').mockImplementation(() => {});
     vi.stubGlobal('matchMedia', vi.fn(() => ({
         matches: false,
         addListener() {},
@@ -108,13 +110,17 @@ beforeEach(() => {
         success: true,
         data: { templates: [] },
     });
+    vi.spyOn(semesterService, 'getAll').mockResolvedValue({
+        success: true,
+        data: [],
+    });
 });
 
 afterEach(() => {
     cleanup();
     client?.cancelQueries();
     client?.clear();
-    useAuthStore.getState().logout();
+    useAuthStore.setState({ user: null, token: null, isAuthenticated: false });
     Modal.destroyAll();
     message.destroy();
     vi.restoreAllMocks();
@@ -260,8 +266,9 @@ test('cloning an existing rubric inherits its scoreLevelPolicy (and falls back t
 
     mountPage();
 
-    await userEv.click(await screen.findByRole('button', { name: /3\. Lịch sử Phiên bản/i }));
-    const customRow = (await screen.findByText('Barem tùy chỉnh 2026')).closest('tr');
+    await userEv.click(await screen.findByRole('button', { name: /2\. Lịch sử Phiên bản/i }));
+    const customMatches = await screen.findAllByText('Barem tùy chỉnh 2026');
+    const customRow = customMatches.find((el) => el.closest('tr'))?.closest('tr');
     await userEv.click(within(customRow).getByRole('button', { name: 'Nhân bản' }));
 
     expect(await screen.findByText(/Chính sách mức điểm kế thừa từ phiên bản gốc/i)).toBeInTheDocument();
@@ -283,7 +290,7 @@ test('cloning an existing rubric inherits its scoreLevelPolicy (and falls back t
     expect(screen.getByLabelText('Kém - Điểm gợi ý (%)')).toHaveValue(25);
 
     // Clone legacy rubric missing scoreLevelPolicy -> falls back to DEFAULT_POLICY
-    await userEv.click(screen.getByRole('button', { name: /3\. Lịch sử Phiên bản/i }));
+    await userEv.click(screen.getByRole('button', { name: /2\. Lịch sử Phiên bản/i }));
     const legacyRow = (await screen.findByText('Barem cũ không có policy')).closest('tr');
     await userEv.click(within(legacyRow).getByRole('button', { name: 'Nhân bản' }));
     await userEv.click(screen.getByRole('button', { name: /Nhân bản & Chỉnh sửa/i }));
@@ -337,7 +344,7 @@ test('submitting an invalid scoreLevelPolicy range surfaces the backend validati
 
     mountPage();
 
-    await userEv.click(await screen.findByRole('button', { name: /2\. Biên tập Tiêu chuẩn Rubric Đánh giá/i }));
+    await userEv.click(await screen.findByRole('button', { name: /1\. Biên tập Tiêu chuẩn Rubric Đánh giá/i }));
 
     const fairMaxInput = await screen.findByLabelText('Khá - Biên trên (%)');
     expect(fairMaxInput).not.toBeDisabled();
@@ -424,7 +431,7 @@ test('used and locked rubrics display scoreLevelPolicy values in read-only mode'
     mountPage();
 
     // Active version (id: 8, locked/active) is auto-selected first
-    await userEv.click(await screen.findByRole('button', { name: /2\. Biên tập Tiêu chuẩn Rubric Đánh giá/i }));
+    await userEv.click(await screen.findByRole('button', { name: /1\. Biên tập Tiêu chuẩn Rubric Đánh giá/i }));
     expect(await screen.findByText('Chỉ đọc')).toBeInTheDocument();
     expect(screen.getByLabelText('Tốt - Biên dưới (%)')).toHaveValue(85);
     expect(screen.getByLabelText('Tốt - Biên dưới (%)')).toBeDisabled();
@@ -432,7 +439,7 @@ test('used and locked rubrics display scoreLevelPolicy values in read-only mode'
     expect(screen.queryByRole('button', { name: /Khôi phục ngưỡng mặc định/i })).not.toBeInTheDocument();
 
     // Switch to used draft rubric (id: 7, isLockedByGrading: true)
-    await userEv.click(screen.getByRole('button', { name: /3\. Lịch sử Phiên bản/i }));
+    await userEv.click(screen.getByRole('button', { name: /2\. Lịch sử Phiên bản/i }));
     const usedRow = (await screen.findByText('Barem đã phát sinh điểm')).closest('tr');
     await userEv.click(within(usedRow).getByRole('button', { name: 'Xem / Sửa' }));
 
@@ -517,7 +524,7 @@ test('editing criteria level descriptions in rubric builder preserves and sends 
 
     mountPage();
 
-    await userEv.click(await screen.findByRole('button', { name: /2\. Biên tập Tiêu chuẩn Rubric Đánh giá/i }));
+    await userEv.click(await screen.findByRole('button', { name: /1\. Biên tập Tiêu chuẩn Rubric Đánh giá/i }));
 
     // Verify current 4 level descriptions are shown
     const goodInput = await screen.findByDisplayValue('Mô tả mức Giỏi ban đầu');

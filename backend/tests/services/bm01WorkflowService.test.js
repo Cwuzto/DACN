@@ -18,6 +18,19 @@ const baseRegistration = {
 
 function dbFor(registration = baseRegistration, overrides = {}) {
     const tx = {
+        user: {
+            findUnique: jest.fn().mockResolvedValue({
+                id: 20,
+                role: 'LECTURER',
+                department: 'Viện Công nghệ Số',
+                permissionGroups: [{
+                    permissionGroup: {
+                        code: 'VIEN_TRUONG',
+                        permissions: [{ permission: { code: 'OUTLINE_REVIEW' } }],
+                    },
+                }],
+            }),
+        },
         topicRegistration: { findUnique: jest.fn().mockResolvedValue(registration) },
         periodWorkflowPolicyVersion: {
             findUnique: jest.fn().mockResolvedValue({

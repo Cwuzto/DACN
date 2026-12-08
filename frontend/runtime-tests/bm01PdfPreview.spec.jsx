@@ -6,16 +6,11 @@ import { ConfigProvider } from 'antd';
 import { MemoryRouter } from 'react-router-dom';
 import BMSubmissionViewer from '../src/components/forms/BMSubmissionViewer.jsx';
 import OutlineReviewModal from '../src/components/lecturer/OutlineReviewModal.jsx';
-import AcademicDossierDrawer from '../src/components/prints/AcademicDossierDrawer.jsx';
+import AcademicFormPrintModal from '../src/components/prints/AcademicFormPrintModal.jsx';
 import AppQueryProvider from '../src/providers/AppQueryProvider.jsx';
 import { createAppQueryClient } from '../src/query/queryClient.js';
 import useAuthStore from '../src/stores/authStore.js';
 import * as resumableService from '../src/services/resumableUploadService';
-import taskService from '../src/services/taskService.js';
-import meetingLogService from '../src/services/meetingLogService.js';
-import evaluationService from '../src/services/evaluationService.js';
-import registrationService from '../src/services/registrationService.js';
-import outlineService from '../src/services/outlineService.js';
 
 let client;
 
@@ -90,14 +85,14 @@ describe('BM01 authorized PDF preview by version & historical DOCX handling', ()
 
         expect(screen.queryByRole('button', { name: /Xem bản in A4/i })).not.toBeInTheDocument();
 
-        const iframeV2 = await screen.findByTitle(/PDF đề cương BM01 - outline_v2\.pdf/i);
-        expect(iframeV2).toHaveAttribute('src', 'https://signed.example.test/asset-v2.pdf');
+        const iframeV2 = await screen.findByTitle(/PDF đề cương.*outline_v2\.pdf/i);
+        expect(iframeV2).toHaveAttribute('src', 'https://signed.example.test/asset-v2.pdf#navpanes=0&zoom=90');
         expect(downloadSpy).toHaveBeenCalledWith('asset-v2');
 
         await userEvent.click(screen.getByText('Phiên bản v1'));
 
-        const iframeV1 = await screen.findByTitle(/PDF đề cương BM01 - outline_v1\.pdf/i);
-        expect(iframeV1).toHaveAttribute('src', 'https://signed.example.test/asset-v1.pdf');
+        const iframeV1 = await screen.findByTitle(/PDF đề cương.*outline_v1\.pdf/i);
+        expect(iframeV1).toHaveAttribute('src', 'https://signed.example.test/asset-v1.pdf#navpanes=0&zoom=90');
         expect(downloadSpy).toHaveBeenCalledWith('asset-v1');
     });
 
@@ -143,24 +138,14 @@ describe('BM01 authorized PDF preview by version & historical DOCX handling', ()
             </ConfigProvider>
         );
 
-        expect(await screen.findByText(/Không thể mở tệp PDF đề cương BM01/i)).toBeInTheDocument();
+        expect(await screen.findByText(/Không thể mở tệp PDF đề cương/i)).toBeInTheDocument();
         expect(screen.getByText(/Bạn không có quyền truy cập tệp này/i)).toBeInTheDocument();
     });
 
-    it('OutlineReviewModal renders BM01 PDF preview and AcademicDossierDrawer separates BM01 PDF from HTML print', async () => {
+    it('OutlineReviewModal renders BM01 PDF preview and AcademicFormPrintModal enforces print gate', async () => {
         vi.spyOn(resumableService, 'getAssetDownloadUrl').mockResolvedValue({
             downloadUrl: 'https://signed.example.test/council-v2.pdf',
         });
-        vi.spyOn(taskService, 'getTasksByRegistration').mockResolvedValue({
-            success: true,
-            data: [{ taskType: 'BM01_INITIAL_SUBMISSION', submissions: [{ id: 1, assetId: 'asset-bm01', fileName: 'bm01.pdf' }] }],
-        });
-        vi.spyOn(meetingLogService, 'getMeetingLogs').mockResolvedValue({ success: true, data: [] });
-        vi.spyOn(evaluationService, 'getCheckpointEvaluations').mockResolvedValue({ success: true, data: [] });
-        vi.spyOn(evaluationService, 'getBM03Record').mockResolvedValue({ success: true, data: null });
-        vi.spyOn(evaluationService, 'getBM04Record').mockResolvedValue({ success: true, data: null });
-        vi.spyOn(registrationService, 'getTitleAdjustmentsByRegistration' in registrationService ? 'getTitleAdjustmentsByRegistration' : 'getPendingTitleAdjustments').mockResolvedValue({ success: true, data: [] });
-        vi.spyOn(outlineService, 'getMyOutline').mockResolvedValue({ success: true, data: null });
 
         const registration = {
             id: 301,
@@ -175,11 +160,20 @@ describe('BM01 authorized PDF preview by version & historical DOCX handling', ()
             <OutlineReviewModal open={true} onClose={vi.fn()} onSuccess={vi.fn()} registration={registration} />
         );
 
-        const iframe = await screen.findByTitle(/PDF đề cương BM01 - council_v2\.pdf/i);
-        expect(iframe).toHaveAttribute('src', 'https://signed.example.test/council-v2.pdf');
+        const iframe = await screen.findByTitle(/PDF đề cương.*council_v2\.pdf/i);
+        expect(iframe).toHaveAttribute('src', 'https://signed.example.test/council-v2.pdf#navpanes=0&zoom=90');
 
         renderWithProviders(
-            <AcademicDossierDrawer open={true} onClose={vi.fn()} registration={registration} />
+            <AcademicFormPrintModal
+                open={true}
+                onClose={vi.fn()}
+                documentCode="BM01"
+                title="Đề cương đề tài ĐATN"
+                canPrint={false}
+                printBlockedReason="BM01 là tệp PDF riêng do sinh viên tải lên"
+            >
+                <div />
+            </AcademicFormPrintModal>
         );
 
         expect(await screen.findByText(/BM01 là tệp PDF riêng do sinh viên tải lên/i)).toBeInTheDocument();

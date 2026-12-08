@@ -50,7 +50,7 @@ describe('BM02 Student Online Submission & Verification', () => {
         vi.unstubAllGlobals();
     });
 
-    it('renders BM02 online form without scan upload, enforces titleChangeReason when title changes, and submits online', async () => {
+    it('renders BM02 online form without scan upload, requires proposed title, and submits online', async () => {
         const onSubmit = vi.fn();
 
         render(
@@ -67,9 +67,9 @@ describe('BM02 Student Online Submission & Verification', () => {
 
         // No file upload input for BM02
         expect(document.querySelector('input[type="file"]')).toBeNull();
-        expect(screen.getByText(/Không cần tải lên bản scan có chữ ký tay/i)).toBeInTheDocument();
+        expect(screen.getByText(/Xác nhận trực tuyến Đơn đăng ký đề tài ĐATN/i)).toBeInTheDocument();
 
-        const submitBtn = screen.getByRole('button', { name: /Xác nhận và nộp BM02/i });
+        const submitBtn = screen.getByRole('button', { name: /Xác nhận & nộp/i });
         expect(submitBtn).toBeInTheDocument();
 
         // Button standards check
@@ -77,25 +77,18 @@ describe('BM02 Student Online Submission & Verification', () => {
             expect(btn.textContent).not.toMatch(/[←→+🤖📋✓✏️👥🗑️🔓▾▴↗]/);
         });
 
-        // Change proposed title without reason -> validation blocks submit
-        fireEvent.change(screen.getByPlaceholderText(/Cập nhật cách diễn đạt tên đề tài/i), {
-            target: { value: 'Hệ thống Quản lý Khóa luận Tốt nghiệp' },
-        });
-        fireEvent.change(screen.getByPlaceholderText(/Liệt kê các nhiệm vụ nghiên cứu/i), {
-            target: { value: 'Phân tích, thiết kế, cài đặt và kiểm thử' },
-        });
-        fireEvent.change(screen.getByPlaceholderText(/Giai đoạn 1: Thiết kế/i), {
-            target: { value: 'Tuần 1-4 thiết kế, tuần 5-12 lập trình' },
-        });
+        const titleInput = screen.getByPlaceholderText(/Nhập tên đề tài đăng ký chính thức/i);
 
+        // Clearing proposed title -> validation blocks submit
+        fireEvent.change(titleInput, { target: { value: '' } });
         fireEvent.click(submitBtn);
 
-        expect(await screen.findByText(/Lý do điều chỉnh tên đề tài là bắt buộc/i)).toBeInTheDocument();
+        expect(await screen.findByText(/Vui lòng nhập tên đề tài đăng ký chính thức/i)).toBeInTheDocument();
         expect(onSubmit).not.toHaveBeenCalled();
 
-        // Provide titleChangeReason -> submits cleanly without fileData
-        fireEvent.change(screen.getByPlaceholderText(/Bắt buộc khi tên đề xuất khác/i), {
-            target: { value: 'Làm rõ phạm vi khóa luận theo góp ý Hội đồng' },
+        // Provide proposed title -> submits cleanly without fileData
+        fireEvent.change(titleInput, {
+            target: { value: 'Hệ thống Quản lý Khóa luận Tốt nghiệp' },
         });
 
         fireEvent.click(submitBtn);
@@ -108,8 +101,8 @@ describe('BM02 Student Online Submission & Verification', () => {
         expect(payload.registrationId).toBe(305);
         expect(payload.fileUrl).toBeNull();
         expect(payload.assetId).toBeNull();
+        expect(payload.bm01ApprovedTitle).toBe('Hệ thống Quản lý Khóa luận');
         expect(payload.bm02ProposedTitle).toBe('Hệ thống Quản lý Khóa luận Tốt nghiệp');
-        expect(payload.titleChangeReason).toBe('Làm rõ phạm vi khóa luận theo góp ý Hội đồng');
     });
 
     it('registrationService.getBM02Verification normalizes verification DTO for BM02PrintSheet', async () => {
@@ -138,9 +131,9 @@ describe('BM02 Student Online Submission & Verification', () => {
             />
         );
 
-        expect(container.textContent).toContain('Đã xác thực nội bộ');
+        expect(container.textContent).toContain('ĐÃ XÁC NHẬN ĐIỆN TỬ');
         expect(container.textContent).toContain('Lê Thị D');
         expect(container.textContent).toContain('TS. Nguyễn Văn C');
-        expect(container.textContent).toContain('Chờ xác nhận');
+        expect(container.textContent).toContain('PHỤ TRÁCH BỘ MÔN');
     });
 });

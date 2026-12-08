@@ -251,6 +251,7 @@ describe('Integration - Project Archive & Clearance Certificate', () => {
                     projectCatalog: { name: 'Khóa luận tốt nghiệp' },
                 },
                 defenseResult: { finalScore: 9.0 },
+                resultPublicationItems: [{ publication: { type: 'INITIAL', semesterId: 1 } }],
                 defenseCouncil: { name: 'Hội đồng CNTT 01' },
                 archive: {
                     status: 'APPROVED',

@@ -10,6 +10,7 @@ import registrationService from '../src/services/registrationService.js';
 import outlineService from '../src/services/outlineService.js';
 import api from '../src/services/api.js';
 import TopicApprovalPage from '../src/pages/lecturer/TopicApprovalPage.jsx';
+import OutlineReviewPage from '../src/pages/lecturer/OutlineReviewPage.jsx';
 import OutlineReviewModal from '../src/components/lecturer/OutlineReviewModal.jsx';
 
 describe('BM01 Resubmission and Unified Review (Fix P0.6)', () => {
@@ -77,6 +78,7 @@ describe('BM01 Resubmission and Unified Review (Fix P0.6)', () => {
                 id: 30,
                 role: 'LECTURER',
                 fullName: 'TS. Phan Chủ Tịch',
+                isCouncilChairman: true,
                 permissions: ['OUTLINE_REVIEW', 'VIEW_OUTLINE_REVIEWS'],
             },
         });
@@ -90,13 +92,21 @@ describe('BM01 Resubmission and Unified Review (Fix P0.6)', () => {
         vi.unstubAllGlobals();
     });
 
-    describe('TopicApprovalPage Outline Tab', () => {
+    describe('TopicApprovalPage redirect -> OutlineReviewPage', () => {
         it('recognizes both BM01_SUBMITTED and BM01_RESUBMITTED as pending outline reviews', async () => {
+            const council = {
+                id: 1,
+                name: 'Hội đồng Đề cương 01',
+                members: [{ lecturerId: 30, roleInCouncil: 'CHAIRMAN', isActive: true }],
+            };
             vi.spyOn(registrationService, 'getAllRegistrations').mockImplementation(async (params) => {
-                if (params?.asCouncilChairman === 'true') {
+                if (params?.asCouncilMember === 'true') {
                     return {
                         success: true,
-                        data: [mockResubmittedRegistration, mockInitialRegistration],
+                        data: [
+                            { ...mockResubmittedRegistration, outlineCouncil: council },
+                            { ...mockInitialRegistration, outlineCouncil: council },
+                        ],
                     };
                 }
                 return { success: true, data: [] };
@@ -108,6 +118,7 @@ describe('BM01 Resubmission and Unified Review (Fix P0.6)', () => {
                         <MemoryRouter initialEntries={['/lecturer/approvals?tab=bm01']}>
                             <Routes>
                                 <Route path="/lecturer/approvals" element={<TopicApprovalPage />} />
+                                <Route path="/lecturer/outline-evaluations" element={<OutlineReviewPage />} />
                             </Routes>
                         </MemoryRouter>
                     </AppQueryProvider>
@@ -119,13 +130,13 @@ describe('BM01 Resubmission and Unified Review (Fix P0.6)', () => {
                 expect(screen.getByText(/Ứng dụng Blockchain trong Logistics/i)).toBeInTheDocument();
             });
 
-            // Both registrations should display "Chờ thẩm định"
-            const pendingTags = screen.getAllByText('Chờ thẩm định');
-            expect(pendingTags.length).toBe(2);
+            // BM01_SUBMITTED displays "Chờ thẩm định", BM01_RESUBMITTED displays "Chờ duyệt bản nộp lại"
+            expect(screen.getByText('Chờ thẩm định')).toBeInTheDocument();
+            expect(screen.getByText('Chờ duyệt bản nộp lại')).toBeInTheDocument();
 
-            // Both should have "Thẩm định đề cương" button
-            const reviewButtons = screen.getAllByRole('button', { name: /Thẩm định đề cương/i });
-            expect(reviewButtons.length).toBe(2);
+            // Chairman has review buttons for both v1 and v2
+            expect(screen.getByRole('button', { name: /Thẩm định đề cương/i })).toBeInTheDocument();
+            expect(screen.getByRole('button', { name: /Duyệt bản nộp lại/i })).toBeInTheDocument();
         });
     });
 
@@ -156,35 +167,50 @@ describe('BM01 Resubmission and Unified Review (Fix P0.6)', () => {
             expect(screen.getByText(/CẦN CHỈNH SỬA — Yêu Cầu Chỉnh Sửa Đề Cương/i)).toBeInTheDocument();
             expect(screen.getByText(/KHÔNG ĐẠT — Dừng đề tài/i)).toBeInTheDocument();
 
-            // Select FAIL radio option
+            // Wait for modal initial form state (PASSED) to settle before switching to FAIL
+            await waitFor(() => {
+                expect(screen.getByLabelText(/ĐẠT — Thông qua Đề cương/i)).toBeChecked();
+            });
+
+            // Select FAIL radio option and confirm UI reflects FAIL state
             const failRadio = screen.getByLabelText(/KHÔNG ĐẠT — Dừng đề tài/i);
             fireEvent.click(failRadio);
 
+            await waitFor(() => {
+                expect(failRadio).toBeChecked();
+                expect(screen.getByRole('button', { name: /Gửi yêu cầu chỉnh sửa/i })).toBeInTheDocument();
+            });
+
             // Fill required feedback for FAIL
-            const feedbackInput = screen.getByPlaceholderText(/Nêu rõ lý do không đạt yêu cầu nghiên cứu/i);
+            const feedbackInput = await screen.findByPlaceholderText(/Nêu rõ lý do không đạt yêu cầu nghiên cứu/i);
             fireEvent.change(feedbackInput, { target: { value: 'Đề cương v2 vẫn chưa giải quyết được bài toán lý thuyết cốt lõi' } });
+            expect(feedbackInput).toHaveValue('Đề cương v2 vẫn chưa giải quyết được bài toán lý thuyết cốt lõi');
 
             // Click submit button to trigger popconfirm
-            const confirmBtn = screen.getByRole('button', { name: /Gửi yêu cầu chỉnh sửa/i });
+            const confirmBtn = await screen.findByRole('button', { name: /Gửi yêu cầu chỉnh sửa/i });
             fireEvent.click(confirmBtn);
 
-            // Confirm in Popconfirm dialog ("Đồng ý")
+            // Wait for Popconfirm to show FAIL confirmation, then click "Đồng ý"
+            await screen.findByText(/KHÔNG ĐẠT \(DỪNG ĐỀ TÀI\)/i);
             const okBtn = await screen.findByRole('button', { name: 'Đồng ý' });
             fireEvent.click(okBtn);
 
-            await waitFor(() => {
-                expect(reviewSpy).toHaveBeenCalledWith(
-                    101,
-                    expect.objectContaining({
-                        status: 'FAIL',
-                        decision: 'FAIL',
-                        outcome: 'FAIL',
-                        feedback: 'Đề cương v2 vẫn chưa giải quyết được bài toán lý thuyết cốt lõi',
-                    })
-                );
-                expect(onSuccess).toHaveBeenCalled();
-                expect(onClose).toHaveBeenCalled();
-            });
+            await waitFor(
+                () => {
+                    expect(reviewSpy).toHaveBeenCalledWith(
+                        101,
+                        expect.objectContaining({
+                            status: 'FAIL',
+                            decision: 'FAIL',
+                            outcome: 'FAIL',
+                            feedback: 'Đề cương v2 vẫn chưa giải quyết được bài toán lý thuyết cốt lõi',
+                        })
+                    );
+                    expect(onSuccess).toHaveBeenCalled();
+                    expect(onClose).toHaveBeenCalled();
+                },
+                { timeout: 5000 }
+            );
         });
 
         it('submits PASSED decision for v2 resubmission', async () => {

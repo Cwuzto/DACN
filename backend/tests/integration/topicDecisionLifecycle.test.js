@@ -49,6 +49,9 @@ const mockPeriodWorkflowPolicyVersion = {
 const mockUser = {
     findUnique: jest.fn(),
 };
+const mockStoredAsset = {
+    findUnique: jest.fn().mockResolvedValue({ id: 'asset-99', status: 'ACTIVE', ownerUserId: 1, uploadedById: 1 }),
+};
 
 const mockTx = {
     topicAssignmentDecision: mockTopicAssignmentDecision,
@@ -63,6 +66,7 @@ const mockTx = {
     registrationStateHistory: mockRegistrationStateHistory,
     periodWorkflowPolicyVersion: mockPeriodWorkflowPolicyVersion,
     user: mockUser,
+    storedAsset: mockStoredAsset,
 };
 
 jest.mock('../../src/config/database', () => ({
@@ -443,7 +447,7 @@ describe('Topic Assignment Decision Lifecycle & Guidance Workspace Info', () => 
             expect(mockSafeNotify).toHaveBeenCalledWith(
                 expect.objectContaining({
                     userId: 10,
-                    referenceUrl: '/student',
+                    referenceUrl: '/student/dashboard',
                 }),
                 'notifyTopicDecisionPublished',
             );

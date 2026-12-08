@@ -126,9 +126,10 @@ beforeEach(() => {
                 title: 'Hệ thống AI cũ',
                 status: 'APPROVED',
                 semesterId: 10,
+                projectCatalogId: 1,
                 mentorId: 201,
                 semester: { id: 10, name: 'HK1 2026-2027' },
-                projectCatalog: { code: 'DATN', name: 'Đồ án tốt nghiệp' },
+                projectCatalog: { id: 1, code: 'DATN', name: 'Đồ án tốt nghiệp' },
                 registrations: [
                     {
                         id: 501,
@@ -264,34 +265,34 @@ describe('BM02-A TitleAdjustmentPage profile-entry navigation (Task 6 Step 3)', 
         await waitFor(() => {
             expect(screen.getByTestId('location-probe').textContent).toBe('/lecturer/title-adjustments?requestId=42');
         });
-        expect(await screen.findByText('Phiếu BM02-A #42 — Nguyễn Văn A')).toBeInTheDocument();
+        expect(await screen.findByText('Phiếu đề nghị điều chỉnh tên đề tài ĐATN #42 — Nguyễn Văn A')).toBeInTheDocument();
         expect(screen.getAllByText('Hệ thống AI hỗ trợ phân loại tài liệu').length).toBeGreaterThanOrEqual(1);
     });
 
     it('navigates from LecturerStudentsPage "Đổi tên BM02-A" button to /lecturer/title-adjustments?requestId=42', async () => {
         renderWithRoutes(['/lecturer/students']);
 
-        const btn = await screen.findByRole('button', { name: /Đổi tên BM02-A/ });
+        const tag = await screen.findByText(/Chờ duyệt Phiếu đề nghị điều chỉnh tên đề tài ĐATN/);
         const userEv = userEvent.setup();
-        await userEv.click(btn);
+        await userEv.click(tag);
 
         await waitFor(() => {
             expect(screen.getByTestId('location-probe').textContent).toBe('/lecturer/title-adjustments?requestId=42');
         });
-        expect(await screen.findByText('Phiếu BM02-A #42 — Nguyễn Văn A')).toBeInTheDocument();
+        expect(await screen.findByText('Phiếu đề nghị điều chỉnh tên đề tài ĐATN #42 — Nguyễn Văn A')).toBeInTheDocument();
     });
 
     it('navigates from TopicManagementPage "Duyệt đổi tên" button to /lecturer/title-adjustments?requestId=42', async () => {
         renderWithRoutes(['/lecturer/topics']);
 
-        const btn = await screen.findByRole('button', { name: /Duyệt đổi tên/ });
+        const [btn] = await screen.findAllByRole('button', { name: /Duyệt đổi tên/ });
         const userEv = userEvent.setup();
         await userEv.click(btn);
 
         await waitFor(() => {
             expect(screen.getByTestId('location-probe').textContent).toBe('/lecturer/title-adjustments?requestId=42');
         });
-        expect(await screen.findByText('Phiếu BM02-A #42 — Nguyễn Văn A')).toBeInTheDocument();
+        expect(await screen.findByText('Phiếu đề nghị điều chỉnh tên đề tài ĐATN #42 — Nguyễn Văn A')).toBeInTheDocument();
     });
 
     it('redirects legacy /lecturer/approvals?tab=bm02a&requestId=42 to /lecturer/title-adjustments?requestId=42', async () => {
@@ -300,13 +301,13 @@ describe('BM02-A TitleAdjustmentPage profile-entry navigation (Task 6 Step 3)', 
         await waitFor(() => {
             expect(screen.getByTestId('location-probe').textContent).toBe('/lecturer/title-adjustments?requestId=42');
         });
-        expect(await screen.findByText('Phiếu BM02-A #42 — Nguyễn Văn A')).toBeInTheDocument();
+        expect(await screen.findByText('Phiếu đề nghị điều chỉnh tên đề tài ĐATN #42 — Nguyễn Văn A')).toBeInTheDocument();
     });
 
     it('updates ?requestId when selecting another request and restores selection on Back/Forward', async () => {
         renderWithRoutes(['/lecturer/title-adjustments?requestId=42']);
 
-        expect(await screen.findByText('Phiếu BM02-A #42 — Nguyễn Văn A')).toBeInTheDocument();
+        expect(await screen.findByText('Phiếu đề nghị điều chỉnh tên đề tài ĐATN #42 — Nguyễn Văn A')).toBeInTheDocument();
 
         const userEv = userEvent.setup();
         await userEv.click(screen.getByText(/#43 · Trần Thị B/));
@@ -314,19 +315,19 @@ describe('BM02-A TitleAdjustmentPage profile-entry navigation (Task 6 Step 3)', 
         await waitFor(() => {
             expect(screen.getByTestId('location-probe').textContent).toBe('/lecturer/title-adjustments?requestId=43');
         });
-        expect(await screen.findByText('Phiếu BM02-A #43 — Trần Thị B')).toBeInTheDocument();
+        expect(await screen.findByText('Phiếu đề nghị điều chỉnh tên đề tài ĐATN #43 — Trần Thị B')).toBeInTheDocument();
 
         await userEv.click(screen.getByTestId('history-back'));
         await waitFor(() => {
             expect(screen.getByTestId('location-probe').textContent).toBe('/lecturer/title-adjustments?requestId=42');
         });
-        expect(await screen.findByText('Phiếu BM02-A #42 — Nguyễn Văn A')).toBeInTheDocument();
+        expect(await screen.findByText('Phiếu đề nghị điều chỉnh tên đề tài ĐATN #42 — Nguyễn Văn A')).toBeInTheDocument();
 
         await userEv.click(screen.getByTestId('history-forward'));
         await waitFor(() => {
             expect(screen.getByTestId('location-probe').textContent).toBe('/lecturer/title-adjustments?requestId=43');
         });
-        expect(await screen.findByText('Phiếu BM02-A #43 — Trần Thị B')).toBeInTheDocument();
+        expect(await screen.findByText('Phiếu đề nghị điều chỉnh tên đề tài ĐATN #43 — Trần Thị B')).toBeInTheDocument();
     });
 
     it('blocks actor without BM02-A permissions from /lecturer/title-adjustments via ProtectedRoute', async () => {
@@ -344,7 +345,7 @@ describe('BM02-A TitleAdjustmentPage profile-entry navigation (Task 6 Step 3)', 
     it('does not render BM02-A tab or content on /lecturer/approvals?tab=mentor', async () => {
         renderWithRoutes(['/lecturer/approvals?tab=mentor']);
 
-        expect(await screen.findByText(/Nguyện Vọng Đăng Ký Hướng Dẫn/)).toBeInTheDocument();
+        expect(await screen.findByText(/Phê Duyệt Nguyện Vọng Hướng Dẫn/)).toBeInTheDocument();
         expect(screen.queryByText(/Duyệt phiếu đổi tên BM02-A/)).not.toBeInTheDocument();
         expect(screen.queryByText(/Xử lý điều chỉnh tên đề tài \(BM02-A\)/)).not.toBeInTheDocument();
     });

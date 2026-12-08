@@ -22,6 +22,7 @@ import { topicService } from '../src/services/topicService.js';
 import { semesterService } from '../src/services/semesterService.js';
 import taskService from '../src/services/taskService.js';
 import meetingLogService from '../src/services/meetingLogService.js';
+import bm02aService from '../src/services/bm02aService.js';
 
 let client;
 const studentUser = {
@@ -148,6 +149,11 @@ beforeEach(() => {
         data: [{ id: 201, fullName: 'TS. Tran Van Huong Dan' }],
     });
 
+    vi.spyOn(topicService, 'getCatalogs').mockResolvedValue({
+        success: true,
+        data: [{ id: 10, code: 'KLTN', name: 'KLTN KHDL' }],
+    });
+
     vi.spyOn(taskService, 'getTasksByRegistration').mockResolvedValue({
         success: true,
         data: [
@@ -160,6 +166,16 @@ beforeEach(() => {
         data: [
             { id: 10, meetingDate: '2026-11-10', meetingContent: 'Hop dinh ky tuan 1', status: 'LOCKED' },
         ],
+    });
+
+    vi.spyOn(meetingLogService, 'getBM03Record').mockResolvedValue({
+        success: true,
+        data: { id: 901, registrationId: 501, status: 'IN_PROGRESS', meetings: [] },
+    });
+
+    vi.spyOn(bm02aService, 'getRequestsByRegistration').mockResolvedValue({
+        success: true,
+        data: [],
     });
 
     vi.spyOn(evaluationService, 'getCheckpointEvaluations').mockResolvedValue({
@@ -334,6 +350,10 @@ test('grade view page renders published results and reuses archive cache without
 });
 
 test('topic list page preserves search filter during background query refresh', async () => {
+    registrationService.getMyRegistration.mockResolvedValue({
+        success: true,
+        data: null,
+    });
     const userEv = userEvent.setup();
     mount(<TopicListPage />);
 

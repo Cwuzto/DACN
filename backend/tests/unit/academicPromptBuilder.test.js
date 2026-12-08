@@ -20,8 +20,8 @@ describe('AcademicPromptBuilder & Knowledge Base Isolation', () => {
       expect(studentKnowledge).toContain('BM02-A');
       expect(studentKnowledge).toContain('BM03');
       expect(studentKnowledge).toContain('BM04');
-      expect(studentKnowledge).toContain('TERMINATED_FAILED_PROGRESS');
-      expect(studentKnowledge).toContain('DEFENSE_READY');
+      expect(studentKnowledge).toContain('dừng thực hiện ngay lập tức');
+      expect(studentKnowledge).toContain('Sẵn sàng bảo vệ');
     });
 
     test('lecturerKnowledge should include 4-criteria BM04 rubrics, stop procedures and defense question guide', () => {
@@ -31,23 +31,23 @@ describe('AcademicPromptBuilder & Knowledge Base Isolation', () => {
       expect(lecturerKnowledge).toContain('Nội dung nghiên cứu và giải pháp khoa học (0-4 điểm)');
       expect(lecturerKnowledge).toContain('Tính ứng dụng và triển vọng phát triển (0-2 điểm)');
       expect(lecturerKnowledge).toContain('Thái độ làm việc, tính chủ động và hoàn thành nhiệm vụ (0-2 điểm)');
-      expect(lecturerKnowledge).toContain('PROPOSE_STOP');
-      expect(lecturerKnowledge).toContain('ALLOW_DEFENSE');
-      expect(lecturerKnowledge).toContain('DO_NOT_ALLOW_DEFENSE');
-      expect(lecturerKnowledge).toContain('FOUNDATION');
-      expect(lecturerKnowledge).toContain('TECHNICAL_CHALLENGE');
-      expect(lecturerKnowledge).toContain('FUTURE_EXPANSION');
+      expect(lecturerKnowledge).toContain('Dừng đề tài');
+      expect(lecturerKnowledge).toContain('Đồng ý cho bảo vệ');
+      expect(lecturerKnowledge).toContain('Không đồng ý cho bảo vệ');
+      expect(lecturerKnowledge).toContain('Kiến thức nền tảng');
+      expect(lecturerKnowledge).toContain('Thách thức kỹ thuật và tối ưu hóa');
+      expect(lecturerKnowledge).toContain('Mở rộng và triển vọng tương lai');
     });
 
     test('adminKnowledge should include decisions, adjustments appendix, SLA rules and sweep jobs', () => {
       expect(typeof adminKnowledge).toBe('string');
       expect(adminKnowledge.length).toBeGreaterThan(1000);
-      expect(adminKnowledge).toContain('decisionNumber');
-      expect(adminKnowledge).toContain('decisionDate');
-      expect(adminKnowledge).toContain('TitleAdjustmentAppendix');
-      expect(adminKnowledge).toContain('bm02ToBm04SweepService');
-      expect(adminKnowledge).toContain('ACKNOWLEDGEMENT_TIMEOUT');
-      expect(adminKnowledge).toContain('SYSTEM_TIMEOUT');
+      expect(adminKnowledge).toContain('số quyết định');
+      expect(adminKnowledge).toContain('ngày ký ban hành');
+      expect(adminKnowledge).toContain('Phụ lục điều chỉnh tên đề tài');
+      expect(adminKnowledge).toContain('5 tác vụ rà soát hạn nộp');
+      expect(adminKnowledge).toContain('quá hạn xác nhận của sinh viên');
+      expect(adminKnowledge).toContain('xử lý quá hạn hệ thống');
       expect(adminKnowledge).toContain('168 giờ');
       expect(adminKnowledge).toContain('72 giờ');
     });
@@ -67,7 +67,7 @@ describe('AcademicPromptBuilder & Knowledge Base Isolation', () => {
       // Must contain student content
       expect(systemInstruction).toContain('Giai đoạn 1');
       expect(systemInstruction).toContain('maxStudents = 1');
-      expect(systemInstruction).toContain('TERMINATED_FAILED_PROGRESS');
+      expect(systemInstruction).toContain('dừng thực hiện ngay lập tức');
 
       // Must contain strict guardrails
       expect(systemInstruction).toContain('NGUYÊN TẮC BẢO MẬT TUYỆT ĐỐI');
@@ -97,7 +97,7 @@ describe('AcademicPromptBuilder & Knowledge Base Isolation', () => {
       expect(systemInstruction).toContain('Hình thức BCTN (0-2 điểm)');
       expect(systemInstruction).toContain('TECHNICAL_CHALLENGE');
       expect(systemInstruction).toContain('PROPOSE_STOP');
-      expect(systemInstruction).toContain('ALLOW_DEFENSE');
+      expect(systemInstruction).toContain('Đồng ý cho bảo vệ');
 
       // Must NOT contain admin secrets
       expect(systemInstruction).not.toContain('TitleAdjustmentAppendix');
@@ -107,7 +107,7 @@ describe('AcademicPromptBuilder & Knowledge Base Isolation', () => {
     });
 
     test('Role ADMIN: receives all 3 tiers of knowledge', () => {
-      const adminUser = { id: 1, role: 'ADMIN', fullName: 'Quản trị viên Viện' };
+      const adminUser = { id: 1, role: 'ADMIN', fullName: 'Quản trị viên Viện', permissionGroups: ['QUAN_TRI_VIEN'] };
       const result = buildAcademicSystemInstruction(adminUser);
 
       expect(result.permittedRole).toBe('ADMIN');
@@ -118,7 +118,7 @@ describe('AcademicPromptBuilder & Knowledge Base Isolation', () => {
       // Contains all 3 tiers
       expect(systemInstruction).toContain('Giai đoạn 1');
       expect(systemInstruction).toContain('Hình thức BCTN (0-2 điểm)');
-      expect(systemInstruction).toContain('TECHNICAL_CHALLENGE');
+      expect(systemInstruction).toContain('Thách thức kỹ thuật và tối ưu hóa');
       expect(systemInstruction).toContain('TitleAdjustmentAppendix');
       expect(systemInstruction).toContain('bm02ToBm04SweepService');
       expect(systemInstruction).toContain('168 giờ');
@@ -148,7 +148,7 @@ describe('AcademicPromptBuilder & Knowledge Base Isolation', () => {
         id: 404,
         role: 'LECTURER',
         fullName: 'TS. Ban Điều Hành',
-        permissionGroups: ['PROJECT_OVERSIGHT_MANAGE'],
+        permissions: ['PROJECT_OVERSIGHT_MANAGE'],
       };
       const result = buildAcademicSystemInstruction(oversightUser);
 

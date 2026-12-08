@@ -223,6 +223,7 @@ describe('ollamaProvider.js - Local Ollama REST Provider', () => {
       expect(capturedBody).toEqual({
         model: 'embeddinggemma-2:270m',
         input: 'Quy trình bảo vệ đồ án tốt nghiệp',
+        keep_alive: '15m',
       });
       expect(embedding).toEqual(mockEmbedding);
       expect(Array.isArray(embedding)).toBe(true);

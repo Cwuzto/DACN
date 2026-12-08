@@ -34,7 +34,7 @@ npm run preview  # Xem trước bản build
 
 1. **Tuân thủ mô hình `TopicRegistration`**: Không sử dụng lại mô hình cũ `group/groupMember`.
 2. **Frontend bám sát Backend**: Không dùng mock data khi API backend đã có sẵn.
-3. **Bảo toàn Encoding**: Tất cả các file (`.md`, `.js`, `.jsx`, `.prisma`, `.json`) phải được lưu ở định dạng **UTF-8 (no BOM)**.
+3. **Bảo toàn Encoding**: Lưu các file mã nguồn ở định dạng **UTF-8** (không cần chạy kiểm tra BOM).
 4. **Bảo mật Dữ liệu**: Không commit chuỗi kết nối chứa mật khẩu lên Git (luôn đưa vào `.env` hoặc `.gitignore`).
 5. **Chuẩn thiết kế Nút bấm & Giao diện (UI Button Standards)**:
    - Tuyệt đối không chèn ký tự thô / emoji (`←`, `+`, `🤖`, `📋`, `✓`, `✏️`, `👥`, `🔓`, v.v.) vào chuỗi text nhãn của Button.

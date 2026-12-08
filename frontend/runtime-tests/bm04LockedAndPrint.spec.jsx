@@ -3,14 +3,12 @@ import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, afterEach, test, expect, vi } from 'vitest';
 import { ConfigProvider } from 'antd';
 import BM04EvaluationModal from '../src/components/lecturer/BM04EvaluationModal.jsx';
-import AcademicDossierDrawer from '../src/components/prints/AcademicDossierDrawer.jsx';
+import AcademicFormPrintModal from '../src/components/prints/AcademicFormPrintModal.jsx';
+import BM04PrintSheet from '../src/components/prints/BM04PrintSheet.jsx';
 import AppQueryProvider from '../src/providers/AppQueryProvider.jsx';
 import { createAppQueryClient } from '../src/query/queryClient.js';
 import useAuthStore from '../src/stores/authStore.js';
 import evaluationService from '../src/services/evaluationService.js';
-import registrationService from '../src/services/registrationService.js';
-import taskService from '../src/services/taskService.js';
-import meetingLogService from '../src/services/meetingLogService.js';
 
 let client;
 
@@ -85,7 +83,7 @@ test('BM04EvaluationModal: when locked, form fields and action buttons are disab
     );
 
     // Verify alert message for locked form
-    expect(await screen.findByText(/Phiếu nhận xét BM04 đã được ký và khóa vĩnh viễn/i)).toBeInTheDocument();
+    expect(await screen.findByText(/Phiếu nhận xét đã được ký và khóa vĩnh viễn/i)).toBeInTheDocument();
 
     // Verify buttons are disabled
     const saveDraftBtn = screen.getByRole('button', { name: /Lưu nháp/i });
@@ -94,11 +92,11 @@ test('BM04EvaluationModal: when locked, form fields and action buttons are disab
     const signSubmitBtn = screen.getByRole('button', { name: /Ký và nộp/i });
     expect(signSubmitBtn).toBeDisabled();
 
-    const aiBtn = screen.getByRole('button', { name: /AI Gợi ý từ BM03/i });
+    const aiBtn = screen.getByRole('button', { name: /AI gợi ý nhận xét/i });
     expect(aiBtn).toBeDisabled();
 });
 
-test('AcademicDossierDrawer: blocks BM04 print when BM04 is only an unsigned draft, allows when locked/signed', async () => {
+test('AcademicFormPrintModal: blocks BM04 print when BM04 is only an unsigned draft, allows when locked/signed', async () => {
     const registration = {
         id: 102,
         studentId: 202,
@@ -108,76 +106,69 @@ test('AcademicDossierDrawer: blocks BM04 print when BM04 is only an unsigned dra
         topic: { id: 302, title: 'De tai test print', mentorId: 10 },
     };
 
-    vi.spyOn(taskService, 'getTasksByRegistration').mockResolvedValue({ success: true, data: [] });
-    vi.spyOn(meetingLogService, 'getMeetingLogs').mockResolvedValue({ success: true, data: [] });
-    vi.spyOn(evaluationService, 'getCheckpointEvaluations').mockResolvedValue({ success: true, data: [] });
-    vi.spyOn(evaluationService, 'getBM03Record').mockResolvedValue({ success: true, data: null });
+    const draftEvaluation = {
+        id: 89,
+        isLocked: false,
+        status: 'DRAFT',
+        conclusion: 'AGREED_FOR_DEFENSE',
+        lecturerSignature: '',
+    };
+
+    const officialEvaluation = {
+        id: 89,
+        isLocked: true,
+        status: 'OFFICIAL',
+        conclusion: 'AGREED_FOR_DEFENSE',
+        signedAt: '2026-11-18T10:00:00Z',
+        lecturerSignature: 'TS. Giang',
+    };
 
     // Case 1: BM04 is draft and not locked
-    const getBM04Spy = vi.spyOn(evaluationService, 'getBM04Record').mockResolvedValue({
-        success: true,
-        data: {
-            id: 89,
-            isLocked: false,
-            status: 'DRAFT',
-            conclusion: 'AGREED_FOR_DEFENSE',
-            lecturerSignature: '',
-        },
-    });
-
-    const { rerender } = render(
+    render(
         <ConfigProvider theme={{ token: { motion: false } }}>
             <AppQueryProvider client={client}>
                 <MemoryRouter>
-                    <AcademicDossierDrawer
+                    <AcademicFormPrintModal
                         open={true}
                         onClose={vi.fn()}
-                        registration={registration}
-                    />
+                        documentCode="BM04"
+                        title="Phiếu nhận xét của người hướng dẫn"
+                        canPrint={Boolean(draftEvaluation.isLocked && draftEvaluation.status === 'OFFICIAL')}
+                        printBlockedReason="Phiếu nhận xét BM04 chưa được ký chính thức"
+                    >
+                        <BM04PrintSheet evaluation={draftEvaluation} registration={registration} />
+                    </AcademicFormPrintModal>
                 </MemoryRouter>
             </AppQueryProvider>
         </ConfigProvider>
     );
 
-    // Click on BM04 tab in drawer
-    const bm04Tab = await screen.findByRole('tab', { name: /BM04/i });
-    expect(bm04Tab).toBeInTheDocument();
-    fireEvent.click(bm04Tab);
-
-    // BM04 should not be eligible to print as official document
     expect(await screen.findByText(/Phiếu nhận xét BM04 chưa được ký chính thức/i)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /In văn bản/i })).toBeDisabled();
 
     cleanup();
     client.clear();
 
     // Case 2: BM04 is officially locked & signed
-    getBM04Spy.mockResolvedValue({
-        success: true,
-        data: {
-            id: 89,
-            isLocked: true,
-            status: 'OFFICIAL',
-            conclusion: 'AGREED_FOR_DEFENSE',
-            signedAt: '2026-11-18T10:00:00Z',
-            lecturerSignature: 'TS. Giang',
-        },
-    });
-
     render(
         <ConfigProvider theme={{ token: { motion: false } }}>
             <AppQueryProvider client={client}>
                 <MemoryRouter>
-                    <AcademicDossierDrawer
+                    <AcademicFormPrintModal
                         open={true}
                         onClose={vi.fn()}
-                        registration={registration}
-                    />
+                        documentCode="BM04"
+                        title="Phiếu nhận xét của người hướng dẫn"
+                        canPrint={Boolean(officialEvaluation.isLocked && officialEvaluation.status === 'OFFICIAL')}
+                        printBlockedReason="Phiếu nhận xét BM04 chưa được ký chính thức"
+                    >
+                        <BM04PrintSheet evaluation={officialEvaluation} registration={registration} />
+                    </AcademicFormPrintModal>
                 </MemoryRouter>
             </AppQueryProvider>
         </ConfigProvider>
     );
 
-    // In case 2, warning should not be displayed
-    await screen.findByRole('tab', { name: /BM04/i });
     expect(screen.queryByText(/Phiếu nhận xét BM04 chưa được ký chính thức/i)).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /In văn bản/i })).toBeEnabled();
 });

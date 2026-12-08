@@ -802,7 +802,7 @@ describe('Five-Persona Authorization Matrix (Task 10)', () => {
     // SECTION 4: COUNCIL HIERARCHY & ROLES
     // =========================================================================
     describe('4. Council Hierarchy & Roles (CHAIRMAN vs SECRETARY vs MEMBER vs Outside Council)', () => {
-        it('PUT /api/councils/:id/schedule: requires CHAIRMAN role; denies SECRETARY, MEMBER and Outside lecturer', async () => {
+        it('PUT /api/councils/:id/schedule: allows CHAIRMAN and SECRETARY; denies MEMBER and Outside lecturer', async () => {
             const chairmanRes = await request(app)
                 .put('/api/councils/50/schedule')
                 .set('Authorization', bearer(COUNCIL_CHAIRMAN))
@@ -813,7 +813,7 @@ describe('Five-Persona Authorization Matrix (Task 10)', () => {
                 .put('/api/councils/50/schedule')
                 .set('Authorization', bearer(COUNCIL_SECRETARY))
                 .send({ defenseDate: '2026-12-01T08:00:00.000Z' });
-            expect(secretaryRes.status).toBe(403);
+            expect(secretaryRes.status).toBe(200);
 
             const memberRes = await request(app)
                 .put('/api/councils/50/schedule')

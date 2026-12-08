@@ -1,4 +1,5 @@
-import { render, screen, waitFor, cleanup } from '@testing-library/react';
+import { useState } from 'react';
+import { act, render, screen, waitFor, cleanup } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, afterEach, test, expect, vi } from 'vitest';
 import { ConfigProvider } from 'antd';
@@ -10,37 +11,46 @@ import ProjectPeriodPage from '../src/pages/admin/ProjectPeriodPage.jsx';
 import { semesterService } from '../src/services/semesterService.js';
 import { topicService } from '../src/services/topicService.js';
 import registrationService from '../src/services/registrationService.js';
+import delegationService from '../src/services/delegationService.js';
+import * as apiModule from '../src/services/api.js';
 let client;
-const user = { id: 7, role: 'ADMIN', permissions: [] };
+const user = { id: 7, role: 'ADMIN', permissions: ['VIEW_ACADEMIC_DELEGATIONS', 'DEFENSE_COUNCIL_MANAGE', 'VIEW_PROJECT_ENROLLMENTS', 'ENROLLMENT_MANAGE'] };
 beforeEach(() => {
   vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} });
+  if (typeof BroadcastChannel !== 'undefined') vi.spyOn(BroadcastChannel.prototype, 'postMessage').mockImplementation(() => {});
+  if (apiModule.authSyncChannel) apiModule.authSyncChannel.onmessage = null;
   vi.stubGlobal('matchMedia', vi.fn(() => ({ matches: false, addListener() {}, removeListener() {}, addEventListener() {}, removeEventListener() {} })));
   const native = window.getComputedStyle.bind(window);
   vi.spyOn(window, 'getComputedStyle').mockImplementation(element => native(element));
   client = createAppQueryClient();
-  client.setDefaultOptions({ queries: { retry: false, staleTime: 60000 }, mutations: { retry: false } });
+  client.setDefaultOptions({ queries: { retry: false, staleTime: 60000, refetchOnWindowFocus: false }, mutations: { retry: false } });
   useAuthStore.setState({ user, isAuthenticated: true });
   vi.spyOn(semesterService, 'getAll').mockResolvedValue({ success: true, data: [{ id: 12, name: 'Semester', code: 'TEST', status: 'ONGOING' }] });
   vi.spyOn(topicService, 'getAll').mockResolvedValue({ success: true, data: [] });
   vi.spyOn(registrationService, 'getAllRegistrations').mockResolvedValue({ success: true, data: [] });
+  vi.spyOn(delegationService, 'getDelegations').mockResolvedValue({ success: true, data: [] });
+  vi.spyOn(enrollmentService, 'getAvailableStudents').mockResolvedValue({ success: true, data: [] });
+  vi.spyOn(assignmentService, 'getAll').mockResolvedValue({ success: true, data: [] });
 });
 afterEach(() => { cleanup(); client.clear(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 function mount(children, url = '/') {
   return render(<ConfigProvider theme={{ token: { motion: false } }}><AppQueryProvider client={client}><MemoryRouter initialEntries={[url]}>{children}</MemoryRouter></AppQueryProvider></ConfigProvider>);
 }
-test('periods retain URL-selected BM02 tab and share semester cache across page mounts', async () => {
-  const first = mount(<ProjectPeriodPage />, '/?tab=bm02');
-  await waitFor(() => expect(screen.getByRole('tab', { name: /BM02/ })).toHaveAttribute('aria-selected', 'true'));
+test('periods retain URL-selected delegations tab and share semester cache across page mounts', async () => {
+  const first = mount(<ProjectPeriodPage />, '/?tab=delegations');
+  await waitFor(() => expect(screen.getByRole('tab', { name: /Ủy quyền chuyên môn/ })).toHaveAttribute('aria-selected', 'true'));
   await waitFor(() => expect(client.getQueryData(queryKeys.semesters.list(queryKeys.scope(user)))).toBeDefined());
   first.unmount();
-  mount(<ProjectPeriodPage />, '/?tab=bm02');
+  mount(<ProjectPeriodPage />, '/?tab=delegations');
   expect(semesterService.getAll).toHaveBeenCalledTimes(1);
 });
 test('period failure is a retryable error rather than a successful empty period list', async () => {
   semesterService.getAll.mockRejectedValue({ message: 'Period unavailable', status: 500 });
   mount(<ProjectPeriodPage />);
   expect(await screen.findByRole('alert')).toHaveTextContent('Period unavailable');
-  expect(client.getQueryState(queryKeys.semesters.list(queryKeys.scope(user))).status).toBe('error');
+  const failed = client.getQueryState(queryKeys.semesters.list(queryKeys.scope(user)))
+    || client.getQueryCache().getAll().find(query => query.state.error?.message === 'Period unavailable')?.state;
+  expect(failed?.status).toBe('error');
 });
 
 test('council modal and page observers deduplicate logs, disabled detail stays idle, mutation refreshes list/detail/log', async () => {
@@ -60,12 +70,20 @@ test('council modal and page observers deduplicate logs, disabled detail stays i
     mutation = hooks.useCouncilMutation(queryKeys.scope(user), 12);
     return null;
   }
-  const view = mount(<><Observer enabled={false} /><Observer enabled={false} /></>);
+  let setEnabled;
+  function Harness() {
+    const [enabled, set] = useState(false);
+    setEnabled = set;
+    return <><Observer enabled={enabled} /><Observer enabled={enabled} /></>;
+  }
+  mount(<Harness />);
   await waitFor(() => expect(service.getCouncils).toHaveBeenCalledTimes(1));
+  await waitFor(() => expect(client.getQueryData(queryKeys.councils.list(queryKeys.scope(user), { semesterId: 12 }))).toBeDefined());
   expect(service.getCouncilById).not.toHaveBeenCalled();
   expect(service.getCouncilLogs).not.toHaveBeenCalled();
-  view.rerender(<AppQueryProvider client={client}><Observer enabled /><Observer enabled /></AppQueryProvider>);
+  await act(async () => { setEnabled(true); });
   await waitFor(() => expect(service.getCouncilLogs).toHaveBeenCalledTimes(1));
+  await waitFor(() => expect(service.getCouncilById).toHaveBeenCalledTimes(1));
   await mutation.mutateAsync({ action: 'updateCouncil', args: [3, { name: 'Updated' }] });
   await waitFor(() => expect(service.getCouncilById).toHaveBeenCalledTimes(2));
   expect(service.getCouncilLogs).toHaveBeenCalledTimes(2);
@@ -123,7 +141,7 @@ test('actual council detail page and audit modal make one log request including 
   mount(<Routes><Route path='/councils/:id' element={<CouncilDetailPage />} /></Routes>, '/councils/3');
   await screen.findByText('Actual council');
   expect(councilService.getCouncilLogs).not.toHaveBeenCalled();
-  await userEvent.click(screen.getByRole('button', { name: /Lịch sử thao tác/ }));
+  await userEvent.click(screen.getByRole('button', { name: /Lịch sử thay đổi lịch họp/ }));
   await waitFor(() => expect(councilService.getCouncilLogs).toHaveBeenCalledTimes(1));
   expect(await screen.findByRole('dialog')).toBeInTheDocument();
 });
@@ -132,7 +150,7 @@ test('failed council edit leaves typed values and dialog open', async () => {
   vi.spyOn(councilService, 'updateCouncil').mockResolvedValue({ success: false, message: 'Save rejected' });
   mount(<Routes><Route path='/councils/:id' element={<CouncilDetailPage />} /></Routes>, '/councils/3');
   await screen.findByText('Actual council');
-  await userEvent.click(screen.getByRole('button', { name: /Sửa thông tin HĐ/ }));
+  await userEvent.click(screen.getByRole('button', { name: /Sửa thông tin lịch họp/ }));
   const dialog = await screen.findByRole('dialog');
   const input = within(dialog).getByLabelText('Tên hội đồng');
   await userEvent.clear(input);

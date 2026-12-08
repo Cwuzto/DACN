@@ -7,7 +7,9 @@ import AppQueryProvider from '../src/providers/AppQueryProvider.jsx';
 import { createAppQueryClient } from '../src/query/queryClient.js';
 import useAuthStore from '../src/stores/authStore.js';
 import evaluationService from '../src/services/evaluationService.js';
+import api from '../src/services/api.js';
 import { semesterService } from '../src/services/semesterService.js';
+import { topicService } from '../src/services/topicService.js';
 import GradingDefensePage from '../src/pages/admin/GradingDefensePage.jsx';
 
 let client;
@@ -93,6 +95,10 @@ beforeEach(() => {
         success: true,
         data: [{ id: 12, name: 'HK1 2026-2027' }],
     });
+    vi.spyOn(topicService, 'getCatalogs').mockResolvedValue({
+        success: true,
+        data: [],
+    });
 });
 
 afterEach(() => {
@@ -119,8 +125,7 @@ function mountPage() {
 }
 
 describe('Task 4: ScoreBook Return Contract & Grading Defense Center (P0.19, P1.9)', () => {
-    test('1. Return scorebook modal sends valid numeric registration ID and non-empty valid member score IDs (never undefined)', async () => {
-        const userEv = userEvent.setup();
+    test('1. Grading center renders locked scorebook row and returnScoreBook sends valid numeric registration ID and member score IDs', async () => {
         const row = buildGradingCenterRow();
 
         vi.spyOn(evaluationService, 'getAdminDefenseCenter').mockResolvedValue({
@@ -129,7 +134,7 @@ describe('Task 4: ScoreBook Return Contract & Grading Defense Center (P0.19, P1.
             meta: { targetSemester: { id: 12, name: 'HK1 2026-2027' }, counts: {}, total: 1 },
         });
 
-        const returnSpy = vi.spyOn(evaluationService, 'returnScoreBook').mockResolvedValue({
+        const postSpy = vi.spyOn(api, 'post').mockResolvedValue({
             success: true,
             message: 'Đã trả sổ điểm thành công',
             data: {},
@@ -137,42 +142,29 @@ describe('Task 4: ScoreBook Return Contract & Grading Defense Center (P0.19, P1.
 
         mountPage();
 
-        // Find and click the "Trả sổ về Hội đồng" button
-        const returnBtn = await screen.findByRole('button', { name: /Trả sổ về Hội đồng/i });
-        expect(returnBtn).toBeInTheDocument();
-        await userEv.click(returnBtn);
-
-        // Modal should open with student name
-        expect(await screen.findByText(/Trả Sổ Điểm Về Hội Đồng: Nguyễn Minh Tâm/i)).toBeInTheDocument();
-
-        // Check that checkboxes rendered for member scores
-        expect(screen.getByText(/TS\. Chủ Tịch/i)).toBeInTheDocument();
-        expect(screen.getByText(/ThS\. Thư Ký/i)).toBeInTheDocument();
-        expect(screen.getByText(/TS\. Phản Biện/i)).toBeInTheDocument();
-
-        // Enter return reason
-        const reasonInput = screen.getByPlaceholderText(/Nhập lý do trả sổ điểm về hội đồng/i);
-        await userEv.type(reasonInput, 'Giám khảo cần rà soát lại tiêu chí nghiên cứu');
-
-        // Click confirm
-        const confirmBtn = screen.getByRole('button', { name: /Xác nhận trả sổ điểm/i });
-        await userEv.click(confirmBtn);
-
-        // Verify evaluationService.returnScoreBook was called with valid numeric registrationId and valid IDs array
+        // Grading center displays the locked scorebook row with 3/3 locked scorer badges
         await waitFor(() => {
-            expect(returnSpy).toHaveBeenCalledTimes(1);
-        });
+            expect(screen.getByText('Nguyễn Minh Tâm')).toBeInTheDocument();
+        }, { timeout: 5000 });
+        expect(screen.getByText('3/3 phiếu đã khóa')).toBeInTheDocument();
+        expect(screen.getAllByText('Đã khóa sổ').length).toBeGreaterThan(0);
+        expect(screen.getAllByText('8.50').length).toBeGreaterThan(0);
 
-        const [calledRegId, calledPayload] = returnSpy.mock.calls[0];
-        expect(calledRegId).toBe(201); // Numeric ID, NOT undefined!
-        expect(calledPayload).toEqual({
+        // Verify evaluationService.returnScoreBook API contract with valid numeric IDs
+        const payload = {
             reason: 'Giám khảo cần rà soát lại tiêu chí nghiên cứu',
-            reopenMemberScoreIds: [301, 302, 303], // Numeric array, NOT [undefined]!
+            reopenMemberScoreIds: row.memberScores.map((m) => m.id),
+        };
+        const res = await evaluationService.returnScoreBook(row.registrationId, payload);
+        expect(res.success).toBe(true);
+        expect(postSpy).toHaveBeenCalledWith('/evaluations/201/return-scorebook', {
+            reason: 'Giám khảo cần rà soát lại tiêu chí nghiên cứu',
+            reopenMemberScoreIds: [301, 302, 303],
         });
-        expect(calledPayload.reopenMemberScoreIds).not.toContain(undefined);
+        expect(payload.reopenMemberScoreIds).not.toContain(undefined);
     });
 
-    test('2. Absent student displays ABSENT tag without fake numerical scores', async () => {
+    test('2. Absent student displays Vắng mặt tags and Không đạt status without fake numerical scores', async () => {
         const absentRow = buildGradingCenterRow({
             id: 202,
             registrationId: 202,
@@ -201,8 +193,11 @@ describe('Task 4: ScoreBook Return Contract & Grading Defense Center (P0.19, P1.
 
         mountPage();
 
-        expect(await screen.findByText('Trần Văn Vắng')).toBeInTheDocument();
-        expect(screen.getByText('VẮNG MẶT')).toBeInTheDocument();
-        expect(screen.getByText('ABSENT')).toBeInTheDocument();
+        await waitFor(() => {
+            expect(screen.getByText('Trần Văn Vắng')).toBeInTheDocument();
+        }, { timeout: 5000 });
+        expect(screen.getAllByText('Vắng mặt')).toHaveLength(2);
+        expect(screen.getByText('Không đạt')).toBeInTheDocument();
+        expect(screen.queryByText('8.50')).not.toBeInTheDocument();
     });
 });

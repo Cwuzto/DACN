@@ -12,8 +12,11 @@
 const prisma = require('../../config/database');
 
 const INSTITUTIONAL_CACHE_TTL_MS = 5 * 60 * 1000; // 5 minutes
+const PERSONAL_CACHE_TTL_MS = 45 * 1000; // 45 seconds
+const PERSONAL_CACHE_MAX_ENTRIES = 500;
 
 let institutionalCache = null;
+const personalContextCache = new Map();
 
 /**
  * Format academic title to Vietnamese standard abbreviation
@@ -175,6 +178,7 @@ function formatRole(role) {
  */
 function clearInstitutionalCache() {
   institutionalCache = null;
+  personalContextCache.clear();
 }
 
 /**
@@ -687,7 +691,31 @@ function formatLiveContextString({ activeSemester, dean, lecturers, personalCont
  */
 async function getLiveContext(user = null) {
   const institutional = await getCachedInstitutionalContext();
-  const personalContext = await fetchPersonalContext(user, institutional.activeSemester);
+  const usePersonalCache = process.env.NODE_ENV !== 'test' && user && user.id;
+  const personalCacheKey = usePersonalCache
+    ? `${user.id}:${user.role || ''}:${institutional.activeSemester?.id || 'none'}`
+    : null;
+
+  let personalContext = null;
+  if (personalCacheKey) {
+    const cached = personalContextCache.get(personalCacheKey);
+    if (cached && cached.expiresAt > Date.now()) {
+      personalContext = cached.value;
+    } else {
+      personalContextCache.delete(personalCacheKey);
+      personalContext = await fetchPersonalContext(user, institutional.activeSemester);
+      if (personalContextCache.size >= PERSONAL_CACHE_MAX_ENTRIES) {
+        const oldestKey = personalContextCache.keys().next().value;
+        if (oldestKey !== undefined) personalContextCache.delete(oldestKey);
+      }
+      personalContextCache.set(personalCacheKey, {
+        value: personalContext,
+        expiresAt: Date.now() + PERSONAL_CACHE_TTL_MS,
+      });
+    }
+  } else {
+    personalContext = await fetchPersonalContext(user, institutional.activeSemester);
+  }
 
   const formattedText = formatLiveContextString({
     activeSemester: institutional.activeSemester,

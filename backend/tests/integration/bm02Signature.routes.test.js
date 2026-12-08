@@ -126,11 +126,11 @@ describe('BM02 Signature & Verification HTTP Routes', () => {
         });
 
         jwt.verify.mockImplementation((token) => {
-            if (token === 'student-token') return { userId: studentId, role: 'STUDENT' };
-            if (token === 'advisor-token') return { userId: advisorId, role: 'LECTURER' };
-            if (token === 'other-lecturer-token') return { userId: otherLecturerId, role: 'LECTURER' };
-            if (token === 'dept-token') return { userId: deptHeadId, role: 'LECTURER' };
-            if (token === 'other-dept-token') return { userId: otherDeptHeadId, role: 'LECTURER' };
+            if (token === 'student-token') return { userId: studentId, role: 'STUDENT', permissionVersion: 1 };
+            if (token === 'advisor-token') return { userId: advisorId, role: 'LECTURER', permissionVersion: 1 };
+            if (token === 'other-lecturer-token') return { userId: otherLecturerId, role: 'LECTURER', permissionVersion: 1 };
+            if (token === 'dept-token') return { userId: deptHeadId, role: 'LECTURER', permissionVersion: 1 };
+            if (token === 'other-dept-token') return { userId: otherDeptHeadId, role: 'LECTURER', permissionVersion: 1 };
             throw new Error('invalid token');
         });
 

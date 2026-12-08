@@ -336,7 +336,7 @@ describe('Integration - registrations routes', () => {
                 where: expect.objectContaining({
                     semesterId: 9,
                     defenseCouncilId: null,
-                    status: 'DEFENSE_READY',
+                    status: { in: ['DEFENSE_READY', 'DEFENSE_ELIGIBLE', 'ELIGIBLE_BY_INSTITUTE'] },
                 }),
             }),
         );

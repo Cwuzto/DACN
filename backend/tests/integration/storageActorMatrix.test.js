@@ -18,7 +18,7 @@ describe('Storage Actor Matrix Integration Tests (Task 12)', () => {
 
     const createToken = (user) => {
         return jwt.sign(
-            { userId: user.id, id: user.id, role: user.role, email: user.email },
+            { userId: user.id, id: user.id, role: user.role, email: user.email, permissionVersion: user.permissionVersion ?? 1 },
             process.env.JWT_SECRET || 'test-secret',
             { expiresIn: '1h' }
         );
@@ -73,6 +73,17 @@ describe('Storage Actor Matrix Integration Tests (Task 12)', () => {
                 role: 'ADMIN',
             },
         });
+        const adminGroup = await prisma.permissionGroup.findUnique({
+            where: { code: 'QUAN_TRI_VIEN' },
+        });
+        if (adminGroup) {
+            await prisma.userPermissionGroup.create({
+                data: {
+                    userId: adminUser.id,
+                    permissionGroupId: adminGroup.id,
+                },
+            });
+        }
 
         tokenStudentA = createToken(studentA);
         tokenStudentB = createToken(studentB);
@@ -184,6 +195,7 @@ describe('Storage Actor Matrix Integration Tests (Task 12)', () => {
             }
             const userIds = [studentA?.id, studentB?.id, mentorA?.id, mentorB?.id, adminUser?.id].filter(Boolean);
             if (userIds.length > 0) {
+                await prisma.userPermissionGroup.deleteMany({ where: { userId: { in: userIds } } });
                 await prisma.storedAssetUploadSession.deleteMany({ where: { actorId: { in: userIds } } });
                 await prisma.auditLog.deleteMany({ where: { userId: { in: userIds } } });
                 await prisma.user.deleteMany({ where: { id: { in: userIds } } });

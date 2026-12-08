@@ -280,6 +280,7 @@ describe('Task 4: Concurrency-Safe Student Assignment & Hard-Gate Guards', () =>
 
     describe('2. Dropdown Mentors Query Guard', () => {
         it('should filter mentors with ACTIVE assignment in specified semesterId', async () => {
+            prisma.topicRegistration.findMany.mockResolvedValue([]);
             prisma.user.findMany.mockResolvedValue([
                 {
                     id: 10,

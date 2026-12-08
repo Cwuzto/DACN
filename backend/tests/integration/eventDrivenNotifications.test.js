@@ -140,11 +140,13 @@ const archivalWorkflowService = require('../../src/services/archivalWorkflowServ
 const adminPerms = [
     {
         permissionGroup: {
-            code: 'ADMIN_GROUP',
+            code: 'VIEN_TRUONG',
             permissions: [
                 { permission: { code: 'DEFENSE_COUNCIL_MANAGE' } },
                 { permission: { code: 'COUNCIL_VIEW' } },
                 { permission: { code: 'CLEARANCE_CERTIFICATE_SIGN' } },
+                { permission: { code: 'RESULT_PUBLICATION_PUBLISH' } },
+                { permission: { code: 'DEFENSE_SCOREBOOK_RETURN' } },
             ],
         },
     },
@@ -167,10 +169,10 @@ describe('Event-Driven Academic Notification Triggers & SEC-12 Verification', ()
         prisma.resultPublicationItem.findFirst.mockResolvedValue(null);
 
         jwt.verify.mockImplementation((token) => {
-            if (token === 'admin-token') return { userId: 1, role: 'ADMIN' };
-            if (token === 'director-token') return { userId: 5, role: 'ADMIN' };
-            if (token === 'lecturer-token') return { userId: 2, role: 'LECTURER' };
-            if (token === 'student-token') return { userId: 101, role: 'STUDENT' };
+            if (token === 'admin-token') return { userId: 1, role: 'ADMIN', permissionVersion: 1 };
+            if (token === 'director-token') return { userId: 5, role: 'ADMIN', permissionVersion: 1 };
+            if (token === 'lecturer-token') return { userId: 2, role: 'LECTURER', permissionVersion: 1 };
+            if (token === 'student-token') return { userId: 101, role: 'STUDENT', permissionVersion: 1 };
             throw new Error('invalid token');
         });
 

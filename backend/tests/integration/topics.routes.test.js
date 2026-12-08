@@ -74,8 +74,11 @@ describe('Integration - topics routes', () => {
                 id: true,
                 fullName: true,
                 code: true,
+                email: true,
+                avatarUrl: true,
                 academicTitle: true,
                 department: true,
+                expertiseAreas: true,
             },
             orderBy: { fullName: 'asc' },
         });

@@ -46,7 +46,7 @@ class ErrorBoundary extends Component {
                             subTitle="Vui lòng tải lại trang để tiếp tục."
                             extra={(
                                 <Space wrap>
-                                    <Button type="primary" icon={<ReloadOutlined aria-hidden="true" />} onClick={() => window.location.reload()}>Tải lại trang</Button>
+                                    <Button type="primary" icon={<ReloadOutlined aria-hidden="true" />} onClick={() => (this.props.onReload ? this.props.onReload() : window.location.reload())}>Tải lại trang</Button>
                                     {this.props.onBack && <Button icon={<ArrowLeftOutlined aria-hidden="true" />} onClick={this.props.onBack}>Quay lại</Button>}
                                 </Space>
                             )}

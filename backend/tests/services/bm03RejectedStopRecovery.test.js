@@ -145,7 +145,17 @@ describe('BM03 Rejected Stop Recovery & Enum Safety (Fix P0.10, P0.12)', () => {
                 findUnique: jest.fn(async () => ({ id: 301, title: 'Hệ thống Quản lý Đồ án' })),
             },
             user: {
-                findUnique: jest.fn(async ({ where }) => ({ id: where.id, department: 'Viện Công nghệ Số' })),
+                findUnique: jest.fn(async ({ where }) => ({
+                    id: where.id,
+                    role: 'LECTURER',
+                    department: 'Viện Công nghệ Số',
+                    permissionGroups: [{
+                        permissionGroup: {
+                            code: 'VIEN_TRUONG',
+                            permissions: [{ permission: { code: 'BM03_STOP_REVIEW' } }],
+                        },
+                    }],
+                })),
             },
             academicDelegation: {
                 findFirst: jest.fn(async () => null),

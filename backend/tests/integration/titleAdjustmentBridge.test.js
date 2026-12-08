@@ -262,7 +262,7 @@ describe('Title Adjustment Bridge (Legacy + BM02-A Harmonization)', () => {
 
             expect(res.status).toBe(200);
             expect(res.body.success).toBe(true);
-            expect(res.body.message).toContain('ký xác nhận đơn BM02-A');
+            expect(res.body.message).toContain('ký xác nhận phiếu đề nghị điều chỉnh tên đề tài');
             expect(mockBM02AAdjustmentRequest.update).toHaveBeenCalledWith(expect.objectContaining({
                 where: { id: 42 },
                 data: expect.objectContaining({ status: 'PENDING_DEPARTMENT_APPROVAL' }),
@@ -308,7 +308,7 @@ describe('Title Adjustment Bridge (Legacy + BM02-A Harmonization)', () => {
 
             expect(res.status).toBe(200);
             expect(res.body.success).toBe(true);
-            expect(res.body.message).toContain('trả lại đơn BM02-A');
+            expect(res.body.message).toContain('trả lại phiếu đề nghị điều chỉnh tên đề tài');
             expect(mockBM02AAdjustmentRequest.update).toHaveBeenCalledWith(expect.objectContaining({
                 where: { id: 42 },
                 data: expect.objectContaining({ status: 'RETURNED_FOR_CORRECTION' }),

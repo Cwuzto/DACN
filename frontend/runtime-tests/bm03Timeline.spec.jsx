@@ -1,4 +1,4 @@
-import { render, screen, waitFor, cleanup } from '@testing-library/react';
+import { render, screen, waitFor, cleanup, fireEvent } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, afterEach, test, expect, vi } from 'vitest';
@@ -134,6 +134,7 @@ beforeEach(() => {
     vi.spyOn(meetingLogService, 'getMeetingLogs').mockResolvedValue({ success: true, data: [] });
     vi.spyOn(evaluationService, 'getCheckpointEvaluations').mockResolvedValue({ success: true, data: [] });
     vi.spyOn(archiveService, 'getArchiveByRegistration').mockResolvedValue({ success: true, data: { archive: null } });
+    vi.spyOn(archiveService, 'getDefenseDossier').mockResolvedValue({ success: true, data: null });
 });
 
 afterEach(() => {
@@ -161,9 +162,9 @@ test('before midterm open date: shows meeting logs & locked notice, hides print 
 
     expect(await screen.findByText(/Thao luan kien truc va chot ERD/i)).toBeInTheDocument();
     expect(screen.getByText(/Lịch sử phiên bản nhật ký đã chỉnh sửa/i)).toBeInTheDocument();
-    expect(screen.getByText(/Chưa đến ngày mở đánh giá giữa kỳ BM03/i)).toBeInTheDocument();
+    expect(screen.getByText(/Chưa đến ngày mở đánh giá giữa kỳ Phiếu theo dõi tiến độ/i)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Lưu đánh giá giữa kỳ/i })).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /In Sổ tiến độ BM03/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /In phiếu tiến độ/i })).not.toBeInTheDocument();
 });
 
 test('missing stage windows: shows unconfigured notices for midterm and final', async () => {
@@ -202,13 +203,14 @@ test('at midterm open date: allows submitting Cho làm tiếp or Đề nghị d�
 
     mountPage();
 
-    const midtermRadio = await screen.findByRole('radio', { name: /Cho làm tiếp/i });
-    expect(midtermRadio).toBeInTheDocument();
+    await waitFor(() => {
+        expect(screen.getByRole('radio', { name: /Cho làm tiếp/i })).toBeInTheDocument();
+    });
     expect(screen.getByRole('radio', { name: /Đề nghị dừng/i })).toBeInTheDocument();
 
     const commentBox = screen.getByPlaceholderText(/Nhận xét chi tiết khối lượng thực hiện/i);
-    await user.type(commentBox, 'Sinh vien thuc hien dung tien do');
-    await user.click(screen.getByRole('button', { name: /Lưu đánh giá giữa kỳ/i }));
+    fireEvent.change(commentBox, { target: { value: 'Sinh vien thuc hien dung tien do' } });
+    fireEvent.click(screen.getByRole('button', { name: /Lưu đánh giá giữa kỳ/i }));
 
     await waitFor(() => {
         expect(submitSpy).toHaveBeenCalledWith(101, {
@@ -218,8 +220,11 @@ test('at midterm open date: allows submitting Cho làm tiếp or Đề nghị d�
         });
     });
 
-    await user.click(screen.getByRole('button', { name: /Sửa nội dung/i }));
-    await user.click(screen.getByRole('button', { name: /Lưu nhật ký buổi gặp/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Sửa nội dung/i }));
+    await waitFor(() => {
+        expect(screen.getByDisplayValue('Thao luan kien truc va chot ERD')).toBeInTheDocument();
+    }, { timeout: 5000 });
+    fireEvent.click(screen.getByRole('button', { name: /Lưu nhật ký buổi gặp/i }));
 
     await waitFor(() => {
         expect(createMeetingSpy).toHaveBeenCalledWith(
@@ -229,7 +234,7 @@ test('at midterm open date: allows submitting Cho làm tiếp or Đề nghị d�
                 discussionContent: 'Thao luan kien truc va chot ERD',
             })
         );
-    });
+    }, { timeout: 5000 });
 });
 
 test('when STOP_REVIEW_PENDING: locks meeting logs as read-only and blocks actions', async () => {
@@ -253,8 +258,11 @@ test('when STOP_REVIEW_PENDING: locks meeting logs as read-only and blocks actio
 
     mountPage();
 
-    expect(await screen.findByText(/Nhật ký BM03 đang ở trạng thái chỉ đọc/i)).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /Ghi nhận buổi hướng dẫn mới/i })).toBeDisabled();
+    await waitFor(() => {
+        expect(screen.getByText(/Phiếu theo dõi tiến độ đang ở trạng thái chỉ đọc/i)).toBeInTheDocument();
+        const addButtons = screen.getAllByRole('button', { name: /Thêm buổi hướng dẫn/i });
+        expect(addButtons.some((btn) => btn.disabled)).toBe(true);
+    }, { timeout: 5000 });
     expect(screen.queryByRole('button', { name: /Ký khóa buổi hướng dẫn/i })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Sửa nội dung/i })).not.toBeInTheDocument();
     expect(screen.getByText(/Đang có đề nghị dừng chờ Viện thẩm định/i)).toBeInTheDocument();
@@ -287,10 +295,10 @@ test('at finalization open date: allows FINAL evaluation, whole BM03 sign, and s
     mountPage();
 
     const finalComment = await screen.findByPlaceholderText(/Tổng kết toàn bộ quá trình thực hiện/i);
-    expect(screen.queryByRole('button', { name: /In Sổ tiến độ BM03/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /In phiếu tiến độ/i })).not.toBeInTheDocument();
 
-    await user.type(finalComment, 'Hoan thanh tot do an');
-    await user.click(screen.getByRole('button', { name: /Lưu đánh giá cuối kỳ/i }));
+    fireEvent.change(finalComment, { target: { value: 'Hoan thanh tot do an' } });
+    fireEvent.click(screen.getByRole('button', { name: /Lưu đánh giá cuối kỳ/i }));
 
     await waitFor(() => {
         expect(submitSpy).toHaveBeenCalledWith(101, {
@@ -318,8 +326,10 @@ test('at finalization open date: allows FINAL evaluation, whole BM03 sign, and s
     });
 
     mountPage();
-    expect(await screen.findByText(/Chờ sinh viên xác nhận toàn phiếu/i)).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /In Sổ tiến độ BM03/i })).not.toBeInTheDocument();
+    await waitFor(() => {
+        expect(screen.getByText(/Chờ sinh viên xác nhận toàn phiếu/i)).toBeInTheDocument();
+    }, { timeout: 5000 });
+    expect(screen.queryByRole('button', { name: /In phiếu tiến độ/i })).not.toBeInTheDocument();
 
     cleanup();
     client.clear();
@@ -340,7 +350,7 @@ test('at finalization open date: allows FINAL evaluation, whole BM03 sign, and s
     });
 
     mountPage();
-    expect(await screen.findAllByRole('button', { name: /In Sổ tiến độ BM03/i })).not.toHaveLength(0);
+    expect(await screen.findAllByRole('button', { name: /In phiếu tiến độ/i })).not.toHaveLength(0);
 });
 
 test('BM03PrintSheet renders only active meetings, real stage evaluations, and real advisor/student signatures', () => {
@@ -422,7 +432,9 @@ test('StudentProgressActions BM03 student view: read-only active timeline, whole
     mountStudentActions(regPendingStop, pendingStopBm03, 'BM03_VIEW');
 
     // Active meeting shown, superseded v1 hidden
-    expect(await screen.findByText(/Thao luan kien truc va chot ERD/i)).toBeInTheDocument();
+    await waitFor(() => {
+        expect(screen.getByText(/Thao luan kien truc va chot ERD/i)).toBeInTheDocument();
+    });
     expect(screen.queryByText(/Thao luan kien truc ban dau/i)).not.toBeInTheDocument();
 
     // Read-only: NO per-meeting sign/confirm button
@@ -430,7 +442,7 @@ test('StudentProgressActions BM03 student view: read-only active timeline, whole
     expect(screen.queryByRole('button', { name: /Ký buổi/i })).not.toBeInTheDocument();
 
     // Ack button hidden before advisor signs whole BM03
-    expect(screen.queryByRole('button', { name: /Ký xác nhận Phiếu theo dõi tiến độ/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Ký xác nhận$/i })).not.toBeInTheDocument();
 
     cleanup();
 
@@ -448,8 +460,10 @@ test('StudentProgressActions BM03 student view: read-only active timeline, whole
         'BM03_ACK'
     );
 
-    expect(await screen.findByRole('button', { name: /Ký xác nhận Phiếu theo dõi tiến độ/i })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /In Phiếu theo dõi tiến độ/i })).toBeInTheDocument();
+    await waitFor(() => {
+        expect(screen.getByRole('button', { name: /Ký xác nhận/i })).toBeInTheDocument();
+    });
+    expect(screen.getByRole('button', { name: /In phiếu/i })).toBeInTheDocument();
 
     cleanup();
 
@@ -467,6 +481,8 @@ test('StudentProgressActions BM03 student view: read-only active timeline, whole
         }),
         'BM03_VIEW'
     );
-    expect(screen.queryByRole('button', { name: /Ký xác nhận Phiếu theo dõi tiến độ/i })).not.toBeInTheDocument();
-    expect(await screen.findByRole('button', { name: /In Phiếu theo dõi tiến độ/i })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Ký xác nhận/i })).not.toBeInTheDocument();
+    await waitFor(() => {
+        expect(screen.getByRole('button', { name: /In phiếu/i })).toBeInTheDocument();
+    });
 });

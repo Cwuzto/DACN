@@ -41,6 +41,7 @@ jest.mock('../../src/controllers/semesterController', () => {
         createSemester: ok,
         updateSemester: ok,
         toggleSemesterRegistration: ok,
+        completeSemester: ok,
         issuePeriodDecision: ok,
         amendAssignmentDecision: ok,
         deleteSemester: ok,
@@ -82,6 +83,7 @@ jest.mock('../../src/controllers/notificationController', () => {
         getNotificationHistory: ok,
         getNotificationTemplates: ok,
         updateNotificationTemplate: ok,
+        previewBroadcastAudience: ok,
         sendBroadcastNotification: ok,
         sendLecturerBroadcast: ok,
     };

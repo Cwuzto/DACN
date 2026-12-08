@@ -6,6 +6,8 @@ import AppQueryProvider from '../src/providers/AppQueryProvider.jsx';
 import { createAppQueryClient } from '../src/query/queryClient.js';
 import useAuthStore from '../src/stores/authStore.js';
 import ProjectPeriodPage from '../src/pages/admin/ProjectPeriodPage.jsx';
+import PeriodFormModal from '../src/components/periods/PeriodFormModal.jsx';
+import { queryKeys } from '../src/query/queryKeys.js';
 import { semesterService } from '../src/services/semesterService.js';
 import { topicService } from '../src/services/topicService.js';
 import registrationService from '../src/services/registrationService.js';
@@ -113,32 +115,33 @@ describe('BM01 Period Configuration (Fix P0.3, P0.5, P1.2)', () => {
         });
 
         // Verify BM01 configuration fields are present in modal
-        expect(screen.getByLabelText(/Ngày mở nộp đề cương BM01/i)).toBeInTheDocument();
-        expect(screen.getByLabelText(/Hạn nộp đề cương BM01/i)).toBeInTheDocument();
-        expect(screen.getByRole('button', { name: /Tải lên mẫu đề cương/i })).toBeInTheDocument();
+        expect(screen.getByLabelText(/Ngày mở nộp đề cương chi tiết/i)).toBeInTheDocument();
+        expect(screen.getByLabelText(/Hạn nộp đề cương chi tiết/i)).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: /Tải mẫu đề cương/i })).toBeInTheDocument();
     });
 
     test('edit period pre-populates BM01 template file and submission window', async () => {
-        mount(<ProjectPeriodPage />);
-
-        await waitFor(() => {
-            expect(screen.getByRole('heading', { name: 'Học kỳ 1 - 2026-2027' })).toBeInTheDocument();
-        });
-
-        const editButton = screen.getByRole('button', { name: /Chỉnh sửa đợt/i });
-        fireEvent.click(editButton);
+        mount(
+            <PeriodFormModal
+                open={true}
+                mode="edit"
+                initialPeriod={mockSemesters[0]}
+                scope={queryKeys.scope(adminUser)}
+                onClose={vi.fn()}
+            />
+        );
 
         await waitFor(() => {
             expect(screen.getByRole('dialog')).toBeInTheDocument();
         });
 
-        expect(screen.getByLabelText(/Ngày mở nộp đề cương BM01/i)).toBeInTheDocument();
-        expect(screen.getByLabelText(/Hạn nộp đề cương BM01/i)).toBeInTheDocument();
+        expect(screen.getByLabelText(/Ngày mở nộp đề cương chi tiết/i)).toBeInTheDocument();
+        expect(screen.getByLabelText(/Hạn nộp đề cương chi tiết/i)).toBeInTheDocument();
 
         // Verify template download link / name is rendered for semester with existing template
         await waitFor(() => {
             expect(screen.getByText(/Mẫu đề cương hiện tại/i)).toBeInTheDocument();
         });
-        expect(screen.getByRole('button', { name: /Gỡ bỏ/i })).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: /Gỡ mẫu/i })).toBeInTheDocument();
     });
 });

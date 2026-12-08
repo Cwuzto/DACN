@@ -70,7 +70,14 @@ describe('Role-Based Regulation Chat Workflow Integration Tests (Task 3)', () =>
     email: 'admin@university.edu.vn',
     role: 'ADMIN',
     isActive: true,
-    permissionGroups: ['GIAO_VU'],
+    permissionGroups: [
+      {
+        permissionGroup: {
+          code: 'GIAO_VU',
+          permissions: [{ permission: { code: 'PROJECT_OVERSIGHT_MANAGE' } }],
+        },
+      },
+    ],
   };
 
   beforeEach(() => {

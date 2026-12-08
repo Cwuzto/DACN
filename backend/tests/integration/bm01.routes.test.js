@@ -28,7 +28,7 @@ const { reviewBM02 } = require('../../src/services/bm02ReviewService');
 const app = require('../../src/app');
 
 function user(id, role) {
-    const permissions = role === 'LECTURER' ? ['OUTLINE_REVIEW'] : [];
+    const permissions = role === 'LECTURER' ? ['OUTLINE_REVIEW', 'OUTLINE_APPROVE'] : [];
     return {
         id,
         role,
@@ -50,10 +50,10 @@ describe('Integration - BM01 workflow routes', () => {
         jest.clearAllMocks();
         process.env.JWT_SECRET = 'bm01-routes-secret';
         jwt.verify.mockImplementation((token) => {
-            if (token === 'student-token') return { userId: 10, role: 'STUDENT' };
-            if (token === 'mentor-token') return { userId: 20, role: 'LECTURER' };
-            if (token === 'lecturer-token') return { userId: 21, role: 'LECTURER' };
-            if (token === 'admin-token') return { userId: 1, role: 'ADMIN' };
+            if (token === 'student-token') return { userId: 10, role: 'STUDENT', permissionVersion: 1 };
+            if (token === 'mentor-token') return { userId: 20, role: 'LECTURER', permissionVersion: 1 };
+            if (token === 'lecturer-token') return { userId: 21, role: 'LECTURER', permissionVersion: 1 };
+            if (token === 'admin-token') return { userId: 1, role: 'ADMIN', permissionVersion: 1 };
             throw new Error('invalid token');
         });
         prisma.user.findUnique.mockImplementation(async ({ where }) => {

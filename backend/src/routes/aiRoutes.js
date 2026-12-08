@@ -33,6 +33,7 @@ router.post(
   aiController.generateDefenseQuestions,
 );
 router.post('/regulation-chat', aiController.regulationChat);
+router.post('/regulation-chat/stream', aiController.regulationChatStream);
 router.post('/bm04-suggestion', aiController.bm04Suggestion);
 
 module.exports = router;

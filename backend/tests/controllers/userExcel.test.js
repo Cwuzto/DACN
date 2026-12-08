@@ -300,7 +300,7 @@ describe('userController Excel Import & Export', () => {
             };
 
             mockPrisma.user.findMany.mockResolvedValue([
-                { id: 99, code: validStudentRow['MSSV (*)'], email: validStudentRow['Email (*)'] },
+                { id: 99, role: 'STUDENT', code: validStudentRow['MSSV (*)'], email: validStudentRow['Email (*)'] },
             ]);
             mockPrisma.user.update.mockResolvedValue({ id: 99 });
             mockPrisma.studentProfile.upsert.mockResolvedValue({ studentId: 99 });
@@ -400,7 +400,7 @@ describe('userController Excel Import & Export', () => {
                 1,
                 expect.objectContaining({
                     data: expect.objectContaining({
-                        academicYear: '2022–2026',
+                        academicYear: '2022 - 2026',
                         placeOfBirth: 'Bình Dương',
                     }),
                 })
@@ -424,7 +424,7 @@ describe('userController Excel Import & Export', () => {
             };
 
             mockPrisma.user.findMany.mockResolvedValue([
-                { id: 99, code: validStudentRow['MSSV (*)'], email: validStudentRow['Email (*)'] },
+                { id: 99, role: 'STUDENT', code: validStudentRow['MSSV (*)'], email: validStudentRow['Email (*)'] },
             ]);
             mockPrisma.user.update.mockResolvedValue({ id: 99 });
             mockPrisma.studentProfile.upsert.mockResolvedValue({ studentId: 99 });

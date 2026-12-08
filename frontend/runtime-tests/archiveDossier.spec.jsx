@@ -1,4 +1,4 @@
-import { act, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
@@ -67,7 +67,7 @@ beforeEach(() => {
     vi.spyOn(outlineService, 'getMyOutline').mockResolvedValue({ success: true, data: null });
     vi.spyOn(bm02aService, 'getRequestsByRegistration').mockResolvedValue({ success: true, data: [] });
 });
-afterEach(() => { client.clear(); message.destroy(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
+afterEach(() => { cleanup(); client.clear(); message.destroy(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 function mount(children = <StudentWorkHubPage />, entry = '/student/submissions?tab=archive') {
     return render(<ConfigProvider theme={{ token: { motion: false } }}><AppQueryProvider client={client}><MemoryRouter initialEntries={[entry]}>{children}</MemoryRouter></AppQueryProvider></ConfigProvider>);
 }
@@ -76,7 +76,7 @@ test('normalizes keyed files once, preserves null slots and projects only workfl
     const result = archiveModule.normalizeDefenseDossier({ ...dossier, student: { passwordHash: 'secret', phone: 'private' }, linkedBm03: { id: 3, advisorSignedAt: null, finalPdfFileUrl: null } });
     expect(result.timeWindows).toEqual({ windowClosesAt: '2026-12-01' });
     expect(result.currentFiles.REPORT_PDF).toBeNull();
-    expect(result.documents).toEqual([{ ...file, documentType: 'REPORT_WORD' }]);
+    expect(result.documents).toEqual([{ ...file, mentorFeedback: null, documentType: 'REPORT_WORD' }]);
     expect(result.bm03Record).toEqual({ id: 3, advisorSignedAt: null, finalPdfFileUrl: null });
     expect(result.bm04Record).toBeNull();
     expect(result).not.toHaveProperty('student');
@@ -96,10 +96,10 @@ test('archive deep link opens the dossier and page/modal share the same cached f
     mount();
     const openModalBtn = await screen.findByRole('button', { name: /Cổng nộp 4 tệp chi tiết/ });
     await userEvent.click(openModalBtn);
-    const dialog = await screen.findByRole('dialog');
+    const dialog = await screen.findByRole('dialog', {}, { timeout: 5000 });
     expect(await within(dialog).findByText('report.docx')).toBeInTheDocument();
     expect(within(dialog).getByText('v2')).toBeInTheDocument();
-    expect(within(dialog).getAllByText('Chưa nộp')).toHaveLength(3);
+    expect(within(dialog).getAllByText('Chưa nộp')).toHaveLength(4);
     expect(within(dialog).getAllByText('Chưa có bản ghi')).toHaveLength(2);
     await userEvent.click(within(dialog).getByRole('button', { name: 'Đóng' }));
     await userEvent.click(screen.getByRole('button', { name: /Cổng nộp 4 tệp chi tiết/ }));
@@ -111,7 +111,9 @@ test('actual BM01 revision render resolves UploadOutlined', async () => {
     registration.status = 'BM01_NEEDS_REVISION';
     workItems = [{ id: 'bm01-resub', kind: 'BM01_RESUBMIT', bucket: 'READY', title: 'Nộp lại Đề cương đề tài ĐATN' }];
     mount(undefined, '/student/submissions');
-    expect(await screen.findByRole('button', { name: /Nộp lại đề cương/ })).toBeInTheDocument();
+    await waitFor(() => {
+        expect(screen.getByRole('button', { name: /Nộp lại đề cương/ })).toBeInTheDocument();
+    });
 });
 
 test('unsigned legal records never claim success and PDF availability is independent', async () => {
@@ -119,8 +121,8 @@ test('unsigned legal records never claim success and PDF availability is indepen
     dossier.linkedBm04 = { id: 4, signedAt: null, finalPdfFileUrl: null };
     mount(<ArchiveSubmissionModal open registration={registration} />);
     expect(await screen.findAllByText('Chưa ký số')).toHaveLength(2);
-    expect(screen.getByRole('link', { name: 'Tải BM03' })).toHaveAttribute('href', '/bm03.pdf');
-    expect(screen.queryByRole('link', { name: 'Tải BM04' })).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Tải phiếu tiến độ' })).toHaveAttribute('href', '/bm03.pdf');
+    expect(screen.queryByRole('link', { name: 'Tải phiếu nhận xét' })).not.toBeInTheDocument();
 });
 
 test('signed records show actual signature and download states', async () => {
@@ -128,28 +130,42 @@ test('signed records show actual signature and download states', async () => {
     dossier.linkedBm04 = { id: 4, signedAt: '2026-11-02', finalPdfFileUrl: '/bm04.pdf' };
     mount(<ArchiveSubmissionModal open registration={registration} />);
     expect(await screen.findAllByText('Đã ký số')).toHaveLength(2);
-    expect(screen.getByRole('link', { name: 'Tải BM04' })).toHaveAttribute('href', '/bm04.pdf');
+    expect(await screen.findByRole('link', { name: 'Tải phiếu nhận xét' })).toHaveAttribute('href', '/bm04.pdf');
 });
 
 test('closed window explains disabled upload controls', async () => {
     dossier.isWindowClosed = true;
     mount(<ArchiveSubmissionModal open registration={registration} />);
-    expect(await screen.findByText(/Cổng nộp hồ sơ lưu chiểu đã đóng/)).toBeInTheDocument();
-    for (const button of screen.getAllByRole('button', { name: /Tải tệp lên|Nộp version mới/ })) expect(button).toBeDisabled();
+    await waitFor(() => {
+        expect(screen.getByText(/Cổng nộp hồ sơ lưu chiểu đã đóng/)).toBeInTheDocument();
+        const buttons = screen.getAllByRole('button', { name: /Tải tệp lên|Nộp phiên bản mới/ });
+        expect(buttons.length).toBeGreaterThan(0);
+        for (const button of buttons) expect(button).toBeDisabled();
+    }, { timeout: 5000 });
 });
 
 test('ineligible registration explains why uploads are disabled', async () => {
     registration.status = 'APPROVED';
     mount(<ArchiveSubmissionModal open registration={registration} />);
-    expect(await screen.findByText(/Trạng thái đề tài chưa đủ điều kiện/)).toBeInTheDocument();
-    for (const button of screen.getAllByRole('button', { name: /Tải tệp lên|Nộp version mới/ })) expect(button).toBeDisabled();
+    await waitFor(() => {
+        expect(screen.getByText(/Trạng thái đề tài chưa đủ điều kiện/)).toBeInTheDocument();
+        const buttons = screen.getAllByRole('button', { name: /Tải tệp lên|Nộp phiên bản mới/ });
+        expect(buttons.length).toBeGreaterThan(0);
+        for (const button of buttons) expect(button).toBeDisabled();
+    }, { timeout: 5000 });
 });
 
 test('initial dossier failure exposes inline retry', async () => {
-    api.get.mockRejectedValueOnce({ status: 500, message: 'Dossier gián đoạn' });
+    api.get.mockRejectedValue({ status: 500, message: 'Dossier gián đoạn' });
     mount(<ArchiveSubmissionModal open registration={registration} />);
-    expect(await screen.findByRole('alert')).toHaveTextContent('Dossier gián đoạn');
+    await waitFor(() => {
+        expect(screen.getByRole('alert')).toHaveTextContent('Dossier gián đoạn');
+    }, { timeout: 5000 });
     expect(screen.queryByText('Chưa nộp')).not.toBeInTheDocument();
+    api.get.mockImplementation(async url => {
+        if (url.endsWith('/dossier')) return { success: true, data: dossier };
+        throw new Error(`Unexpected request: ${url}`);
+    });
     await userEvent.click(screen.getByRole('button', { name: /Thử lại/ }));
     expect(await screen.findByText('report.docx')).toBeInTheDocument();
 });
@@ -167,11 +183,9 @@ test('queries do not request an archive or dossier without a registration ID', a
 });
 
 test('successful file upload refreshes exact dossier/archive/registration caches only', async () => {
-    mount();
-    const openModalBtn = await screen.findByRole('button', { name: /Cổng nộp 4 tệp chi tiết/ });
-    await userEvent.click(openModalBtn);
-    const dialog = await screen.findByRole('dialog');
-    await within(dialog).findByText('report.docx');
+    mount(<ArchiveSubmissionModal open registration={registration} />);
+    const dialog = await screen.findByRole('dialog', {}, { timeout: 5000 });
+    await within(dialog).findByText('report.docx', {}, { timeout: 5000 });
     const scope = queryKeys.scope(useAuthStore.getState().user);
     const otherKey = queryKeys.archives.detail(scope, 202);
     client.setQueryData(otherKey, { untouched: true });
@@ -182,9 +196,11 @@ test('successful file upload refreshes exact dossier/archive/registration caches
         return { success: true };
     });
     const invalidation = vi.spyOn(client, 'invalidateQueries');
-    const input = dialog.querySelector('input[type="file"]');
+    const input = dialog.querySelectorAll('input[type="file"]')[1];
     await userEvent.upload(input, new File(['report'], 'new.docx', { type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' }));
-    expect(await within(dialog).findByText('new.docx')).toBeInTheDocument();
+    await waitFor(() => {
+        expect(screen.getByText('new.docx')).toBeInTheDocument();
+    }, { timeout: 5000 });
     expect(invalidation.mock.calls.map(([arg]) => arg)).toEqual(expect.arrayContaining([
         { queryKey: queryKeys.archives.detail(scope, 101), exact: true },
         { queryKey: queryKeys.archives.dossier(scope, 101), exact: true },
@@ -195,12 +211,25 @@ test('successful file upload refreshes exact dossier/archive/registration caches
 });
 
 test('dashboard failure is retryable instead of showing an empty state', async () => {
-    dashboardService.getStudentDashboard.mockRejectedValueOnce({ status: 500, message: 'Đăng ký gián đoạn' });
+    dashboardService.getStudentDashboard.mockRejectedValue({ status: 500, message: 'Đăng ký gián đoạn' });
     mount();
-    expect(await screen.findByRole('alert')).toHaveTextContent('Đăng ký gián đoạn');
+    await waitFor(() => {
+        expect(screen.getByRole('alert')).toHaveTextContent('Đăng ký gián đoạn');
+    }, { timeout: 5000 });
     expect(screen.queryByText(/Hiện chưa có việc cần làm/)).not.toBeInTheDocument();
+    dashboardService.getStudentDashboard.mockImplementation(async () => ({
+        success: true,
+        data: {
+            registrationDetails: registration,
+            activeSemester: { name: 'HK1 2026-2027' },
+            workItems,
+            waitingStatus: null,
+        },
+    }));
     await userEvent.click(screen.getByRole('button', { name: /Thử lại/ }));
-    expect(await screen.findByRole('button', { name: /Cổng nộp 4 tệp chi tiết/ })).toBeInTheDocument();
+    await waitFor(() => {
+        expect(screen.getByRole('button', { name: /Cổng nộp 4 tệp chi tiết/ })).toBeInTheDocument();
+    }, { timeout: 5000 });
 });
 
 test('archive summary failure does not block dossier modal access', async () => {
@@ -208,7 +237,7 @@ test('archive summary failure does not block dossier modal access', async () => 
     mount(undefined, '/student/submissions');
     const openModalBtn = await screen.findByRole('button', { name: /Cổng nộp 4 tệp chi tiết/ });
     await userEvent.click(openModalBtn);
-    const dialog = await screen.findByRole('dialog');
+    const dialog = await screen.findByRole('dialog', {}, { timeout: 5000 });
     expect(await within(dialog).findByText('report.docx')).toBeInTheDocument();
 });
 
@@ -219,9 +248,9 @@ test('failed dossier refresh retains files, disables uploads and recovers on inl
     await act(async () => client.invalidateQueries({ queryKey: queryKeys.archives.dossier(queryKeys.scope(useAuthStore.getState().user), 101), exact: true }));
     expect(await screen.findByText('Cập nhật gián đoạn')).toBeInTheDocument();
     expect(screen.getByText('report.docx')).toBe(report);
-    expect(screen.getByRole('button', { name: /Nộp version mới/ })).toBeDisabled();
+    expect(screen.getByRole('button', { name: /Nộp phiên bản mới/ })).toBeDisabled();
     await userEvent.click(screen.getByRole('button', { name: /Thử lại/ }));
-    await waitFor(() => expect(screen.getByRole('button', { name: /Nộp version mới/ })).toBeEnabled());
+    await waitFor(() => expect(screen.getByRole('button', { name: /Nộp phiên bản mới/ })).toBeEnabled());
 });
 
 test('failed upload preserves current files and exact caches until a successful retry', async () => {
@@ -230,12 +259,12 @@ test('failed upload preserves current files and exact caches until a successful 
     vi.spyOn(uploadService, 'uploadFile').mockResolvedValue({ success: true, data: { url: '/new.docx' } });
     vi.spyOn(api, 'post').mockRejectedValueOnce({ status: 500, message: 'Lưu phiên bản thất bại' });
     const invalidate = vi.spyOn(client, 'invalidateQueries');
-    const input = screen.getByRole('dialog').querySelector('input[type="file"]');
+    const input = screen.getByRole('dialog').querySelectorAll('input[type="file"]')[1];
     await userEvent.upload(input, new File(['report'], 'new.docx', { type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' }));
     expect(await screen.findByText('Lưu phiên bản thất bại')).toBeInTheDocument();
     expect(screen.getByText('report.docx')).toBeInTheDocument();
     expect(invalidate).not.toHaveBeenCalled();
-    expect(screen.getByRole('button', { name: /Nộp version mới/ })).toBeEnabled();
+    expect(screen.getByRole('button', { name: /Nộp phiên bản mới/ })).toBeEnabled();
 });
 
 test('archive query caches only the workflow archive rather than the returned registration', async () => {

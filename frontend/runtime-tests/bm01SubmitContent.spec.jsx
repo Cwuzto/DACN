@@ -96,15 +96,6 @@ describe('BM01 submit persists content JSON and assetId', () => {
         fireEvent.change(screen.getByPlaceholderText(/Nhập tên đề tài chính xác/i), {
             target: { value: 'Hệ thống AI hỗ trợ học tập' },
         });
-        fireEvent.change(screen.getByPlaceholderText(/Nêu rõ mục tiêu đề tài/i), {
-            target: { value: 'Xây dựng hệ thống gợi ý học tập' },
-        });
-        fireEvent.change(screen.getByPlaceholderText(/VD: React, Node.js/i), {
-            target: { value: 'React, Node.js, PostgreSQL' },
-        });
-        fireEvent.change(screen.getByPlaceholderText(/Sản phẩm phần mềm/i), {
-            target: { value: 'Ứng dụng web và báo cáo' },
-        });
 
         const fileInput = document.querySelector('input[type="file"]');
         const pdfFile = new File(['%PDF-1.7'], 'bm01_v1.pdf', { type: 'application/pdf' });
@@ -112,7 +103,7 @@ describe('BM01 submit persists content JSON and assetId', () => {
 
         await screen.findByText('bm01_v1.pdf');
 
-        fireEvent.click(screen.getByRole('button', { name: /Xác nhận và nộp BM01/i }));
+        fireEvent.click(screen.getByRole('button', { name: /Xác nhận và nộp/i }));
 
         await waitFor(() => {
             expect(onSubmit).toHaveBeenCalledTimes(1);
@@ -126,9 +117,6 @@ describe('BM01 submit persists content JSON and assetId', () => {
         expect(parsed.taskType).toBe('BM01_INITIAL_SUBMISSION');
         expect(parsed.fields).toEqual({
             topicTitle: 'Hệ thống AI hỗ trợ học tập',
-            objectives: 'Xây dựng hệ thống gợi ý học tập',
-            technologies: 'React, Node.js, PostgreSQL',
-            deliverables: 'Ứng dụng web và báo cáo',
         });
     });
 });

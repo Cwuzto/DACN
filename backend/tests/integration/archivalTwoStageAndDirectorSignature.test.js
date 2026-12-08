@@ -202,12 +202,15 @@ describe('Task 6: Two-Stage Archival Review, Institute Director Clearance Signat
 
     beforeEach(() => {
         jest.clearAllMocks();
+        jest.useFakeTimers({ doNotFake: ['nextTick', 'setImmediate', 'setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] });
+        jest.setSystemTime(new Date('2026-11-25T10:00:00+07:00'));
         process.env.JWT_SECRET = 'test-secret';
         versionsStore = [];
         snapshotsStore = [];
         stateTransitions = [];
 
         prisma.$transaction.mockImplementation(async (cb) => cb(prisma));
+        prisma.user.findMany.mockResolvedValue([]);
 
         jwt.verify.mockImplementation((token) => {
             if (token === 'student-token') return { userId: 10, role: 'STUDENT' };

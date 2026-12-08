@@ -405,7 +405,7 @@ describe('Task 1: liveContextService Unit Tests', () => {
       expect(text).toContain('TS. Nguyễn Văn Viện Trưởng');
       expect(text).toContain('ThS. Trần Văn Giảng Viên');
       expect(text).toContain('Hệ thống Quản lý Đồ án');
-      expect(text).toContain('BM01_PASSED');
+      expect(text).toContain('Đề cương đạt yêu cầu');
       // Token budget check: 500 tokens is approximately 2000 characters
       expect(text.length).toBeLessThan(2500);
     });
