@@ -31,6 +31,53 @@ Tài liệu này là điểm bắt đầu ngắn gọn cho AI Agent (giữ `< 24
 
 > Đối chiếu `schema.prisma` và mã nguồn khi tài liệu mô tả enum/API khác hiện trạng. Chỉ giữ **1–2 phiên gần nhất** trong file này; các phiên cũ lưu sang `docs/sessions/`.
 
+## Session Update — 08/12/2026 (Phiên 5 — Làm sạch Test Suite 100% PASS, Bỏ Test Dư Thừa, Bỏ Kiểm Tra BOM & Vá 2 Bug Backend)
+
+### 1. Những phần đã hoàn thành
+
+- **Loại bỏ hoàn toàn kiểm tra BOM**:
+  - Gỡ 2 assertion `charCodeAt(0) !== 0xfeff` khỏi [permissionCatalogMigration.test.js](backend/tests/integration/permissionCatalogMigration.test.js) và xóa sạch 34 chỗ kiểm tra byte BOM rải rác ở frontend tests.
+  - Gỡ bỏ quy định bắt buộc kiểm tra `no BOM` trong [AGENTS.md](AGENTS.md), [CLAUDE.md](CLAUDE.md) và [04-development-guidelines.md](.agents/rules/04-development-guidelines.md) (giữ chuẩn lưu UTF-8 bình thường).
+- **Xóa 76 file test dư thừa / trùng lặp**:
+  - **Backend (5 file):** `integration/routeAuthorizationCoverage.test.js` (chạy trùng 100% với bản trong `security/`), `services/portalContentSanitizer.test.js` (đã phủ bởi `portalSanitizerXss.test.js`), `integration/package1FullRegression.test.js`, `integration/package2FullRegression.test.js`, `integration/workflowRedesign.test.js`.
+  - **Frontend (71 file):** gộp các test case còn giá trị của `frontend/tests/apiError.test.js` vào [apiError.test.js](frontend/src/utils/__tests__/apiError.test.js) rồi xóa bản trùng; xóa 70 file static regex / đọc source tĩnh dễ gãy (33 file dưới `frontend/src/**/__tests__/` + 37 file dưới `frontend/tests/`) đã được phủ bằng 50 file hành vi thực trong `frontend/runtime-tests/`.
+- **Phát hiện và vá 2 bug thật ở Backend trong quá trình chạy full test suite**:
+  - [defenseScoringService.js](backend/src/services/defenseScoringService.js): bổ sung `return txResult;` bị thiếu ở cuối `saveMemberScoreSheet`, `markStudentAbsentByChairman`, `lockDefenseScores` (tránh trả `undefined` gây HTTP 500).
+  - [userController.js](backend/src/controllers/userController.js): khai báo `let skippedCount = 0;` bị thiếu ở nhánh import sinh viên (`onDuplicate: 'UPDATE'`).
+- **Đồng bộ & sửa toàn bộ test lỗi trên Backend và Frontend**:
+  - **Backend (48 file test):** bổ sung `permissionVersion` cho JWT mock (sửa nguyên nhân gốc HTTP 409 `PERMISSION_VERSION_STALE` trên 10 suite), bổ sung fixture `permissionGroups`/scope cho cơ chế fail-closed Audit Run-3, đồng bộ RAG 23 chunks & thuật ngữ tiếng Việt Phiên 4, chuẩn hóa `academicYear` (`'2022 - 2026'`), và cố định mốc thời gian test cho các luồng cửa sổ thời hạn.
+  - **Frontend (Vitest 5 + Node ESM + 38 runtime specs):** cập nhật [vitest.config.js](frontend/vitest.config.js) (`globals: true`, `pool: 'vmThreads'`) và [setup.js](frontend/runtime-tests/setup.js) (`IsolatedBroadcastChannel` theo worker) xử lý dứt điểm lỗi `Vitest failed to find the current suite`; thêm đuôi `.js` cho 2 import ESM ở [portalContent.js](frontend/src/utils/portalContent.js) và [studentImportHelper.js](frontend/src/utils/studentImportHelper.js); thêm prop tùy chọn `onReload` cho [ErrorBoundary.jsx](frontend/src/components/common/ErrorBoundary.jsx) và [RouteContentBoundary.jsx](frontend/src/components/common/RouteContentBoundary.jsx); cập nhật 38 file `runtime-tests/*.spec.jsx` và [queryMigrationAudit.test.js](frontend/tests/queryMigrationAudit.test.js).
+- **Git:** Đã commit toàn bộ thay đổi Phiên 4 + Phiên 5 vào commit `1a65f53` trên nhánh `develop`.
+
+### 2. Trạng thái cập nhật của từng phần
+
+- **Database / Prisma**: Không thay đổi `schema.prisma` (không cần migration).
+- **Backend**: `npm --prefix backend test` — **PASS 100% (196/196 suites, 2122/2122 tests, 0 fail)**.
+- **Frontend**:
+  - `npm --prefix frontend test`: **PASS 100% (89/89 tests)**.
+  - `npm --prefix frontend run test:auth`: **PASS 100% (6/6 tests)**.
+  - `npm --prefix frontend run test:runtime`: **PASS 100% (50/50 files, 285/285 tests)**.
+  - `npm --prefix frontend run build`: **PASS** (`✓ built in 16.22s`).
+- **Kiểm tra BOM trong test**: **0 kết quả** trên toàn bộ `backend/tests`, `frontend/tests`, `frontend/runtime-tests`, `frontend/src/utils/__tests__`.
+- **MCP**: `agy-fast` hoạt động ổn định; không thao tác `supabase-postgres`.
+
+### 3. Bước tiếp theo cần làm (Next Session Plan)
+
+1. **Deploy / Restart môi trường thật & Smoke test trình duyệt**:
+   - Đưa bản sửa từ commit `1a65f53` (`cors.js` `Idempotency-Key`, `defenseScoringService.js`, `userController.js`, `regulation-chat/stream`, `AcademicChatWidget.jsx`) lên môi trường production/staging.
+   - Kiểm thử trực quan trên trình duyệt: luồng SV nộp BM01 cross-origin, Chat AI SSE streaming (câu chào `"hello"`, câu hỏi quy chế RAG, nút **Dừng**), chấm điểm & khóa sổ điểm hội đồng, BM02-A, Lưu chiểu và Lộ trình 6 mốc.
+2. **Xác minh các hạng mục cấu hình deploy (`NEEDS-VALIDATION`)**:
+   - Kiểm tra `NODE_ENV=production`, `CORS_ORIGIN`, `HOST=127.0.0.1` sau Cloudflare Named Tunnel, ACL private bucket `hoc-vu` trên Supabase và cờ `AI_CHAT_STRICT_LOCAL=true` nếu khóa Chatbot 100% nội bộ.
+3. **Đồng bộ nhánh `main` (khi sẵn sàng release)**:
+   - Push `develop` và fast-forward/merge sang `main` sau khi smoke test đạt.
+
+### 4. Quyết định quan trọng (Decisions & Rationale)
+
+- **Ưu tiên test hành vi thực (`runtime-tests` Vitest + unit tests + AST audit) thay cho static regex tests**: 70 file static regex đọc source tĩnh liên tục gãy khi đổi chữ/refactor trong khi đã được phủ bằng 50 file `runtime-tests/*.spec.jsx`; loại bỏ nhóm này giúp bộ test gọn, ổn định và phản ánh đúng hành vi thật.
+- **Không làm yếu security guards khi sửa test**: Toàn bộ 48 file test backend được cập nhật fixture/mock (`permissionVersion`, `permissionGroups`, `assetId`, `isActive`) để khớp các bản vá Audit Run-3 thay vì nới lỏng kiểm tra bảo mật ở `backend/src/`.
+
+---
+
 ## Session Update — 08/12/2026 (Phiên 4 — Production CORS BM01, Friendly Network Error & AI Chat Streaming/RAG)
 
 ### 1. Những phần đã hoàn thành
@@ -76,36 +123,6 @@ Tài liệu này là điểm bắt đầu ngắn gọn cho AI Agent (giữ `< 24
 - **Giữ nguyên định dạng mảng cho `knowledgeVectorIndex.json` & tách metadata sang `knowledgeVectorIndex.meta.json`**: Bảo đảm tương thích ngược với các test/caller `require('.../knowledgeVectorIndex.json')[0]` trong khi vẫn phát hiện được index lệch so với `regulations/*.md`.
 - **Giữ cả 2 endpoint `/api/ai/regulation-chat` (JSON) và `/api/ai/regulation-chat/stream` (SSE)**: Không làm gãy các caller/test tích hợp cũ; Frontend ưu tiên SSE kèm fallback tự động về JSON nếu stream rỗng hoặc thiếu `ReadableStream`.
 - **Chỉ tắt thinking (`think: false`) mặc định cho `qwen3*` (có env override `OLLAMA_ENABLE_THINKING=true`) và dùng fast-path chào hỏi ở non-test**: Tránh độ trễ 5–10s cho câu đơn giản trên máy local mà vẫn giữ nguyên hành vi ở `NODE_ENV=test`.
-
----
-
-## Session Update — 08/12/2026 (Phiên 3 — Security Audit Run-3 & Vá lỗi Đợt 1–4)
-
-### 1. Những phần đã hoàn thành
-
-- **Thực hiện full security audit `run-3` (`~/security-audit-skill/DACN/run-3/`)** trên `backend/`, `frontend/` và cấu hình triển khai.
-- **Vá hoàn chỉnh toàn bộ 4 đợt (Batch 1–4) theo thứ tự DACN**:
-  - **Đợt 1 (Scope, AI PDF/Cross-Check, Clearance)**: Chặn reverse substring bypass & `authoritativeDepartment === null` fail-closed trong `academicScopeService.js`; xác thực `assetId` + `fileUrl` trước khi đọc cache ở `aiController.js` & `bm01PdfExtractor.js`, giới hạn payload `topicSimilarity`, bắt buộc bằng chứng đối soát lưu chiểu ở `localFallbackProvider.js` & `archivalCrossCheckVerifier.js`; ẩn điểm/xếp loại chưa công bố trong `getClearanceCertificate` (`archiveController.js`).
-  - **Đợt 2 (Auth, RBAC, Users, Delegation, Upload/DOCX, Archive & Frontend Sync)**: Xác thực `avatarAssetId` + `isSafeAvatarUrl` + `clearAuthCache` (`authController.js`); gỡ alias `VIEW_ALL_TOPICS` khỏi `TECHNICAL_PERMISSIONS`/`QUAN_TRI_VIEN` (`permissions.js`); kiểm tra scope trước `idempotencyKey` (`delegationController.js`); bảo vệ `VIEN_TRUONG`/`GIAO_VU` ở `userController.js`; thêm `urlValidator.js` (`isSafeAttachmentUrl`), allowlist `uploadController.js`, kiểm tra ZIP/macro/path-traversal DOCX (`portalUpload.js`); chặn sửa đổi kết quả khóa / `COMPLETED` / Day-15 window & `fileUrl` override ở `evaluationController.js`, `archiveController.js`, `outlineReviewService.js`, `checkpointWorkflowService.js`; đồng bộ `AUTH_LOGOUT` / `AUTH_SESSION_CHANGED` qua `BroadcastChannel` và lọc URL an toàn phía Frontend (`portalSafety.js`, `authStore.js`, `api.js`, `ArchiveSubmissionModal.jsx`, `CheckpointAppealReviewModal.jsx`, `ProjectOversightPage.jsx`).
-  - **Đợt 3 (Councils, Scoring, Rate-Limit, Puppeteer, Headers)**: Lọc `isEffective !== false` & `isActive !== false` & `isScoringMember !== false` khi khóa/thay thế hội đồng (`councilController.js`, `defenseScoringService.js`, `outlineReviewService.js`, `registrationController.js`); đặt `apiRateLimiter` trước `express.json`/`urlencoded` (`app.js`); giới hạn hàng đợi & timeout Puppeteer (`scoreSheetPdfService.js`); bổ sung security headers vào `frontend/vercel.json`.
-  - **Đợt 4 (Topics, BM02-A, Outline Auto-Setup, Semester/Decision Assets)**: Chặn bypass `registrationOpen`/`StudentProjectEnrollment`/`PeriodWorkflowPolicyVersion` và khóa sửa trực tiếp `title`/`mentorId` khi có `TopicRegistration` hoạt động (`topicController.js`); chặn `reviewTitleAdjustment` sau `DECISION_ISSUED` và gỡ `RENAME_TOPIC` (`registrationController.js`); xác thực `proposedCouncils` (`outlineAutoSetupService.js`) và siết quyền route đề cương về `OUTLINE_COUNCIL_MANAGE` (`councilRoutes.js`); xác thực `assetId` & `isSafeAttachmentUrl` tại `semesterController.js` & `academicDocumentService.js`.
-- **Đối chiếu `run-1/FINDINGS-DETAIL.md`**: Xác nhận 0 `critical` và toàn bộ 11 `high` (`H1`–`H11`) đã được vá sẵn và pass **48/48** test trong `auditRun1Remediation.test.js`.
-
-### 2. Trạng thái cập nhật của từng phần
-
-- **Backend Security/Contract/Controller Suites**: **19/19 suites PASS, 239/239 tests PASS** (`tests/security`, `tests/contracts`, `topicController.test.js`, `semesterController.test.js`, `outlineReviewService.test.js`, `permissionCatalog.test.js`, `authController.test.js`), bao gồm các suite mới `auditRun3Batch1Remediation.test.js`, `auditRun3Batch2Remediation.test.js`, `auditRun3Batch4Remediation.test.js` và `auditRun1Remediation.test.js` (**48/48 PASS**).
-- **Frontend Build**: `npm --prefix frontend run build` **PASS** (`✓ built in 15.81s`).
-- **UTF-8 (no BOM)**: Kiểm tra các tệp đã chỉnh sửa/tạo mới đều **PASS** (`BOM_OK`).
-
-### 3. Bước tiếp theo cần làm (Next Session Plan)
-
-- Rà soát và xử lý 2 failure tiền tồn tại về format dấu gạch ngang trong `backend/src/controllers/userController.test.js` (`'2022–2026'` vs `'2022 - 2026'`) và các test frontend tiền tồn tại (`AcademicChatWidget`, `Archival Cross-Check`, `BM01 Copilot`, `GradingDefensePage`) nếu có nhu cầu làm sạch 100% test suite.
-- Chạy smoke test E2E trên môi trường chạy thật (sau deploy/staging) cho các luồng đăng ký đề tài, BM02-A, lập hội đồng, chấm điểm, đối soát lưu chiểu và xuất PDF.
-
-### 4. Quyết định quan trọng (Decisions & Rationale)
-
-- **Fail-closed theo mặc định cho scope, asset và URL**: Khi `authoritativeDepartment === null`, `assetId` không hợp lệ/không `ACTIVE`, hoặc thiếu bằng chứng đối soát lưu chiểu, hệ thống từ chối thay vì fallback mở rộng quyền; `assetId` luôn ép `fileUrl` về `/api/assets/<id>/download` để tránh giả mạo liên kết ngoài.
-- **Giữ nguyên mô hình `TopicRegistration` & tách quy trình BM02-A / BM04**: Không cho phép `updateTopic` hoặc `reviewTitleAdjustment` cũ ghi đè trực tiếp tên đề tài hoặc GVHD khi đã có `TopicRegistration` hoạt động / `DECISION_ISSUED`.
 
 
 
