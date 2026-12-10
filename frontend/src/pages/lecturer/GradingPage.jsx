@@ -1,8 +1,9 @@
 import React, { useState, useMemo, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Button, Input, Modal, Spin, Tag, message } from 'antd';
+import { Button, Input, Modal, Progress, Segmented, Spin, Tag, Tooltip, message } from 'antd';
 import {
     AuditOutlined,
+    ClockCircleOutlined,
     CloseCircleOutlined,
     CodeOutlined,
     DownloadOutlined,
@@ -17,6 +18,7 @@ import {
     PlayCircleOutlined,
     ReloadOutlined,
     SafetyCertificateOutlined,
+    SunOutlined,
 } from '@ant-design/icons';
 import dayjs from 'dayjs';
 import { useQueryClient } from '@tanstack/react-query';
@@ -38,6 +40,39 @@ const COUNCIL_ROLE_LABELS = {
     REVIEWER: 'Phản biện viên',
     MEMBER: 'Phản biện viên',
 };
+
+const SHIFT_SECTIONS = [
+    {
+        key: 'MORNING',
+        label: 'Ca Sáng',
+        timeRange: '07:00 – 11:00',
+        headerClass: 'bg-amber-50/80 border-amber-200 text-amber-900',
+        badgeColor: 'gold',
+        icon: <SunOutlined className="text-amber-600" />,
+    },
+    {
+        key: 'AFTERNOON',
+        label: 'Ca Chiều',
+        timeRange: '13:00 – 17:00',
+        headerClass: 'bg-sky-50/80 border-sky-200 text-sky-900',
+        badgeColor: 'blue',
+        icon: <ClockCircleOutlined className="text-sky-600" />,
+    },
+    {
+        key: 'UNASSIGNED',
+        label: 'Chưa xếp ca',
+        timeRange: 'Chờ phân ca',
+        headerClass: 'bg-slate-50 border-slate-200 text-slate-800',
+        badgeColor: 'default',
+        icon: <ClockCircleOutlined className="text-slate-500" />,
+    },
+];
+
+const SHORT_ROLE_CHIPS = [
+    { role: 'CHAIRMAN', shortLabel: 'CT', title: 'Chủ tịch' },
+    { role: 'SECRETARY', shortLabel: 'TK', title: 'Thư ký' },
+    { role: 'REVIEWER', shortLabel: 'PB', title: 'Phản biện' },
+];
 
 const FINISHED_DEFENSE_REG_STATUSES = new Set([
     'AWAITING_FINAL_APPROVAL',
@@ -209,6 +244,7 @@ export default function GradingPage() {
         [councilsQuery.data]
     );
     const [activeStage, setActiveStage] = useState('defense'); // 'defense' | 'outline'
+    const [shiftFilterByCouncil, setShiftFilterByCouncil] = useState({});
 
     // Absent state
     const [absentModalVisible, setAbsentModalVisible] = useState(false);
@@ -459,6 +495,90 @@ export default function GradingPage() {
                                 );
                             }).length;
 
+                            const groupedByShift = SHIFT_SECTIONS.map((section) => {
+                                const items = candidates
+                                    .filter((cand) => {
+                                        const rawShift = cand.defenseShift || cand.defenseSessionShift || 'UNASSIGNED';
+                                        return rawShift === section.key;
+                                    })
+                                    .sort((a, b) => {
+                                        const orderA = Number(a.orderInShift || a.defenseOrderInShift || 9999);
+                                        const orderB = Number(b.orderInShift || b.defenseOrderInShift || 9999);
+                                        if (orderA !== orderB) return orderA - orderB;
+                                        return Number(a.id || 0) - Number(b.id || 0);
+                                    });
+                                const lockedInShift = items.filter((cand) => {
+                                    const isAbsent = (cand.attendanceStatus || cand.defenseResult?.attendanceStatus) === 'ABSENT';
+                                    if (isAbsent) return true;
+                                    return (cand.memberScores || []).some(
+                                        (s) => Number(s.evaluatorId) === Number(currentUser?.id) && (s.scoreLocked || s.isLocked)
+                                    );
+                                }).length;
+                                return { ...section, items, lockedInShift };
+                            });
+
+                            const activeShiftFilter = shiftFilterByCouncil[council.id] || 'ALL';
+                            const visibleShiftGroups = groupedByShift.filter((g) => {
+                                if (g.items.length === 0) return false;
+                                if (activeShiftFilter === 'ALL') return true;
+                                return g.key === activeShiftFilter;
+                            });
+
+                            const shiftOptions = [
+                                { label: `Tất cả (${candidates.length})`, value: 'ALL' },
+                                ...groupedByShift
+                                    .filter((g) => g.items.length > 0)
+                                    .map((g) => ({
+                                        label: `${g.label} (${g.items.length})`,
+                                        value: g.key,
+                                    })),
+                            ];
+
+                            const renderMemberProgressChips = (cand) => {
+                                const scoringMembers = (council.members || []).filter(
+                                    (m) => m.isActive !== false && m.isScoringMember !== false
+                                );
+                                return (
+                                    <div className="flex items-center gap-1 flex-wrap mt-1">
+                                        {SHORT_ROLE_CHIPS.map((chip) => {
+                                            const member = scoringMembers.find(
+                                                (m) => (m.roleInCouncil || m.role) === chip.role
+                                            );
+                                            if (!member) return null;
+                                            const scoreRow = (cand.memberScores || []).find(
+                                                (s) => Number(s.evaluatorId) === Number(member.lecturerId)
+                                            );
+                                            const locked = Boolean(scoreRow?.scoreLocked || scoreRow?.isLocked);
+                                            const drafted = Boolean(
+                                                scoreRow && !locked && scoreRow.finalScore !== null && scoreRow.finalScore !== undefined
+                                            );
+                                            const chipClass = locked
+                                                ? 'bg-emerald-50 text-emerald-700 border-emerald-300'
+                                                : drafted
+                                                    ? 'bg-amber-50 text-amber-700 border-amber-300'
+                                                    : 'bg-slate-50 text-slate-500 border-slate-200';
+                                            const stateText = locked
+                                                ? `Đã khóa (${Number(scoreRow.finalScore).toFixed(2)}đ)`
+                                                : drafted
+                                                    ? 'Đang lưu nháp'
+                                                    : 'Chưa chấm';
+                                            return (
+                                                <Tooltip
+                                                    key={chip.role}
+                                                    title={`${chip.title} (${member.lecturer?.fullName || 'GV'}): ${stateText}`}
+                                                >
+                                                    <span
+                                                        className={`inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-bold border ${chipClass}`}
+                                                    >
+                                                        {chip.shortLabel}
+                                                    </span>
+                                                </Tooltip>
+                                            );
+                                        })}
+                                    </div>
+                                );
+                            };
+
                             return (
                                 <div key={council.id || idx} className="card min-w-0 max-w-full overflow-hidden" style={{ marginBottom: 0 }}>
                                     <div className="card-head flex-wrap gap-3 px-4 py-3 sm:px-5 sm:py-4" style={{ background: '#F0FDFA' }}>
@@ -482,391 +602,439 @@ export default function GradingPage() {
                                         </div>
                                     </div>
 
-                                    <div className="px-4 py-2.5 sm:px-5 bg-slate-50 border-b border-slate-200 text-xs text-slate-700 flex flex-wrap items-center gap-x-2 gap-y-1">
-                                        <span><strong>Cơ cấu Hội đồng 3 thành viên:</strong></span>
-                                        <span>Chủ tịch: <strong>{chairman}</strong></span>
-                                        <span>· Thư ký: <strong>{secretary}</strong></span>
-                                        <span>· Phản biện viên: <strong>{reviewer}</strong></span>
+                                    <div className="px-4 py-2.5 sm:px-5 bg-slate-50 border-b border-slate-200 text-xs text-slate-700 flex flex-wrap items-center justify-between gap-2">
+                                        <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                                            <span><strong>Cơ cấu Hội đồng:</strong></span>
+                                            <span>Chủ tịch: <strong>{chairman}</strong></span>
+                                            <span>· Thư ký: <strong>{secretary}</strong></span>
+                                            <span>· Phản biện viên: <strong>{reviewer}</strong></span>
+                                        </div>
+                                        {candidates.length > 0 && shiftOptions.length > 2 && (
+                                            <Segmented
+                                                size="small"
+                                                value={activeShiftFilter}
+                                                options={shiftOptions}
+                                                onChange={(val) =>
+                                                    setShiftFilterByCouncil((prev) => ({ ...prev, [council.id]: val }))
+                                                }
+                                            />
+                                        )}
                                     </div>
 
-                                    {isMobile ? (
-                                        <div className="p-3 space-y-3">
-                                            {candidates.length === 0 ? (
-                                                <div className="text-center py-6 px-3 text-slate-500 text-xs">
-                                                    Danh sách ca thi đang được Phòng Đào tạo sắp xếp.
-                                                </div>
-                                            ) : (
-                                                candidates.map((cand, cIdx) => {
-                                                    const sName = cand.student?.fullName || cand.studentName || 'Sinh viên';
-                                                    const sCode = cand.student?.code || cand.studentCode || 'N/A';
-                                                    const displayTitle = cand.effectiveTitle || cand.adjustedTitle || cand.topic?.title || 'Đề tài tốt nghiệp';
-                                                    const hasAdjustedTitle = Boolean(cand.adjustedTitle && cand.topic?.title && cand.adjustedTitle !== cand.topic.title);
-                                                    const score = cand.defenseResult?.finalScore ?? cand.finalScore ?? null;
-                                                    const hasScore = score !== null && score !== undefined;
-                                                    const mentorName = cand.topic?.mentor?.fullName || cand.mentorName || 'Chưa phân công';
-                                                    const isChairman = resolvedMyRole === 'CHAIRMAN';
-                                                    const isAbsent = (cand.attendanceStatus || cand.defenseResult?.attendanceStatus) === 'ABSENT';
-                                                    const isLocked = Boolean(cand.isScoreBookLocked || cand.defenseResult?.scoreLocked || cand.defenseResult?.isLocked);
-                                                    const lockedCount = cand.lockedScoreCount ?? (cand.memberScores?.filter((m) => m.scoreLocked || m.isLocked)?.length || 0);
-                                                    const totalScorers = cand.totalScorers ?? (council.members?.filter((m) => m.isScoringMember !== false)?.length || 3);
-
-                                                    const myScore = (cand.memberScores || []).find(
-                                                        (s) => Number(s.evaluatorId) === Number(currentUser?.id)
-                                                    );
-                                                    const isMyScoreLocked = Boolean(myScore?.scoreLocked || myScore?.isLocked);
-                                                    const hasMyDraft = Boolean(
-                                                        myScore
-                                                        && !isMyScoreLocked
-                                                        && myScore.finalScore !== null
-                                                        && myScore.finalScore !== undefined
-                                                    );
-
-                                                    const shiftCode = cand.defenseShift || cand.defenseSessionShift;
-                                                    const shiftLabel = shiftCode === 'MORNING'
-                                                        ? 'Ca Sáng (07:00–11:00)'
-                                                        : shiftCode === 'AFTERNOON'
-                                                            ? 'Ca Chiều (13:00–17:00)'
-                                                            : 'Chưa xếp ca';
-                                                    const orderNum = cand.orderInShift || cand.defenseOrderInShift;
-                                                    const orderLabel = orderNum ? `#${orderNum}` : `#${cIdx + 1}`;
-
-                                                    return (
-                                                        <div
-                                                            key={cand.id || cIdx}
-                                                            className="rounded-xl border border-slate-200 bg-white p-3.5 space-y-2.5 shadow-2xs"
-                                                        >
-                                                            <div className="flex items-start justify-between gap-2">
-                                                                <div className="min-w-0">
-                                                                    <div className="font-bold text-sm text-slate-900 break-words">
-                                                                        {sName}
-                                                                    </div>
-                                                                    <div className="mono text-xs text-slate-500">
-                                                                        MSSV: {sCode}
-                                                                    </div>
-                                                                </div>
-                                                                <Tag color="teal" className="m-0 font-mono text-[11px] shrink-0">
-                                                                    {orderLabel} · {shiftCode === 'MORNING' ? 'Sáng' : shiftCode === 'AFTERNOON' ? 'Chiều' : 'Chưa xếp'}
-                                                                </Tag>
-                                                            </div>
-
-                                                            <div className="text-xs font-semibold text-slate-800 leading-relaxed break-words">
-                                                                {displayTitle}
-                                                            </div>
-
-                                                            <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-slate-600">
-                                                                <span>{shiftLabel}</span>
-                                                                <span>· GVHD: <strong>{mentorName}</strong></span>
-                                                                {cand.topic?.code && (
-                                                                    <span className="mono text-slate-500">· {cand.topic.code}</span>
-                                                                )}
-                                                                {hasAdjustedTitle && (
-                                                                    <Tag color="blue" style={{ fontSize: 10, marginInlineEnd: 0 }}>
-                                                                        Đã điều chỉnh tên
-                                                                    </Tag>
-                                                                )}
-                                                            </div>
-
-                                                            <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100">
-                                                                <div className="flex flex-wrap items-center gap-1.5">
-                                                                    {isAbsent ? (
-                                                                        <Tag color="error" className="m-0 font-bold">VẮNG MẶT</Tag>
-                                                                    ) : hasScore ? (
-                                                                        <span className="mono font-bold text-xs text-teal-700">
-                                                                            {Number(score).toFixed(2)} / 10
-                                                                        </span>
-                                                                    ) : (
-                                                                        <span className="text-xs font-semibold text-slate-600">
-                                                                            Chờ đủ phiếu
-                                                                        </span>
-                                                                    )}
-                                                                    <span className="text-[11px] text-slate-500">
-                                                                        ({lockedCount}/{totalScorers} đã khóa)
-                                                                    </span>
-                                                                    {isLocked && !isAbsent && (
-                                                                        <Tag color="cyan" className="m-0 text-[11px]">Đã khóa sổ điểm</Tag>
-                                                                    )}
-                                                                </div>
-
-                                                                <div>
-                                                                    {isAbsent ? (
-                                                                        <Tag color="error" className="m-0">Đã xác nhận vắng</Tag>
-                                                                    ) : isMyScoreLocked ? (
-                                                                        <Tag color="success" className="m-0 font-semibold">
-                                                                            Đã khóa ({Number(myScore.finalScore).toFixed(2)} đ)
-                                                                        </Tag>
-                                                                    ) : hasMyDraft ? (
-                                                                        <Tag color="warning" className="m-0 font-semibold">
-                                                                            Nháp ({Number(myScore.finalScore).toFixed(2)} đ)
-                                                                        </Tag>
-                                                                    ) : (
-                                                                        <Tag className="m-0 text-slate-600 bg-slate-100 border-slate-200">
-                                                                            Chưa chấm
-                                                                        </Tag>
-                                                                    )}
-                                                                </div>
-                                                            </div>
-
-                                                            <div className="flex flex-wrap gap-2 pt-1">
-                                                                <Button
-                                                                    icon={<FileTextOutlined />}
-                                                                    onClick={() => handleViewDossier(cand)}
-                                                                    className="flex-1 min-w-[130px] min-h-[40px]"
-                                                                >
-                                                                    Tài liệu báo cáo
-                                                                </Button>
-                                                                {!isAbsent && (
-                                                                    isMyScoreLocked || isLocked ? (
-                                                                        <Button
-                                                                            icon={<EyeOutlined />}
-                                                                            onClick={() => navigate(`/lecturer/grading/sheet/${cand.id}`)}
-                                                                            className="flex-1 min-w-[140px] min-h-[40px]"
-                                                                        >
-                                                                            Xem phiếu đã khóa
-                                                                        </Button>
-                                                                    ) : hasMyDraft ? (
-                                                                        <Button
-                                                                            icon={<EditOutlined />}
-                                                                            onClick={() => navigate(`/lecturer/grading/sheet/${cand.id}`)}
-                                                                            className="flex-1 min-w-[130px] min-h-[40px]"
-                                                                        >
-                                                                            Tiếp tục chấm
-                                                                        </Button>
-                                                                    ) : (
-                                                                        <Button
-                                                                            type="primary"
-                                                                            icon={<FormOutlined />}
-                                                                            onClick={() => navigate(`/lecturer/grading/sheet/${cand.id}`)}
-                                                                            className="flex-1 min-w-[130px] min-h-[40px]"
-                                                                        >
-                                                                            Vào chấm điểm
-                                                                        </Button>
-                                                                    )
-                                                                )}
-                                                                {isChairman && !isAbsent && !isLocked && (
-                                                                    <Button
-                                                                        danger
-                                                                        icon={<CloseCircleOutlined />}
-                                                                        onClick={() => handleOpenAbsentModal(cand)}
-                                                                        className="flex-1 min-w-[140px] min-h-[40px]"
-                                                                    >
-                                                                        Biên bản vắng mặt
-                                                                    </Button>
-                                                                )}
-                                                                {isChairman && !isLocked && (
-                                                                    <Button
-                                                                        type="primary"
-                                                                        icon={<LockOutlined />}
-                                                                        onClick={() => handleLockScoreBook(cand)}
-                                                                        disabled={isAbsent ? !(cand.defenseResult?.absentMinutesText || cand.absentMinutesText) : lockedCount < totalScorers}
-                                                                        className="flex-1 min-w-[130px] min-h-[40px] bg-amber-600 hover:bg-amber-700"
-                                                                    >
-                                                                        Khóa sổ điểm
-                                                                    </Button>
-                                                                )}
-                                                            </div>
-                                                        </div>
-                                                    );
-                                                })
-                                            )}
+                                    {candidates.length === 0 ? (
+                                        <div className="text-center py-8 px-4 text-slate-500 text-sm">
+                                            Danh sách ca thi đang được Phòng Đào tạo sắp xếp.
                                         </div>
                                     ) : (
-                                    <div className="table-wrap w-full max-w-full overflow-x-auto">
-                                        <table>
-                                            <thead>
-                                                <tr>
-                                                    <th>Ca thi</th>
-                                                    <th>Sinh viên bảo vệ</th>
-                                                    <th>Tên Đề tài Khóa luận</th>
-                                                    <th>Giảng viên HD</th>
-                                                    <th>Tiến độ Hội đồng</th>
-                                                    <th>Phiếu chấm của bạn</th>
-                                                    <th style={{ textAlign: 'right' }}>Thao tác</th>
-                                                </tr>
-                                            </thead>
-                                            <tbody>
-                                                {candidates.length === 0 ? (
-                                                    <tr>
-                                                        <td colSpan={7} style={{ textAlign: 'center', padding: '24px 16px', color: 'var(--muted)' }}>
-                                                            Danh sách ca thi đang được Phòng Đào tạo sắp xếp.
-                                                        </td>
-                                                    </tr>
-                                                ) : (
-                                                    candidates.map((cand, cIdx) => {
-                                                        const sName = cand.student?.fullName || cand.studentName || 'Sinh viên';
-                                                        const sCode = cand.student?.code || cand.studentCode || 'N/A';
-                                                        const displayTitle = cand.effectiveTitle || cand.adjustedTitle || cand.topic?.title || 'Đề tài tốt nghiệp';
-                                                        const hasAdjustedTitle = Boolean(cand.adjustedTitle && cand.topic?.title && cand.adjustedTitle !== cand.topic.title);
-                                                        const score = cand.defenseResult?.finalScore ?? cand.finalScore ?? null;
-                                                        const hasScore = score !== null && score !== undefined;
-                                                        const mentorName = cand.topic?.mentor?.fullName || cand.mentorName || 'Chưa phân công';
-                                                        const isChairman = resolvedMyRole === 'CHAIRMAN';
-                                                        const isAbsent = (cand.attendanceStatus || cand.defenseResult?.attendanceStatus) === 'ABSENT';
-                                                        const isLocked = Boolean(cand.isScoreBookLocked || cand.defenseResult?.scoreLocked || cand.defenseResult?.isLocked);
-                                                        const lockedCount = cand.lockedScoreCount ?? (cand.memberScores?.filter((m) => m.scoreLocked || m.isLocked)?.length || 0);
-                                                        const totalScorers = cand.totalScorers ?? (council.members?.filter((m) => m.isScoringMember !== false)?.length || 3);
+                                        <div className="divide-y divide-slate-200">
+                                            {visibleShiftGroups.map((group) => {
+                                                const shiftPercent = group.items.length > 0
+                                                    ? Math.round((group.lockedInShift / group.items.length) * 100)
+                                                    : 0;
 
-                                                        const myScore = (cand.memberScores || []).find(
-                                                            (s) => Number(s.evaluatorId) === Number(currentUser?.id)
-                                                        );
-                                                        const isMyScoreLocked = Boolean(myScore?.scoreLocked || myScore?.isLocked);
-                                                        const hasMyDraft = Boolean(
-                                                            myScore
-                                                            && !isMyScoreLocked
-                                                            && myScore.finalScore !== null
-                                                            && myScore.finalScore !== undefined
-                                                        );
+                                                return (
+                                                    <div key={group.key} className="bg-white">
+                                                        <div className={`px-4 py-2.5 sm:px-5 border-b flex flex-wrap items-center justify-between gap-2 ${group.headerClass}`}>
+                                                            <div className="flex items-center gap-2 flex-wrap">
+                                                                {group.icon}
+                                                                <span className="font-bold text-sm">{group.label}</span>
+                                                                <span className="text-xs opacity-80 font-medium">({group.timeRange})</span>
+                                                                <Tag color={group.badgeColor} className="m-0 font-semibold">
+                                                                    {group.items.length} sinh viên
+                                                                </Tag>
+                                                            </div>
+                                                            <div className="flex items-center gap-2.5 min-w-[190px]">
+                                                                <span className="text-xs font-semibold whitespace-nowrap">
+                                                                    Bạn đã khóa: {group.lockedInShift}/{group.items.length}
+                                                                </span>
+                                                                <Progress
+                                                                    percent={shiftPercent}
+                                                                    size="small"
+                                                                    showInfo={false}
+                                                                    strokeColor="#0F766E"
+                                                                    className="w-24 !m-0"
+                                                                />
+                                                            </div>
+                                                        </div>
 
-                                                        const shiftCode = cand.defenseShift || cand.defenseSessionShift;
-                                                        const shiftLabel = shiftCode === 'MORNING'
-                                                            ? 'Ca Sáng (07:00–11:00)'
-                                                            : shiftCode === 'AFTERNOON'
-                                                                ? 'Ca Chiều (13:00–17:00)'
-                                                                : 'Chưa xếp ca';
-                                                        const orderNum = cand.orderInShift || cand.defenseOrderInShift;
-                                                        const orderLabel = orderNum ? `#${orderNum}` : `#${cIdx + 1}`;
+                                                        {isMobile ? (
+                                                            <div className="p-3 space-y-3">
+                                                                {group.items.map((cand, cIdx) => {
+                                                                    const sName = cand.student?.fullName || cand.studentName || 'Sinh viên';
+                                                                    const sCode = cand.student?.code || cand.studentCode || 'N/A';
+                                                                    const sClass = cand.student?.studentProfile?.className || cand.student?.className || null;
+                                                                    const displayTitle = cand.effectiveTitle || cand.adjustedTitle || cand.topic?.title || 'Đề tài tốt nghiệp';
+                                                                    const hasAdjustedTitle = Boolean(cand.adjustedTitle && cand.topic?.title && cand.adjustedTitle !== cand.topic.title);
+                                                                    const score = cand.defenseResult?.finalScore ?? cand.finalScore ?? null;
+                                                                    const hasScore = score !== null && score !== undefined;
+                                                                    const mentorName = cand.topic?.mentor?.fullName || cand.mentorName || 'Chưa phân công';
+                                                                    const isChairman = resolvedMyRole === 'CHAIRMAN';
+                                                                    const isAbsent = (cand.attendanceStatus || cand.defenseResult?.attendanceStatus) === 'ABSENT';
+                                                                    const isLocked = Boolean(cand.isScoreBookLocked || cand.defenseResult?.scoreLocked || cand.defenseResult?.isLocked);
+                                                                    const advisorScore = cand.advisorScore ?? cand.defenseResult?.advisorScoreSnapshot ?? cand.bm04Evaluation?.advisorScore ?? null;
+                                                                    const hasAdvisorScore = advisorScore !== null && advisorScore !== undefined && Number.isFinite(Number(advisorScore));
+                                                                    const lockedCount = cand.lockedScoreCount ?? (cand.memberScores?.filter((m) => m.scoreLocked || m.isLocked)?.length || 0);
+                                                                    const totalScorers = cand.totalScorers ?? (council.members?.filter((m) => m.isScoringMember !== false)?.length || 3);
 
-                                                        return (
-                                                            <tr key={cand.id || cIdx}>
-                                                                <td className="mono" style={{ fontSize: 12, whiteSpace: 'nowrap' }}>
-                                                                    <div className="font-bold text-slate-800">{shiftLabel}</div>
-                                                                    <div className="text-xs text-slate-500 font-semibold">{orderLabel}</div>
-                                                                    <Button
-                                                                        size="small"
-                                                                        type="link"
-                                                                        icon={<FileTextOutlined />}
-                                                                        onClick={() => handleViewDossier(cand)}
-                                                                        className="p-0 text-xs text-teal-700 mt-1"
-                                                                    >
-                                                                        Tài liệu báo cáo
-                                                                    </Button>
-                                                                </td>
-                                                                <td style={{ whiteSpace: 'nowrap' }}>
-                                                                    <strong>{sName}</strong>
-                                                                    <div className="mono" style={{ fontSize: 11, color: 'var(--muted)' }}>
-                                                                        {sCode}
-                                                                    </div>
-                                                                </td>
-                                                                <td style={{ minWidth: 220 }}>
-                                                                    <div style={{ fontWeight: 600 }} className="text-slate-900">
-                                                                        {displayTitle}
-                                                                    </div>
-                                                                    <div className="flex items-center gap-2 flex-wrap mt-0.5">
-                                                                        {cand.topic?.code && (
-                                                                            <span className="mono" style={{ fontSize: 11, color: 'var(--muted)' }}>
-                                                                                {cand.topic.code}
-                                                                            </span>
-                                                                        )}
-                                                                        {hasAdjustedTitle && (
-                                                                            <Tag color="blue" style={{ fontSize: 10, marginInlineEnd: 0 }}>
-                                                                                Đã điều chỉnh tên
-                                                                            </Tag>
-                                                                        )}
-                                                                    </div>
-                                                                </td>
-                                                                <td style={{ whiteSpace: 'nowrap' }}>{mentorName}</td>
-                                                                <td style={{ whiteSpace: 'nowrap' }}>
-                                                                    {isAbsent ? (
-                                                                        <Tag color="error" className="font-bold">
-                                                                            VẮNG MẶT
-                                                                        </Tag>
-                                                                    ) : hasScore ? (
-                                                                        <strong className="mono" style={{ color: 'var(--primary)', fontSize: 14 }}>
-                                                                            {Number(score).toFixed(2)} / 10
-                                                                        </strong>
-                                                                    ) : (
-                                                                        <span className="text-xs font-semibold text-slate-600">
-                                                                            Chờ đủ phiếu
-                                                                        </span>
-                                                                    )}
-                                                                    <div className="text-[11px] text-slate-500 mt-1">
-                                                                        <strong>{lockedCount} / {totalScorers}</strong> thành viên đã khóa
-                                                                    </div>
-                                                                    {isLocked && !isAbsent && (
-                                                                        <div className="mt-1">
-                                                                            <Tag color="cyan" style={{ fontSize: 11, marginInlineEnd: 0 }}>
-                                                                                Đã khóa sổ điểm
-                                                                            </Tag>
+                                                                    const myScore = (cand.memberScores || []).find(
+                                                                        (s) => Number(s.evaluatorId) === Number(currentUser?.id)
+                                                                    );
+                                                                    const isMyScoreLocked = Boolean(myScore?.scoreLocked || myScore?.isLocked);
+                                                                    const hasMyDraft = Boolean(
+                                                                        myScore
+                                                                        && !isMyScoreLocked
+                                                                        && myScore.finalScore !== null
+                                                                        && myScore.finalScore !== undefined
+                                                                    );
+                                                                    const orderNum = cand.orderInShift || cand.defenseOrderInShift;
+                                                                    const orderLabel = orderNum ? `#${orderNum}` : `#${cIdx + 1}`;
+
+                                                                    return (
+                                                                        <div
+                                                                            key={cand.id || cIdx}
+                                                                            className="rounded-xl border border-slate-200 bg-white p-3.5 space-y-2.5 shadow-2xs"
+                                                                        >
+                                                                            <div className="flex items-start justify-between gap-2">
+                                                                                <div className="min-w-0">
+                                                                                    <div className="font-bold text-sm text-slate-900 break-words">
+                                                                                        {sName}
+                                                                                    </div>
+                                                                                    <div className="mono text-xs text-slate-500">
+                                                                                        MSSV: {sCode}{sClass ? ` · Lớp ${sClass}` : ''}
+                                                                                    </div>
+                                                                                </div>
+                                                                                <Tag color="teal" className="m-0 font-mono text-[11px] shrink-0">
+                                                                                    {orderLabel}
+                                                                                </Tag>
+                                                                            </div>
+
+                                                                            <div className="text-xs font-semibold text-slate-800 leading-relaxed break-words">
+                                                                                {displayTitle}
+                                                                            </div>
+
+                                                                            <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-slate-600">
+                                                                                <span>GVHD: <strong>{mentorName}</strong></span>
+                                                                                {hasAdvisorScore ? (
+                                                                                    <Tag color="cyan" className="m-0 font-mono text-[10.5px]">
+                                                                                        BM04 (20%): {Number(advisorScore).toFixed(2)}
+                                                                                    </Tag>
+                                                                                ) : (!isAbsent && !isLocked) ? (
+                                                                                    <Tag color="error" className="m-0 text-[10.5px]">
+                                                                                        Thiếu điểm BM04
+                                                                                    </Tag>
+                                                                                ) : null}
+                                                                                {hasAdjustedTitle && (
+                                                                                    <Tag color="blue" className="m-0 text-[10.5px]">
+                                                                                        Đã đổi tên (BM02-A)
+                                                                                    </Tag>
+                                                                                )}
+                                                                            </div>
+
+                                                                            <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100">
+                                                                                <div>
+                                                                                    <div className="flex flex-wrap items-center gap-1.5">
+                                                                                        {isAbsent ? (
+                                                                                            <Tag color="error" className="m-0 font-bold">VẮNG MẶT</Tag>
+                                                                                        ) : hasScore ? (
+                                                                                            <span className="mono font-bold text-xs text-teal-700">
+                                                                                                {Number(score).toFixed(2)} / 10
+                                                                                            </span>
+                                                                                        ) : (
+                                                                                            <span className="text-xs font-semibold text-slate-600">
+                                                                                                {lockedCount}/{totalScorers} phiếu khóa
+                                                                                            </span>
+                                                                                        )}
+                                                                                    </div>
+                                                                                    {!isAbsent && renderMemberProgressChips(cand)}
+                                                                                </div>
+
+                                                                                <div>
+                                                                                    {isAbsent ? (
+                                                                                        <Tag color="error" className="m-0">Đã xác nhận vắng</Tag>
+                                                                                    ) : isMyScoreLocked ? (
+                                                                                        <Tag color="success" className="m-0 font-semibold">
+                                                                                            Đã khóa ({Number(myScore.finalScore).toFixed(2)} đ)
+                                                                                        </Tag>
+                                                                                    ) : hasMyDraft ? (
+                                                                                        <Tag color="warning" className="m-0 font-semibold">
+                                                                                            Nháp ({Number(myScore.finalScore).toFixed(2)} đ)
+                                                                                        </Tag>
+                                                                                    ) : (
+                                                                                        <Tag className="m-0 text-slate-600 bg-slate-100 border-slate-200">
+                                                                                            Chưa chấm
+                                                                                        </Tag>
+                                                                                    )}
+                                                                                </div>
+                                                                            </div>
+
+                                                                            <div className="flex flex-wrap gap-2 pt-1">
+                                                                                {!isAbsent && (
+                                                                                    isMyScoreLocked || isLocked ? (
+                                                                                        <Button
+                                                                                            icon={<EyeOutlined />}
+                                                                                            onClick={() => navigate(`/lecturer/grading/sheet/${cand.id}`)}
+                                                                                            className="flex-1 min-w-[140px] min-h-[40px]"
+                                                                                        >
+                                                                                            Xem phiếu đã khóa
+                                                                                        </Button>
+                                                                                    ) : hasMyDraft ? (
+                                                                                        <Button
+                                                                                            icon={<EditOutlined />}
+                                                                                            onClick={() => navigate(`/lecturer/grading/sheet/${cand.id}`)}
+                                                                                            className="flex-1 min-w-[130px] min-h-[40px]"
+                                                                                        >
+                                                                                            Tiếp tục chấm
+                                                                                        </Button>
+                                                                                    ) : (
+                                                                                        <Button
+                                                                                            type="primary"
+                                                                                            icon={<FormOutlined />}
+                                                                                            onClick={() => navigate(`/lecturer/grading/sheet/${cand.id}`)}
+                                                                                            className="flex-1 min-w-[130px] min-h-[40px]"
+                                                                                        >
+                                                                                            Vào chấm điểm
+                                                                                        </Button>
+                                                                                    )
+                                                                                )}
+                                                                                <Button
+                                                                                    icon={<FileTextOutlined />}
+                                                                                    onClick={() => handleViewDossier(cand)}
+                                                                                    className="min-h-[40px]"
+                                                                                >
+                                                                                    Tài liệu
+                                                                                </Button>
+                                                                                {isChairman && !isAbsent && !isLocked && (
+                                                                                    <Button
+                                                                                        danger
+                                                                                        icon={<CloseCircleOutlined />}
+                                                                                        onClick={() => handleOpenAbsentModal(cand)}
+                                                                                        className="flex-1 min-w-[140px] min-h-[40px]"
+                                                                                    >
+                                                                                        Biên bản vắng mặt
+                                                                                    </Button>
+                                                                                )}
+                                                                                {isChairman && !isLocked && (
+                                                                                    <Button
+                                                                                        type="primary"
+                                                                                        icon={<LockOutlined />}
+                                                                                        onClick={() => handleLockScoreBook(cand)}
+                                                                                        disabled={isAbsent ? !(cand.defenseResult?.absentMinutesText || cand.absentMinutesText) : (lockedCount < totalScorers || !hasAdvisorScore)}
+                                                                                        title={!isAbsent && !hasAdvisorScore ? 'Hồ sơ chưa có điểm đánh giá của GVHD trên phiếu BM04' : undefined}
+                                                                                        className="flex-1 min-w-[130px] min-h-[40px] bg-amber-600 hover:bg-amber-700"
+                                                                                    >
+                                                                                        Khóa sổ điểm
+                                                                                    </Button>
+                                                                                )}
+                                                                            </div>
                                                                         </div>
-                                                                    )}
-                                                                </td>
-                                                                <td style={{ whiteSpace: 'nowrap' }}>
-                                                                    {isAbsent ? (
-                                                                        <Tag color="error">Đã xác nhận vắng</Tag>
-                                                                    ) : isMyScoreLocked ? (
-                                                                        <Tag color="success" className="font-semibold">
-                                                                            Đã khóa phiếu ({Number(myScore.finalScore).toFixed(2)} đ)
-                                                                        </Tag>
-                                                                    ) : hasMyDraft ? (
-                                                                        <Tag color="warning" className="font-semibold">
-                                                                            Đang lưu nháp ({Number(myScore.finalScore).toFixed(2)} đ)
-                                                                        </Tag>
-                                                                    ) : (
-                                                                        <Tag className="text-slate-600 bg-slate-100 border-slate-200">
-                                                                            Chưa chấm
-                                                                        </Tag>
-                                                                    )}
-                                                                </td>
-                                                                <td style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
-                                                                    <div className="flex flex-col items-end gap-1.5">
-                                                                        {!isAbsent && (
-                                                                            isMyScoreLocked || isLocked ? (
-                                                                                <Button
-                                                                                    size="small"
-                                                                                    icon={<EyeOutlined />}
-                                                                                    onClick={() => navigate(`/lecturer/grading/sheet/${cand.id}`)}
-                                                                                >
-                                                                                    Xem phiếu đã khóa
-                                                                                </Button>
-                                                                            ) : hasMyDraft ? (
-                                                                                <Button
-                                                                                    size="small"
-                                                                                    icon={<EditOutlined />}
-                                                                                    onClick={() => navigate(`/lecturer/grading/sheet/${cand.id}`)}
-                                                                                >
-                                                                                    Tiếp tục chấm
-                                                                                </Button>
-                                                                            ) : (
-                                                                                <Button
-                                                                                    size="small"
-                                                                                    type="primary"
-                                                                                    icon={<FormOutlined />}
-                                                                                    onClick={() => navigate(`/lecturer/grading/sheet/${cand.id}`)}
-                                                                                >
-                                                                                    Vào chấm điểm
-                                                                                </Button>
-                                                                            )
-                                                                        )}
-                                                                        {isChairman && !isAbsent && !isLocked && (
-                                                                            <Button
-                                                                                size="small"
-                                                                                danger
-                                                                                icon={<CloseCircleOutlined />}
-                                                                                onClick={() => handleOpenAbsentModal(cand)}
-                                                                            >
-                                                                                Biên bản vắng mặt
-                                                                            </Button>
-                                                                        )}
-                                                                        {isChairman && !isLocked && (
-                                                                            <Button
-                                                                                size="small"
-                                                                                type="primary"
-                                                                                icon={<LockOutlined />}
-                                                                                onClick={() => handleLockScoreBook(cand)}
-                                                                                disabled={isAbsent ? !(cand.defenseResult?.absentMinutesText || cand.absentMinutesText) : lockedCount < totalScorers}
-                                                                                className="bg-amber-600 hover:bg-amber-700"
-                                                                            >
-                                                                                Khóa sổ điểm
-                                                                            </Button>
-                                                                        )}
-                                                                    </div>
-                                                                </td>
-                                                            </tr>
-                                                        );
-                                                    })
-                                                )}
-                                            </tbody>
-                                        </table>
-                                    </div>
+                                                                    );
+                                                                })}
+                                                            </div>
+                                                        ) : (
+                                                            <div className="table-wrap w-full max-w-full overflow-x-auto">
+                                                                <table>
+                                                                    <thead>
+                                                                        <tr>
+                                                                            <th style={{ width: 64 }}>STT</th>
+                                                                            <th>Sinh viên bảo vệ</th>
+                                                                            <th>Tên Đề tài Khóa luận</th>
+                                                                            <th>GVHD &amp; BM04 (20%)</th>
+                                                                            <th>Tiến độ Hội đồng</th>
+                                                                            <th>Phiếu chấm của bạn</th>
+                                                                            <th style={{ textAlign: 'right' }}>Thao tác</th>
+                                                                        </tr>
+                                                                    </thead>
+                                                                    <tbody>
+                                                                        {group.items.map((cand, cIdx) => {
+                                                                            const sName = cand.student?.fullName || cand.studentName || 'Sinh viên';
+                                                                            const sCode = cand.student?.code || cand.studentCode || 'N/A';
+                                                                            const sClass = cand.student?.studentProfile?.className || cand.student?.className || null;
+                                                                            const displayTitle = cand.effectiveTitle || cand.adjustedTitle || cand.topic?.title || 'Đề tài tốt nghiệp';
+                                                                            const hasAdjustedTitle = Boolean(cand.adjustedTitle && cand.topic?.title && cand.adjustedTitle !== cand.topic.title);
+                                                                            const score = cand.defenseResult?.finalScore ?? cand.finalScore ?? null;
+                                                                            const hasScore = score !== null && score !== undefined;
+                                                                            const mentorName = cand.topic?.mentor?.fullName || cand.mentorName || 'Chưa phân công';
+                                                                            const isChairman = resolvedMyRole === 'CHAIRMAN';
+                                                                            const isAbsent = (cand.attendanceStatus || cand.defenseResult?.attendanceStatus) === 'ABSENT';
+                                                                            const isLocked = Boolean(cand.isScoreBookLocked || cand.defenseResult?.scoreLocked || cand.defenseResult?.isLocked);
+                                                                            const advisorScore = cand.advisorScore ?? cand.defenseResult?.advisorScoreSnapshot ?? cand.bm04Evaluation?.advisorScore ?? null;
+                                                                            const hasAdvisorScore = advisorScore !== null && advisorScore !== undefined && Number.isFinite(Number(advisorScore));
+                                                                            const lockedCount = cand.lockedScoreCount ?? (cand.memberScores?.filter((m) => m.scoreLocked || m.isLocked)?.length || 0);
+                                                                            const totalScorers = cand.totalScorers ?? (council.members?.filter((m) => m.isScoringMember !== false)?.length || 3);
+
+                                                                            const myScore = (cand.memberScores || []).find(
+                                                                                (s) => Number(s.evaluatorId) === Number(currentUser?.id)
+                                                                            );
+                                                                            const isMyScoreLocked = Boolean(myScore?.scoreLocked || myScore?.isLocked);
+                                                                            const hasMyDraft = Boolean(
+                                                                                myScore
+                                                                                && !isMyScoreLocked
+                                                                                && myScore.finalScore !== null
+                                                                                && myScore.finalScore !== undefined
+                                                                            );
+                                                                            const orderNum = cand.orderInShift || cand.defenseOrderInShift;
+                                                                            const orderLabel = orderNum ? `#${orderNum}` : `#${cIdx + 1}`;
+
+                                                                            return (
+                                                                                <tr key={cand.id || cIdx}>
+                                                                                    <td className="mono" style={{ whiteSpace: 'nowrap', verticalAlign: 'top' }}>
+                                                                                        <span className="inline-flex items-center justify-center px-2 py-0.5 rounded-md bg-teal-50 border border-teal-200 text-teal-800 font-bold text-xs">
+                                                                                            {orderLabel}
+                                                                                        </span>
+                                                                                    </td>
+                                                                                    <td style={{ whiteSpace: 'nowrap', verticalAlign: 'top' }}>
+                                                                                        <strong>{sName}</strong>
+                                                                                        <div className="mono" style={{ fontSize: 11, color: 'var(--muted)' }}>
+                                                                                            {sCode}{sClass ? ` · ${sClass}` : ''}
+                                                                                        </div>
+                                                                                    </td>
+                                                                                    <td style={{ minWidth: 220, verticalAlign: 'top' }}>
+                                                                                        <div style={{ fontWeight: 600 }} className="text-slate-900">
+                                                                                            {displayTitle}
+                                                                                        </div>
+                                                                                        <div className="flex items-center gap-2 flex-wrap mt-0.5">
+                                                                                            {cand.topic?.code && (
+                                                                                                <span className="mono" style={{ fontSize: 11, color: 'var(--muted)' }}>
+                                                                                                    {cand.topic.code}
+                                                                                                </span>
+                                                                                            )}
+                                                                                            {hasAdjustedTitle && (
+                                                                                                <Tag color="blue" style={{ fontSize: 10, marginInlineEnd: 0 }}>
+                                                                                                    Đã đổi tên (BM02-A)
+                                                                                                </Tag>
+                                                                                            )}
+                                                                                        </div>
+                                                                                    </td>
+                                                                                    <td style={{ whiteSpace: 'nowrap', verticalAlign: 'top' }}>
+                                                                                        <div className="font-medium text-slate-800">{mentorName}</div>
+                                                                                        <div className="mt-1">
+                                                                                            {hasAdvisorScore ? (
+                                                                                                <Tag color="cyan" className="m-0 font-mono text-[11px] font-semibold">
+                                                                                                    BM04 (20%): {Number(advisorScore).toFixed(2)}
+                                                                                                </Tag>
+                                                                                            ) : (!isAbsent && !isLocked) ? (
+                                                                                                <Tag color="error" className="m-0 text-[11px]">
+                                                                                                    Thiếu điểm BM04
+                                                                                                </Tag>
+                                                                                            ) : null}
+                                                                                        </div>
+                                                                                    </td>
+                                                                                    <td style={{ whiteSpace: 'nowrap', verticalAlign: 'top' }}>
+                                                                                        {isAbsent ? (
+                                                                                            <Tag color="error" className="font-bold">
+                                                                                                VẮNG MẶT
+                                                                                            </Tag>
+                                                                                        ) : hasScore ? (
+                                                                                            <strong className="mono" style={{ color: 'var(--primary)', fontSize: 14 }}>
+                                                                                                {Number(score).toFixed(2)} / 10
+                                                                                            </strong>
+                                                                                        ) : (
+                                                                                            <span className="text-xs font-semibold text-slate-600">
+                                                                                                {lockedCount}/{totalScorers} phiếu khóa
+                                                                                            </span>
+                                                                                        )}
+                                                                                        {!isAbsent && renderMemberProgressChips(cand)}
+                                                                                        {isLocked && !isAbsent && (
+                                                                                            <div className="mt-1">
+                                                                                                <Tag color="cyan" style={{ fontSize: 11, marginInlineEnd: 0 }}>
+                                                                                                    Đã khóa sổ điểm
+                                                                                                </Tag>
+                                                                                            </div>
+                                                                                        )}
+                                                                                    </td>
+                                                                                    <td style={{ whiteSpace: 'nowrap', verticalAlign: 'top' }}>
+                                                                                        {isAbsent ? (
+                                                                                            <Tag color="error">Đã xác nhận vắng</Tag>
+                                                                                        ) : isMyScoreLocked ? (
+                                                                                            <Tag color="success" className="font-semibold">
+                                                                                                Đã khóa phiếu ({Number(myScore.finalScore).toFixed(2)} đ)
+                                                                                            </Tag>
+                                                                                        ) : hasMyDraft ? (
+                                                                                            <Tag color="warning" className="font-semibold">
+                                                                                                Đang lưu nháp ({Number(myScore.finalScore).toFixed(2)} đ)
+                                                                                            </Tag>
+                                                                                        ) : (
+                                                                                            <Tag className="text-slate-600 bg-slate-100 border-slate-200">
+                                                                                                Chưa chấm
+                                                                                            </Tag>
+                                                                                        )}
+                                                                                    </td>
+                                                                                    <td style={{ textAlign: 'right', whiteSpace: 'nowrap', verticalAlign: 'top' }}>
+                                                                                        <div className="flex flex-col items-end gap-1.5">
+                                                                                            <div className="flex items-center gap-1.5">
+                                                                                                {!isAbsent && (
+                                                                                                    isMyScoreLocked || isLocked ? (
+                                                                                                        <Button
+                                                                                                            size="small"
+                                                                                                            icon={<EyeOutlined />}
+                                                                                                            onClick={() => navigate(`/lecturer/grading/sheet/${cand.id}`)}
+                                                                                                        >
+                                                                                                            Xem phiếu đã khóa
+                                                                                                        </Button>
+                                                                                                    ) : hasMyDraft ? (
+                                                                                                        <Button
+                                                                                                            size="small"
+                                                                                                            icon={<EditOutlined />}
+                                                                                                            onClick={() => navigate(`/lecturer/grading/sheet/${cand.id}`)}
+                                                                                                        >
+                                                                                                            Tiếp tục chấm
+                                                                                                        </Button>
+                                                                                                    ) : (
+                                                                                                        <Button
+                                                                                                            size="small"
+                                                                                                            type="primary"
+                                                                                                            icon={<FormOutlined />}
+                                                                                                            onClick={() => navigate(`/lecturer/grading/sheet/${cand.id}`)}
+                                                                                                        >
+                                                                                                            Vào chấm điểm
+                                                                                                        </Button>
+                                                                                                    )
+                                                                                                )}
+                                                                                                <Tooltip title="Xem tài liệu số & phiếu BM04">
+                                                                                                    <Button
+                                                                                                        size="small"
+                                                                                                        icon={<FileTextOutlined />}
+                                                                                                        onClick={() => handleViewDossier(cand)}
+                                                                                                        aria-label="Xem tài liệu số"
+                                                                                                    />
+                                                                                                </Tooltip>
+                                                                                            </div>
+                                                                                            {isChairman && !isAbsent && !isLocked && (
+                                                                                                <Button
+                                                                                                    size="small"
+                                                                                                    danger
+                                                                                                    icon={<CloseCircleOutlined />}
+                                                                                                    onClick={() => handleOpenAbsentModal(cand)}
+                                                                                                >
+                                                                                                    Biên bản vắng mặt
+                                                                                                </Button>
+                                                                                            )}
+                                                                                            {isChairman && !isLocked && (
+                                                                                                <Button
+                                                                                                    size="small"
+                                                                                                    type="primary"
+                                                                                                    icon={<LockOutlined />}
+                                                                                                    onClick={() => handleLockScoreBook(cand)}
+                                                                                                    disabled={isAbsent ? !(cand.defenseResult?.absentMinutesText || cand.absentMinutesText) : (lockedCount < totalScorers || !hasAdvisorScore)}
+                                                                                                    title={!isAbsent && !hasAdvisorScore ? 'Hồ sơ chưa có điểm đánh giá của GVHD trên phiếu BM04' : undefined}
+                                                                                                    className="bg-amber-600 hover:bg-amber-700"
+                                                                                                >
+                                                                                                    Khóa sổ điểm
+                                                                                                </Button>
+                                                                                            )}
+                                                                                        </div>
+                                                                                    </td>
+                                                                                </tr>
+                                                                            );
+                                                                        })}
+                                                                    </tbody>
+                                                                </table>
+                                                            </div>
+                                                        )}
+                                                    </div>
+                                                );
+                                            })}
+                                        </div>
                                     )}
                                 </div>
                             );

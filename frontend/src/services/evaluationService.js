@@ -341,6 +341,14 @@ const evaluationService = {
         }
     },
 
+    supplementBM04AdvisorScore: async (registrationId, advisorScore) => {
+        try {
+            return await api.patch(`/bm04/${registrationId}/advisor-score`, { advisorScore });
+        } catch (error) {
+            throw wrapServiceError(error, 'Đã xảy ra lỗi khi bổ sung điểm đánh giá GVHD trên phiếu BM04');
+        }
+    },
+
     requestMoreInfoForDefenseReview: async (reviewId, data = {}) => {
         try {
             return await api.post(`/bm04/defense-reviews/${reviewId}/request-more-info`, data, idempotencyConfig(data.idempotencyKey));

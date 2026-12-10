@@ -128,6 +128,7 @@ describe('Defense Grading, IDOR & Pre-Defense Report Fixes', () => {
                         },
                         council: null,
                         defenseResult: null,
+                        bm04Evaluation: { advisorScore: 8.5 },
                         memberScores: [
                             { evaluatorId: 201, finalScore: 8.5, scoreLocked: true, isEffective: true },
                             { evaluatorId: 202, finalScore: 8.0, scoreLocked: true, isEffective: true },

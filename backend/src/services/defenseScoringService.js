@@ -3,6 +3,12 @@ const prisma = require('../config/database');
 const { transitionRegistration, WorkflowTransitionError } = require('./registrationTransitionService');
 const { validateAcademicScope } = require('./academicScopeService');
 const { roundDefenseScoreOneDecimal } = require('../utils/defenseTimeWindowUtils');
+const {
+    ADVISOR_SCORE_WEIGHT,
+    COUNCIL_SCORE_WEIGHT,
+    parseAndValidateAdvisorScore,
+    computeWeightedDefenseScore,
+} = require('../utils/defenseScoreFormula');
 const { safeNotify, safeNotifyMany } = require('./notificationService');
 const { resolveDefenseResultApproverUserIds } = require('./notificationRoutingService');
 const rubricService = require('./rubricService');
@@ -103,6 +109,15 @@ const REGISTRATION_SCORING_INCLUDE = {
     },
     defenseResult: true,
     memberScores: true,
+    bm04Evaluation: {
+        select: {
+            id: true,
+            advisorScore: true,
+            status: true,
+            isLocked: true,
+            signedAt: true,
+        },
+    },
 };
 
 const DEFENSE_LOCKED_REGISTRATION_STATUSES = new Set([
@@ -1374,6 +1389,8 @@ async function lockDefenseScoreBookByChairman(input, options = {}) {
         const activeScorerCount = activeScorers.length > 0 ? activeScorers.length : 3;
         const isAbsent = registration.defenseResult?.attendanceStatus === 'ABSENT';
 
+        let councilAverageScore = null;
+        let advisorScoreSnapshot = null;
         let rawAverageScore = null;
         let roundedFinalScore = null;
         let validScores = [];
@@ -1388,11 +1405,26 @@ async function lockDefenseScoreBookByChairman(input, options = {}) {
                     'Chưa thể khóa sổ điểm: Hồ sơ vắng mặt chưa có biên bản xác nhận từ Chủ tịch.',
                 );
             }
-            // Không yêu cầu phiếu điểm thành viên, không tạo điểm giả
+            // Không yêu cầu phiếu điểm thành viên hoặc điểm BM04, không tạo điểm giả
+            councilAverageScore = null;
+            advisorScoreSnapshot = registration.bm04Evaluation?.advisorScore ?? null;
             rawAverageScore = null;
             roundedFinalScore = null;
         } else {
             // NHÁNH A: Sinh viên có mặt (PRESENT)
+            // BẮT BUỘC có điểm GVHD trên phiếu BM04 trước khi khóa sổ điểm Hội đồng
+            const advisorScoreCheck = parseAndValidateAdvisorScore(
+                registration.bm04Evaluation?.advisorScore,
+                { required: true },
+            );
+            if (!advisorScoreCheck.valid) {
+                throw new WorkflowTransitionError(
+                    'MISSING_BM04_ADVISOR_SCORE',
+                    409,
+                    'Chưa thể khóa sổ điểm: Hồ sơ chưa có điểm đánh giá của Giảng viên hướng dẫn trên phiếu BM04.',
+                );
+            }
+
             // BẮT BUỘC đủ 100% thành viên chấm có hiệu lực (3 hoặc 4 người) đã khóa phiếu cá nhân
             if (activeScorers.length === 0) {
                 throw new WorkflowTransitionError(
@@ -1437,9 +1469,14 @@ async function lockDefenseScoreBookByChairman(input, options = {}) {
                 return Number(ms.finalScore);
             });
 
-            const sum = validScores.reduce((acc, score) => acc + score, 0);
-            rawAverageScore = sum / activeScorerCount;
-            roundedFinalScore = roundDefenseScoreOneDecimal(rawAverageScore);
+            const weighted = computeWeightedDefenseScore({
+                advisorScore: advisorScoreCheck.value,
+                memberScores: validScores,
+            });
+            councilAverageScore = weighted.councilAverageScore;
+            advisorScoreSnapshot = weighted.advisorScoreSnapshot;
+            rawAverageScore = weighted.rawAverageScore;
+            roundedFinalScore = weighted.roundedFinalScore;
         }
 
         const maxScore = !isAbsent && validScores.length > 0 ? Math.max(...validScores) : 0;
@@ -1458,7 +1495,7 @@ async function lockDefenseScoreBookByChairman(input, options = {}) {
             actorId,
             reason: isAbsent
                 ? 'Chủ tịch Hội đồng khóa sổ điểm cho sinh viên vắng mặt'
-                : `Chủ tịch Hội đồng khóa sổ điểm (Điểm TB: ${roundedFinalScore}${discrepancyNote})`,
+                : `Chủ tịch Hội đồng khóa sổ điểm (GVHD 20%: ${advisorScoreSnapshot.toFixed(2)}, TB HĐ 80%: ${councilAverageScore.toFixed(2)}, Điểm TK: ${roundedFinalScore}${discrepancyNote})`,
             idempotencyKey: idempotencyKey || `lock-defense-${registration.id}-${registration.stateVersion || 0}`,
         }, { tx });
 
@@ -1478,6 +1515,10 @@ async function lockDefenseScoreBookByChairman(input, options = {}) {
             create: {
                 registrationId,
                 finalScore: isAbsent ? null : roundedFinalScore,
+                councilAverageScore: isAbsent ? null : councilAverageScore,
+                advisorScoreSnapshot,
+                advisorWeight: ADVISOR_SCORE_WEIGHT,
+                councilWeight: COUNCIL_SCORE_WEIGHT,
                 rawAverageScore: isAbsent ? null : rawAverageScore,
                 roundedFinalScore: isAbsent ? null : roundedFinalScore,
                 activeScorerCount,
@@ -1489,6 +1530,10 @@ async function lockDefenseScoreBookByChairman(input, options = {}) {
             },
             update: {
                 finalScore: isAbsent ? null : roundedFinalScore,
+                councilAverageScore: isAbsent ? null : councilAverageScore,
+                advisorScoreSnapshot,
+                advisorWeight: ADVISOR_SCORE_WEIGHT,
+                councilWeight: COUNCIL_SCORE_WEIGHT,
                 rawAverageScore: isAbsent ? null : rawAverageScore,
                 roundedFinalScore: isAbsent ? null : roundedFinalScore,
                 activeScorerCount,
@@ -1531,6 +1576,10 @@ async function lockDefenseScoreBookByChairman(input, options = {}) {
             id: registration.id,
             status: targetStatus,
             finalScore: isAbsent ? null : roundedFinalScore,
+            councilAverageScore: isAbsent ? null : councilAverageScore,
+            advisorScoreSnapshot,
+            advisorWeight: ADVISOR_SCORE_WEIGHT,
+            councilWeight: COUNCIL_SCORE_WEIGHT,
             rawAverageScore: isAbsent ? null : rawAverageScore,
             roundedFinalScore: isAbsent ? null : roundedFinalScore,
             scoreLocked: true,
@@ -1965,6 +2014,23 @@ async function lockDefenseScores(input, options = {}) {
                 );
             }
 
+            const advisorScoreCheck = parseAndValidateAdvisorScore(
+                registration.bm04Evaluation?.advisorScore,
+                { required: true },
+            );
+            if (!advisorScoreCheck.valid) {
+                throw new WorkflowTransitionError(
+                    'MISSING_BM04_ADVISOR_SCORE',
+                    409,
+                    'Chưa thể khóa sổ điểm: Hồ sơ chưa có điểm đánh giá của Giảng viên hướng dẫn trên phiếu BM04.',
+                );
+            }
+
+            const councilAverageScore = aggregateFinalScore;
+            const advisorScoreSnapshot = advisorScoreCheck.value;
+            const rawAverageScore = (ADVISOR_SCORE_WEIGHT * advisorScoreSnapshot) + (COUNCIL_SCORE_WEIGHT * councilAverageScore);
+            const roundedFinalScore = roundDefenseScoreOneDecimal(rawAverageScore);
+
             const targetStatus = 'AWAITING_FINAL_APPROVAL';
             const expectedStatus = registration.status;
 
@@ -1974,7 +2040,7 @@ async function lockDefenseScores(input, options = {}) {
                 expectedStateVersion: registration.stateVersion || 0,
                 targetStatus,
                 actorId,
-                reason: `Chốt và khóa bảng điểm Hội đồng bảo vệ (Điểm TB cộng: ${aggregateFinalScore})`,
+                reason: `Chốt và khóa bảng điểm Hội đồng bảo vệ (GVHD 20%: ${advisorScoreSnapshot.toFixed(2)}, TB HĐ 80%: ${councilAverageScore.toFixed(2)}, Điểm TK: ${roundedFinalScore})`,
                 idempotencyKey: idempotencyKey || `lock-defense-${registration.id}-${registration.stateVersion || 0}`,
             }, { tx });
 
@@ -1985,8 +2051,6 @@ async function lockDefenseScores(input, options = {}) {
                 },
             });
 
-            const rawAverageScore = aggregateFinalScore;
-            const roundedFinalScore = roundDefenseScoreOneDecimal(rawAverageScore);
             const effectiveRubricVersion =
                 registration.semester?.lockedDefenseRubricVersion?.version
                 || (registration.memberScores || []).find((s) => s.scoreRubricVersion)?.scoreRubricVersion
@@ -1997,6 +2061,10 @@ async function lockDefenseScores(input, options = {}) {
                 where: { registrationId },
                 create: {
                     registrationId,
+                    councilAverageScore,
+                    advisorScoreSnapshot,
+                    advisorWeight: ADVISOR_SCORE_WEIGHT,
+                    councilWeight: COUNCIL_SCORE_WEIGHT,
                     rawAverageScore,
                     roundedFinalScore,
                     finalScore: roundedFinalScore,
@@ -2007,6 +2075,10 @@ async function lockDefenseScores(input, options = {}) {
                     evaluatorId: actorId,
                 },
                 update: {
+                    councilAverageScore,
+                    advisorScoreSnapshot,
+                    advisorWeight: ADVISOR_SCORE_WEIGHT,
+                    councilWeight: COUNCIL_SCORE_WEIGHT,
                     rawAverageScore,
                     roundedFinalScore,
                     finalScore: roundedFinalScore,
@@ -2035,7 +2107,13 @@ async function lockDefenseScores(input, options = {}) {
             return {
                 id: registration.id,
                 status: targetStatus,
-                finalScore: aggregateFinalScore,
+                finalScore: roundedFinalScore,
+                councilAverageScore,
+                advisorScoreSnapshot,
+                advisorWeight: ADVISOR_SCORE_WEIGHT,
+                councilWeight: COUNCIL_SCORE_WEIGHT,
+                rawAverageScore,
+                roundedFinalScore,
                 scoreLocked: true,
                 transitionResult,
             };

@@ -54,6 +54,22 @@ export default function DefenseSummaryRecordModal({
     const secretaryName = secretaryMember?.lecturer?.fullName || 'Thư ký Hội đồng';
 
     // Calculate official scores
+    const advisorScoreRaw = registration.advisorScore
+        ?? registration.defenseResult?.advisorScoreSnapshot
+        ?? registration.bm04Evaluation?.advisorScore
+        ?? null;
+    const councilScoresList = memberScores
+        .filter((row) => row.finalScore !== null && row.finalScore !== undefined && Number.isFinite(Number(row.finalScore)))
+        .map((row) => Number(row.finalScore));
+    const councilAverageRaw = registration.councilAverageScore
+        ?? registration.defenseResult?.councilAverageScore
+        ?? (councilScoresList.length > 0
+            ? councilScoresList.reduce((acc, val) => acc + val, 0) / councilScoresList.length
+            : null);
+
+    const advisorScoreDisplay = advisorScoreRaw !== null && advisorScoreRaw !== undefined ? Number(advisorScoreRaw).toFixed(2) : '—';
+    const councilAverageDisplay = councilAverageRaw !== null && councilAverageRaw !== undefined ? Number(councilAverageRaw).toFixed(2) : '—';
+
     const rawAverage = registration.rawAverageScore !== null && registration.rawAverageScore !== undefined
         ? Number(registration.rawAverageScore).toFixed(2)
         : registration.finalScore !== null && registration.finalScore !== undefined
@@ -280,8 +296,20 @@ export default function DefenseSummaryRecordModal({
 
                         {/* Summary Block */}
                         <div className="bg-slate-50 border border-slate-300 p-3 rounded text-xs space-y-1.5">
+                            {!isAbsent && (advisorScoreRaw !== null || councilAverageRaw !== null) && (
+                                <>
+                                    <div className="flex justify-between items-center border-b border-slate-200 pb-1.5">
+                                        <span className="font-semibold text-slate-700">Điểm Giảng viên hướng dẫn trên phiếu BM04 (Trọng số 20%):</span>
+                                        <span className="font-mono font-bold text-slate-900">{advisorScoreDisplay} / 10</span>
+                                    </div>
+                                    <div className="flex justify-between items-center border-b border-slate-200 pb-1.5">
+                                        <span className="font-semibold text-slate-700">Điểm trung bình Hội đồng bảo vệ (Trọng số 80%):</span>
+                                        <span className="font-mono font-bold text-slate-900">{councilAverageDisplay} / 10</span>
+                                    </div>
+                                </>
+                            )}
                             <div className="flex justify-between items-center border-b border-slate-200 pb-1.5">
-                                <span className="font-semibold text-slate-700">Điểm trung bình cộng (Chưa làm tròn):</span>
+                                <span className="font-semibold text-slate-700">Điểm tổng hợp chưa làm tròn (20% GVHD + 80% Hội đồng):</span>
                                 <span className="font-mono font-bold text-slate-900">{isAbsent ? '—' : `${rawAverage} / 10`}</span>
                             </div>
                             <div className="flex justify-between items-center border-b border-slate-200 pb-1.5">

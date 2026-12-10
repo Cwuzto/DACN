@@ -94,6 +94,7 @@ describe('Task 7: BM04 Atomic Workflow Service & Pre-Defense Gate (H04)', () => 
         researchContentScore: 'Nội dung nghiên cứu chuyên sâu, giải quyết tốt bài toán đặt ra.',
         applicabilityScore: 'Khả năng ứng dụng thực tế cao, triển khai được ngay.',
         attitudeScore: 'Thái độ nghiêm túc, tham gia đầy đủ các buổi hướng dẫn.',
+        advisorScore: 8.5,
         conclusion: 'AGREED_FOR_DEFENSE',
         generalNotes: 'Đồng ý cho sinh viên bảo vệ trước Hội đồng.',
         lecturerSignature: 'TS. Tran Huong Dan',
@@ -209,6 +210,21 @@ describe('Task 7: BM04 Atomic Workflow Service & Pre-Defense Gate (H04)', () => 
 
         // Verify direct controller update was NOT called
         expect(prisma.topicRegistration.update).not.toHaveBeenCalled();
+    });
+
+    it('should reject legacy bm04-submit AGREED_FOR_DEFENSE when advisorScore is missing', async () => {
+        prisma.topicRegistration.findUnique.mockResolvedValue({ ...baseRegistration });
+
+        const { advisorScore: _omitted, ...payloadWithoutScore } = validPayload;
+        const res = await request(app)
+            .post('/api/evaluations/bm04-submit')
+            .set('Authorization', 'Bearer mentor-token')
+            .set('Idempotency-Key', 'bm04-atomic-test-missing-score')
+            .send(payloadWithoutScore);
+
+        expect(res.status).toBe(400);
+        expect(res.body.code).toBe('ADVISOR_SCORE_REQUIRED');
+        expect(prisma.bM04Evaluation.upsert).not.toHaveBeenCalled();
     });
 
     it('should reject BM04 if pre-defense archive is missing', async () => {

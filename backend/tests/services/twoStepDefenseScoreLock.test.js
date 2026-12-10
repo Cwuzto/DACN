@@ -537,6 +537,7 @@ describe('Two-Step Defense Score Lock Tests (C03)', () => {
                 { evaluatorId: 22, finalScore: 8.5, scoreLocked: true },
                 { evaluatorId: 23, finalScore: 9.5, scoreLocked: true },
             ],
+            bm04Evaluation: { advisorScore: 9.0 },
         });
 
         const result = await lockDefenseScores(
@@ -785,6 +786,7 @@ describe('Two-Step Defense Score Lock Tests (C03)', () => {
                 ],
             },
             defenseResult: { attendanceStatus: 'PRESENT', scoreLocked: false },
+            bm04Evaluation: { advisorScore: 9.0 },
             memberScores: [
                 { evaluatorId: 21, finalScore: 8.0, scoreLocked: true, isEffective: true },
                 { evaluatorId: 22, finalScore: 9.5, scoreLocked: true, isEffective: true },
@@ -827,6 +829,7 @@ describe('Two-Step Defense Score Lock Tests (C03)', () => {
                 ],
             },
             defenseResult: { attendanceStatus: 'PRESENT', scoreLocked: false },
+            bm04Evaluation: { advisorScore: 8.75 },
             memberScores: [
                 { evaluatorId: 21, finalScore: 8.0, scoreLocked: true, isEffective: true },
                 { evaluatorId: 22, finalScore: 8.5, scoreLocked: true, isEffective: true },

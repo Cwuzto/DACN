@@ -285,9 +285,24 @@ const getAllCouncils = async (req, res, next) => {
                         },
                     },
                     defenseResult: true,
+                    bm04Evaluation: {
+                        select: {
+                            id: true,
+                            advisorScore: true,
+                            status: true,
+                            isLocked: true,
+                            signedAt: true,
+                        },
+                    },
                     memberScores: {
                         where: { isEffective: true },
-                        select: { id: true, evaluatorId: true, scoreLocked: true, finalScore: true },
+                        select: {
+                            id: true,
+                            evaluatorId: true,
+                            roleInCouncilSnapshot: true,
+                            scoreLocked: true,
+                            finalScore: true,
+                        },
                     },
                 },
                 orderBy: [{ defenseSessionShift: 'asc' }, { defenseOrderInShift: 'asc' }, { id: 'asc' }],
@@ -325,6 +340,10 @@ const getAllCouncils = async (req, res, next) => {
                     orderInShift: reg.defenseOrderInShift || reg.orderInShift || null,
                     attendanceStatus: reg.defenseResult?.attendanceStatus || reg.attendanceStatus || 'PRESENT',
                     isScoreBookLocked: Boolean(reg.defenseResult?.scoreLocked || reg.isScoreBookLocked),
+                    advisorScore: reg.defenseResult?.advisorScoreSnapshot ?? reg.bm04Evaluation?.advisorScore ?? null,
+                    councilAverageScore: reg.defenseResult?.councilAverageScore ?? null,
+                    advisorWeight: reg.defenseResult?.advisorWeight ?? 0.2,
+                    councilWeight: reg.defenseResult?.councilWeight ?? 0.8,
                     lockedScoreCount: (reg.memberScores || []).filter((m) => m.scoreLocked || m.isLocked).length,
                     totalScorers: activeScorerCount,
                 }));

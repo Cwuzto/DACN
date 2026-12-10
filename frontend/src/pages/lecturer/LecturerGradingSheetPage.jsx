@@ -1,9 +1,11 @@
 import { useEffect, useMemo, useState, useRef } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { Button, Drawer, Dropdown, Empty, Popconfirm, Spin, Tag, Tooltip, message } from 'antd';
+import { Button, Drawer, Dropdown, Popconfirm, Select, Spin, Tag, Tooltip, message } from 'antd';
 import {
     ArrowLeftOutlined,
     BulbOutlined,
+    CalendarOutlined,
+    CheckCircleOutlined,
     CloseOutlined,
     CopyOutlined,
     DownloadOutlined,
@@ -12,13 +14,16 @@ import {
     FilePptOutlined,
     FileTextOutlined,
     FileWordOutlined,
+    LeftOutlined,
     LockOutlined,
     MoreOutlined,
     PlayCircleOutlined,
     PrinterOutlined,
     QuestionCircleOutlined,
+    RightOutlined,
     SafetyCertificateOutlined,
     SaveOutlined,
+    SwapOutlined,
 } from '@ant-design/icons';
 import dayjs from 'dayjs';
 import evaluationService from '../../services/evaluationService';
@@ -29,6 +34,7 @@ import useAuthStore from '../../stores/authStore';
 import { queryKeys } from '../../query/queryKeys';
 import { useScoreSheet, useScoreSheetMutation } from '../../queries/gradingQueries';
 import QueryPanel from '../../components/common/QueryPanel';
+import PdfPreviewModal from '../../components/common/PdfPreviewModal';
 import RubricQuickScore from '../../components/grading/RubricQuickScore';
 import useMobileViewport from '../../hooks/useMobileViewport';
 import {
@@ -61,12 +67,34 @@ const LEVEL_CONFIG = {
 };
 
 const BM04_RECOMMENDATION_LABELS = {
+    APPROVE_FOR_DEFENSE: { label: 'Đồng ý cho bảo vệ', color: 'success' },
+    AGREED_FOR_DEFENSE: { label: 'Đồng ý cho bảo vệ', color: 'success' },
     APPROVED: { label: 'Đồng ý cho bảo vệ', color: 'success' },
     ALLOW_DEFENSE: { label: 'Đồng ý cho bảo vệ', color: 'success' },
+    SIGNED_APPROVED: { label: 'Đồng ý cho bảo vệ', color: 'success' },
     PASS: { label: 'Đồng ý cho bảo vệ', color: 'success' },
+    NOT_APPROVE_FOR_DEFENSE: { label: 'Không đồng ý cho bảo vệ', color: 'error' },
+    NOT_AGREED_FOR_DEFENSE: { label: 'Không đồng ý cho bảo vệ', color: 'error' },
     REJECTED: { label: 'Không đồng ý cho bảo vệ', color: 'error' },
     NOT_ALLOWED: { label: 'Không đồng ý cho bảo vệ', color: 'error' },
+    PENDING_INSTITUTE_REVIEW: { label: 'Không đồng ý (Chờ Viện)', color: 'warning' },
     FAIL: { label: 'Không đồng ý cho bảo vệ', color: 'error' },
+};
+
+const BM04_OUTCOME_LABELS = {
+    MEETS_PROGRAM_OUTCOMES: { label: 'Đạt chuẩn đầu ra CTĐT', color: 'cyan' },
+    DOES_NOT_MEET_PROGRAM_OUTCOMES: { label: 'Không đạt chuẩn đầu ra', color: 'error' },
+};
+
+const BM03_CONCLUSION_LABELS = {
+    CONTINUE: { label: 'Đạt · Tiếp tục', color: 'success' },
+    CONTINUE_TO_BM04: { label: 'Đạt · Chuyển BM04', color: 'success' },
+    PROPOSE_STOP: { label: 'Đề nghị dừng', color: 'error' },
+};
+
+const SHIFT_SHORT_LABELS = {
+    MORNING: 'Ca Sáng (07:00–11:00)',
+    AFTERNOON: 'Ca Chiều (13:00–17:00)',
 };
 
 const getGradeClassification = (score) => {
@@ -126,12 +154,11 @@ export default function LecturerGradingSheetPage() {
     const [aiQuestionsLoading, setAiQuestionsLoading] = useState(false);
     const [defenseQuestions, setDefenseQuestions] = useState([]);
 
-    // Dossier Drawer state
+    // Dossier Drawer & On-demand PDF Preview Modal state
     const [dossierDrawerOpen, setDossierDrawerOpen] = useState(false);
     const [dossierFallbackLoading, setDossierFallbackLoading] = useState(false);
     const [fallbackDossier, setFallbackDossier] = useState(null);
-    const [inlinePdfUrl, setInlinePdfUrl] = useState('');
-    const [inlinePdfTitle, setInlinePdfTitle] = useState('Báo cáo khóa luận (PDF)');
+    const [pdfPreview, setPdfPreview] = useState({ open: false, url: '', title: 'Xem trước tài liệu PDF' });
 
     const initializedRef = useRef(false);
     const prevLockedRef = useRef(null);
@@ -140,7 +167,7 @@ export default function LecturerGradingSheetPage() {
         initializedRef.current = false;
         prevLockedRef.current = null;
         setFallbackDossier(null);
-        setInlinePdfUrl('');
+        setPdfPreview({ open: false, url: '', title: 'Xem trước tài liệu PDF' });
     }, [registrationId]);
 
     useEffect(() => {
@@ -221,7 +248,7 @@ export default function LecturerGradingSheetPage() {
 
     const resolvedDossier = useMemo(() => {
         const fromSheet = scoreSheetQuery.data?.dossier || null;
-        if (fromSheet && (fromSheet.reportPdf || fromSheet.reportWord || fromSheet.slide || fromSheet.demoVideo || fromSheet.bm04)) {
+        if (fromSheet && (fromSheet.reportPdf || fromSheet.reportWord || fromSheet.slide || fromSheet.demoVideo || fromSheet.bm04 || fromSheet.bm03Summary)) {
             return fromSheet;
         }
         if (fallbackDossier) {
@@ -241,6 +268,7 @@ export default function LecturerGradingSheetPage() {
                     ? { fileUrl: archive.demoVideoUrl, demoVideoExternalUrl: archive.demoVideoUrl, fileName: 'Video Demo' }
                     : null),
                 bm04: fallbackDossier.bm04Detail || fallbackDossier.linkedBm04 || null,
+                bm03Summary: fromSheet?.bm03Summary || null,
             };
         }
         return fromSheet;
@@ -282,13 +310,7 @@ export default function LecturerGradingSheetPage() {
     const handleOpenDossierDrawer = async () => {
         setDossierDrawerOpen(true);
 
-        const existingPdf = resolvedDossier?.reportPdf;
-        if (existingPdf) {
-            const url = await resolveFileAccessUrl(existingPdf);
-            if (url) {
-                setInlinePdfUrl(appendPdfViewerParams(url));
-                setInlinePdfTitle(existingPdf.fileName || 'Báo cáo khóa luận (PDF)');
-            }
+        if (resolvedDossier?.reportPdf || resolvedDossier?.bm04) {
             return;
         }
 
@@ -305,14 +327,6 @@ export default function LecturerGradingSheetPage() {
                 if (dossierData || bm04Detail) {
                     const merged = { ...(dossierData || {}), bm04Detail };
                     setFallbackDossier(merged);
-                    const pdfObj = dossierData?.currentFiles?.REPORT_PDF;
-                    if (pdfObj) {
-                        const url = await resolveFileAccessUrl(pdfObj);
-                        if (url) {
-                            setInlinePdfUrl(appendPdfViewerParams(url));
-                            setInlinePdfTitle(pdfObj.fileName || 'Báo cáo khóa luận (PDF)');
-                        }
-                    }
                 }
             } catch (err) {
                 console.error('Fallback dossier load failed:', err);
@@ -331,14 +345,17 @@ export default function LecturerGradingSheetPage() {
         window.open(url, '_blank', 'noopener,noreferrer');
     };
 
-    const handleSwitchInlinePdf = async (file, title) => {
+    const handleOpenPdfPreview = async (file, title) => {
         const url = await resolveFileAccessUrl(file);
         if (!url) {
             message.warning('Không tìm thấy đường dẫn tệp PDF để xem trực tiếp.');
             return;
         }
-        setInlinePdfUrl(appendPdfViewerParams(url));
-        setInlinePdfTitle(title || file?.fileName || 'Xem trước tài liệu PDF');
+        setPdfPreview({
+            open: true,
+            url: appendPdfViewerParams(url),
+            title: title || file?.fileName || 'Xem trước tài liệu PDF',
+        });
     };
 
     const handleSave = async () => {
@@ -482,6 +499,62 @@ export default function LecturerGradingSheetPage() {
     const activeScorerCount = scoreSheetQuery.data?.activeScorerCount ?? 3;
     const lockedScorerCount = scoreSheetQuery.data?.lockedScorerCount ?? 0;
 
+    const councilQueue = useMemo(() => {
+        const raw = scoreSheetQuery.data?.councilQueue;
+        return Array.isArray(raw) ? raw : [];
+    }, [scoreSheetQuery.data?.councilQueue]);
+
+    const currentQueueIndex = useMemo(
+        () => councilQueue.findIndex((item) => Number(item.id) === Number(registrationId)),
+        [councilQueue, registrationId]
+    );
+    const prevCandidate = currentQueueIndex > 0 ? councilQueue[currentQueueIndex - 1] : null;
+    const nextCandidate = (currentQueueIndex >= 0 && currentQueueIndex < councilQueue.length - 1)
+        ? councilQueue[currentQueueIndex + 1]
+        : null;
+
+    const queueSelectOptions = useMemo(() => {
+        if (!councilQueue.length) return [];
+        const groups = [
+            { key: 'MORNING', label: 'Ca Sáng (07:00 – 11:00)' },
+            { key: 'AFTERNOON', label: 'Ca Chiều (13:00 – 17:00)' },
+            { key: 'UNASSIGNED', label: 'Chưa xếp ca' },
+        ];
+        return groups
+            .map((grp) => {
+                const items = councilQueue.filter((item) => (item.defenseShift || 'UNASSIGNED') === grp.key);
+                if (!items.length) return null;
+                return {
+                    label: grp.label,
+                    options: items.map((item, idx) => {
+                        const orderText = item.orderInShift ? `#${item.orderInShift}` : `#${idx + 1}`;
+                        const statusText = item.attendanceStatus === 'ABSENT'
+                            ? 'Vắng'
+                            : item.myScoreLocked
+                                ? `Đã khóa (${Number(item.myFinalScore ?? 0).toFixed(1)}đ)`
+                                : 'Chưa khóa';
+                        return {
+                            value: item.id,
+                            label: `${orderText} · ${item.studentName} (${statusText})`,
+                        };
+                    }),
+                };
+            })
+            .filter(Boolean);
+    }, [councilQueue]);
+
+    const originalTitle = registration?.originalTitle || registration?.topic?.title || null;
+    const hasAdjustedTitle = Boolean(
+        registration?.adjustedTitle
+        && originalTitle
+        && registration.adjustedTitle.trim() !== originalTitle.trim()
+    );
+    const bm04Info = resolvedDossier?.bm04 || null;
+    const bm03Summary = resolvedDossier?.bm03Summary || null;
+    const advisorScore = bm04Info?.advisorScore ?? null;
+    const shiftLabel = SHIFT_SHORT_LABELS[registration?.defenseSessionShift] || null;
+    const orderInShiftLabel = registration?.defenseOrderInShift ? `#${registration.defenseOrderInShift}` : null;
+
     const mobileOverflowMenuItems = [
         {
             key: 'print',
@@ -540,12 +613,44 @@ export default function LecturerGradingSheetPage() {
                                 >
                                     Quay lại
                                 </Button>
+                                {councilQueue.length > 1 && (
+                                    <div className="flex items-center gap-1.5 bg-slate-50 border border-slate-200 rounded-lg px-1.5 py-1">
+                                        <Tooltip title={prevCandidate ? `SV trước: ${prevCandidate.studentName}` : 'Đang ở sinh viên đầu tiên'}>
+                                            <Button
+                                                size="small"
+                                                icon={<LeftOutlined />}
+                                                disabled={!prevCandidate}
+                                                onClick={() => prevCandidate && navigate(`/lecturer/grading/sheet/${prevCandidate.id}`)}
+                                            >
+                                                Trước
+                                            </Button>
+                                        </Tooltip>
+                                        <Select
+                                            size="small"
+                                            value={Number(registrationId)}
+                                            options={queueSelectOptions}
+                                            onChange={(nextId) => navigate(`/lecturer/grading/sheet/${nextId}`)}
+                                            style={{ minWidth: 230, maxWidth: 290 }}
+                                            popupMatchSelectWidth={false}
+                                        />
+                                        <Tooltip title={nextCandidate ? `SV tiếp theo: ${nextCandidate.studentName}` : 'Đang ở sinh viên cuối cùng'}>
+                                            <Button
+                                                size="small"
+                                                icon={<RightOutlined />}
+                                                disabled={!nextCandidate}
+                                                onClick={() => nextCandidate && navigate(`/lecturer/grading/sheet/${nextCandidate.id}`)}
+                                            >
+                                                Tiếp
+                                            </Button>
+                                        </Tooltip>
+                                    </div>
+                                )}
                                 <Button
                                     icon={<FileTextOutlined />}
                                     onClick={handleOpenDossierDrawer}
                                     className="border-teal-600 text-teal-700 hover:border-teal-700"
                                 >
-                                    Tài liệu & Nhận xét
+                                    Tài liệu &amp; Nhận xét
                                 </Button>
                             </div>
 
@@ -596,13 +701,54 @@ export default function LecturerGradingSheetPage() {
                     )}
                 </div>
 
+                {/* Mobile Shift Queue Bar */}
+                {isMobile && councilQueue.length > 1 && (
+                    <div className="rounded-xl border border-slate-200 bg-white p-2.5 flex items-center gap-1.5 shadow-2xs">
+                        <Button
+                            size="small"
+                            icon={<LeftOutlined />}
+                            disabled={!prevCandidate}
+                            onClick={() => prevCandidate && navigate(`/lecturer/grading/sheet/${prevCandidate.id}`)}
+                            aria-label="Sinh viên trước"
+                        />
+                        <Select
+                            size="small"
+                            className="flex-1 min-w-0"
+                            value={Number(registrationId)}
+                            options={queueSelectOptions}
+                            onChange={(nextId) => navigate(`/lecturer/grading/sheet/${nextId}`)}
+                            popupMatchSelectWidth={false}
+                        />
+                        <Button
+                            size="small"
+                            icon={<RightOutlined />}
+                            disabled={!nextCandidate}
+                            onClick={() => nextCandidate && navigate(`/lecturer/grading/sheet/${nextCandidate.id}`)}
+                            aria-label="Sinh viên tiếp theo"
+                        />
+                    </div>
+                )}
+
                 {/* Locked Warning */}
                 {scoreLocked && (
-                    <div className="bg-amber-50/90 border border-amber-200 rounded-2xl px-4 py-3 flex items-start gap-3 text-amber-900">
-                        <LockOutlined className="text-amber-600 text-base mt-0.5 shrink-0" />
-                        <div className="text-xs sm:text-sm leading-relaxed">
-                            <strong>Đã nộp và khóa phiếu chấm cá nhân:</strong> Điểm số đã nộp vào biên bản Hội đồng và không thể thay đổi trực tiếp.
+                    <div className="bg-amber-50/90 border border-amber-200 rounded-2xl px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-amber-900">
+                        <div className="flex items-start gap-3">
+                            <LockOutlined className="text-amber-600 text-base mt-0.5 shrink-0" />
+                            <div className="text-xs sm:text-sm leading-relaxed">
+                                <strong>Đã nộp và khóa phiếu chấm cá nhân:</strong> Điểm số đã nộp vào biên bản Hội đồng và không thể thay đổi trực tiếp.
+                            </div>
                         </div>
+                        {nextCandidate && (
+                            <Button
+                                size="small"
+                                type="primary"
+                                icon={<RightOutlined />}
+                                onClick={() => navigate(`/lecturer/grading/sheet/${nextCandidate.id}`)}
+                                className="bg-teal-700 hover:!bg-teal-800 border-teal-700 shrink-0"
+                            >
+                                Chấm SV tiếp: {nextCandidate.studentName}
+                            </Button>
+                        )}
                     </div>
                 )}
 
@@ -612,6 +758,11 @@ export default function LecturerGradingSheetPage() {
                     <div className="p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4 sm:gap-5">
                         <div className="space-y-2 min-w-0">
                             <div className="flex items-center gap-2 flex-wrap">
+                                {(shiftLabel || orderInShiftLabel) && (
+                                    <Tag color="gold" icon={<CalendarOutlined />} className="m-0 font-semibold">
+                                        {shiftLabel || 'Ca bảo vệ'}{orderInShiftLabel ? ` · ${orderInShiftLabel}` : ''}
+                                    </Tag>
+                                )}
                                 <h2 className="text-xl font-bold text-slate-900 m-0" id="sheet-student-name">
                                     {registration?.student?.fullName || 'Sinh viên'}
                                 </h2>
@@ -633,6 +784,16 @@ export default function LecturerGradingSheetPage() {
                             <div className="text-sm font-semibold text-slate-800 leading-relaxed" id="sheet-topic-title">
                                 {effectiveTitle}
                             </div>
+
+                            {hasAdjustedTitle && (
+                                <div className="flex items-start gap-2 rounded-lg border border-sky-200 bg-sky-50/80 px-3 py-1.5 text-xs text-sky-900">
+                                    <SwapOutlined className="text-sky-600 mt-0.5 shrink-0" />
+                                    <div>
+                                        <span className="font-semibold">Đã điều chỉnh tên đề tài (BM02-A).</span>{' '}
+                                        <span className="text-sky-800">Tên đề tài gốc trước điều chỉnh: <em>{originalTitle}</em></span>
+                                    </div>
+                                </div>
+                            )}
 
                             <div className="flex flex-wrap items-center gap-2 text-xs text-slate-600 pt-1">
                                 <Tag color="blue" className="m-0 font-medium">
@@ -659,18 +820,256 @@ export default function LecturerGradingSheetPage() {
                             </div>
                         </div>
 
-                        <div className="text-left lg:text-right bg-gradient-to-br from-teal-50 to-emerald-50/70 px-4 sm:px-5 py-3.5 rounded-xl border border-teal-200/90 shrink-0 w-full lg:w-auto lg:min-w-[195px]">
-                            <div className="text-[11px] font-bold text-teal-800 uppercase tracking-wider">Tổng Điểm Đánh Giá</div>
+                        <div className="text-left lg:text-right bg-gradient-to-br from-teal-50 to-emerald-50/70 px-4 sm:px-5 py-3.5 rounded-xl border border-teal-200/90 shrink-0 w-full lg:w-auto lg:min-w-[225px]">
+                            <div className="text-[11px] font-bold text-teal-800 uppercase tracking-wider">Tổng Điểm Phiếu Chấm</div>
                             <div className="mono text-3xl font-black text-teal-800 leading-tight mt-0.5" id="sheet-total-score">
                                 {totalScore.toFixed(2)}
                             </div>
                             <div className="text-xs font-bold mt-1" style={{ color: gradeInfo.color }} id="sheet-grade-text">
                                 XẾP LOẠI: {gradeInfo.label}
                             </div>
+                            <div className="mt-2 pt-2 border-t border-teal-200/80 text-[11px] text-teal-900 flex items-center justify-between lg:justify-end gap-2">
+                                <span>Điểm GVHD (BM04 · 20%):</span>
+                                <strong className="mono">
+                                    {advisorScore !== null && advisorScore !== undefined ? `${Number(advisorScore).toFixed(2)} / 10` : 'Chưa có'}
+                                </strong>
+                            </div>
                         </div>
                     </div>
                 </div>
 
+                {/* Main Defense Workspace: Left Reference Column + Right Rubric Column */}
+                <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
+                    {/* Left Column: Thông tin cần nắm trong ngày bảo vệ */}
+                    <div className="xl:col-span-5 space-y-4">
+                        {/* Khối 1: Phiếu nhận xét & Điểm GVHD (BM04 - 20%) */}
+                        <div className="rounded-2xl border border-slate-200 bg-white shadow-sm overflow-hidden">
+                            <div className="px-4 py-3 bg-teal-50/70 border-b border-teal-100 flex flex-wrap items-center justify-between gap-2">
+                                <div className="flex items-center gap-2">
+                                    <SafetyCertificateOutlined className="text-teal-700 text-base" />
+                                    <div>
+                                        <div className="text-sm font-bold text-slate-900">Phiếu nhận xét của GVHD (BM04)</div>
+                                        <div className="text-[11px] text-slate-600">Thông tin đối chiếu trọng yếu khi chấm bảo vệ</div>
+                                    </div>
+                                </div>
+                                {bm04Info?.finalPdfFileUrl && (
+                                    <Button
+                                        size="small"
+                                        icon={<FilePdfOutlined />}
+                                        onClick={() => handleOpenPdfPreview(
+                                            { assetId: bm04Info.finalPdfAssetId, fileUrl: bm04Info.finalPdfFileUrl },
+                                            'Phiếu nhận xét của Giảng viên hướng dẫn (BM04)'
+                                        )}
+                                    >
+                                        Xem PDF BM04
+                                    </Button>
+                                )}
+                            </div>
+
+                            {bm04Info ? (
+                                <div className="p-4 space-y-3 text-xs">
+                                    <div className="flex flex-wrap items-center justify-between gap-2 p-2.5 rounded-xl bg-slate-50 border border-slate-200">
+                                        <div className="flex flex-wrap items-center gap-1.5">
+                                            {(() => {
+                                                const recKey = bm04Info.defenseRecommendation || bm04Info.conclusion || bm04Info.status;
+                                                const recCfg = BM04_RECOMMENDATION_LABELS[recKey];
+                                                return recCfg
+                                                    ? <Tag color={recCfg.color} className="m-0 font-semibold">{recCfg.label}</Tag>
+                                                    : <Tag color="blue" className="m-0">{recKey || 'Đã xác nhận'}</Tag>;
+                                            })()}
+                                            {bm04Info.programOutcome && BM04_OUTCOME_LABELS[bm04Info.programOutcome] && (
+                                                <Tag color={BM04_OUTCOME_LABELS[bm04Info.programOutcome].color} className="m-0">
+                                                    {BM04_OUTCOME_LABELS[bm04Info.programOutcome].label}
+                                                </Tag>
+                                            )}
+                                        </div>
+                                        {advisorScore !== null && advisorScore !== undefined ? (
+                                            <Tag color="cyan" className="m-0 font-mono text-xs font-bold px-2.5 py-0.5">
+                                                Điểm GVHD (20%): {Number(advisorScore).toFixed(2)} / 10
+                                            </Tag>
+                                        ) : (
+                                            <Tag color="warning" className="m-0">Chưa có điểm BM04 (20%)</Tag>
+                                        )}
+                                    </div>
+
+                                    <div className="divide-y divide-slate-100 border border-slate-200/80 rounded-xl bg-white">
+                                        {[
+                                            { label: '1. Hình thức báo cáo tốt nghiệp', value: bm04Info.thesisFormatScore },
+                                            { label: '2. Nội dung nghiên cứu & phương pháp', value: bm04Info.researchContentScore },
+                                            { label: '3. Tính ứng dụng & triển vọng', value: bm04Info.applicabilityScore },
+                                            { label: '4. Thái độ & ý thức làm việc của SV', value: bm04Info.attitudeScore },
+                                        ].map((crit) => (
+                                            <div key={crit.label} className="p-2.5 space-y-1">
+                                                <div className="text-[11px] font-bold text-slate-600">{crit.label}</div>
+                                                <div className="text-[12.5px] text-slate-800 leading-relaxed whitespace-pre-line">
+                                                    {crit.value || '—'}
+                                                </div>
+                                            </div>
+                                        ))}
+                                    </div>
+
+                                    {bm04Info.generalNotes && (
+                                        <div className="p-2.5 rounded-lg bg-slate-50 border border-slate-200 text-slate-700 leading-relaxed">
+                                            <div className="font-semibold text-slate-800 mb-0.5">Ghi chú thêm của GVHD:</div>
+                                            <div>{bm04Info.generalNotes}</div>
+                                        </div>
+                                    )}
+                                </div>
+                            ) : (
+                                <div className="p-4 text-xs text-slate-500">
+                                    Chưa có dữ liệu Phiếu nhận xét của Giảng viên hướng dẫn.
+                                </div>
+                            )}
+                        </div>
+
+                        {/* Khối 2: Tóm tắt quá trình hướng dẫn (BM03) */}
+                        <div className="rounded-2xl border border-slate-200 bg-white shadow-sm overflow-hidden">
+                            <div className="px-4 py-3 bg-slate-50/80 border-b border-slate-200 flex items-center justify-between gap-2">
+                                <div className="flex items-center gap-2">
+                                    <CheckCircleOutlined className="text-emerald-600 text-base" />
+                                    <div className="text-sm font-bold text-slate-900">Tóm tắt quá trình hướng dẫn (BM03)</div>
+                                </div>
+                                {bm03Summary?.finalPdfFileUrl && (
+                                    <Button
+                                        size="small"
+                                        icon={<FilePdfOutlined />}
+                                        onClick={() => handleOpenPdfPreview(
+                                            { assetId: bm03Summary.finalPdfAssetId, fileUrl: bm03Summary.finalPdfFileUrl },
+                                            'Phiếu theo dõi tiến độ thực hiện (BM03)'
+                                        )}
+                                    >
+                                        Xem PDF BM03
+                                    </Button>
+                                )}
+                            </div>
+                            {bm03Summary ? (
+                                <div className="p-4 space-y-2.5 text-xs">
+                                    <div className="grid grid-cols-3 gap-2">
+                                        <div className="p-2.5 rounded-lg bg-slate-50 border border-slate-200">
+                                            <div className="text-[11px] text-slate-500">Số buổi gặp</div>
+                                            <div className="font-bold text-sm text-slate-900 mt-0.5">
+                                                {bm03Summary.meetingCount} buổi
+                                            </div>
+                                        </div>
+                                        <div className="p-2.5 rounded-lg bg-slate-50 border border-slate-200">
+                                            <div className="text-[11px] text-slate-500">Mốc Giữa kỳ</div>
+                                            <div className="mt-1">
+                                                {bm03Summary.midterm ? (
+                                                    <Tag color={BM03_CONCLUSION_LABELS[bm03Summary.midterm.conclusion]?.color || 'default'} className="m-0 text-[11px]">
+                                                        {BM03_CONCLUSION_LABELS[bm03Summary.midterm.conclusion]?.label || bm03Summary.midterm.conclusion}
+                                                    </Tag>
+                                                ) : <span className="text-slate-400">Chưa có</span>}
+                                            </div>
+                                        </div>
+                                        <div className="p-2.5 rounded-lg bg-slate-50 border border-slate-200">
+                                            <div className="text-[11px] text-slate-500">Mốc Cuối kỳ</div>
+                                            <div className="mt-1">
+                                                {bm03Summary.final ? (
+                                                    <Tag color={BM03_CONCLUSION_LABELS[bm03Summary.final.conclusion]?.color || 'default'} className="m-0 text-[11px]">
+                                                        {BM03_CONCLUSION_LABELS[bm03Summary.final.conclusion]?.label || bm03Summary.final.conclusion}
+                                                    </Tag>
+                                                ) : <span className="text-slate-400">Chưa có</span>}
+                                            </div>
+                                        </div>
+                                    </div>
+                                    {(bm03Summary.final?.comments || bm03Summary.midterm?.comments) && (
+                                        <div className="p-2.5 rounded-lg bg-slate-50 border border-slate-200 text-slate-700 leading-relaxed">
+                                            <span className="font-semibold text-slate-800">Nhận xét tiến độ gần nhất: </span>
+                                            {bm03Summary.final?.comments || bm03Summary.midterm?.comments}
+                                        </div>
+                                    )}
+                                </div>
+                            ) : (
+                                <div className="p-4 text-xs text-slate-500">
+                                    Chưa có dữ liệu tóm tắt quá trình theo dõi BM03.
+                                </div>
+                            )}
+                        </div>
+
+                        {/* Khối 3: Tài liệu số bổ trợ (gọn, mở Modal khi cần) */}
+                        <div className="rounded-2xl border border-slate-200 bg-white shadow-sm overflow-hidden">
+                            <div className="px-4 py-3 bg-slate-50/80 border-b border-slate-200">
+                                <div className="text-sm font-bold text-slate-900">Tài liệu số bổ trợ</div>
+                                <div className="text-[11px] text-slate-500">Báo cáo đã in cuốn; bấm mở Slide, Video Demo hoặc PDF khi cần đối chiếu</div>
+                            </div>
+                            <div className="p-3.5 grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+                                {[
+                                    {
+                                        key: 'slide',
+                                        label: 'Slide trình bày',
+                                        file: resolvedDossier?.slide,
+                                        icon: <FilePptOutlined className="text-amber-600 text-base" />,
+                                        canPreview: false,
+                                    },
+                                    {
+                                        key: 'video',
+                                        label: 'Video Demo',
+                                        file: resolvedDossier?.demoVideo,
+                                        icon: <PlayCircleOutlined className="text-teal-600 text-base" />,
+                                        canPreview: false,
+                                    },
+                                    {
+                                        key: 'pdf',
+                                        label: 'Báo cáo PDF',
+                                        file: resolvedDossier?.reportPdf,
+                                        icon: <FilePdfOutlined className="text-rose-600 text-base" />,
+                                        canPreview: true,
+                                    },
+                                    {
+                                        key: 'word',
+                                        label: 'Báo cáo Word',
+                                        file: resolvedDossier?.reportWord,
+                                        icon: <FileWordOutlined className="text-blue-600 text-base" />,
+                                        canPreview: false,
+                                    },
+                                ].map((item) => {
+                                    const hasFile = Boolean(item.file && (item.file.assetId || item.file.fileUrl || item.file.demoVideoExternalUrl));
+                                    return (
+                                        <div
+                                            key={item.key}
+                                            className="p-2.5 bg-slate-50 border border-slate-200 rounded-lg flex items-center justify-between gap-2"
+                                        >
+                                            <div className="flex items-center gap-2 min-w-0">
+                                                {item.icon}
+                                                <div className="min-w-0">
+                                                    <div className="font-semibold text-slate-800">{item.label}</div>
+                                                    <div className="text-[11px] text-slate-500 truncate">
+                                                        {hasFile ? (item.file.fileName || 'Đã nộp') : 'Chưa nộp'}
+                                                    </div>
+                                                </div>
+                                            </div>
+                                            {hasFile ? (
+                                                <div className="flex items-center gap-1 shrink-0">
+                                                    {item.canPreview && (
+                                                        <Button
+                                                            size="small"
+                                                            type="primary"
+                                                            icon={<EyeOutlined />}
+                                                            onClick={() => handleOpenPdfPreview(item.file, item.file.fileName || item.label)}
+                                                        >
+                                                            Xem
+                                                        </Button>
+                                                    )}
+                                                    <Button
+                                                        size="small"
+                                                        icon={<DownloadOutlined />}
+                                                        onClick={() => handleDownloadDossierFile(item.file)}
+                                                    >
+                                                        {item.key === 'video' ? 'Mở' : 'Tải'}
+                                                    </Button>
+                                                </div>
+                                            ) : (
+                                                <Tag color="default" className="m-0">Chưa nộp</Tag>
+                                            )}
+                                        </div>
+                                    );
+                                })}
+                            </div>
+                        </div>
+                    </div>
+
+                    {/* Right Column: Phiếu Chấm Điểm Rubric */}
+                    <div className="xl:col-span-7 space-y-5">
                 {/* Tiêu Chí Đánh Giá Khóa Luận */}
                 <div className="rounded-2xl border border-slate-200 bg-white shadow-sm overflow-hidden">
                     <div className="px-5 py-4 bg-slate-50/80 border-b border-slate-200 flex items-center justify-between flex-wrap gap-2">
@@ -799,12 +1198,22 @@ export default function LecturerGradingSheetPage() {
                         )}
                     </div>
                 </div>
+                    </div>
+                </div>
+
+                {/* Modal: Xem trước PDF theo yêu cầu */}
+                <PdfPreviewModal
+                    open={pdfPreview.open}
+                    onCancel={() => setPdfPreview((prev) => ({ ...prev, open: false }))}
+                    url={pdfPreview.url}
+                    title={pdfPreview.title}
+                />
 
                 {/* Drawer: Xem Báo cáo PDF, Tài liệu & Phiếu nhận xét GVHD ngay khi chấm */}
                 <Drawer
                     title="Tài liệu Báo cáo & Phiếu nhận xét GVHD"
                     placement="right"
-                    size={isMobile ? '100vw' : 860}
+                    size={isMobile ? '100vw' : 680}
                     styles={{ body: { padding: isMobile ? 12 : 24 } }}
                     open={dossierDrawerOpen}
                     onClose={() => setDossierDrawerOpen(false)}
@@ -872,7 +1281,7 @@ export default function LecturerGradingSheetPage() {
                                                             size="small"
                                                             type="primary"
                                                             icon={<EyeOutlined />}
-                                                            onClick={() => handleSwitchInlinePdf(item.file, item.file.fileName || item.label)}
+                                                            onClick={() => handleOpenPdfPreview(item.file, item.file.fileName || item.label)}
                                                         >
                                                             Xem
                                                         </Button>
@@ -891,38 +1300,6 @@ export default function LecturerGradingSheetPage() {
                                         </div>
                                     );
                                 })}
-                            </div>
-
-                            {/* Inline PDF Reader */}
-                            <div>
-                                <div className="flex items-center justify-between gap-2 mb-2 min-w-0">
-                                    <span className="font-bold text-slate-800 text-sm truncate min-w-0">{inlinePdfTitle}</span>
-                                    {inlinePdfUrl && (
-                                        <Button
-                                            size="small"
-                                            type="link"
-                                            icon={<DownloadOutlined />}
-                                            onClick={() => window.open(inlinePdfUrl.split('#')[0], '_blank', 'noopener,noreferrer')}
-                                            className="shrink-0"
-                                        >
-                                            Mở tab mới
-                                        </Button>
-                                    )}
-                                </div>
-                                {inlinePdfUrl ? (
-                                    <iframe
-                                        title={inlinePdfTitle}
-                                        src={inlinePdfUrl}
-                                        className="w-full h-[54vh] border border-slate-200 rounded-lg bg-white"
-                                    />
-                                ) : (
-                                    <div className="p-6 border border-dashed border-slate-300 rounded-lg bg-slate-50 text-center">
-                                        <Empty
-                                            image={Empty.PRESENTED_IMAGE_SIMPLE}
-                                            description="Sinh viên chưa nộp tệp Báo cáo PDF để xem trực tiếp"
-                                        />
-                                    </div>
-                                )}
                             </div>
 
                             {/* BM04 Mentor Review */}
@@ -949,13 +1326,22 @@ export default function LecturerGradingSheetPage() {
                                                         Ký lúc {dayjs(resolvedDossier.bm04.signedAt).format('DD/MM/YYYY HH:mm')}
                                                     </span>
                                                 )}
+                                                {resolvedDossier.bm04.advisorScore !== null && resolvedDossier.bm04.advisorScore !== undefined ? (
+                                                    <Tag color="cyan" className="m-0 font-mono font-bold">
+                                                        Điểm GVHD (20%): {Number(resolvedDossier.bm04.advisorScore).toFixed(2)} / 10
+                                                    </Tag>
+                                                ) : (
+                                                    <Tag color="warning" className="m-0">
+                                                        Chưa có điểm BM04 (20%)
+                                                    </Tag>
+                                                )}
                                             </div>
                                             {resolvedDossier.bm04.finalPdfFileUrl && (
                                                 <Button
                                                     size="small"
                                                     icon={<EyeOutlined />}
-                                                    onClick={() => handleSwitchInlinePdf(
-                                                        { fileUrl: resolvedDossier.bm04.finalPdfFileUrl },
+                                                    onClick={() => handleOpenPdfPreview(
+                                                        { assetId: resolvedDossier.bm04.finalPdfAssetId, fileUrl: resolvedDossier.bm04.finalPdfFileUrl },
                                                         'Phiếu nhận xét của Giảng viên hướng dẫn (BM04)'
                                                     )}
                                                 >
@@ -968,22 +1354,22 @@ export default function LecturerGradingSheetPage() {
                                             || resolvedDossier.bm04.researchContentScore != null
                                             || resolvedDossier.bm04.applicabilityScore != null
                                             || resolvedDossier.bm04.attitudeScore != null) && (
-                                            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                                                <div className="p-2 bg-slate-50 rounded border border-slate-200">
-                                                    <div className="text-[11px] text-slate-500">Hình thức báo cáo</div>
-                                                    <div className="font-bold text-slate-800 mono">{resolvedDossier.bm04.thesisFormatScore ?? '—'}</div>
+                                            <div className="divide-y divide-slate-100 border border-slate-200 rounded-lg bg-slate-50/50">
+                                                <div className="p-2">
+                                                    <div className="text-[11px] font-semibold text-slate-500">1. Hình thức báo cáo</div>
+                                                    <div className="text-slate-800 mt-0.5 leading-relaxed">{resolvedDossier.bm04.thesisFormatScore ?? '—'}</div>
                                                 </div>
-                                                <div className="p-2 bg-slate-50 rounded border border-slate-200">
-                                                    <div className="text-[11px] text-slate-500">Nội dung nghiên cứu</div>
-                                                    <div className="font-bold text-slate-800 mono">{resolvedDossier.bm04.researchContentScore ?? '—'}</div>
+                                                <div className="p-2">
+                                                    <div className="text-[11px] font-semibold text-slate-500">2. Nội dung nghiên cứu</div>
+                                                    <div className="text-slate-800 mt-0.5 leading-relaxed">{resolvedDossier.bm04.researchContentScore ?? '—'}</div>
                                                 </div>
-                                                <div className="p-2 bg-slate-50 rounded border border-slate-200">
-                                                    <div className="text-[11px] text-slate-500">Tính ứng dụng</div>
-                                                    <div className="font-bold text-slate-800 mono">{resolvedDossier.bm04.applicabilityScore ?? '—'}</div>
+                                                <div className="p-2">
+                                                    <div className="text-[11px] font-semibold text-slate-500">3. Tính ứng dụng</div>
+                                                    <div className="text-slate-800 mt-0.5 leading-relaxed">{resolvedDossier.bm04.applicabilityScore ?? '—'}</div>
                                                 </div>
-                                                <div className="p-2 bg-slate-50 rounded border border-slate-200">
-                                                    <div className="text-[11px] text-slate-500">Thái độ làm việc</div>
-                                                    <div className="font-bold text-slate-800 mono">{resolvedDossier.bm04.attitudeScore ?? '—'}</div>
+                                                <div className="p-2">
+                                                    <div className="text-[11px] font-semibold text-slate-500">4. Thái độ làm việc</div>
+                                                    <div className="text-slate-800 mt-0.5 leading-relaxed">{resolvedDossier.bm04.attitudeScore ?? '—'}</div>
                                                 </div>
                                             </div>
                                         )}

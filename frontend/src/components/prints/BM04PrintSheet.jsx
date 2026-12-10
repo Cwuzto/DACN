@@ -134,6 +134,13 @@ export default function BM04PrintSheet({
                 <h2 className="font-bold text-[12pt] mb-1 uppercase">III. Kết luận</h2>
 
                 <div className="pl-3 space-y-1.5">
+                    {evaluation?.advisorScore !== null && evaluation?.advisorScore !== undefined && (
+                        <p>
+                            - Điểm đánh giá của Giảng viên hướng dẫn (thang 10 — trọng số 20% điểm tổng kết):&nbsp;&nbsp;
+                            <strong>{Number(evaluation.advisorScore).toFixed(2)} / 10</strong>
+                        </p>
+                    )}
+
                     <p>
                         - Đáp ứng / không đáp ứng chuẩn đầu ra CTĐT:&nbsp;&nbsp;
                         <strong>

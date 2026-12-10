@@ -2,6 +2,7 @@ const {
     computeAggregateDefenseScore,
     saveMemberScoreSheet,
     lockDefenseScores,
+    lockDefenseScoreBookByChairman,
 } = require('../../src/services/defenseScoringService');
 const { WorkflowTransitionError } = require('../../src/services/registrationTransitionService');
 
@@ -648,6 +649,7 @@ describe('defenseScoringService', () => {
                             { evaluatorId: 22, finalScore: 8.5, scoreLocked: true },
                             { evaluatorId: 23, finalScore: 9.5, scoreLocked: true },
                         ],
+                        bm04Evaluation: { advisorScore: 9.0 },
                     }),
                     updateMany: jest.fn().mockResolvedValue({ count: 1 }),
                 },
@@ -721,6 +723,131 @@ describe('defenseScoringService', () => {
                 expect.objectContaining({
                     where: { registrationId: 100 },
                     data: expect.objectContaining({ scoreLocked: false }),
+                }),
+            );
+        });
+    });
+
+    describe('lockDefenseScoreBookByChairman (20% GVHD + 80% Council)', () => {
+        const buildChairmanTx = (registration) => ({
+            topicRegistration: {
+                findUnique: jest.fn().mockResolvedValue(registration),
+                findMany: jest.fn().mockResolvedValue([]),
+                updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+            },
+            idempotencyRecord: {
+                findUnique: jest.fn().mockResolvedValue(null),
+                create: jest.fn().mockResolvedValue({}),
+            },
+            registrationStateHistory: {
+                create: jest.fn().mockResolvedValue({}),
+            },
+            defenseResult: {
+                upsert: jest.fn().mockImplementation(async ({ create, update }) => ({
+                    id: 901,
+                    ...(update || create),
+                })),
+            },
+            council: {
+                update: jest.fn().mockResolvedValue({}),
+            },
+            resultPublicationItem: {
+                findFirst: jest.fn().mockResolvedValue(null),
+            },
+            rubricVersion: {
+                findUnique: jest.fn().mockResolvedValue(null),
+                findFirst: jest.fn().mockResolvedValue(null),
+            },
+            user: {
+                findMany: jest.fn().mockResolvedValue([]),
+            },
+        });
+
+        it('ném lỗi MISSING_BM04_ADVISOR_SCORE (409) khi sinh viên PRESENT thiếu bm04Evaluation.advisorScore', async () => {
+            const mockTx = buildChairmanTx({
+                id: 201,
+                status: 'DEFENSE_READY',
+                stateVersion: 1,
+                defenseCouncil: {
+                    id: 10,
+                    allowFourthScoringMember: false,
+                    members: [
+                        { lecturerId: 21, roleInCouncil: 'CHAIRMAN', isActive: true, isScoringMember: true },
+                        { lecturerId: 22, roleInCouncil: 'SECRETARY', isActive: true, isScoringMember: true },
+                        { lecturerId: 23, roleInCouncil: 'REVIEWER', isActive: true, isScoringMember: true },
+                    ],
+                },
+                defenseResult: { attendanceStatus: 'PRESENT', scoreLocked: false },
+                bm04Evaluation: { advisorScore: null },
+                memberScores: [
+                    { evaluatorId: 21, finalScore: 8.5, scoreLocked: true, isEffective: true },
+                    { evaluatorId: 22, finalScore: 9.0, scoreLocked: true, isEffective: true },
+                    { evaluatorId: 23, finalScore: 9.5, scoreLocked: true, isEffective: true },
+                ],
+            });
+            const mockDb = {
+                $transaction: jest.fn((cb) => cb(mockTx)),
+                user: { findMany: jest.fn().mockResolvedValue([]) },
+            };
+
+            await expect(
+                lockDefenseScoreBookByChairman(
+                    { registrationId: 201, actorId: 21, idempotencyKey: 'chair-missing-bm04-score' },
+                    { db: mockDb },
+                ),
+            ).rejects.toMatchObject({
+                code: 'MISSING_BM04_ADVISOR_SCORE',
+                status: 409,
+            });
+        });
+
+        it('tính đúng công thức 0.2 * advisorScore + 0.8 * councilAvg khi đủ điểm BM04 và phiếu hội đồng', async () => {
+            // advisorScore = 7.0; councilAvg = (8.5 + 9.0 + 9.5) / 3 = 9.0
+            // rawAverageScore = 0.2 * 7.0 + 0.8 * 9.0 = 1.4 + 7.2 = 8.6 -> roundedFinalScore = 8.6
+            const mockTx = buildChairmanTx({
+                id: 202,
+                status: 'DEFENSE_READY',
+                stateVersion: 1,
+                defenseCouncil: {
+                    id: 10,
+                    allowFourthScoringMember: false,
+                    members: [
+                        { lecturerId: 21, roleInCouncil: 'CHAIRMAN', isActive: true, isScoringMember: true },
+                        { lecturerId: 22, roleInCouncil: 'SECRETARY', isActive: true, isScoringMember: true },
+                        { lecturerId: 23, roleInCouncil: 'REVIEWER', isActive: true, isScoringMember: true },
+                    ],
+                },
+                defenseResult: { attendanceStatus: 'PRESENT', scoreLocked: false },
+                bm04Evaluation: { advisorScore: 7.0 },
+                memberScores: [
+                    { evaluatorId: 21, finalScore: 8.5, scoreLocked: true, isEffective: true },
+                    { evaluatorId: 22, finalScore: 9.0, scoreLocked: true, isEffective: true },
+                    { evaluatorId: 23, finalScore: 9.5, scoreLocked: true, isEffective: true },
+                ],
+            });
+            const mockDb = {
+                $transaction: jest.fn((cb) => cb(mockTx)),
+                user: { findMany: jest.fn().mockResolvedValue([]) },
+            };
+
+            const res = await lockDefenseScoreBookByChairman(
+                { registrationId: 202, actorId: 21, idempotencyKey: 'chair-20-80-formula' },
+                { db: mockDb },
+            );
+
+            expect(res.scoreLocked).toBe(true);
+            expect(res.rawAverageScore).toBeCloseTo(8.6, 5);
+            expect(res.roundedFinalScore).toBe(8.6);
+            expect(res.finalScore).toBe(8.6);
+            expect(mockTx.defenseResult.upsert).toHaveBeenCalledWith(
+                expect.objectContaining({
+                    update: expect.objectContaining({
+                        advisorScoreSnapshot: 7.0,
+                        councilAverageScore: 9.0,
+                        rawAverageScore: expect.closeTo(8.6, 5),
+                        roundedFinalScore: 8.6,
+                        finalScore: 8.6,
+                    }),
                 }),
             );
         });

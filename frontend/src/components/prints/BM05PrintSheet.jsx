@@ -46,17 +46,33 @@ export default function BM05PrintSheet({ registration = {}, summaryRecord = null
         .map((row) => Number(row.finalScore));
 
     const resolvedFinal = sr.finalScore ?? defenseResult.finalScore ?? null;
+    const advisorScoreRaw = sr.advisorScore ?? defenseResult.advisorScoreSnapshot ?? registration?.bm04Evaluation?.advisorScore ?? null;
+    const councilAverageNum = sr.councilAverageScore
+        ?? defenseResult.councilAverageScore
+        ?? (scoresList.length > 0 ? (scoresList.reduce((acc, v) => acc + v, 0) / scoresList.length) : null);
+    const advisorScoreDisplay = advisorScoreRaw !== null && advisorScoreRaw !== undefined ? Number(advisorScoreRaw).toFixed(2) : '—';
+    const councilAverageDisplay = councilAverageNum !== null && councilAverageNum !== undefined ? Number(councilAverageNum).toFixed(2) : '—';
 
-    const rawAverage = scoresList.length > 0
-        ? (scoresList.reduce((acc, v) => acc + v, 0) / scoresList.length).toFixed(2)
+    const computedWeightedRaw = (
+        sr.rawAverageScore != null
+            ? Number(sr.rawAverageScore)
+            : defenseResult.rawAverageScore != null
+                ? Number(defenseResult.rawAverageScore)
+                : (advisorScoreRaw != null && councilAverageNum != null
+                    ? (0.2 * Number(advisorScoreRaw) + 0.8 * Number(councilAverageNum))
+                    : councilAverageNum)
+    );
+
+    const rawAverage = computedWeightedRaw !== null && computedWeightedRaw !== undefined
+        ? Number(computedWeightedRaw).toFixed(2)
         : (resolvedFinal !== null && resolvedFinal !== undefined
             ? Number(resolvedFinal).toFixed(2)
             : '—');
 
     const numericFinal = resolvedFinal !== null && resolvedFinal !== undefined
         ? Number(resolvedFinal)
-        : (scoresList.length > 0
-            ? Math.round((scoresList.reduce((acc, v) => acc + v, 0) / scoresList.length) * 10) / 10
+        : (computedWeightedRaw !== null && computedWeightedRaw !== undefined
+            ? Math.round(Number(computedWeightedRaw) * 10) / 10
             : null);
 
     const roundedFinal = numericFinal !== null ? numericFinal.toFixed(1) : '—';
@@ -201,8 +217,20 @@ export default function BM05PrintSheet({ registration = {}, summaryRecord = null
 
                 {/* Tổng hợp điểm */}
                 <div className="bg-slate-50 border border-slate-300 p-2.5 text-[10pt] space-y-1 my-2">
+                    {!isAbsent && (advisorScoreRaw !== null || councilAverageNum !== null) && (
+                        <>
+                            <div className="flex justify-between items-center border-b border-slate-200 pb-1">
+                                <span>Điểm Giảng viên hướng dẫn trên phiếu BM04 (Trọng số 20%):</span>
+                                <span className="font-bold">{advisorScoreDisplay} / 10</span>
+                            </div>
+                            <div className="flex justify-between items-center border-b border-slate-200 pb-1">
+                                <span>Điểm trung bình Hội đồng bảo vệ (Trọng số 80%):</span>
+                                <span className="font-bold">{councilAverageDisplay} / 10</span>
+                            </div>
+                        </>
+                    )}
                     <div className="flex justify-between items-center border-b border-slate-200 pb-1">
-                        <span>Điểm trung bình cộng (Chưa làm tròn):</span>
+                        <span>Điểm tổng hợp chưa làm tròn (20% GVHD + 80% Hội đồng):</span>
                         <span className="font-bold">{isAbsent ? '—' : `${rawAverage} / 10`}</span>
                     </div>
                     <div className="flex justify-between items-center border-b border-slate-200 pb-1">

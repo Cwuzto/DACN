@@ -1089,7 +1089,7 @@ describe('BM02 to BM04 Academic Lifecycle Full End-to-End Integration Test', () 
             // -------------------------------------------------------------
             // Step 10: Advisor signs whole BM03 & Student acknowledges (AC11)
             // -------------------------------------------------------------
-            const wholeSignTime = new Date('2026-12-07T10:00:00Z');
+            const wholeSignTime = new Date();
             const expected48hStudentAckDeadline = new Date(wholeSignTime.getTime() + 48 * 3600 * 1000);
 
             mockBM03ProgressRecord.findUnique.mockResolvedValue({
@@ -1137,7 +1137,7 @@ describe('BM02 to BM04 Academic Lifecycle Full End-to-End Integration Test', () 
                 studentId,
                 action: 'ACKNOWLEDGED_WITH_COMMENT',
                 comment: 'Em xin cảm ơn thầy đã tận tình hướng dẫn.',
-            }, { now: new Date('2026-12-08T08:00:00Z') });
+            }, { now: new Date(wholeSignTime.getTime() + 22 * 3600 * 1000) });
 
             expect(ackRes.studentAckStatus).toBe('ACKNOWLEDGED_WITH_COMMENT');
             expect(mockTopicRegistration.update).toHaveBeenCalledWith(expect.objectContaining({
@@ -1185,6 +1185,7 @@ describe('BM02 to BM04 Academic Lifecycle Full End-to-End Integration Test', () 
                 researchContentScore: 'Đầy đủ cơ sở lý thuyết, thử nghiệm kỹ lưỡng trên 5 loại sâu bệnh',
                 applicabilityScore: 'Khả năng ứng dụng thực địa cao',
                 attitudeScore: 'Nghiêm túc, chủ động, hoàn thành đúng hạn',
+                advisorScore: 8.5,
                 programOutcome: 'MEETS_PROGRAM_OUTCOMES',
                 defenseRecommendation: 'APPROVE_FOR_DEFENSE',
                 lecturerSignature: 'TS. Nguyễn Văn Hướng Dẫn',
@@ -2053,6 +2054,7 @@ describe('BM02 to BM04 Academic Lifecycle Full End-to-End Integration Test', () 
                 researchContentScore: 'Tốt',
                 applicabilityScore: 'Tốt',
                 attitudeScore: 'Tốt',
+                advisorScore: 8.5,
                 programOutcome: 'MEETS_PROGRAM_OUTCOMES',
                 defenseRecommendation: 'APPROVE_FOR_DEFENSE',
                 lecturerSignature: 'TS. Nguyễn Văn Hướng Dẫn',

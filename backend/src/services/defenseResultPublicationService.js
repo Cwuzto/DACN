@@ -14,6 +14,8 @@ const hashScoreEvidence = (registration) => crypto.createHash('sha256').update(J
     result: {
         id: registration.defenseResult?.id,
         score: registration.defenseResult?.finalScore,
+        advisorScore: registration.defenseResult?.advisorScoreSnapshot ?? null,
+        councilAverageScore: registration.defenseResult?.councilAverageScore ?? null,
         rubric: registration.defenseResult?.scoreRubricVersion,
         lockedAt: registration.defenseResult?.lockedAt,
     },
@@ -483,6 +485,16 @@ async function createResultPublication({ semesterId, actorId, actor, type, publi
                 replacesPublicationItemId: null,
                 outcomeSnapshot: approval.outcome,
                 finalScoreSnapshot: approval.finalScoreSnapshot != null ? Number(approval.finalScoreSnapshot) : null,
+                advisorScoreSnapshot: approval.defenseResult?.advisorScoreSnapshot != null
+                    ? Number(approval.defenseResult.advisorScoreSnapshot)
+                    : (approval.registration?.defenseResult?.advisorScoreSnapshot != null
+                        ? Number(approval.registration.defenseResult.advisorScoreSnapshot)
+                        : null),
+                councilAverageScoreSnapshot: approval.defenseResult?.councilAverageScore != null
+                    ? Number(approval.defenseResult.councilAverageScore)
+                    : (approval.registration?.defenseResult?.councilAverageScore != null
+                        ? Number(approval.registration.defenseResult.councilAverageScore)
+                        : null),
                 studentCodeSnapshot: approval.registration.student.code,
                 studentNameSnapshot: approval.registration.student.fullName,
                 topicTitleSnapshot: effectiveTopicTitle || 'Đề tài',
@@ -546,7 +558,7 @@ async function listResultPublications(semesterId) {
         include: {
             publishedBy: { select: { id: true, fullName: true } },
             previousPublication: { select: { id: true, type: true, publishedAt: true } },
-            items: { select: { id: true, registrationId: true, outcomeSnapshot: true, finalScoreSnapshot: true, studentCodeSnapshot: true, studentNameSnapshot: true, topicTitleSnapshot: true, replacesPublicationItemId: true } },
+            items: { select: { id: true, registrationId: true, outcomeSnapshot: true, finalScoreSnapshot: true, advisorScoreSnapshot: true, councilAverageScoreSnapshot: true, studentCodeSnapshot: true, studentNameSnapshot: true, topicTitleSnapshot: true, replacesPublicationItemId: true } },
         },
         orderBy: { publishedAt: 'desc' },
     });

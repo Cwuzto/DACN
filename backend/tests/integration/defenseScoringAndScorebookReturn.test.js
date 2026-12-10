@@ -213,6 +213,7 @@ describe('Task 4: 3-or-4-Member Rubric Scoring, Chairman ABSENT Minutes, Chairma
             topic: { mentorId: 50 },
             defenseCouncil: council3,
             defenseResult: null,
+            bm04Evaluation: { advisorScore: 8.0 },
             memberScores: [
                 { id: 201, evaluatorId: 101, finalScore: 8.5, scoreLocked: true, isEffective: true },
                 { id: 202, evaluatorId: 102, finalScore: 9.0, scoreLocked: true, isEffective: true },
@@ -242,21 +243,22 @@ describe('Task 4: 3-or-4-Member Rubric Scoring, Chairman ABSENT Minutes, Chairma
         expect(draftResA.aggregateFinalScore).toBeNull();
         expect(prisma.defenseResult.upsert).not.toHaveBeenCalled();
 
-        // Locking scorebook by chairman finalizes 3-member average excluding superseded sheet:
-        // (8.5 + 9.0 + 7.5) / 3 = 25.0 / 3 = 8.3333... -> 8.3
+        // Locking scorebook by chairman finalizes 20% GVHD + 80% 3-member average excluding superseded sheet:
+        // councilAvg = (8.5 + 9.0 + 7.5) / 3 = 8.3333...
+        // rawAverage = 0.2 * 8.0 + 0.8 * 8.3333... = 8.2666... -> 8.3
         const lockResA = await defenseScoringService.lockDefenseScoreBookByChairman({
             registrationId: 1,
             actorId: 101,
             idempotencyKey: 'lock-3-member-case-a',
         });
 
-        expect(lockResA.rawAverageScore).toBeCloseTo(8.333, 2);
+        expect(lockResA.rawAverageScore).toBeCloseTo(8.267, 2);
         expect(lockResA.roundedFinalScore).toBe(8.3);
         expect(lockResA.finalScore).toBe(8.3);
         expect(prisma.defenseResult.upsert).toHaveBeenCalledWith(
             expect.objectContaining({
                 update: expect.objectContaining({
-                    rawAverageScore: expect.closeTo(8.333, 2),
+                    rawAverageScore: expect.closeTo(8.267, 2),
                     roundedFinalScore: 8.3,
                     finalScore: 8.3,
                     activeScorerCount: 3,
@@ -291,6 +293,7 @@ describe('Task 4: 3-or-4-Member Rubric Scoring, Chairman ABSENT Minutes, Chairma
             topic: { mentorId: 50 },
             defenseCouncil: council4,
             defenseResult: null,
+            bm04Evaluation: { advisorScore: 9.0 },
             memberScores: [
                 { id: 201, evaluatorId: 101, finalScore: 8.0, scoreLocked: true, isEffective: true },
                 { id: 202, evaluatorId: 102, finalScore: 9.0, scoreLocked: true, isEffective: true },
@@ -307,15 +310,15 @@ describe('Task 4: 3-or-4-Member Rubric Scoring, Chairman ABSENT Minutes, Chairma
             idempotencyKey: 'lock-4-member-case-b',
         });
 
-        // 4 active scorers: (8.0 + 9.0 + 8.0 + 9.0) / 4 = 34.0 / 4 = 8.5
-        expect(lockResB.rawAverageScore).toBe(8.5);
-        expect(lockResB.roundedFinalScore).toBe(8.5);
+        // 4 active scorers: councilAvg = (8.0 + 9.0 + 8.0 + 9.0) / 4 = 8.5; 0.2 * 9.0 + 0.8 * 8.5 = 8.6
+        expect(lockResB.rawAverageScore).toBeCloseTo(8.6, 5);
+        expect(lockResB.roundedFinalScore).toBe(8.6);
         expect(prisma.defenseResult.upsert).toHaveBeenCalledWith(
             expect.objectContaining({
                 update: expect.objectContaining({
-                    rawAverageScore: 8.5,
-                    roundedFinalScore: 8.5,
-                    finalScore: 8.5,
+                    rawAverageScore: expect.closeTo(8.6, 5),
+                    roundedFinalScore: 8.6,
+                    finalScore: 8.6,
                     activeScorerCount: 4,
                 }),
             })
@@ -340,7 +343,8 @@ describe('Task 4: 3-or-4-Member Rubric Scoring, Chairman ABSENT Minutes, Chairma
             topic: { mentorId: 50 },
             defenseCouncil: council,
             defenseResult: { attendanceStatus: 'PRESENT', scoreLocked: false },
-            // Raw sum = 4.9 + 5.0 + 4.95 = 14.85 -> rawAverage = 4.95 -> roundedFinalScore = 5.0
+            bm04Evaluation: { advisorScore: 4.95 },
+            // Raw sum = 4.9 + 5.0 + 4.95 = 14.85 -> councilAvg = 4.95, 0.2*4.95 + 0.8*4.95 = 4.95 -> roundedFinalScore = 5.0
             memberScores: [
                 { id: 301, evaluatorId: 101, finalScore: 4.9, scoreLocked: true, isEffective: true },
                 { id: 302, evaluatorId: 102, finalScore: 5.0, scoreLocked: true, isEffective: true },
@@ -393,6 +397,7 @@ describe('Task 4: 3-or-4-Member Rubric Scoring, Chairman ABSENT Minutes, Chairma
             topic: { mentorId: 50 },
             defenseCouncil: council,
             defenseResult: { attendanceStatus: 'PRESENT', scoreLocked: false },
+            bm04Evaluation: { advisorScore: 8.5 },
             memberScores: [
                 { id: 1, evaluatorId: 101, finalScore: 8.0, scoreLocked: true, isEffective: true },
                 { id: 2, evaluatorId: 102, finalScore: 8.5, scoreLocked: false, isEffective: true }, // Not locked!

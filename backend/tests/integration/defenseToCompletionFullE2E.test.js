@@ -651,6 +651,9 @@ describe('Task 8: Defense to Completion Full End-to-End Integration Verification
                 defenseResult: {
                     attendanceStatus: 'PRESENT',
                 },
+                bm04Evaluation: {
+                    advisorScore: 8.5,
+                },
             });
 
             // Attempting to lock scorebook must fail with 409

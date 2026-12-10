@@ -131,6 +131,7 @@ describe('Task 3: ScoreBook Rubric Pin Recovery & Council Lock Synchronization (
                 { id: 2, evaluatorId: 102, finalScore: 8.5, scoreLocked: true, scoreRubricVersion: 'v2', isEffective: true },
                 { id: 3, evaluatorId: 103, finalScore: 8.0, scoreLocked: true, scoreRubricVersion: 'v2', isEffective: true },
             ],
+            bm04Evaluation: { advisorScore: 8.5 },
             defenseResult: null,
         };
 

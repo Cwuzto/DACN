@@ -357,6 +357,7 @@ describe('Full 6-Stage Graduation Project Lifecycle Integration Test Suite', () 
                     researchContentScore: 'Nội dung đạt yêu cầu',
                     applicabilityScore: 'Có khả năng ứng dụng',
                     attitudeScore: 'Thái độ nghiêm túc',
+                    advisorScore: 8.5,
                     conclusion: 'AGREED_FOR_DEFENSE',
                     lecturerSignature: 'TS. Tran Huong Dan',
                 });
@@ -475,6 +476,7 @@ describe('Full 6-Stage Graduation Project Lifecycle Integration Test Suite', () 
                     status: 'SUBMITTED',
                     stateVersion: 0,
                     memberScores: [{ id: 901, finalScore: 9, evaluatorId: 20 }],
+                    bm04Evaluation: { advisorScore: 9.0 },
                     defenseResult: null,
                     defenseCouncil: null,
                     council: null,

@@ -1,7 +1,7 @@
 {
-  "docsHash": "42a88f8fa2c75324b186ebe3cfebf580ed53f770b1806b4b0da58a699fc0f4a3",
+  "docsHash": "4e66ae053c3173bf872af7396dc0a9dc08fe865056f581a1cb9fc23cb4db3627",
   "count": 23,
   "dimensions": 768,
-  "provider": "ollama",
-  "seededAt": "2026-12-08T12:39:38.806Z"
+  "provider": "deterministic-fallback",
+  "seededAt": "2026-12-09T20:53:59.391Z"
 }

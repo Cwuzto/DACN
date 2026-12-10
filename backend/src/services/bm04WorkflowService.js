@@ -7,6 +7,8 @@ const { generateImmutableAcademicPdf } = require('./academicPdfService');
 const { validateAcademicScope } = require('./academicScopeService');
 const { safeNotify, safeNotifyMany } = require('./notificationService');
 const { resolveDefenseRejectionReviewRecipients } = require('./notificationRoutingService');
+const { parseAndValidateAdvisorScore } = require('../utils/defenseScoreFormula');
+const { normalizePermissionCode } = require('../auth/permissionCatalog');
 
 async function findInstituteDefenseReviewerUserIds(db, excludeUserId = null) {
     return resolveDefenseRejectionReviewRecipients({
@@ -164,6 +166,7 @@ async function getBM04Record(registrationId, options = {}) {
         researchContentScore: '',
         applicabilityScore: '',
         attitudeScore: '',
+        advisorScore: null,
         conclusion: 'AGREED_FOR_DEFENSE',
         programOutcome: null,
         defenseRecommendation: null,
@@ -189,11 +192,21 @@ async function saveBM04Draft(input, options = {}) {
         researchContentScore,
         applicabilityScore,
         attitudeScore,
+        advisorScore,
         programOutcome,
         defenseRecommendation,
         mismatchReason,
         generalNotes,
     } = input || {};
+
+    let parsedAdvisorScore = undefined;
+    if (advisorScore !== undefined) {
+        const scoreCheck = parseAndValidateAdvisorScore(advisorScore, { required: false });
+        if (!scoreCheck.valid) {
+            throw new BM04WorkflowError(scoreCheck.message, scoreCheck.code, 400);
+        }
+        parsedAdvisorScore = scoreCheck.value;
+    }
 
     const regId = Number(registrationId);
     const advId = Number(advisorId);
@@ -252,6 +265,7 @@ async function saveBM04Draft(input, options = {}) {
                 researchContentScore: researchContentScore ? String(researchContentScore).trim() : '',
                 applicabilityScore: applicabilityScore ? String(applicabilityScore).trim() : '',
                 attitudeScore: attitudeScore ? String(attitudeScore).trim() : '',
+                advisorScore: parsedAdvisorScore === undefined ? null : parsedAdvisorScore,
                 conclusion,
                 programOutcome: programOutcome || null,
                 defenseRecommendation: defenseRecommendation || null,
@@ -269,6 +283,7 @@ async function saveBM04Draft(input, options = {}) {
                 researchContentScore: researchContentScore === undefined ? undefined : (researchContentScore === null ? '' : String(researchContentScore).trim()),
                 applicabilityScore: applicabilityScore === undefined ? undefined : (applicabilityScore === null ? '' : String(applicabilityScore).trim()),
                 attitudeScore: attitudeScore === undefined ? undefined : (attitudeScore === null ? '' : String(attitudeScore).trim()),
+                advisorScore: parsedAdvisorScore,
                 conclusion,
                 programOutcome: programOutcome !== undefined ? programOutcome : undefined,
                 defenseRecommendation: defenseRecommendation !== undefined ? defenseRecommendation : undefined,
@@ -305,6 +320,7 @@ async function signAndSubmitBM04(input, options = {}) {
         researchContentScore,
         applicabilityScore,
         attitudeScore,
+        advisorScore,
         programOutcome,
         defenseRecommendation,
         mismatchReason,
@@ -346,6 +362,11 @@ async function signAndSubmitBM04(input, options = {}) {
     }
 
     const isApprove = defenseRecommendation === 'APPROVE_FOR_DEFENSE';
+    const scoreCheck = parseAndValidateAdvisorScore(advisorScore, { required: isApprove });
+    if (!scoreCheck.valid) {
+        throw new BM04WorkflowError(scoreCheck.message, scoreCheck.code, 400);
+    }
+    const parsedAdvisorScore = scoreCheck.value;
     let notifyContext = null;
 
     const execute = async (tx) => {
@@ -411,6 +432,7 @@ async function signAndSubmitBM04(input, options = {}) {
             researchContentScore: String(researchContentScore).trim(),
             applicabilityScore: String(applicabilityScore).trim(),
             attitudeScore: String(attitudeScore).trim(),
+            advisorScore: parsedAdvisorScore,
             programOutcome,
             defenseRecommendation,
             mismatchReason: mismatchReason ? String(mismatchReason).trim() : null,
@@ -431,6 +453,7 @@ async function signAndSubmitBM04(input, options = {}) {
                 researchContentScore: String(researchContentScore).trim(),
                 applicabilityScore: String(applicabilityScore).trim(),
                 attitudeScore: String(attitudeScore).trim(),
+                advisorScore: parsedAdvisorScore,
                 conclusion,
                 programOutcome,
                 defenseRecommendation,
@@ -449,6 +472,7 @@ async function signAndSubmitBM04(input, options = {}) {
                 researchContentScore: String(researchContentScore).trim(),
                 applicabilityScore: String(applicabilityScore).trim(),
                 attitudeScore: String(attitudeScore).trim(),
+                advisorScore: parsedAdvisorScore,
                 conclusion,
                 programOutcome,
                 defenseRecommendation,
@@ -504,6 +528,7 @@ async function signAndSubmitBM04(input, options = {}) {
                 {
                     heading: '3. KẾT LUẬN & ĐỀ NGHỊ',
                     lines: [
+                        parsedAdvisorScore !== null ? `Điểm đánh giá của GVHD (thang 10 - trọng số 20%): ${parsedAdvisorScore.toFixed(2)} / 10` : '',
                         `Chuẩn đầu ra: ${programOutcome === 'MEETS_PROGRAM_OUTCOMES' ? 'Đạt chuẩn đầu ra' : 'Không đạt chuẩn đầu ra'}`,
                         `Đề nghị bảo vệ: ${defenseRecommendation === 'APPROVE_FOR_DEFENSE' ? 'Đồng ý cho ra bảo vệ' : 'Không đồng ý cho ra bảo vệ'}`,
                         mismatchReason ? `Lý do giải trình: ${mismatchReason}` : '',
@@ -955,6 +980,7 @@ async function submitBM04(firstArg, secondArg, thirdArg, fourthArg) {
         researchContentScore: input.researchContentScore,
         applicabilityScore: input.applicabilityScore,
         attitudeScore: input.attitudeScore,
+        advisorScore: input.advisorScore ?? null,
         conclusion: input.conclusion,
         generalNotes: input.generalNotes || null,
         lecturerSignature: input.lecturerSignature,
@@ -1004,6 +1030,11 @@ async function submitBM04(firstArg, secondArg, thirdArg, fourthArg) {
         }
 
         const isAgreed = input.conclusion === 'AGREED_FOR_DEFENSE';
+        const scoreCheck = parseAndValidateAdvisorScore(input.advisorScore, { required: isAgreed });
+        if (!scoreCheck.valid) {
+            throw new WorkflowTransitionError(scoreCheck.code, 400, scoreCheck.message);
+        }
+        const parsedAdvisorScore = scoreCheck.value;
 
         if (isAgreed) {
             const hasValidPreDefenseArchive = await hasValidPreDefenseReport(tx, registration);
@@ -1030,6 +1061,7 @@ async function submitBM04(firstArg, secondArg, thirdArg, fourthArg) {
                 researchContentScore: String(input.researchContentScore).trim(),
                 applicabilityScore: String(input.applicabilityScore).trim(),
                 attitudeScore: String(input.attitudeScore).trim(),
+                advisorScore: parsedAdvisorScore,
                 conclusion: isAgreed ? 'AGREED_FOR_DEFENSE' : 'NOT_AGREED_FOR_DEFENSE',
                 generalNotes: input.generalNotes ? String(input.generalNotes).trim() : null,
                 lecturerSignature: String(input.lecturerSignature).trim(),
@@ -1042,6 +1074,7 @@ async function submitBM04(firstArg, secondArg, thirdArg, fourthArg) {
                 researchContentScore: String(input.researchContentScore).trim(),
                 applicabilityScore: String(input.applicabilityScore).trim(),
                 attitudeScore: String(input.attitudeScore).trim(),
+                advisorScore: parsedAdvisorScore,
                 conclusion: isAgreed ? 'AGREED_FOR_DEFENSE' : 'NOT_AGREED_FOR_DEFENSE',
                 generalNotes: input.generalNotes ? String(input.generalNotes).trim() : null,
                 lecturerSignature: String(input.lecturerSignature).trim(),
@@ -1144,12 +1177,128 @@ async function listDefenseReviews(query = {}) {
     });
 }
 
+/**
+ * Supplement advisorScore on an already-locked BM04 when advisorScore is missing
+ * (e.g., OVERRIDE_ELIGIBLE from NOT_APPROVE_FOR_DEFENSE or legacy BM04) and defense scorebook is not locked.
+ */
+async function supplementBM04AdvisorScore(input, options = {}) {
+    const db = options.tx || options.prisma || prisma;
+    const {
+        registrationId,
+        actorId,
+        actorPermissions = [],
+        advisorScore,
+    } = input || {};
+
+    const regId = Number(registrationId);
+    const actId = Number(actorId);
+    const now = options.now ? new Date(options.now) : new Date();
+
+    const scoreCheck = parseAndValidateAdvisorScore(advisorScore, { required: true });
+    if (!scoreCheck.valid) {
+        throw new BM04WorkflowError(scoreCheck.message, scoreCheck.code, 400);
+    }
+
+    const execute = async (tx) => {
+        const registration = await tx.topicRegistration.findUnique({
+            where: { id: regId },
+            include: {
+                topic: { select: { id: true, mentorId: true, title: true } },
+                bm04Evaluation: true,
+                defenseResult: { select: { id: true, scoreLocked: true } },
+            },
+        });
+
+        if (!registration) {
+            throw new BM04WorkflowError('Không tìm thấy hồ sơ đăng ký đề tài.', 'REGISTRATION_NOT_FOUND', 404);
+        }
+
+        const existing = registration.bm04Evaluation || (await tx.bM04Evaluation.findUnique({ where: { registrationId: regId } }));
+        if (!existing) {
+            throw new BM04WorkflowError('Hồ sơ chưa có phiếu nhận xét BM04.', 'BM04_NOT_FOUND', 404);
+        }
+
+        const isMentor = registration.topic?.mentorId === actId;
+        const normalizedPerms = new Set(
+            (Array.isArray(actorPermissions) ? actorPermissions : [])
+                .map((code) => normalizePermissionCode(code) || code)
+                .filter(Boolean),
+        );
+        const matchedAcademicCapability = ['BM04_REJECTION_REVIEW', 'DEFENSE_RESULT_APPROVE']
+            .find((cap) => normalizedPerms.has(cap));
+
+        if (!isMentor && !matchedAcademicCapability) {
+            throw new BM04WorkflowError(
+                'Chỉ giảng viên hướng dẫn của đề tài hoặc cán bộ thẩm định học vụ của Viện mới có quyền bổ sung điểm BM04.',
+                'FORBIDDEN',
+                403,
+            );
+        }
+
+        if (!isMentor && validateAcademicScope) {
+            await validateAcademicScope(tx, {
+                actorId: actId,
+                registrationId: regId,
+                capabilityCode: matchedAcademicCapability,
+                now,
+            });
+        }
+
+        if (registration.defenseResult?.scoreLocked) {
+            throw new BM04WorkflowError(
+                'Sổ điểm Hội đồng bảo vệ đã khóa, không thể bổ sung hoặc thay đổi điểm BM04.',
+                'DEFENSE_SCOREBOOK_LOCKED',
+                409,
+            );
+        }
+
+        if (existing.advisorScore !== null && existing.advisorScore !== undefined && existing.isLocked) {
+            throw new BM04WorkflowError(
+                'Phiếu BM04 đã khóa và đã có điểm đánh giá của GVHD, không thể ghi đè.',
+                'BM04_ADVISOR_SCORE_ALREADY_SET',
+                409,
+            );
+        }
+
+        const updated = await tx.bM04Evaluation.update({
+            where: { id: existing.id },
+            data: {
+                advisorScore: scoreCheck.value,
+                advisorScoreUpdatedAt: now,
+                advisorScoreUpdatedById: actId,
+            },
+        });
+
+        if (tx.auditLog?.create) {
+            await tx.auditLog.create({
+                data: {
+                    userId: actId,
+                    action: 'BM04_ADVISOR_SCORE_SUPPLEMENTED',
+                    entityType: 'BM04Evaluation',
+                    entityId: String(existing.id),
+                    details: {
+                        registrationId: regId,
+                        advisorScore: scoreCheck.value,
+                        grantedVia: isMentor ? 'TOPIC_MENTOR' : matchedAcademicCapability,
+                    },
+                },
+            });
+        }
+
+        return updated;
+    };
+
+    if (options.tx) return execute(options.tx);
+    return db.$transaction(execute);
+}
+
 module.exports = {
     BM04_SUBMIT_SCOPE,
     BM04WorkflowError,
     getBM04Record,
     saveBM04Draft,
     signAndSubmitBM04,
+    supplementBM04AdvisorScore,
     requestMoreInfoForDefenseReview,
     decideDefenseReview,
     submitBM04,

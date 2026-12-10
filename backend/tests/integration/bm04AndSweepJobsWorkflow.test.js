@@ -154,6 +154,7 @@ const {
     getBM04Record,
     saveBM04Draft,
     signAndSubmitBM04,
+    supplementBM04AdvisorScore,
     requestMoreInfoForDefenseReview,
     decideDefenseReview,
     BM04WorkflowError,
@@ -479,12 +480,177 @@ describe('Task 6: BM04 Advisor Evaluation, Institute Defense Review (7+3d SLA) &
                 researchContentScore: 'Tốt',
                 applicabilityScore: 'Tốt',
                 attitudeScore: 'Tốt',
+                advisorScore: 8.5,
                 programOutcome: 'MEETS_PROGRAM_OUTCOMES',
                 defenseRecommendation: 'APPROVE_FOR_DEFENSE',
                 lecturerSignature: 'TS. Nguyễn Văn Hướng Dẫn',
             })).rejects.toMatchObject({
                 code: 'PRE_DEFENSE_ARCHIVE_REQUIRED',
                 statusCode: 400,
+            });
+        });
+
+        test('rejects APPROVE_FOR_DEFENSE when advisorScore is missing (ADVISOR_SCORE_REQUIRED)', async () => {
+            await expect(signAndSubmitBM04({
+                registrationId,
+                advisorId,
+                thesisFormatScore: 'Tốt',
+                researchContentScore: 'Tốt',
+                applicabilityScore: 'Tốt',
+                attitudeScore: 'Tốt',
+                programOutcome: 'MEETS_PROGRAM_OUTCOMES',
+                defenseRecommendation: 'APPROVE_FOR_DEFENSE',
+                lecturerSignature: 'TS. Nguyễn Văn Hướng Dẫn',
+            })).rejects.toMatchObject({
+                code: 'ADVISOR_SCORE_REQUIRED',
+                statusCode: 400,
+            });
+        });
+
+        test('allows NOT_APPROVE_FOR_DEFENSE without advisorScore', async () => {
+            mockBM04Evaluation.findUnique.mockResolvedValue(null);
+            mockBM04Evaluation.upsert.mockResolvedValue({
+                id: 12,
+                registrationId,
+                status: 'SIGNED_REJECTED_PENDING_REVIEW',
+                isLocked: true,
+                advisorScore: null,
+                conclusion: 'DISAGREED_FOR_DEFENSE',
+                programOutcome: 'DOES_NOT_MEET_PROGRAM_OUTCOMES',
+                defenseRecommendation: 'NOT_APPROVE_FOR_DEFENSE',
+            });
+            mockInstituteDefenseReview.create.mockResolvedValue({
+                id: 99,
+                registrationId,
+                status: 'PENDING_INSTITUTE_REVIEW',
+            });
+
+            const result = await signAndSubmitBM04({
+                registrationId,
+                advisorId,
+                thesisFormatScore: 'Chưa đạt',
+                researchContentScore: 'Thiếu nội dung thực nghiệm',
+                applicabilityScore: 'Chưa rõ',
+                attitudeScore: 'Cần cải thiện',
+                programOutcome: 'DOES_NOT_MEET_PROGRAM_OUTCOMES',
+                defenseRecommendation: 'NOT_APPROVE_FOR_DEFENSE',
+                lecturerSignature: 'TS. Nguyễn Văn Hướng Dẫn',
+            });
+
+            expect(result.status).toBe('PENDING_INSTITUTE_REVIEW');
+            expect(mockBM04Evaluation.upsert).toHaveBeenCalledWith(expect.objectContaining({
+                create: expect.objectContaining({ advisorScore: null }),
+                update: expect.objectContaining({ advisorScore: null }),
+            }));
+        });
+
+        test('supplementBM04AdvisorScore updates missing advisorScore when scorebook is unlocked and blocks when scorebook is locked', async () => {
+            mockTopicRegistration.findUnique.mockResolvedValueOnce({
+                ...baseRegistration,
+                bm04Evaluation: {
+                    id: 12,
+                    registrationId,
+                    advisorScore: null,
+                    isLocked: true,
+                },
+                defenseResult: { id: 50, scoreLocked: false },
+            });
+            mockBM04Evaluation.update.mockResolvedValueOnce({
+                id: 12,
+                registrationId,
+                advisorScore: 8.5,
+                advisorScoreUpdatedById: advisorId,
+            });
+
+            const updated = await supplementBM04AdvisorScore({
+                registrationId,
+                actorId: advisorId,
+                advisorScore: 8.5,
+            });
+            expect(updated.advisorScore).toBe(8.5);
+            expect(mockBM04Evaluation.update).toHaveBeenCalledWith(expect.objectContaining({
+                where: { id: 12 },
+                data: expect.objectContaining({
+                    advisorScore: 8.5,
+                    advisorScoreUpdatedById: advisorId,
+                }),
+            }));
+
+            mockTopicRegistration.findUnique.mockResolvedValueOnce({
+                ...baseRegistration,
+                bm04Evaluation: {
+                    id: 12,
+                    registrationId,
+                    advisorScore: null,
+                    isLocked: true,
+                },
+                defenseResult: { id: 50, scoreLocked: true },
+            });
+
+            await expect(supplementBM04AdvisorScore({
+                registrationId,
+                actorId: advisorId,
+                advisorScore: 8.5,
+            })).rejects.toMatchObject({
+                code: 'DEFENSE_SCOREBOOK_LOCKED',
+                statusCode: 409,
+            });
+        });
+
+        test('supplementBM04AdvisorScore rejects RESULT_LOCK / DEFENSE_COUNCIL_MANAGE non-mentor and enforces academic scope for BM04_REJECTION_REVIEW', async () => {
+            mockTopicRegistration.findUnique.mockResolvedValueOnce({
+                ...baseRegistration,
+                bm04Evaluation: {
+                    id: 12,
+                    registrationId,
+                    advisorScore: null,
+                    isLocked: true,
+                },
+                defenseResult: { id: 50, scoreLocked: false },
+            });
+
+            await expect(supplementBM04AdvisorScore({
+                registrationId,
+                actorId: 999,
+                actorPermissions: ['RESULT_LOCK', 'DEFENSE_COUNCIL_MANAGE'],
+                advisorScore: 8.5,
+            })).rejects.toMatchObject({
+                code: 'FORBIDDEN',
+                statusCode: 403,
+            });
+
+            mockTopicRegistration.findUnique
+                .mockResolvedValueOnce({
+                    ...baseRegistration,
+                    bm04Evaluation: {
+                        id: 12,
+                        registrationId,
+                        advisorScore: null,
+                        isLocked: true,
+                    },
+                    defenseResult: { id: 50, scoreLocked: false },
+                })
+                .mockResolvedValueOnce({
+                    id: registrationId,
+                    semesterId: 1,
+                    topic: { mentor: { department: 'KY THUAT PHAN MEM' } },
+                });
+            mockUser.findUnique.mockResolvedValueOnce(buildUser({
+                id: 999,
+                role: 'LECTURER',
+                department: 'KHOA KHAC',
+                permissions: ['BM04_REJECTION_REVIEW'],
+            }));
+            mockAcademicDelegation.findFirst.mockResolvedValueOnce(null);
+
+            await expect(supplementBM04AdvisorScore({
+                registrationId,
+                actorId: 999,
+                actorPermissions: ['BM04_REJECTION_REVIEW'],
+                advisorScore: 8.5,
+            })).rejects.toMatchObject({
+                code: 'DELEGATION_SCOPE_MISMATCH',
+                statusCode: 403,
             });
         });
 
@@ -508,6 +674,7 @@ describe('Task 6: BM04 Advisor Evaluation, Institute Defense Review (7+3d SLA) &
                 researchContentScore: 'Xuất sắc',
                 applicabilityScore: 'Rất cao',
                 attitudeScore: 'Chăm chỉ',
+                advisorScore: 9.0,
                 programOutcome: 'MEETS_PROGRAM_OUTCOMES',
                 defenseRecommendation: 'APPROVE_FOR_DEFENSE',
                 lecturerSignature: 'TS. Nguyễn Văn Hướng Dẫn',
@@ -1165,6 +1332,7 @@ describe('Task 6: BM04 Advisor Evaluation, Institute Defense Review (7+3d SLA) &
                     researchContentScore: 'Xuất sắc',
                     applicabilityScore: 'Cao',
                     attitudeScore: 'Nhiệt tình',
+                    advisorScore: 9.0,
                     programOutcome: 'MEETS_PROGRAM_OUTCOMES',
                     defenseRecommendation: 'APPROVE_FOR_DEFENSE',
                     lecturerSignature: 'TS. Nguyễn Văn Hướng Dẫn',

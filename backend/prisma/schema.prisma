@@ -799,6 +799,10 @@ model DefenseResult {
   id                       Int                     @id @default(autoincrement())
   registrationId           Int                     @unique @map("registration_id")
   finalScore               Float?                  @map("final_score")
+  councilAverageScore      Float?                  @map("council_average_score")
+  advisorScoreSnapshot     Float?                  @map("advisor_score_snapshot")
+  advisorWeight            Float                   @default(0.2) @map("advisor_weight")
+  councilWeight            Float                   @default(0.8) @map("council_weight")
   rawAverageScore          Float?                  @map("raw_average_score")
   roundedFinalScore        Float?                  @map("rounded_final_score")
   attendanceStatus         AttendanceStatus        @default(PRESENT) @map("attendance_status")
@@ -955,9 +959,11 @@ model ResultPublicationItem {
   registrationId            Int                     @map("registration_id")
   sourceApprovalId          Int                     @map("source_approval_id")
   replacesPublicationItemId Int?                    @map("replaces_publication_item_id")
-  outcomeSnapshot           DefenseApprovalOutcome  @map("outcome_snapshot")
-  finalScoreSnapshot        Float?                  @map("final_score_snapshot")
-  studentCodeSnapshot       String                  @map("student_code_snapshot")
+  outcomeSnapshot             DefenseApprovalOutcome  @map("outcome_snapshot")
+  finalScoreSnapshot          Float?                  @map("final_score_snapshot")
+  advisorScoreSnapshot        Float?                  @map("advisor_score_snapshot")
+  councilAverageScoreSnapshot Float?                  @map("council_average_score_snapshot")
+  studentCodeSnapshot         String                  @map("student_code_snapshot")
   studentNameSnapshot       String                  @map("student_name_snapshot")
   topicTitleSnapshot        String                  @map("topic_title_snapshot")
   createdAt                 DateTime                @default(now()) @map("created_at")
@@ -1374,8 +1380,11 @@ model BM04Evaluation {
   thesisFormatScore    String                       @map("thesis_format_score") @db.Text
   researchContentScore String                       @map("research_content_score") @db.Text
   applicabilityScore   String                       @map("applicability_score") @db.Text
-  attitudeScore        String                       @map("attitude_score") @db.Text
-  conclusion           BM04Conclusion
+  attitudeScore           String                       @map("attitude_score") @db.Text
+  advisorScore            Float?                       @map("advisor_score")
+  advisorScoreUpdatedAt   DateTime?                    @map("advisor_score_updated_at")
+  advisorScoreUpdatedById Int?                         @map("advisor_score_updated_by_id")
+  conclusion              BM04Conclusion
   programOutcome       BM04ProgramOutcome?          @map("program_outcome")
   defenseRecommendation BM04DefenseRecommendation?  @map("defense_recommendation")
   mismatchReason       String?                      @map("mismatch_reason") @db.Text

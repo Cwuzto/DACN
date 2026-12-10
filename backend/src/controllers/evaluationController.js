@@ -242,6 +242,14 @@ const getMyGrades = async (req, res, next) => {
                     finalScore: publishedItem.finalScoreSnapshot != null
                         ? Number(publishedItem.finalScoreSnapshot)
                         : (rest.defenseResult.roundedFinalScore != null ? Number(rest.defenseResult.roundedFinalScore) : rest.defenseResult.finalScore),
+                    advisorScoreSnapshot: publishedItem.advisorScoreSnapshot != null
+                        ? Number(publishedItem.advisorScoreSnapshot)
+                        : (rest.defenseResult.advisorScoreSnapshot != null ? Number(rest.defenseResult.advisorScoreSnapshot) : null),
+                    councilAverageScore: publishedItem.councilAverageScoreSnapshot != null
+                        ? Number(publishedItem.councilAverageScoreSnapshot)
+                        : (rest.defenseResult.councilAverageScore != null ? Number(rest.defenseResult.councilAverageScore) : null),
+                    advisorWeight: rest.defenseResult.advisorWeight ?? 0.2,
+                    councilWeight: rest.defenseResult.councilWeight ?? 0.8,
                 } : null;
 
                 return {
@@ -321,6 +329,15 @@ const getGradingStudents = async (req, res, next) => {
                     },
                 },
                 defenseResult: true,
+                bm04Evaluation: {
+                    select: {
+                        id: true,
+                        advisorScore: true,
+                        status: true,
+                        isLocked: true,
+                        signedAt: true,
+                    },
+                },
                 ...(supportsMemberScoresModel
                     ? { memberScores: { select: { id: true, evaluatorId: true, finalScore: true, scoreLocked: true } } }
                     : {}),
@@ -368,6 +385,10 @@ const getGradingStudents = async (req, res, next) => {
                 : (reg.defenseResult?.finalScore ?? null),
             scoreLocked: Boolean(reg.defenseResult?.scoreLocked),
             isScoreBookLocked: Boolean(reg.defenseResult?.scoreLocked),
+            advisorScore: reg.defenseResult?.advisorScoreSnapshot ?? reg.bm04Evaluation?.advisorScore ?? null,
+            councilAverageScore: reg.defenseResult?.councilAverageScore ?? null,
+            advisorWeight: reg.defenseResult?.advisorWeight ?? 0.2,
+            councilWeight: reg.defenseResult?.councilWeight ?? 0.8,
             rawAverageScore: reg.defenseResult?.rawAverageScore ?? null,
             roundedFinalScore: reg.defenseResult?.roundedFinalScore ?? null,
             attendanceStatus: reg.defenseResult?.attendanceStatus || 'PRESENT',
@@ -496,6 +517,10 @@ const getAdminDefenseCenter = async (req, res, next) => {
                     select: {
                         id: true,
                         finalScore: true,
+                        councilAverageScore: true,
+                        advisorScoreSnapshot: true,
+                        advisorWeight: true,
+                        councilWeight: true,
                         rawAverageScore: true,
                         roundedFinalScore: true,
                         attendanceStatus: true,
@@ -504,6 +529,15 @@ const getAdminDefenseCenter = async (req, res, next) => {
                         pdfUrl: true,
                         updatedAt: true,
                         evaluator: { select: { id: true, fullName: true } },
+                    },
+                },
+                bm04Evaluation: {
+                    select: {
+                        id: true,
+                        advisorScore: true,
+                        status: true,
+                        isLocked: true,
+                        signedAt: true,
                     },
                 },
                 ...(supportsMemberScoresModel
@@ -557,7 +591,12 @@ const getAdminDefenseCenter = async (req, res, next) => {
                 semester,
                 council: effectiveCouncil,
                 defenseResult: registration.defenseResult,
+                bm04Evaluation: registration.bm04Evaluation || null,
                 memberScores: supportsMemberScoresModel ? (registration.memberScores || []) : [],
+                advisorScore: registration.defenseResult?.advisorScoreSnapshot ?? registration.bm04Evaluation?.advisorScore ?? null,
+                councilAverageScore: registration.defenseResult?.councilAverageScore ?? null,
+                advisorWeight: registration.defenseResult?.advisorWeight ?? 0.2,
+                councilWeight: registration.defenseResult?.councilWeight ?? 0.8,
                 finalScore: finalScore ?? null,
                 rawAverageScore,
                 roundedFinalScore,
@@ -668,6 +707,43 @@ const getScoreSheet = async (req, res, next) => {
                 defenseResult: true,
                 archive: true,
                 bm04Evaluation: true,
+                bm03Record: {
+                    select: {
+                        id: true,
+                        finalConclusion: true,
+                        advisorSignedAt: true,
+                        studentAckStatus: true,
+                        finalPdfFileUrl: true,
+                        finalPdfAssetId: true,
+                    },
+                },
+                bm03StageEvaluations: {
+                    orderBy: { evaluatedAt: 'desc' },
+                    select: {
+                        id: true,
+                        stage: true,
+                        decision: true,
+                        comments: true,
+                        evaluatedAt: true,
+                    },
+                },
+                checkpointEvaluations: {
+                    orderBy: [{ checkpointNo: 'asc' }, { attemptNo: 'desc' }],
+                    select: {
+                        id: true,
+                        checkpointNo: true,
+                        conclusion: true,
+                        comments: true,
+                        mentorSignedAt: true,
+                        studentSignedAt: true,
+                    },
+                },
+                _count: {
+                    select: {
+                        bm03MeetingEntries: true,
+                        meetingLogs: true,
+                    },
+                },
                 documentVersions: {
                     orderBy: [{ documentType: 'asc' }, { versionNumber: 'desc' }],
                 },
@@ -783,14 +859,106 @@ const getScoreSheet = async (req, res, next) => {
                 researchContentScore: registration.bm04Evaluation.researchContentScore,
                 applicabilityScore: registration.bm04Evaluation.applicabilityScore,
                 attitudeScore: registration.bm04Evaluation.attitudeScore,
+                advisorScore: registration.bm04Evaluation.advisorScore ?? null,
                 generalNotes: registration.bm04Evaluation.generalNotes,
                 finalPdfFileUrl: registration.bm04Evaluation.finalPdfFileUrl || null,
+                finalPdfAssetId: registration.bm04Evaluation.finalPdfAssetId || null,
                 signedAt: registration.bm04Evaluation.signedAt || null,
                 isLocked: Boolean(registration.bm04Evaluation.isLocked),
             }
             : null;
 
         const effectiveTitle = registration.adjustedTitle || registration.topic?.title || '';
+        const stageEvals = Array.isArray(registration.bm03StageEvaluations) ? registration.bm03StageEvaluations : [];
+        const cpEvals = Array.isArray(registration.checkpointEvaluations) ? registration.checkpointEvaluations : [];
+        const midtermStage = stageEvals.find((e) => e.stage === 'MIDTERM') || null;
+        const finalStage = stageEvals.find((e) => e.stage === 'FINAL') || null;
+        const cp1 = cpEvals.find((c) => c.checkpointNo === 1) || null;
+        const cp2 = cpEvals.find((c) => c.checkpointNo === 2) || null;
+
+        const bm03Summary = (registration.bm03Record || stageEvals.length > 0 || cpEvals.length > 0 || (registration._count?.bm03MeetingEntries || registration._count?.meetingLogs || 0) > 0)
+            ? {
+                meetingCount: registration._count?.bm03MeetingEntries || registration._count?.meetingLogs || 0,
+                finalConclusion: registration.bm03Record?.finalConclusion || null,
+                advisorSignedAt: registration.bm03Record?.advisorSignedAt || null,
+                studentAckStatus: registration.bm03Record?.studentAckStatus || null,
+                finalPdfFileUrl: registration.bm03Record?.finalPdfFileUrl || null,
+                finalPdfAssetId: registration.bm03Record?.finalPdfAssetId || null,
+                midterm: midtermStage
+                    ? {
+                        conclusion: midtermStage.decision,
+                        comments: midtermStage.comments || null,
+                        evaluatedAt: midtermStage.evaluatedAt || null,
+                    }
+                    : (cp1
+                        ? {
+                            conclusion: cp1.conclusion,
+                            comments: cp1.comments || null,
+                            evaluatedAt: cp1.mentorSignedAt || null,
+                        }
+                        : null),
+                final: finalStage
+                    ? {
+                        conclusion: finalStage.decision,
+                        comments: finalStage.comments || null,
+                        evaluatedAt: finalStage.evaluatedAt || null,
+                    }
+                    : (cp2
+                        ? {
+                            conclusion: cp2.conclusion,
+                            comments: cp2.comments || null,
+                            evaluatedAt: cp2.mentorSignedAt || null,
+                        }
+                        : null),
+            }
+            : null;
+
+        let councilQueue = [];
+        if (effectiveCouncil?.id && typeof prisma.topicRegistration?.findMany === 'function') {
+            try {
+                const queueRows = await prisma.topicRegistration.findMany({
+                    where: {
+                        OR: [
+                            { defenseCouncilId: effectiveCouncil.id },
+                            { councilId: effectiveCouncil.id },
+                        ],
+                    },
+                    select: {
+                        id: true,
+                        defenseSessionShift: true,
+                        defenseOrderInShift: true,
+                        student: { select: { id: true, fullName: true, code: true } },
+                        defenseResult: { select: { attendanceStatus: true, scoreLocked: true, finalScore: true } },
+                        memberScores: {
+                            where: { isEffective: true, evaluatorId },
+                            select: { evaluatorId: true, scoreLocked: true, finalScore: true },
+                        },
+                    },
+                    orderBy: [
+                        { defenseSessionShift: 'asc' },
+                        { defenseOrderInShift: 'asc' },
+                        { id: 'asc' },
+                    ],
+                });
+                councilQueue = (queueRows || []).map((row) => {
+                    const mine = (row.memberScores || [])[0] || null;
+                    return {
+                        id: row.id,
+                        studentName: row.student?.fullName || `SV #${row.id}`,
+                        studentCode: row.student?.code || '',
+                        defenseShift: row.defenseSessionShift || null,
+                        orderInShift: row.defenseOrderInShift || null,
+                        attendanceStatus: row.defenseResult?.attendanceStatus || 'PRESENT',
+                        isScoreBookLocked: Boolean(row.defenseResult?.scoreLocked),
+                        myScoreLocked: Boolean(mine?.scoreLocked),
+                        myFinalScore: mine?.finalScore ?? null,
+                    };
+                });
+            } catch (_) {
+                councilQueue = [];
+            }
+        }
+
         const councilSummary = effectiveCouncil
             ? {
                 id: effectiveCouncil.id,
@@ -808,7 +976,10 @@ const getScoreSheet = async (req, res, next) => {
                     id: registration.id,
                     status: registration.status,
                     adjustedTitle: registration.adjustedTitle || null,
+                    originalTitle: registration.topic?.title || null,
                     effectiveTitle,
+                    defenseSessionShift: registration.defenseSessionShift || null,
+                    defenseOrderInShift: registration.defenseOrderInShift || null,
                     decisionNumber: registration.decisionNumber || null,
                     student: registration.student,
                     topic: registration.topic,
@@ -817,12 +988,14 @@ const getScoreSheet = async (req, res, next) => {
                     defenseCouncil: councilSummary,
                 },
                 effectiveTitle,
+                councilQueue,
                 dossier: {
                     reportPdf,
                     reportWord,
                     slide,
                     demoVideo,
                     bm04,
+                    bm03Summary,
                 },
                 rubric: rubricPayload,
                 scores: currentMemberScore?.criterionScores || [],
@@ -1703,6 +1876,7 @@ const submitBM04Evaluation = async (req, res, next) => {
             researchContentScore,
             applicabilityScore,
             attitudeScore,
+            advisorScore,
             conclusion,
             generalNotes,
             lecturerSignature,
@@ -1731,6 +1905,7 @@ const submitBM04Evaluation = async (req, res, next) => {
             researchContentScore,
             applicabilityScore,
             attitudeScore,
+            advisorScore,
             conclusion,
             generalNotes,
             lecturerSignature,
@@ -1827,9 +2002,32 @@ const getBM04Evaluation = async (req, res, next) => {
             });
         }
 
+        let responseData = evaluation;
+        if (req.user.role === 'STUDENT') {
+            let isPublished = false;
+            if (typeof prisma.resultPublicationItem?.findFirst === 'function') {
+                const pubItem = await prisma.resultPublicationItem.findFirst({
+                    where: {
+                        registrationId,
+                        publication: { type: { in: ['INITIAL', 'SUPPLEMENTARY', 'CORRECTION'] } },
+                    },
+                    select: { id: true },
+                });
+                isPublished = Boolean(pubItem);
+            }
+            if (!isPublished) {
+                responseData = {
+                    ...evaluation,
+                    advisorScore: null,
+                    advisorScoreUpdatedAt: null,
+                    advisorScoreUpdatedById: null,
+                };
+            }
+        }
+
         res.json({
             success: true,
-            data: evaluation,
+            data: responseData,
         });
     } catch (error) {
         next(error);

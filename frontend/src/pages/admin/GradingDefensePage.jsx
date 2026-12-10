@@ -797,8 +797,17 @@ export default function GradingDefensePage() {
         return round2(Math.max(...scores) - Math.min(...scores));
     }, [drawerScorerSummary.effectiveMemberScores]);
 
-    // Calculated Final Composite Score: Trung bình cộng các điểm của thành viên Hội đồng hợp lệ
-    const finalCompositeScore = useMemo(() => {
+    const drawerAdvisorScore = useMemo(() => {
+        const raw = scoreSheetRegistration?.advisorScore
+            ?? scoreSheetRegistration?.defenseResult?.advisorScoreSnapshot
+            ?? scoreSheetRegistration?.bm04Evaluation?.advisorScore
+            ?? null;
+        if (raw === null || raw === undefined || raw === '') return null;
+        const num = Number(raw);
+        return Number.isFinite(num) ? num : null;
+    }, [scoreSheetRegistration]);
+
+    const drawerCouncilAverage = useMemo(() => {
         const scores = drawerScorerSummary.effectiveMemberScores
             .map((m) => Number(m.finalScore))
             .filter((n) => Number.isFinite(n));
@@ -806,10 +815,23 @@ export default function GradingDefensePage() {
             return round2(scores.reduce((sum, s) => sum + s, 0) / scores.length);
         }
         if (activeScoredCount > 0) return activeEvaluatorScore;
+        return scoreSheetRegistration?.councilAverageScore !== null && scoreSheetRegistration?.councilAverageScore !== undefined
+            ? Number(scoreSheetRegistration.councilAverageScore)
+            : null;
+    }, [drawerScorerSummary.effectiveMemberScores, activeScoredCount, activeEvaluatorScore, scoreSheetRegistration]);
+
+    // Calculated Final Composite Score: 20% GVHD (BM04) + 80% TB Hội đồng
+    const finalCompositeScore = useMemo(() => {
+        if (drawerAdvisorScore !== null && drawerCouncilAverage !== null) {
+            return round2((0.2 * drawerAdvisorScore) + (0.8 * drawerCouncilAverage));
+        }
+        if (drawerCouncilAverage !== null) {
+            return drawerCouncilAverage;
+        }
         return scoreSheetRegistration?.finalScore !== null && scoreSheetRegistration?.finalScore !== undefined
             ? Number(scoreSheetRegistration.finalScore)
             : 0;
-    }, [drawerScorerSummary.effectiveMemberScores, activeScoredCount, activeEvaluatorScore, scoreSheetRegistration]);
+    }, [drawerAdvisorScore, drawerCouncilAverage, scoreSheetRegistration]);
 
     // Save score sheet (supports empty/partial draft without fabricating zeroes)
     const handleSaveScoreSheet = async () => {
@@ -1441,18 +1463,44 @@ export default function GradingDefensePage() {
                                                         Lệch {delta.toFixed(1)}đ
                                                     </Tag>
                                                 )}
+                                                {(() => {
+                                                    const advScore = r.advisorScore ?? r.defenseResult?.advisorScoreSnapshot ?? r.bm04Evaluation?.advisorScore ?? null;
+                                                    const hasAdvScore = advScore !== null && advScore !== undefined && Number.isFinite(Number(advScore));
+                                                    if (hasAdvScore) {
+                                                        return (
+                                                            <Tag color="cyan" className="m-0 text-[10.5px] font-mono tabular-nums">
+                                                                BM04 (20%): {Number(advScore).toFixed(2)}
+                                                            </Tag>
+                                                        );
+                                                    }
+                                                    if (!r.scoreLocked && r.attendanceStatus !== 'ABSENT') {
+                                                        return (
+                                                            <Tag color="error" icon={<ExclamationCircleOutlined />} className="m-0 text-[10.5px]">
+                                                                Thiếu điểm BM04
+                                                            </Tag>
+                                                        );
+                                                    }
+                                                    return null;
+                                                })()}
                                             </div>
                                         </td>
                                         <td className="py-3 px-3 text-center align-top whitespace-nowrap">
                                             {r.attendanceStatus === 'ABSENT' ? (
                                                 <Tag color="error" className="m-0 font-semibold">Vắng mặt</Tag>
                                             ) : (
-                                                <div className="font-mono tabular-nums text-[13.5px] font-semibold text-slate-700">
-                                                    {r.rawAverageScore !== null && r.rawAverageScore !== undefined
-                                                        ? Number(r.rawAverageScore).toFixed(2)
-                                                        : r.finalScore !== null && r.finalScore !== undefined
-                                                        ? Number(r.finalScore).toFixed(2)
-                                                        : '—'}
+                                                <div>
+                                                    <div className="font-mono tabular-nums text-[13.5px] font-semibold text-slate-700">
+                                                        {r.rawAverageScore !== null && r.rawAverageScore !== undefined
+                                                            ? Number(r.rawAverageScore).toFixed(2)
+                                                            : r.finalScore !== null && r.finalScore !== undefined
+                                                            ? Number(r.finalScore).toFixed(2)
+                                                            : '—'}
+                                                    </div>
+                                                    {(r.councilAverageScore != null || r.defenseResult?.councilAverageScore != null) && (
+                                                        <div className="text-[10px] font-mono text-slate-500 mt-0.5">
+                                                            HĐ 80%: {Number(r.councilAverageScore ?? r.defenseResult?.councilAverageScore).toFixed(2)}
+                                                        </div>
+                                                    )}
                                                 </div>
                                             )}
                                         </td>
@@ -1790,7 +1838,15 @@ export default function GradingDefensePage() {
                                 </span>
                             </div>
                             <p className="text-xs text-slate-500 mt-1 mb-0">
-                                Trung bình cộng điểm các thành viên hội đồng có hiệu lực · <span className="font-mono tabular-nums font-semibold text-slate-700">{drawerScorerSummary.totalScorers}</span> thành viên
+                                {drawerAdvisorScore !== null && drawerCouncilAverage !== null ? (
+                                    <>
+                                        Công thức: 20% GVHD (<span className="font-mono font-semibold text-slate-700">{drawerAdvisorScore.toFixed(2)}</span>) + 80% TB Hội đồng (<span className="font-mono font-semibold text-slate-700">{drawerCouncilAverage.toFixed(2)}</span>) · <span className="font-mono tabular-nums font-semibold text-slate-700">{drawerScorerSummary.totalScorers}</span> thành viên
+                                    </>
+                                ) : (
+                                    <>
+                                        Trung bình cộng điểm Hội đồng (<span className="font-mono tabular-nums font-semibold text-slate-700">{drawerScorerSummary.totalScorers}</span> thành viên) · Chưa đủ dữ liệu điểm BM04 (20%)
+                                    </>
+                                )}
                             </p>
                         </div>
                         <Button

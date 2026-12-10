@@ -513,8 +513,20 @@ export default function GradeViewPage() {
                                     Điểm số chính thức
                                 </div>
                                 <div className="mt-1.5 font-mono text-base font-extrabold text-teal-700">
-                                    {Number(publishedResult.finalScoreSnapshot).toFixed(1)} / 10 ({gradeInfo.letter})
+                                    {publishedResult.finalScoreSnapshot != null
+                                        ? `${Number(publishedResult.finalScoreSnapshot).toFixed(1)} / 10 (${gradeInfo.letter})`
+                                        : '—'}
                                 </div>
+                                {(() => {
+                                    const adv = publishedResult.advisorScoreSnapshot ?? selectedRegistration?.defenseResult?.advisorScoreSnapshot ?? null;
+                                    const cAvg = publishedResult.councilAverageScoreSnapshot ?? selectedRegistration?.defenseResult?.councilAverageScore ?? null;
+                                    if (adv == null && cAvg == null) return null;
+                                    return (
+                                        <div className="mt-1 text-[11px] font-mono text-slate-600">
+                                            GVHD (20%): {adv != null ? Number(adv).toFixed(2) : '—'} · HĐ (80%): {cAvg != null ? Number(cAvg).toFixed(2) : '—'}
+                                        </div>
+                                    );
+                                })()}
                             </div>
 
                             <div className="rounded-xl border border-slate-200/80 bg-slate-50/80 p-3.5">

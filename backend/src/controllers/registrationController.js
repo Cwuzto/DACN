@@ -552,6 +552,14 @@ const getMyRegistration = async (req, res, next) => {
                         lecturer: { select: { id: true, fullName: true, code: true, academicTitle: true } },
                     },
                 },
+                resultPublicationItems: {
+                    include: {
+                        publication: {
+                            select: { id: true, semesterId: true, type: true, publishedAt: true },
+                        },
+                    },
+                    orderBy: { createdAt: 'desc' },
+                },
             },
             orderBy: { createdAt: 'desc' },
         });
@@ -568,9 +576,19 @@ const getMyRegistration = async (req, res, next) => {
             registration.studentProfile = registration.student.studentProfile;
         }
 
-        // Hide defenseResult if not published yet to prevent leaking grades/comments
-        if (registration.defenseResult && !registration.defenseResult.isPublished) {
+        // SEC-12: Hide defenseResult and numeric BM04 advisorScore if not published yet
+        const publishedForMyReg = isDefenseResultPublished(registration);
+        delete registration.resultPublicationItems;
+        if (!publishedForMyReg) {
             registration.defenseResult = null;
+            if (registration.bm04Evaluation) {
+                registration.bm04Evaluation = {
+                    ...registration.bm04Evaluation,
+                    advisorScore: null,
+                    advisorScoreUpdatedAt: null,
+                    advisorScoreUpdatedById: null,
+                };
+            }
         }
 
         const allowedActions = computeAllowedActions(registration, req.user);
@@ -2259,6 +2277,14 @@ const sanitizeRegistrationDetail = (registration, actor) => {
         delete sanitized.defenseMemberScores;
         delete sanitized.finalScore;
         delete sanitized.comments;
+        if (sanitized.bm04Evaluation) {
+            sanitized.bm04Evaluation = {
+                ...sanitized.bm04Evaluation,
+                advisorScore: null,
+                advisorScoreUpdatedAt: null,
+                advisorScoreUpdatedById: null,
+            };
+        }
     }
 
     return sanitized;

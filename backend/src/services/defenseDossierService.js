@@ -310,6 +310,7 @@ async function getDefenseDossier(registrationId, options = {}) {
 
         const linkedBm04 = bm04Evaluation ? {
             id: bm04Evaluation.id,
+            advisorScore: bm04Evaluation.advisorScore ?? null,
             finalPdfFileUrl: bm04Evaluation.finalPdfFileUrl || null,
             signedAt: bm04Evaluation.signedAt || null,
         } : null;

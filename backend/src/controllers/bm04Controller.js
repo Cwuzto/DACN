@@ -5,6 +5,7 @@ const {
     getBM04Record,
     saveBM04Draft,
     signAndSubmitBM04,
+    supplementBM04AdvisorScore,
     requestMoreInfoForDefenseReview,
     decideDefenseReview,
     listDefenseReviews,
@@ -99,9 +100,33 @@ const getBM04RecordController = async (req, res, next) => {
             });
         }
 
+        // SEC-12: Mask numeric advisorScore (20% of final grade) for student until official publication
+        let sanitizedRecord = record;
+        if (user?.role === 'STUDENT' && !hasPrivilegedPermission) {
+            let isPublished = false;
+            if (typeof prisma.resultPublicationItem?.findFirst === 'function') {
+                const pubItem = await prisma.resultPublicationItem.findFirst({
+                    where: {
+                        registrationId: Number(registrationId),
+                        publication: { type: { in: ['INITIAL', 'SUPPLEMENTARY', 'CORRECTION'] } },
+                    },
+                    select: { id: true },
+                });
+                isPublished = Boolean(pubItem);
+            }
+            if (!isPublished) {
+                sanitizedRecord = {
+                    ...record,
+                    advisorScore: null,
+                    advisorScoreUpdatedAt: null,
+                    advisorScoreUpdatedById: null,
+                };
+            }
+        }
+
         return res.status(200).json({
             success: true,
-            data: record,
+            data: sanitizedRecord,
         });
     } catch (error) {
         return handleWorkflowError(res, error, next);
@@ -120,6 +145,7 @@ const saveBM04DraftController = async (req, res, next) => {
             researchContentScore,
             applicabilityScore,
             attitudeScore,
+            advisorScore,
             programOutcome,
             defenseRecommendation,
             mismatchReason,
@@ -133,6 +159,7 @@ const saveBM04DraftController = async (req, res, next) => {
             researchContentScore,
             applicabilityScore,
             attitudeScore,
+            advisorScore,
             programOutcome,
             defenseRecommendation,
             mismatchReason,
@@ -161,6 +188,7 @@ const signAndSubmitBM04Controller = async (req, res, next) => {
             researchContentScore,
             applicabilityScore,
             attitudeScore,
+            advisorScore,
             programOutcome,
             defenseRecommendation,
             mismatchReason,
@@ -176,6 +204,7 @@ const signAndSubmitBM04Controller = async (req, res, next) => {
             researchContentScore,
             applicabilityScore,
             attitudeScore,
+            advisorScore,
             programOutcome,
             defenseRecommendation,
             mismatchReason,
@@ -283,10 +312,37 @@ const listDefenseReviewsController = async (req, res, next) => {
     }
 };
 
+/**
+ * PATCH /api/bm04/:registrationId/advisor-score
+ */
+const supplementBM04AdvisorScoreController = async (req, res, next) => {
+    try {
+        const { registrationId } = req.params;
+        const actorId = req.user?.id;
+        const actorPermissions = req.user?.permissions || [];
+        const { advisorScore } = req.body || {};
+
+        const result = await supplementBM04AdvisorScore({
+            registrationId,
+            actorId,
+            actorPermissions,
+            advisorScore,
+        });
+
+        return res.status(200).json({
+            success: true,
+            data: result,
+        });
+    } catch (error) {
+        return handleWorkflowError(res, error, next);
+    }
+};
+
 module.exports = {
     getBM04RecordController,
     saveBM04DraftController,
     signAndSubmitBM04Controller,
+    supplementBM04AdvisorScoreController,
     requestMoreInfoForDefenseReviewController,
     decideDefenseReviewController,
     runSweepJobsController,

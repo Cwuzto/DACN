@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { Modal, Form, Input, Radio, Alert, Popconfirm, message, Divider, Button } from 'antd';
+import { Modal, Form, Input, InputNumber, Radio, Alert, Popconfirm, message, Divider, Button, Tag } from 'antd';
 import {
     SafetyCertificateOutlined,
     CheckCircleOutlined,
@@ -9,6 +9,7 @@ import {
     InfoCircleOutlined,
     PrinterOutlined,
     RobotOutlined,
+    EditOutlined,
 } from '@ant-design/icons';
 import { useQueryClient } from '@tanstack/react-query';
 import evaluationService from '../../services/evaluationService';
@@ -39,6 +40,8 @@ export default function BM04EvaluationModal({
     const [loadingAi, setLoadingAi] = useState(false);
     const [aiSuggestion, setAiSuggestion] = useState(null);
     const [aiDrawerOpen, setAiDrawerOpen] = useState(false);
+    const [supplementScore, setSupplementScore] = useState(null);
+    const [savingSupplement, setSavingSupplement] = useState(false);
     const { isMobile } = useMobileViewport();
     const user = useAuthStore((state) => state.user);
     const scope = queryKeys.scope(user);
@@ -47,6 +50,9 @@ export default function BM04EvaluationModal({
     const bm04Query = useBM04Record(scope, registration?.id, Boolean(open && registration?.id));
     const loadingRecord = bm04Query.isPending && bm04Query.fetchStatus !== 'idle';
     const isLocked = Boolean(bm04Query.data?.isLocked || registration?.bm04Evaluation?.isLocked || bm04Query.data?.status === 'OFFICIAL');
+    const savedAdvisorScore = bm04Query.data?.advisorScore ?? registration?.bm04Evaluation?.advisorScore ?? null;
+    const isScoreBookLocked = Boolean(registration?.defenseResult?.scoreLocked || registration?.isScoreBookLocked);
+    const needsSupplementAdvisorScore = isLocked && (savedAdvisorScore === null || savedAdvisorScore === undefined) && !isScoreBookLocked;
     const effectiveArchive = archive || registration?.archive || null;
     const hasPreliminaryReport = Boolean(
         effectiveArchive?.reportPdfFileUrl
@@ -93,6 +99,7 @@ export default function BM04EvaluationModal({
                 researchContentScore: d.researchContentScore || '',
                 applicabilityScore: d.applicabilityScore || '',
                 attitudeScore: d.attitudeScore || '',
+                advisorScore: d.advisorScore !== undefined && d.advisorScore !== null ? Number(d.advisorScore) : null,
                 programOutcome: d.programOutcome || 'MEETS_PROGRAM_OUTCOMES',
                 defenseRecommendation: d.defenseRecommendation || 'APPROVE_FOR_DEFENSE',
                 mismatchReason: d.mismatchReason || '',
@@ -111,6 +118,7 @@ export default function BM04EvaluationModal({
                 researchContentScore: values.researchContentScore ? String(values.researchContentScore).trim() : null,
                 applicabilityScore: values.applicabilityScore ? String(values.applicabilityScore).trim() : null,
                 attitudeScore: values.attitudeScore ? String(values.attitudeScore).trim() : null,
+                advisorScore: values.advisorScore !== undefined && values.advisorScore !== null && values.advisorScore !== '' ? Number(values.advisorScore) : null,
                 programOutcome: values.programOutcome || null,
                 defenseRecommendation: values.defenseRecommendation || null,
                 mismatchReason: values.mismatchReason ? String(values.mismatchReason).trim() : null,
@@ -153,6 +161,7 @@ export default function BM04EvaluationModal({
                 researchContentScore: values.researchContentScore.trim(),
                 applicabilityScore: values.applicabilityScore.trim(),
                 attitudeScore: values.attitudeScore.trim(),
+                advisorScore: values.advisorScore !== undefined && values.advisorScore !== null && values.advisorScore !== '' ? Number(values.advisorScore) : null,
                 programOutcome: values.programOutcome,
                 defenseRecommendation: values.defenseRecommendation,
                 mismatchReason: values.mismatchReason ? values.mismatchReason.trim() : null,
@@ -178,6 +187,30 @@ export default function BM04EvaluationModal({
             }
         } finally {
             setSubmitting(false);
+        }
+    };
+
+    const handleSaveSupplementScore = async () => {
+        if (supplementScore === null || supplementScore === undefined || !Number.isFinite(Number(supplementScore)) || Number(supplementScore) < 0 || Number(supplementScore) > 10) {
+            message.warning('Vui lòng nhập điểm GVHD hợp lệ từ 0.0 đến 10.0.');
+            return;
+        }
+        try {
+            setSavingSupplement(true);
+            const res = await evaluationService.supplementBM04AdvisorScore(registration?.id, Number(supplementScore));
+            if (res.success) {
+                message.success('Đã bổ sung điểm đánh giá GVHD trên phiếu BM04 thành công!');
+                setSupplementScore(null);
+                await queryClient.invalidateQueries({ queryKey: queryKeys.grading.all(scope) });
+                await queryClient.invalidateQueries({ queryKey: queryKeys.registrations.all(scope) });
+                onSuccess?.();
+            } else {
+                message.error(res.message || 'Không thể bổ sung điểm BM04.');
+            }
+        } catch (error) {
+            message.error(error.message || 'Đã có lỗi xảy ra khi bổ sung điểm BM04.');
+        } finally {
+            setSavingSupplement(false);
         }
     };
 
@@ -279,6 +312,42 @@ export default function BM04EvaluationModal({
                     </div>
                 </div>
 
+                <div className="mb-3">
+                    {needsSupplementAdvisorScore && (
+                        <div className="p-3.5 mb-3 rounded-lg border border-amber-300 bg-amber-50/90 space-y-2.5">
+                            <div className="text-xs font-bold text-amber-900">
+                                Phiếu BM04 này đã khóa nhưng chưa có điểm đánh giá của GVHD (trọng số 20%).
+                            </div>
+                            <div className="text-xs text-amber-800">
+                                Cần bổ sung điểm BM04 trước khi Hội đồng có thể khóa sổ điểm bảo vệ cho sinh viên.
+                            </div>
+                            <div className="flex flex-wrap items-center gap-2">
+                                <InputNumber
+                                    min={0}
+                                    max={10}
+                                    step={0.1}
+                                    precision={2}
+                                    inputMode="decimal"
+                                    value={supplementScore}
+                                    onChange={(val) => setSupplementScore(val)}
+                                    placeholder="Nhập điểm (0.0 – 10.0)"
+                                    className="w-48"
+                                    addonAfter="/ 10"
+                                />
+                                <Button
+                                    type="primary"
+                                    icon={<EditOutlined />}
+                                    loading={savingSupplement}
+                                    onClick={handleSaveSupplementScore}
+                                    className="bg-amber-600 hover:!bg-amber-700 border-amber-600"
+                                >
+                                    Lưu điểm BM04 bổ sung
+                                </Button>
+                            </div>
+                        </div>
+                    )}
+                </div>
+
                 <Form
                     form={form}
                     layout="vertical"
@@ -357,6 +426,59 @@ export default function BM04EvaluationModal({
                             placeholder="Nhận xét tính chủ động, chuyên cần trong các buổi họp định kỳ, sự tiếp thu góp ý của GVHD..."
                         />
                     </Form.Item>
+
+                    <div className="my-3 p-3.5 rounded-lg border border-teal-200 bg-teal-50/50">
+                        <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
+                            <span className="text-xs font-bold uppercase tracking-wider text-teal-900">
+                                Điểm đánh giá của Giảng viên hướng dẫn
+                            </span>
+                            <Tag color="cyan" className="!m-0 font-semibold">
+                                Trọng số 20% điểm tổng kết
+                            </Tag>
+                        </div>
+                        <Form.Item
+                            name="advisorScore"
+                            className="!mb-1"
+                            label={
+                                <span className="font-semibold text-slate-700">
+                                    Điểm tổng đánh giá BM04 (thang 0.0 – 10.0){' '}
+                                    {defenseRecommendation === 'APPROVE_FOR_DEFENSE' ? '(*)' : '(Tùy chọn khi không cho bảo vệ)'}
+                                </span>
+                            }
+                            rules={[
+                                ({ getFieldValue }) => ({
+                                    validator(_, value) {
+                                        const isApprove = getFieldValue('defenseRecommendation') === 'APPROVE_FOR_DEFENSE';
+                                        if (value === undefined || value === null || value === '') {
+                                            if (isApprove) {
+                                                return Promise.reject(new Error('Vui lòng nhập điểm đánh giá của GVHD (0.0 – 10.0) khi đồng ý cho bảo vệ.'));
+                                            }
+                                            return Promise.resolve();
+                                        }
+                                        const num = Number(value);
+                                        if (!Number.isFinite(num) || num < 0 || num > 10) {
+                                            return Promise.reject(new Error('Điểm phải nằm trong khoảng từ 0.0 đến 10.0.'));
+                                        }
+                                        return Promise.resolve();
+                                    },
+                                }),
+                            ]}
+                        >
+                            <InputNumber
+                                min={0}
+                                max={10}
+                                step={0.1}
+                                precision={2}
+                                inputMode="decimal"
+                                placeholder="VD: 8.50"
+                                className="w-full sm:w-56"
+                                addonAfter="/ 10"
+                            />
+                        </Form.Item>
+                        <div className="text-[11px] text-slate-600">
+                            Điểm tổng kết của sinh viên được tính theo công thức: <strong>20% × Điểm GVHD (BM04) + 80% × Điểm TB Hội đồng bảo vệ</strong> (làm tròn 1 chữ số thập phân).
+                        </div>
+                    </div>
 
                     <Divider titlePlacement="left" className="text-xs text-slate-600 font-bold uppercase tracking-wider !my-2">
                         2 Kết Luận Thẩm Định Trước Bảo Vệ

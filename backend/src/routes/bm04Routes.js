@@ -47,6 +47,19 @@ router.post(
     bm04Controller.signAndSubmitBM04Controller,
 );
 
+// 3b. Supplement advisorScore on locked BM04 before defense scorebook is locked
+router.patch(
+    '/bm04/:registrationId/advisor-score',
+    authenticate,
+    authorizePermission(
+        PERMISSIONS.BM04_CREATE_AND_SIGN,
+        PERMISSIONS.BM04_SUBMIT,
+        PERMISSIONS.BM04_REJECTION_REVIEW,
+        PERMISSIONS.DEFENSE_RESULT_APPROVE,
+    ),
+    bm04Controller.supplementBM04AdvisorScoreController,
+);
+
 // 4. Institute request more info on defense review
 router.post(
     '/bm04/defense-reviews/:id/request-more-info',
