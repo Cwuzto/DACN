@@ -144,7 +144,42 @@ const runPendingRegistrationAutoRejectJob = async () => {
     });
 
     if (!pendingRegistrations.length) {
+        if (prisma.studentAdvisorAssignment?.updateMany) {
+            await prisma.studentAdvisorAssignment.updateMany({
+                where: {
+                    status: 'ASSIGNED',
+                    registrationDeadline: { lt: now },
+                },
+                data: { status: 'EXPIRED' },
+            });
+        }
         return { processed: 0, rejected: 0, notified: 0, auditLogged: 0 };
+    }
+
+    let advisorAssignmentMap = new Map();
+    if (prisma.studentAdvisorAssignment?.findMany) {
+        const pairFilters = pendingRegistrations
+            .filter((r) => r.studentId && r.semesterId)
+            .map((r) => ({ studentId: r.studentId, semesterId: r.semesterId }));
+        if (pairFilters.length > 0) {
+            const advisorAssignments = await prisma.studentAdvisorAssignment.findMany({
+                where: {
+                    status: { in: ['ASSIGNED', 'TOPIC_REGISTERED'] },
+                    OR: pairFilters,
+                },
+                select: {
+                    id: true,
+                    studentId: true,
+                    semesterId: true,
+                    mentorId: true,
+                    status: true,
+                    registrationDeadline: true,
+                },
+            });
+            advisorAssignmentMap = new Map(
+                advisorAssignments.map((a) => [`${a.studentId}:${a.semesterId}:${a.mentorId}`, a]),
+            );
+        }
     }
 
     let rejected = 0;
@@ -152,12 +187,27 @@ const runPendingRegistrationAutoRejectJob = async () => {
     let auditLogged = 0;
 
     for (const registration of pendingRegistrations) {
+        const mentorId = registration.topic?.mentorId;
+        const graceAssign = mentorId
+            ? advisorAssignmentMap.get(`${registration.studentId}:${registration.semesterId}:${mentorId}`)
+            : null;
+
+        if (graceAssign?.registrationDeadline) {
+            const graceDeadlineMs = new Date(graceAssign.registrationDeadline).getTime();
+            if (!Number.isNaN(graceDeadlineMs) && graceDeadlineMs >= now.getTime()) {
+                // SV được Viện phân công GVHD và vẫn đang trong cửa sổ gia hạn 5 ngày -> không tự hủy
+                continue;
+            }
+        }
+
         const isOverDeadline = Boolean(
             registration.topic?.semester?.registrationDeadline
             && new Date(registration.topic.semester.registrationDeadline).getTime() < now.getTime(),
         );
 
-        const rejectReason = isOverDeadline ? AUTO_REJECT_REASON_DEADLINE : AUTO_REJECT_REASON_STALE;
+        const rejectReason = graceAssign
+            ? 'Đã quá hạn đăng ký đề tài sau phân công giảng viên hướng dẫn.'
+            : (isOverDeadline ? AUTO_REJECT_REASON_DEADLINE : AUTO_REJECT_REASON_STALE);
 
         const updated = await prisma.topicRegistration.updateMany({
             where: {
@@ -174,9 +224,15 @@ const runPendingRegistrationAutoRejectJob = async () => {
             continue;
         }
 
+        if (graceAssign && prisma.studentAdvisorAssignment?.updateMany) {
+            await prisma.studentAdvisorAssignment.updateMany({
+                where: { id: graceAssign.id, status: { in: ['ASSIGNED', 'TOPIC_REGISTERED'] } },
+                data: { status: 'EXPIRED' },
+            });
+        }
+
         rejected += 1;
 
-        const mentorId = registration.topic?.mentorId;
         const notifyResults = await Promise.all([
             safeNotify(
                 {
@@ -221,6 +277,16 @@ const runPendingRegistrationAutoRejectJob = async () => {
             );
             auditLogged += 1;
         }
+    }
+
+    if (prisma.studentAdvisorAssignment?.updateMany) {
+        await prisma.studentAdvisorAssignment.updateMany({
+            where: {
+                status: 'ASSIGNED',
+                registrationDeadline: { lt: now },
+            },
+            data: { status: 'EXPIRED' },
+        });
     }
 
     return {

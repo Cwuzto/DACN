@@ -13,6 +13,7 @@ const { WorkflowTransitionError } = require('../services/registrationTransitionS
 const { createPolicyVersion, getActivePolicyVersion, DEFAULT_POLICY } = require('../services/workflowPolicyService');
 const { storedAssetService, StoredAssetServiceError } = require('../services/storedAssetService');
 const { isSafeAttachmentUrl } = require('../utils/urlValidator');
+const { computeAssignedTopicDeadline } = require('../services/advisorAssignmentService');
 
 const resolveValidatedAssetAndUrl = async ({ assetId, fileUrl, actorId, fallbackAssetId = null, fallbackFileUrl = null }) => {
     if (assetId !== undefined) {
@@ -134,6 +135,14 @@ const validateSemesterTimelineOrder = ({
         return 'Ngày bắt đầu đợt phải trước ngày kết thúc đợt.';
     }
 
+    if (startDate && registrationDeadline) {
+        const exactStartMs = new Date(startDate).getTime();
+        const exactRegMs = new Date(registrationDeadline).getTime();
+        if (!Number.isNaN(exactStartMs) && !Number.isNaN(exactRegMs) && exactRegMs <= exactStartMs) {
+            return 'Thời điểm kết thúc đăng ký đề tài phải sau thời điểm bắt đầu đợt.';
+        }
+    }
+
     const boundedFields = [
         { label: 'Ngày đóng đăng ký đề tài', ms: toDayStartMs(registrationDeadline) },
         { label: 'Ngày mở nộp đề cương chi tiết', ms: toDayStartMs(outlineSubmissionOpenAt) },
@@ -245,9 +254,15 @@ const calculateStatus = (semester) => {
 const mapSemesterForResponse = (semester) => {
     const status = calculateStatus(semester);
     const registrationOpenConfigured = !!semester.registrationOpen;
+    const assignedTopicRegistrationDays = semester.assignedTopicRegistrationDays ?? 5;
 
     return {
         ...semester,
+        assignedTopicRegistrationDays,
+        assignedRegistrationDeadline: computeAssignedTopicDeadline({
+            ...semester,
+            assignedTopicRegistrationDays,
+        }),
         status,
         registrationOpenConfigured,
         registrationOpen: registrationOpenConfigured && isWithinRegistrationWindow(semester),
@@ -434,6 +449,7 @@ const createSemester = async (req, res, next) => {
             startDate,
             endDate,
             registrationDeadline,
+            assignedTopicRegistrationDays,
             midtermReportDate,
             defenseDate,
             registrationOpen,
@@ -504,6 +520,18 @@ const createSemester = async (req, res, next) => {
             return res.status(400).json({ success: false, code: 'INVALID_SEMESTER_TIMELINE', message: timelineOrderError });
         }
 
+        let parsedAssignedDays = 5;
+        if (assignedTopicRegistrationDays !== undefined && assignedTopicRegistrationDays !== null) {
+            const d = Number(assignedTopicRegistrationDays);
+            if (!Number.isInteger(d) || d < 1 || d > 30) {
+                return res.status(400).json({
+                    success: false,
+                    message: 'Số ngày gia hạn đăng ký đề tài sau phân công GVHD phải là số nguyên từ 1 đến 30.',
+                });
+            }
+            parsedAssignedDays = d;
+        }
+
         const calculatedStatus = calculateStatus({
             startDate,
             endDate,
@@ -534,6 +562,7 @@ const createSemester = async (req, res, next) => {
                 startDate: new Date(startDate),
                 endDate: new Date(endDate),
                 registrationDeadline: new Date(registrationDeadline),
+                assignedTopicRegistrationDays: parsedAssignedDays,
                 midtermReportDate: midtermReportDate ? new Date(midtermReportDate) : null,
                 defenseDate: defenseDate ? new Date(defenseDate) : null,
                 defenseCouncilTargetSize: parsedTargetSize.value,
@@ -588,6 +617,7 @@ const updateSemester = async (req, res, next) => {
             startDate,
             endDate,
             registrationDeadline,
+            assignedTopicRegistrationDays,
             midtermReportDate,
             defenseDate,
             registrationOpen,
@@ -693,6 +723,18 @@ const updateSemester = async (req, res, next) => {
             return res.status(400).json({ success: false, code: 'INVALID_SEMESTER_TIMELINE', message: timelineOrderError });
         }
 
+        let nextAssignedDays = semester.assignedTopicRegistrationDays ?? 5;
+        if (assignedTopicRegistrationDays !== undefined && assignedTopicRegistrationDays !== null) {
+            const d = Number(assignedTopicRegistrationDays);
+            if (!Number.isInteger(d) || d < 1 || d > 30) {
+                return res.status(400).json({
+                    success: false,
+                    message: 'Số ngày gia hạn đăng ký đề tài sau phân công GVHD phải là số nguyên từ 1 đến 30.',
+                });
+            }
+            nextAssignedDays = d;
+        }
+
         const calculatedStatus = calculateStatus({
             startDate: nextStartDate,
             endDate: nextEndDate,
@@ -727,6 +769,7 @@ const updateSemester = async (req, res, next) => {
                 startDate: nextStartDate,
                 endDate: nextEndDate,
                 registrationDeadline: nextRegistrationDeadline,
+                assignedTopicRegistrationDays: nextAssignedDays,
                 midtermReportDate: nextMidtermReportDate,
                 defenseDate: nextDefenseDate,
                 defenseCouncilTargetSize: parsedTargetSize.value,

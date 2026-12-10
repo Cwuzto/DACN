@@ -255,11 +255,11 @@ export function resolveSemesterActiveStep(semester, countsByKey = {}, now = new 
     return 1;
 }
 
-export function formatRoadmapDate(dateVal, prefix = '') {
+export function formatRoadmapDate(dateVal, prefix = '', includeTime = false) {
     if (!dateVal) return '';
     const d = dayjs(dateVal);
     if (!d.isValid()) return '';
-    const formatted = d.format('DD/MM/YYYY');
+    const formatted = d.format(includeTime ? 'DD/MM/YYYY HH:mm' : 'DD/MM/YYYY');
     return prefix ? `${prefix} ${formatted}` : formatted;
 }
 
@@ -267,7 +267,7 @@ export function getStageDateText(stageKey, semester) {
     if (!semester) return '';
     switch (stageKey) {
         case 'REGISTRATION':
-            return formatRoadmapDate(semester.registrationDeadline, 'Hạn ĐK')
+            return formatRoadmapDate(semester.registrationDeadline, 'Hạn ĐK', true)
                 || formatRoadmapDate(semester.startDate, 'Bắt đầu');
         case 'OUTLINE':
             return formatRoadmapDate(semester.outlineSubmissionDeadline, 'Hạn nộp')

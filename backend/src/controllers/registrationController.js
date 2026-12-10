@@ -24,6 +24,7 @@ const { PERMISSIONS } = require('../constants/permissions');
 const { normalizePermissionCode } = require('../auth/permissionCatalog');
 const { resolveReportReadScope, matchesReportDepartment } = require('../auth/reportReadScope');
 const { buildGuidanceWorkspace, buildTopicDecisionInfo } = require('../services/guidanceWorkspaceService');
+const { resolveStudentRegistrationAccess, fetchMentorWorkloadRegistrations } = require('../services/advisorAssignmentService');
 
 const SERIALIZATION_ERROR_CODE = 'P2034';
 const MENTOR_ACTIVE_REGISTRATION_STATUSES = Array.from(new Set([
@@ -118,10 +119,12 @@ const registerTopic = async (req, res, next) => {
             select: {
                 id: true,
                 name: true,
+                status: true,
                 startDate: true,
                 endDate: true,
                 registrationDeadline: true,
                 registrationOpen: true,
+                assignedTopicRegistrationDays: true,
             },
         });
 
@@ -129,25 +132,18 @@ const registerTopic = async (req, res, next) => {
             return res.status(404).json({ success: false, message: 'Không tìm thấy đợt đồ án.' });
         }
 
-        if (!semester.registrationOpen) {
-            return res.status(400).json({
-                success: false,
-                message: 'Đợt đồ án hiện đang đóng đăng ký. Vui lòng liên hệ quản trị viên.',
-            });
-        }
-
         const now = new Date();
-        if (semester.startDate && now < new Date(semester.startDate)) {
-            return res.status(400).json({
-                success: false,
-                message: 'Đợt đồ án chưa đến thời gian mở đăng ký.',
-            });
-        }
+        const regAccess = await resolveStudentRegistrationAccess(prisma, {
+            studentId,
+            semester,
+            now,
+        });
 
-        if (semester.registrationDeadline && now > new Date(semester.registrationDeadline)) {
+        if (!regAccess.allowed) {
             return res.status(400).json({
                 success: false,
-                message: 'Đợt đồ án đã quá hạn đăng ký.',
+                code: regAccess.mode === 'EXPIRED' ? 'ASSIGNED_REGISTRATION_EXPIRED' : undefined,
+                message: regAccess.reason || 'Đợt đồ án hiện đang đóng đăng ký.',
             });
         }
 
@@ -193,7 +189,8 @@ const registerTopic = async (req, res, next) => {
                 });
 
                 if (existingReg) {
-                    if (existingReg.status === 'REJECTED') {
+                    const canReplaceWithdrawn = regAccess.mode === 'ASSIGNED_GRACE' && existingReg.status === 'WITHDRAWN';
+                    if (existingReg.status === 'REJECTED' || canReplaceWithdrawn) {
                         await tx.topicRegistration.delete({ where: { id: existingReg.id } });
                     } else {
                         throw createHttpError(
@@ -226,6 +223,14 @@ const registerTopic = async (req, res, next) => {
                     throw createHttpError(400, 'Đề tài không thuộc đợt đăng ký hiện tại.');
                 }
 
+                if (regAccess.mode === 'ASSIGNED_GRACE' && topic.mentorId !== regAccess.assignedMentorId) {
+                    throw createHttpError(
+                        400,
+                        'Bạn chỉ được đăng ký đề tài của giảng viên hướng dẫn đã được Viện phân công.',
+                        'ASSIGNED_MENTOR_MISMATCH',
+                    );
+                }
+
                 if (!topic.projectCatalogId) {
                     throw createHttpError(400, 'Đề tài chưa được gắn tên đồ án. Vui lòng liên hệ quản trị viên.');
                 }
@@ -251,8 +256,15 @@ const registerTopic = async (req, res, next) => {
                     throw createHttpError(400, 'Đề tài này đã có sinh viên đăng ký.');
                 }
 
-                // Pessimistic row-level lock on LecturerProjectAssignment
+                // Pessimistic row-level lock on User & LecturerProjectAssignment
                 if (typeof tx.$queryRaw === 'function') {
+                    try {
+                        await tx.$queryRaw`
+                            SELECT id FROM users WHERE id = ${topic.mentorId} FOR UPDATE
+                        `;
+                    } catch (_err) {
+                        // Non-fatal on test mocks
+                    }
                     await tx.$queryRaw`
                         SELECT id FROM lecturer_project_assignments 
                         WHERE lecturer_id = ${topic.mentorId} AND semester_id = ${semesterIdInt} 
@@ -283,31 +295,26 @@ const registerTopic = async (req, res, next) => {
                     ? Math.min(mentorAssignment.plannedQuota, DEFAULT_MAX_STUDENTS_PER_MENTOR)
                     : (getMentorMaxSlots(topic.mentor?.academicTitle) || DEFAULT_MAX_STUDENTS_PER_MENTOR || 10);
 
+                const hasMatchingAssignedSlot = Boolean(
+                    regAccess.assignedMentorId && regAccess.assignedMentorId === topic.mentorId,
+                );
+
                 await assertMentorCapacity(topic.mentorId, semesterIdInt, {
                     db: tx,
                     increment: 1,
                     includePending: true,
                     maxCapacity: roundQuota,
+                    excludeStudentId: hasMatchingAssignedSlot ? studentId : undefined,
                 });
 
-                // Workload sweep across overlapping rounds
-                const existingRegistrations = await tx.topicRegistration.findMany({
-                    where: {
-                        topic: { mentorId: topic.mentorId },
-                        status: { in: MENTOR_ACTIVE_REGISTRATION_STATUSES },
-                    },
-                    include: {
-                        topic: {
-                            select: {
-                                id: true,
-                                mentorId: true,
-                                semester: {
-                                    select: { id: true, name: true, startDate: true, endDate: true },
-                                },
-                            },
-                        },
-                    },
-                });
+                // Workload sweep across overlapping rounds (including ASSIGNED advisor assignments)
+                const allMentorWorkloadRegs = await fetchMentorWorkloadRegistrations(tx, topic.mentorId);
+                const existingRegistrations = allMentorWorkloadRegs.filter((r) => !(
+                    hasMatchingAssignedSlot
+                    && r.studentId === studentId
+                    && r.semesterId === semesterIdInt
+                    && String(r.id).startsWith('advisor_assignment_')
+                ));
 
                 const candidateInterval = {
                     semester: {
@@ -370,6 +377,19 @@ const registerTopic = async (req, res, next) => {
                         },
                         data: {
                             status: 'CANCELLED',
+                        },
+                    });
+                }
+
+                if (tx.studentAdvisorAssignment?.updateMany) {
+                    await tx.studentAdvisorAssignment.updateMany({
+                        where: {
+                            studentId,
+                            semesterId: semesterIdInt,
+                            status: 'ASSIGNED',
+                        },
+                        data: {
+                            status: 'TOPIC_REGISTERED',
                         },
                     });
                 }
@@ -886,6 +906,27 @@ const getAllRegistrations = async (req, res, next) => {
             overdueCounts.map((item) => [item.registrationId, item._count._all || 0]),
         );
 
+        let assignedAdvisorSet = new Set();
+        if (registrations.length > 0 && prisma.studentAdvisorAssignment?.findMany) {
+            const pairFilters = registrations
+                .filter((r) => r.studentId && r.semesterId)
+                .map((r) => ({ studentId: r.studentId, semesterId: r.semesterId }));
+            if (pairFilters.length > 0) {
+                const advisorAssignments = await prisma.studentAdvisorAssignment.findMany({
+                    where: {
+                        status: { in: ['ASSIGNED', 'TOPIC_REGISTERED'] },
+                        OR: pairFilters,
+                    },
+                    select: { studentId: true, semesterId: true, mentorId: true },
+                });
+                if (Array.isArray(advisorAssignments)) {
+                    assignedAdvisorSet = new Set(
+                        advisorAssignments.map((a) => `${a.studentId}:${a.semesterId}:${a.mentorId}`),
+                    );
+                }
+            }
+        }
+
         const now = new Date();
         const enhanced = registrations.map((reg) => {
             const tasks = reg.tasks || [];
@@ -931,9 +972,13 @@ const getAllRegistrations = async (req, res, next) => {
             const isMeetingWarning = !isFinishedThesis && !isBm03Finalized && daysSinceLastMeeting !== null && daysSinceLastMeeting > 21;
 
             const topicDecision = buildTopicDecisionInfo(reg);
+            const isInstituteAssignedAdvisor = assignedAdvisorSet.has(
+                `${reg.studentId}:${reg.semesterId}:${reg.topic?.mentorId}`,
+            );
 
             return {
                 ...reg,
+                isInstituteAssignedAdvisor,
                 topicDecision,
                 decisionId: topicDecision?.decisionId ?? null,
                 decisionNumber: topicDecision?.decisionNumber ?? reg.decisionNumber ?? null,
@@ -1083,6 +1128,19 @@ const handleRegistration = async (req, res, next) => {
                 where: { id: idInt },
                 data: { status: 'REJECTED', rejectReason },
             });
+
+            if (prisma.studentAdvisorAssignment?.updateMany) {
+                await prisma.studentAdvisorAssignment.updateMany({
+                    where: {
+                        studentId: reg.studentId,
+                        semesterId: reg.semesterId,
+                        mentorId: reg.topic.mentorId,
+                        status: 'TOPIC_REGISTERED',
+                        registrationDeadline: { gte: new Date() },
+                    },
+                    data: { status: 'ASSIGNED' },
+                });
+            }
 
             await safeNotify(
                 {
@@ -1259,6 +1317,19 @@ const withdrawRegistration = async (req, res, next) => {
             idempotencyKey: getIdempotencyKey(req),
             changes: { rejectReason: String(reason).trim(), councilId: null },
         });
+
+        if (reg.status === 'PENDING' && prisma.studentAdvisorAssignment?.updateMany) {
+            await prisma.studentAdvisorAssignment.updateMany({
+                where: {
+                    studentId: reg.studentId,
+                    semesterId: reg.semesterId,
+                    mentorId: reg.topic.mentorId,
+                    status: 'TOPIC_REGISTERED',
+                    registrationDeadline: { gte: new Date() },
+                },
+                data: { status: 'ASSIGNED' },
+            });
+        }
 
         await safeNotify(
             {

@@ -110,6 +110,7 @@ export default function ProposeTopicModal({
     mentors = [],
     mentorsLoading = false,
     semesterName = '',
+    lockedMentor = null,
 }) {
     const { isCompact } = useMobileViewport();
     const [title, setTitle] = useState('');
@@ -123,21 +124,35 @@ export default function ProposeTopicModal({
             const initialCatalog = defaultCatalogId || catalogs?.[0]?.id || undefined;
             setProjectCatalogId(initialCatalog);
             setMentorSearch('');
+            if (lockedMentor?.id) {
+                setMentorId(lockedMentor.id);
+            }
         }
-    }, [open, defaultCatalogId, catalogs]);
+    }, [open, defaultCatalogId, catalogs, lockedMentor?.id]);
 
     // If mentors list changes (e.g. catalog switched) and selected mentor is no longer present or is full, clear selection
     useEffect(() => {
+        if (lockedMentor?.id) {
+            setMentorId(lockedMentor.id);
+            return;
+        }
         if (!mentorId) return;
         const found = mentors.find((m) => Number(m.id) === Number(mentorId));
         if (!found || getQuotaStatus(found).isFull) {
             setMentorId(null);
         }
-    }, [mentors, mentorId]);
+    }, [mentors, mentorId, lockedMentor?.id]);
+
+    const effectiveMentors = useMemo(() => {
+        if (!lockedMentor?.id) return mentors;
+        const matched = mentors.find((m) => Number(m.id) === Number(lockedMentor.id));
+        if (matched) return [matched];
+        return [lockedMentor];
+    }, [mentors, lockedMentor]);
 
     const filteredMentors = useMemo(() => {
         const query = mentorSearch.trim().toLowerCase();
-        const list = mentors.filter((m) => {
+        const list = effectiveMentors.filter((m) => {
             if (!query) return true;
             const areas = Array.isArray(m.expertiseAreas) ? m.expertiseAreas : [];
             const fullName = (m.fullName || '').toLowerCase();
@@ -152,18 +167,17 @@ export default function ProposeTopicModal({
             );
         });
 
-        // Show available mentors first, full mentors after
         return [...list].sort((a, b) => {
             const fullA = getQuotaStatus(a).isFull ? 1 : 0;
             const fullB = getQuotaStatus(b).isFull ? 1 : 0;
             if (fullA !== fullB) return fullA - fullB;
             return (a.fullName || '').localeCompare(b.fullName || '', 'vi');
         });
-    }, [mentors, mentorSearch]);
+    }, [effectiveMentors, mentorSearch]);
 
     const selectedMentor = useMemo(
-        () => mentors.find((m) => Number(m.id) === Number(mentorId)) || null,
-        [mentors, mentorId]
+        () => effectiveMentors.find((m) => Number(m.id) === Number(mentorId)) || lockedMentor || null,
+        [effectiveMentors, mentorId, lockedMentor]
     );
 
     const handleCatalogSelectChange = (val) => {
@@ -176,6 +190,7 @@ export default function ProposeTopicModal({
     };
 
     const handleSelectMentor = (mentor) => {
+        if (lockedMentor?.id) return;
         if (getQuotaStatus(mentor).isFull) return;
         setMentorId(mentor.id);
     };
@@ -207,7 +222,7 @@ export default function ProposeTopicModal({
             message.warning('Vui lòng chọn Giảng viên hướng dẫn ở cột bên phải.');
             return;
         }
-        if (selectedMentor && getQuotaStatus(selectedMentor).isFull) {
+        if (!lockedMentor?.id && selectedMentor && getQuotaStatus(selectedMentor).isFull) {
             message.warning('Giảng viên đã đủ chỉ tiêu hướng dẫn. Vui lòng chọn giảng viên khác.');
             return;
         }
@@ -351,17 +366,19 @@ export default function ProposeTopicModal({
                                 <div className="flex items-center justify-between gap-2 mb-3">
                                     <span className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-[#0F766E]">
                                         <CheckCircleFilled />
-                                        Giảng viên hướng dẫn đã chọn
+                                        {lockedMentor?.id ? 'GVHD được Viện phân công' : 'Giảng viên hướng dẫn đã chọn'}
                                     </span>
-                                    <Button
-                                        type="link"
-                                        size="small"
-                                        icon={<CloseCircleOutlined />}
-                                        onClick={() => setMentorId(null)}
-                                        className="!p-0 !h-auto text-slate-500 hover:!text-rose-600"
-                                    >
-                                        Bỏ chọn
-                                    </Button>
+                                    {!lockedMentor?.id && (
+                                        <Button
+                                            type="link"
+                                            size="small"
+                                            icon={<CloseCircleOutlined />}
+                                            onClick={() => setMentorId(null)}
+                                            className="!p-0 !h-auto text-slate-500 hover:!text-rose-600"
+                                        >
+                                            Bỏ chọn
+                                        </Button>
+                                    )}
                                 </div>
 
                                 <div className="flex items-start gap-3">
@@ -454,13 +471,19 @@ export default function ProposeTopicModal({
                             <div className="flex items-center gap-2">
                                 <TeamOutlined className="text-[#0F766E] text-base" />
                                 <h3 className="text-sm font-bold text-slate-800 m-0">
-                                    Chọn Giảng viên theo Chuyên môn
+                                    {lockedMentor?.id ? 'Giảng viên hướng dẫn được phân công' : 'Chọn Giảng viên theo Chuyên môn'}
                                 </h3>
                             </div>
                             <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">
                                 {filteredMentors.length} GVHD
                             </span>
                         </div>
+
+                        {lockedMentor?.id && (
+                            <div className="mb-3 rounded-lg bg-teal-50 border border-teal-200 px-3 py-2 text-xs text-teal-900">
+                                Viện đã phân công cố định GVHD cho bạn trong đợt gia hạn này. Hãy nhập tên đề tài đã thống nhất với giảng viên ở cột bên trái.
+                            </div>
+                        )}
 
                         {/* Search Input */}
                         <Input

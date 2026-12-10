@@ -16,6 +16,8 @@ import {
     DashboardOutlined,
     TeamOutlined,
     UserOutlined,
+    UserSwitchOutlined,
+    UserDeleteOutlined,
     FilterOutlined,
     ReloadOutlined,
 } from '@ant-design/icons';
@@ -28,6 +30,8 @@ import useAuthStore from '../../stores/authStore';
 import { extractProjectNameFromSemester, formatSemesterLabel } from '../../utils/semesterDisplay';
 import CoordinationOverviewTab from '../../components/coordination/CoordinationOverviewTab';
 import LecturerAssignmentTab from '../../components/coordination/LecturerAssignmentTab';
+import AdvisorAssignmentTab from '../../components/coordination/AdvisorAssignmentTab';
+import SemesterOptOutTab from '../../components/coordination/SemesterOptOutTab';
 import BulkAssignRosterModal from '../../components/coordination/BulkAssignRosterModal';
 
 const EMPTY_LIST = [];
@@ -81,10 +85,13 @@ export function ProjectEnrollmentPage({ embeddedSemesterId = null } = {}) {
     const isEmbeddedTabPermitted =
         (embeddedActiveTab === 'overview' && canAccessOverview) ||
         (embeddedActiveTab === 'students' && canAccessStudents) ||
-        (embeddedActiveTab === 'lecturers' && canAccessLecturers);
+        (embeddedActiveTab === 'lecturers' && canAccessLecturers) ||
+        (embeddedActiveTab === 'advisor-assignments' && (canAccessLecturers || canAccessStudents)) ||
+        (embeddedActiveTab === 'opt-outs' && (canAccessStudents || canAccessLecturers));
+    const validTabKeys = ['overview', 'students', 'lecturers', 'advisor-assignments', 'opt-outs'];
     const activeTab = isEmbedded
         ? (isEmbeddedTabPermitted ? embeddedActiveTab : defaultTab)
-        : ((rawTab && ['overview', 'students', 'lecturers'].includes(rawTab)) ? rawTab : defaultTab);
+        : ((rawTab && validTabKeys.includes(rawTab)) ? rawTab : defaultTab);
 
     const handleTabChange = (newTab) => {
         if (isEmbedded) {
@@ -700,6 +707,34 @@ export function ProjectEnrollmentPage({ embeddedSemesterId = null } = {}) {
                     catalogs={catalogs}
                     user={user}
 
+                />
+            ),
+        },
+        (canAccessLecturers || canAccessStudents) && {
+            key: 'advisor-assignments',
+            label: (
+                <span className="flex items-center gap-1.5 font-semibold text-sm">
+                    <UserSwitchOutlined /> Phân công GVHD cho SV
+                </span>
+            ),
+            children: (
+                <AdvisorAssignmentTab
+                    semesterId={filterSemesterId}
+                    user={user}
+                />
+            ),
+        },
+        (canAccessStudents || canAccessLecturers) && {
+            key: 'opt-outs',
+            label: (
+                <span className="flex items-center gap-1.5 font-semibold text-sm">
+                    <UserDeleteOutlined /> Không tham gia đợt
+                </span>
+            ),
+            children: (
+                <SemesterOptOutTab
+                    semesterId={filterSemesterId}
+                    user={user}
                 />
             ),
         },

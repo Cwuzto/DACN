@@ -212,6 +212,7 @@ function normalizeStudentFormLabels(text) {
 function buildStudentWorkState({
     registration = null,
     semester = null,
+    advisorAssignment = null,
     tasks = [],
     outline = null,
     bm02aRequests = null,
@@ -258,15 +259,38 @@ function buildStudentWorkState({
             semester.status && CLOSED_SEMESTER_STATUSES.has(semester.status)
         );
         const isDeadlinePassed = Boolean(deadlineDate && currentNow > deadlineDate);
-        const canAct = Boolean(
+        const isRegularCanAct = Boolean(
             semester.registrationOpen !== false && !isSemesterClosed && !isDeadlinePassed
         );
 
+        const assignDeadlineDate = toValidDate(advisorAssignment?.registrationDeadline);
+        const isAssignedGraceCanAct = Boolean(
+            !isRegularCanAct
+            && !isSemesterClosed
+            && advisorAssignment?.status === 'ASSIGNED'
+            && assignDeadlineDate
+            && currentNow <= assignDeadlineDate
+        );
+
+        const canAct = isRegularCanAct || isAssignedGraceCanAct;
+        const effectiveDueAt = isAssignedGraceCanAct ? advisorAssignment.registrationDeadline : regDeadline;
+
+        let itemTitle = 'Chọn và đăng ký đề tài';
         let description = 'Chọn một đề tài phù hợp và gửi nguyện vọng đến giảng viên hướng dẫn.';
-        if (!canAct) {
-            description = isDeadlinePassed
-                ? 'Đã quá hạn đăng ký đề tài trong đợt này.'
-                : 'Cổng đăng ký đề tài hiện đang đóng.';
+        if (isAssignedGraceCanAct) {
+            const mentorName = advisorAssignment?.mentor?.fullName
+                ? ` ${advisorAssignment.mentor.fullName}`
+                : '';
+            itemTitle = 'Đăng ký đề tài với GVHD được Viện phân công';
+            description = `Bạn đã được Viện phân công GVHD${mentorName}. Hãy liên hệ GVHD để thống nhất và đăng ký đề tài trước thời hạn.`;
+        } else if (!canAct) {
+            if (advisorAssignment?.status === 'ASSIGNED' && assignDeadlineDate && currentNow > assignDeadlineDate) {
+                description = 'Đã quá hạn đăng ký đề tài sau phân công giảng viên hướng dẫn.';
+            } else {
+                description = isDeadlinePassed
+                    ? 'Đã quá hạn đăng ký đề tài trong đợt này.'
+                    : 'Cổng đăng ký đề tài hiện đang đóng.';
+            }
         }
 
         const workItems = [];
@@ -277,11 +301,13 @@ function buildStudentWorkState({
             const item = {
                 id: 'register-topic',
                 kind: 'REGISTER_TOPIC',
-                title: 'Chọn và đăng ký đề tài',
+                title: itemTitle,
                 description,
                 bucket: 'READY',
-                openAt: semester.startDate || null,
-                dueAt: regDeadline,
+                openAt: isAssignedGraceCanAct
+                    ? (advisorAssignment?.assignedAt || semester.registrationDeadline || semester.startDate || null)
+                    : (semester.startDate || null),
+                dueAt: effectiveDueAt,
                 target: '/student/topics',
                 canAct: true,
                 sourceStatus: null,
@@ -307,7 +333,7 @@ function buildStudentWorkState({
                 kind: 'REGISTER_TOPIC',
                 title: 'Chưa thể đăng ký đề tài',
                 description,
-                dueAt: regDeadline,
+                dueAt: effectiveDueAt,
                 target: null,
                 sourceStatus: null,
                 canAct: false,

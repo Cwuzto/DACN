@@ -67,26 +67,96 @@ const getDbClient = (options) => {
 
 /**
  * Đếm số lượng hồ sơ đồ án đang chiếm quota của GVHD trong đợt đồ án
+ * (bao gồm cả sinh viên đã được Viện phân công GVHD ở trạng thái ASSIGNED nhưng chưa chọn đề tài,
+ * có dedupe theo studentId để không đếm trùng).
  */
 const countActiveOccupiedMentoredTopics = async (mentorId, semesterId, options = {}) => {
     const db = getDbClient(options);
-    if (!db?.topicRegistration?.count) return 0;
+    if (!db?.topicRegistration) return 0;
 
     const statuses = options.includePending
         ? Array.from(new Set([...ACTIVE_MENTOR_OCCUPANCY_STATUSES, 'PENDING']))
         : ACTIVE_MENTOR_OCCUPANCY_STATUSES;
 
+    const mentorIdInt = Number(mentorId);
+    const semesterIdInt = semesterId ? Number(semesterId) : null;
+    const excludeStudentId = options.excludeStudentId != null ? Number(options.excludeStudentId) : null;
+
     const where = {
-        topic: { mentorId: Number(mentorId) },
+        topic: { mentorId: mentorIdInt },
         status: { in: statuses },
     };
 
-    if (semesterId) {
-        where.semesterId = Number(semesterId);
-        where.topic.semesterId = Number(semesterId);
+    if (semesterIdInt) {
+        where.semesterId = semesterIdInt;
+        where.topic.semesterId = semesterIdInt;
     }
 
-    return await db.topicRegistration.count({ where });
+    const canDedupeWithAdvisorAssignments = Boolean(
+        db?.topicRegistration?.findMany
+        && (db?.studentAdvisorAssignment?.findMany || excludeStudentId !== null),
+    );
+
+    let regRows = null;
+    if (canDedupeWithAdvisorAssignments) {
+        regRows = await db.topicRegistration.findMany({
+            where,
+            select: { studentId: true },
+        });
+    }
+
+    if (Array.isArray(regRows)) {
+        const occupiedKeys = new Set(
+            regRows.map((r, idx) => (
+                r?.studentId != null
+                    ? `stu:${r.studentId}`
+                    : `row:${r?.id ?? idx}`
+            )),
+        );
+
+        if (db?.studentAdvisorAssignment?.findMany) {
+            const assignWhere = {
+                mentorId: mentorIdInt,
+                status: 'ASSIGNED',
+                ...(semesterIdInt ? { semesterId: semesterIdInt } : {}),
+            };
+            const assignRows = await db.studentAdvisorAssignment.findMany({
+                where: assignWhere,
+                select: { studentId: true },
+            });
+            if (Array.isArray(assignRows)) {
+                for (const row of assignRows) {
+                    if (row?.studentId != null) {
+                        occupiedKeys.add(`stu:${row.studentId}`);
+                    }
+                }
+            }
+        }
+
+        if (excludeStudentId !== null) {
+            occupiedKeys.delete(`stu:${excludeStudentId}`);
+        }
+
+        return occupiedKeys.size;
+    }
+
+    if (!db.topicRegistration.count) return 0;
+    const baseCount = await db.topicRegistration.count({ where });
+    let extraAssignedCount = 0;
+    if (db?.studentAdvisorAssignment?.findMany) {
+        const assignRows = await db.studentAdvisorAssignment.findMany({
+            where: {
+                mentorId: mentorIdInt,
+                status: 'ASSIGNED',
+                ...(semesterIdInt ? { semesterId: semesterIdInt } : {}),
+            },
+            select: { studentId: true },
+        });
+        if (Array.isArray(assignRows)) {
+            extraAssignedCount = assignRows.filter((row) => row?.studentId !== excludeStudentId).length;
+        }
+    }
+    return Math.max(0, Number(baseCount || 0) + extraAssignedCount);
 };
 
 /**

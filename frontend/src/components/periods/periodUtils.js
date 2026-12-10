@@ -53,6 +53,17 @@ export const validatePeriodTimeline = ({
         };
     }
 
+    if (startDate && registrationDeadline) {
+        const exactStart = dayjs(startDate);
+        const exactReg = dayjs(registrationDeadline);
+        if (exactStart.isValid() && exactReg.isValid() && !exactReg.isAfter(exactStart)) {
+            return {
+                passed: false,
+                message: 'Thời điểm kết thúc đăng ký đề tài phải sau thời điểm bắt đầu đợt.',
+            };
+        }
+    }
+
     if (regMs === null) {
         return {
             passed: false,
@@ -181,12 +192,25 @@ export const getToggleWindowWarning = (periodOrSemester) => {
     return null;
 };
 
+export const computeAssignedDeadlineDayjs = (registrationDeadline, days = 5) => {
+    if (!registrationDeadline) return null;
+    const d = dayjs.isDayjs(registrationDeadline) ? registrationDeadline : dayjs(registrationDeadline);
+    if (!d.isValid()) return null;
+    const n = Number.isInteger(Number(days)) && Number(days) >= 1 ? Number(days) : 5;
+    return d.add(n, 'day').hour(23).minute(59).second(59).millisecond(0);
+};
+
 export const buildPeriodMilestones = (semester) => {
     if (!semester) return [];
     const formatDate = (val) => (val ? new Date(val).toLocaleDateString('vi-VN') : '');
+    const formatDateTime = (val) => {
+        if (!val) return '';
+        const d = dayjs(val);
+        return d.isValid() ? d.format('DD/MM/YYYY HH:mm') : '';
+    };
     return [
         { title: 'Bắt đầu', date: formatDate(semester.startDate) },
-        { title: 'Hạn đăng ký', date: formatDate(semester.registrationDeadline) },
+        { title: 'Hạn đăng ký', date: formatDateTime(semester.registrationDeadline) },
         { title: 'Báo cáo giữa kỳ', date: formatDate(semester.midtermReportDate) },
         { title: 'Bảo vệ', date: formatDate(semester.defenseDate) },
         { title: 'Kết thúc', date: formatDate(semester.endDate) },

@@ -1,18 +1,24 @@
 import { useState, useMemo, useCallback, useEffect } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
+    Alert,
     Modal,
     Button,
     Input,
     Popconfirm,
+    Space,
     Tabs,
+    Tag,
     message,
 } from 'antd';
-import { PlusOutlined, DeleteOutlined, AppstoreOutlined, BulbOutlined, ReloadOutlined, LockOutlined, ArrowLeftOutlined, FileTextOutlined, ExclamationCircleOutlined, ClockCircleOutlined } from '@ant-design/icons';
+import { PlusOutlined, DeleteOutlined, AppstoreOutlined, BulbOutlined, ReloadOutlined, LockOutlined, ArrowLeftOutlined, FileTextOutlined, ExclamationCircleOutlined, ClockCircleOutlined, StopOutlined, UserSwitchOutlined } from '@ant-design/icons';
 import dayjs from 'dayjs';
 import { topicService } from '../../services/topicService';
 import registrationService from '../../services/registrationService';
 import { semesterService } from '../../services/semesterService';
+import advisorAssignmentService from '../../services/advisorAssignmentService';
+import semesterOptOutService from '../../services/semesterOptOutService';
 import useAuthStore from '../../stores/authStore';
 import { queryKeys } from '../../query/queryKeys';
 import { useSemesters } from '../../queries/semesterQueries';
@@ -21,6 +27,7 @@ import { useStudentRegistration, useMyProjectEnrollments } from '../../queries/r
 import { useStudentRegistrationMutation, useWithdrawRegistrationMutation } from '../../queries/studentDashboardQueries';
 import QueryPanel from '../../components/common/QueryPanel';
 import ProposeTopicModal from '../../components/topics/ProposeTopicModal';
+import OptOutRequestModal from '../../components/student/OptOutRequestModal';
 import useMobileViewport from '../../hooks/useMobileViewport';
 import { formatSemesterLabel } from '../../utils/semesterDisplay';
 
@@ -84,6 +91,8 @@ export default function TopicListPage() {
     const [withdrawing, setWithdrawing] = useState(false);
     const [submittingPropose, setSubmittingPropose] = useState(false);
     const [proposeCatalogId, setProposeCatalogId] = useState(null);
+    const [optOutModalOpen, setOptOutModalOpen] = useState(false);
+    const queryClient = useQueryClient();
 
     // Semesters query
     const semestersQuery = useSemesters(scope);
@@ -148,39 +157,118 @@ export default function TopicListPage() {
     const registrationQuery = useStudentRegistration(scope, { semesterId: effectiveSemesterId }, Boolean(effectiveSemesterId));
     const myRegistration = registrationQuery.data?.data || null;
 
+    // Advisor assignment (grace window +5 days) & Opt-out requests
+    const myAdvisorQuery = useQuery({
+        queryKey: [...scope, 'advisor-assignments', 'me', effectiveSemesterId],
+        queryFn: () => advisorAssignmentService.getMyAssignment({ semesterId: effectiveSemesterId }),
+        enabled: Boolean(effectiveSemesterId),
+        select: (res) => res?.data || null,
+    });
+    const advisorAccess = myAdvisorQuery.data?.access || null;
+    const advisorAssignment = myAdvisorQuery.data?.assignment || null;
+    const isAssignedGrace = Boolean(
+        advisorAccess?.mode === 'ASSIGNED_GRACE' && advisorAccess?.assignedMentorId,
+    );
+    const assignedMentor = advisorAssignment?.mentor || null;
+
+    const myOptOutQuery = useQuery({
+        queryKey: [...scope, 'semester-opt-outs', 'me'],
+        queryFn: () => semesterOptOutService.getMyRequests(),
+        enabled: Boolean(user?.id),
+        select: (res) => res?.data || [],
+    });
+    const optOutRequests = useMemo(() => myOptOutQuery.data || [], [myOptOutQuery.data]);
+    const currentOptOut = useMemo(() => {
+        if (effectiveSemesterId) {
+            return optOutRequests.find((r) => Number(r.semesterId) === Number(effectiveSemesterId)) || null;
+        }
+        return optOutRequests[0] || null;
+    }, [optOutRequests, effectiveSemesterId]);
+
+    const createOptOutMutation = useMutation({
+        mutationFn: (reason) => semesterOptOutService.createRequest({
+            semesterId: effectiveSemesterId || currentSemesterId,
+            reason,
+        }),
+        onSuccess: (res) => {
+            message.success(res?.message || 'Đã gửi thông báo không tham gia đợt về Viện.');
+            setOptOutModalOpen(false);
+            queryClient.invalidateQueries({ queryKey: [...scope, 'semester-opt-outs'] });
+        },
+        onError: (err) => {
+            message.error(err?.message || 'Không thể gửi thông báo không tham gia đợt.');
+        },
+    });
+
+    const withdrawOptOutMutation = useMutation({
+        mutationFn: (id) => semesterOptOutService.withdrawRequest(id),
+        onSuccess: (res) => {
+            message.success(res?.message || 'Đã rút lại thông báo không tham gia đợt.');
+            queryClient.invalidateQueries({ queryKey: [...scope, 'semester-opt-outs'] });
+        },
+        onError: (err) => {
+            message.error(err?.message || 'Không thể rút lại thông báo.');
+        },
+    });
+
     // Mutations
     const registrationMutation = useStudentRegistrationMutation(scope);
     const withdrawMutation = useWithdrawRegistrationMutation(scope, myRegistration?.id);
     const topicMutation = useTopicMutation(scope);
 
     const getRegistrationWindowState = useCallback(() => {
+        if (currentOptOut?.status === 'APPROVED') {
+            return {
+                canRegister: false,
+                mode: 'OPTED_OUT',
+                reason: 'Bạn đã được Viện xác nhận không tham gia đợt BCTN này.',
+            };
+        }
+        if (myRegistration?.status && !['PENDING', 'APPROVED', 'REJECTED', 'WITHDRAWN'].includes(myRegistration.status)) {
+            return {
+                canRegister: false,
+                mode: 'LOCKED',
+                reason: 'Hồ sơ của bạn đã chuyển sang giai đoạn thực hiện đề tài, không thể tìm hoặc đăng ký lại.',
+            };
+        }
+        if (isAssignedGrace) {
+            return {
+                canRegister: true,
+                mode: 'ASSIGNED_GRACE',
+                deadline: advisorAccess?.deadline,
+                assignedMentor,
+                reason: '',
+            };
+        }
         if (!currentSemester) {
-            return { canRegister: false, reason: 'Chưa có học kỳ hoạt động để đăng ký.' };
+            return { canRegister: false, mode: 'CLOSED', reason: 'Chưa có học kỳ hoạt động để đăng ký.' };
+        }
+        if (advisorAccess?.mode === 'EXPIRED') {
+            return {
+                canRegister: false,
+                mode: 'EXPIRED',
+                reason: advisorAccess.reason || 'Đã quá hạn đăng ký đề tài sau khi Viện phân công GVHD.',
+            };
         }
         if (currentSemester.status && currentSemester.status !== 'REGISTRATION') {
             return {
                 canRegister: false,
+                mode: 'CLOSED',
                 reason: 'Học kỳ hiện tại không ở giai đoạn đăng ký đề tài.',
             };
         }
         if (!currentSemester.registrationOpen) {
-            return { canRegister: false, reason: 'Học kỳ này hiện đang đóng đăng ký đề tài.' };
+            return { canRegister: false, mode: 'CLOSED', reason: 'Học kỳ này hiện đang đóng đăng ký đề tài.' };
         }
         const now = new Date();
         if (currentSemester.startDate && now < new Date(currentSemester.startDate)) {
-            return { canRegister: false, reason: 'Chưa đến thời gian mở đợt đăng ký.' };
+            return { canRegister: false, mode: 'CLOSED', reason: 'Chưa đến thời gian mở đợt đăng ký.' };
         }
         if (currentSemester.registrationDeadline && now > new Date(currentSemester.registrationDeadline)) {
-            return { canRegister: false, reason: 'Đợt đăng ký đề tài đã kết thúc.' };
+            return { canRegister: false, mode: 'CLOSED', reason: 'Đợt đăng ký đề tài đã kết thúc.' };
         }
-        if (myRegistration?.status && !['PENDING', 'APPROVED', 'REJECTED'].includes(myRegistration.status)) {
-            return {
-                canRegister: false,
-                reason: 'Hồ sơ của bạn đã chuyển sang giai đoạn thực hiện đề tài, không thể tìm hoặc đăng ký lại.',
-            };
-        }
-        return { canRegister: true, reason: '' };
-    }, [currentSemester, myRegistration?.status]);
+        return { canRegister: true, mode: 'REGULAR', reason: '' };
+    }, [currentSemester, myRegistration?.status, isAssignedGrace, advisorAccess, assignedMentor, currentOptOut?.status]);
 
     // Filter logic
     const filteredTopics = useMemo(() => {
@@ -210,8 +298,12 @@ export default function TopicListPage() {
     }, [topics, searchText, filterStatus, filterSavedOnly, savedIds]);
 
     const availableTopics = useMemo(
-        () => filteredTopics.filter((t) => t.proposedById !== user?.id && t.status === 'APPROVED'),
-        [filteredTopics, user?.id]
+        () => filteredTopics.filter((t) => (
+            t.proposedById !== user?.id
+            && t.status === 'APPROVED'
+            && (!isAssignedGrace || !assignedMentor?.id || Number(t.mentorId) === Number(assignedMentor.id))
+        )),
+        [filteredTopics, user?.id, isAssignedGrace, assignedMentor?.id]
     );
 
     const myProposedTopics = useMemo(
@@ -269,14 +361,27 @@ export default function TopicListPage() {
         }
     }, [searchParams, setSearchParams, handleViewDetail, myProposedTopics]);
 
-    const hasExistingRegistration = Boolean(myRegistration && myRegistration.status !== 'REJECTED');
+    const hasExistingRegistration = Boolean(
+        myRegistration && !['REJECTED', 'WITHDRAWN', 'DROPPED'].includes(myRegistration.status),
+    );
+    const hasApprovedOrFurtherTopic = Boolean(
+        myRegistration && !['PENDING', 'REJECTED', 'WITHDRAWN', 'DROPPED'].includes(myRegistration.status),
+    );
+    const hasActiveEnrollment = myProjectEnrollments.length > 0;
+    const canSubmitOptOut = Boolean(
+        (effectiveSemesterId || currentSemesterId)
+        && hasActiveEnrollment
+        && !hasApprovedOrFurtherTopic
+        && currentOptOut?.status !== 'PENDING'
+        && currentOptOut?.status !== 'APPROVED',
+    );
     const isRegistrationRejected = myRegistration?.status === 'REJECTED';
     const myPendingProposal = useMemo(() => {
         return topics.find((t) => t.proposedById === user?.id && t.status === 'PENDING');
     }, [topics, user?.id]);
     const registrationWindow = getRegistrationWindowState();
     const isRegistrationBlocked = !registrationWindow.canRegister;
-    const isPageLocked = !semestersQuery.isPending && isRegistrationBlocked;
+    const isPageLocked = !semestersQuery.isPending && !myAdvisorQuery.isLoading && isRegistrationBlocked;
 
     const handleCancelProposal = (proposalId) => {
         Modal.confirm({
@@ -397,18 +502,40 @@ export default function TopicListPage() {
     if (isPageLocked) {
         return (
             <div data-od-id="view-topics-locked" className="sub-view flex items-center justify-center min-h-[65vh] p-4 sm:p-6">
-                <div className="max-w-lg w-full bg-white rounded-2xl border border-slate-200 shadow-sm p-5 sm:p-8 text-center">
-                    <div className="w-16 h-16 rounded-2xl bg-amber-50 border border-amber-200 text-amber-600 flex items-center justify-center mx-auto mb-5 text-2xl">
+                <div className="max-w-lg w-full bg-white rounded-2xl border border-slate-200 shadow-sm p-5 sm:p-8 text-center space-y-4">
+                    <div className="w-16 h-16 rounded-2xl bg-amber-50 border border-amber-200 text-amber-600 flex items-center justify-center mx-auto text-2xl">
                         <LockOutlined />
                     </div>
                     <h2 className="text-lg font-bold text-slate-900 m-0">
-                        Đang không phải giai đoạn đăng ký đề tài, vui lòng quay lại sau
+                        {currentOptOut?.status === 'APPROVED'
+                            ? 'Bạn đã được Viện xác nhận không tham gia đợt BCTN này'
+                            : 'Đang không phải giai đoạn đăng ký đề tài, vui lòng quay lại sau'}
                     </h2>
-                    <p className="text-sm text-slate-500 mt-2.5 mb-6 leading-relaxed">
-                        {registrationWindow.reason || 'Cổng tìm kiếm và đăng ký đề tài hiện đang tạm khóa ngoài thời gian quy định.'}
-                        {currentSemester?.name ? ` (${formatSemesterLabel(currentSemester)})` : ''}
+                    <p className="text-sm text-slate-500 leading-relaxed m-0">
+                        {currentOptOut?.status === 'APPROVED'
+                            ? `Thông báo không tham gia đợt ${currentOptOut.semester?.name || ''} đã được Viện duyệt và cập nhật lại danh sách.`
+                            : (registrationWindow.reason || 'Cổng tìm kiếm và đăng ký đề tài hiện đang tạm khóa ngoài thời gian quy định.')}
+                        {currentOptOut?.status !== 'APPROVED' && currentSemester?.name ? ` (${formatSemesterLabel(currentSemester)})` : ''}
                     </p>
-                    <div className="flex flex-wrap items-center justify-center gap-3">
+                    {currentOptOut?.status === 'PENDING' && (
+                        <Alert
+                            type="info"
+                            showIcon
+                            className="text-left"
+                            message="Bạn đã gửi thông báo không tham gia đợt (đang chờ Viện xử lý)"
+                            description={`Lý do: ${currentOptOut.reason}`}
+                            action={
+                                <Button
+                                    size="small"
+                                    loading={withdrawOptOutMutation.isPending}
+                                    onClick={() => withdrawOptOutMutation.mutate(currentOptOut.id)}
+                                >
+                                    Rút lại thông báo
+                                </Button>
+                            }
+                        />
+                    )}
+                    <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
                         <Button
                             type="primary"
                             icon={<ArrowLeftOutlined />}
@@ -426,14 +553,96 @@ export default function TopicListPage() {
                                 Công việc & Nộp bài
                             </Button>
                         )}
+                        {canSubmitOptOut && (
+                            <Button
+                                danger
+                                icon={<StopOutlined />}
+                                className="min-h-[40px] sm:min-h-0"
+                                onClick={() => setOptOutModalOpen(true)}
+                            >
+                                Báo không tham gia đợt này
+                            </Button>
+                        )}
                     </div>
                 </div>
+                <OptOutRequestModal
+                    open={optOutModalOpen}
+                    onCancel={() => setOptOutModalOpen(false)}
+                    onSubmit={async (reason) => {
+                        try {
+                            await createOptOutMutation.mutateAsync(reason);
+                            return true;
+                        } catch {
+                            return false;
+                        }
+                    }}
+                    submitting={createOptOutMutation.isPending}
+                    semesterName={currentSemester?.name || ''}
+                />
             </div>
         );
     }
 
     return (
         <div data-od-id="view-topics" className="sub-view p-3 sm:p-6 lg:px-8">
+            {isAssignedGrace && assignedMentor && (
+                <Alert
+                    type="info"
+                    showIcon
+                    icon={<UserSwitchOutlined />}
+                    className="mb-4"
+                    message={
+                        <div className="flex flex-wrap items-center gap-2">
+                            <span className="font-bold">Viện đã phân công GVHD cho bạn (cửa sổ đăng ký 5 ngày)</span>
+                            {registrationWindow.deadline && (
+                                <Tag color="processing">
+                                    Hạn chót: {dayjs(registrationWindow.deadline).format('DD/MM/YYYY HH:mm')}
+                                </Tag>
+                            )}
+                        </div>
+                    }
+                    description={
+                        <div className="text-xs sm:text-sm space-y-1 mt-1">
+                            <div>
+                                Giảng viên hướng dẫn: <strong>{assignedMentor.fullName}</strong> ({assignedMentor.code})
+                                {assignedMentor.email ? ` · Email: ${assignedMentor.email}` : ''}
+                                {assignedMentor.phone ? ` · SĐT: ${assignedMentor.phone}` : ''}
+                            </div>
+                            <div className="text-slate-600">
+                                Hãy liên hệ giảng viên trên để thống nhất đề tài, sau đó chọn đề tài có sẵn của giảng viên hoặc bấm <strong>Đề xuất đề tài đã thống nhất</strong> trước thời hạn.
+                            </div>
+                        </div>
+                    }
+                />
+            )}
+
+            {currentOptOut && (
+                <Alert
+                    type={currentOptOut.status === 'APPROVED' ? 'success' : currentOptOut.status === 'REJECTED' ? 'error' : 'warning'}
+                    showIcon
+                    className="mb-4"
+                    message={
+                        currentOptOut.status === 'PENDING'
+                            ? 'Thông báo không tham gia đợt BCTN đang chờ Viện xử lý'
+                            : currentOptOut.status === 'APPROVED'
+                            ? 'Viện đã xác nhận bạn không tham gia đợt BCTN này'
+                            : currentOptOut.status === 'REJECTED'
+                            ? 'Thông báo không tham gia đợt chưa được Viện chấp thuận'
+                            : 'Bạn đã rút lại thông báo không tham gia đợt'
+                    }
+                    description={`Lý do: ${currentOptOut.reason}${currentOptOut.reviewNote ? ` · Phản hồi Viện: ${currentOptOut.reviewNote}` : ''}`}
+                    action={currentOptOut.status === 'PENDING' ? (
+                        <Button
+                            size="small"
+                            loading={withdrawOptOutMutation.isPending}
+                            onClick={() => withdrawOptOutMutation.mutate(currentOptOut.id)}
+                        >
+                            Rút lại thông báo
+                        </Button>
+                    ) : null}
+                />
+            )}
+
             {/* Registration Window Notice Banner */}
             <div
                 style={{
@@ -497,49 +706,62 @@ export default function TopicListPage() {
                         </div>
                     </div>
                 </div>
-                {myPendingProposal ? (
-                    <Button
-                        danger
-                        size={isMobile ? 'middle' : 'small'}
-                        icon={<DeleteOutlined />}
-                        className="min-h-[40px] sm:min-h-0"
-                        onClick={() => handleCancelProposal(myPendingProposal.id)}
-                    >
-                        Hủy đề xuất đề tài
-                    </Button>
-                ) : myRegistration?.status === 'PENDING' ? (
-                    <Popconfirm
-                        title="Hủy đăng ký đề tài?"
-                        description="Đơn đăng ký đang chờ duyệt sẽ bị hủy và bạn có thể chọn đăng ký đề tài khác."
-                        okText="Hủy đăng ký"
-                        cancelText="Quay lại"
-                        okButtonProps={{ danger: true }}
-                        onConfirm={handleWithdrawPendingRegistration}
-                    >
+                <Space wrap>
+                    {myPendingProposal ? (
                         <Button
                             danger
                             size={isMobile ? 'middle' : 'small'}
                             icon={<DeleteOutlined />}
                             className="min-h-[40px] sm:min-h-0"
-                            loading={withdrawing}
+                            onClick={() => handleCancelProposal(myPendingProposal.id)}
                         >
-                            Hủy đăng ký
+                            Hủy đề xuất đề tài
                         </Button>
-                    </Popconfirm>
-                ) : !hasExistingRegistration ? (
-                    <Button
-                        type="primary"
-                        size={isMobile ? 'middle' : 'small'}
-                        icon={<PlusOutlined />}
-                        className="min-h-[40px] sm:min-h-0"
-                        onClick={() => {
-                            setProposeCatalogId(effectiveCatalogId);
-                            setProposeModalOpen(true);
-                        }}
-                    >
-                        Đề xuất đề tài tự do
-                    </Button>
-                ) : null}
+                    ) : myRegistration?.status === 'PENDING' ? (
+                        <Popconfirm
+                            title="Hủy đăng ký đề tài?"
+                            description="Đơn đăng ký đang chờ duyệt sẽ bị hủy và bạn có thể chọn đăng ký đề tài khác."
+                            okText="Hủy đăng ký"
+                            cancelText="Quay lại"
+                            okButtonProps={{ danger: true }}
+                            onConfirm={handleWithdrawPendingRegistration}
+                        >
+                            <Button
+                                danger
+                                size={isMobile ? 'middle' : 'small'}
+                                icon={<DeleteOutlined />}
+                                className="min-h-[40px] sm:min-h-0"
+                                loading={withdrawing}
+                            >
+                                Hủy đăng ký
+                            </Button>
+                        </Popconfirm>
+                    ) : !hasExistingRegistration ? (
+                        <Button
+                            type="primary"
+                            size={isMobile ? 'middle' : 'small'}
+                            icon={<PlusOutlined />}
+                            className="min-h-[40px] sm:min-h-0"
+                            onClick={() => {
+                                setProposeCatalogId(effectiveCatalogId);
+                                setProposeModalOpen(true);
+                            }}
+                        >
+                            {isAssignedGrace ? 'Đề xuất đề tài đã thống nhất' : 'Đề xuất đề tài tự do'}
+                        </Button>
+                    ) : null}
+                    {canSubmitOptOut && (
+                        <Button
+                            danger
+                            size={isMobile ? 'middle' : 'small'}
+                            icon={<StopOutlined />}
+                            className="min-h-[40px] sm:min-h-0"
+                            onClick={() => setOptOutModalOpen(true)}
+                        >
+                            Báo không tham gia đợt này
+                        </Button>
+                    )}
+                </Space>
             </div>
 
             {/* Catalog Toolbar & Filters */}
@@ -1015,6 +1237,22 @@ export default function TopicListPage() {
                 onCatalogChange={(nextCatalogId) => setProposeCatalogId(nextCatalogId)}
                 mentors={mentors}
                 mentorsLoading={mentorsQuery.isLoading || mentorsQuery.isFetching}
+                semesterName={currentSemester?.name || ''}
+                lockedMentor={isAssignedGrace ? assignedMentor : null}
+            />
+
+            <OptOutRequestModal
+                open={optOutModalOpen}
+                onCancel={() => setOptOutModalOpen(false)}
+                onSubmit={async (reason) => {
+                    try {
+                        await createOptOutMutation.mutateAsync(reason);
+                        return true;
+                    } catch {
+                        return false;
+                    }
+                }}
+                submitting={createOptOutMutation.isPending}
                 semesterName={currentSemester?.name || ''}
             />
         </div>

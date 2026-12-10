@@ -812,9 +812,41 @@ const getStudentDashboard = async (req, res, next) => {
         }
 
         if (!registration) {
+            const advisorAssignment = (activeSemester?.id && prisma.studentAdvisorAssignment?.findUnique)
+                ? await prisma.studentAdvisorAssignment.findUnique({
+                    where: {
+                        studentId_semesterId: {
+                            studentId,
+                            semesterId: activeSemester.id,
+                        },
+                    },
+                    include: {
+                        mentor: {
+                            select: {
+                                id: true,
+                                fullName: true,
+                                code: true,
+                                academicTitle: true,
+                                email: true,
+                                phone: true,
+                                department: true,
+                            },
+                        },
+                    },
+                })
+                : null;
+
+            const optOutRequest = (activeSemester?.id && prisma.semesterOptOutRequest?.findFirst)
+                ? await prisma.semesterOptOutRequest.findFirst({
+                    where: { studentId, semesterId: activeSemester.id },
+                    orderBy: { createdAt: 'desc' },
+                })
+                : null;
+
             const workState = buildStudentWorkState({
                 registration: null,
                 semester: activeSemester,
+                advisorAssignment,
                 tasks: [],
                 allowedActions: [],
                 now: new Date(),
@@ -825,13 +857,15 @@ const getStudentDashboard = async (req, res, next) => {
                 data: {
                     hasRegistration: false,
                     activeSemester,
+                    advisorAssignment,
+                    optOutRequest,
                     registrationDetails: null,
                     registration: null,
                     topic: null,
                     tasks: [],
                     meetingLogsCount: 0,
                     mentorScore: null,
-                    mentorFullName: null,
+                    mentorFullName: advisorAssignment?.status === 'ASSIGNED' ? (advisorAssignment.mentor?.fullName || null) : null,
                     taskStatus: null,
                     upcomingDeadlines: [],
                     workItems: workState.workItems,

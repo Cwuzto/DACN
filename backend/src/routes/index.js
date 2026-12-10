@@ -28,6 +28,8 @@ const reportRoutes = require('./reportRoutes');
 const storedAssetRoutes = require('./storedAssetRoutes');
 const instituteOperationsRoutes = require('./instituteOperationsRoutes');
 const masterDataRoutes = require('./masterDataRoutes');
+const advisorAssignmentRoutes = require('./advisorAssignmentRoutes');
+const semesterOptOutRoutes = require('./semesterOptOutRoutes');
 
 // Đăng ký routes
 router.use('/assets', storedAssetRoutes);
@@ -56,6 +58,8 @@ router.use('/lecturer-assignments', lecturerAssignmentRoutes);
 router.use('/reports', reportRoutes);
 router.use('/institute', instituteOperationsRoutes);
 router.use('/master-data', masterDataRoutes);
+router.use('/advisor-assignments', advisorAssignmentRoutes);
+router.use('/semester-opt-outs', semesterOptOutRoutes);
 router.use('/', meetingLogRoutes);
 
 // Health check

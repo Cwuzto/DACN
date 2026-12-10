@@ -267,7 +267,7 @@ export default function PeriodFormModal({
                 academicYear: `${currentYear}-${currentYear + 1}`,
             }),
             startDate: today,
-            registrationDeadline: today.add(14, 'day'),
+            registrationDeadline: today.add(14, 'day').hour(23).minute(59).second(0).millisecond(0),
             outlineSubmissionOpenAt: today.add(15, 'day'),
             outlineSubmissionDeadline: today.add(30, 'day'),
             bm03MidtermEvaluationOpenAt: today.add(50, 'day'),
@@ -725,19 +725,29 @@ export default function PeriodFormModal({
                     <Col xs={24} sm={12}>
                         <Form.Item
                             name="registrationDeadline"
-                            label="Ngày đóng đăng ký đề tài"
+                            label="Thời điểm kết thúc đăng ký đề tài"
                             dependencies={['startDate', 'endDate', 'midtermReportDate', 'defenseDate']}
+                            extra={(() => {
+                                const graceDays = initialPeriod?.rawData?.assignedTopicRegistrationDays
+                                    ?? initialPeriod?.assignedTopicRegistrationDays
+                                    ?? 5;
+                                return watchedRegistrationDeadline
+                                    ? `Hạn SV được phân công GVHD đăng ký đề tài (+${graceDays} ngày): ${watchedRegistrationDeadline.add(graceDays, 'day').format('DD/MM/YYYY')} 23:59`
+                                    : 'Chọn ngày và giờ:phút kết thúc đăng ký.';
+                            })()}
                             rules={[
-                                { required: true, message: 'Chọn ngày' },
+                                { required: true, message: 'Chọn ngày giờ kết thúc đăng ký' },
                                 ({ getFieldValue }) => ({
                                     validator(_, value) {
                                         if (!value) return Promise.resolve();
                                         const v = value.startOf('day');
-                                        const start = getFieldValue('startDate')?.startOf('day');
+                                        const startRaw = getFieldValue('startDate');
+                                        const start = startRaw?.startOf('day');
                                         const end = getFieldValue('endDate')?.startOf('day');
                                         const midterm = getFieldValue('midtermReportDate')?.startOf('day');
                                         const defense = getFieldValue('defenseDate')?.startOf('day');
                                         if (start && v.isBefore(start)) return Promise.reject(new Error('Không được trước ngày bắt đầu đợt'));
+                                        if (startRaw && !value.isAfter(startRaw)) return Promise.reject(new Error('Thời điểm kết thúc đăng ký phải sau thời điểm bắt đầu đợt'));
                                         if (end && v.isAfter(end)) return Promise.reject(new Error('Không được sau ngày kết thúc đợt'));
                                         if (midterm && v.isAfter(midterm)) return Promise.reject(new Error('Phải trước hoặc bằng hạn nộp báo cáo giữa kỳ'));
                                         if (defense && v.isAfter(defense)) return Promise.reject(new Error('Phải trước hoặc bằng ngày dự kiến bảo vệ'));
@@ -746,7 +756,12 @@ export default function PeriodFormModal({
                                 }),
                             ]}
                         >
-                            <DatePicker format="DD/MM/YYYY" style={{ width: '100%' }} disabledDate={getDisabledDateForField('registrationDeadline')} />
+                            <DatePicker
+                                showTime={{ format: 'HH:mm', defaultOpenValue: dayjs('23:59', 'HH:mm') }}
+                                format="DD/MM/YYYY HH:mm"
+                                style={{ width: '100%' }}
+                                disabledDate={getDisabledDateForField('registrationDeadline')}
+                            />
                         </Form.Item>
                     </Col>
                     <Col xs={24} sm={12}>
@@ -841,8 +856,18 @@ export default function PeriodFormModal({
                         <Form.Item
                             name="outlineSubmissionDeadline"
                             label="Hạn nộp đề cương chi tiết"
-                            dependencies={['outlineSubmissionOpenAt']}
+                            dependencies={['outlineSubmissionOpenAt', 'registrationDeadline']}
                             tooltip="Hạn chót sinh viên phải hoàn thành nộp đề cương chi tiết."
+                            extra={
+                                watchedRegistrationDeadline && watchedOutlineDeadline
+                                && watchedOutlineDeadline.startOf('day').isBefore(watchedRegistrationDeadline.add(5, 'day').startOf('day'))
+                                    ? (
+                                        <span className="text-amber-600 text-xs">
+                                            Lưu ý: Hạn nộp đề cương sớm hơn mốc +5 ngày ({watchedRegistrationDeadline.add(5, 'day').format('DD/MM/YYYY')} 23:59) của SV được Viện phân công GVHD.
+                                        </span>
+                                    )
+                                    : null
+                            }
                             rules={[
                                 { required: true, message: 'Chọn ngày' },
                                 ({ getFieldValue }) => ({

@@ -13,6 +13,7 @@ const { hasCompletedGraduationProject, STUDENT_RESTRICTION_MESSAGE } = require('
 const { getDefaultSemester } = require('../utils/semesterResolver');
 const { hasAnyCapability } = require('../auth/capabilityResolver');
 const { PERMISSIONS } = require('../constants/permissions');
+const { resolveStudentRegistrationAccess } = require('../services/advisorAssignmentService');
 
 const TOPIC_STATUS_VALUES = ['DRAFT', 'PENDING', 'APPROVED', 'REJECTED', 'CANCELLED'];
 const getRequestIp = (req) => req.ip || req.headers['x-forwarded-for'] || null;
@@ -158,7 +159,33 @@ const getAllTopics = async (req, res, next) => {
             orderBy: { createdAt: 'desc' },
         });
 
-        res.json({ success: true, data: topics });
+        let assignedAdvisorKeySet = new Set();
+        if (topics.length > 0 && prisma.studentAdvisorAssignment?.findMany) {
+            const studentProposalKeys = topics
+                .filter((t) => t.proposedBy?.role === 'STUDENT' && t.proposedById && t.semesterId)
+                .map((t) => ({ studentId: t.proposedById, semesterId: t.semesterId }));
+            if (studentProposalKeys.length > 0) {
+                const advisorAssignments = await prisma.studentAdvisorAssignment.findMany({
+                    where: {
+                        status: { in: ['ASSIGNED', 'TOPIC_REGISTERED'] },
+                        OR: studentProposalKeys,
+                    },
+                    select: { studentId: true, semesterId: true, mentorId: true },
+                });
+                if (Array.isArray(advisorAssignments)) {
+                    assignedAdvisorKeySet = new Set(
+                        advisorAssignments.map((a) => `${a.studentId}:${a.semesterId}:${a.mentorId}`),
+                    );
+                }
+            }
+        }
+
+        const enrichedTopics = topics.map((t) => ({
+            ...t,
+            isInstituteAssignedAdvisor: assignedAdvisorKeySet.has(`${t.proposedById}:${t.semesterId}:${t.mentorId}`),
+        }));
+
+        res.json({ success: true, data: enrichedTopics });
     } catch (error) {
         if (error.statusCode) {
             return res.status(error.statusCode).json({ success: false, message: error.message, code: error.code });
@@ -238,10 +265,12 @@ const createTopic = async (req, res, next) => {
             where: { id: semesterIdInt },
             select: {
                 id: true,
+                status: true,
                 registrationOpen: true,
                 registrationDeadline: true,
                 startDate: true,
                 endDate: true,
+                assignedTopicRegistrationDays: true,
             },
         });
         if (!semester) {
@@ -260,17 +289,17 @@ const createTopic = async (req, res, next) => {
             topicStatus = status === 'DRAFT' ? 'DRAFT' : 'APPROVED';
             finalMentorId = userId;
         } else if (role === 'STUDENT') {
-            if (semester.registrationOpen === false) {
-                return res.status(400).json({
-                    success: false,
-                    message: 'Đợt đồ án hiện đang đóng đăng ký. Vui lòng liên hệ quản trị viên.',
-                });
-            }
             const now = new Date();
-            if (semester.registrationDeadline && now > new Date(semester.registrationDeadline)) {
+            const regAccess = await resolveStudentRegistrationAccess(prisma, {
+                studentId: userId,
+                semester,
+                now,
+            });
+            if (!regAccess.allowed) {
                 return res.status(400).json({
                     success: false,
-                    message: 'Đã quá hạn đăng ký đề tài cho đợt đồ án này.',
+                    code: regAccess.mode === 'EXPIRED' ? 'ASSIGNED_REGISTRATION_EXPIRED' : undefined,
+                    message: regAccess.reason || 'Đã quá hạn đăng ký đề tài cho đợt đồ án này.',
                 });
             }
             if (prisma.studentProjectEnrollment?.findFirst) {
@@ -294,7 +323,7 @@ const createTopic = async (req, res, next) => {
             const existingReg = await prisma.topicRegistration.findUnique({
                 where: { studentId_semesterId: { studentId: userId, semesterId: semesterIdInt } },
             });
-            if (existingReg && existingReg.status !== 'REJECTED') {
+            if (existingReg && existingReg.status !== 'REJECTED' && !(regAccess.mode === 'ASSIGNED_GRACE' && existingReg.status === 'WITHDRAWN')) {
                 return res.status(400).json({
                     success: false,
                     message: 'Bạn đã đăng ký một đề tài trong học kỳ này, không thể đề xuất thêm đề tài mới.',
@@ -311,12 +340,28 @@ const createTopic = async (req, res, next) => {
                 });
             }
 
-            if (!mentorId) {
+            const targetMentorId = mentorId ? parseInt(mentorId, 10) : (regAccess.mode === 'ASSIGNED_GRACE' ? regAccess.assignedMentorId : null);
+            if (!targetMentorId) {
                 return res.status(400).json({ success: false, message: 'Vui lòng chọn giảng viên hướng dẫn.' });
             }
+            if (regAccess.mode === 'ASSIGNED_GRACE' && targetMentorId !== regAccess.assignedMentorId) {
+                return res.status(400).json({
+                    success: false,
+                    code: 'ASSIGNED_MENTOR_MISMATCH',
+                    message: 'Bạn chỉ được đề xuất đề tài với giảng viên hướng dẫn đã được Viện phân công.',
+                });
+            }
             topicStatus = 'PENDING';
-            finalMentorId = parseInt(mentorId, 10);
-            await assertMentorCapacity(finalMentorId, semesterIdInt, { db: prisma, increment: 1 });
+            finalMentorId = targetMentorId;
+            const hasMatchingAssignedSlot = Boolean(
+                regAccess.assignedMentorId && regAccess.assignedMentorId === finalMentorId,
+            );
+            await assertMentorCapacity(finalMentorId, semesterIdInt, {
+                db: prisma,
+                increment: 1,
+                includePending: true,
+                excludeStudentId: hasMatchingAssignedSlot ? userId : undefined,
+            });
         } else {
             if (!mentorId) {
                 return res.status(400).json({ success: false, message: 'Admin bắt buộc chọn giảng viên hướng dẫn.' });
@@ -721,9 +766,89 @@ const changeTopicStatus = async (req, res, next) => {
                 const proposer = await tx.user.findUnique({ where: { id: existing.proposedById } });
                 const isStudentProposal = proposer?.role === 'STUDENT';
 
+                let isAssignedGraceProposal = false;
+                let hasMatchingAssignedSlot = false;
+                if (isStudentProposal && tx.studentAdvisorAssignment?.findUnique) {
+                    const advisorAssignment = await tx.studentAdvisorAssignment.findUnique({
+                        where: {
+                            studentId_semesterId: {
+                                studentId: proposer.id,
+                                semesterId: existing.semesterId,
+                            },
+                        },
+                        select: {
+                            id: true,
+                            mentorId: true,
+                            status: true,
+                            registrationDeadline: true,
+                        },
+                    });
+                    hasMatchingAssignedSlot = Boolean(
+                        advisorAssignment
+                        && advisorAssignment.status === 'ASSIGNED'
+                        && advisorAssignment.mentorId === existing.mentorId,
+                    );
+
+                    if (tx.semester?.findUnique) {
+                        const sem = await tx.semester.findUnique({
+                            where: { id: existing.semesterId },
+                            select: {
+                                id: true,
+                                status: true,
+                                registrationOpen: true,
+                                registrationDeadline: true,
+                                endDate: true,
+                            },
+                        });
+                        const now = new Date();
+                        const isRegularWindowOpen = sem
+                            && sem.registrationOpen !== false
+                            && (!sem.registrationDeadline || now <= new Date(sem.registrationDeadline));
+
+                        if (sem && !isRegularWindowOpen) {
+                            const proposalCreatedAt = existing.createdAt ? new Date(existing.createdAt) : now;
+                            const semesterNotEnded = sem.status !== 'COMPLETED'
+                                && (!sem.endDate || now <= new Date(sem.endDate));
+                            const validGraceProposal = Boolean(
+                                hasMatchingAssignedSlot
+                                && semesterNotEnded
+                                && advisorAssignment.registrationDeadline
+                                && proposalCreatedAt <= new Date(advisorAssignment.registrationDeadline),
+                            );
+
+                            if (!validGraceProposal) {
+                                const err = new Error(
+                                    sem.registrationOpen === false
+                                        ? 'Đợt đồ án hiện đang đóng đăng ký, không thể phê duyệt đề xuất mới.'
+                                        : 'Đã quá hạn đăng ký đề tài cho đợt đồ án này.',
+                                );
+                                err.statusCode = 400;
+                                throw err;
+                            }
+                            isAssignedGraceProposal = true;
+                        }
+                    }
+                } else if (isStudentProposal && tx.semester?.findUnique) {
+                    const sem = await tx.semester.findUnique({
+                        where: { id: existing.semesterId },
+                        select: { id: true, registrationOpen: true, registrationDeadline: true },
+                    });
+                    if (sem && sem.registrationOpen === false) {
+                        const err = new Error('Đợt đồ án hiện đang đóng đăng ký, không thể phê duyệt đề xuất mới.');
+                        err.statusCode = 400;
+                        throw err;
+                    }
+                    if (sem?.registrationDeadline && new Date() > new Date(sem.registrationDeadline)) {
+                        const err = new Error('Đã quá hạn đăng ký đề tài cho đợt đồ án này.');
+                        err.statusCode = 400;
+                        throw err;
+                    }
+                }
+
                 await assertMentorCapacity(existing.mentorId, existing.semesterId, {
                     db: tx,
                     increment: isStudentProposal ? 1 : 0,
+                    excludeStudentId: hasMatchingAssignedSlot ? proposer.id : undefined,
                 });
 
                 const updatedTopic = await tx.topic.update({
@@ -739,23 +864,6 @@ const changeTopicStatus = async (req, res, next) => {
                 });
 
                 if (isStudentProposal) {
-                    if (tx.semester?.findUnique) {
-                        const sem = await tx.semester.findUnique({
-                            where: { id: existing.semesterId },
-                            select: { id: true, registrationOpen: true, registrationDeadline: true },
-                        });
-                        if (sem && sem.registrationOpen === false) {
-                            const err = new Error('Đợt đồ án hiện đang đóng đăng ký, không thể phê duyệt đề xuất mới.');
-                            err.statusCode = 400;
-                            throw err;
-                        }
-                        if (sem?.registrationDeadline && new Date() > new Date(sem.registrationDeadline)) {
-                            const err = new Error('Đã quá hạn đăng ký đề tài cho đợt đồ án này.');
-                            err.statusCode = 400;
-                            throw err;
-                        }
-                    }
-
                     if (tx.studentProjectEnrollment?.findFirst && existing.projectCatalogId) {
                         const enrollment = await tx.studentProjectEnrollment.findFirst({
                             where: {
@@ -777,7 +885,10 @@ const changeTopicStatus = async (req, res, next) => {
                     const hasReg = await tx.topicRegistration.findUnique({
                         where: { studentId_semesterId: { studentId: proposer.id, semesterId: existing.semesterId } },
                     });
-                    if (!hasReg) {
+                    if (hasReg && isAssignedGraceProposal && ['REJECTED', 'WITHDRAWN'].includes(hasReg.status)) {
+                        await tx.topicRegistration.delete({ where: { id: hasReg.id } });
+                    }
+                    if (!hasReg || (isAssignedGraceProposal && ['REJECTED', 'WITHDRAWN'].includes(hasReg.status))) {
                         let activePolicy = null;
                         if (tx.periodWorkflowPolicyVersion?.findFirst) {
                             activePolicy = await tx.periodWorkflowPolicyVersion.findFirst({
@@ -802,6 +913,17 @@ const changeTopicStatus = async (req, res, next) => {
                                 effectiveAt: new Date(),
                                 periodPolicyVersionId: activePolicy?.id || null,
                             },
+                        });
+                    }
+
+                    if (tx.studentAdvisorAssignment?.updateMany) {
+                        await tx.studentAdvisorAssignment.updateMany({
+                            where: {
+                                studentId: proposer.id,
+                                semesterId: existing.semesterId,
+                                status: 'ASSIGNED',
+                            },
+                            data: { status: 'TOPIC_REGISTERED' },
                         });
                     }
                 }
@@ -978,7 +1100,7 @@ const getAvailableMentors = async (req, res, next) => {
         });
 
         const mentorIds = mentors.map((m) => m.id);
-        const countByMentorId = new Map();
+        const occupiedStudentsByMentor = new Map();
 
         if (mentorIds.length > 0 && prisma.topicRegistration?.findMany) {
             const regWhere = {
@@ -993,16 +1115,44 @@ const getAvailableMentors = async (req, res, next) => {
             const activeRegistrations = await prisma.topicRegistration.findMany({
                 where: regWhere,
                 select: {
+                    studentId: true,
+                    semesterId: true,
                     topic: {
                         select: { mentorId: true },
                     },
                 },
             });
 
-            for (const reg of activeRegistrations) {
+            (activeRegistrations || []).forEach((reg, idx) => {
                 const mId = reg?.topic?.mentorId;
                 if (mId != null) {
-                    countByMentorId.set(mId, (countByMentorId.get(mId) || 0) + 1);
+                    if (!occupiedStudentsByMentor.has(mId)) {
+                        occupiedStudentsByMentor.set(mId, new Set());
+                    }
+                    const key = reg?.studentId != null
+                        ? `stu:${reg.studentId}:${reg.semesterId || '0'}`
+                        : `row:${reg?.id ?? idx}`;
+                    occupiedStudentsByMentor.get(mId).add(key);
+                }
+            });
+        }
+
+        if (mentorIds.length > 0 && prisma.studentAdvisorAssignment?.findMany) {
+            const assignWhere = {
+                mentorId: { in: mentorIds },
+                status: 'ASSIGNED',
+                ...(hasValidSemesterId ? { semesterId: semesterIdInt } : {}),
+            };
+            const advisorAssignments = await prisma.studentAdvisorAssignment.findMany({
+                where: assignWhere,
+                select: { mentorId: true, studentId: true, semesterId: true },
+            });
+            if (Array.isArray(advisorAssignments)) {
+                for (const a of advisorAssignments) {
+                    if (!occupiedStudentsByMentor.has(a.mentorId)) {
+                        occupiedStudentsByMentor.set(a.mentorId, new Set());
+                    }
+                    occupiedStudentsByMentor.get(a.mentorId).add(`stu:${a.studentId}:${a.semesterId || '0'}`);
                 }
             }
         }
@@ -1020,7 +1170,7 @@ const getAvailableMentors = async (req, res, next) => {
                 }
             }
 
-            const currentStudents = countByMentorId.get(m.id) || 0;
+            const currentStudents = occupiedStudentsByMentor.get(m.id)?.size || 0;
             const remainingSlots = Math.max(0, maxStudents - currentStudents);
             const isFull = remainingSlots <= 0;
             const expertiseAreas = Array.isArray(m.expertiseAreas)

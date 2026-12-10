@@ -124,6 +124,11 @@ model User {
   delegateeDelegations            AcademicDelegation[]          @relation("DelegateeDelegations")
   lecturerProjectAssignments      LecturerProjectAssignment[]   @relation("LecturerAssignments")
   createdLecturerAssignments      LecturerProjectAssignment[]   @relation("AssignedByLecturerAssignments")
+  studentAdvisorAssignments       StudentAdvisorAssignment[]    @relation("StudentAdvisorAssignments")
+  mentorAdvisorAssignments        StudentAdvisorAssignment[]    @relation("MentorAdvisorAssignments")
+  createdAdvisorAssignments       StudentAdvisorAssignment[]    @relation("AssignedByAdvisorAssignments")
+  studentOptOutRequests           SemesterOptOutRequest[]       @relation("StudentOptOutRequests")
+  reviewedOptOutRequests          SemesterOptOutRequest[]       @relation("ReviewedOptOutRequests")
   electronicSignatures            ElectronicSignatureEvent[]    @relation("ElectronicSigner")
   issuedTopicAssignmentDecisions  TopicAssignmentDecision[]     @relation("TopicAssignmentDecisionIssuer")
   createdBM02ARequests            BM02AAdjustmentRequest[]      @relation("BM02ACreator")
@@ -184,6 +189,7 @@ model Semester {
   startDate              DateTime                      @map("start_date")
   endDate                DateTime                      @map("end_date")
   registrationDeadline   DateTime?                     @map("registration_deadline")
+  assignedTopicRegistrationDays Int                    @default(5) @map("assigned_topic_registration_days")
   midtermReportDate      DateTime?                     @map("midterm_report_date")
   defenseDate            DateTime?                     @map("defense_date")
   defenseCouncilTargetSize    Int                       @default(22) @map("defense_council_target_size")
@@ -217,6 +223,8 @@ model Semester {
   resultPublications     ResultPublication[]
   academicDelegations    AcademicDelegation[]
   lecturerAssignments    LecturerProjectAssignment[]
+  advisorAssignments     StudentAdvisorAssignment[]
+  optOutRequests         SemesterOptOutRequest[]
   topicAssignmentDecisions TopicAssignmentDecision[]
   registrations          TopicRegistration[]
   storedAssets           StoredAsset[]
@@ -1085,6 +1093,7 @@ model ProjectCatalog {
   topics              Topic[]
   enrollments         StudentProjectEnrollment[]
   lecturerAssignments LecturerProjectAssignment[]
+  advisorAssignments  StudentAdvisorAssignment[]
   storedAssets        StoredAsset[]
 
   @@map("project_catalogs")
@@ -1103,6 +1112,7 @@ model StudentProjectEnrollment {
   student          User                           @relation(fields: [studentId], references: [id])
   semester         Semester                       @relation(fields: [semesterId], references: [id])
   projectCatalog   ProjectCatalog                 @relation(fields: [projectCatalogId], references: [id])
+  optOutRequests   SemesterOptOutRequest[]
 
   @@unique([studentId, semesterId, projectCatalogId])
   @@index([studentId, semesterId, status])
@@ -2363,6 +2373,69 @@ model AcademicUnit {
   @@unique([type, name])
   @@index([type, isActive])
   @@map("academic_units")
+}
+
+enum AdvisorAssignmentStatus {
+  ASSIGNED
+  TOPIC_REGISTERED
+  CANCELLED
+  EXPIRED
+}
+
+enum OptOutRequestStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  WITHDRAWN
+}
+
+model StudentAdvisorAssignment {
+  id                   Int                     @id @default(autoincrement())
+  semesterId           Int                     @map("semester_id")
+  studentId            Int                     @map("student_id")
+  mentorId             Int                     @map("mentor_id")
+  projectCatalogId     Int?                    @map("project_catalog_id")
+  status               AdvisorAssignmentStatus @default(ASSIGNED)
+  assignedById         Int                     @map("assigned_by_id")
+  assignedAt           DateTime                @default(now()) @map("assigned_at")
+  registrationDeadline DateTime                @map("registration_deadline")
+  note                 String?                 @db.Text
+  createdAt            DateTime                @default(now()) @map("created_at")
+  updatedAt            DateTime                @updatedAt @map("updated_at")
+
+  semester       Semester        @relation(fields: [semesterId], references: [id])
+  student        User            @relation("StudentAdvisorAssignments", fields: [studentId], references: [id])
+  mentor         User            @relation("MentorAdvisorAssignments", fields: [mentorId], references: [id])
+  assignedBy     User            @relation("AssignedByAdvisorAssignments", fields: [assignedById], references: [id])
+  projectCatalog ProjectCatalog? @relation(fields: [projectCatalogId], references: [id])
+
+  @@unique([studentId, semesterId])
+  @@index([semesterId, mentorId, status])
+  @@index([semesterId, status, registrationDeadline])
+  @@map("student_advisor_assignments")
+}
+
+model SemesterOptOutRequest {
+  id           Int                 @id @default(autoincrement())
+  semesterId   Int                 @map("semester_id")
+  studentId    Int                 @map("student_id")
+  enrollmentId Int?                @map("enrollment_id")
+  reason       String              @db.Text
+  status       OptOutRequestStatus @default(PENDING)
+  reviewedById Int?                @map("reviewed_by_id")
+  reviewedAt   DateTime?           @map("reviewed_at")
+  reviewNote   String?             @db.Text @map("review_note")
+  createdAt    DateTime            @default(now()) @map("created_at")
+  updatedAt    DateTime            @updatedAt @map("updated_at")
+
+  semester   Semester                  @relation(fields: [semesterId], references: [id])
+  student    User                      @relation("StudentOptOutRequests", fields: [studentId], references: [id])
+  reviewedBy User?                     @relation("ReviewedOptOutRequests", fields: [reviewedById], references: [id])
+  enrollment StudentProjectEnrollment? @relation(fields: [enrollmentId], references: [id], onDelete: SetNull)
+
+  @@index([semesterId, status])
+  @@index([studentId, semesterId, status])
+  @@map("semester_opt_out_requests")
 }
 
 

@@ -265,9 +265,14 @@ export default function TopicApprovalPage() {
                                                                 </div>
                                                             </div>
                                                             <div className="sm:text-right">
-                                                                <span className="tag yellow">
-                                                                    {getStatusTagConfig(record.status).label || 'Đang chờ bạn duyệt'}
-                                                                </span>
+                                                                <div className="flex flex-wrap sm:justify-end gap-1.5">
+                                                                    {record.isInstituteAssignedAdvisor && (
+                                                                        <span className="tag teal">Viện phân công</span>
+                                                                    )}
+                                                                    <span className="tag yellow">
+                                                                        {getStatusTagConfig(record.status).label || 'Đang chờ bạn duyệt'}
+                                                                    </span>
+                                                                </div>
                                                                 <div style={{ fontSize: 11, color: 'var(--muted)', marginTop: 4 }}>
                                                                     Gửi lúc: {registrationTime}
                                                                 </div>
@@ -387,7 +392,12 @@ export default function TopicApprovalPage() {
                                                                 </div>
                                                             </div>
                                                             <div className="sm:text-right">
-                                                                <span className="tag yellow">Đề xuất mới chờ xem xét</span>
+                                                                <div className="flex flex-wrap sm:justify-end gap-1.5">
+                                                                    {topic.isInstituteAssignedAdvisor && (
+                                                                        <span className="tag teal">Viện phân công</span>
+                                                                    )}
+                                                                    <span className="tag yellow">Đề xuất mới chờ xem xét</span>
+                                                                </div>
                                                                 <div style={{ fontSize: 11, color: 'var(--muted)', marginTop: 4 }}>
                                                                     Đề xuất lúc: {createdTime}
                                                                 </div>

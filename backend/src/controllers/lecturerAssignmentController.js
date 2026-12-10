@@ -2,6 +2,7 @@ const prisma = require('../config/database');
 const { validatePlannedQuotaSweep, calculateMentorPeakWorkload } = require('../utils/workloadSweep');
 const { getDefaultSemester } = require('../utils/semesterResolver');
 const { safeNotify, safeNotifyMany } = require('../services/notificationService');
+const { fetchMentorWorkloadRegistrations } = require('../services/advisorAssignmentService');
 
 const INACTIVE_REGISTRATION_STATUSES = [
     'PENDING',
@@ -781,28 +782,31 @@ const getRoundCoordinationOverview = async (req, res, next) => {
 
         const unassignedStudents = Math.max(0, totalEnrolledStudents - totalAssignedStudents);
 
-        // 4. Calculate overload warning alerts for all assigned lecturers
+        const assignedAdvisorWaitingTopicCount = prisma.studentAdvisorAssignment?.count
+            ? await prisma.studentAdvisorAssignment.count({
+                where: {
+                    semesterId: semId,
+                    status: 'ASSIGNED',
+                    ...(catId && { projectCatalogId: catId }),
+                },
+            })
+            : 0;
+
+        const pendingOptOutCount = prisma.semesterOptOutRequest?.count
+            ? await prisma.semesterOptOutRequest.count({
+                where: {
+                    semesterId: semId,
+                    status: 'PENDING',
+                },
+            })
+            : 0;
+
+        // 4. Calculate overload warning alerts for all assigned lecturers (including ASSIGNED advisor assignments)
         const now = new Date();
         const overloadAlerts = [];
 
         for (const [lecturerId, lecturer] of uniqueLecturersMap.entries()) {
-            const lecturerRegs = await prisma.topicRegistration.findMany({
-                where: {
-                    topic: { mentorId: lecturerId },
-                    status: { notIn: INACTIVE_REGISTRATION_STATUSES },
-                },
-                include: {
-                    topic: {
-                        select: {
-                            id: true,
-                            mentorId: true,
-                            semester: {
-                                select: { id: true, name: true, startDate: true, endDate: true },
-                            },
-                        },
-                    },
-                },
-            });
+            const lecturerRegs = await fetchMentorWorkloadRegistrations(prisma, lecturerId);
 
             const workload = calculateMentorPeakWorkload({
                 existingRegistrations: lecturerRegs,
@@ -842,6 +846,8 @@ const getRoundCoordinationOverview = async (req, res, next) => {
                 totalEnrolledStudents,
                 totalAssignedStudents,
                 unassignedStudents,
+                assignedAdvisorWaitingTopicCount,
+                pendingOptOutCount,
                 totalAssignedLecturers,
                 totalPlannedSlots,
                 capacityUtilization,
