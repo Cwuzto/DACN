@@ -938,6 +938,8 @@ function formatAcademicFeedbackPrompt(payload = {}) {
   const contextLabel = contextLabels[contextType] || contextLabels.DEFENSE;
 
   const scoreLines = [];
+  const strongCriteria = [];
+  const improvableCriteria = [];
   if (scores.decision) {
     const decisionLabel = formatDecisionLabel(scores.decision);
     if (decisionLabel) {
@@ -947,10 +949,32 @@ function formatAcademicFeedbackPrompt(payload = {}) {
 
   for (const [key, val] of Object.entries(scores)) {
     if (key === 'decision' || val === undefined || val === null || val === '') continue;
-    scoreLines.push(`- ${sanitizeInlineText(key, 80)}: ${sanitizeInlineText(val, 200)}`);
+    const cleanKey = sanitizeInlineText(key, 80);
+    const cleanVal = sanitizeInlineText(val, 200);
+    scoreLines.push(`- ${cleanKey}: ${cleanVal}`);
+
+    const ratioMatch = cleanVal.match(/^(\d+(?:\.\d+)?)\s*\/\s*(\d+(?:\.\d+)?)$/);
+    if (ratioMatch && cleanKey !== 'Tổng điểm') {
+      const got = Number(ratioMatch[1]);
+      const max = Number(ratioMatch[2]);
+      if (Number.isFinite(got) && Number.isFinite(max) && max > 0) {
+        const pct = got / max;
+        if (pct >= 0.85) strongCriteria.push(`${cleanKey} (${cleanVal})`);
+        else if (pct < 0.75) improvableCriteria.push(`${cleanKey} (${cleanVal})`);
+      }
+    }
   }
 
   const scoreSection = scoreLines.length > 0 ? scoreLines.join('\n') : '- (Không có điểm/kết luận chi tiết)';
+  const defenseScoreAnalysis =
+    contextType === 'DEFENSE' && (strongCriteria.length > 0 || improvableCriteria.length > 0)
+      ? [
+          strongCriteria.length > 0 ? `- Các tiêu chí đạt điểm tốt: ${strongCriteria.slice(0, 4).join('; ')}` : null,
+          improvableCriteria.length > 0 ? `- Các tiêu chí cần cải thiện: ${improvableCriteria.slice(0, 4).join('; ')}` : null,
+        ]
+          .filter(Boolean)
+          .join('\n')
+      : '';
   const notesSection = notes
     ? `\nÝ GHI CHÚ SƠ BỘ CỦA GIẢNG VIÊN:\n${wrapUntrustedData('untrusted_feedback_input', notes, 1500)}\n`
     : '';
@@ -962,7 +986,15 @@ function formatAcademicFeedbackPrompt(payload = {}) {
     `- Sinh viên: ${sanitizeInlineText(studentName, 150)}`,
     `- Tên đề tài: ${sanitizeInlineText(topicTitle, 500)}`,
     scoreSection,
-  ].join('\n');
+    defenseScoreAnalysis,
+  ]
+    .filter(Boolean)
+    .join('\n');
+
+  const contextSpecificRule =
+    contextType === 'DEFENSE'
+      ? `3. BẮT BUỘC nhắc trực tiếp bài toán/chức năng cốt lõi trong tên đề tài "${sanitizeInlineText(topicTitle, 200)}" (không viết câu sáo rỗng áp dụng cho đề tài nào cũng được). Dựa vào các tiêu chí điểm cao để ghi nhận ưu điểm cụ thể, nêu hạn chế ở các tiêu chí bị trừ điểm (nếu có), và đề xuất 1 hướng hoàn thiện thực tế gắn với chính hệ thống/sản phẩm này.`
+      : `3. Nếu kết luận là ĐẠT: ghi nhận điểm mạnh nổi bật và dặn dò hướng triển khai tiếp theo. Nếu CẦN CHỈNH SỬA: nêu rõ điểm cần bổ sung/hoàn thiện một cách cụ thể. Nếu KHÔNG ĐẠT: nêu rõ lý do cốt lõi chưa đạt yêu cầu học thuật một cách lịch sự, khách quan.`;
 
   return `Bạn là Giảng viên / Thành viên Hội đồng Khoa học tại Viện Công nghệ Số.
 Hãy viết một đoạn nhận xét học thuật bằng tiếng Việt cho ngữ cảnh: ${contextLabel}.
@@ -972,9 +1004,9 @@ THÔNG TIN HỒ SƠ:
 ${wrapUntrustedData('untrusted_feedback_input', profileSummary)}${notesSection}${pdfSection}
 YÊU CẦU BẮT BUỘC:
 1. Viết 1 đoạn văn tiếng Việt học thuật ngắn gọn (khoảng 3 đến 5 câu), giọng văn khách quan, chuyên nghiệp, mang tính xây dựng.
-2. Bám sát tên đề tài, kết luận/điểm số, ghi chú của giảng viên và nội dung thực tế trong PDF đề cương (nếu có).
-3. Nếu kết luận là ĐẠT: ghi nhận điểm mạnh nổi bật và dặn dò hướng triển khai tiếp theo. Nếu CẦN CHỈNH SỬA: nêu rõ điểm cần bổ sung/hoàn thiện một cách cụ thể. Nếu KHÔNG ĐẠT: nêu rõ lý do cốt lõi chưa đạt yêu cầu học thuật một cách lịch sự, khách quan.
-4. CHỈ trả về văn bản thuần túy tiếng Việt. KHÔNG dùng ký tự markdown (*, #, \`), KHÔNG dùng thẻ <think>, KHÔNG dùng mã tiếng Anh thô như PASSED/FAILED/REVISION_REQUIRED, KHÔNG thêm tiêu đề hay lời dẫn thừa.`;
+2. Bám sát tên đề tài, điểm số thành phần, ghi chú của giảng viên và nội dung thực tế trong PDF đề cương (nếu có).
+${contextSpecificRule}
+4. CHỈ trả về văn bản thuần túy tiếng Việt. KHÔNG dùng ký tự markdown (*, #, \`), KHÔNG dùng thẻ <think>, KHÔNG dùng mã tiếng Anh thô (PASSED/FAILED/REVISION_REQUIRED) hoặc mã biểu mẫu (BM01/BM02/BM03/BM04), KHÔNG thêm tiêu đề hay lời dẫn thừa.`;
 }
 
 /**
@@ -1534,10 +1566,15 @@ function formatDefenseQuestionsPrompt(payload = {}) {
 
   return `Bạn là Thành viên Hội đồng Bảo vệ Đồ án tốt nghiệp tại Viện Công nghệ Số.
 ${ANTI_INJECTION_DATA_RULE}
-Hãy tạo đúng 3 câu hỏi phản biện chuyên sâu, bám sát đề tài, phân theo 3 cấp độ:
-1. FOUNDATION (Kiến thức nền tảng): Kiểm tra nguyên lý lý thuyết và cơ sở lựa chọn giải pháp/kiến trúc.
-2. TECHNICAL_CHALLENGE (Thách thức kỹ thuật): Kiểm tra xử lý ngoại lệ, tối ưu hiệu năng, bảo mật hoặc bài toán khó khi triển khai.
-3. FUTURE_EXPANSION (Hướng phát triển & Ứng dụng): Kiểm tra khả năng mở rộng thực tế và hướng phát triển tiếp theo.
+Hãy phân tích kỹ TÊN ĐỀ TÀI và NGỮ CẢNH bên dưới, sau đó tạo đúng 3 câu hỏi phản biện chuyên sâu, ĐẶC THÙ cho chính đề tài này theo 3 cấp độ:
+1. FOUNDATION (Kiến thức nền tảng): Hỏi thẳng vào cơ sở lý thuyết, mô hình dữ liệu, thuật toán hoặc kiến trúc cốt lõi của bài toán trong tên đề tài.
+2. TECHNICAL_CHALLENGE (Thách thức kỹ thuật): Hỏi một tình huống khó/biên cụ thể khi vận hành hệ thống này (ví dụ: dữ liệu nhiễu/sai lệch, đồng bộ thời gian thực, xung đột giao dịch, độ trễ/độ chính xác mô hình AI, bảo mật dữ liệu người dùng đặc thù của nghiệp vụ).
+3. FUTURE_EXPANSION (Hướng phát triển & Ứng dụng): Hỏi cách triển khai thực tế tại đơn vị/người dùng mục tiêu và mở rộng tính năng đặc thù cho đúng hệ thống này.
+
+QUY TẮC BẮT BUỘC VỀ ĐỘ CỤ THỂ:
+- Mỗi câu hỏi PHẢI nhắc đích danh ít nhất 1 thành phần, chức năng, đối tượng nghiệp vụ hoặc công nghệ xuất hiện trong tên đề tài "${sanitizeInlineText(topicTitle, 200)}".
+- TUYỆT ĐỐI KHÔNG viết câu hỏi khuôn mẫu chung chung kiểu "Em hãy trình bày kiến trúc hệ thống", "Tại sao em chọn đề tài này", hay "Hướng phát triển tương lai của đề tài là gì" nếu không gắn vào bài toán cụ thể của đề tài.
+- Viết bằng tiếng Việt chuẩn mực, ngắn gọn, đi thẳng vào trọng tâm chất vấn (1–2 câu/mục).
 
 THÔNG TIN ĐỀ TÀI:
 ${wrapUntrustedData('untrusted_topic', topicInfoBlock)}

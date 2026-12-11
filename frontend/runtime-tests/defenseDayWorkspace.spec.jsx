@@ -107,8 +107,8 @@ describe('Defense Day UX: GradingPage & LecturerGradingSheetPage', () => {
         expect(screen.getByText('Ca Chiều')).toBeInTheDocument();
         expect(screen.getByText('Nguyễn Văn Bảo')).toBeInTheDocument();
         expect(screen.getByText('Phạm Thị Dung')).toBeInTheDocument();
-        expect(screen.getByText('BM04 (20%): 8.80')).toBeInTheDocument();
-        expect(screen.getByText('BM04 (20%): 8.20')).toBeInTheDocument();
+        expect(screen.getByText('Điểm GVHD (20%): 8.80')).toBeInTheDocument();
+        expect(screen.getByText('Điểm GVHD (20%): 8.20')).toBeInTheDocument();
 
         // Filter to Ca Sáng only
         fireEvent.click(screen.getByText('Ca Sáng (1)'));
@@ -209,15 +209,15 @@ describe('Defense Day UX: GradingPage & LecturerGradingSheetPage', () => {
         expect(screen.getByRole('button', { name: /Trước/ })).toBeDisabled();
         expect(screen.getByRole('button', { name: /Tiếp/ })).not.toBeDisabled();
 
-        // Adjusted title BM02-A comparison
-        expect(screen.getByText(/Đã điều chỉnh tên đề tài \(BM02-A\)/)).toBeInTheDocument();
+        // Adjusted title comparison
+        expect(screen.getByText(/Đề tài đã được điều chỉnh tên/)).toBeInTheDocument();
         expect(screen.getByText('Hệ thống phân tích học tập')).toBeInTheDocument();
 
-        // Prioritized BM04 card & BM03 summary
-        expect(screen.getByText('Phiếu nhận xét của GVHD (BM04)')).toBeInTheDocument();
+        // Prioritized advisor review card & guidance progress summary
+        expect(screen.getByText('Phiếu nhận xét của Giảng viên hướng dẫn')).toBeInTheDocument();
         expect(screen.getByText('Điểm GVHD (20%): 8.75 / 10')).toBeInTheDocument();
         expect(screen.getByText('Trình bày đúng quy định, bảng biểu rõ ràng.')).toBeInTheDocument();
-        expect(screen.getByText('Tóm tắt quá trình hướng dẫn (BM03)')).toBeInTheDocument();
+        expect(screen.getByText('Tóm tắt quá trình hướng dẫn')).toBeInTheDocument();
         expect(screen.getByText('5 buổi')).toBeInTheDocument();
 
         // Compact digital documents without always-open inline iframe
@@ -318,19 +318,19 @@ describe('Defense Day UX: GradingPage & LecturerGradingSheetPage', () => {
         });
 
         // Left column is NOT rendered inline on mobile
-        expect(screen.queryByText('Tóm tắt quá trình hướng dẫn (BM03)')).not.toBeInTheDocument();
+        expect(screen.queryByText('Tóm tắt quá trình hướng dẫn')).not.toBeInTheDocument();
 
         // Sticky bottom bar shows live score & empty criterion jump button
         const bottomBar = screen.getByTestId('mobile-grading-bottom-bar');
         expect(bottomBar).toHaveTextContent('0.00đ');
         expect(bottomBar).toHaveTextContent('Còn 1 mục trống');
 
-        // Open Dossier drawer -> shows 3 tabs with BM04 active by default
+        // Open Dossier drawer -> shows 3 tabs with advisor review active by default
         fireEvent.click(screen.getByRole('button', { name: /Hồ sơ/i }));
         await waitFor(() => {
             expect(screen.getByText('Trình bày chuẩn mực.')).toBeInTheDocument();
             expect(screen.getByRole('tab', { name: /Tài liệu số/i })).toBeInTheDocument();
-            expect(screen.getByRole('tab', { name: /Tiến độ \(BM03\)/i })).toBeInTheDocument();
+            expect(screen.getByRole('tab', { name: /Quá trình hướng dẫn/i })).toBeInTheDocument();
         });
     });
 

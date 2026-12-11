@@ -84,11 +84,17 @@ const FINISHED_DEFENSE_REG_STATUSES = new Set([
 ]);
 
 const BM04_RECOMMENDATION_LABELS = {
+    APPROVE_FOR_DEFENSE: { label: 'Đồng ý cho bảo vệ', color: 'success' },
+    AGREED_FOR_DEFENSE: { label: 'Đồng ý cho bảo vệ', color: 'success' },
     APPROVED: { label: 'Đồng ý cho bảo vệ', color: 'success' },
     ALLOW_DEFENSE: { label: 'Đồng ý cho bảo vệ', color: 'success' },
+    SIGNED_APPROVED: { label: 'Đồng ý cho bảo vệ', color: 'success' },
     PASS: { label: 'Đồng ý cho bảo vệ', color: 'success' },
+    NOT_APPROVE_FOR_DEFENSE: { label: 'Không đồng ý cho bảo vệ', color: 'error' },
+    NOT_AGREED_FOR_DEFENSE: { label: 'Không đồng ý cho bảo vệ', color: 'error' },
     REJECTED: { label: 'Không đồng ý cho bảo vệ', color: 'error' },
     NOT_ALLOWED: { label: 'Không đồng ý cho bảo vệ', color: 'error' },
+    PENDING_INSTITUTE_REVIEW: { label: 'Chờ Viện thẩm định', color: 'warning' },
     FAIL: { label: 'Không đồng ý cho bảo vệ', color: 'error' },
 };
 
@@ -711,7 +717,7 @@ export default function GradingPage() {
                                                                             icon: <LockOutlined />,
                                                                             disabled: true,
                                                                             label: !isAbsent && !hasAdvisorScore
-                                                                                ? 'Khóa sổ điểm (thiếu điểm BM04)'
+                                                                                ? 'Khóa sổ điểm (thiếu điểm GVHD)'
                                                                                 : `Khóa sổ điểm (${lockedCount}/${totalScorers} phiếu)`,
                                                                         });
                                                                     }
@@ -760,16 +766,16 @@ export default function GradingPage() {
                                                                                     <span>· GVHD: <strong className="text-slate-700">{mentorName}</strong></span>
                                                                                     {hasAdvisorScore ? (
                                                                                         <span className="mono font-semibold text-teal-700">
-                                                                                            · BM04: {Number(advisorScore).toFixed(2)}
+                                                                                            · Điểm GVHD: {Number(advisorScore).toFixed(2)}
                                                                                         </span>
                                                                                     ) : (!isAbsent && !isLocked) ? (
                                                                                         <span className="font-semibold text-rose-600">
-                                                                                            · Thiếu BM04
+                                                                                            · Thiếu điểm GVHD
                                                                                         </span>
                                                                                     ) : null}
                                                                                     {hasAdjustedTitle && (
                                                                                         <Tag color="blue" className="m-0 text-[10px]">
-                                                                                            Đổi tên BM02-A
+                                                                                            Đã đổi tên
                                                                                         </Tag>
                                                                                     )}
                                                                                 </div>
@@ -830,7 +836,7 @@ export default function GradingPage() {
                                                                                     <Button
                                                                                         icon={<FileTextOutlined />}
                                                                                         onClick={() => handleViewDossier(cand)}
-                                                                                        aria-label="Xem tài liệu số và BM04"
+                                                                                        aria-label="Xem tài liệu và nhận xét GVHD"
                                                                                         className="min-h-[44px] min-w-[44px]"
                                                                                     />
                                                                                     {chairmanOverflowItems.length > 0 && (
@@ -860,7 +866,7 @@ export default function GradingPage() {
                                                                             <th style={{ width: 64 }}>STT</th>
                                                                             <th>Sinh viên bảo vệ</th>
                                                                             <th>Tên Đề tài Khóa luận</th>
-                                                                            <th>GVHD &amp; BM04 (20%)</th>
+                                                                            <th>GVHD &amp; Điểm hướng dẫn (20%)</th>
                                                                             <th>Tiến độ Hội đồng</th>
                                                                             <th>Phiếu chấm của bạn</th>
                                                                             <th style={{ textAlign: 'right' }}>Thao tác</th>
@@ -907,8 +913,13 @@ export default function GradingPage() {
                                                                                     <td style={{ whiteSpace: 'nowrap', verticalAlign: 'top' }}>
                                                                                         <strong>{sName}</strong>
                                                                                         <div className="mono" style={{ fontSize: 11, color: 'var(--muted)' }}>
-                                                                                            {sCode}{sClass ? ` · ${sClass}` : ''}
+                                                                                            {sCode}
                                                                                         </div>
+                                                                                        {sClass && (
+                                                                                            <div style={{ fontSize: 11, color: 'var(--muted)' }}>
+                                                                                                Lớp: {sClass}
+                                                                                            </div>
+                                                                                        )}
                                                                                     </td>
                                                                                     <td style={{ minWidth: 220, verticalAlign: 'top' }}>
                                                                                         <div style={{ fontWeight: 600 }} className="text-slate-900">
@@ -922,7 +933,7 @@ export default function GradingPage() {
                                                                                             )}
                                                                                             {hasAdjustedTitle && (
                                                                                                 <Tag color="blue" style={{ fontSize: 10, marginInlineEnd: 0 }}>
-                                                                                                    Đã đổi tên (BM02-A)
+                                                                                                    Đã điều chỉnh tên đề tài
                                                                                                 </Tag>
                                                                                             )}
                                                                                         </div>
@@ -932,11 +943,11 @@ export default function GradingPage() {
                                                                                         <div className="mt-1">
                                                                                             {hasAdvisorScore ? (
                                                                                                 <Tag color="cyan" className="m-0 font-mono text-[11px] font-semibold">
-                                                                                                    BM04 (20%): {Number(advisorScore).toFixed(2)}
+                                                                                                    Điểm GVHD (20%): {Number(advisorScore).toFixed(2)}
                                                                                                 </Tag>
                                                                                             ) : (!isAbsent && !isLocked) ? (
                                                                                                 <Tag color="error" className="m-0 text-[11px]">
-                                                                                                    Thiếu điểm BM04
+                                                                                                    Thiếu điểm GVHD
                                                                                                 </Tag>
                                                                                             ) : null}
                                                                                         </div>
@@ -1012,7 +1023,7 @@ export default function GradingPage() {
                                                                                                         </Button>
                                                                                                     )
                                                                                                 )}
-                                                                                                <Tooltip title="Xem tài liệu số & phiếu BM04">
+                                                                                                <Tooltip title="Xem tài liệu số & nhận xét của GVHD">
                                                                                                     <Button
                                                                                                         size="small"
                                                                                                         icon={<FileTextOutlined />}
@@ -1038,7 +1049,7 @@ export default function GradingPage() {
                                                                                                     icon={<LockOutlined />}
                                                                                                     onClick={() => handleLockScoreBook(cand)}
                                                                                                     disabled={isAbsent ? !(cand.defenseResult?.absentMinutesText || cand.absentMinutesText) : (lockedCount < totalScorers || !hasAdvisorScore)}
-                                                                                                    title={!isAbsent && !hasAdvisorScore ? 'Hồ sơ chưa có điểm đánh giá của GVHD trên phiếu BM04' : undefined}
+                                                                                                    title={!isAbsent && !hasAdvisorScore ? 'Hồ sơ chưa có điểm đánh giá của GVHD' : undefined}
                                                                                                     className="bg-amber-600 hover:bg-amber-700"
                                                                                                 >
                                                                                                     Khóa sổ điểm
@@ -1206,11 +1217,11 @@ export default function GradingPage() {
                             </div>
                         </div>
 
-                        {/* BM04 Mentor Review Section */}
+                        {/* Mentor Review Section */}
                         <div>
                             <div className="font-bold text-slate-800 text-sm mb-2 flex items-center gap-1.5">
                                 <SafetyCertificateOutlined className="text-teal-700" />
-                                <span>Phiếu nhận xét của Giảng viên hướng dẫn (BM04)</span>
+                                <span>Phiếu nhận xét của Giảng viên hướng dẫn</span>
                             </div>
                             {viewingDossier.bm04Detail ? (
                                 <div className="p-3.5 bg-white border border-slate-200 rounded-lg space-y-2.5">
@@ -1237,10 +1248,10 @@ export default function GradingPage() {
                                                 icon={<EyeOutlined />}
                                                 onClick={() => handlePreviewPdfFile(
                                                     { fileUrl: viewingDossier.bm04Detail.finalPdfFileUrl },
-                                                    'Phiếu nhận xét của Giảng viên hướng dẫn (BM04)'
+                                                    'Phiếu nhận xét của Giảng viên hướng dẫn'
                                                 )}
                                             >
-                                                Xem PDF BM04
+                                                Xem bản PDF
                                             </Button>
                                         )}
                                     </div>

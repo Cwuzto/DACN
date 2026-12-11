@@ -89,7 +89,7 @@ const BM04_OUTCOME_LABELS = {
 
 const BM03_CONCLUSION_LABELS = {
     CONTINUE: { label: 'Đạt · Tiếp tục', color: 'success' },
-    CONTINUE_TO_BM04: { label: 'Đạt · Chuyển BM04', color: 'success' },
+    CONTINUE_TO_BM04: { label: 'Đạt · Đủ điều kiện bảo vệ', color: 'success' },
     PROPOSE_STOP: { label: 'Đề nghị dừng', color: 'error' },
 };
 
@@ -893,7 +893,7 @@ export default function LecturerGradingSheetPage() {
                                 <div className="flex items-start gap-1.5 rounded-lg border border-sky-200 bg-sky-50/80 px-2.5 py-1 text-[11px] text-sky-900">
                                     <SwapOutlined className="text-sky-600 mt-0.5 shrink-0" />
                                     <span>
-                                        <strong>Đã đổi tên (BM02-A)</strong> — Tên gốc: <em>{originalTitle}</em>
+                                        <strong>Đã điều chỉnh tên đề tài</strong> — Tên gốc: <em>{originalTitle}</em>
                                     </span>
                                 </div>
                             )}
@@ -911,7 +911,7 @@ export default function LecturerGradingSheetPage() {
                                     </span>
                                 )}
                                 <span>
-                                    BM04 (20%):{' '}
+                                    Điểm GVHD (20%):{' '}
                                     <strong className="mono text-teal-800">
                                         {advisorScore !== null && advisorScore !== undefined ? Number(advisorScore).toFixed(2) : 'Chưa có'}
                                     </strong>
@@ -959,7 +959,7 @@ export default function LecturerGradingSheetPage() {
                                     <div className="flex items-start gap-2 rounded-lg border border-sky-200 bg-sky-50/80 px-3 py-1.5 text-xs text-sky-900">
                                         <SwapOutlined className="text-sky-600 mt-0.5 shrink-0" />
                                         <div>
-                                            <span className="font-semibold">Đã điều chỉnh tên đề tài (BM02-A).</span>{' '}
+                                            <span className="font-semibold">Đề tài đã được điều chỉnh tên.</span>{' '}
                                             <span className="text-sky-800">Tên đề tài gốc trước điều chỉnh: <em>{originalTitle}</em></span>
                                         </div>
                                     </div>
@@ -1000,7 +1000,7 @@ export default function LecturerGradingSheetPage() {
                                 </div>
                                 <div className="mt-2 pt-2 border-t border-teal-200/80 text-[11px] text-teal-900 space-y-1">
                                     <div className="flex items-center justify-between lg:justify-end gap-2">
-                                        <span>Điểm GVHD (BM04 · 20%):</span>
+                                        <span>Điểm GVHD (20%):</span>
                                         <strong className="mono">
                                             {advisorScore !== null && advisorScore !== undefined ? `${Number(advisorScore).toFixed(2)} / 10` : 'Chưa có'}
                                         </strong>
@@ -1028,7 +1028,7 @@ export default function LecturerGradingSheetPage() {
                                 <div className="flex items-center gap-2">
                                     <SafetyCertificateOutlined className="text-teal-700 text-base" />
                                     <div>
-                                        <div className="text-sm font-bold text-slate-900">Phiếu nhận xét của GVHD (BM04)</div>
+                                        <div className="text-sm font-bold text-slate-900">Phiếu nhận xét của Giảng viên hướng dẫn</div>
                                         <div className="text-[11px] text-slate-600">Thông tin đối chiếu trọng yếu khi chấm bảo vệ</div>
                                     </div>
                                 </div>
@@ -1038,10 +1038,10 @@ export default function LecturerGradingSheetPage() {
                                         icon={<FilePdfOutlined />}
                                         onClick={() => handleOpenPdfPreview(
                                             { assetId: bm04Info.finalPdfAssetId, fileUrl: bm04Info.finalPdfFileUrl },
-                                            'Phiếu nhận xét của Giảng viên hướng dẫn (BM04)'
+                                            'Phiếu nhận xét của Giảng viên hướng dẫn'
                                         )}
                                     >
-                                        Xem PDF BM04
+                                        Xem bản PDF
                                     </Button>
                                 )}
                             </div>
@@ -1068,7 +1068,7 @@ export default function LecturerGradingSheetPage() {
                                                 Điểm GVHD (20%): {Number(advisorScore).toFixed(2)} / 10
                                             </Tag>
                                         ) : (
-                                            <Tag color="warning" className="m-0">Chưa có điểm BM04 (20%)</Tag>
+                                            <Tag color="warning" className="m-0">Chưa có điểm GVHD (20%)</Tag>
                                         )}
                                     </div>
 
@@ -1107,7 +1107,7 @@ export default function LecturerGradingSheetPage() {
                             <div className="px-4 py-3 bg-slate-50/80 border-b border-slate-200 flex items-center justify-between gap-2">
                                 <div className="flex items-center gap-2">
                                     <CheckCircleOutlined className="text-emerald-600 text-base" />
-                                    <div className="text-sm font-bold text-slate-900">Tóm tắt quá trình hướng dẫn (BM03)</div>
+                                    <div className="text-sm font-bold text-slate-900">Tóm tắt quá trình hướng dẫn</div>
                                 </div>
                                 {bm03Summary?.finalPdfFileUrl && (
                                     <Button
@@ -1115,10 +1115,10 @@ export default function LecturerGradingSheetPage() {
                                         icon={<FilePdfOutlined />}
                                         onClick={() => handleOpenPdfPreview(
                                             { assetId: bm03Summary.finalPdfAssetId, fileUrl: bm03Summary.finalPdfFileUrl },
-                                            'Phiếu theo dõi tiến độ thực hiện (BM03)'
+                                            'Phiếu theo dõi quá trình hướng dẫn'
                                         )}
                                     >
-                                        Xem PDF BM03
+                                        Xem bản PDF
                                     </Button>
                                 )}
                             </div>
@@ -1161,7 +1161,7 @@ export default function LecturerGradingSheetPage() {
                                 </div>
                             ) : (
                                 <div className="p-4 text-xs text-slate-500">
-                                    Chưa có dữ liệu tóm tắt quá trình theo dõi BM03.
+                                    Chưa có dữ liệu tóm tắt quá trình hướng dẫn.
                                 </div>
                             )}
                         </div>
@@ -1442,8 +1442,8 @@ export default function LecturerGradingSheetPage() {
                                 {
                                     key: 'bm04',
                                     label: advisorScore !== null && advisorScore !== undefined
-                                        ? `BM04 (${Number(advisorScore).toFixed(1)}đ)`
-                                        : 'BM04 (20%)',
+                                        ? `Nhận xét GVHD (${Number(advisorScore).toFixed(1)}đ)`
+                                        : 'Nhận xét GVHD',
                                     children: (
                                         <div className="text-xs space-y-2.5">
                                             {resolvedDossier?.bm04 ? (
@@ -1470,7 +1470,7 @@ export default function LecturerGradingSheetPage() {
                                                                 </Tag>
                                                             ) : (
                                                                 <Tag color="warning" className="m-0">
-                                                                    Chưa có điểm BM04 (20%)
+                                                                    Chưa có điểm GVHD (20%)
                                                                 </Tag>
                                                             )}
                                                         </div>
@@ -1480,10 +1480,10 @@ export default function LecturerGradingSheetPage() {
                                                                 icon={<EyeOutlined />}
                                                                 onClick={() => handleOpenPdfPreview(
                                                                     { assetId: resolvedDossier.bm04.finalPdfAssetId, fileUrl: resolvedDossier.bm04.finalPdfFileUrl },
-                                                                    'Phiếu nhận xét của Giảng viên hướng dẫn (BM04)'
+                                                                    'Phiếu nhận xét của Giảng viên hướng dẫn'
                                                                 )}
                                                             >
-                                                                Xem PDF BM04
+                                                                Xem bản PDF
                                                             </Button>
                                                         )}
                                                     </div>
@@ -1610,7 +1610,7 @@ export default function LecturerGradingSheetPage() {
                                 },
                                 {
                                     key: 'bm03',
-                                    label: 'Tiến độ (BM03)',
+                                    label: 'Quá trình hướng dẫn',
                                     children: (
                                         <div className="text-xs space-y-2.5">
                                             {bm03Summary ? (
@@ -1625,10 +1625,10 @@ export default function LecturerGradingSheetPage() {
                                                                 icon={<EyeOutlined />}
                                                                 onClick={() => handleOpenPdfPreview(
                                                                     { assetId: bm03Summary.finalPdfAssetId, fileUrl: bm03Summary.finalPdfFileUrl },
-                                                                    'Phiếu theo dõi tiến độ thực hiện (BM03)'
+                                                                    'Phiếu theo dõi quá trình hướng dẫn'
                                                                 )}
                                                             >
-                                                                Xem PDF BM03
+                                                                Xem bản PDF
                                                             </Button>
                                                         )}
                                                     </div>
@@ -1663,7 +1663,7 @@ export default function LecturerGradingSheetPage() {
                                                 </div>
                                             ) : (
                                                 <div className="p-3 bg-slate-50 border border-slate-200 rounded-lg text-slate-500">
-                                                    Chưa có dữ liệu tóm tắt quá trình theo dõi BM03.
+                                                    Chưa có dữ liệu tóm tắt quá trình hướng dẫn.
                                                 </div>
                                             )}
                                         </div>
