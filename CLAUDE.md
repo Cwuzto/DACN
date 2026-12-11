@@ -31,6 +31,57 @@ Tài liệu này là điểm bắt đầu ngắn gọn cho AI Agent (giữ `< 24
 
 > Đối chiếu `schema.prisma` và mã nguồn khi tài liệu mô tả enum/API khác hiện trạng. Chỉ giữ **1–2 phiên gần nhất** trong file này; các phiên cũ lưu sang `docs/sessions/`.
 
+## Session Update — 11/12/2026 (Phiên 7 — Dữ Liệu Demo Hội Đồng Bảo Vệ 01 & 02, Nâng Cấp UI/UX Chấm Trực Tiếp, Chuẩn Hóa Học Vị & Sẵn Sàng Demo)
+
+### 1. Những phần đã hoàn thành
+
+- **Dữ liệu Seed Demo Hội đồng bảo vệ từ Excel (`DATN-HK1-2026-27`, bảo vệ `30/12/2026`)**:
+  - Xây dựng [seedDefenseCouncils12.js](backend/prisma/seedDefenseCouncils12.js) đọc trực tiếp từ `filebaocao/[VCNS] THÀNH LẬP HĐC BCTN.xlsm`: tạo đợt `DATN-HK1-2026-27` (`08/07 → 15/07/2026`, QĐ giao đề tài `10/09/2026` số `QĐ-2026/DATN-HK1`, bảo vệ `30/12/2026`), 2 hội đồng bảo vệ (`Hội đồng bảo vệ 01` – Phòng K.101 – **24 SV**; `Hội đồng bảo vệ 02` – Phòng K.102 – **21 SV** sau khi loại 2 SV ngoại lệ D21 vi phạm INV-11 có GVHD trùng thành viên HĐ 02), **45 SV**, **25 GV** (`0` xung đột INV-11), đủ BM02, QĐ 10/09, BM03 (135 buổi gặp, 90 đánh giá giai đoạn), BM04 (`45/45` có `advisorScore`).
+  - Bổ sung [seedDemoReadinessSupplement.js](backend/prisma/seedDemoReadinessSupplement.js) (idempotent, tích hợp cuối `seedDefenseCouncils12.js`):
+    - **BM01 (Đề cương)**: 2 Hội đồng duyệt đề cương (`OUTLINE_REVIEW`), 2 đợt kết quả `PUBLISHED`, 45 bài nộp, 45 phiếu `BM01Evaluation` (`PASSED`), `0` xung đột INV-11.
+    - **Kịch bản chấm trực tiếp demo**: Chấm & khóa sẵn `3/3` phiếu thành viên (`132` phiếu, `1.848` điểm tiêu chí) + `44` `DefenseResult` (`20% GVHD + 80% HĐ`, `AWAITING_FINAL_APPROVAL`) cho toàn bộ **44 SV trước SV Tạ Gia Bảo**: `Hội đồng bảo vệ 01` (`24/24` SV, `scoreBookLocked: true` sẵn sàng cho Viện trưởng phê duyệt & công bố), `Hội đồng bảo vệ 02` (`20/21` SV đã khóa, `scoreBookLocked: false`, giữ duy nhất SV cuối **Tạ Gia Bảo – `2224802010927`** Ca chiều STT 11 ở `AWAITING_SCORES` với `0/3` phiếu để demo chấm trực tiếp).
+    - **Portal công khai & Thông báo**: 1 cấu hình Viện + lộ trình 6 giai đoạn, 4 thông báo (`PUBLISHED`), 4 biểu mẫu, 3 liên kết, và `94` thông báo hệ thống.
+  - Cập nhật `resetApplicationData.js` bổ sung 3 bảng mới (`topic_expertise_assessments`, `student_advisor_assignments`, `semester_opt_out_requests`).
+- **Nâng cấp UI/UX Chấm trực tiếp tại Hội đồng (Desktop & Mobile) + Gợi ý AI**:
+  - [LecturerGradingSheetPage.jsx](frontend/src/pages/lecturer/LecturerGradingSheetPage.jsx), [RubricQuickScore.jsx](frontend/src/components/grading/RubricQuickScore.jsx), [GradingPage.jsx](frontend/src/pages/lecturer/GradingPage.jsx): giao diện Desktop 2 cột sticky, thanh dự kiến điểm `20/80`, Drawer gợi ý AI, cảnh báo rời trang khi chưa lưu nháp (`savedSnapshot` state), giao diện Mobile 4 vùng tối ưu thao tác nhanh; bổ sung phân tầng màu sắc rõ nét cho 4 nhóm tiêu chí Rubric và trạng thái đã chấm/chưa chấm.
+  - Loại bỏ mã enum thô (`APPROVE_FOR_DEFENSE`) và mã biểu mẫu thừa (`BM02-A`, `BM03`, `BM04`) khỏi trang chấm hội đồng; xếp lớp xuống dưới MSSV ở cột SVBV; nâng cấp prompt Ollama local (`qwen2.5:3b`) tạo câu hỏi phản biện & nhận xét bám sát tên đề tài.
+- **Vá phân quyền RBAC & Chuẩn hóa tên/học vị giảng viên**:
+  - [featurePolicies.js](frontend/src/auth/featurePolicies.js) & [App.jsx](frontend/src/App.jsx): gỡ `DEFENSE_SCORE_VIEW` khỏi policy `defense-lock.viewAnyOf` và `ProtectedRoute` `/admin/grading` để GVHD thường không thấy menu `Sổ điểm bảo vệ` gây lỗi 403.
+  - Chuẩn hóa DB (`25/25` `users.full_name`, `45/45` `bm04_evaluations.lecturer_signature`, `45/45` `topic_assignment_decision_items.mentor_name_snapshot`) chỉ lưu họ tên thuần (không ghép tiền tố `ThS.`/`TS.`), chuẩn hóa hiển thị học vị viết tắt (`ThS.`, `TS.`, `PGS.`, `GS.`) qua [academicTitle.js](frontend/src/utils/academicTitle.js) chống lặp tiền tố.
+- **Git & Deploy Production**:
+  - Commit & đồng bộ `develop` ↔ `main` qua 3 commit `40f1739`, `3bf3d16`, `8aa9e0f`.
+  - Deploy thành công Frontend lên Vercel Production (`dpl_4TbMJTaXh1rL9RV6gC1rSaLdYNDN` → `https://doanvcns-tdmu.tech`) dùng `NODE_OPTIONS="--dns-result-order=ipv4first"`.
+
+### 2. Trạng thái cập nhật của từng phần
+
+- **Database / Supabase**: Đã nạp hoàn chỉnh bộ dữ liệu demo `DATN-HK1-2026-27` (`45` SV, `25` GV, `1` Admin, `2` HĐ đề cương, `2` HĐ bảo vệ, `45` BM01/BM02/BM03/BM04, `132` phiếu chấm thành viên, `44` kết quả bảo vệ, `1` Portal config + `4` thông báo + `4` mẫu biểu + `3` liên kết, `94` notifications, `0` xung đột INV-11). Tên GV đã chuẩn hóa sạch.
+- **Backend**: Chạy ổn định tại `127.0.0.1:5000` qua Cloudflare Named Tunnel (`https://api.doanvcns-tdmu.tech`) và Ollama local `127.0.0.1:11434` (`qwen2.5:3b`).
+- **Frontend**:
+  - `npm --prefix frontend test`: **PASS 89/89**.
+  - `runtime-tests` (grading + rubric + RBAC/sidebar): **PASS 6/6 files, 40/40 tests**.
+  - `npm --prefix frontend run build`: **PASS** (`✓ built in 33.39s`).
+  - Production live tại `https://doanvcns-tdmu.tech` (commit `8aa9e0f`).
+- **MCP**: `agy-fast` hoạt động ổn định.
+
+### 3. Bước tiếp theo cần làm (Next Session Plan)
+
+1. **Upload tài liệu PDF thật & Hồ sơ lưu chiểu (khi người dùng cung cấp file)**:
+   - Thay thế các đường dẫn PDF mẫu (QĐ `10/09`, BM02, BM03, BM04) bằng tệp thật upload lên Supabase Storage (`stored_assets`, bucket `hoc-vu`) để nút `Xem bản PDF` hoạt động không lỗi 404.
+   - Bổ sung dữ liệu và tệp lưu chiểu (`project_archives`, `defense_document_versions`) theo bộ file người dùng gửi.
+2. **Chạy tổng duyệt kịch bản Demo báo cáo trên `https://doanvcns-tdmu.tech`**:
+   - Đăng nhập 3 thành viên **Hội đồng bảo vệ 02** (`TS. Nguyễn Thị Hồng`, `ThS. Trần Phước Đức`, `ThS. Nguyễn Kim Duy`) chấm trực tiếp cho **Tạ Gia Bảo (`2224802010927`)** → Chủ tịch HĐ 02 khóa sổ điểm (tự khóa toàn bộ HĐ 02).
+   - Đăng nhập Viện trưởng (`TS. Huỳnh Nguyễn Thành Luân`) phê duyệt điểm & công bố kết quả cho **Hội đồng bảo vệ 01** (và HĐ 02 sau khi khóa).
+   - Kiểm tra nhanh trang chủ Portal `/` và Dashboard sinh viên.
+
+### 4. Quyết định quan trọng (Decisions & Rationale)
+
+- **Loại 2 SV D21 ngoại lệ khỏi HĐ 02 (giữ 45 SV: 24 HĐ 01 + 21 HĐ 02)**: Cả 2 SV này do `ThS. Nguyễn Kim Duy` hướng dẫn trong khi giảng viên này là Phản biện của HĐ 02 — loại bỏ để đảm bảo bất biến `INV-11` (`0` xung đột GVHD chấm SV mình hướng dẫn).
+- **Chấm sẵn 44/45 SV, giữ duy nhất Tạ Gia Bảo (`2224802010927`) chưa chấm**: Theo đúng kịch bản demo của người dùng — vừa cho thấy HĐ 01 đã hoàn tất (`scoreBookLocked: true`) để Viện trưởng duyệt/công bố ngay, vừa để 3 thành viên HĐ 02 demo chấm trực tiếp SV cuối và kích hoạt tự động khóa sổ điểm HĐ 02 ngay sau khi chấm xong.
+- **Giữ trống PDF upload / lưu chiểu, BM02-A và tài khoản `GIAO_VU` ở đợt này**: Người dùng xác nhận sẽ cung cấp file PDF/lưu chiểu sau và không cần BM02-A hay tài khoản Giáo vụ cho kịch bản demo hiện tại.
+- **Lưu họ tên thuần trong DB và ghép học vị viết tắt (`ThS.`, `TS.`, `PGS.`, `GS.`) ở tầng hiển thị**: Tránh lỗi lặp tiền tố (`Thạc sĩ ThS. ...`) và giữ dữ liệu `users.full_name` nhất quán cho tìm kiếm, chữ ký và xuất báo cáo.
+
+---
+
 ## Session Update — 11/12/2026 (Phiên 6 — Nâng Cấp Giai Đoạn Đăng Ký: Giờ Kết Thúc, Opt-Out, Viện Phân Công GVHD & Cửa Sổ 5 Ngày)
 
 ### 1. Những phần đã hoàn thành
@@ -79,52 +130,7 @@ Tài liệu này là điểm bắt đầu ngắn gọn cho AI Agent (giữ `< 24
 - **Hạn 5 ngày chốt tại `23:59:59.999` (`UTC+7`) ngày thứ 5 sau `registrationDeadline`**: Tính độc lập với múi giờ OS của server bằng offset `Asia/Ho_Chi_Minh`, đồng thời cho phép GVHD duyệt đề xuất nộp đúng hạn (dù duyệt sang sáng ngày hôm sau) và miễn auto-reject trong cửa sổ gia hạn.
 - **Cho phép Opt-out cả trong và sau thời gian đăng ký miễn chưa có đề tài `APPROVED`**: Phản ánh đúng thực tế SV có thể quyết định hoãn/không tham gia sau khi đóng cổng; khi Viện duyệt sẽ tự động thu hồi đăng ký `PENDING` / phân công `ASSIGNED` và chuyển `StudentProjectEnrollment` sang `CANCELLED` trong transaction atomic.
 
----
 
-## Session Update — 08/12/2026 (Phiên 5 — Làm sạch Test Suite 100% PASS, Bỏ Test Dư Thừa, Bỏ Kiểm Tra BOM & Vá 2 Bug Backend)
-
-### 1. Những phần đã hoàn thành
-
-- **Loại bỏ hoàn toàn kiểm tra BOM**:
-  - Gỡ 2 assertion `charCodeAt(0) !== 0xfeff` khỏi [permissionCatalogMigration.test.js](backend/tests/integration/permissionCatalogMigration.test.js) và xóa sạch 34 chỗ kiểm tra byte BOM rải rác ở frontend tests.
-  - Gỡ bỏ quy định bắt buộc kiểm tra `no BOM` trong [AGENTS.md](AGENTS.md), [CLAUDE.md](CLAUDE.md) và [04-development-guidelines.md](.agents/rules/04-development-guidelines.md) (giữ chuẩn lưu UTF-8 bình thường).
-- **Xóa 76 file test dư thừa / trùng lặp**:
-  - **Backend (5 file):** `integration/routeAuthorizationCoverage.test.js` (chạy trùng 100% với bản trong `security/`), `services/portalContentSanitizer.test.js` (đã phủ bởi `portalSanitizerXss.test.js`), `integration/package1FullRegression.test.js`, `integration/package2FullRegression.test.js`, `integration/workflowRedesign.test.js`.
-  - **Frontend (71 file):** gộp các test case còn giá trị của `frontend/tests/apiError.test.js` vào [apiError.test.js](frontend/src/utils/__tests__/apiError.test.js) rồi xóa bản trùng; xóa 70 file static regex / đọc source tĩnh dễ gãy (33 file dưới `frontend/src/**/__tests__/` + 37 file dưới `frontend/tests/`) đã được phủ bằng 50 file hành vi thực trong `frontend/runtime-tests/`.
-- **Phát hiện và vá 2 bug thật ở Backend trong quá trình chạy full test suite**:
-  - [defenseScoringService.js](backend/src/services/defenseScoringService.js): bổ sung `return txResult;` bị thiếu ở cuối `saveMemberScoreSheet`, `markStudentAbsentByChairman`, `lockDefenseScores` (tránh trả `undefined` gây HTTP 500).
-  - [userController.js](backend/src/controllers/userController.js): khai báo `let skippedCount = 0;` bị thiếu ở nhánh import sinh viên (`onDuplicate: 'UPDATE'`).
-- **Đồng bộ & sửa toàn bộ test lỗi trên Backend và Frontend**:
-  - **Backend (48 file test):** bổ sung `permissionVersion` cho JWT mock (sửa nguyên nhân gốc HTTP 409 `PERMISSION_VERSION_STALE` trên 10 suite), bổ sung fixture `permissionGroups`/scope cho cơ chế fail-closed Audit Run-3, đồng bộ RAG 23 chunks & thuật ngữ tiếng Việt Phiên 4, chuẩn hóa `academicYear` (`'2022 - 2026'`), và cố định mốc thời gian test cho các luồng cửa sổ thời hạn.
-  - **Frontend (Vitest 5 + Node ESM + 38 runtime specs):** cập nhật [vitest.config.js](frontend/vitest.config.js) (`globals: true`, `pool: 'vmThreads'`) và [setup.js](frontend/runtime-tests/setup.js) (`IsolatedBroadcastChannel` theo worker) xử lý dứt điểm lỗi `Vitest failed to find the current suite`; thêm đuôi `.js` cho 2 import ESM ở [portalContent.js](frontend/src/utils/portalContent.js) và [studentImportHelper.js](frontend/src/utils/studentImportHelper.js); thêm prop tùy chọn `onReload` cho [ErrorBoundary.jsx](frontend/src/components/common/ErrorBoundary.jsx) và [RouteContentBoundary.jsx](frontend/src/components/common/RouteContentBoundary.jsx); cập nhật 38 file `runtime-tests/*.spec.jsx` và [queryMigrationAudit.test.js](frontend/tests/queryMigrationAudit.test.js).
-- **Git:** Đã commit toàn bộ thay đổi Phiên 4 + Phiên 5 vào commit `1a65f53` trên nhánh `develop`.
-
-### 2. Trạng thái cập nhật của từng phần
-
-- **Database / Prisma**: Không thay đổi `schema.prisma` (không cần migration).
-- **Backend**: `npm --prefix backend test` — **PASS 100% (196/196 suites, 2122/2122 tests, 0 fail)**.
-- **Frontend**:
-  - `npm --prefix frontend test`: **PASS 100% (89/89 tests)**.
-  - `npm --prefix frontend run test:auth`: **PASS 100% (6/6 tests)**.
-  - `npm --prefix frontend run test:runtime`: **PASS 100% (50/50 files, 285/285 tests)**.
-  - `npm --prefix frontend run build`: **PASS** (`✓ built in 16.22s`).
-- **Kiểm tra BOM trong test**: **0 kết quả** trên toàn bộ `backend/tests`, `frontend/tests`, `frontend/runtime-tests`, `frontend/src/utils/__tests__`.
-- **MCP**: `agy-fast` hoạt động ổn định; không thao tác `supabase-postgres`.
-
-### 3. Bước tiếp theo cần làm (Next Session Plan)
-
-1. **Deploy / Restart môi trường thật & Smoke test trình duyệt**:
-   - Đưa bản sửa từ commit `1a65f53` (`cors.js` `Idempotency-Key`, `defenseScoringService.js`, `userController.js`, `regulation-chat/stream`, `AcademicChatWidget.jsx`) lên môi trường production/staging.
-   - Kiểm thử trực quan trên trình duyệt: luồng SV nộp BM01 cross-origin, Chat AI SSE streaming (câu chào `"hello"`, câu hỏi quy chế RAG, nút **Dừng**), chấm điểm & khóa sổ điểm hội đồng, BM02-A, Lưu chiểu và Lộ trình 6 mốc.
-2. **Xác minh các hạng mục cấu hình deploy (`NEEDS-VALIDATION`)**:
-   - Kiểm tra `NODE_ENV=production`, `CORS_ORIGIN`, `HOST=127.0.0.1` sau Cloudflare Named Tunnel, ACL private bucket `hoc-vu` trên Supabase và cờ `AI_CHAT_STRICT_LOCAL=true` nếu khóa Chatbot 100% nội bộ.
-3. **Đồng bộ nhánh `main` (khi sẵn sàng release)**:
-   - Push `develop` và fast-forward/merge sang `main` sau khi smoke test đạt.
-
-### 4. Quyết định quan trọng (Decisions & Rationale)
-
-- **Ưu tiên test hành vi thực (`runtime-tests` Vitest + unit tests + AST audit) thay cho static regex tests**: 70 file static regex đọc source tĩnh liên tục gãy khi đổi chữ/refactor trong khi đã được phủ bằng 50 file `runtime-tests/*.spec.jsx`; loại bỏ nhóm này giúp bộ test gọn, ổn định và phản ánh đúng hành vi thật.
-- **Không làm yếu security guards khi sửa test**: Toàn bộ 48 file test backend được cập nhật fixture/mock (`permissionVersion`, `permissionGroups`, `assetId`, `isActive`) để khớp các bản vá Audit Run-3 thay vì nới lỏng kiểm tra bảo mật ở `backend/src/`.
 
 
 
