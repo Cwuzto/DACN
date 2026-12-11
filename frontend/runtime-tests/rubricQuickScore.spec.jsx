@@ -158,7 +158,13 @@ describe('rubricLevelPolicy utility', () => {
 });
 
 describe('RubricQuickScore component', () => {
-    function ControlledSheet({ initialScores = {}, disabled = false, policy = DEFAULT_RUBRIC_LEVEL_POLICY }) {
+    function ControlledSheet({
+        initialScores = {},
+        disabled = false,
+        policy = DEFAULT_RUBRIC_LEVEL_POLICY,
+        compact,
+        collapsibleGroups = false,
+    }) {
         const [scoresMap, setScoresMap] = useState(initialScores);
         return (
             <ConfigProvider theme={{ token: { motion: false } }}>
@@ -167,6 +173,8 @@ describe('RubricQuickScore component', () => {
                     policy={policy}
                     scoresMap={scoresMap}
                     disabled={disabled}
+                    compact={compact}
+                    collapsibleGroups={collapsibleGroups}
                     onScoresChange={setScoresMap}
                 />
             </ConfigProvider>
@@ -245,6 +253,34 @@ describe('RubricQuickScore component', () => {
         expect(screen.getByRole('radio', { name: 'Đặt vấn đề - Tốt' })).toBeDisabled();
         const groupBar = screen.getByRole('group', { name: /Chọn mức cho các mục chưa chấm/i });
         expect(within(groupBar).getByRole('button', { name: /Tốt/i })).toBeDisabled();
+    });
+
+    test('compact mode hides level descriptions behind info toggle and supports collapsible groups', async () => {
+        const userEv = userEvent.setup();
+        render(<ControlledSheet compact={true} collapsibleGroups={true} />);
+
+        // Descriptions hidden by default in compact mode
+        expect(screen.queryByText('Đặt vấn đề xuất sắc')).not.toBeInTheDocument();
+
+        // Compact radio still updates numeric score
+        await userEv.click(screen.getByRole('radio', { name: 'Đặt vấn đề - Tốt' }));
+        expect(screen.getByRole('spinbutton', { name: 'Điểm Đặt vấn đề' })).toHaveValue(0.9);
+
+        // Info toggle reveals description box
+        const infoBtn = screen.getByRole('button', { name: 'Xem mô tả tiêu chí Đặt vấn đề' });
+        await userEv.click(infoBtn);
+        expect(screen.getByTestId('criterion-info-C1')).toHaveTextContent('Đặt vấn đề xuất sắc');
+
+        // Group header collapses & expands criteria
+        const groupToggle = screen.getByRole('button', { name: /Nội dung nghiên cứu — Tối đa/i });
+        expect(groupToggle).toHaveAttribute('aria-expanded', 'true');
+        await userEv.click(groupToggle);
+        expect(groupToggle).toHaveAttribute('aria-expanded', 'false');
+        expect(screen.queryByRole('spinbutton', { name: 'Điểm Đặt vấn đề' })).not.toBeInTheDocument();
+
+        await userEv.click(groupToggle);
+        expect(groupToggle).toHaveAttribute('aria-expanded', 'true');
+        expect(screen.getByRole('spinbutton', { name: 'Điểm Đặt vấn đề' })).toHaveValue(0.9);
     });
 });
 

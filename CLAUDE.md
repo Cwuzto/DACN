@@ -31,6 +31,56 @@ Tài liệu này là điểm bắt đầu ngắn gọn cho AI Agent (giữ `< 24
 
 > Đối chiếu `schema.prisma` và mã nguồn khi tài liệu mô tả enum/API khác hiện trạng. Chỉ giữ **1–2 phiên gần nhất** trong file này; các phiên cũ lưu sang `docs/sessions/`.
 
+## Session Update — 11/12/2026 (Phiên 6 — Nâng Cấp Giai Đoạn Đăng Ký: Giờ Kết Thúc, Opt-Out, Viện Phân Công GVHD & Cửa Sổ 5 Ngày)
+
+### 1. Những phần đã hoàn thành
+
+- **CSDL & Prisma Migration**:
+  - Cập nhật [schema.prisma](backend/prisma/schema.prisma) và triển khai migration [20261211033500_add_advisor_assignment_and_semester_opt_out](backend/prisma/migrations/20261211033500_add_advisor_assignment_and_semester_opt_out/migration.sql): thêm `assigned_topic_registration_days` (`@default(5)`) cho `Semester`, 2 enum mới (`AdvisorAssignmentStatus`, `OptOutRequestStatus`), và 2 bảng mới `student_advisor_assignments` (`@@unique([studentId, semesterId])`) + `semester_opt_out_requests` (kèm partial unique index PostgreSQL `uq_opt_out_pending_per_student_semester` chống tạo trùng đơn `PENDING`).
+- **Giờ kết thúc đăng ký chính xác (`DD/MM/YYYY HH:mm`)**:
+  - Backend ([semesterController.js](backend/src/controllers/semesterController.js)): validate timestamp chính xác `registrationDeadline > startDate`, hỗ trợ `assignedTopicRegistrationDays`, trả về `assignedRegistrationDeadline` (`23:59` ngày thứ 5 giờ VN).
+  - Frontend ([PeriodFormModal.jsx](frontend/src/components/periods/PeriodFormModal.jsx), [periodUtils.js](frontend/src/components/periods/periodUtils.js), [academicRoadmap.js](frontend/src/utils/academicRoadmap.js)): bật `showTime` (`DD/MM/YYYY HH:mm`, mặc định `23:59` qua `defaultOpenValue`), hiển thị tự động hạn `+5 ngày (23:59)` và cảnh báo nếu hạn nộp đề cương BM01 sớm hơn.
+- **Thông báo không tham gia đợt (Opt-out) & Quản lý cập nhật danh sách**:
+  - Backend ([semesterOptOutController.js](backend/src/controllers/semesterOptOutController.js), [semesterOptOutRoutes.js](backend/src/routes/semesterOptOutRoutes.js)): 7 endpoint cho SV gửi/rút yêu cầu (trong và sau thời gian đăng ký miễn chưa có đề tài `APPROVED` trở đi; server tự resolve `enrollmentId` chống IDOR; atomic `updateMany` chống TOCTOU), Viện duyệt từng hồ sơ/hàng loạt (chuyển `StudentProjectEnrollment` → `CANCELLED`, hủy `PENDING` registration & `ASSIGNED` advisor assignment), và xuất Excel danh sách không tham gia / danh sách SV cập nhật (có escape chống Excel Formula Injection & sanitize tên file).
+  - Frontend ([semesterOptOutService.js](frontend/src/services/semesterOptOutService.js), [OptOutRequestModal.jsx](frontend/src/components/student/OptOutRequestModal.jsx), [SemesterOptOutTab.jsx](frontend/src/components/coordination/SemesterOptOutTab.jsx), [TopicListPage.jsx](frontend/src/pages/student/TopicListPage.jsx)): giao diện gửi/rút yêu cầu (hiển thị cả trên màn hình khóa sau khi đóng cổng đăng ký), khóa trang khi đã duyệt Opt-out, tab quản lý & xuất Excel tích hợp trong [ProjectEnrollmentPage.jsx](frontend/src/pages/admin/ProjectEnrollmentPage.jsx).
+- **Viện phân công GVHD theo tải & Cửa sổ gia hạn 5 ngày (`23:59` ngày thứ 5)**:
+  - Backend ([advisorAssignmentService.js](backend/src/services/advisorAssignmentService.js), [advisorAssignmentController.js](backend/src/controllers/advisorAssignmentController.js), [advisorAssignmentRoutes.js](backend/src/routes/advisorAssignmentRoutes.js)): 5 endpoint hỗ trợ cả **gợi ý phân công cân bằng tải (xem trước)** và **phân công thủ công**, khóa `users` `FOR UPDATE` theo thứ tự ID tăng dần, tính net delta (`incoming - outgoing`) khi hoán đổi GVHD trong cùng batch.
+  - Đồng bộ 7 điểm xung đột: [mentorCapacity.js](backend/src/constants/mentorCapacity.js) (đếm quota hợp nhất & dedupe `excludeStudentId` cho cả `REGULAR` và `ASSIGNED_GRACE`), [registrationController.js](backend/src/controllers/registrationController.js) & [topicController.js](backend/src/controllers/topicController.js) (mở luồng đăng ký/đề xuất cho đúng GVHD được phân công, cho phép GVHD duyệt đề xuất nộp trong hạn, khôi phục `ASSIGNED` khi bị từ chối trong hạn, gắn cờ `isInstituteAssignedAdvisor`), [pendingRegistrationReminderJob.js](backend/src/jobs/pendingRegistrationReminderJob.js) (miễn auto-reject trong hạn 5 ngày, tự chuyển `EXPIRED` khi quá hạn), [studentWorkItemService.js](backend/src/services/studentWorkItemService.js), [dashboardController.js](backend/src/controllers/dashboardController.js), [lecturerAssignmentController.js](backend/src/controllers/lecturerAssignmentController.js).
+  - Frontend ([advisorAssignmentService.js](frontend/src/services/advisorAssignmentService.js), [AdvisorAssignmentTab.jsx](frontend/src/components/coordination/AdvisorAssignmentTab.jsx), [TopicListPage.jsx](frontend/src/pages/student/TopicListPage.jsx), [ProposeTopicModal.jsx](frontend/src/components/topics/ProposeTopicModal.jsx), [TopicApprovalPage.jsx](frontend/src/pages/lecturer/TopicApprovalPage.jsx)): bảng phân công GVHD kèm thanh tải `x/10`, banner cửa sổ 5 ngày lọc đúng đề tài của GVHD được phân công, khóa GVHD khi đề xuất đề tài, tag **"Viện phân công"** trên màn hình duyệt của GVHD.
+- **Independent Code Review & Security Audit**: Rà soát bảo mật trước khi code + review độc lập toàn bộ 30 file, phát hiện và vá 4 lỗi edge-case (rò rỉ Opt-out giữa các kỳ, net delta khi swap GVHD trong batch, double-count khi đăng ký lúc cổng chính còn mở, TOCTOU giữa SV rút đơn và Viện duyệt) trước khi commit.
+- **Git & Graphify**: Cập nhật `graphify` (`7113 nodes, 18312 edges`), commit `e7ed3c1` trên `develop`, push `origin/develop`, fast-forward merge & push `origin/main`, chuyển lại `develop`.
+
+### 2. Trạng thái cập nhật của từng phần
+
+- **Database / Prisma**: Đã deploy migration `20261211033500_add_advisor_assignment_and_semester_opt_out` (50/50 migrations applied) và sinh lại Prisma Client.
+- **Backend**:
+  - `npm --prefix backend test`: **PASS 100% (199/199 suites, 2143/2143 tests)** (bao gồm [advisorAssignmentAndOptOutWorkflow.test.js](backend/tests/integration/advisorAssignmentAndOptOutWorkflow.test.js) 7/7 tests).
+  - Sau khi vá 4 lỗi review: chạy lại 5 suite ảnh hưởng + `routeAuthorizationCoverage.test.js` **PASS 50/50 tests**.
+- **Frontend**:
+  - `npm --prefix frontend test`: **PASS 100% (89/89 tests)**.
+  - `npm --prefix frontend run test:auth`: **PASS 100% (6/6 tests)**.
+  - `npm --prefix frontend run test:runtime -- --maxWorkers=2`: **PASS 100% (52/52 files, 290/290 tests)** (bao gồm [advisorAssignmentAndOptOut.spec.jsx](frontend/runtime-tests/advisorAssignmentAndOptOut.spec.jsx) 3/3 tests).
+  - `npm --prefix frontend run build`: **PASS** (`✓ built in 16.75s`).
+- **MCP**: `agy-fast` hoạt động ổn định; không thao tác trực tiếp `supabase-postgres`.
+
+### 3. Bước tiếp theo cần làm (Next Session Plan)
+
+1. **Smoke test trình duyệt trên môi trường chạy thật (sau deploy `e7ed3c1`)**:
+   - Tạo/sửa đợt với giờ kết thúc cụ thể (`DD/MM/YYYY HH:mm`) và kiểm tra hiển thị mốc `+5 ngày (23:59)`.
+   - Kiểm thử luồng SV báo không tham gia đợt → Admin duyệt trên tab **Không tham gia đợt** & tải 2 file Excel cập nhật.
+   - Kiểm thử luồng sau giờ đóng đăng ký → Admin dùng **Gợi ý phân công cân bằng** + chỉnh tay → SV đăng ký/đề xuất đề tài với đúng GVHD được phân công trong hạn 5 ngày → GVHD duyệt bình thường.
+   - Kiểm thử luồng điểm BM04 (20/80) & bàn làm việc ngày bảo vệ từ commit `21b7c6a`, cùng Chat AI SSE streaming.
+2. **Xác minh các hạng mục cấu hình deploy (`NEEDS-VALIDATION`)**:
+   - Kiểm tra `NODE_ENV=production`, `CORS_ORIGIN`, `HOST=127.0.0.1` sau Cloudflare Named Tunnel, ACL private bucket `hoc-vu` trên Supabase và cờ `AI_CHAT_STRICT_LOCAL=true` nếu khóa Chatbot nội bộ.
+
+### 4. Quyết định quan trọng (Decisions & Rationale)
+
+- **Tách bảng `StudentAdvisorAssignment` thay vì cho `TopicRegistration.topicId` nullable**: Giữ 100% tương thích ngược với 35+ file backend đọc `registration.topic.mentorId` và giữ nguyên bất biến 1 SV / 1 đề tài của `TopicRegistration`.
+- **Hạn 5 ngày chốt tại `23:59:59.999` (`UTC+7`) ngày thứ 5 sau `registrationDeadline`**: Tính độc lập với múi giờ OS của server bằng offset `Asia/Ho_Chi_Minh`, đồng thời cho phép GVHD duyệt đề xuất nộp đúng hạn (dù duyệt sang sáng ngày hôm sau) và miễn auto-reject trong cửa sổ gia hạn.
+- **Cho phép Opt-out cả trong và sau thời gian đăng ký miễn chưa có đề tài `APPROVED`**: Phản ánh đúng thực tế SV có thể quyết định hoãn/không tham gia sau khi đóng cổng; khi Viện duyệt sẽ tự động thu hồi đăng ký `PENDING` / phân công `ASSIGNED` và chuyển `StudentProjectEnrollment` sang `CANCELLED` trong transaction atomic.
+
+---
+
 ## Session Update — 08/12/2026 (Phiên 5 — Làm sạch Test Suite 100% PASS, Bỏ Test Dư Thừa, Bỏ Kiểm Tra BOM & Vá 2 Bug Backend)
 
 ### 1. Những phần đã hoàn thành
@@ -75,54 +125,6 @@ Tài liệu này là điểm bắt đầu ngắn gọn cho AI Agent (giữ `< 24
 
 - **Ưu tiên test hành vi thực (`runtime-tests` Vitest + unit tests + AST audit) thay cho static regex tests**: 70 file static regex đọc source tĩnh liên tục gãy khi đổi chữ/refactor trong khi đã được phủ bằng 50 file `runtime-tests/*.spec.jsx`; loại bỏ nhóm này giúp bộ test gọn, ổn định và phản ánh đúng hành vi thật.
 - **Không làm yếu security guards khi sửa test**: Toàn bộ 48 file test backend được cập nhật fixture/mock (`permissionVersion`, `permissionGroups`, `assetId`, `isActive`) để khớp các bản vá Audit Run-3 thay vì nới lỏng kiểm tra bảo mật ở `backend/src/`.
-
----
-
-## Session Update — 08/12/2026 (Phiên 4 — Production CORS BM01, Friendly Network Error & AI Chat Streaming/RAG)
-
-### 1. Những phần đã hoàn thành
-
-- **Sửa lỗi `Network Error` khi sinh viên nộp BM01 trên production**:
-  - Thêm `'Idempotency-Key'` vào `expressCorsOptions.allowedHeaders` trong [cors.js](backend/src/config/cors.js) (tránh trình duyệt chặn preflight `OPTIONS` cross-origin trên các mutation gửi `Idempotency-Key` như BM01, BM02, BM02-A, BM03, BM04, hội đồng, quyết định).
-  - Thêm test hồi quy [corsConfig.test.js](backend/tests/unit/corsConfig.test.js) kiểm tra cấu hình và preflight `OPTIONS`.
-- **Chuẩn hóa thông báo lỗi mạng thân thiện tiếng Việt ở Frontend**:
-  - Cập nhật [apiError.js](frontend/src/utils/apiError.js): giữ nguyên `code` (`ERR_NETWORK`, `ECONNABORTED`, ...) và lưu chuỗi Axios gốc vào `technicalMessage`, chuyển `message` hiển thị cho người dùng sang tiếng Việt theo 3 ngữ cảnh (ngoại tuyến / hết thời gian chờ / không thể kết nối máy chủ).
-  - Bổ sung unit test [apiError.test.js](frontend/src/utils/__tests__/apiError.test.js).
-- **Tối ưu hiệu năng & UX cho Chat AI (`Trợ lý Học vụ VCN`)**:
-  - **Nhóm 1 (Latency & VRAM)**: Song song hóa `getLiveContext` + `isOllamaAvailable` + `retrieveRelevantChunks` bằng `Promise.allSettled`, giảm `numCtx` chat từ `8192` → `4096` và lịch sử xuống `6` lượt × `600` ký tự ([aiProviderService.js](backend/src/services/ai/aiProviderService.js)); thêm `keep_alive: '15m'` cho `/api/chat` & `/api/embed` ([ollamaProvider.js](backend/src/services/ai/ollamaProvider.js)); thêm `personalContextCache` TTL 45s theo user ([liveContextService.js](backend/src/services/ai/liveContextService.js)).
-  - **Nhóm 2 (SSE Streaming & Nút Dừng)**: Thêm `streamChatWithOllama` ([ollamaProvider.js](backend/src/services/ai/ollamaProvider.js)), `answerAcademicChatStream` ([aiProviderService.js](backend/src/services/ai/aiProviderService.js)), endpoint `POST /api/ai/regulation-chat/stream` ([aiController.js](backend/src/controllers/aiController.js), [aiRoutes.js](backend/src/routes/aiRoutes.js) — sửa lỗi `req.on('close')` gây abort sớm khi đọc xong body, chỉ dùng `res.on('close')`), cùng `chatRegulationStream` ([aiService.js](frontend/src/services/aiService.js), [api.js](frontend/src/services/api.js)) và nút **Dừng** (`StopOutlined`) + fallback tự động trong [AcademicChatWidget.jsx](frontend/src/components/common/AcademicChatWidget.jsx); bổ sung [ollamaStreaming.test.js](backend/tests/unit/ollamaStreaming.test.js).
-  - **Tối ưu câu chào hỏi & câu ngắn**: Thêm fast-path phản hồi tức thì cho câu xã giao thuần túy (`hello`, `hi`, `xin chào`, `cảm ơn`, `ok`, ...), bỏ qua `/api/embed` và giới hạn `numPredict: 256` cho câu ngắn không mang từ khóa học vụ ([aiProviderService.js](backend/src/services/ai/aiProviderService.js)), và tắt mặc định thinking cho `qwen3*` (`think: false`, bật lại qua `OLLAMA_ENABLE_THINKING=true` ở [ollamaProvider.js](backend/src/services/ai/ollamaProvider.js)).
-- **Cập nhật tri thức & nâng cấp RAG**:
-  - Cập nhật 3 tài liệu quy chế ([student_regulations.md](backend/src/services/ai/knowledge/regulations/student_regulations.md), [lecturer_regulations.md](backend/src/services/ai/knowledge/regulations/lecturer_regulations.md), [admin_regulations.md](backend/src/services/ai/knowledge/regulations/admin_regulations.md)) từ 19 → 23 chunks (bổ sung PDF BM01 20 MB & nộp lại v2, khóa sửa trực tiếp đề tài/GVHD, khiếu nại quá hạn ký mốc tiến độ BM03, lưu chiểu 2 giai đoạn `PRE_DEFENSE`/`POST_DEFENSE`, Giấy xác nhận lưu chiểu & ẩn điểm chưa công bố, công bố kết quả bảo vệ chính thức, khóa phiếu điểm cá nhân, chuẩn hóa thuật ngữ thân thiện).
-  - Nâng cấp [seedRagVectors.js](backend/src/scripts/seedRagVectors.js) (embed `${title}\n${text}` + lưu metadata hash) và [ragService.js](backend/src/services/ai/ragService.js) (mở rộng từ đồng nghĩa tiếng Việt `QUERY_SYNONYM_GROUPS`, hybrid ranking + bù keyword, đồng bộ 23 fallback chunks và cơ chế cảnh báo lệch index qua `checkIndexFreshness` + [knowledgeVectorIndex.meta.json](backend/src/services/ai/knowledge/knowledgeVectorIndex.meta.json)).
-  - Chạy lại `npm --prefix backend run seed:rag` thành công với **Ollama ONLINE** (23/23 chunks, 768 chiều) và đồng bộ assertion cũ trong [ragService.test.js](backend/tests/unit/ragService.test.js) & [liveContextService.test.js](backend/tests/unit/liveContextService.test.js).
-
-### 2. Trạng thái cập nhật của từng phần
-
-- **Database / Prisma**: Không thay đổi `schema.prisma` (không cần migration).
-- **Backend**:
-  - `tests/unit/corsConfig.test.js`: **PASS (1/1 suite, 2/2 tests)**.
-  - Bộ 8 suite AI/RAG/Context (`ragService.test.js`, `liveContextService.test.js`, `ollamaStreaming.test.js`, `ollamaProvider.test.js`, `ollamaHardeningGuards.test.js`, `aiProviderAdapter.test.js`, `ollamaRagWorkflow.test.js`, `liveContextAndChitChatWorkflow.test.js`): **PASS (8/8 suites, 99/99 tests)**.
-  - RAG Vector Index: `checkIndexFreshness()` trả về `fresh: true` (`count: 23`, Ollama 768-dim).
-- **Frontend**:
-  - `node --test src/utils/__tests__/apiError.test.js`: **PASS (4/4 tests)**.
-  - `npm --prefix frontend run build` (`vite build`): **PASS** (`✓ built in 16.64s` sau sửa `AcademicChatWidget.jsx`).
-- **MCP**: `agy-fast` hoạt động ổn định; không thao tác `supabase-postgres`.
-
-### 3. Bước tiếp theo cần làm (Next Session Plan)
-
-1. **Deploy / Restart môi trường thật & Smoke test trình duyệt**:
-   - Đưa bản sửa `cors.js` (`Idempotency-Key`), `regulation-chat/stream` và `AcademicChatWidget.jsx` lên môi trường production/staging; kiểm thử thực tế luồng SV nộp BM01 cross-origin, Chat AI streaming (câu chào `"hello"` + câu hỏi quy chế có RAG + nút **Dừng**), và các luồng BM02-A/Hội đồng/Lưu chiểu.
-2. **Làm sạch test tiền tồn tại còn lại (nếu muốn CI 100% xanh)**:
-   - Xử lý 2 failure tiền tồn tại về format dấu gạch ngang trong `backend/src/controllers/userController.test.js` và các assertion cũ ở test frontend (`AcademicChatWidget`, `Archival Cross-Check`, `BM01 Copilot`, `GradingDefensePage`).
-3. **Xác minh các hạng mục cấu hình deploy (`NEEDS-VALIDATION`)**:
-   - Kiểm tra `NODE_ENV=production`, `CORS_ORIGIN`, `HOST=127.0.0.1` sau Cloudflare Named Tunnel, ACL private bucket `hoc-vu` trên Supabase và cờ `AI_CHAT_STRICT_LOCAL=true` nếu khóa Chatbot 100% nội bộ.
-
-### 4. Quyết định quan trọng (Decisions & Rationale)
-
-- **Giữ nguyên định dạng mảng cho `knowledgeVectorIndex.json` & tách metadata sang `knowledgeVectorIndex.meta.json`**: Bảo đảm tương thích ngược với các test/caller `require('.../knowledgeVectorIndex.json')[0]` trong khi vẫn phát hiện được index lệch so với `regulations/*.md`.
-- **Giữ cả 2 endpoint `/api/ai/regulation-chat` (JSON) và `/api/ai/regulation-chat/stream` (SSE)**: Không làm gãy các caller/test tích hợp cũ; Frontend ưu tiên SSE kèm fallback tự động về JSON nếu stream rỗng hoặc thiếu `ReadableStream`.
-- **Chỉ tắt thinking (`think: false`) mặc định cho `qwen3*` (có env override `OLLAMA_ENABLE_THINKING=true`) và dùng fast-path chào hỏi ở non-test**: Tránh độ trễ 5–10s cho câu đơn giản trên máy local mà vẫn giữ nguyên hành vi ở `NODE_ENV=test`.
 
 
 

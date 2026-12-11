@@ -1,7 +1,7 @@
 import { render, screen, waitFor, fireEvent, cleanup } from '@testing-library/react';
 import { MemoryRouter, Routes, Route } from 'react-router-dom';
 import { beforeEach, afterEach, describe, test, expect, vi } from 'vitest';
-import { ConfigProvider } from 'antd';
+import { ConfigProvider, Modal } from 'antd';
 import AppQueryProvider from '../src/providers/AppQueryProvider.jsx';
 import { createAppQueryClient } from '../src/query/queryClient.js';
 import useAuthStore from '../src/stores/authStore.js';
@@ -201,7 +201,7 @@ describe('Defense Day UX: GradingPage & LecturerGradingSheetPage', () => {
         );
 
         await waitFor(() => {
-            expect(screen.getByText('Nguyễn Văn Bảo')).toBeInTheDocument();
+            expect(screen.getByRole('heading', { name: 'Nguyễn Văn Bảo' })).toBeInTheDocument();
         });
 
         // Shift badge & queue navigator
@@ -223,6 +223,181 @@ describe('Defense Day UX: GradingPage & LecturerGradingSheetPage', () => {
         // Compact digital documents without always-open inline iframe
         expect(screen.getByText('Tài liệu số bổ trợ')).toBeInTheDocument();
         expect(document.querySelector('iframe')).toBeNull();
+
+        // Entering a score shows live 20/80 weighted final projection (0.2*8.75 + 0.8*9 = 8.95)
+        fireEvent.change(screen.getByRole('spinbutton', { name: 'Điểm Nội dung chính' }), { target: { value: '9' } });
+        expect(screen.getByText(/Dự kiến tổng kết \(20\/80\)/)).toBeInTheDocument();
+        expect(screen.getByText('8.95 / 10')).toBeInTheDocument();
+    });
+
+    test('Mobile LecturerGradingSheetPage hides inline left column, renders sticky bottom bar, and opens 3-tab dossier drawer', async () => {
+        vi.stubGlobal('matchMedia', vi.fn(() => ({
+            matches: true,
+            addListener() {},
+            removeListener() {},
+            addEventListener() {},
+            removeEventListener() {},
+        })));
+
+        vi.spyOn(evaluationService, 'getScoreSheet').mockResolvedValue({
+            success: true,
+            data: {
+                registration: {
+                    id: 101,
+                    status: 'DEFENSE_READY',
+                    defenseSessionShift: 'MORNING',
+                    defenseOrderInShift: 1,
+                    student: {
+                        id: 50,
+                        fullName: 'Nguyễn Văn Bảo',
+                        code: '222480101',
+                        studentProfile: { className: 'D22CNTT01', major: 'CNTT' },
+                    },
+                    topic: {
+                        id: 20,
+                        title: 'Hệ thống phân tích học tập',
+                        mentor: { fullName: 'TS. Lê Bảo' },
+                    },
+                    council: { id: 10, name: 'Hội đồng Bảo vệ CNTT-01', location: 'Phòng E2.201' },
+                },
+                effectiveTitle: 'Hệ thống phân tích học tập',
+                councilQueue: [
+                    { id: 101, studentName: 'Nguyễn Văn Bảo', studentCode: '222480101', defenseShift: 'MORNING', orderInShift: 1, myScoreLocked: false },
+                ],
+                dossier: {
+                    reportPdf: { fileUrl: 'https://example.com/report.pdf', fileName: 'BaoCao.pdf' },
+                    slide: { fileUrl: 'https://example.com/slide.pptx', fileName: 'Slide.pptx' },
+                    demoVideo: null,
+                    reportWord: null,
+                    bm04: {
+                        id: 9,
+                        advisorScore: 8.5,
+                        defenseRecommendation: 'APPROVE_FOR_DEFENSE',
+                        thesisFormatScore: 'Trình bày chuẩn mực.',
+                    },
+                    bm03Summary: {
+                        meetingCount: 4,
+                        midterm: { conclusion: 'CONTINUE', comments: 'Đạt tiến độ.' },
+                        final: { conclusion: 'CONTINUE_TO_BM04', comments: 'Đủ điều kiện.' },
+                    },
+                },
+                rubric: {
+                    version: 'v1',
+                    totalMaxScore: 10,
+                    categories: [
+                        {
+                            code: 'CAT1',
+                            name: 'Nội dung',
+                            maxScore: 10,
+                            criteria: [{ code: 'C1', name: 'Nội dung chính', maxScore: 10 }],
+                        },
+                    ],
+                },
+                scores: [],
+                currentEvaluator: { id: 2, fullName: 'ThS. Nguyễn Văn An', roleInCouncil: 'CHAIRMAN' },
+                activeScorerCount: 3,
+                lockedScorerCount: 0,
+                scoreLocked: false,
+            },
+        });
+
+        render(
+            <ConfigProvider theme={{ token: { motion: false } }}>
+                <AppQueryProvider client={client}>
+                    <MemoryRouter initialEntries={['/lecturer/grading/sheet/101']}>
+                        <Routes>
+                            <Route path="/lecturer/grading/sheet/:registrationId" element={<LecturerGradingSheetPage />} />
+                        </Routes>
+                    </MemoryRouter>
+                </AppQueryProvider>
+            </ConfigProvider>
+        );
+
+        await waitFor(() => {
+            expect(screen.getByRole('heading', { name: 'Nguyễn Văn Bảo' })).toBeInTheDocument();
+        });
+
+        // Left column is NOT rendered inline on mobile
+        expect(screen.queryByText('Tóm tắt quá trình hướng dẫn (BM03)')).not.toBeInTheDocument();
+
+        // Sticky bottom bar shows live score & empty criterion jump button
+        const bottomBar = screen.getByTestId('mobile-grading-bottom-bar');
+        expect(bottomBar).toHaveTextContent('0.00đ');
+        expect(bottomBar).toHaveTextContent('Còn 1 mục trống');
+
+        // Open Dossier drawer -> shows 3 tabs with BM04 active by default
+        fireEvent.click(screen.getByRole('button', { name: /Hồ sơ/i }));
+        await waitFor(() => {
+            expect(screen.getByText('Trình bày chuẩn mực.')).toBeInTheDocument();
+            expect(screen.getByRole('tab', { name: /Tài liệu số/i })).toBeInTheDocument();
+            expect(screen.getByRole('tab', { name: /Tiến độ \(BM03\)/i })).toBeInTheDocument();
+        });
+    });
+
+    test('LecturerGradingSheetPage prompts confirmation before navigating away with unsaved scores', async () => {
+        vi.spyOn(evaluationService, 'getScoreSheet').mockResolvedValue({
+            success: true,
+            data: {
+                registration: {
+                    id: 101,
+                    status: 'DEFENSE_READY',
+                    defenseSessionShift: 'MORNING',
+                    defenseOrderInShift: 1,
+                    student: { id: 50, fullName: 'Nguyễn Văn Bảo', code: '222480101' },
+                    topic: { id: 20, title: 'Hệ thống phân tích học tập', mentor: { fullName: 'TS. Lê Bảo' } },
+                    council: { id: 10, name: 'Hội đồng Bảo vệ CNTT-01', location: 'Phòng E2.201' },
+                },
+                effectiveTitle: 'Hệ thống phân tích học tập',
+                councilQueue: [
+                    { id: 101, studentName: 'Nguyễn Văn Bảo', studentCode: '222480101', defenseShift: 'MORNING', orderInShift: 1 },
+                    { id: 102, studentName: 'Phạm Thị Dung', studentCode: '222480201', defenseShift: 'MORNING', orderInShift: 2 },
+                ],
+                rubric: {
+                    version: 'v1',
+                    totalMaxScore: 10,
+                    categories: [
+                        {
+                            code: 'CAT1',
+                            name: 'Nội dung',
+                            maxScore: 10,
+                            criteria: [{ code: 'C1', name: 'Nội dung chính', maxScore: 10 }],
+                        },
+                    ],
+                },
+                scores: [],
+                currentEvaluator: { id: 2, fullName: 'ThS. Nguyễn Văn An', roleInCouncil: 'CHAIRMAN' },
+                scoreLocked: false,
+            },
+        });
+
+        const saveSpy = vi.spyOn(evaluationService, 'saveScoreSheet').mockResolvedValue({ success: true, data: {} });
+        const confirmSpy = vi.spyOn(Modal, 'confirm').mockImplementation(() => ({ destroy() {}, update() {} }));
+
+        render(
+            <ConfigProvider theme={{ token: { motion: false } }}>
+                <AppQueryProvider client={client}>
+                    <MemoryRouter initialEntries={['/lecturer/grading/sheet/101']}>
+                        <Routes>
+                            <Route path="/lecturer/grading/sheet/:registrationId" element={<LecturerGradingSheetPage />} />
+                        </Routes>
+                    </MemoryRouter>
+                </AppQueryProvider>
+            </ConfigProvider>
+        );
+
+        const input = await screen.findByRole('spinbutton', { name: 'Điểm Nội dung chính' });
+        fireEvent.change(input, { target: { value: '8.5' } });
+
+        fireEvent.click(screen.getByRole('button', { name: /Tiếp/ }));
+        expect(confirmSpy).toHaveBeenCalledTimes(1);
+        expect(confirmSpy.mock.calls[0][0]).toMatchObject({ title: 'Chưa lưu điểm nháp' });
+
+        // Save draft -> hasUnsavedChanges resets to false -> navigating next does NOT warn again
+        fireEvent.click(screen.getByRole('button', { name: /Lưu nháp/i }));
+        await waitFor(() => expect(saveSpy).toHaveBeenCalledTimes(1));
+
+        fireEvent.click(screen.getByRole('button', { name: /Tiếp/ }));
+        expect(confirmSpy).toHaveBeenCalledTimes(1);
     });
 });
 
