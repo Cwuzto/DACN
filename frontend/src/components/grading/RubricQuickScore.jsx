@@ -19,6 +19,41 @@ import {
     roundScore2,
 } from '../../utils/rubricLevelPolicy';
 
+const GROUP_COLOR_THEMES = [
+    {
+        accent: '#0369A1',
+        headerBg: 'linear-gradient(135deg, #F0F9FF 0%, #E0F2FE 100%)',
+        border: '#BAE6FD',
+        badgeBg: '#E0F2FE',
+        badgeText: '#075985',
+        quickBarBg: '#F8FCFF',
+    },
+    {
+        accent: '#0F766E',
+        headerBg: 'linear-gradient(135deg, #F0FDFA 0%, #CCFBF1 100%)',
+        border: '#99F6E4',
+        badgeBg: '#CCFBF1',
+        badgeText: '#115E59',
+        quickBarBg: '#F4FEFC',
+    },
+    {
+        accent: '#B45309',
+        headerBg: 'linear-gradient(135deg, #FFFBEB 0%, #FEF3C7 100%)',
+        border: '#FDE68A',
+        badgeBg: '#FEF3C7',
+        badgeText: '#92400E',
+        quickBarBg: '#FFFCF2',
+    },
+    {
+        accent: '#4338CA',
+        headerBg: 'linear-gradient(135deg, #EEF2FF 0%, #E0E7FF 100%)',
+        border: '#C7D2FE',
+        badgeBg: '#E0E7FF',
+        badgeText: '#3730A3',
+        quickBarBg: '#F7F8FF',
+    },
+];
+
 export default function RubricQuickScore({
     categories = [],
     policy = DEFAULT_RUBRIC_LEVEL_POLICY,
@@ -224,45 +259,106 @@ export default function RubricQuickScore({
     return (
         <div className="rubric-quick-score" style={{ width: '100%', maxWidth: '100%', boxSizing: 'border-box' }}>
             {/* Overall progress bar */}
-            {!hideTopSummary && (
-                <div
-                    style={{
-                        display: 'flex',
-                        flexWrap: 'wrap',
-                        justifyContent: 'space-between',
-                        alignItems: 'center',
-                        gap: 8,
-                        padding: '10px 14px',
-                        marginBottom: 16,
-                        background: '#F8FAFC',
-                        border: '1px solid #E2E8F0',
-                        borderRadius: 8,
-                    }}
-                >
-                    <div style={{ fontSize: 13, fontWeight: 600, color: '#0F172A' }} data-testid="rubric-progress-text">
-                        Tiến độ chấm: <span className="mono">{summary.scoredCount}/{summary.totalCount}</span> mục đã chấm
-                    </div>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-                        <div style={{ fontSize: 13, fontWeight: 700, color: '#0F766E' }} data-testid="rubric-total-preview">
-                            Tổng tạm tính: <span className="mono">{summary.totalScore.toFixed(2)} / {summary.totalMax.toFixed(2)}đ</span>
+            {!hideTopSummary && (() => {
+                const progressPct = summary.totalCount > 0
+                    ? Math.round((summary.scoredCount / summary.totalCount) * 100)
+                    : 0;
+                const isAllDone = summary.totalCount > 0 && summary.scoredCount === summary.totalCount;
+                return (
+                    <div
+                        style={{
+                            padding: '12px 14px',
+                            marginBottom: 16,
+                            background: isAllDone
+                                ? 'linear-gradient(135deg, #ECFDF5 0%, #F0FDF4 100%)'
+                                : 'linear-gradient(135deg, #F0FDFA 0%, #F0F9FF 100%)',
+                            border: `1px solid ${isAllDone ? '#86EFAC' : '#99F6E4'}`,
+                            borderRadius: 12,
+                            boxShadow: '0 1px 2px rgba(15, 118, 110, 0.06)',
+                        }}
+                    >
+                        <div
+                            style={{
+                                display: 'flex',
+                                flexWrap: 'wrap',
+                                justifyContent: 'space-between',
+                                alignItems: 'center',
+                                gap: 8,
+                            }}
+                        >
+                            <div style={{ fontSize: 13, fontWeight: 700, color: '#0F172A' }} data-testid="rubric-progress-text">
+                                Tiến độ chấm:{' '}
+                                <span
+                                    className="mono"
+                                    style={{
+                                        color: isAllDone ? '#15803D' : '#0F766E',
+                                        background: '#FFFFFF',
+                                        padding: '2px 7px',
+                                        borderRadius: 6,
+                                        border: `1px solid ${isAllDone ? '#86EFAC' : '#99F6E4'}`,
+                                    }}
+                                >
+                                    {summary.scoredCount}/{summary.totalCount}
+                                </span>{' '}
+                                mục đã chấm
+                            </div>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+                                <div
+                                    style={{
+                                        fontSize: 13,
+                                        fontWeight: 800,
+                                        color: isAllDone ? '#15803D' : '#0F766E',
+                                        background: '#FFFFFF',
+                                        padding: '3px 10px',
+                                        borderRadius: 999,
+                                        border: `1px solid ${isAllDone ? '#86EFAC' : '#99F6E4'}`,
+                                    }}
+                                    data-testid="rubric-total-preview"
+                                >
+                                    Tổng tạm tính: <span className="mono">{summary.totalScore.toFixed(2)} / {summary.totalMax.toFixed(2)}đ</span>
+                                </div>
+                                {allowCompactToggle && typeof compact !== 'boolean' && (
+                                    <Button
+                                        size="small"
+                                        icon={isCompact ? <ExpandAltOutlined /> : <CompressOutlined />}
+                                        onClick={() => setInternalCompact((prev) => !prev)}
+                                        className="text-teal-800 border-teal-300 bg-white"
+                                    >
+                                        {isCompact ? 'Hiện mô tả chi tiết' : 'Thu gọn mô tả'}
+                                    </Button>
+                                )}
+                            </div>
                         </div>
-                        {allowCompactToggle && typeof compact !== 'boolean' && (
-                            <Button
-                                size="small"
-                                icon={isCompact ? <ExpandAltOutlined /> : <CompressOutlined />}
-                                onClick={() => setInternalCompact((prev) => !prev)}
-                                className="text-slate-600"
-                            >
-                                {isCompact ? 'Hiện mô tả chi tiết' : 'Thu gọn mô tả'}
-                            </Button>
-                        )}
+                        <div
+                            style={{
+                                marginTop: 8,
+                                height: 6,
+                                width: '100%',
+                                borderRadius: 999,
+                                background: 'rgba(15, 118, 110, 0.12)',
+                                overflow: 'hidden',
+                            }}
+                        >
+                            <div
+                                style={{
+                                    height: '100%',
+                                    width: `${progressPct}%`,
+                                    borderRadius: 999,
+                                    background: isAllDone
+                                        ? 'linear-gradient(90deg, #16A34A 0%, #0D9488 100%)'
+                                        : 'linear-gradient(90deg, #0D9488 0%, #0284C7 100%)',
+                                    transition: 'width 200ms ease',
+                                }}
+                            />
+                        </div>
                     </div>
-                </div>
-            )}
+                );
+            })()}
 
-            <div id="rubric-groups-container">
+            <div id="rubric-groups-container" style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
                 {categories.map((group, gIdx) => {
                     const groupKey = group.code || `group-${gIdx}`;
+                    const groupTheme = GROUP_COLOR_THEMES[gIdx % GROUP_COLOR_THEMES.length];
                     const groupCriteria = group.criteria || [];
                     const groupMax = roundScore2(
                         groupCriteria.reduce((sum, c) => sum + (Number(c.maxScore) || 0), 0)
@@ -279,7 +375,21 @@ export default function RubricQuickScore({
                     const feedback = groupFeedback[groupKey];
 
                     return (
-                        <div className="rubric-group" key={groupKey} style={{ boxSizing: 'border-box', maxWidth: '100%' }}>
+                        <div
+                            className="rubric-group"
+                            key={groupKey}
+                            style={{
+                                boxSizing: 'border-box',
+                                maxWidth: '100%',
+                                marginBottom: 0,
+                                borderRadius: 12,
+                                border: `1px solid ${groupTheme.border}`,
+                                borderLeft: `4px solid ${groupTheme.accent}`,
+                                background: '#FFFFFF',
+                                overflow: 'hidden',
+                                boxShadow: '0 1px 3px rgba(15, 23, 42, 0.04)',
+                            }}
+                        >
                             <div
                                 className="rubric-group-title"
                                 style={{
@@ -288,6 +398,11 @@ export default function RubricQuickScore({
                                     justifyContent: 'space-between',
                                     alignItems: 'center',
                                     gap: 8,
+                                    padding: '10px 14px',
+                                    marginBottom: 0,
+                                    background: groupTheme.headerBg,
+                                    borderBottom: isCollapsed ? 'none' : `1px solid ${groupTheme.border}`,
+                                    color: '#0F172A',
                                 }}
                             >
                                 {collapsibleGroups ? (
@@ -311,7 +426,7 @@ export default function RubricQuickScore({
                                             touchAction: 'manipulation',
                                         }}
                                     >
-                                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, minWidth: 0 }}>
+                                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, minWidth: 0, color: groupTheme.badgeText, fontWeight: 700 }}>
                                             {isCollapsed ? <RightOutlined style={{ fontSize: 11 }} /> : <DownOutlined style={{ fontSize: 11 }} />}
                                             <span>
                                                 {group.name} — Tối đa {groupMax.toFixed(2)} điểm
@@ -320,28 +435,64 @@ export default function RubricQuickScore({
                                         <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8, flexShrink: 0 }}>
                                             <span
                                                 style={{
-                                                    fontSize: 12,
-                                                    fontWeight: 600,
-                                                    color: isGroupComplete ? '#15803D' : '#64748B',
+                                                    fontSize: 11.5,
+                                                    fontWeight: 700,
+                                                    color: isGroupComplete ? '#15803D' : groupTheme.badgeText,
+                                                    background: isGroupComplete ? '#DCFCE7' : '#FFFFFF',
+                                                    padding: '2px 8px',
+                                                    borderRadius: 999,
+                                                    border: `1px solid ${isGroupComplete ? '#86EFAC' : groupTheme.border}`,
                                                 }}
                                             >
                                                 {groupScoredCount}/{groupCriteria.length} mục
                                             </span>
-                                            <span className="mono" style={{ color: 'var(--primary, #0F766E)' }} data-testid={`rubric-group-subtotal-${groupKey}`}>
+                                            <span
+                                                className="mono"
+                                                style={{
+                                                    color: groupTheme.accent,
+                                                    fontWeight: 800,
+                                                    background: '#FFFFFF',
+                                                    padding: '2px 8px',
+                                                    borderRadius: 999,
+                                                    border: `1px solid ${groupTheme.border}`,
+                                                }}
+                                                data-testid={`rubric-group-subtotal-${groupKey}`}
+                                            >
                                                 {groupScore.toFixed(2)} / {groupMax.toFixed(2)}đ
                                             </span>
                                         </span>
                                     </button>
                                 ) : (
                                     <>
-                                        <span>
+                                        <span style={{ color: groupTheme.badgeText, fontWeight: 700 }}>
                                             {group.name} — Tối đa {groupMax.toFixed(2)} điểm
                                         </span>
-                                        <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-                                            <span style={{ fontSize: 12, fontWeight: 600, color: '#64748B' }}>
+                                        <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                                            <span
+                                                style={{
+                                                    fontSize: 11.5,
+                                                    fontWeight: 700,
+                                                    color: isGroupComplete ? '#15803D' : groupTheme.badgeText,
+                                                    background: isGroupComplete ? '#DCFCE7' : '#FFFFFF',
+                                                    padding: '2px 8px',
+                                                    borderRadius: 999,
+                                                    border: `1px solid ${isGroupComplete ? '#86EFAC' : groupTheme.border}`,
+                                                }}
+                                            >
                                                 {groupScoredCount}/{groupCriteria.length} mục
                                             </span>
-                                            <span className="mono" style={{ color: 'var(--primary, #0F766E)' }} data-testid={`rubric-group-subtotal-${groupKey}`}>
+                                            <span
+                                                className="mono"
+                                                style={{
+                                                    color: groupTheme.accent,
+                                                    fontWeight: 800,
+                                                    background: '#FFFFFF',
+                                                    padding: '2px 8px',
+                                                    borderRadius: 999,
+                                                    border: `1px solid ${groupTheme.border}`,
+                                                }}
+                                                data-testid={`rubric-group-subtotal-${groupKey}`}
+                                            >
                                                 {groupScore.toFixed(2)} / {groupMax.toFixed(2)}đ
                                             </span>
                                         </div>
@@ -350,7 +501,7 @@ export default function RubricQuickScore({
                             </div>
 
                             {!isCollapsed && (
-                                <>
+                                <div style={{ padding: isCompact ? '10px 10px 4px' : '12px 14px 6px' }}>
                                     {/* Per-group quick-fill bar */}
                                     <div
                                         role="group"
@@ -362,13 +513,13 @@ export default function RubricQuickScore({
                                             justifyContent: 'space-between',
                                             gap: 8,
                                             padding: '8px 10px',
-                                            marginBottom: 12,
-                                            background: '#F8FAFC',
-                                            borderRadius: 6,
-                                            border: '1px solid #E2E8F0',
+                                            marginBottom: 10,
+                                            background: groupTheme.quickBarBg,
+                                            borderRadius: 8,
+                                            border: `1px dashed ${groupTheme.border}`,
                                         }}
                                     >
-                                        <span style={{ fontSize: 12, fontWeight: 600, color: '#475569' }}>
+                                        <span style={{ fontSize: 12, fontWeight: 600, color: '#334155' }}>
                                             Chọn mức cho các mục chưa chấm:
                                         </span>
                                         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
@@ -379,11 +530,12 @@ export default function RubricQuickScore({
                                                     disabled={disabled}
                                                     onClick={() => handleGroupQuickFill(group, groupKey, lvl.code)}
                                                     aria-label={`Điền mục chưa chấm mức ${lvl.label} cho nhóm ${group.name}`}
-                                                    className="min-h-[44px] min-w-[44px] md:min-h-[28px] md:min-w-0 px-3 md:px-2"
+                                                    className="min-h-[44px] min-w-[44px] md:min-h-[28px] md:min-w-0 px-3 md:px-2.5"
                                                     style={{
                                                         borderColor: lvl.borderColor,
+                                                        background: disabled ? undefined : lvl.softBg,
                                                         color: disabled ? undefined : lvl.accentColor,
-                                                        fontWeight: 600,
+                                                        fontWeight: 700,
                                                         touchAction: 'manipulation',
                                                     }}
                                                 >
@@ -401,22 +553,23 @@ export default function RubricQuickScore({
                                                 fontSize: 12,
                                                 color: '#0F766E',
                                                 background: '#F0FDFA',
-                                                border: '1px solid #CCFBF1',
-                                                borderRadius: 6,
+                                                border: '1px solid #99F6E4',
+                                                borderRadius: 8,
                                                 padding: '6px 10px',
-                                                marginBottom: 12,
+                                                marginBottom: 10,
                                             }}
                                         >
                                             {feedback.text}
                                         </div>
                                     )}
 
-                                    <div>
+                                    <div style={{ display: 'flex', flexDirection: 'column', gap: 10, paddingBottom: 6 }}>
                                         {groupCriteria.map((c) => {
                                             const currentVal = scoresMap?.[c.code];
                                             const isScored = isScoredValue(currentVal);
                                             const max = Number(c.maxScore) || 1.0;
                                             const activeLevel = getLevelForScore(currentVal, max, resolvedPolicy);
+                                            const activeLevelMeta = RUBRIC_LEVELS.find((l) => l.code === activeLevel) || null;
                                             const criterionLabel = c.name || c.label || c.code;
                                             const displayInputValue = c.code in draftInputs
                                                 ? draftInputs[c.code]
@@ -429,8 +582,12 @@ export default function RubricQuickScore({
                                                     id={`criterion-anchor-${c.code}`}
                                                     data-testid={`criterion-row-${c.code}`}
                                                     style={{
-                                                        padding: isCompact ? '10px 0' : '12px 0',
-                                                        borderBottom: '1px dashed #E2E8F0',
+                                                        padding: isCompact ? '10px' : '12px',
+                                                        borderRadius: 10,
+                                                        border: `1px solid ${activeLevelMeta ? activeLevelMeta.borderColor : '#E2E8F0'}`,
+                                                        borderLeft: `3px solid ${activeLevelMeta ? activeLevelMeta.accentColor : '#CBD5E1'}`,
+                                                        background: activeLevelMeta ? '#FCFFFE' : '#FFFFFF',
+                                                        transition: 'border-color 150ms ease, background 150ms ease',
                                                         minWidth: 0,
                                                     }}
                                                 >
@@ -446,7 +603,7 @@ export default function RubricQuickScore({
                                                     >
                                                         <div style={{ flex: '1 1 200px', minWidth: 0 }}>
                                                             <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-                                                                <div className="rubric-name">{criterionLabel}</div>
+                                                                <div className="rubric-name" style={{ color: '#0F172A', fontWeight: 700 }}>{criterionLabel}</div>
                                                                 {isCompact && (
                                                                     <Button
                                                                         type="text"
@@ -467,7 +624,7 @@ export default function RubricQuickScore({
                                                                             {c.cloCode}
                                                                         </Tag>
                                                                     )}
-                                                                    <span className="rubric-desc" style={{ marginTop: 0 }}>
+                                                                    <span className="rubric-desc" style={{ marginTop: 0, color: '#475569' }}>
                                                                         {c.description || 'Tiêu chí đánh giá chất lượng khóa luận'}
                                                                     </span>
                                                                 </div>
@@ -483,7 +640,17 @@ export default function RubricQuickScore({
                                                                 flexWrap: 'wrap',
                                                             }}
                                                         >
-                                                            <div className="rubric-max-badge">
+                                                            <div
+                                                                className="rubric-max-badge"
+                                                                style={{
+                                                                    background: groupTheme.badgeBg,
+                                                                    color: groupTheme.badgeText,
+                                                                    border: `1px solid ${groupTheme.border}`,
+                                                                    borderRadius: 6,
+                                                                    padding: '3px 8px',
+                                                                    fontWeight: 600,
+                                                                }}
+                                                            >
                                                                 Tối đa: <span className="mono">{max.toFixed(2)}</span>đ
                                                             </div>
                                                             <input
@@ -497,6 +664,12 @@ export default function RubricQuickScore({
                                                                 placeholder="0.00"
                                                                 disabled={disabled}
                                                                 aria-label={`Điểm ${criterionLabel}`}
+                                                                style={{
+                                                                    borderColor: activeLevelMeta ? activeLevelMeta.accentColor : '#CBD5E1',
+                                                                    background: activeLevelMeta ? activeLevelMeta.softBg : '#FFFFFF',
+                                                                    color: activeLevelMeta ? activeLevelMeta.accentColor : '#0F172A',
+                                                                    fontWeight: 800,
+                                                                }}
                                                                 onFocus={() => handleNumericFocus(c)}
                                                                 onChange={(e) => handleNumericChange(c, e)}
                                                                 onBlur={() => handleNumericBlur(c)}
@@ -526,7 +699,7 @@ export default function RubricQuickScore({
                                                             return (
                                                                 <label
                                                                     key={lvl.code}
-                                                                    className="min-h-[44px] min-w-[44px]"
+                                                                    className="min-h-[44px] min-w-[44px] transition-all"
                                                                     style={{
                                                                         display: 'flex',
                                                                         flexDirection: 'column',
@@ -535,8 +708,9 @@ export default function RubricQuickScore({
                                                                         gap: isCompact ? 2 : 4,
                                                                         padding: isCompact ? '6px 4px' : '8px 10px',
                                                                         borderRadius: 8,
-                                                                        border: `1.5px solid ${isSelected ? lvl.accentColor : '#E2E8F0'}`,
+                                                                        border: `${isSelected ? '2px' : '1.5px'} solid ${isSelected ? lvl.accentColor : lvl.borderColor}`,
                                                                         background: isSelected ? lvl.softBg : '#FFFFFF',
+                                                                        boxShadow: isSelected ? `0 2px 8px -2px ${lvl.borderColor}` : 'none',
                                                                         cursor: disabled ? 'not-allowed' : 'pointer',
                                                                         opacity: disabled && !isSelected ? 0.65 : 1,
                                                                         minWidth: 0,
@@ -553,7 +727,7 @@ export default function RubricQuickScore({
                                                                                     gap: 4,
                                                                                     fontWeight: 700,
                                                                                     fontSize: 12,
-                                                                                    color: isSelected ? lvl.accentColor : '#1E293B',
+                                                                                    color: lvl.accentColor,
                                                                                 }}
                                                                             >
                                                                                 <input
@@ -564,7 +738,7 @@ export default function RubricQuickScore({
                                                                                     disabled={disabled}
                                                                                     aria-label={`${criterionLabel} - ${lvl.label}`}
                                                                                     onChange={() => handleSelectLevel(c, lvl.code)}
-                                                                                    style={{ margin: 0 }}
+                                                                                    style={{ margin: 0, accentColor: lvl.accentColor }}
                                                                                 />
                                                                                 <span>{shortCompactLabel}</span>
                                                                             </span>
@@ -575,7 +749,7 @@ export default function RubricQuickScore({
                                                                     ) : (
                                                                         <>
                                                                             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6 }}>
-                                                                                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontWeight: 700, fontSize: 12.5, color: isSelected ? lvl.accentColor : '#1E293B' }}>
+                                                                                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontWeight: 700, fontSize: 12.5, color: lvl.accentColor }}>
                                                                                     <input
                                                                                         type="radio"
                                                                                         name={`rubric-level-${c.code}`}
@@ -584,14 +758,25 @@ export default function RubricQuickScore({
                                                                                         disabled={disabled}
                                                                                         aria-label={`${criterionLabel} - ${lvl.label}`}
                                                                                         onChange={() => handleSelectLevel(c, lvl.code)}
+                                                                                        style={{ accentColor: lvl.accentColor }}
                                                                                     />
                                                                                     <span>{lvl.label}</span>
                                                                                 </span>
-                                                                                <span className="mono" style={{ fontSize: 11.5, fontWeight: 700, color: lvl.accentColor }}>
+                                                                                <span
+                                                                                    className="mono"
+                                                                                    style={{
+                                                                                        fontSize: 11.5,
+                                                                                        fontWeight: 800,
+                                                                                        color: lvl.accentColor,
+                                                                                        background: isSelected ? '#FFFFFF' : lvl.softBg,
+                                                                                        padding: '1px 6px',
+                                                                                        borderRadius: 5,
+                                                                                    }}
+                                                                                >
                                                                                     {suggested.toFixed(2)}đ
                                                                                 </span>
                                                                             </div>
-                                                                            <div style={{ fontSize: 11, color: '#475569', lineHeight: 1.35, wordBreak: 'break-word' }}>
+                                                                            <div style={{ fontSize: 11, color: '#334155', lineHeight: 1.38, wordBreak: 'break-word' }}>
                                                                                 {levelDesc || `${band.minPercent}%–${band.maxPercent}%`}
                                                                             </div>
                                                                         </>
@@ -610,7 +795,7 @@ export default function RubricQuickScore({
                                                                 padding: '8px 10px',
                                                                 borderRadius: 8,
                                                                 background: '#F8FAFC',
-                                                                border: '1px solid #E2E8F0',
+                                                                border: `1px solid ${groupTheme.border}`,
                                                                 fontSize: 11.5,
                                                                 color: '#334155',
                                                                 lineHeight: 1.45,
@@ -662,7 +847,7 @@ export default function RubricQuickScore({
                                             );
                                         })}
                                     </div>
-                                </>
+                                </div>
                             )}
                         </div>
                     );

@@ -299,7 +299,6 @@ export const FEATURE_POLICIES = Object.freeze({
         viewAnyOf: [
             'VIEW_DEFENSE_LOCK_LEDGER',
             'VIEW_RESULT_LOCKS',
-            'DEFENSE_SCORE_VIEW',
             'RESULT_LOCK',
             'VIEW_DEFENSE_RESULT_APPROVALS',
             'VIEW_DEFENSE_RESULTS_APPROVAL',

@@ -43,7 +43,7 @@ import {
     isScoredValue,
     roundScore2,
 } from '../../utils/rubricLevelPolicy';
-import { formatAcademicTitle } from '../../utils/academicTitle';
+import { formatMentorDisplayName } from '../../utils/academicTitle';
 
 const ROLE_LABELS = {
     CHAIRMAN: 'Chủ tịch Hội đồng',
@@ -903,10 +903,7 @@ export default function LecturerGradingSheetPage() {
                                     <span>
                                         GVHD:{' '}
                                         <strong className="text-slate-800">
-                                            {registration.topic.mentor.academicTitle
-                                                ? `${formatAcademicTitle(registration.topic.mentor.academicTitle)} `
-                                                : ''}
-                                            {registration.topic.mentor.fullName}
+                                            {formatMentorDisplayName(registration.topic.mentor)}
                                         </strong>
                                     </span>
                                 )}
@@ -977,10 +974,7 @@ export default function LecturerGradingSheetPage() {
                                         <span className="inline-flex items-center gap-1 rounded-md bg-slate-50 border border-slate-200/80 px-2.5 py-0.5 text-slate-700">
                                             GVHD:{' '}
                                             <strong>
-                                                {registration.topic.mentor.academicTitle
-                                                    ? `${formatAcademicTitle(registration.topic.mentor.academicTitle)} `
-                                                    : ''}
-                                                {registration.topic.mentor.fullName}
+                                                {formatMentorDisplayName(registration.topic.mentor)}
                                             </strong>
                                         </span>
                                     )}
@@ -1022,9 +1016,9 @@ export default function LecturerGradingSheetPage() {
                     {/* Left Column: Thông tin cần nắm trong ngày bảo vệ (chỉ inline trên Desktop/Tablet, Mobile mở qua Drawer Hồ sơ) */}
                     {!isMobile && (
                     <div className="xl:col-span-5 space-y-4 xl:sticky xl:top-20 xl:max-h-[calc(100vh-6rem)] xl:overflow-y-auto xl:pr-1">
-                        {/* Khối 1: Phiếu nhận xét & Điểm GVHD (BM04 - 20%) */}
-                        <div className="rounded-2xl border border-slate-200 bg-white shadow-sm overflow-hidden">
-                            <div className="px-4 py-3 bg-teal-50/70 border-b border-teal-100 flex flex-wrap items-center justify-between gap-2">
+                        {/* Khối 1: Phiếu nhận xét & Điểm GVHD (20%) */}
+                        <div className="rounded-2xl border border-teal-200/90 bg-white shadow-sm overflow-hidden">
+                            <div className="px-4 py-3 bg-gradient-to-r from-teal-50 via-emerald-50/70 to-white border-b border-teal-200/70 flex flex-wrap items-center justify-between gap-2">
                                 <div className="flex items-center gap-2">
                                     <SafetyCertificateOutlined className="text-teal-700 text-base" />
                                     <div>
@@ -1102,9 +1096,9 @@ export default function LecturerGradingSheetPage() {
                             )}
                         </div>
 
-                        {/* Khối 2: Tóm tắt quá trình hướng dẫn (BM03) */}
-                        <div className="rounded-2xl border border-slate-200 bg-white shadow-sm overflow-hidden">
-                            <div className="px-4 py-3 bg-slate-50/80 border-b border-slate-200 flex items-center justify-between gap-2">
+                        {/* Khối 2: Tóm tắt quá trình hướng dẫn */}
+                        <div className="rounded-2xl border border-emerald-200/80 bg-white shadow-sm overflow-hidden">
+                            <div className="px-4 py-3 bg-gradient-to-r from-emerald-50/80 via-sky-50/40 to-white border-b border-emerald-200/70 flex items-center justify-between gap-2">
                                 <div className="flex items-center gap-2">
                                     <CheckCircleOutlined className="text-emerald-600 text-base" />
                                     <div className="text-sm font-bold text-slate-900">Tóm tắt quá trình hướng dẫn</div>
@@ -1167,8 +1161,8 @@ export default function LecturerGradingSheetPage() {
                         </div>
 
                         {/* Khối 3: Tài liệu số bổ trợ (gọn, mở Modal khi cần) */}
-                        <div className="rounded-2xl border border-slate-200 bg-white shadow-sm overflow-hidden">
-                            <div className="px-4 py-3 bg-slate-50/80 border-b border-slate-200">
+                        <div className="rounded-2xl border border-amber-200/80 bg-white shadow-sm overflow-hidden">
+                            <div className="px-4 py-3 bg-gradient-to-r from-amber-50/80 via-orange-50/40 to-white border-b border-amber-200/70">
                                 <div className="text-sm font-bold text-slate-900">Tài liệu số bổ trợ</div>
                                 <div className="text-[11px] text-slate-500">Báo cáo đã in cuốn; bấm mở Slide, Video Demo hoặc PDF khi cần đối chiếu</div>
                             </div>
@@ -1252,18 +1246,21 @@ export default function LecturerGradingSheetPage() {
                     {/* Right Column: Phiếu Chấm Điểm Rubric */}
                     <div className={isMobile ? 'col-span-1 space-y-4' : 'xl:col-span-7 space-y-5'}>
                 {/* Tiêu Chí Đánh Giá Khóa Luận */}
-                <div className="rounded-2xl border border-slate-200 bg-white shadow-sm overflow-hidden">
-                    <div className="px-4 py-3 sm:px-5 sm:py-4 bg-slate-50/80 border-b border-slate-200 flex items-center justify-between flex-wrap gap-2">
+                <div className="rounded-2xl border border-teal-200/90 bg-white shadow-sm overflow-hidden">
+                    <div className="px-4 py-3 sm:px-5 sm:py-4 bg-gradient-to-r from-teal-700 via-teal-600 to-emerald-600 text-white flex items-center justify-between flex-wrap gap-2">
                         <div>
-                            <div className="text-sm font-bold text-slate-900">Phiếu Đánh Giá Điểm Bảo Vệ Theo Tiêu Chí</div>
-                            <div className="text-xs text-slate-500 mt-0.5">Chọn mức đánh giá nhanh hoặc nhập điểm trực tiếp (0.01đ) cho từng tiêu chí</div>
+                            <div className="text-sm sm:text-base font-bold text-white">Phiếu Đánh Giá Điểm Bảo Vệ Theo Tiêu Chí</div>
+                            <div className="text-xs text-teal-100 mt-0.5">Chọn mức đánh giá nhanh hoặc nhập điểm trực tiếp (0.01đ) cho từng tiêu chí</div>
                         </div>
                         {!isMobile && (
                             <div className="flex items-center gap-2 flex-wrap">
-                                <span className="tag teal" id="rubric-total-scale-tag">
+                                <span
+                                    className="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-bold bg-white text-teal-800 shadow-2xs"
+                                    id="rubric-total-scale-tag"
+                                >
                                     Thang điểm chuẩn Viện: {rubricInfo?.totalMaxScore || 10.0}đ
                                 </span>
-                                <Tag icon={<SafetyCertificateOutlined />} className="m-0 text-slate-600 bg-white border-slate-200">
+                                <Tag icon={<SafetyCertificateOutlined />} className="m-0 text-teal-900 bg-teal-50 border-teal-200 font-medium">
                                     Tiêu chí chuẩn do Quản trị viên ban hành
                                 </Tag>
                             </div>
@@ -1287,7 +1284,7 @@ export default function LecturerGradingSheetPage() {
                         />
 
                         {/* General Comment */}
-                        <div className="mt-4 pt-4 border-t border-slate-200/80">
+                        <div className="mt-5 p-3.5 sm:p-4 rounded-xl bg-amber-50/50 border border-amber-200/80">
                             <div className="flex justify-between items-center mb-2 flex-wrap gap-2">
                                 <label className="block font-semibold text-xs sm:text-sm text-slate-800 m-0">
                                     Nhận xét chung của Giám khảo đối với Khóa luận & Buổi bảo vệ:
@@ -1338,8 +1335,8 @@ export default function LecturerGradingSheetPage() {
                         </Button>
                     </div>
                 ) : (
-                <div className="rounded-2xl border border-slate-200 bg-white shadow-sm overflow-hidden">
-                    <div className="px-5 py-4 bg-slate-50/80 border-b border-slate-200 flex justify-between items-center flex-wrap gap-2">
+                <div className="rounded-2xl border border-indigo-200/80 bg-white shadow-sm overflow-hidden">
+                    <div className="px-5 py-4 bg-gradient-to-r from-indigo-50/90 via-violet-50/60 to-white border-b border-indigo-200/70 flex justify-between items-center flex-wrap gap-2">
                         <div>
                             <div className="text-sm font-bold text-slate-900">Gợi ý câu hỏi phản biện AI</div>
                             <div className="text-xs text-slate-500 mt-0.5">Hỗ trợ Cán bộ chấm thi đặt câu hỏi chất vấn sinh viên theo 3 cấp độ tư duy</div>

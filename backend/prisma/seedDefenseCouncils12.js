@@ -202,7 +202,7 @@ function parseExcelData() {
       };
       return {
         key,
-        fullName: info.displayName,
+        fullName: info.cleanName,
         cleanName: info.cleanName,
         academicTitle: info.academicTitle,
         email: `${toSlugEmail(info.cleanName)}@university.edu.vn`,
@@ -963,6 +963,9 @@ async function runSeedDefenseCouncils12() {
       Email: `${sv.mssv}@student.tdmu.edu.vn`,
     }))
   );
+  // 11. Bổ sung dữ liệu sẵn sàng demo (BM01, điểm bảo vệ 44/45 SV trước Tạ Gia Bảo, Portal, Thông báo)
+  const { runDemoReadinessSupplement } = require('./seedDemoReadinessSupplement');
+  await runDemoReadinessSupplement();
 }
 
 if (require.main === module) {

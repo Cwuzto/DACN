@@ -34,6 +34,7 @@ import QueryPanel from '../../components/common/QueryPanel';
 import PdfPreviewModal from '../../components/common/PdfPreviewModal';
 import OutlineCouncilGradingCard from './components/OutlineCouncilGradingCard';
 import useMobileViewport from '../../hooks/useMobileViewport';
+import { formatMentorDisplayName } from '../../utils/academicTitle';
 
 const COUNCIL_ROLE_LABELS = {
     CHAIRMAN: 'Chủ tịch Hội đồng',
@@ -485,9 +486,12 @@ export default function GradingPage() {
                     ) : (
                         currentList.map((council, idx) => {
                             const members = council.members || [];
-                            const chairman = members.find((m) => m.roleInCouncil === 'CHAIRMAN' || m.role === 'CHAIRMAN')?.lecturer?.fullName || 'Chưa phân công';
-                            const secretary = members.find((m) => m.roleInCouncil === 'SECRETARY' || m.role === 'SECRETARY')?.lecturer?.fullName || 'Chưa phân công';
-                            const reviewer = members.find((m) => m.roleInCouncil === 'REVIEWER' || m.role === 'REVIEWER')?.lecturer?.fullName || 'Chưa phân công';
+                            const chairmanMember = members.find((m) => m.roleInCouncil === 'CHAIRMAN' || m.role === 'CHAIRMAN');
+                            const secretaryMember = members.find((m) => m.roleInCouncil === 'SECRETARY' || m.role === 'SECRETARY');
+                            const reviewerMember = members.find((m) => m.roleInCouncil === 'REVIEWER' || m.role === 'REVIEWER');
+                            const chairman = formatMentorDisplayName(chairmanMember?.lecturer, 'Chưa phân công');
+                            const secretary = formatMentorDisplayName(secretaryMember?.lecturer, 'Chưa phân công');
+                            const reviewer = formatMentorDisplayName(reviewerMember?.lecturer, 'Chưa phân công');
                             const resolvedMyRole = council.myRole
                                 || members.find((m) => Number(m.lecturerId) === Number(currentUser?.id))?.roleInCouncil
                                 || null;
@@ -674,7 +678,9 @@ export default function GradingPage() {
                                                                     const hasAdjustedTitle = Boolean(cand.adjustedTitle && cand.topic?.title && cand.adjustedTitle !== cand.topic.title);
                                                                     const score = cand.defenseResult?.finalScore ?? cand.finalScore ?? null;
                                                                     const hasScore = score !== null && score !== undefined;
-                                                                    const mentorName = cand.topic?.mentor?.fullName || cand.mentorName || 'Chưa phân công';
+                                                                    const mentorName = cand.topic?.mentor
+                                                                        ? formatMentorDisplayName(cand.topic.mentor)
+                                                                        : (cand.mentorName || 'Chưa phân công');
                                                                     const isChairman = resolvedMyRole === 'CHAIRMAN';
                                                                     const isAbsent = (cand.attendanceStatus || cand.defenseResult?.attendanceStatus) === 'ABSENT';
                                                                     const isLocked = Boolean(cand.isScoreBookLocked || cand.defenseResult?.scoreLocked || cand.defenseResult?.isLocked);
@@ -866,7 +872,7 @@ export default function GradingPage() {
                                                                             <th style={{ width: 64 }}>STT</th>
                                                                             <th>Sinh viên bảo vệ</th>
                                                                             <th>Tên Đề tài Khóa luận</th>
-                                                                            <th>GVHD &amp; Điểm hướng dẫn (20%)</th>
+                                                                            <th>Điểm GVHD (20%)</th>
                                                                             <th>Tiến độ Hội đồng</th>
                                                                             <th>Phiếu chấm của bạn</th>
                                                                             <th style={{ textAlign: 'right' }}>Thao tác</th>
@@ -881,7 +887,9 @@ export default function GradingPage() {
                                                                             const hasAdjustedTitle = Boolean(cand.adjustedTitle && cand.topic?.title && cand.adjustedTitle !== cand.topic.title);
                                                                             const score = cand.defenseResult?.finalScore ?? cand.finalScore ?? null;
                                                                             const hasScore = score !== null && score !== undefined;
-                                                                            const mentorName = cand.topic?.mentor?.fullName || cand.mentorName || 'Chưa phân công';
+                                                                            const mentorName = cand.topic?.mentor
+                                                                        ? formatMentorDisplayName(cand.topic.mentor)
+                                                                        : (cand.mentorName || 'Chưa phân công');
                                                                             const isChairman = resolvedMyRole === 'CHAIRMAN';
                                                                             const isAbsent = (cand.attendanceStatus || cand.defenseResult?.attendanceStatus) === 'ABSENT';
                                                                             const isLocked = Boolean(cand.isScoreBookLocked || cand.defenseResult?.scoreLocked || cand.defenseResult?.isLocked);
