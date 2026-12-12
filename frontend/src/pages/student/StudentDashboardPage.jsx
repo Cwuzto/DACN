@@ -688,20 +688,18 @@ export default function StudentDashboardPage() {
                                     </span>
                                 </div>
                             </div>
-                            <div className="flex flex-wrap items-center gap-2 w-full pt-3 border-t border-teal-200/60 min-h-[36px]">
+                            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 w-full max-w-[640px] pt-3.5 border-t border-teal-200/60">
                                 <Button
-                                    size={isMobile ? 'middle' : 'small'}
                                     icon={<HistoryOutlined />}
-                                    className={isMobile ? 'min-h-[40px]' : undefined}
+                                    className="w-full min-h-[38px]"
                                     onClick={() => setTimelineOpen(true)}
                                 >
                                     Lịch sử tiến trình
                                 </Button>
                                 {bm03Record?.finalPdfFileUrl && (
                                     <Button
-                                        size={isMobile ? 'middle' : 'small'}
                                         icon={<FilePdfOutlined />}
-                                        className={isMobile ? 'min-h-[40px]' : undefined}
+                                        className="w-full min-h-[38px]"
                                         href={bm03Record.finalPdfFileUrl}
                                         target="_blank"
                                     >
@@ -710,9 +708,8 @@ export default function StudentDashboardPage() {
                                 )}
                                 {bm04Record?.finalPdfFileUrl && bm04Record?.status !== 'DRAFT' && (
                                     <Button
-                                        size={isMobile ? 'middle' : 'small'}
                                         icon={<FilePdfOutlined />}
-                                        className={isMobile ? 'min-h-[40px]' : undefined}
+                                        className="w-full min-h-[38px]"
                                         href={bm04Record.finalPdfFileUrl}
                                         target="_blank"
                                     >
@@ -720,9 +717,8 @@ export default function StudentDashboardPage() {
                                     </Button>
                                 )}
                                 <Button
-                                    size={isMobile ? 'middle' : 'small'}
                                     icon={<MessageOutlined />}
-                                    className={isMobile ? 'min-h-[40px]' : undefined}
+                                    className="w-full min-h-[38px]"
                                     onClick={() => {
                                         const el = document.getElementById('mentor-contact-box');
                                         if (el) el.scrollIntoView({ behavior: 'smooth' });
@@ -732,9 +728,8 @@ export default function StudentDashboardPage() {
                                 </Button>
                                 {(decisionId || decisionNumber) ? (
                                     <Button
-                                        size={isMobile ? 'middle' : 'small'}
                                         icon={<EyeOutlined />}
-                                        className={isMobile ? 'min-h-[40px]' : undefined}
+                                        className="w-full min-h-[38px]"
                                         onClick={() => setBm02ModalOpen(true)}
                                     >
                                         Xem Quyết định
@@ -743,9 +738,8 @@ export default function StudentDashboardPage() {
                                 {['BM03_SIGNATURE_PENDING', 'CHECKPOINT_SIGNATURE_APPEAL_OPEN'].includes(currentRegistration?.status) && (
                                     <Button
                                         type="primary"
-                                        size={isMobile ? 'middle' : 'small'}
                                         icon={currentRegistration?.status === 'CHECKPOINT_SIGNATURE_APPEAL_OPEN' ? <ExclamationCircleOutlined /> : <FileDoneOutlined />}
-                                        className={isMobile ? 'min-h-[40px]' : undefined}
+                                        className="w-full min-h-[38px]"
                                         onClick={() => navigate(currentRegistration?.status === 'CHECKPOINT_SIGNATURE_APPEAL_OPEN' ? '/student/submissions?work=BM03_APPEAL' : '/student/submissions?work=BM03_ACK')}
                                         style={{
                                             background: currentRegistration?.status === 'CHECKPOINT_SIGNATURE_APPEAL_OPEN' ? '#DC2626' : '#2563EB',
@@ -759,9 +753,8 @@ export default function StudentDashboardPage() {
                                 {canRequestTitleAdjustment ? (
                                     <Button
                                         type="primary"
-                                        size={isMobile ? 'middle' : 'small'}
                                         icon={<EditOutlined />}
-                                        className={isMobile ? 'min-h-[40px]' : undefined}
+                                        className="w-full min-h-[38px]"
                                         onClick={() => setTitleModalOpen(true)}
                                         style={{
                                             background: isBm02aReturned ? '#D97706' : '#0F766E',
@@ -776,10 +769,9 @@ export default function StudentDashboardPage() {
                                 ) : null}
                                 {canWithdraw && (
                                     <Button
-                                        size={isMobile ? 'middle' : 'small'}
                                         danger
                                         icon={<WarningOutlined />}
-                                        className={isMobile ? 'min-h-[40px]' : undefined}
+                                        className="w-full min-h-[38px]"
                                         onClick={() => setWithdrawModalOpen(true)}
                                     >
                                         Xin hoãn/rút
