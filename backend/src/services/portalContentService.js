@@ -700,9 +700,6 @@ const getPublicDefenseSchedules = async () => {
               },
             },
           },
-          topicAssignmentDecisionItem: {
-            select: { studentClassSnapshot: true },
-          },
         },
       },
     },
@@ -740,10 +737,7 @@ const getPublicDefenseSchedules = async () => {
       sessionShift: reg.defenseSessionShift || 'MORNING',
       studentCode: reg.student?.code || '',
       fullName: reg.student?.fullName || '',
-      className:
-        reg.topicAssignmentDecisionItem?.studentClassSnapshot
-        || classByStudentId.get(reg.student?.id)
-        || '',
+      className: classByStudentId.get(reg.student?.id) || '',
       topicTitle: reg.adjustedTitle || reg.topic?.title || '',
       mentorName: reg.topic?.mentor?.fullName || '',
       mentorAcademicTitle: reg.topic?.mentor?.academicTitle || null,
