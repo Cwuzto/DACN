@@ -713,13 +713,13 @@ const getPublicDefenseSchedules = async () => {
     )
   );
 
-  const enrollments = studentIds.length
-    ? await prisma.studentProjectEnrollment.findMany({
-      where: { semesterId: semester.id, studentId: { in: studentIds } },
+  const profiles = studentIds.length
+    ? await prisma.studentProfile.findMany({
+      where: { studentId: { in: studentIds } },
       select: { studentId: true, className: true },
     })
     : [];
-  const classByStudentId = new Map(enrollments.map((e) => [e.studentId, e.className]));
+  const classByStudentId = new Map(profiles.map((p) => [p.studentId, p.className]));
 
   const formattedCouncils = councils.map((council) => ({
     id: council.id,
