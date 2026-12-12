@@ -667,7 +667,8 @@ const getPublicDefenseSchedules = async () => {
     orderBy: [{ name: 'asc' }, { id: 'asc' }],
     include: {
       members: {
-        orderBy: [{ role: 'asc' }, { id: 'asc' }],
+        where: { isActive: true },
+        orderBy: [{ roleInCouncil: 'asc' }, { id: 'asc' }],
         include: {
           lecturer: {
             select: { fullName: true, academicTitle: true },
@@ -729,7 +730,7 @@ const getPublicDefenseSchedules = async () => {
     location: council.location || 'Chưa cập nhật',
     defenseDate: council.defenseDate || semester.defenseDate || null,
     members: (council.members || []).map((m) => ({
-      role: m.role,
+      role: m.roleInCouncil,
       fullName: m.lecturer?.fullName || '',
       academicTitle: m.lecturer?.academicTitle || null,
     })),
