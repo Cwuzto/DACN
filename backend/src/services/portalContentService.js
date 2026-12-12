@@ -633,7 +633,7 @@ const getPublicPortalContent = async () => {
 
 const getPublicDefenseSchedules = async () => {
   let semester = await prisma.semester.findFirst({
-    where: { isActive: true },
+    where: { status: 'ACTIVE' },
     orderBy: [{ startDate: 'desc' }, { id: 'desc' }],
     select: { id: true, code: true, name: true, defenseDate: true },
   });
