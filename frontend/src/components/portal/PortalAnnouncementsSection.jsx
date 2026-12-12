@@ -664,7 +664,7 @@ export default function PortalAnnouncementsSection({
                                     key: String(council.id),
                                     label: (
                                         <span className="font-semibold">
-                                            {council.name} · Phòng {council.location} ({council.students?.length || 0} SV)
+                                            {council.name} · {council.location} ({council.students?.length || 0} SV)
                                         </span>
                                     ),
                                     children: (
@@ -674,7 +674,7 @@ export default function PortalAnnouncementsSection({
                                                 <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-slate-700">
                                                     <span className="inline-flex items-center gap-1.5">
                                                         <EnvironmentOutlined className="text-[#0D9488]" />
-                                                        Phòng: <strong className="text-slate-900">{council.location}</strong>
+                                                        Địa điểm: <strong className="text-slate-900">{council.location}</strong>
                                                     </span>
                                                     <span className="inline-flex items-center gap-1.5">
                                                         <CalendarOutlined className="text-[#0D9488]" />
