@@ -664,8 +664,8 @@ export default function StudentDashboardPage() {
             {hasAnyRegistration && currentRegistration?.topic ? (
                 <div className="sd-hero-card sd-animate-in" style={{ '--sd-delay': 0 }}>
                     <div className="sd-hero-content">
-                        <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3.5">
-                            <div className="min-w-0 flex-1 max-w-[820px]">
+                        <div className="flex flex-col gap-3.5">
+                            <div className="min-w-0 w-full">
                                 <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
                                     <span className="sd-code-badge">
                                         <span className="sd-code-dot" aria-hidden="true" />
@@ -688,8 +688,9 @@ export default function StudentDashboardPage() {
                                     </span>
                                 </div>
                             </div>
-                            <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto sm:justify-end">
+                            <div className="flex flex-wrap items-center gap-2 w-full pt-3 border-t border-teal-200/60 min-h-[36px]">
                                 <Button
+                                    size={isMobile ? 'middle' : 'small'}
                                     icon={<HistoryOutlined />}
                                     className={isMobile ? 'min-h-[40px]' : undefined}
                                     onClick={() => setTimelineOpen(true)}
