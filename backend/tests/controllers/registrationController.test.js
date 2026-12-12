@@ -763,4 +763,40 @@ describe('registrationController', () => {
             );
         });
     });
+
+    describe('registerTopic concurrency & DriverAdapterError handling', () => {
+        test('maps pg DriverAdapterError 40001 TransactionWriteConflict to 409 instead of 500', async () => {
+            prisma.topicRegistration.findFirst.mockResolvedValue(null);
+            prisma.semester.findUnique.mockResolvedValue({
+                id: 10,
+                name: 'HK1',
+                status: 'ONGOING',
+                startDate: new Date(Date.now() - 86400000),
+                endDate: new Date(Date.now() + 86400000 * 30),
+                registrationDeadline: new Date(Date.now() + 86400000 * 5),
+                registrationOpen: true,
+                assignedTopicRegistrationDays: 5,
+            });
+            prisma.topic.findUnique.mockResolvedValue({ mentorId: 7 });
+            const driverErr = new Error('TransactionWriteConflict');
+            driverErr.cause = { originalCode: '40001', kind: 'TransactionWriteConflict' };
+            prisma.$transaction.mockRejectedValueOnce(driverErr);
+
+            const req = createMockReq({
+                body: { topicId: 101, semesterId: 10 },
+                user: { id: 55, role: 'STUDENT', fullName: 'SV Test', code: 'SV55' },
+            });
+            const res = createMockRes();
+            const next = createNext();
+
+            await registerTopic(req, res, next);
+
+            expect(prisma.$transaction).toHaveBeenCalledWith(
+                expect.any(Function),
+                expect.objectContaining({ isolationLevel: 'ReadCommitted' }),
+            );
+            expect(res.status).toHaveBeenCalledWith(409);
+            expect(next).not.toHaveBeenCalled();
+        });
+    });
 });

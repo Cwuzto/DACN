@@ -275,6 +275,8 @@ model Topic {
   registrations    TopicRegistration[]
   expertiseAssessment TopicExpertiseAssessment?
 
+  @@index([semesterId, status])
+  @@index([mentorId, semesterId])
   @@map("topics")
 }
 
@@ -351,6 +353,9 @@ model TopicRegistration {
 
   @@unique([studentId, semesterId])
   @@index([semesterId, periodPolicyVersionId])
+  @@index([defenseCouncilId])
+  @@index([topicId])
+  @@index([semesterId, status])
   @@map("topic_registrations")
 }
 

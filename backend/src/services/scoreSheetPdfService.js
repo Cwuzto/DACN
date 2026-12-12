@@ -17,8 +17,16 @@ const roleLabelMap = {
     MEMBER: 'Phản biện viên',
 };
 
+let cachedTemplateHtml = null;
+const getTemplateHtml = () => {
+    if (!cachedTemplateHtml) {
+        cachedTemplateHtml = fs.readFileSync(TEMPLATE_PATH, 'utf8');
+    }
+    return cachedTemplateHtml;
+};
+
 const buildA4ScoreSheetHtml = ({ registration, defenseResult, scorerInfo = {} }) => {
-    const template = fs.readFileSync(TEMPLATE_PATH, 'utf8');
+    const template = getTemplateHtml();
     const criteria = defenseResult.criterionScores || [];
     const totalRaw = criteria.reduce((sum, row) => sum + (Number(row.score) || 0), 0);
 
@@ -96,11 +104,79 @@ const buildA4ScoreSheetHtml = ({ registration, defenseResult, scorerInfo = {} })
     return html;
 };
 
-const MAX_CONCURRENT_PDF_JOBS = 2;
-const MAX_PDF_QUEUE_SIZE = 10;
-const PDF_RENDER_TIMEOUT_MS = 15000;
+const MAX_CONCURRENT_PDF_JOBS = Math.max(1, parseInt(process.env.PDF_MAX_CONCURRENT, 10) || 4);
+const MAX_PDF_QUEUE_SIZE = Math.max(10, parseInt(process.env.PDF_MAX_QUEUE_SIZE, 10) || 50);
+const PDF_RENDER_TIMEOUT_MS = Math.max(5000, parseInt(process.env.PDF_RENDER_TIMEOUT_MS, 10) || 20000);
+const PDF_BROWSER_IDLE_TTL_MS = Math.max(10000, parseInt(process.env.PDF_BROWSER_IDLE_TTL_MS, 10) || 60000);
+
 let activePdfJobs = 0;
 const pdfWaitQueue = [];
+let sharedBrowser = null;
+let browserLaunchPromise = null;
+let browserIdleTimer = null;
+
+const clearIdleTimer = () => {
+    if (browserIdleTimer) {
+        clearTimeout(browserIdleTimer);
+        browserIdleTimer = null;
+    }
+};
+
+const closeSharedPdfBrowser = async () => {
+    clearIdleTimer();
+    const browserToClose = sharedBrowser;
+    sharedBrowser = null;
+    browserLaunchPromise = null;
+    if (browserToClose) {
+        await browserToClose.close().catch(() => {});
+    }
+};
+
+const scheduleIdleBrowserClose = () => {
+    clearIdleTimer();
+    if (activePdfJobs > 0 || pdfWaitQueue.length > 0 || !sharedBrowser) {
+        return;
+    }
+    browserIdleTimer = setTimeout(() => {
+        if (activePdfJobs === 0 && pdfWaitQueue.length === 0) {
+            closeSharedPdfBrowser().catch(() => {});
+        }
+    }, PDF_BROWSER_IDLE_TTL_MS);
+    if (typeof browserIdleTimer.unref === 'function') {
+        browserIdleTimer.unref();
+    }
+};
+
+const getSharedBrowser = async () => {
+    clearIdleTimer();
+    if (sharedBrowser && sharedBrowser.connected) {
+        return sharedBrowser;
+    }
+    if (!browserLaunchPromise) {
+        const puppeteer = require('puppeteer');
+        browserLaunchPromise = puppeteer
+            .launch({
+                headless: true,
+                timeout: PDF_RENDER_TIMEOUT_MS,
+                args: ['--no-sandbox', '--disable-setuid-sandbox', '--disable-dev-shm-usage'],
+            })
+            .then((browser) => {
+                sharedBrowser = browser;
+                browser.once('disconnected', () => {
+                    if (sharedBrowser === browser) {
+                        sharedBrowser = null;
+                    }
+                    browserLaunchPromise = null;
+                });
+                return browser;
+            })
+            .catch((err) => {
+                browserLaunchPromise = null;
+                throw err;
+            });
+    }
+    return browserLaunchPromise;
+};
 
 const acquirePdfSlot = () => new Promise((resolve, reject) => {
     if (activePdfJobs < MAX_CONCURRENT_PDF_JOBS) {
@@ -121,22 +197,18 @@ const releasePdfSlot = () => {
         next();
     } else {
         activePdfJobs = Math.max(0, activePdfJobs - 1);
+        scheduleIdleBrowserClose();
     }
 };
 
 const generateByPuppeteer = async (html) => {
     await acquirePdfSlot();
-    const puppeteer = require('puppeteer');
-    let browser;
+    let page;
     try {
-        browser = await puppeteer.launch({
-            headless: true,
-            timeout: PDF_RENDER_TIMEOUT_MS,
-            args: ['--no-sandbox', '--disable-setuid-sandbox'],
-        });
-        const page = await browser.newPage();
+        const browser = await getSharedBrowser();
+        page = await browser.newPage();
         page.setDefaultTimeout(PDF_RENDER_TIMEOUT_MS);
-        await page.setContent(html, { waitUntil: 'networkidle0', timeout: PDF_RENDER_TIMEOUT_MS });
+        await page.setContent(html, { waitUntil: 'domcontentloaded', timeout: PDF_RENDER_TIMEOUT_MS });
         return await page.pdf({
             format: 'A4',
             printBackground: true,
@@ -145,8 +217,8 @@ const generateByPuppeteer = async (html) => {
             margin: { top: '0mm', right: '0mm', bottom: '0mm', left: '0mm' },
         });
     } finally {
-        if (browser) {
-            await browser.close().catch(() => {});
+        if (page) {
+            await page.close().catch(() => {});
         }
         releasePdfSlot();
     }
@@ -157,4 +229,5 @@ const generateScoreSheetPdfBuffer = async (params) => generateByPuppeteer(buildA
 module.exports = {
     buildA4ScoreSheetHtml,
     generateScoreSheetPdfBuffer,
+    closeSharedPdfBrowser,
 };

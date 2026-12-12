@@ -1020,4 +1020,60 @@ describe('Task 4: 3-or-4-Member Rubric Scoring, Chairman ABSENT Minutes, Chairma
         expect(resLock.body.code).toBe('PINNED_RUBRIC_NOT_FOUND');
         expect(prisma.rubricVersion.findFirst).not.toHaveBeenCalled();
     });
+
+    test('10. lock-scorebook explicitly includes bm04Evaluation in Prisma query so advisorScore is available', async () => {
+        const council = {
+            id: 10,
+            name: 'HĐ 01',
+            members: [
+                { lecturerId: 101, roleInCouncil: 'CHAIRMAN', isScoringMember: true, isActive: true },
+                { lecturerId: 102, roleInCouncil: 'SECRETARY', isScoringMember: true, isActive: true },
+                { lecturerId: 103, roleInCouncil: 'REVIEWER', isScoringMember: true, isActive: true },
+            ],
+        };
+        prisma.topicRegistration.findUnique.mockResolvedValue({
+            id: 610,
+            status: 'AWAITING_SCORES',
+            stateVersion: 5,
+            defenseCouncilId: 10,
+            topic: { id: 1, title: 'Đề tài BM04 Include', mentorId: 50 },
+            student: { id: 60, fullName: 'SV 610', code: 'SV610' },
+            defenseCouncil: council,
+            bm04Evaluation: { id: 1, advisorScore: 8.5, status: 'SIGNED_APPROVED', isLocked: true },
+            defenseResult: null,
+            memberScores: [
+                { id: 1, evaluatorId: 101, finalScore: 8.5, scoreLocked: true, isEffective: true },
+                { id: 2, evaluatorId: 102, finalScore: 8.0, scoreLocked: true, isEffective: true },
+                { id: 3, evaluatorId: 103, finalScore: 9.0, scoreLocked: true, isEffective: true },
+            ],
+        });
+        prisma.resultPublicationItem.findFirst.mockResolvedValue(null);
+        prisma.topicRegistration.update.mockResolvedValue({
+            id: 610,
+            status: 'AWAITING_FINAL_APPROVAL',
+            stateVersion: 6,
+        });
+        prisma.defenseResult.upsert.mockResolvedValue({
+            id: 901,
+            registrationId: 610,
+            scoreLocked: true,
+            finalScore: 8.5,
+        });
+
+        const res = await request(app)
+            .post('/api/evaluations/610/lock-scorebook')
+            .set('Authorization', 'Bearer chairman-token')
+            .set('Idempotency-Key', 'bm04-include-lock-610')
+            .send({});
+
+        expect(res.status).toBe(200);
+        expect(prisma.topicRegistration.findUnique).toHaveBeenCalledWith(
+            expect.objectContaining({
+                where: { id: 610 },
+                include: expect.objectContaining({
+                    bm04Evaluation: expect.any(Object),
+                }),
+            }),
+        );
+    });
 });

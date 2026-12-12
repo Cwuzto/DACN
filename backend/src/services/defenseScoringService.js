@@ -1320,6 +1320,14 @@ async function lockDefenseScoreBookByChairman(input, options = {}) {
                 },
                 memberScores: true,
                 defenseResult: true,
+                bm04Evaluation: {
+                    select: {
+                        id: true,
+                        advisorScore: true,
+                        status: true,
+                        isLocked: true,
+                    },
+                },
                 semester: {
                     select: {
                         id: true,
@@ -1879,6 +1887,14 @@ async function lockDefenseScores(input, options = {}) {
                 },
                 memberScores: true,
                 defenseResult: true,
+                bm04Evaluation: {
+                    select: {
+                        id: true,
+                        advisorScore: true,
+                        status: true,
+                        isLocked: true,
+                    },
+                },
                 semester: {
                     select: {
                         id: true,

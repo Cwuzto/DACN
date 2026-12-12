@@ -65,7 +65,12 @@ const acquireMentorLock = async (mentorId) => {
     };
 };
 
-const isSerializationConflict = (error) => error?.code === SERIALIZATION_ERROR_CODE;
+const isSerializationConflict = (error) => (
+    error?.code === SERIALIZATION_ERROR_CODE
+    || error?.cause?.originalCode === '40001'
+    || error?.cause?.originalCode === '40P01'
+    || error?.cause?.kind === 'TransactionWriteConflict'
+);
 const getRequestIp = (req) => req.ip || req.headers['x-forwarded-for'] || null;
 const getIdempotencyKey = (req) => req.get?.('Idempotency-Key') || req.headers?.['idempotency-key'] || req.body?.idempotencyKey;
 const sendWorkflowError = (res, error) => {
@@ -200,6 +205,26 @@ const registerTopic = async (req, res, next) => {
                     }
                 }
 
+                // Pessimistic row-level locks in deterministic order (users -> topics) before reading counts
+                if (typeof tx.$queryRaw === 'function') {
+                    if (preCheckTopic?.mentorId) {
+                        try {
+                            await tx.$queryRaw`
+                                SELECT id FROM users WHERE id = ${preCheckTopic.mentorId} FOR UPDATE
+                            `;
+                        } catch (_err) {
+                            // Non-fatal on test mocks
+                        }
+                    }
+                    try {
+                        await tx.$queryRaw`
+                            SELECT id FROM topics WHERE id = ${topicIdInt} FOR UPDATE
+                        `;
+                    } catch (_err) {
+                        // Non-fatal on test mocks
+                    }
+                }
+
                 const topic = await tx.topic.findUnique({
                     where: { id: topicIdInt },
                     include: {
@@ -256,14 +281,16 @@ const registerTopic = async (req, res, next) => {
                     throw createHttpError(400, 'Đề tài này đã có sinh viên đăng ký.');
                 }
 
-                // Pessimistic row-level lock on User & LecturerProjectAssignment
+                // Pessimistic row-level lock on User (if mentor changed/not pre-locked) & LecturerProjectAssignment
                 if (typeof tx.$queryRaw === 'function') {
-                    try {
-                        await tx.$queryRaw`
-                            SELECT id FROM users WHERE id = ${topic.mentorId} FOR UPDATE
-                        `;
-                    } catch (_err) {
-                        // Non-fatal on test mocks
+                    if (!preCheckTopic?.mentorId || preCheckTopic.mentorId !== topic.mentorId) {
+                        try {
+                            await tx.$queryRaw`
+                                SELECT id FROM users WHERE id = ${topic.mentorId} FOR UPDATE
+                            `;
+                        } catch (_err) {
+                            // Non-fatal on test mocks
+                        }
                     }
                     await tx.$queryRaw`
                         SELECT id FROM lecturer_project_assignments 
@@ -399,7 +426,7 @@ const registerTopic = async (req, res, next) => {
                     mentorId: topic.mentorId,
                     topicTitle: topic.title,
                 };
-            }, { isolationLevel: 'Serializable' });
+            }, { isolationLevel: 'ReadCommitted' });
 
             registration = txResult.registration;
             mentorId = txResult.mentorId;
@@ -1080,7 +1107,7 @@ const handleRegistration = async (req, res, next) => {
                     });
 
                     return currentReg;
-                }, { isolationLevel: 'Serializable' });
+                }, { isolationLevel: 'ReadCommitted' });
 
                 await safeNotify(
                     {
@@ -1405,7 +1432,7 @@ const forceDecisionRegistration = async (req, res, next) => {
                         where: { id: idInt },
                         data: { status: 'APPROVED', rejectReason: null },
                     });
-                }, { isolationLevel: 'Serializable' });
+                }, { isolationLevel: 'ReadCommitted' });
             } finally {
                 if (releaseMentorLock) {
                     releaseMentorLock();

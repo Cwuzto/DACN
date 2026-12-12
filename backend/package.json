@@ -22,7 +22,12 @@
     "storage:cleanup": "node scripts/storage/runAssetCleanup.js",
     "storage:reconcile": "node scripts/storage/reconcileAssets.js",
     "test": "jest --runInBand --forceExit",
-    "test:watch": "jest --watch"
+    "test:watch": "jest --watch",
+    "load:seed": "node tests/load/seedLoadTestData.js",
+    "load:cleanup": "node tests/load/cleanupLoadTestData.js",
+    "load:k6:reg": "node tests/load/runK6.js reg",
+    "load:k6:councils": "node tests/load/runK6.js councils",
+    "load:k6:ws": "node tests/load/runK6.js ws"
   },
   "prisma": {
     "seed": "node prisma/seed.js"

@@ -31,6 +31,48 @@ Tài liệu này là điểm bắt đầu ngắn gọn cho AI Agent (giữ `< 24
 
 > Đối chiếu `schema.prisma` và mã nguồn khi tài liệu mô tả enum/API khác hiện trạng. Chỉ giữ **1–2 phiên gần nhất** trong file này; các phiên cũ lưu sang `docs/sessions/`.
 
+## Session Update — 13/12/2026 (Phiên 8 — Kiểm Thử Tải Grafana k6, Khắc Phục Đồng Thời Đăng Ký Đề Tài, Khóa Sổ Điểm BM04 & Tối Ưu Xuất PDF 20 Hội Đồng)
+
+### 1. Những phần đã hoàn thành
+
+- **Hạ tầng Kiểm thử tải Grafana k6 (tách khỏi Jest, cài portable trên ổ E)**:
+  - Cài đặt `k6.exe v2.4.0 (windows/amd64)` tại `E:\Tools\k6\k6.exe` (và thêm vào User `PATH`) để tránh chiếm dung lượng ổ `C:\`.
+  - Xây dựng bộ seeder & cleanup cô lập tiền tố `LOADTEST_*` không làm ảnh hưởng dữ liệu demo (`seed:defense12`): [seedLoadTestData.js](backend/tests/load/seedLoadTestData.js) (80 SV đăng ký, 51 đề tài; 20 hội đồng bảo vệ, 60 GV chấm, 100 hồ sơ `AWAITING_SCORES`, `0` xung đột INV-11) và [cleanupLoadTestData.js](backend/tests/load/cleanupLoadTestData.js).
+  - Xây dựng 3 kịch bản k6 + runner: [helpers.js](backend/tests/load/k6/lib/helpers.js), [01-topic-registration.js](backend/tests/load/k6/scenarios/01-topic-registration.js), [02-defense-councils-20.js](backend/tests/load/k6/scenarios/02-defense-councils-20.js), [03-ws-notifications.js](backend/tests/load/k6/scenarios/03-ws-notifications.js), [runK6.js](backend/tests/load/runK6.js), [README.md](backend/tests/load/README.md); cập nhật [package.json](backend/package.json) (`load:seed`, `load:cleanup`, `load:k6:reg`, `load:k6:councils`, `load:k6:ws`) và [.gitignore](.gitignore) (`backend/tests/load/.generated/`).
+- **Khắc phục P0/P1/P2 từ phát hiện thực tế của k6**:
+  - **P2 — Prisma Migration thêm 5 index hotpath**: Cập nhật [schema.prisma](backend/prisma/schema.prisma) và deploy migration [20261213013800_add_load_hotpath_indexes](backend/prisma/migrations/20261213013800_add_load_hotpath_indexes/migration.sql) (`topics(semester_id, status)`, `topics(mentor_id, semester_id)`, `topic_registrations(defense_council_id)`, `topic_registrations(topic_id)`, `topic_registrations(semester_id, status)`).
+  - **P0.1 — Vá lỗi thiếu `bm04Evaluation` khi khóa sổ điểm**: Bổ sung `bm04Evaluation` (`id`, `advisorScore`, `status`, `isLocked`) vào `include` của `lockDefenseScoreBookByChairman` và `lockDefenseScores` trong [defenseScoringService.js](backend/src/services/defenseScoringService.js), khắc phục lỗi `409 MISSING_BM04_ADVISOR_SCORE` (`0/100` → **`100/100`** thành công).
+  - **P0.2 — Khắc phục false conflict `40001` khi nhiều SV đăng ký đề tài đồng thời**: Trong [registrationController.js](backend/src/controllers/registrationController.js), bổ sung khóa hàng `SELECT ... FOR UPDATE` theo thứ tự cố định `users` → `topics` → `lecturer_project_assignments` trước khi đếm `topic._count.registrations`, chuyển `isolationLevel` từ `Serializable` sang `ReadCommitted`, và mở rộng `isSerializationConflict` bắt cả `DriverAdapterError` (`40001`/`40P01`) (`9/38` → **`38/38`** thành công, **`0`** lỗi `5xx`).
+  - **P1 — Tối ưu xuất PDF phiếu điểm không còn `429`**: Trong [scoreSheetPdfService.js](backend/src/services/scoreSheetPdfService.js), cache HTML template trong RAM, tái sử dụng Chromium browser singleton (tự đóng sau `60s` nhàn rỗi, export `closeSharedPdfBrowser`), đổi sang `waitUntil: 'domcontentloaded'`, nâng mặc định `PDF_MAX_CONCURRENT=4`, `PDF_MAX_QUEUE_SIZE=50` (`52/100` với `48` lỗi `429` → **`100/100`** thành công, `pdf_export_ms p(95)` giảm từ `25.34s` xuống **`11.96s`**).
+  - **Regression Tests**: Bổ sung unit/integration test cho `DriverAdapterError 40001` trong [registrationController.test.js](backend/tests/controllers/registrationController.test.js) và `include.bm04Evaluation` trong [defenseScoringAndScorebookReturn.test.js](backend/tests/integration/defenseScoringAndScorebookReturn.test.js).
+
+### 2. Trạng thái cập nhật của từng phần
+
+- **Database / Prisma**: Đã deploy migration `20261213013800_add_load_hotpath_indexes` (51/51 migrations applied), sinh lại Prisma Client; đã chạy `npm run load:cleanup` dọn sạch toàn bộ `LOADTEST_*` (giữ nguyên dữ liệu demo `DATN-HK1-2026-27`).
+- **Backend & Jest**: `npx jest tests/controllers/registrationController.test.js tests/integration/defenseScoringAndScorebookReturn.test.js tests/integration/permissionMatrix.routes.test.js --runInBand --forceExit` → **PASS 3/3 suites, 45/45 tests**.
+- **Kết quả k6 đối chứng (Trước sửa `Pool=8` → Sau sửa `Pool=8` → Sau sửa `Pool=15`)**:
+  - `load:k6:reg` (80 VUs): Checks `93.19%` → `100%` → **`100%` (`426/426`)**; đăng ký 38 đề tài riêng biệt `9/38` → `38/38` → **`38/38`**; `0` lỗi `5xx`; `GET /topics p(95)` giảm xuống **`1.46s`** (`Pool=15`), `POST /registrations p(95)` giảm từ `9.82s` xuống **`5.23s`**.
+  - `load:k6:councils` (20 HĐ = 60 VUs, 100 hồ sơ): Checks `89.68%` → `100%` → **`100%` (`1900/1900`)**; khóa sổ điểm `0/100` → `100/100` → **`100/100`**; xuất PDF `52/100` → `100/100` → **`100/100`** (`0` lỗi `429`); trên `Pool=15`: **`0/1680` lỗi (`http_req_failed = 0.00%`)**, tổng thời gian 20 HĐ giảm gần 50% (`5m14s` → **`2m58s`**), `scorebook_lock_ms p(95)` `14.90s` → **`3.48s`**.
+  - `load:k6:ws` (100 VUs): **PASS `100%` (`100/100` kết nối, `0` lỗi, `ws_connecting p(95) = 157.23ms`)**.
+- **Frontend**: Không thay đổi trong phiên này.
+- **MCP**: `agy-fast` hoạt động ổn định.
+
+### 3. Bước tiếp theo cần làm (Next Session Plan)
+
+1. **Cấu hình vận hành ngày bảo vệ / mở đăng ký**:
+   - Trên môi trường chạy thật (1 instance backend nối Supabase Transaction Pooler port `6543`), đặt `DB_POOL_MAX=15` trong `backend/.env` (giữ `DIRECT_URL` port `5432` cho migration).
+2. **Tiếp tục hạng mục Demo từ Phiên 7**:
+   - Upload tài liệu PDF thật & Hồ sơ lưu chiểu khi có bộ file chính thức.
+   - Tổng duyệt kịch bản chấm trực tiếp **Tạ Gia Bảo (`2224802010927`)** tại HĐ 02 và phê duyệt/công bố kết quả HĐ 01 trên production.
+
+### 4. Quyết định quan trọng (Decisions & Rationale)
+
+- **Chuyển đăng ký đề tài sang `ReadCommitted` + khóa hàng `SELECT ... FOR UPDATE` (`users` → `topics` → `lecturer_project_assignments`)**: Đảm bảo tuyệt đối bất biến `maxStudents = 1` và trần 10 SV/GVHD mà không bị false conflict `40001` của PostgreSQL SSI khi sinh viên đăng ký các đề tài độc lập.
+- **Giữ `DEFAULT_DB_POOL_MAX = 8` trong code (`database.js`) và chỉnh qua `.env` (`DB_POOL_MAX=15`) khi cần**: Bảo vệ môi trường dev / Supabase Free khỏi `max clients reached` (và giữ nguyên unit test `dbPoolConfig.test.js`), đồng thời cho phép nâng tải linh hoạt lên `15` trên server chạy 1 instance với Transaction Pooler.
+- **Tái sử dụng Chromium singleton có idle-TTL `60s` trong `scoreSheetPdfService.js`**: `phieu_cham.html` là HTML/CSS thuần nội bộ; loại bỏ cold-boot Chromium mỗi request giúp xử lý trọn vẹn 20 hội đồng xuất PDF đồng thời (`0` lỗi `429`) mà vẫn tự thu hồi RAM khi nhàn rỗi.
+
+---
+
 ## Session Update — 11/12/2026 (Phiên 7 — Dữ Liệu Demo Hội Đồng Bảo Vệ 01 & 02, Nâng Cấp UI/UX Chấm Trực Tiếp, Chuẩn Hóa Học Vị & Sẵn Sàng Demo)
 
 ### 1. Những phần đã hoàn thành
