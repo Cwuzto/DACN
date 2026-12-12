@@ -7,6 +7,7 @@ export const portalKeys = {
     resourcesList: (scope) => [...scope, 'portal', 'resources'],
     resources: (scope, type) => [...scope, 'portal', 'resources', type],
     publicContent: (scope) => [...scope, 'portal', 'public-content'],
+    publicDefenseSchedules: (scope) => [...scope, 'portal', 'public-defense-schedules'],
 };
 
 export const usePortalResources = (scope, type, enabled = true) => useQuery({
@@ -18,6 +19,12 @@ export const usePortalResources = (scope, type, enabled = true) => useQuery({
 export const usePublicPortalContent = (scope, enabled = true) => useQuery({
     queryKey: portalKeys.publicContent(scope),
     queryFn: async () => requireSuccess(await portalContentService.getPublicContent()).data,
+    enabled,
+});
+
+export const usePublicDefenseSchedules = (scope, enabled = true) => useQuery({
+    queryKey: portalKeys.publicDefenseSchedules(scope),
+    queryFn: async () => requireSuccess(await portalContentService.getPublicDefenseSchedules()).data,
     enabled,
 });
 

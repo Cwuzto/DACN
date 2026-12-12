@@ -2,6 +2,7 @@ import api from './api';
 
 const portalContentService = {
   getPublicContent: () => api.get('/portal/public'),
+  getPublicDefenseSchedules: () => api.get('/portal/public/defense-schedules'),
   listResources: (resourceType) => api.get(`/portal/admin/${resourceType}`),
   createResource: (resourceType) => api.post(`/portal/${resourceType}`),
   createDraft: (resourceType, resourceId, payload) => api.post(`/portal/${resourceType}/${resourceId}/drafts`, payload),

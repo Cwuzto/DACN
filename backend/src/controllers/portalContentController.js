@@ -19,6 +19,15 @@ const getPublicContent = async (req, res, next) => {
   }
 };
 
+const getPublicDefenseSchedules = async (req, res, next) => {
+  try {
+    const data = await portalContentService.getPublicDefenseSchedules();
+    return res.json({ success: true, data });
+  } catch (error) {
+    return next(error);
+  }
+};
+
 const normalizeResourceType = (value) => String(value || '').toUpperCase();
 
 const createResource = async (req, res, next) => {
@@ -82,4 +91,4 @@ const archive = async (req, res, next) => {
   }
 };
 
-module.exports = { getPublicContent, createResource, listResources, createDraft, publishDraft, archive };
+module.exports = { getPublicContent, getPublicDefenseSchedules, createResource, listResources, createDraft, publishDraft, archive };

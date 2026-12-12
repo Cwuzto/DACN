@@ -4,6 +4,7 @@ const { PERMISSIONS } = require('../constants/permissions');
 const controller = require('../controllers/portalContentController');
 
 router.get('/public', controller.getPublicContent);
+router.get('/public/defense-schedules', controller.getPublicDefenseSchedules);
 router.get(
     '/admin/:resourceType',
     authenticate,

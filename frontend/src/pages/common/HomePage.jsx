@@ -6,7 +6,7 @@ import { getPublicPortalView } from '../../utils/portalContent';
 import { resolveCurrentSemester } from '../../utils/semesterDisplay';
 import { resolveSemesterActiveStep } from '../../utils/academicRoadmap';
 import { queryKeys } from '../../query/queryKeys';
-import { usePublicPortalContent } from '../../queries/portalQueries';
+import { usePublicPortalContent, usePublicDefenseSchedules } from '../../queries/portalQueries';
 import { usePublicSemesters } from '../../queries/semesterQueries';
 import { usePublicLecturers } from '../../queries/userQueries';
 import AuthModal from '../../components/auth/AuthModal';
@@ -45,6 +45,7 @@ export default function HomePage() {
     // Public Data Queries
     const scope = queryKeys.scope(user);
     const publicPortalQuery = usePublicPortalContent(scope);
+    const publicDefenseSchedulesQuery = usePublicDefenseSchedules(scope);
     const publicSemestersQuery = usePublicSemesters(scope);
     const publicLecturersQuery = usePublicLecturers(scope);
 
@@ -173,6 +174,7 @@ export default function HomePage() {
                 <PortalAnnouncementsSection
                     section={configuration.sections.announcements}
                     announcements={announcements}
+                    defenseSchedules={publicDefenseSchedulesQuery.data || null}
                 />
             </main>
 

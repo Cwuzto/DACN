@@ -631,6 +631,122 @@ const getPublicPortalContent = async () => {
   };
 };
 
+const getPublicDefenseSchedules = async () => {
+  let semester = await prisma.semester.findFirst({
+    where: { isActive: true },
+    orderBy: [{ startDate: 'desc' }, { id: 'desc' }],
+    select: { id: true, code: true, name: true, defenseDate: true },
+  });
+
+  if (!semester) {
+    semester = await prisma.semester.findFirst({
+      orderBy: [{ startDate: 'desc' }, { id: 'desc' }],
+      select: { id: true, code: true, name: true, defenseDate: true },
+    });
+  }
+
+  if (!semester) {
+    return { semester: null, councils: [] };
+  }
+
+  const councils = await prisma.council.findMany({
+    where: {
+      semesterId: semester.id,
+      councilType: 'DEFENSE_COUNCIL',
+      isActive: true,
+      deletedAt: null,
+    },
+    orderBy: [{ name: 'asc' }, { id: 'asc' }],
+    include: {
+      members: {
+        orderBy: [{ role: 'asc' }, { id: 'asc' }],
+        include: {
+          lecturer: {
+            select: { fullName: true, academicTitle: true },
+          },
+        },
+      },
+      defenseRegistrations: {
+        where: { cancelledAt: null },
+        orderBy: [
+          { defenseSessionShift: 'asc' },
+          { defenseOrderInShift: 'asc' },
+          { defenseSequenceNo: 'asc' },
+          { id: 'asc' },
+        ],
+        select: {
+          id: true,
+          defenseSessionShift: true,
+          defenseOrderInShift: true,
+          defenseSequenceNo: true,
+          adjustedTitle: true,
+          student: {
+            select: { id: true, code: true, fullName: true },
+          },
+          topic: {
+            select: {
+              title: true,
+              mentor: {
+                select: { fullName: true, academicTitle: true },
+              },
+            },
+          },
+          topicAssignmentDecisionItem: {
+            select: { studentClassSnapshot: true },
+          },
+        },
+      },
+    },
+  });
+
+  const studentIds = Array.from(
+    new Set(
+      councils.flatMap((c) =>
+        c.defenseRegistrations.map((r) => r.student?.id).filter(Boolean)
+      )
+    )
+  );
+
+  const enrollments = studentIds.length
+    ? await prisma.studentProjectEnrollment.findMany({
+      where: { semesterId: semester.id, studentId: { in: studentIds } },
+      select: { studentId: true, className: true },
+    })
+    : [];
+  const classByStudentId = new Map(enrollments.map((e) => [e.studentId, e.className]));
+
+  const formattedCouncils = councils.map((council) => ({
+    id: council.id,
+    name: council.name,
+    location: council.location || 'Chưa cập nhật',
+    defenseDate: council.defenseDate || semester.defenseDate || null,
+    members: (council.members || []).map((m) => ({
+      role: m.role,
+      fullName: m.lecturer?.fullName || '',
+      academicTitle: m.lecturer?.academicTitle || null,
+    })),
+    students: (council.defenseRegistrations || []).map((reg, idx) => ({
+      id: reg.id,
+      order: reg.defenseOrderInShift || reg.defenseSequenceNo || idx + 1,
+      sessionShift: reg.defenseSessionShift || 'MORNING',
+      studentCode: reg.student?.code || '',
+      fullName: reg.student?.fullName || '',
+      className:
+        reg.topicAssignmentDecisionItem?.studentClassSnapshot
+        || classByStudentId.get(reg.student?.id)
+        || '',
+      topicTitle: reg.adjustedTitle || reg.topic?.title || '',
+      mentorName: reg.topic?.mentor?.fullName || '',
+      mentorAcademicTitle: reg.topic?.mentor?.academicTitle || null,
+    })),
+  }));
+
+  return {
+    semester,
+    councils: formattedCouncils,
+  };
+};
+
 module.exports = {
   createPortalResource,
   getAdminResources,
@@ -639,4 +755,5 @@ module.exports = {
   publishRevision,
   archiveResource,
   getPublicPortalContent,
+  getPublicDefenseSchedules,
 };
