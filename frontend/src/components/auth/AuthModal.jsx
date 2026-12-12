@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { authService } from '../../services/authService';
 import useAuthStore from '../../stores/authStore';
@@ -19,6 +19,7 @@ export default function AuthModal({ open, onClose }) {
     const [remember, setRemember] = useState(false);
     const [showPassword, setShowPassword] = useState(false);
     const [errorMessage, setErrorMessage] = useState('');
+    const backdropPointerDownRef = useRef(false);
 
     // Khôi phục email đã ghi nhớ
     useEffect(() => {
@@ -90,8 +91,13 @@ export default function AuthModal({ open, onClose }) {
     return (
         <div
             className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-900/65 backdrop-blur-[4px] transition-all"
+            onMouseDown={(e) => {
+                backdropPointerDownRef.current = e.target === e.currentTarget;
+            }}
             onClick={(e) => {
-                if (e.target === e.currentTarget && !loading) {
+                const startedOnBackdrop = backdropPointerDownRef.current;
+                backdropPointerDownRef.current = false;
+                if (startedOnBackdrop && e.target === e.currentTarget && !loading) {
                     onClose?.();
                 }
             }}
