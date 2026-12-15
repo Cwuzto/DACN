@@ -23,6 +23,7 @@ import {
 import { useQueryClient } from '@tanstack/react-query';
 import archiveService from '../../../services/archiveService';
 import ArchiveSubmissionModal from '../../forms/ArchiveSubmissionModal';
+import { openGovernedAsset } from '../../../services/resumableUploadService';
 import ArchiveDeadlineBanner from '../../forms/ArchiveDeadlineBanner';
 import ClearanceCertificateModal from '../../forms/ClearanceCertificateModal';
 import { queryKeys } from '../../../query/queryKeys';
@@ -640,18 +641,28 @@ export default function StudentArchiveActions({
                             </Descriptions.Item>
                             <Descriptions.Item label="Báo cáo toàn văn">
                                 {resolvedArchive.reportFileUrl ? (
-                                    <a href={resolvedArchive.reportFileUrl} target="_blank" rel="noopener noreferrer">
+                                    <Button
+                                        type="link"
+                                        size="small"
+                                        className="p-0 h-auto"
+                                        onClick={() => openGovernedAsset({ fileUrl: resolvedArchive.reportPdfFileUrl || resolvedArchive.reportFileUrl }).catch((err) => message.error(err?.message || 'Không thể mở tệp báo cáo'))}
+                                    >
                                         {resolvedArchive.reportFileName || 'Xem tệp báo cáo'}
-                                    </a>
+                                    </Button>
                                 ) : (
                                     'Chưa nộp'
                                 )}
                             </Descriptions.Item>
                             <Descriptions.Item label="Slide thuyết trình">
                                 {resolvedArchive.slideFileUrl ? (
-                                    <a href={resolvedArchive.slideFileUrl} target="_blank" rel="noopener noreferrer">
+                                    <Button
+                                        type="link"
+                                        size="small"
+                                        className="p-0 h-auto"
+                                        onClick={() => openGovernedAsset({ fileUrl: resolvedArchive.slideFileUrl }).catch((err) => message.error(err?.message || 'Không thể mở slide thuyết trình'))}
+                                    >
                                         {resolvedArchive.slideFileName || 'Xem slide'}
-                                    </a>
+                                    </Button>
                                 ) : (
                                     'Chưa nộp'
                                 )}

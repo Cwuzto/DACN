@@ -1,5 +1,4 @@
 import React, { useState, useEffect } from 'react';
-import { openSafeExternalUrl } from '../../utils/portalSafety';
 import {
     Modal,
     Button,
@@ -29,9 +28,8 @@ import {
     SendOutlined,
 } from '@ant-design/icons';
 import { useQueryClient } from '@tanstack/react-query';
-import uploadService from '../../services/uploadService';
 import archiveService from '../../services/archiveService';
-import { getAssetDownloadUrl } from '../../services/resumableUploadService';
+import { openGovernedAsset, uploadGovernedAsset } from '../../services/resumableUploadService';
 import {
     useDefenseDossier,
     useStudentArchive,
@@ -388,10 +386,14 @@ export default function ArchiveSubmissionModal({
             setUploadingType(documentType);
             message.loading({ content: `Đang tải lên ${docLabel}...`, key: documentType });
 
-            const uploadRes = await uploadService.uploadFile(file, 'archives', { documentType, registrationId: regId });
-            const fileUrl = uploadRes?.data?.url || uploadRes?.url || (uploadRes?.id ? `/api/assets/${uploadRes.id}/download` : '');
-            const assetId = uploadRes?.data?.assetId || uploadRes?.assetId || uploadRes?.id || null;
-            const checksum = uploadRes?.data?.checksum || uploadRes?.checksum || uploadRes?.sha256 || null;
+            const uploadRes = await uploadGovernedAsset({
+                file,
+                documentType,
+                resourceContext: { registrationId: regId, source: 'archive-submission' },
+            });
+            const assetId = uploadRes?.id || uploadRes?.assetId || uploadRes?.data?.id || uploadRes?.data?.assetId || null;
+            const fileUrl = uploadRes?.downloadUrl || uploadRes?.url || uploadRes?.data?.downloadUrl || uploadRes?.data?.url || (assetId ? `/api/assets/${assetId}/download` : '');
+            const checksum = uploadRes?.sha256 || uploadRes?.checksum || uploadRes?.data?.sha256 || uploadRes?.data?.checksum || null;
 
             if (!fileUrl && !assetId) throw new Error(uploadRes?.message || 'Không thể tải tệp lên');
 
@@ -523,19 +525,13 @@ export default function ArchiveSubmissionModal({
                                 size="small"
                                 type="link"
                                 icon={<DownloadOutlined />}
-                                onClick={async () => {
-                                    if (latestDoc.assetId) {
-                                        try {
-                                            const dl = await getAssetDownloadUrl(latestDoc.assetId);
-                                            openSafeExternalUrl(dl.downloadUrl || dl.url);
-                                            return;
-                                        } catch {
-                                            // fallback to direct url
-                                        }
-                                    }
-                                    if (latestDoc.fileUrl) {
-                                        openSafeExternalUrl(latestDoc.fileUrl);
-                                    }
+                                onClick={() => {
+                                    openGovernedAsset({
+                                        assetId: latestDoc.assetId,
+                                        fileUrl: latestDoc.fileUrl,
+                                    }).catch((err) => {
+                                        message.error(err?.message || 'Không thể mở tệp đính kèm');
+                                    });
                                 }}
                                 className="p-0 text-xs min-h-[36px] sm:min-h-0"
                             >
@@ -812,7 +808,16 @@ export default function ArchiveSubmissionModal({
                                 Nhật ký hướng dẫn và tiến độ được liên kết từ Phiếu theo dõi tiến độ trên hệ thống.
                             </p>
                             <div className="pt-1 font-semibold text-emerald-800">
-                                {bm03Record?.finalPdfFileUrl ? <Button type="link" href={bm03Record.finalPdfFileUrl} target="_blank" rel="noopener noreferrer" icon={<DownloadOutlined aria-hidden="true" />} className="px-0 min-h-[36px] sm:min-h-0">Tải phiếu tiến độ</Button> : 'Chưa có bản PDF Phiếu theo dõi tiến độ'}
+                                {(bm03Record?.finalPdfAssetId || bm03Record?.finalPdfFileUrl) ? (
+                                    <Button
+                                        type="link"
+                                        onClick={() => openGovernedAsset({ assetId: bm03Record.finalPdfAssetId, fileUrl: bm03Record.finalPdfFileUrl }).catch((err) => message.error(err?.message || 'Không thể mở PDF Phiếu tiến độ'))}
+                                        icon={<DownloadOutlined aria-hidden="true" />}
+                                        className="px-0 min-h-[36px] sm:min-h-0"
+                                    >
+                                        Tải phiếu tiến độ
+                                    </Button>
+                                ) : 'Chưa có bản PDF Phiếu theo dõi tiến độ'}
                             </div>
                         </div>
 
@@ -825,7 +830,16 @@ export default function ArchiveSubmissionModal({
                                 Phiếu nhận xét của GVHD được liên kết từ Phiếu nhận xét trên hệ thống.
                             </p>
                             <div className="pt-1 font-semibold text-teal-800">
-                                {bm04Record?.finalPdfFileUrl ? <Button type="link" href={bm04Record.finalPdfFileUrl} target="_blank" rel="noopener noreferrer" icon={<DownloadOutlined aria-hidden="true" />} className="px-0 min-h-[36px] sm:min-h-0">Tải phiếu nhận xét</Button> : 'Chưa có bản PDF Phiếu nhận xét'}
+                                {(bm04Record?.finalPdfAssetId || bm04Record?.finalPdfFileUrl) ? (
+                                    <Button
+                                        type="link"
+                                        onClick={() => openGovernedAsset({ assetId: bm04Record.finalPdfAssetId, fileUrl: bm04Record.finalPdfFileUrl }).catch((err) => message.error(err?.message || 'Không thể mở PDF Phiếu nhận xét'))}
+                                        icon={<DownloadOutlined aria-hidden="true" />}
+                                        className="px-0 min-h-[36px] sm:min-h-0"
+                                    >
+                                        Tải phiếu nhận xét
+                                    </Button>
+                                ) : 'Chưa có bản PDF Phiếu nhận xét'}
                             </div>
                         </div>
 
@@ -841,8 +855,13 @@ export default function ArchiveSubmissionModal({
                                     Biên bản tổng hợp điểm bảo vệ Hội đồng được tự động liên kết sau buổi bảo vệ.
                                 </p>
                                 <div className="pt-1 font-semibold text-indigo-800">
-                                    {bm05PdfUrl ? (
-                                        <Button type="link" href={bm05PdfUrl} target="_blank" rel="noopener noreferrer" icon={<DownloadOutlined aria-hidden="true" />} className="px-0 min-h-[36px] sm:min-h-0">
+                                    {(bm05Record?.finalPdfAssetId || bm05PdfUrl) ? (
+                                        <Button
+                                            type="link"
+                                            onClick={() => openGovernedAsset({ assetId: bm05Record?.finalPdfAssetId, fileUrl: bm05PdfUrl }).catch((err) => message.error(err?.message || 'Không thể mở PDF Biên bản HĐ'))}
+                                            icon={<DownloadOutlined aria-hidden="true" />}
+                                            className="px-0 min-h-[36px] sm:min-h-0"
+                                        >
                                             Tải biên bản HĐ
                                         </Button>
                                     ) : 'Chưa xuất bản PDF Biên bản Hội đồng bảo vệ'}

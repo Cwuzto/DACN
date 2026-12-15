@@ -1,5 +1,6 @@
 import { Upload } from 'tus-js-client';
 import api from './api.js';
+import { extractAssetIdFromUrl, openSafeExternalUrl } from '../utils/portalSafety.js';
 
 export const TUS_THRESHOLD_BYTES = 6291456; // 6 MB
 export const MAX_UPLOAD_BYTES = 52428800; // 50 MB
@@ -206,6 +207,31 @@ export async function abortUploadSession(sessionId) {
     return unwrapData(response);
 }
 
+/**
+ * Open a governed asset (by explicit assetId or /api/assets/:id/download URL)
+ * via signed/public download resolution, falling back to direct safe URL.
+ */
+export async function openGovernedAsset({ assetId = null, fileUrl = null } = {}) {
+    const resolvedAssetId = assetId || extractAssetIdFromUrl(fileUrl);
+    if (resolvedAssetId) {
+        try {
+            const dl = await getAssetDownloadUrl(resolvedAssetId);
+            const targetUrl = dl?.downloadUrl || dl?.url;
+            if (targetUrl && openSafeExternalUrl(targetUrl)) {
+                return true;
+            }
+        } catch (err) {
+            if (!fileUrl || extractAssetIdFromUrl(fileUrl)) {
+                throw err;
+            }
+        }
+    }
+    if (fileUrl) {
+        return openSafeExternalUrl(fileUrl);
+    }
+    return false;
+}
+
 const resumableUploadService = {
     TUS_THRESHOLD_BYTES,
     MAX_UPLOAD_BYTES,
@@ -215,6 +241,7 @@ const resumableUploadService = {
     uploadGovernedAsset,
     getAssetDownloadUrl,
     abortUploadSession,
+    openGovernedAsset,
 };
 
 export default resumableUploadService;

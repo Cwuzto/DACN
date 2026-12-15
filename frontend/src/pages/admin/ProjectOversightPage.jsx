@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { getSafeAttachmentUrl } from '../../utils/portalSafety';
+import { openGovernedAsset } from '../../services/resumableUploadService';
 import {
     Alert,
     Card,
@@ -1246,9 +1247,7 @@ function ProjectOversightPage() {
                                     size="small"
                                     type="dashed"
                                     icon={<FilePdfOutlined className="text-rose-500" />}
-                                    href={getSafeAttachmentUrl(record.reportFileUrl)}
-                                    target="_blank"
-                                    rel="noopener noreferrer"
+                                    onClick={() => openGovernedAsset({ fileUrl: record.reportPdfFileUrl || record.reportFileUrl }).catch((err) => message.error(err?.message || 'Không thể mở tệp báo cáo'))}
                                     className="text-xs flex items-center gap-1"
                                 >
                                     Báo cáo
@@ -1261,9 +1260,7 @@ function ProjectOversightPage() {
                                     size="small"
                                     type="dashed"
                                     icon={<FilePptOutlined className="text-amber-500" />}
-                                    href={getSafeAttachmentUrl(record.slideFileUrl)}
-                                    target="_blank"
-                                    rel="noopener noreferrer"
+                                    onClick={() => openGovernedAsset({ fileUrl: record.slideFileUrl }).catch((err) => message.error(err?.message || 'Không thể mở slide thuyết trình'))}
                                     className="text-xs flex items-center gap-1"
                                 >
                                     Slide

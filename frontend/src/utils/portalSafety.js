@@ -169,7 +169,7 @@ export function getSafeAttachmentUrl(rawUrl) {
     if (typeof rawUrl !== 'string') return '';
     const trimmed = rawUrl.trim();
     if (!trimmed) return '';
-    if (hasControlChars(trimmed)) return '';
+    if (hasControlCharacters(trimmed)) return '';
     if (trimmed.startsWith('//') || trimmed.startsWith('/\\')) return '';
     if (trimmed.startsWith('/')) return trimmed;
     if (/^blob:/i.test(trimmed)) return trimmed;
@@ -179,6 +179,12 @@ export function getSafeAttachmentUrl(rawUrl) {
         allowMailto: false,
         allowTel: false,
     });
+}
+
+export function extractAssetIdFromUrl(rawUrl) {
+    if (typeof rawUrl !== 'string') return null;
+    const match = rawUrl.trim().match(/\/api\/assets\/([a-zA-Z0-9-]+)\/download(?:\?|$|#)/i);
+    return match ? match[1] : null;
 }
 
 export function openSafeExternalUrl(rawUrl) {

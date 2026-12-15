@@ -38,7 +38,7 @@ import RegistrationTimelineDrawer from '../../components/common/RegistrationTime
 import AcademicFormPrintModal from '../../components/prints/AcademicFormPrintModal';
 import BM03PrintSheet from '../../components/prints/BM03PrintSheet';
 import BM04PrintSheet from '../../components/prints/BM04PrintSheet';
-import { getAssetDownloadUrl } from '../../services/resumableUploadService';
+import { getAssetDownloadUrl, openGovernedAsset } from '../../services/resumableUploadService';
 import evaluationService from '../../services/evaluationService';
 import useAuthStore from '../../stores/authStore';
 import { queryKeys } from '../../query/queryKeys';
@@ -1391,17 +1391,11 @@ export default function ProgressTrackingPage() {
                                             });
 
                                             const handleOpenArchiveDoc = async (doc, resolvedUrl) => {
-                                                if (doc?.assetId) {
-                                                    try {
-                                                        const dl = await getAssetDownloadUrl(doc.assetId);
-                                                        window.open(dl.downloadUrl || dl.url, '_blank');
-                                                        return;
-                                                    } catch (err) {
-                                                        console.error('Failed to get asset download url:', err);
-                                                    }
-                                                }
-                                                if (resolvedUrl) {
-                                                    window.open(resolvedUrl, '_blank', 'noopener,noreferrer');
+                                                try {
+                                                    await openGovernedAsset({ assetId: doc?.assetId, fileUrl: resolvedUrl });
+                                                } catch (err) {
+                                                    console.error('Failed to get asset download url:', err);
+                                                    message.error(err?.message || 'Không thể mở tệp đính kèm.');
                                                 }
                                             };
 
