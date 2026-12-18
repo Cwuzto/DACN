@@ -1,0 +1,420 @@
+import { useMemo, useState } from 'react';
+import {
+    Alert,
+    Button,
+    DatePicker,
+    Form,
+    Input,
+    Modal,
+    Select,
+    Space,
+    Table,
+    Tag,
+    message,
+} from 'antd';
+import {
+    FileTextOutlined,
+    PlusOutlined,
+    PrinterOutlined,
+    ReloadOutlined,
+    StopOutlined,
+} from '@ant-design/icons';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import dayjs from 'dayjs';
+import administrativeDecisionService from '../../services/administrativeDecisionService';
+import useAuthStore from '../../stores/authStore';
+import { queryKeys } from '../../query/queryKeys';
+import QueryPanel from '../common/QueryPanel';
+import AcademicFormPrintModal from '../prints/AcademicFormPrintModal';
+import AdministrativeDecisionPrintSheet from '../prints/AdministrativeDecisionPrintSheet';
+
+const { TextArea } = Input;
+
+const DECISION_TYPE_META = {
+    COUNCIL_ESTABLISHMENT: { color: 'blue', label: 'Thành lập Hội đồng' },
+    GRADUATION_RESULT_RECOGNITION: { color: 'green', label: 'Công nhận kết quả ĐATN' },
+};
+
+const STATUS_META = {
+    ISSUED: { color: 'green', label: 'Đã ban hành' },
+    REVOKED: { color: 'red', label: 'Đã thu hồi' },
+    DRAFT: { color: 'default', label: 'Bản nháp' },
+};
+
+export default function AdministrativeDecisionsTab({
+    semesterId = null,
+    semesters = [],
+    councils = [],
+    canIssueDecision = false,
+}) {
+    const user = useAuthStore((state) => state.user);
+    const scope = queryKeys.scope(user);
+    const queryClient = useQueryClient();
+
+    const [typeFilter, setTypeFilter] = useState('ALL');
+    const [statusFilter, setStatusFilter] = useState('ALL');
+    const [searchText, setSearchText] = useState('');
+
+    const [issueModalOpen, setIssueModalOpen] = useState(false);
+    const [issueForm] = Form.useForm();
+    const issueTypeValue = Form.useWatch('decisionType', issueForm);
+    const issueSemesterValue = Form.useWatch('semesterId', issueForm);
+
+    const [revokeModal, setRevokeModal] = useState({ open: false, record: null });
+    const [revokeForm] = Form.useForm();
+    const [printDecision, setPrintDecision] = useState(null);
+    const [submitting, setSubmitting] = useState(false);
+
+    const decisionsQuery = useQuery({
+        queryKey: ['administrative-decisions', scope, semesterId, typeFilter, statusFilter, searchText],
+        queryFn: () => administrativeDecisionService.getAll({
+            ...(semesterId ? { semesterId } : {}),
+            ...(typeFilter !== 'ALL' ? { decisionType: typeFilter } : {}),
+            ...(statusFilter !== 'ALL' ? { status: statusFilter } : {}),
+            ...(searchText.trim() ? { search: searchText.trim() } : {}),
+        }),
+    });
+
+    const items = decisionsQuery.data?.data?.items || [];
+    const summary = decisionsQuery.data?.data?.summary || {
+        total: 0,
+        councilEstablishment: 0,
+        graduationRecognition: 0,
+        revoked: 0,
+    };
+
+    const councilOptions = useMemo(() => {
+        return (councils || [])
+            .filter((c) => !issueSemesterValue || c.semesterId === Number(issueSemesterValue))
+            .map((c) => ({
+                value: c.id,
+                label: `${c.name} (${c.councilType === 'OUTLINE' ? 'Đề cương' : 'Bảo vệ'})`,
+            }));
+    }, [councils, issueSemesterValue]);
+
+    const handleIssueSubmit = async (values) => {
+        try {
+            setSubmitting(true);
+            await administrativeDecisionService.issue({
+                semesterId: Number(values.semesterId),
+                councilId: values.decisionType === 'COUNCIL_ESTABLISHMENT' ? Number(values.councilId) : undefined,
+                decisionType: values.decisionType,
+                decisionNumber: values.decisionNumber.trim(),
+                title: values.title.trim(),
+                signedDate: values.signedDate?.toISOString(),
+                signerName: values.signerName?.trim() || user?.fullName,
+                preambleText: values.preambleText?.trim() || undefined,
+            });
+            message.success('Đã ban hành Quyết định hành chính thành công.');
+            setIssueModalOpen(false);
+            issueForm.resetFields();
+            await queryClient.invalidateQueries({ queryKey: ['administrative-decisions'] });
+        } catch (error) {
+            message.error(error?.message || 'Không thể ban hành Quyết định.');
+        } finally {
+            setSubmitting(false);
+        }
+    };
+
+    const handleRevokeSubmit = async (values) => {
+        if (!revokeModal.record) return;
+        try {
+            setSubmitting(true);
+            await administrativeDecisionService.revoke(revokeModal.record.id, {
+                revokeReason: values.revokeReason.trim(),
+            });
+            message.success('Đã thu hồi Quyết định hành chính.');
+            setRevokeModal({ open: false, record: null });
+            await queryClient.invalidateQueries({ queryKey: ['administrative-decisions'] });
+        } catch (error) {
+            message.error(error?.message || 'Không thể thu hồi Quyết định.');
+        } finally {
+            setSubmitting(false);
+        }
+    };
+
+    const columns = [
+        {
+            title: 'Số Quyết định',
+            dataIndex: 'decisionNumber',
+            key: 'decisionNumber',
+            width: 155,
+            render: (val) => <span className="font-mono font-bold text-slate-900 text-xs">{val}</span>,
+        },
+        {
+            title: 'Loại Quyết định',
+            dataIndex: 'decisionType',
+            key: 'decisionType',
+            width: 185,
+            render: (val) => {
+                const meta = DECISION_TYPE_META[val] || { color: 'default', label: val };
+                return <Tag color={meta.color}>{meta.label}</Tag>;
+            },
+        },
+        {
+            title: 'Trích yếu & Đợt / Hội đồng',
+            key: 'title',
+            width: 300,
+            render: (_, record) => (
+                <div>
+                    <div className="font-medium text-slate-800 text-xs">{record.title}</div>
+                    <div className="text-[11px] text-slate-500">
+                        {record.semester?.name || '—'}
+                        {record.council?.name ? ` · ${record.council.name}` : ''}
+                    </div>
+                </div>
+            ),
+        },
+        {
+            title: 'Ngày ký & Người ký',
+            key: 'signer',
+            width: 180,
+            render: (_, record) => (
+                <div className="text-xs">
+                    <div className="font-medium text-slate-800">{record.signerName}</div>
+                    <div className="text-[11px] text-slate-500 tabular-nums">
+                        {record.signedDate ? dayjs(record.signedDate).format('DD/MM/YYYY') : '—'}
+                    </div>
+                </div>
+            ),
+        },
+        {
+            title: 'Trạng thái',
+            dataIndex: 'status',
+            key: 'status',
+            width: 120,
+            render: (status) => {
+                const meta = STATUS_META[status] || { color: 'default', label: status };
+                return <Tag color={meta.color}>{meta.label}</Tag>;
+            },
+        },
+        {
+            title: 'Thao tác',
+            key: 'actions',
+            width: 210,
+            align: 'right',
+            render: (_, record) => (
+                <Space size="small">
+                    <Button
+                        size="small"
+                        icon={<PrinterOutlined />}
+                        onClick={() => setPrintDecision(record)}
+                    >
+                        In mẫu A4
+                    </Button>
+                    {canIssueDecision && record.status === 'ISSUED' && (
+                        <Button
+                            size="small"
+                            danger
+                            icon={<StopOutlined />}
+                            onClick={() => {
+                                revokeForm.resetFields();
+                                setRevokeModal({ open: true, record });
+                            }}
+                        >
+                            Thu hồi
+                        </Button>
+                    )}
+                </Space>
+            ),
+        },
+    ];
+
+    return (
+        <div className="space-y-4">
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+                <div className="rounded-xl border border-slate-200 bg-slate-50 p-3.5">
+                    <div className="text-xs font-medium text-slate-600">Tổng số Quyết định</div>
+                    <div className="text-2xl font-bold text-slate-900 tabular-nums mt-1">{summary.total}</div>
+                </div>
+                <div className="rounded-xl border border-sky-200 bg-sky-50/70 p-3.5">
+                    <div className="text-xs font-medium text-sky-800">QĐ Thành lập Hội đồng</div>
+                    <div className="text-2xl font-bold text-sky-900 tabular-nums mt-1">{summary.councilEstablishment}</div>
+                </div>
+                <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 p-3.5">
+                    <div className="text-xs font-medium text-emerald-800">QĐ Công nhận kết quả</div>
+                    <div className="text-2xl font-bold text-emerald-900 tabular-nums mt-1">{summary.graduationRecognition}</div>
+                </div>
+                <div className="rounded-xl border border-rose-200 bg-rose-50/70 p-3.5">
+                    <div className="text-xs font-medium text-rose-800">Đã thu hồi</div>
+                    <div className="text-2xl font-bold text-rose-900 tabular-nums mt-1">{summary.revoked}</div>
+                </div>
+            </div>
+
+            <div className="bg-white rounded-xl border border-slate-200/80 shadow-sm p-4 lg:p-6 space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div className="flex flex-wrap items-center gap-2.5">
+                        <Select
+                            value={typeFilter}
+                            onChange={setTypeFilter}
+                            className="w-[215px]"
+                            options={[
+                                { label: 'Tất cả loại quyết định', value: 'ALL' },
+                                { label: 'Thành lập Hội đồng', value: 'COUNCIL_ESTABLISHMENT' },
+                                { label: 'Công nhận kết quả ĐATN', value: 'GRADUATION_RESULT_RECOGNITION' },
+                            ]}
+                        />
+                        <Select
+                            value={statusFilter}
+                            onChange={setStatusFilter}
+                            className="w-[165px]"
+                            options={[
+                                { label: 'Tất cả trạng thái', value: 'ALL' },
+                                { label: 'Đã ban hành', value: 'ISSUED' },
+                                { label: 'Đã thu hồi', value: 'REVOKED' },
+                            ]}
+                        />
+                        <Input.Search
+                            allowClear
+                            placeholder="Tìm số QĐ, trích yếu..."
+                            value={searchText}
+                            onChange={(e) => setSearchText(e.target.value)}
+                            className="w-[220px]"
+                        />
+                        <Button icon={<ReloadOutlined />} onClick={() => decisionsQuery.refetch()}>
+                            Làm mới
+                        </Button>
+                    </div>
+                    {canIssueDecision && (
+                        <Button
+                            type="primary"
+                            icon={<PlusOutlined />}
+                            onClick={() => {
+                                issueForm.setFieldsValue({
+                                    decisionType: 'COUNCIL_ESTABLISHMENT',
+                                    semesterId: semesterId || semesters[0]?.id,
+                                    signedDate: dayjs(),
+                                    signerName: user?.fullName || 'Viện trưởng',
+                                });
+                                setIssueModalOpen(true);
+                            }}
+                        >
+                            Ban hành Quyết định
+                        </Button>
+                    )}
+                </div>
+
+                <div className="border border-slate-200 rounded-xl overflow-hidden shadow-xs">
+                    <QueryPanel query={decisionsQuery} variant="table">
+                        <Table
+                            dataSource={items}
+                            rowKey="id"
+                            columns={columns}
+                            scroll={{ x: 1150 }}
+                            size="middle"
+                            pagination={{ pageSize: 10, showSizeChanger: true, showTotal: (t) => `Tổng cộng ${t} quyết định` }}
+                        />
+                    </QueryPanel>
+                </div>
+            </div>
+
+            <Modal
+                open={issueModalOpen}
+                title={
+                    <span className="flex items-center gap-2 font-semibold text-slate-900">
+                        <FileTextOutlined className="text-teal-700" />
+                        <span>Ban hành Quyết định hành chính</span>
+                    </span>
+                }
+                onCancel={() => !submitting && setIssueModalOpen(false)}
+                onOk={() => issueForm.submit()}
+                confirmLoading={submitting}
+                okText="Ban hành Quyết định"
+                cancelText="Hủy"
+                width={620}
+                destroyOnHidden
+            >
+                <div className="space-y-3 pt-2">
+                    <Alert
+                        type="info"
+                        showIcon
+                        title="Đóng băng dữ liệu theo thời điểm ký"
+                        description="Hệ thống sẽ tự động chụp snapshot danh sách thành viên Hội đồng hoặc danh sách sinh viên đạt ĐATN tại thời điểm ban hành."
+                    />
+                    <Form form={issueForm} layout="vertical" onFinish={handleIssueSubmit}>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            <Form.Item name="decisionType" label="Loại Quyết định" rules={[{ required: true }]}>
+                                <Select
+                                    options={[
+                                        { value: 'COUNCIL_ESTABLISHMENT', label: 'Thành lập Hội đồng' },
+                                        { value: 'GRADUATION_RESULT_RECOGNITION', label: 'Công nhận kết quả ĐATN' },
+                                    ]}
+                                />
+                            </Form.Item>
+                            <Form.Item name="semesterId" label="Đợt đồ án" rules={[{ required: true, message: 'Chọn đợt đồ án' }]}>
+                                <Select
+                                    options={(semesters || []).map((s) => ({ value: s.id, label: `${s.name} (${s.code})` }))}
+                                />
+                            </Form.Item>
+                        </div>
+                        {issueTypeValue === 'COUNCIL_ESTABLISHMENT' && (
+                            <Form.Item
+                                name="councilId"
+                                label="Hội đồng được thành lập"
+                                rules={[{ required: true, message: 'Vui lòng chọn Hội đồng' }]}
+                            >
+                                <Select showSearch optionFilterProp="label" options={councilOptions} placeholder="Chọn Hội đồng..." />
+                            </Form.Item>
+                        )}
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            <Form.Item
+                                name="decisionNumber"
+                                label="Số Quyết định"
+                                rules={[{ required: true, message: 'Nhập số Quyết định' }]}
+                            >
+                                <Input placeholder="Ví dụ: 156/QĐ-VCN" />
+                            </Form.Item>
+                            <Form.Item name="signedDate" label="Ngày ký" rules={[{ required: true }]}>
+                                <DatePicker format="DD/MM/YYYY" className="w-full" />
+                            </Form.Item>
+                        </div>
+                        <Form.Item
+                            name="title"
+                            label="Trích yếu Quyết định"
+                            rules={[{ required: true, min: 10, message: 'Trích yếu tối thiểu 10 ký tự' }]}
+                        >
+                            <Input placeholder="Ví dụ: Về việc thành lập Hội đồng bảo vệ ĐATN..." />
+                        </Form.Item>
+                        <Form.Item name="signerName" label="Người ký (Viện trưởng)">
+                            <Input />
+                        </Form.Item>
+                        <Form.Item name="preambleText" label="Căn cứ pháp lý (không bắt buộc)">
+                            <TextArea rows={2} placeholder="Mặc định theo quy chế đào tạo của Trường..." />
+                        </Form.Item>
+                    </Form>
+                </div>
+            </Modal>
+
+            <Modal
+                open={revokeModal.open}
+                title="Thu hồi Quyết định hành chính"
+                onCancel={() => !submitting && setRevokeModal({ open: false, record: null })}
+                onOk={() => revokeForm.submit()}
+                confirmLoading={submitting}
+                okText="Xác nhận thu hồi"
+                cancelText="Hủy"
+                destroyOnHidden
+            >
+                <Form form={revokeForm} layout="vertical" onFinish={handleRevokeSubmit} className="pt-2">
+                    <Form.Item
+                        name="revokeReason"
+                        label="Lý do thu hồi"
+                        rules={[{ required: true, min: 5, message: 'Tối thiểu 5 ký tự' }]}
+                    >
+                        <TextArea rows={3} placeholder="Nêu rõ lý do thu hồi Quyết định..." maxLength={500} showCount />
+                    </Form.Item>
+                </Form>
+            </Modal>
+
+            <AcademicFormPrintModal
+                open={Boolean(printDecision)}
+                onClose={() => setPrintDecision(null)}
+                title={`Quyết định hành chính — ${printDecision?.decisionNumber || ''}`}
+                documentCode="QD-HC"
+            >
+                <AdministrativeDecisionPrintSheet decision={printDecision} />
+            </AcademicFormPrintModal>
+        </div>
+    );
+}
+

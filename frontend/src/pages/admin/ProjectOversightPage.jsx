@@ -81,6 +81,7 @@ import DeadlineExtensionsTab from '../../components/oversight/DeadlineExtensions
 import PostDecisionWithdrawalsTab from '../../components/oversight/PostDecisionWithdrawalsTab';
 import DefenseAbsencesTab from '../../components/oversight/DefenseAbsencesTab';
 import GradeAppealsTab from '../../components/oversight/GradeAppealsTab';
+import AdministrativeDecisionsTab from '../../components/oversight/AdministrativeDecisionsTab';
 import {
     useManualReviewCases,
     useCheckpointAppeals,
@@ -239,6 +240,7 @@ function ProjectOversightPage() {
     const canAcademicReviewGradeAppeal = effectiveArchivePermissions.has('DEFENSE_ABSENCE_MANAGE')
         || effectiveArchivePermissions.has('GRADE_APPEAL_DECIDE');
     const canDecideGradeAppeal = effectiveArchivePermissions.has('GRADE_APPEAL_DECIDE');
+    const canIssueAdministrativeDecision = effectiveArchivePermissions.has('ADMINISTRATIVE_DECISION_ISSUE');
 
     const [lifecycleTab, setLifecycleTab] = useState('ACTIVE');
     const [searchText, setSearchText] = useState('');
@@ -2324,6 +2326,23 @@ function ProjectOversightPage() {
                                     ]}
                                 />
                             </div>
+                        ),
+                    },
+                    {
+                        key: 'ADMINISTRATIVE_DECISIONS',
+                        label: (
+                            <span className="flex items-center gap-2 font-semibold text-sm">
+                                <FileDoneOutlined />
+                                Quyết định hành chính
+                            </span>
+                        ),
+                        children: (
+                            <AdministrativeDecisionsTab
+                                semesterId={semesterFilter}
+                                semesters={semesters}
+                                councils={councils}
+                                canIssueDecision={canIssueAdministrativeDecision}
+                            />
                         ),
                     },
                 ]}

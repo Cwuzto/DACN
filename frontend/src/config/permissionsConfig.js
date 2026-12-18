@@ -909,6 +909,20 @@ export const PERMISSION_DEFINITIONS = Object.freeze([
         ]
     },
     {
+        "code": "ADMINISTRATIVE_DECISION_ISSUE",
+        "label": "Ban hành & thu hồi Quyết định hành chính (Viện trưởng)",
+        "module": "ADMIN",
+        "kind": "ACTION",
+        "protectedDomain": "ACADEMIC",
+        "eligibleRoles": [
+            "LECTURER"
+        ],
+        "scopeTypes": [
+            "SEMESTER",
+            "DEPARTMENT"
+        ]
+    },
+    {
         "code": "MANUAL_REVIEW_RESOLVE",
         "label": "Giải quyết & chuẩn hóa hồ sơ thẩm định thủ công",
         "module": "ADMIN",
@@ -1548,6 +1562,7 @@ export const ACADEMIC_PROTECTED_PERMISSIONS = Object.freeze([
     "POST_DECISION_WITHDRAWAL_APPROVE",
     "DEFENSE_ABSENCE_MANAGE",
     "GRADE_APPEAL_DECIDE",
+    "ADMINISTRATIVE_DECISION_ISSUE",
     "PERMISSION_ASSIGN_ACADEMIC",
     "VIEW_ACADEMIC_DELEGATIONS"
 ]);

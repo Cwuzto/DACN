@@ -49,6 +49,7 @@ import {
     ClockCircleOutlined,
     FileZipOutlined,
     FileExcelOutlined,
+    FileTextOutlined,
 } from '@ant-design/icons';
 import dayjs from 'dayjs';
 import CouncilAuditLogModal from '../../components/admin/CouncilAuditLogModal';
@@ -56,6 +57,7 @@ import ArchivalCrossCheckModal from '../../components/admin/ArchivalCrossCheckMo
 import ClearanceCertificateModal from '../../components/forms/ClearanceCertificateModal';
 import ArchiveDetailDrawer from '../../components/archive/ArchiveDetailDrawer';
 import ArchiveBulkExportModal from '../../components/archive/ArchiveBulkExportModal';
+import CouncilMinutesModal from '../../components/council/CouncilMinutesModal';
 import { ARCHIVE_STATUS_TAG_MAP, resolveArchiveStatusKey } from '../../components/archive/archiveConstants';
 import archiveService from '../../services/archiveService';
 import reportService from '../../services/reportService';
@@ -222,6 +224,7 @@ export default function CouncilDetailPage({ forcedCouncilType }) {
 
     const [exportingCouncilExcel, setExportingCouncilExcel] = useState(false);
     const [exportingScorebookExcel, setExportingScorebookExcel] = useState(false);
+    const [minutesModalOpen, setMinutesModalOpen] = useState(false);
 
     const handleExportCouncilExcel = async () => {
         if (!council?.id) return;
@@ -1090,6 +1093,12 @@ export default function CouncilDetailPage({ forcedCouncilType }) {
                             </Button>
                         )}
                         <Button
+                            icon={<FileTextOutlined />}
+                            onClick={() => setMinutesModalOpen(true)}
+                        >
+                            Biên bản họp HĐ
+                        </Button>
+                        <Button
                             icon={<FileExcelOutlined />}
                             loading={exportingCouncilExcel}
                             onClick={handleExportCouncilExcel}
@@ -1798,6 +1807,12 @@ export default function CouncilDetailPage({ forcedCouncilType }) {
                 open={certModalOpen}
                 onCancel={() => setCertModalOpen(false)}
                 certificateData={certificateData}
+            />
+
+            <CouncilMinutesModal
+                open={minutesModalOpen}
+                onClose={() => setMinutesModalOpen(false)}
+                councilId={council?.id}
             />
         </div>
         </QueryPanel>
