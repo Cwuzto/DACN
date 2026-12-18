@@ -31,6 +31,47 @@ Tài liệu này là điểm bắt đầu ngắn gọn cho AI Agent (giữ `< 24
 
 > Đối chiếu `schema.prisma` và mã nguồn khi tài liệu mô tả enum/API khác hiện trạng. Chỉ giữ **1–2 phiên gần nhất** trong file này; các phiên cũ lưu sang `docs/sessions/`.
 
+## Session Update — 19/12/2026 (Phiên 11 — Commit Đợt A+B, Triển Khai Đợt C, Sửa PortalHero, Security Audit & Vá Đợt D, Merge/Deploy Production)
+
+### 1. Những phần đã hoàn thành
+
+- **P0 — Khóa mốc Đợt A + Đợt B (`36fd81d`)**: Commit sạch 54 tệp Đợt A + Đợt B + [CLAUDE.md](CLAUDE.md) + [authorization-matrix.md](docs/rbac/authorization-matrix.md) trên `develop` (tách riêng 5 tệp demo/E2E untracked/modified).
+- **Đợt C — Quyết định hành chính, Trùng phòng/ca HĐ, Lệch điểm & Đồng bộ RBAC (`54c3e25`)**:
+  - **CSDL/Prisma**: Thêm `signedPdfAssetId`, `signedPdfUploadedAt` và quan hệ `AdminDecisionSignedPdf` trên `AdministrativeDecision` ([schema.prisma](backend/prisma/schema.prisma), migration `20261219011500_add_admin_decision_signed_pdf` — tổng **56 migrations up to date**).
+  - **Backend**: Tự sinh số QĐ (`GET /api/administrative-decisions/next-number`, auto-generate khi bỏ trống `decisionNumber`), đính kèm bản scan PDF (`POST /api/administrative-decisions/:id/signed-pdf`), nâng cấp `findScheduleWarnings` kiểm tra trùng phòng/ca (`IN_PERSON`, ±2h) ở [councilController.js](backend/src/controllers/councilController.js), thêm `computeScoreDiscrepancy` (`>= 1.5`) vào `getAdminDefenseCenter` & `getScoreSheet` ([evaluationController.js](backend/src/controllers/evaluationController.js)), và đồng bộ quyền `VIEW_PROJECT_OVERSIGHT` / `LECTURER_DIRECTORY_VIEW` / `DEFENSE_SCORE_VIEW` cho `GIAO_VU` & `VIEN_TRUONG` ([permissions.js](backend/src/constants/permissions.js)).
+  - **Frontend**: Nút **Tự sinh số**, **Tải bản scan** & **Xem bản scan** PDF modal trên [AdministrativeDecisionsTab.jsx](frontend/src/components/oversight/AdministrativeDecisionsTab.jsx); hiển thị `warnings` trùng lịch/phòng trên [CouncilAssignmentPage.jsx](frontend/src/pages/admin/CouncilAssignmentPage.jsx) & [CouncilDetailPage.jsx](frontend/src/pages/admin/CouncilDetailPage.jsx); cảnh báo lệch điểm `>= 1.5` trên [LecturerGradingSheetPage.jsx](frontend/src/pages/lecturer/LecturerGradingSheetPage.jsx).
+- **Sửa lỗi Portal & Security Audit / Vá Đợt D (`3decc66`)**:
+  - Sửa nút CTA phụ **"Xem thông báo mới nhất"** trên [PortalHero.jsx](frontend/src/components/portal/PortalHero.jsx) để điều hướng đúng theo `configuration.secondaryCtaHref` (`#announcements`) qua `getSafePortalUrl` + `onNavigateSection`.
+  - Thực hiện `/security-audit` toàn diện cho Đợt A–C & Portal, vá dứt điểm toàn bộ lỗ hổng bảo mật & lỗi E2E (19 tệp):
+    - Chặn Stored XSS qua `fileUrl` không hợp lệ ([archiveController.js](backend/src/controllers/archiveController.js), [resumableUploadService.js](frontend/src/services/resumableUploadService.js), [ArchiveSubmissionModal.jsx](frontend/src/components/forms/ArchiveSubmissionModal.jsx)); siết quyền ingest `ASSIGNMENT_DECISION` & giới hạn `?inline=true` cho `application/pdf` ([storedAssetService.js](backend/src/services/storedAssetService.js)).
+    - Sửa đúng chữ ký 6 tham số của `auditLog` tại cả 12 điểm gọi ([administrativeDecisionService.js](backend/src/services/administrativeDecisionService.js), [gradeAppealService.js](backend/src/services/gradeAppealService.js), [defenseAbsenceService.js](backend/src/services/defenseAbsenceService.js)); chặn đính kèm scan lên QĐ đã `REVOKED`; xử lý race condition `P2002` khi tự sinh số QĐ; sửa `bulkRemindArchives` truyền `user` đúng vào `filters`.
+    - Vá các lỗi E2E chí mạng: gọi đúng object `{ assetId, inline: true }` ở nút **Xem bản scan** ([AdministrativeDecisionsTab.jsx](frontend/src/components/oversight/AdministrativeDecisionsTab.jsx)); sửa enum `'NOT_SUBMITTED'` → `'ARCHIVE_INCOMPLETE'` & khóa lại điểm sau phúc khảo ([gradeAppealService.js](backend/src/services/gradeAppealService.js)); chuyển đăng ký lại sau `WITHDRAWN` từ `delete` (dính `P2003`) sang update in-place ([registrationController.js](backend/src/controllers/registrationController.js), [topicController.js](backend/src/controllers/topicController.js)); giữ `postDefenseRevisions`/`hasUnconfirmedRevisions` trong `normalizeDefenseDossier` ([archiveService.js](frontend/src/services/archiveService.js)); sửa prop `canManageArchiveWindow` ([ArchiveRepositoryTab.jsx](frontend/src/components/archive/ArchiveRepositoryTab.jsx)); ưu tiên `archive.windowClosesAt` khi đóng cổng thủ công ([defenseDossierService.js](backend/src/services/defenseDossierService.js)); dùng `upsert: true` + `updateMany` atomic cho retry ZIP ([archiveExportService.js](backend/src/services/archiveExportService.js)); lọc `isActive: true` cho thành viên HĐ ([councilController.js](backend/src/controllers/councilController.js)); reset `scoreDiscrepancy` & sửa `Alert title=` trên [LecturerGradingSheetPage.jsx](frontend/src/pages/lecturer/LecturerGradingSheetPage.jsx).
+- **Git & Production Deploy**: Merge fast-forward `develop` → `main` (`3decc66`) và push lên `origin/main` để Vercel tự động build Production lên `https://doanvcns-tdmu.tech`.
+
+### 2. Trạng thái cập nhật của từng phần
+
+- **Database / Prisma**: **56 migrations up to date** (`20261219011500_add_admin_decision_signed_pdf` đã deploy), Prisma Client v7.4.2 đã generate.
+- **Backend**: Jest Đợt A–D (`batchC`, `cluster3Batch2`, `cluster4Batch2`, `archiveExportExcelAndZip`, `fivePersonaAuthorizationMatrix`) PASS `5/5` suites (`57/57` tests).
+- **Frontend**: `npm --prefix frontend test` PASS `89/89`, Vitest targeted (`cluster3Batch2`, `archiveHubComponents`) PASS, `vite build` PASS (`✓ built in 26.33s`).
+- **Vercel Production**: Chốt dùng **GitHub Auto-Deploy qua nhánh `main`** (không dùng CLI từ thư mục con `frontend/`); `origin/main` ở `3decc66`.
+- **Graphify**: Đã cập nhật (`7907 nodes, 20522 edges, 383 communities`).
+- **Working tree**: Giữ nguyên 5 tệp demo/E2E modified và các thư mục untracked như trước.
+
+### 3. Bước tiếp theo cần làm (Next Session Plan)
+
+1. **P1 — Kiểm thử E2E trên trình duyệt thật (Staging/Production `https://doanvcns-tdmu.tech`)**:
+   - Xác thực nút **"Xem thông báo mới nhất"** trên Portal, luồng **Xem trước PDF inline / Xem bản scan QĐ** trong `<iframe>` với header Supabase Storage + `vercel.json`, luồng **Phúc khảo điểm (`DEFENSE_FAILED → DEFENSE_PASSED`)**, **Hủy trước QĐ rồi đăng ký lại**, **Nhắc nộp hàng loạt**, và **Tải ZIP / Retry**.
+   - Kiểm tra đồng bộ seed bảng `permission_groups` trên DB production để `GIAO_VU`/`VIEN_TRUONG` có đủ 3 quyền mới.
+2. **P2 — Dọn dẹp nợ kỹ thuật pre-existing**:
+   - Sửa 3 test pre-existing (`routeAuthorizationCoverage.test.js`, `bm04AiSuggestion.test.js`, `archiveDossier.spec.jsx`) và dọn cảnh báo lint pre-existing ở `ProjectOversightPage.jsx` / `StudentWorkHubPage.jsx`.
+   - *(Tùy chọn)* Đổi tên project `fleet-oxygen-vcrutdl` trên Vercel Dashboard → Settings → General → Project Name.
+
+### 4. Quyết định quan trọng (Decisions & Rationale)
+
+- **Deploy Frontend hoàn toàn bằng GitHub Auto-Deploy qua nhánh `main`**: Vì Project Settings trên Vercel cấu hình Root Directory = `frontend`, đẩy `main` giúp build sạch từ Git và tránh lỗi trùng đường dẫn `frontend/frontend` khi chạy CLI trong thư mục con.
+- **Cập nhật trực tiếp (update in-place) `TopicRegistration` khi sinh viên đăng ký lại sau `WITHDRAWN`/`REJECTED`**: Tránh lỗi khóa ngoại `P2003` từ `RegistrationStateHistory` (`onDelete: Restrict`) đồng thời bảo toàn trọn vẹn lịch sử chuyển trạng thái học vụ.
+- **Chặn XSS & quyền ingest ngay tại biên dịch vụ (`storedAssetService`, `archiveController`, `resumableUploadService`)**: Chỉ cho phép `?inline=true` với `application/pdf`, bắt buộc quyền `ADMINISTRATIVE_DECISION_ISSUE` khi upload `ASSIGNMENT_DECISION`, và lọc mọi `fileUrl` qua `getSafeAttachmentUrl` trước khi đưa vào `<iframe>` hoặc `window.open`.
+
 ## Session Update — 19/12/2026 (Phiên 10 — Rà Soát Toàn Hệ Thống, Vá Crash/Nghiệp Vụ Lõi Đợt A & Nâng Cấp Lưu Chiểu/ZIP Đợt B)
 
 ### 1. Những phần đã hoàn thành
@@ -70,43 +111,6 @@ Tài liệu này là điểm bắt đầu ngắn gọn cho AI Agent (giữ `< 24
 - **Phân biệt rút trước QĐ (`!decisionIssuedAt`) vs rút sau QĐ (`decisionIssuedAt != null`)**: Cho phép SV đăng ký lại và giải phóng đề tài khi hủy trước QĐ, nhưng vẫn giữ chặn rút tùy tiện sau khi đã ban hành Quyết định giao.
 - **Dùng `?inline=true` tạo Supabase signed URL không ép `download`**: Cho phép xem trước PDF trực tiếp trong `<iframe>` mà không tốn RAM/băng thông proxy qua Node.js.
 
-## Session Update — 18–19/12/2026 (Phiên 9 — Hoàn Thiện Quản Trị Học Vụ, Lưu Chiểu Hybrid ZIP, Kiểm Toán, Ngoại Lệ & Quyết Định Hành Chính — Cụm 1 đến Cụm 4)
-
-### 1. Những phần đã hoàn thành
-
-- **Cụm 1 — Sửa lỗi E2E & Chuẩn hóa RBAC 3 lớp (`9c686c6`, `6a1ffbd`, `93fd549`, `6d00e09`, `f17afbc`)**:
-  - Phân tách rạch ròi quyền giữa `QUAN_TRI_VIEN` (Kỹ thuật), `GIAO_VU` (Thủ tục học vụ), `VIEN_TRUONG` (Phê duyệt cuối); ẩn `DevDateAdjusterPage` ở môi trường PROD.
-  - Bổ sung luồng GVHD phản hồi `MORE_INFO_REQUIRED` cho BM03 & BM04 (`respond-more-info`) kèm UI trên [LecturerStudentGuidancePage.jsx](frontend/src/pages/lecturer/LecturerStudentGuidancePage.jsx); sửa 3 bug lưu chiểu & đồng bộ UI GVHD.
-- **Cụm 2 — Trung tâm Lưu chiểu 2 chiều & Tải hàng loạt Hybrid ZIP (`e04ec03`, `fa41902`, `a69a208`, `96b93a`, `e8b2534`, `14d1fa7`)**:
-  - Đối soát 2 chiều (`ArchiveRepositoryTab`, `ArchiveDetailDrawer`) trên [ProjectOversightPage.jsx](frontend/src/pages/admin/ProjectOversightPage.jsx) & [CouncilDetailPage.jsx](frontend/src/pages/admin/CouncilDetailPage.jsx); mở gia hạn cổng nộp sau ngày 15 (`ARCHIVE_WINDOW_MANAGE`); chuẩn hóa tên file tải về; xuất Excel danh mục lưu chiểu.
-  - Tải ZIP Hybrid ([archiveExportService.js](backend/src/services/archiveExportService.js)): `<= 25` hồ sơ stream trực tiếp; `> 25` hồ sơ chạy async job `ArchiveExportJob` trên PostgreSQL + Supabase Storage kèm cleanup job 24h ([archiveExportCleanupJob.js](backend/src/jobs/archiveExportCleanupJob.js)).
-- **Cụm 3 — Kiểm toán, Xuất Excel đa mẫu, Biên bản HĐ & Quyết định hành chính**:
-  - Đợt 1 (`3c1ab57`, `f5a8036`): Trung tâm Nhật ký kiểm toán (`/api/audit-logs`, [AuditLogPage.jsx](frontend/src/pages/admin/AuditLogPage.jsx)) và 3 mẫu xuất Excel (tải hướng dẫn GV, danh sách HĐ, sổ điểm bảo vệ) có escape Formula Injection ([excelExport.js](backend/src/utils/excelExport.js)).
-  - Đợt 2 (`d8b1f25`, `198fe62`): Biên bản họp HĐ & xác nhận chỉnh sửa sau bảo vệ (`CouncilMeetingMinutes`, [CouncilMinutesModal.jsx](frontend/src/components/council/CouncilMinutesModal.jsx), [CouncilMeetingMinutesPrintSheet.jsx](frontend/src/components/prints/CouncilMeetingMinutesPrintSheet.jsx)); Quyết định hành chính (`AdministrativeDecision` Thành lập HĐ & Công nhận kết quả ĐATN, [AdministrativeDecisionsTab.jsx](frontend/src/components/oversight/AdministrativeDecisionsTab.jsx), [AdministrativeDecisionPrintSheet.jsx](frontend/src/components/prints/AdministrativeDecisionPrintSheet.jsx)).
-- **Cụm 4 — Xử lý ngoại lệ học vụ nâng cao & Nhắc hạn tự động**:
-  - Đợt 1 (`145af85`, `9607d26`): Lịch sử điều chuyển GVHD (`GET /api/registrations/:id/mentor-transfers`, timeline trong [MentorTransferModal.jsx](frontend/src/components/admin/MentorTransferModal.jsx)), Gia hạn hạn nộp cá nhân (`IndividualDeadlineExtension` tích hợp `outlineReviewService` & `outlineSweepService`), Rút/Bảo lưu sau Quyết định giao (`PostDecisionWithdrawalRequest` → `WITHDRAWN`), UI cho SV & GVHD ([StudentExceptionRequestsPanel.jsx](frontend/src/components/student/StudentExceptionRequestsPanel.jsx), [DeadlineExtensionsTab.jsx](frontend/src/components/oversight/DeadlineExtensionsTab.jsx), [PostDecisionWithdrawalsTab.jsx](frontend/src/components/oversight/PostDecisionWithdrawalsTab.jsx)).
-  - Đợt 2 (`0a4fb11`, `e23390a`): Vắng bảo vệ có phép (`EXCUSED`) & xếp HĐ bổ sung (`DefenseAbsenceRequest`, [DefenseAbsencesTab.jsx](frontend/src/components/oversight/DefenseAbsencesTab.jsx)), Phúc khảo điểm bảo vệ (`DefenseGradeAppeal`, [GradeAppealsTab.jsx](frontend/src/components/oversight/GradeAppealsTab.jsx), [GradeAppealSection.jsx](frontend/src/components/student/GradeAppealSection.jsx)), Job nhắc hạn tự động GVHD & Hội đồng ([overdueGovernanceReminderJob.js](backend/src/jobs/overdueGovernanceReminderJob.js)).
-
-### 2. Trạng thái cập nhật của từng phần
-
-- **Database / Prisma**: Đã deploy 4 migrations mới (`20261218153000`, `20261219000500`, `20261219002000`, `20261219003500` — tổng **55 migrations up to date**) và sinh Prisma Client v7.4.2.
-- **Backend**: 106 permissions chuẩn hóa; Jest Cluster 3/4 & RBAC PASS `7/7` suites (`84/84` tests); Cụm 1+2 PASS `7/7` suites (`113/113` tests); Cụm 3 Đợt 1 PASS `4/4` suites (`62/62` tests).
-- **Frontend**: `npm --prefix frontend test` PASS `89/89` (`queryMigrationAudit` & `navigationRegistry`), `test:auth` PASS `6/6`, Vitest runtime PASS (`cluster3Batch2`, `cluster4Batch2`, `cluster4Exceptions`, `fivePersonaPolicies`, `auditLogAndReportExports`), `vite build` PASS (`✓ built in 24.14s`).
-- **Graphify**: Đã chạy `graphify update .` (`7892 nodes, 20462 edges`).
-- **Working tree**: Các file demo/E2E có sẵn từ trước vẫn giữ nguyên chưa chỉnh sửa.
-
-### 3. Bước tiếp theo cần làm (Next Session Plan)
-
-1. Kiểm thử E2E trên trình duyệt thật cho các luồng mới: Archive Hub ZIP, Audit Log, Gia hạn cá nhân, Rút/Bảo lưu sau QĐ, Vắng bảo vệ có phép, Phúc khảo điểm, Biên bản HĐ & Quyết định hành chính mẫu A4.
-2. Rà soát & xử lý (commit hoặc dọn dẹp) các file demo/E2E chưa commit đang có sẵn trong working tree (`GradingPage.jsx`, `e2e-real/`, `scripts/`) theo nhu cầu người dùng.
-3. Xử lý 3 test pre-existing không liên quan (`routeAuthorizationCoverage.test.js`, `bm04AiSuggestion.test.js`, `archiveDossier.spec.jsx`) và dọn cảnh báo lint pre-existing ở `ProjectOversightPage.jsx` / `StudentWorkHubPage.jsx`.
-
-### 4. Quyết định quan trọng (Decisions & Rationale)
-
-- **Phân tách 3 lớp quản trị RBAC**: `QUAN_TRI_VIEN` chỉ quản trị kỹ thuật & log; `GIAO_VU` xử lý thủ tục/thẩm định/gia hạn/vắng có phép; `VIEN_TRUONG` giữ quyền quyết định cuối (rút sau QĐ, phúc khảo điểm, ban hành/thu hồi Quyết định hành chính).
-- **Hybrid ZIP (`<= 25` sync / `> 25` async DB-backed)**: Tránh timeout HTTP khi tải lưu chiểu quy mô 100–300+ SV/kỳ.
-- **Đóng băng `bodySnapshot` khi ban hành Quyết định hành chính**: Đảm bảo bản in A4 bất biến theo thời điểm ký dù dữ liệu học kỳ thay đổi sau đó.
-- **Override deadline trực tiếp trong `outlineReviewService` & `outlineSweepService`**: Đảm bảo gia hạn cá nhân có hiệu lực thực thi thật, tránh bị job tự động quét hủy nhầm.
 
 
 
