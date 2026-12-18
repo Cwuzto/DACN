@@ -2339,6 +2339,7 @@ model StoredAsset {
   announcements     PublicAnnouncement[]       @relation("AnnouncementFileAsset")
   portalRevisionAssets PortalContentRevisionAsset[]
   archiveExportResults ArchiveExportJob[]        @relation("ArchiveExportResultAsset")
+  administrativeDecisionPdfs AdministrativeDecision[] @relation("AdminDecisionSignedPdf")
 
   @@unique([bucket, objectKey])
   @@index([ownerUserId])
@@ -2736,19 +2737,23 @@ model AdministrativeDecision {
   bodySnapshot Json                         @map("body_snapshot")
   status       AdministrativeDecisionStatus @default(ISSUED)
   issuedById   Int                          @map("issued_by_id")
+  signedPdfAssetId String?                  @map("signed_pdf_asset_id")
+  signedPdfUploadedAt DateTime?             @map("signed_pdf_uploaded_at")
   revokedAt    DateTime?                    @map("revoked_at")
   revokedById  Int?                         @map("revoked_by_id")
   revokeReason String?                      @db.Text @map("revoke_reason")
   createdAt    DateTime                     @default(now()) @map("created_at")
   updatedAt    DateTime                     @updatedAt @map("updated_at")
 
-  semester  Semester @relation(fields: [semesterId], references: [id], onDelete: Restrict)
-  council   Council? @relation(fields: [councilId], references: [id], onDelete: SetNull)
-  issuedBy  User     @relation("AdminDecisionIssuer", fields: [issuedById], references: [id], onDelete: Restrict)
-  revokedBy User?    @relation("AdminDecisionRevoker", fields: [revokedById], references: [id], onDelete: SetNull)
+  semester       Semester     @relation(fields: [semesterId], references: [id], onDelete: Restrict)
+  council        Council?     @relation(fields: [councilId], references: [id], onDelete: SetNull)
+  issuedBy       User         @relation("AdminDecisionIssuer", fields: [issuedById], references: [id], onDelete: Restrict)
+  revokedBy      User?        @relation("AdminDecisionRevoker", fields: [revokedById], references: [id], onDelete: SetNull)
+  signedPdfAsset StoredAsset? @relation("AdminDecisionSignedPdf", fields: [signedPdfAssetId], references: [id], onDelete: SetNull)
 
   @@index([semesterId, decisionType, status])
   @@index([councilId])
+  @@index([signedPdfAssetId])
   @@map("administrative_decisions")
 }
 

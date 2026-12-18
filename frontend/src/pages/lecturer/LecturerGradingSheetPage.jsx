@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, useRef } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { Button, Drawer, Dropdown, Modal, Popconfirm, Select, Spin, Tabs, Tag, Tooltip, message } from 'antd';
+import { Alert, Button, Drawer, Dropdown, Modal, Popconfirm, Select, Spin, Tabs, Tag, Tooltip, message } from 'antd';
 import {
     AimOutlined,
     ArrowLeftOutlined,
@@ -162,6 +162,7 @@ export default function LecturerGradingSheetPage() {
     const [locking, setLocking] = useState(false);
     const [exporting, setExporting] = useState(false);
     const [scoreLocked, setScoreLocked] = useState(false);
+    const [scoreDiscrepancy, setScoreDiscrepancy] = useState(null);
     const [registration, setRegistration] = useState(null);
     const [currentEvaluator, setCurrentEvaluator] = useState(null);
     const [rubricInfo, setRubricInfo] = useState(null);
@@ -207,6 +208,7 @@ export default function LecturerGradingSheetPage() {
         setRegistration(payload.registration || null);
         setCurrentEvaluator(payload.currentEvaluator || null);
         setScoreLocked(serverLocked);
+        setScoreDiscrepancy(payload.scoreDiscrepancy || null);
 
         const rubric = payload.rubric || {};
         setRubricInfo({
@@ -827,6 +829,16 @@ export default function LecturerGradingSheetPage() {
                         </>
                     )}
                 </div>
+
+                {/* Score Discrepancy >= 1.5 Warning */}
+                {scoreDiscrepancy?.hasWarning && (
+                    <Alert
+                        type="warning"
+                        showIcon
+                        message="Cảnh báo lệch điểm giữa các thành viên Hội đồng"
+                        description={`Chênh lệch điểm hiện tại là ${Number(scoreDiscrepancy.delta).toFixed(2)} điểm (ngưỡng quy chế >= ${scoreDiscrepancy.threshold ?? 1.5} điểm, thấp nhất ${scoreDiscrepancy.minScore} – cao nhất ${scoreDiscrepancy.maxScore}). Hội đồng cần trao đổi thống nhất trước khi khóa sổ điểm.`}
+                    />
+                )}
 
                 {/* Locked Warning */}
                 {scoreLocked && (

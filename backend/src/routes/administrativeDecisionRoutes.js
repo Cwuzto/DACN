@@ -11,6 +11,23 @@ const router = express.Router();
 router.use(authenticate);
 
 router.get(
+    '/next-number',
+    [
+        authorizePermission(
+            PERMISSIONS.ADMINISTRATIVE_DECISION_ISSUE,
+            PERMISSIONS.VIEW_PROJECT_OVERSIGHT,
+            PERMISSIONS.VIEW_ALL_TOPICS,
+            PERMISSIONS.REPORT_VIEW,
+        ),
+        query('semesterId').optional().isInt({ min: 1 }).withMessage('semesterId phải là số nguyên dương.'),
+        query('decisionType').optional().isString().trim(),
+        query('signedDate').optional().isISO8601().withMessage('signedDate không hợp lệ.'),
+        validateRequest,
+    ],
+    administrativeDecisionController.getNextDecisionNumber,
+);
+
+router.get(
     '/',
     [
         authorizePermission(
@@ -51,7 +68,7 @@ router.post(
         body('semesterId').isInt({ min: 1 }).withMessage('semesterId phải là số nguyên dương.'),
         body('councilId').optional({ nullable: true }).isInt({ min: 1 }).withMessage('councilId phải là số nguyên dương.'),
         body('decisionType').isIn(DECISION_TYPES).withMessage('decisionType không hợp lệ.'),
-        body('decisionNumber').isString().trim().notEmpty().withMessage('decisionNumber là bắt buộc.'),
+        body('decisionNumber').optional({ nullable: true, checkFalsy: true }).isString().trim(),
         body('title').isString().trim().isLength({ min: 10 }).withMessage('title phải có ít nhất 10 ký tự.'),
         body('signedDate').optional({ nullable: true }).isISO8601().withMessage('signedDate không hợp lệ.'),
         body('signerName').optional({ nullable: true }).isString().trim(),
@@ -71,6 +88,17 @@ router.post(
         validateRequest,
     ],
     administrativeDecisionController.revokeDecision,
+);
+
+router.post(
+    '/:id/signed-pdf',
+    [
+        authorizePermission(PERMISSIONS.ADMINISTRATIVE_DECISION_ISSUE),
+        param('id').isInt({ min: 1 }).withMessage('id phải là số nguyên dương.'),
+        body('assetId').isString().trim().notEmpty().withMessage('assetId là bắt buộc.'),
+        validateRequest,
+    ],
+    administrativeDecisionController.attachSignedPdf,
 );
 
 module.exports = router;

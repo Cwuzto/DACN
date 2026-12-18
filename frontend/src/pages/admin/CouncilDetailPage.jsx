@@ -370,6 +370,9 @@ export default function CouncilDetailPage({ forcedCouncilType }) {
             const res = await councilMutation.mutateAsync({ action: 'updateCouncil', args: [council.id, payload] });
             if (res.success !== false) {
                 message.success('Cập nhật thông tin hội đồng thành công');
+                if (res?.warnings?.length) {
+                    res.warnings.forEach((warning) => message.warning({ content: warning, duration: 8 }));
+                }
                 setIsEditModalVisible(false);
             } else {
                 message.error(res.message || 'Lỗi khi cập nhật hội đồng');

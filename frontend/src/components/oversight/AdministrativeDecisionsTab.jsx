@@ -10,18 +10,23 @@ import {
     Space,
     Table,
     Tag,
+    Upload,
     message,
 } from 'antd';
 import {
+    EyeOutlined,
     FileTextOutlined,
     PlusOutlined,
     PrinterOutlined,
     ReloadOutlined,
     StopOutlined,
+    ThunderboltOutlined,
+    UploadOutlined,
 } from '@ant-design/icons';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import dayjs from 'dayjs';
 import administrativeDecisionService from '../../services/administrativeDecisionService';
+import { resolveGovernedAssetUrl, uploadGovernedAsset } from '../../services/resumableUploadService';
 import useAuthStore from '../../stores/authStore';
 import { queryKeys } from '../../query/queryKeys';
 import QueryPanel from '../common/QueryPanel';
@@ -63,6 +68,9 @@ export default function AdministrativeDecisionsTab({
     const [revokeModal, setRevokeModal] = useState({ open: false, record: null });
     const [revokeForm] = Form.useForm();
     const [printDecision, setPrintDecision] = useState(null);
+    const [scanPreview, setScanPreview] = useState({ open: false, url: '', title: '' });
+    const [uploadingId, setUploadingId] = useState(null);
+    const [suggestingNumber, setSuggestingNumber] = useState(false);
     const [submitting, setSubmitting] = useState(false);
 
     const decisionsQuery = useQuery({
@@ -92,6 +100,75 @@ export default function AdministrativeDecisionsTab({
             }));
     }, [councils, issueSemesterValue]);
 
+    const handleSuggestNextNumber = async (overrideValues = {}) => {
+        try {
+            setSuggestingNumber(true);
+            const currentValues = issueForm.getFieldsValue();
+            const res = await administrativeDecisionService.getNextNumber({
+                semesterId: overrideValues.semesterId ?? currentValues.semesterId,
+                decisionType: overrideValues.decisionType ?? currentValues.decisionType,
+                signedDate: (overrideValues.signedDate ?? currentValues.signedDate)?.toISOString?.(),
+            });
+            const suggested = res?.data?.decisionNumber;
+            if (suggested) {
+                issueForm.setFieldValue('decisionNumber', suggested);
+            }
+        } catch {
+            // Ignore silent suggestion errors; user can type manually or let backend generate
+        } finally {
+            setSuggestingNumber(false);
+        }
+    };
+
+    const handleUploadSignedPdf = async (record, file) => {
+        const isPdf = file.type === 'application/pdf' || file.name?.toLowerCase().endsWith('.pdf');
+        if (!isPdf) {
+            message.error('Chỉ chấp nhận tệp PDF bản scan đã đóng dấu.');
+            return false;
+        }
+        try {
+            setUploadingId(record.id);
+            const uploaded = await uploadGovernedAsset({
+                file,
+                documentType: 'ASSIGNMENT_DECISION',
+                resourceContext: {
+                    semesterId: record.semesterId,
+                    administrativeDecisionId: record.id,
+                },
+            });
+            const assetId = uploaded?.asset?.id || uploaded?.id;
+            if (!assetId) {
+                throw new Error('Không nhận được mã tài sản sau khi tải lên.');
+            }
+            await administrativeDecisionService.attachSignedPdf(record.id, { assetId });
+            message.success('Đã đính kèm bản scan PDF Quyết định.');
+            await queryClient.invalidateQueries({ queryKey: ['administrative-decisions'] });
+        } catch (error) {
+            message.error(error?.message || 'Không thể tải lên bản scan PDF.');
+        } finally {
+            setUploadingId(null);
+        }
+        return false;
+    };
+
+    const handleOpenSignedPdfPreview = async (record) => {
+        if (!record?.signedPdfAssetId) return;
+        try {
+            const url = await resolveGovernedAssetUrl(record.signedPdfAssetId, { inline: true });
+            if (!url) {
+                message.error('Không thể lấy đường dẫn xem bản scan PDF.');
+                return;
+            }
+            setScanPreview({
+                open: true,
+                url,
+                title: `Bản scan Quyết định ${record.decisionNumber || ''}`.trim(),
+            });
+        } catch (error) {
+            message.error(error?.message || 'Không thể mở bản scan PDF.');
+        }
+    };
+
     const handleIssueSubmit = async (values) => {
         try {
             setSubmitting(true);
@@ -99,7 +176,7 @@ export default function AdministrativeDecisionsTab({
                 semesterId: Number(values.semesterId),
                 councilId: values.decisionType === 'COUNCIL_ESTABLISHMENT' ? Number(values.councilId) : undefined,
                 decisionType: values.decisionType,
-                decisionNumber: values.decisionNumber.trim(),
+                decisionNumber: values.decisionNumber?.trim() || undefined,
                 title: values.title.trim(),
                 signedDate: values.signedDate?.toISOString(),
                 signerName: values.signerName?.trim() || user?.fullName,
@@ -182,19 +259,28 @@ export default function AdministrativeDecisionsTab({
             title: 'Trạng thái',
             dataIndex: 'status',
             key: 'status',
-            width: 120,
-            render: (status) => {
+            width: 145,
+            render: (status, record) => {
                 const meta = STATUS_META[status] || { color: 'default', label: status };
-                return <Tag color={meta.color}>{meta.label}</Tag>;
+                return (
+                    <Space direction="vertical" size={2}>
+                        <Tag color={meta.color}>{meta.label}</Tag>
+                        {record.signedPdfAssetId ? (
+                            <Tag color="cyan">Đã có bản scan</Tag>
+                        ) : (
+                            <Tag color="default">Chưa có scan</Tag>
+                        )}
+                    </Space>
+                );
             },
         },
         {
             title: 'Thao tác',
             key: 'actions',
-            width: 210,
+            width: 310,
             align: 'right',
             render: (_, record) => (
-                <Space size="small">
+                <Space size="small" wrap>
                     <Button
                         size="small"
                         icon={<PrinterOutlined />}
@@ -202,6 +288,30 @@ export default function AdministrativeDecisionsTab({
                     >
                         In mẫu A4
                     </Button>
+                    {record.signedPdfAssetId && (
+                        <Button
+                            size="small"
+                            icon={<EyeOutlined />}
+                            onClick={() => handleOpenSignedPdfPreview(record)}
+                        >
+                            Xem bản scan
+                        </Button>
+                    )}
+                    {canIssueDecision && record.status === 'ISSUED' && (
+                        <Upload
+                            accept=".pdf,application/pdf"
+                            showUploadList={false}
+                            beforeUpload={(file) => handleUploadSignedPdf(record, file)}
+                        >
+                            <Button
+                                size="small"
+                                icon={<UploadOutlined />}
+                                loading={uploadingId === record.id}
+                            >
+                                {record.signedPdfAssetId ? 'Cập nhật scan' : 'Tải bản scan'}
+                            </Button>
+                        </Upload>
+                    )}
                     {canIssueDecision && record.status === 'ISSUED' && (
                         <Button
                             size="small"
@@ -280,13 +390,20 @@ export default function AdministrativeDecisionsTab({
                             type="primary"
                             icon={<PlusOutlined />}
                             onClick={() => {
+                                const defaultSemester = semesterId || semesters[0]?.id;
+                                const defaultDate = dayjs();
                                 issueForm.setFieldsValue({
                                     decisionType: 'COUNCIL_ESTABLISHMENT',
-                                    semesterId: semesterId || semesters[0]?.id,
-                                    signedDate: dayjs(),
+                                    semesterId: defaultSemester,
+                                    signedDate: defaultDate,
                                     signerName: user?.fullName || 'Viện trưởng',
                                 });
                                 setIssueModalOpen(true);
+                                handleSuggestNextNumber({
+                                    decisionType: 'COUNCIL_ESTABLISHMENT',
+                                    semesterId: defaultSemester,
+                                    signedDate: defaultDate,
+                                });
                             }}
                         >
                             Ban hành Quyết định
@@ -359,10 +476,23 @@ export default function AdministrativeDecisionsTab({
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                             <Form.Item
                                 name="decisionNumber"
-                                label="Số Quyết định"
-                                rules={[{ required: true, message: 'Nhập số Quyết định' }]}
+                                label="Số Quyết định (để trống sẽ tự sinh)"
                             >
-                                <Input placeholder="Ví dụ: 156/QĐ-VCN" />
+                                <Input
+                                    placeholder="Ví dụ: 001/QĐ-VCN-2026"
+                                    suffix={
+                                        <Button
+                                            type="link"
+                                            size="small"
+                                            icon={<ThunderboltOutlined />}
+                                            loading={suggestingNumber}
+                                            onClick={() => handleSuggestNextNumber()}
+                                            className="px-0"
+                                        >
+                                            Tự sinh số
+                                        </Button>
+                                    }
+                                />
                             </Form.Item>
                             <Form.Item name="signedDate" label="Ngày ký" rules={[{ required: true }]}>
                                 <DatePicker format="DD/MM/YYYY" className="w-full" />
@@ -414,6 +544,23 @@ export default function AdministrativeDecisionsTab({
             >
                 <AdministrativeDecisionPrintSheet decision={printDecision} />
             </AcademicFormPrintModal>
+
+            <Modal
+                open={scanPreview.open}
+                title={scanPreview.title || 'Xem bản scan PDF Quyết định'}
+                onCancel={() => setScanPreview({ open: false, url: '', title: '' })}
+                footer={null}
+                width={900}
+                destroyOnHidden
+            >
+                {scanPreview.url && (
+                    <iframe
+                        src={scanPreview.url}
+                        title={scanPreview.title || 'Bản scan PDF Quyết định'}
+                        className="w-full h-[75vh] rounded-lg border border-slate-200"
+                    />
+                )}
+            </Modal>
         </div>
     );
 }

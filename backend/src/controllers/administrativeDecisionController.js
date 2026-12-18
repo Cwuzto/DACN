@@ -1,5 +1,18 @@
 const administrativeDecisionService = require('../services/administrativeDecisionService');
 
+const getNextDecisionNumber = async (req, res, next) => {
+    try {
+        const data = await administrativeDecisionService.suggestNextDecisionNumber({
+            semesterId: req.query.semesterId,
+            decisionType: req.query.decisionType,
+            signedDate: req.query.signedDate,
+        });
+        res.json({ success: true, data });
+    } catch (error) {
+        next(error);
+    }
+};
+
 const listDecisions = async (req, res, next) => {
     try {
         const data = await administrativeDecisionService.listDecisions(req.query);
@@ -57,10 +70,26 @@ const revokeDecision = async (req, res, next) => {
     }
 };
 
+const attachSignedPdf = async (req, res, next) => {
+    try {
+        const data = await administrativeDecisionService.attachSignedPdf({
+            id: req.params.id,
+            assetId: req.body.assetId,
+            actor: req.user,
+            req,
+        });
+        res.json({ success: true, message: 'Đã đính kèm bản scan PDF Quyết định.', data });
+    } catch (error) {
+        next(error);
+    }
+};
+
 module.exports = {
+    getNextDecisionNumber,
     listDecisions,
     getDecisionById,
     issueDecision,
     revokeDecision,
+    attachSignedPdf,
 };
 

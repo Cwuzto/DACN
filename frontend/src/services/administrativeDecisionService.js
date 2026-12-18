@@ -22,11 +22,27 @@ const administrativeDecisionService = {
         }
     },
 
+    getNextNumber: async (params = {}) => {
+        try {
+            return await api.get('/administrative-decisions/next-number', { params });
+        } catch (error) {
+            throw wrapServiceError(error, 'Không thể gợi ý số Quyết định hành chính');
+        }
+    },
+
     issue: async (payload) => {
         try {
             return await api.post('/administrative-decisions', payload);
         } catch (error) {
             throw wrapServiceError(error, 'Không thể ban hành Quyết định hành chính');
+        }
+    },
+
+    attachSignedPdf: async (id, payload) => {
+        try {
+            return await api.post(`/administrative-decisions/${id}/signed-pdf`, payload);
+        } catch (error) {
+            throw wrapServiceError(error, 'Không thể đính kèm bản scan PDF Quyết định');
         }
     },
 

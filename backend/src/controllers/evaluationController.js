@@ -62,6 +62,28 @@ const parsePositiveInt = (value) => {
 const round2 = (value) => Math.round((Number(value) || 0) * 100) / 100;
 const supportsMemberScoresModel = Boolean(prisma?.defenseMemberScore);
 
+const computeScoreDiscrepancy = (memberScores = [], threshold = 1.5) => {
+    const valid = (memberScores || [])
+        .filter((s) => s && s.isEffective !== false && s.finalScore !== null && s.finalScore !== undefined && s.finalScore !== '')
+        .map((s) => Number(s.finalScore))
+        .filter((n) => Number.isFinite(n));
+
+    if (valid.length < 2) {
+        return { delta: null, minScore: null, maxScore: null, threshold, hasWarning: false };
+    }
+
+    const minScore = Math.min(...valid);
+    const maxScore = Math.max(...valid);
+    const delta = Number((maxScore - minScore).toFixed(2));
+    return {
+        delta,
+        minScore,
+        maxScore,
+        threshold,
+        hasWarning: delta >= threshold,
+    };
+};
+
 const computeRegistrationFinalScore = (memberScores = []) => {
     const valid = memberScores.filter(
         (row) => row && row.finalScore !== null && row.finalScore !== undefined && row.finalScore !== '' && Number.isFinite(Number(row.finalScore)),
@@ -593,6 +615,9 @@ const getAdminDefenseCenter = async (req, res, next) => {
                 defenseResult: registration.defenseResult,
                 bm04Evaluation: registration.bm04Evaluation || null,
                 memberScores: supportsMemberScoresModel ? (registration.memberScores || []) : [],
+                scoreDiscrepancy: supportsMemberScoresModel
+                    ? computeScoreDiscrepancy(registration.memberScores || [])
+                    : { delta: null, minScore: null, maxScore: null, threshold: 1.5, hasWarning: false },
                 advisorScore: registration.defenseResult?.advisorScoreSnapshot ?? registration.bm04Evaluation?.advisorScore ?? null,
                 councilAverageScore: registration.defenseResult?.councilAverageScore ?? null,
                 advisorWeight: registration.defenseResult?.advisorWeight ?? 0.2,
@@ -1007,6 +1032,7 @@ const getScoreSheet = async (req, res, next) => {
                     scoreLocked: row.scoreLocked,
                     isEffective: row.isEffective !== false,
                 })),
+                scoreDiscrepancy: computeScoreDiscrepancy(registration.memberScores || []),
                 currentEvaluator: {
                     id: evaluatorId,
                     fullName: effectiveMembers.find((m) => m.lecturerId === evaluatorId)?.lecturer?.fullName || req.user.fullName || null,
@@ -2363,6 +2389,7 @@ module.exports = {
     getCheckpointEvaluations,
     getCheckpointAppeals,
     getScoreBookReturnLogs,
+    computeScoreDiscrepancy,
 };
 
 

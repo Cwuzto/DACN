@@ -5,6 +5,7 @@ const {
     NotFoundError,
 } = require('../utils/errors');
 const { auditLog } = require('./auditLogService');
+const { storedAssetService } = require('./storedAssetService');
 
 const DECISION_TYPES = Object.freeze([
     'COUNCIL_ESTABLISHMENT',
@@ -16,7 +17,72 @@ const DECISION_INCLUDE = {
     council: { select: { id: true, name: true, councilType: true, location: true, defenseDate: true } },
     issuedBy: { select: { id: true, fullName: true, code: true } },
     revokedBy: { select: { id: true, fullName: true, code: true } },
+    signedPdfAsset: {
+        select: {
+            id: true,
+            originalName: true,
+            sizeBytes: true,
+            sha256: true,
+            createdAt: true,
+        },
+    },
 };
+
+function serializeDecision(item) {
+    if (!item) return item;
+    if (item.signedPdfAsset && typeof item.signedPdfAsset.sizeBytes === 'bigint') {
+        return {
+            ...item,
+            signedPdfAsset: {
+                ...item.signedPdfAsset,
+                sizeBytes: Number(item.signedPdfAsset.sizeBytes),
+            },
+        };
+    }
+    return item;
+}
+
+async function suggestNextDecisionNumber({ semesterId = null, decisionType = null, signedDate = null } = {}, options = {}) {
+    const db = options.db || prisma;
+    const refDate = signedDate ? new Date(signedDate) : new Date();
+    const year = Number.isNaN(refDate.getTime()) ? new Date().getFullYear() : refDate.getFullYear();
+
+    const yearRows = await db.administrativeDecision.findMany({
+        where: {
+            decisionNumber: { contains: String(year) },
+        },
+        select: { decisionNumber: true },
+    });
+
+    let maxSeq = 0;
+    const existingSet = new Set();
+    for (const row of yearRows) {
+        if (!row?.decisionNumber) continue;
+        existingSet.add(row.decisionNumber.trim());
+        const match = String(row.decisionNumber).trim().match(/^(\d+)\//);
+        if (match) {
+            const parsed = parseInt(match[1], 10);
+            if (Number.isFinite(parsed) && parsed > maxSeq) {
+                maxSeq = parsed;
+            }
+        }
+    }
+
+    let sequence = maxSeq + 1;
+    let candidate = `${String(sequence).padStart(3, '0')}/QĐ-VCN-${year}`;
+    while (existingSet.has(candidate)) {
+        sequence += 1;
+        candidate = `${String(sequence).padStart(3, '0')}/QĐ-VCN-${year}`;
+    }
+
+    return {
+        decisionNumber: candidate,
+        year,
+        sequence,
+        semesterId: semesterId ? parseInt(semesterId, 10) : null,
+        decisionType: decisionType || null,
+    };
+}
 
 async function listDecisions(filters = {}, options = {}) {
     const db = options.db || prisma;
@@ -53,7 +119,7 @@ async function listDecisions(filters = {}, options = {}) {
         { total: 0, councilEstablishment: 0, graduationRecognition: 0, revoked: 0 },
     );
 
-    return { items, summary };
+    return { items: items.map(serializeDecision), summary };
 }
 
 async function getDecisionById(id, options = {}) {
@@ -64,7 +130,7 @@ async function getDecisionById(id, options = {}) {
         include: DECISION_INCLUDE,
     });
     if (!item) throw new NotFoundError('Không tìm thấy Quyết định hành chính.');
-    return item;
+    return serializeDecision(item);
 }
 
 async function issueDecision({
@@ -89,17 +155,22 @@ async function issueDecision({
         throw new BadRequestError('Loại quyết định không hợp lệ.');
     }
 
-    const trimmedNumber = String(decisionNumber || '').trim();
+    const parsedSignedDate = signedDate ? new Date(signedDate) : new Date();
+    if (Number.isNaN(parsedSignedDate.getTime())) {
+        throw new BadRequestError('Ngày ký quyết định không hợp lệ.');
+    }
+
+    let trimmedNumber = String(decisionNumber || '').trim();
     if (!trimmedNumber) {
-        throw new BadRequestError('Số quyết định là bắt buộc.');
+        const suggested = await suggestNextDecisionNumber(
+            { semesterId: semId, decisionType, signedDate: parsedSignedDate },
+            { db },
+        );
+        trimmedNumber = suggested.decisionNumber;
     }
     const trimmedTitle = String(title || '').trim();
     if (trimmedTitle.length < 10) {
         throw new BadRequestError('Tiêu đề quyết định phải có ít nhất 10 ký tự.');
-    }
-    const parsedSignedDate = signedDate ? new Date(signedDate) : new Date();
-    if (Number.isNaN(parsedSignedDate.getTime())) {
-        throw new BadRequestError('Ngày ký quyết định không hợp lệ.');
     }
 
     const existingDuplicate = await db.administrativeDecision.findUnique({
@@ -248,7 +319,7 @@ async function issueDecision({
         req,
     );
 
-    return created;
+    return serializeDecision(created);
 }
 
 async function revokeDecision({ id, revokeReason, actor, req = null }, options = {}) {
@@ -288,14 +359,62 @@ async function revokeDecision({ id, revokeReason, actor, req = null }, options =
         req,
     );
 
-    return updated;
+    return serializeDecision(updated);
+}
+
+async function attachSignedPdf({ id, assetId, actor, req = null }, options = {}) {
+    const db = options.db || prisma;
+    const now = options.now || new Date();
+    const assetService = options.assetService || storedAssetService;
+    const decId = parseInt(id, 10);
+    if (!Number.isInteger(decId) || decId <= 0) {
+        throw new BadRequestError('id quyết định không hợp lệ.');
+    }
+    const trimmedAssetId = String(assetId || '').trim();
+    if (!trimmedAssetId) {
+        throw new BadRequestError('assetId của bản scan PDF là bắt buộc.');
+    }
+
+    const existing = await db.administrativeDecision.findUnique({ where: { id: decId } });
+    if (!existing) throw new NotFoundError('Không tìm thấy Quyết định hành chính.');
+
+    const verifiedAsset = await assetService.assertAssetAccess({
+        assetId: trimmedAssetId,
+        actorId: actor.id,
+        expectedDocumentTypes: ['ASSIGNMENT_DECISION'],
+        allowedStatuses: ['ACTIVE'],
+        prismaClientOverride: db,
+    });
+
+    const updated = await db.administrativeDecision.update({
+        where: { id: decId },
+        data: {
+            signedPdfAssetId: verifiedAsset.id,
+            signedPdfUploadedAt: now,
+        },
+        include: DECISION_INCLUDE,
+    });
+
+    await auditLog(
+        actor.id,
+        'ADMINISTRATIVE_DECISION_UPLOAD_SIGNED_PDF',
+        'AdministrativeDecision',
+        decId,
+        { signedPdfAssetId: existing.signedPdfAssetId || null },
+        { signedPdfAssetId: verifiedAsset.id },
+        req,
+    );
+
+    return serializeDecision(updated);
 }
 
 module.exports = {
     DECISION_TYPES,
     listDecisions,
     getDecisionById,
+    suggestNextDecisionNumber,
     issueDecision,
     revokeDecision,
+    attachSignedPdf,
 };
 

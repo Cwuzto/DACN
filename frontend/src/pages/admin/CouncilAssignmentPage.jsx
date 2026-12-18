@@ -515,11 +515,17 @@ function CouncilAssignmentPage({ forcedCouncilType }) {
             };
 
             if (editingCouncil) {
-                await councilMutation.mutateAsync({ action: 'updateCouncil', args: [editingCouncil.id, payload] });
+                const response = await councilMutation.mutateAsync({ action: 'updateCouncil', args: [editingCouncil.id, payload] });
                 message.success('Cập nhật hội đồng thành công');
+                if (response?.warnings?.length) {
+                    response.warnings.forEach((warning) => message.warning({ content: warning, duration: 8 }));
+                }
             } else {
-                await councilMutation.mutateAsync({ action: 'createCouncil', args: [payload] });
+                const response = await councilMutation.mutateAsync({ action: 'createCouncil', args: [payload] });
                 message.success('Tạo hội đồng thành công. Tiếp theo hãy phân công 3 giảng viên.');
+                if (response?.warnings?.length) {
+                    response.warnings.forEach((warning) => message.warning({ content: warning, duration: 8 }));
+                }
             }
 
             setIsCouncilModalVisible(false);

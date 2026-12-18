@@ -115,29 +115,79 @@ const validateCouncilComposition = (members = [], options = {}) => {
     }
 };
 
-const findScheduleWarnings = async (tx, { semesterId, councilId, defenseDate, lecturerIds }) => {
-    if (!defenseDate || !lecturerIds?.length) {
+const findScheduleWarnings = async (tx, { semesterId, councilId, defenseDate, location, meetingMode, lecturerIds }) => {
+    if (!defenseDate) {
         return [];
     }
 
-    const conflictingMembers = await tx.councilMember.findMany({
-        where: {
-            lecturerId: { in: lecturerIds },
-            council: {
+    const parsedDate = new Date(defenseDate);
+    if (Number.isNaN(parsedDate.getTime())) {
+        return [];
+    }
+
+    const isMidnightUtc =
+        parsedDate.getUTCHours() === 0
+        && parsedDate.getUTCMinutes() === 0
+        && parsedDate.getUTCSeconds() === 0
+        && parsedDate.getUTCMilliseconds() === 0;
+
+    const windowStart = isMidnightUtc
+        ? new Date(Date.UTC(parsedDate.getUTCFullYear(), parsedDate.getUTCMonth(), parsedDate.getUTCDate(), 0, 0, 0, 0))
+        : new Date(parsedDate.getTime() - 2 * 60 * 60 * 1000);
+    const windowEnd = isMidnightUtc
+        ? new Date(Date.UTC(parsedDate.getUTCFullYear(), parsedDate.getUTCMonth(), parsedDate.getUTCDate(), 23, 59, 59, 999))
+        : new Date(parsedDate.getTime() + 2 * 60 * 60 * 1000);
+
+    const warnings = [];
+
+    if (lecturerIds?.length) {
+        const conflictingMembers = await tx.councilMember.findMany({
+            where: {
+                lecturerId: { in: lecturerIds },
+                council: {
+                    semesterId,
+                    isActive: true,
+                    deletedAt: null,
+                    defenseDate: { gte: windowStart, lte: windowEnd },
+                    ...(councilId ? { id: { not: councilId } } : {}),
+                },
+            },
+            include: {
+                lecturer: { select: { fullName: true } },
+                council: { select: { id: true, name: true } },
+            },
+        });
+
+        for (const member of conflictingMembers) {
+            warnings.push(
+                `Cảnh báo: Giảng viên ${member.lecturer.fullName} đã tham gia hội đồng #${member.council.id} (${member.council.name}) trong cùng khung giờ.`,
+            );
+        }
+    }
+
+    const trimmedLocation = String(location || '').trim();
+    if (trimmedLocation && meetingMode !== 'MICROSOFT_TEAMS') {
+        const conflictingRooms = await tx.council.findMany({
+            where: {
                 semesterId,
-                defenseDate,
+                isActive: true,
+                deletedAt: null,
+                meetingMode: { not: 'MICROSOFT_TEAMS' },
+                location: { equals: trimmedLocation, mode: 'insensitive' },
+                defenseDate: { gte: windowStart, lte: windowEnd },
                 ...(councilId ? { id: { not: councilId } } : {}),
             },
-        },
-        include: {
-            lecturer: { select: { fullName: true } },
-            council: { select: { id: true, name: true } },
-        },
-    });
+            select: { id: true, name: true, location: true },
+        });
 
-    return conflictingMembers.map((member) => (
-        `Cảnh báo: Giảng viên ${member.lecturer.fullName} đã tham gia hội đồng #${member.council.id} (${member.council.name}) cùng defenseDate.`
-    ));
+        for (const c of conflictingRooms) {
+            warnings.push(
+                `Cảnh báo trùng phòng/ca: Phòng "${trimmedLocation}" đã được xếp cho hội đồng #${c.id} (${c.name}) trong cùng khung giờ.`,
+            );
+        }
+    }
+
+    return warnings;
 };
 
 const validateCouncilMembersAgainstAssignedStudents = async (tx, councilId, lecturerIds) => {
@@ -591,6 +641,8 @@ const createCouncil = async (req, res, next) => {
                 semesterId: semesterIdInt,
                 councilId: newCouncil.id,
                 defenseDate: defenseDateValue,
+                location,
+                meetingMode: req.body.meetingMode || 'IN_PERSON',
                 lecturerIds: normalizedMembers.map((member) => member.lecturerId),
             });
 
@@ -866,6 +918,8 @@ const updateCouncil = async (req, res, next) => {
                 semesterId: existing.semesterId,
                 councilId,
                 defenseDate: defenseDateValue,
+                location: nextLocation,
+                meetingMode: requestedMeetingMode || existing.meetingMode,
                 lecturerIds: lecturerIdsForWarning,
             });
 
@@ -2624,5 +2678,6 @@ module.exports = {
     adjustStudentDefenseSchedule,
     replaceDefenseCouncilMember,
     getScheduleAdjustments,
+    findScheduleWarnings,
 };
 
