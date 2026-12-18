@@ -299,6 +299,16 @@ const buildObjectPath = ({ documentType, uuid, extension, context = {} }) => {
             break;
         }
 
+        case STORED_DOCUMENT_TYPES.ARCHIVE_EXPORT_ZIP: {
+            const jobId = context.jobId ? assertSafeSegment(context.jobId, 'jobId') : cleanUuid;
+            if (!/^[A-Za-z0-9_-]+$/.test(jobId)) {
+                throw new Error('Invalid jobId in object path context.');
+            }
+            folderPath = 'exports';
+            defaultSlug = `archive-export-${jobId}`;
+            break;
+        }
+
         case STORED_DOCUMENT_TYPES.PORTAL_DOCUMENT: {
             if (!context.announcementId) {
                 throw new Error('announcementId is required in context for PORTAL_DOCUMENT');

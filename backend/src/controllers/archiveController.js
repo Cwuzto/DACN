@@ -6,6 +6,7 @@ const { safeNotify } = require('../services/notificationService');
 const defenseDossierService = require('../services/defenseDossierService');
 const archivalWorkflowService = require('../services/archivalWorkflowService');
 const defenseAndArchivalSweepService = require('../services/defenseAndArchivalSweepService');
+const archiveExportService = require('../services/archiveExportService');
 const { WorkflowTransitionError } = require('../services/registrationTransitionService');
 const { storedAssetService } = require('../services/storedAssetService');
 const { STORAGE_BUCKETS } = require('../config/storageConfig');
@@ -1603,6 +1604,193 @@ const runSweepJob = async (req, res, next) => {
     }
 };
 
+// 15. Xuất Excel danh mục lưu chiểu
+const exportArchivesExcel = async (req, res, next) => {
+    try {
+        const result = await archiveExportService.exportManifestExcel({
+            user: req.user,
+            query: req.query,
+        });
+
+        await auditLog(
+            req.user.id,
+            'ARCHIVE_EXPORT_EXCEL',
+            'PROJECT_ARCHIVE',
+            result.semesterCode,
+            {
+                semesterId: req.query.semesterId || null,
+                councilId: req.query.councilId || null,
+                status: req.query.status || 'ALL',
+                totalRows: result.totalRows,
+            },
+            req.ip,
+        );
+
+        res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+        res.setHeader('Content-Disposition', `attachment; filename="${result.fileName}"`);
+        return res.send(result.buffer);
+    } catch (error) {
+        if (error instanceof WorkflowTransitionError || error.code || error.status) {
+            return res.status(error.status || 400).json({
+                success: false,
+                code: error.code || 'EXPORT_EXCEL_ERROR',
+                message: error.message,
+            });
+        }
+        next(error);
+    }
+};
+
+// 16. Xuất gói ZIP hồ sơ lưu chiểu 2 chế độ (Streaming <= 25 / Async Job > 25)
+const exportArchivesZip = async (req, res, next) => {
+    try {
+        const prepared = await archiveExportService.prepareOrQueueZipExport({
+            user: req.user,
+            body: req.body,
+        });
+
+        if (prepared.mode === 'ASYNC') {
+            await auditLog(
+                req.user.id,
+                'ARCHIVE_EXPORT_ZIP_ASYNC',
+                'ARCHIVE_EXPORT_JOB',
+                prepared.jobId,
+                {
+                    scope: req.body?.scope,
+                    semesterId: req.body?.semesterId || null,
+                    councilId: req.body?.councilId || null,
+                    totalItems: prepared.totalItems,
+                },
+                req.ip,
+            );
+
+            return res.status(202).json({
+                success: true,
+                mode: 'ASYNC',
+                jobId: prepared.jobId,
+                status: prepared.status,
+                totalItems: prepared.totalItems,
+                data: {
+                    mode: 'ASYNC',
+                    jobId: prepared.jobId,
+                    status: prepared.status,
+                    totalItems: prepared.totalItems,
+                },
+            });
+        }
+
+        await auditLog(
+            req.user.id,
+            'ARCHIVE_EXPORT_ZIP_SYNC',
+            'PROJECT_ARCHIVE',
+            prepared.semesterCode,
+            {
+                scope: req.body?.scope,
+                totalItems: prepared.totalItems,
+                documentTypes: prepared.documentTypes,
+            },
+            req.ip,
+        );
+
+        res.status(200);
+        res.setHeader('Content-Type', 'application/zip');
+        res.setHeader('Content-Disposition', `attachment; filename="${prepared.fileName}"`);
+
+        await archiveExportService.writeArchiveZipToStream({
+            rows: prepared.rows,
+            semesterCode: prepared.semesterCode,
+            documentTypes: prepared.documentTypes,
+            includeManifestExcel: prepared.includeManifestExcel,
+            outputStream: res,
+        });
+    } catch (error) {
+        if (res.headersSent) {
+            return;
+        }
+        if (error instanceof WorkflowTransitionError || error.code || error.status) {
+            return res.status(error.status || 400).json({
+                success: false,
+                code: error.code || 'EXPORT_ZIP_ERROR',
+                message: error.message,
+            });
+        }
+        next(error);
+    }
+};
+
+// 17. Danh sách tác vụ xuất gói ZIP lưu chiểu
+const getExportJobs = async (req, res, next) => {
+    try {
+        const jobs = await archiveExportService.listExportJobs({
+            user: req.user,
+            query: req.query,
+        });
+        res.json({
+            success: true,
+            data: jobs,
+        });
+    } catch (error) {
+        next(error);
+    }
+};
+
+// 18. Chi tiết & link tải tác vụ xuất gói ZIP lưu chiểu
+const getExportJobById = async (req, res, next) => {
+    try {
+        const job = await archiveExportService.getExportJobStatus({
+            jobId: req.params.jobId,
+            user: req.user,
+        });
+        res.json({
+            success: true,
+            data: job,
+        });
+    } catch (error) {
+        if (error instanceof WorkflowTransitionError || error.code || error.status) {
+            return res.status(error.status || 400).json({
+                success: false,
+                code: error.code || 'EXPORT_JOB_ERROR',
+                message: error.message,
+            });
+        }
+        next(error);
+    }
+};
+
+// 19. Hủy / xóa tác vụ xuất gói ZIP lưu chiểu
+const deleteExportJobById = async (req, res, next) => {
+    try {
+        const result = await archiveExportService.deleteExportJob({
+            jobId: req.params.jobId,
+            user: req.user,
+        });
+
+        await auditLog(
+            req.user.id,
+            'ARCHIVE_EXPORT_JOB_DELETED',
+            'ARCHIVE_EXPORT_JOB',
+            req.params.jobId,
+            { status: result.status },
+            req.ip,
+        );
+
+        res.json({
+            success: true,
+            message: 'Đã xóa gói xuất lưu chiểu.',
+            data: result,
+        });
+    } catch (error) {
+        if (error instanceof WorkflowTransitionError || error.code || error.status) {
+            return res.status(error.status || 400).json({
+                success: false,
+                code: error.code || 'EXPORT_JOB_DELETE_ERROR',
+                message: error.message,
+            });
+        }
+        next(error);
+    }
+};
+
 module.exports = {
     getArchiveByRegistration,
     getRegistrationArchive: getArchiveByRegistration,
@@ -1621,4 +1809,9 @@ module.exports = {
     academicAffairsReviewArchive,
     signClearanceCertificate,
     runSweepJob,
+    exportArchivesExcel,
+    exportArchivesZip,
+    getExportJobs,
+    getExportJobById,
+    deleteExportJobById,
 };

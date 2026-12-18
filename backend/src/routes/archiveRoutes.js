@@ -63,6 +63,93 @@ router.get(
     archiveController.getHealthRadarStats,
 );
 
+// 2.5. Xuat danh muc luu chieu Excel & tai chung ZIP 2 che do (dat truoc cac route /:id/...)
+router.get(
+    '/export-excel',
+    authorizePermission(PERMISSIONS.ARCHIVE_EXPORT),
+    [
+        query('semesterId').optional().isInt({ min: 1 }),
+        query('councilId').optional().isInt({ min: 1 }),
+        query('includeUnsubmitted').optional().isBoolean(),
+        query('status').optional().isIn([
+            'ALL',
+            'NOT_SUBMITTED',
+            'PARTIAL',
+            'SUBMITTED',
+            'APPROVED',
+            'REVISION_REQUIRED',
+            'MENTOR_APPROVED',
+            'ACADEMIC_AFFAIRS_APPROVED',
+            'PENDING_INSTITUTE_SIGNATURE',
+            'COMPLETED',
+            'ARCHIVE_INCOMPLETE',
+            'ARCHIVE_REJECTED',
+        ]),
+        query('search').optional().isString(),
+        validateRequest,
+    ],
+    archiveController.exportArchivesExcel,
+);
+
+router.post(
+    '/export-zip',
+    authorizePermission(PERMISSIONS.ARCHIVE_EXPORT),
+    [
+        body('scope').isIn(['SINGLE', 'SELECTED', 'COUNCIL', 'SEMESTER']).withMessage('scope không hợp lệ.'),
+        body('semesterId').optional({ nullable: true }).isInt({ min: 1 }),
+        body('councilId').optional({ nullable: true }).isInt({ min: 1 }),
+        body('registrationIds').optional({ nullable: true }).isArray(),
+        body('registrationIds.*').optional().isInt({ min: 1 }),
+        body('documentTypes').optional().isArray({ min: 1 }),
+        body('documentTypes.*').optional().isIn([
+            'REPORT_PDF',
+            'REPORT_WORD',
+            'SLIDE_PPTX',
+            'BM03',
+            'BM04',
+            'CLEARANCE_CERTIFICATE',
+        ]),
+        body('includeManifestExcel').optional().isBoolean(),
+        body('status').optional().isString(),
+        body('search').optional().isString(),
+        body('includeUnsubmitted').optional().isBoolean(),
+        validateRequest,
+    ],
+    archiveController.exportArchivesZip,
+);
+
+router.get(
+    '/export-jobs',
+    authorizePermission(PERMISSIONS.ARCHIVE_EXPORT),
+    [
+        query('status').optional().isIn(['PENDING', 'RUNNING', 'COMPLETED', 'FAILED', 'EXPIRED']),
+        query('limit').optional().isInt({ min: 1, max: 100 }),
+        query('mine').optional().isBoolean(),
+        validateRequest,
+    ],
+    archiveController.getExportJobs,
+);
+
+router.get(
+    '/export-jobs/:jobId',
+    authorizePermission(PERMISSIONS.ARCHIVE_EXPORT),
+    [
+        param('jobId').isString().trim().notEmpty().withMessage('jobId không hợp lệ.'),
+        validateRequest,
+    ],
+    archiveController.getExportJobById,
+);
+
+router.delete(
+    '/export-jobs/:jobId',
+    authorizePermission(PERMISSIONS.ARCHIVE_EXPORT),
+    [
+        param('jobId').isString().trim().notEmpty().withMessage('jobId không hợp lệ.'),
+        validateRequest,
+    ],
+    archiveController.deleteExportJobById,
+);
+
 // 3. Lay ho so luu chieu cua 1 registration
 router.get(
     '/registrations/:registrationId',

@@ -20,6 +20,7 @@ const STORED_DOCUMENT_TYPES = Object.freeze({
     PORTAL_IMAGE: 'PORTAL_IMAGE',
     PORTAL_DOCUMENT: 'PORTAL_DOCUMENT',
     PORTAL_TEMPLATE: 'PORTAL_TEMPLATE',
+    ARCHIVE_EXPORT_ZIP: 'ARCHIVE_EXPORT_ZIP',
     TEMP_STAGING: 'TEMP_STAGING',
 });
 
@@ -195,6 +196,15 @@ const POLICIES = Object.freeze({
         extensions: ['pdf', 'doc', 'docx', 'xls', 'xlsx'],
         mimeTypes: MIMES.OFFICE_AND_PDF,
         visibility: 'PUBLIC',
+        requireArchiveInspection: false,
+    },
+    [STORED_DOCUMENT_TYPES.ARCHIVE_EXPORT_ZIP]: {
+        bucket: STORAGE_BUCKETS.ACADEMIC,
+        maxBytes: MAX_UPLOAD_BYTES, // 50 MB
+        extensions: ['zip'],
+        mimeTypes: [...MIMES.ZIP],
+        visibility: 'PRIVATE',
+        retentionDays: 1,
         requireArchiveInspection: false,
     },
     [STORED_DOCUMENT_TYPES.TEMP_STAGING]: {

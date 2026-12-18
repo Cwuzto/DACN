@@ -5,6 +5,7 @@ const { startCheckpointDeadlineOverdueScheduler } = require('./checkpointDeadlin
 const { startBm02ToBm04SweepScheduler } = require('../services/bm02ToBm04SweepService');
 const { startBm01SubmissionReminderScheduler } = require('./bm01SubmissionReminderJob');
 const { startDefenseAndArchivalSweepScheduler } = require('../services/defenseAndArchivalSweepService');
+const { startArchiveExportCleanupScheduler } = require('./archiveExportCleanupJob');
 
 const startScheduledJobs = () => {
     const stopPendingReminder = startPendingRegistrationReminderScheduler();
@@ -14,6 +15,7 @@ const startScheduledJobs = () => {
     const stopSweepJobs = startBm02ToBm04SweepScheduler();
     const stopBm01Reminder = startBm01SubmissionReminderScheduler();
     const stopDefenseAndArchivalSweep = startDefenseAndArchivalSweepScheduler();
+    const stopArchiveExportCleanup = startArchiveExportCleanupScheduler();
 
     return () => {
         stopPendingReminder();
@@ -23,6 +25,7 @@ const startScheduledJobs = () => {
         stopSweepJobs();
         stopBm01Reminder();
         stopDefenseAndArchivalSweep();
+        stopArchiveExportCleanup();
     };
 };
 

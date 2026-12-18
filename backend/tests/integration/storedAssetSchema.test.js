@@ -149,6 +149,7 @@ describe('Task 2: StoredAsset Schema and Lifecycle Registry Contract', () => {
                 'PORTAL_IMAGE',
                 'PORTAL_DOCUMENT',
                 'PORTAL_TEMPLATE',
+                'ARCHIVE_EXPORT_ZIP',
             ]);
         });
 
