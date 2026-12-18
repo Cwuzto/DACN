@@ -33,6 +33,8 @@ const semesterOptOutRoutes = require('./semesterOptOutRoutes');
 const auditLogRoutes = require('./auditLogRoutes');
 const deadlineExtensionRoutes = require('./deadlineExtensionRoutes');
 const postDecisionWithdrawalRoutes = require('./postDecisionWithdrawalRoutes');
+const defenseAbsenceRoutes = require('./defenseAbsenceRoutes');
+const gradeAppealRoutes = require('./gradeAppealRoutes');
 
 // Đăng ký routes
 router.use('/assets', storedAssetRoutes);
@@ -66,6 +68,8 @@ router.use('/semester-opt-outs', semesterOptOutRoutes);
 router.use('/audit-logs', auditLogRoutes);
 router.use('/deadline-extensions', deadlineExtensionRoutes);
 router.use('/post-decision-withdrawals', postDecisionWithdrawalRoutes);
+router.use('/defense-absences', defenseAbsenceRoutes);
+router.use('/grade-appeals', gradeAppealRoutes);
 router.use('/', meetingLogRoutes);
 
 // Health check

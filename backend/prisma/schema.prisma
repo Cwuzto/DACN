@@ -165,6 +165,11 @@ model User {
   advisorPostDecisionWithdrawals  PostDecisionWithdrawalRequest[] @relation("PostDecisionWithdrawalAdvisor")
   academicReviewedWithdrawals     PostDecisionWithdrawalRequest[] @relation("PostDecisionWithdrawalAcademicReviewer")
   finalReviewedWithdrawals        PostDecisionWithdrawalRequest[] @relation("PostDecisionWithdrawalFinalReviewer")
+  defenseAbsenceRequests          DefenseAbsenceRequest[]       @relation("DefenseAbsenceStudent")
+  reviewedDefenseAbsences         DefenseAbsenceRequest[]       @relation("DefenseAbsenceReviewer")
+  defenseGradeAppeals             DefenseGradeAppeal[]          @relation("GradeAppealStudent")
+  academicReviewedGradeAppeals    DefenseGradeAppeal[]          @relation("GradeAppealAcademicReviewer")
+  finalReviewedGradeAppeals       DefenseGradeAppeal[]          @relation("GradeAppealFinalReviewer")
 
   @@map("users")
 }
@@ -239,6 +244,8 @@ model Semester {
   archiveExportJobs      ArchiveExportJob[]
   individualDeadlineExtensions IndividualDeadlineExtension[]
   postDecisionWithdrawalRequests PostDecisionWithdrawalRequest[]
+  defenseAbsenceRequests       DefenseAbsenceRequest[]
+  defenseGradeAppeals          DefenseGradeAppeal[]
 
   @@map("semesters")
 }
@@ -363,6 +370,8 @@ model TopicRegistration {
   storedAssets               StoredAsset[]
   individualDeadlineExtensions IndividualDeadlineExtension[]
   postDecisionWithdrawalRequests PostDecisionWithdrawalRequest[]
+  defenseAbsenceRequests       DefenseAbsenceRequest[]
+  defenseGradeAppeals          DefenseGradeAppeal[]
 
   @@unique([studentId, semesterId])
   @@index([semesterId, periodPolicyVersionId])
@@ -771,6 +780,8 @@ model Council {
   scheduleAdjustmentLogs     DefenseScheduleAdjustmentLog[]
   scoreBookReturnLogs        DefenseScoreBookReturnLog[]
   archiveExportJobs          ArchiveExportJob[]
+  originalAbsenceRequests    DefenseAbsenceRequest[] @relation("DefenseAbsenceOriginalCouncil")
+  supplementaryAbsenceRequests DefenseAbsenceRequest[] @relation("DefenseAbsenceSupplementaryCouncil")
 
   @@map("councils")
 }
@@ -2593,6 +2604,82 @@ model PostDecisionWithdrawalRequest {
   @@index([studentId])
   @@index([advisorId, status])
   @@map("post_decision_withdrawal_requests")
+}
+
+enum DefenseAbsenceStatus {
+  PENDING
+  APPROVED_EXCUSED
+  REJECTED
+  RESCHEDULED
+}
+
+enum DefenseGradeAppealStatus {
+  PENDING
+  UNDER_REVIEW
+  APPROVED_REGRADE
+  REJECTED
+  RESOLVED
+}
+
+model DefenseAbsenceRequest {
+  id                     Int                  @id @default(autoincrement())
+  registrationId         Int                  @map("registration_id")
+  semesterId             Int                  @map("semester_id")
+  studentId              Int                  @map("student_id")
+  originalCouncilId      Int?                 @map("original_council_id")
+  supplementaryCouncilId Int?                 @map("supplementary_council_id")
+  reason                 String               @db.Text
+  evidenceUrl            String?              @map("evidence_url")
+  status                 DefenseAbsenceStatus @default(PENDING)
+  reviewedById           Int?                 @map("reviewed_by_id")
+  reviewedAt             DateTime?            @map("reviewed_at")
+  reviewNote             String?              @map("review_note") @db.Text
+  rescheduledAt          DateTime?            @map("rescheduled_at")
+  createdAt              DateTime             @default(now()) @map("created_at")
+  updatedAt              DateTime             @updatedAt @map("updated_at")
+
+  registration         TopicRegistration @relation(fields: [registrationId], references: [id], onDelete: Restrict)
+  semester             Semester          @relation(fields: [semesterId], references: [id], onDelete: Restrict)
+  student              User              @relation("DefenseAbsenceStudent", fields: [studentId], references: [id], onDelete: Restrict)
+  reviewedBy           User?             @relation("DefenseAbsenceReviewer", fields: [reviewedById], references: [id], onDelete: SetNull)
+  originalCouncil      Council?          @relation("DefenseAbsenceOriginalCouncil", fields: [originalCouncilId], references: [id], onDelete: SetNull)
+  supplementaryCouncil Council?          @relation("DefenseAbsenceSupplementaryCouncil", fields: [supplementaryCouncilId], references: [id], onDelete: SetNull)
+
+  @@index([registrationId, status])
+  @@index([semesterId, status])
+  @@index([studentId])
+  @@map("defense_absence_requests")
+}
+
+model DefenseGradeAppeal {
+  id                          Int                      @id @default(autoincrement())
+  registrationId              Int                      @map("registration_id")
+  semesterId                  Int                      @map("semester_id")
+  studentId                   Int                      @map("student_id")
+  publishedScoreSnapshot      Float?                   @map("published_score_snapshot")
+  reason                      String                   @db.Text
+  evidenceUrl                 String?                  @map("evidence_url")
+  status                      DefenseGradeAppealStatus @default(PENDING)
+  academicAffairsReviewedById Int?                     @map("academic_affairs_reviewed_by_id")
+  academicAffairsNote         String?                  @map("academic_affairs_note") @db.Text
+  academicAffairsReviewedAt   DateTime?                @map("academic_affairs_reviewed_at")
+  finalReviewedById           Int?                     @map("final_reviewed_by_id")
+  finalReviewedAt             DateTime?                @map("final_reviewed_at")
+  finalDecisionNote           String?                  @map("final_decision_note") @db.Text
+  updatedScoreSnapshot        Float?                   @map("updated_score_snapshot")
+  createdAt                   DateTime                 @default(now()) @map("created_at")
+  updatedAt                   DateTime                 @updatedAt @map("updated_at")
+
+  registration              TopicRegistration @relation(fields: [registrationId], references: [id], onDelete: Restrict)
+  semester                  Semester          @relation(fields: [semesterId], references: [id], onDelete: Restrict)
+  student                   User              @relation("GradeAppealStudent", fields: [studentId], references: [id], onDelete: Restrict)
+  academicAffairsReviewedBy User?             @relation("GradeAppealAcademicReviewer", fields: [academicAffairsReviewedById], references: [id], onDelete: SetNull)
+  finalReviewedBy           User?             @relation("GradeAppealFinalReviewer", fields: [finalReviewedById], references: [id], onDelete: SetNull)
+
+  @@index([registrationId, status])
+  @@index([semesterId, status])
+  @@index([studentId])
+  @@map("defense_grade_appeals")
 }
 
 
