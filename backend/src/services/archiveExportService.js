@@ -475,6 +475,7 @@ async function writeArchiveZipToStream({
         outputStream.on('close', succeed);
         outputStream.on('finish', succeed);
     });
+    completionPromise.catch(() => {});
 
     archive.pipe(outputStream);
 
@@ -683,6 +684,7 @@ async function processArchiveExportJob(jobId, options = {}) {
     const db = options.db || prismaClient;
     const storage = options.storageAdapter || defaultStorageAdapter;
     const tempZipPath = path.join(os.tmpdir(), `archive_export_${sanitizeFolderSegment(jobId, 'job')}_${Date.now()}.zip`);
+    let fileWriteStream = null;
 
     try {
         const job = await db.archiveExportJob.findUnique({ where: { id: jobId } });
@@ -717,7 +719,7 @@ async function processArchiveExportJob(jobId, options = {}) {
             : VALID_EXPORT_DOCUMENT_TYPES;
         const includeManifestExcel = filterPayload.includeManifestExcel !== false;
 
-        const fileWriteStream = fs.createWriteStream(tempZipPath);
+        fileWriteStream = fs.createWriteStream(tempZipPath);
         await writeArchiveZipToStream({
             rows,
             semesterCode,
@@ -812,6 +814,9 @@ async function processArchiveExportJob(jobId, options = {}) {
         }
         return null;
     } finally {
+        if (fileWriteStream && !fileWriteStream.destroyed) {
+            fileWriteStream.destroy();
+        }
         await fs.promises.unlink(tempZipPath).catch(() => {});
     }
 }
@@ -1029,7 +1034,8 @@ async function getExportJobStatus({ jobId, user }, options = {}) {
     }
 
     let downloadUrl = null;
-    if (job.status === 'COMPLETED' && job.resultAsset?.objectKey) {
+    const isNotExpired = !job.expiresAt || new Date(job.expiresAt).getTime() > Date.now();
+    if (job.status === 'COMPLETED' && isNotExpired && job.resultAsset?.objectKey) {
         const signed = await storage.createSignedUrl({
             bucket: mapEnumToBucket(job.resultAsset.bucket),
             objectKey: job.resultAsset.objectKey,

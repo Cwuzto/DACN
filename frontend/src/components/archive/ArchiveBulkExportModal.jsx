@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
     Alert,
     Button,
@@ -51,6 +51,7 @@ export default function ArchiveBulkExportModal({
     const [errorMessage, setErrorMessage] = useState('');
     const [initialAsyncJob, setInitialAsyncJob] = useState(null);
     const [jobCreatedAtMs, setJobCreatedAtMs] = useState(0);
+    const notifiedTerminalKeyRef = useRef(null);
 
     useEffect(() => {
         if (open) {
@@ -63,6 +64,7 @@ export default function ArchiveBulkExportModal({
             setErrorMessage('');
             setInitialAsyncJob(null);
             setJobCreatedAtMs(0);
+            notifiedTerminalKeyRef.current = null;
             setSubmitting(false);
         }
     }, [open, defaultScope, councilId, selectedRegistrationIds.length]);
@@ -97,10 +99,15 @@ export default function ArchiveBulkExportModal({
 
     useEffect(() => {
         const status = jobPollQuery.data?.status;
+        const jobId = jobPollQuery.data?.jobId || jobPollQuery.data?.id || activeJobId;
         if (status && ['COMPLETED', 'FAILED', 'EXPIRED'].includes(status)) {
-            onJobCreated?.(jobPollQuery.data);
+            const terminalKey = `${jobId}:${status}`;
+            if (notifiedTerminalKeyRef.current !== terminalKey) {
+                notifiedTerminalKeyRef.current = terminalKey;
+                onJobCreated?.(jobPollQuery.data);
+            }
         }
-    }, [jobPollQuery.data, onJobCreated]);
+    }, [jobPollQuery.data, activeJobId, onJobCreated]);
 
     const handleStartExport = async () => {
         if (!documentTypes.length) {

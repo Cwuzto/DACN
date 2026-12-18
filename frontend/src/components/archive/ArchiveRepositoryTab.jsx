@@ -252,6 +252,10 @@ export default function ArchiveRepositoryTab({
         }
     }, [exportJobsQuery]);
 
+    const handleJobCreated = useCallback(() => {
+        exportJobsQuery.refetch();
+    }, [exportJobsQuery.refetch]);
+
     const openBulkExportModal = (scopeMode) => {
         setBulkDefaultScope(scopeMode);
         setBulkModalOpen(true);
@@ -671,7 +675,7 @@ export default function ArchiveRepositoryTab({
                 selectedRegistrationIds={selectedRowKeys}
                 estimatedTotalCount={totalCount}
                 onClose={() => setBulkModalOpen(false)}
-                onJobCreated={() => exportJobsQuery.refetch()}
+                onJobCreated={handleJobCreated}
             />
 
             {/* Export Jobs History Drawer */}

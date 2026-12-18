@@ -1654,7 +1654,7 @@ async function reopenArchiveWindow(input, options = {}) {
                         changedById: actorId,
                         reason: `Mở lại cửa sổ lưu chiểu: ${trimmedReason}`,
                     },
-                }).catch(() => {});
+                });
             }
         }
 

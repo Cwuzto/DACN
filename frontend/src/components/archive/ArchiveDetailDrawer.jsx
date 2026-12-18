@@ -500,7 +500,7 @@ export default function ArchiveDetailDrawer({
                     </Popconfirm>
                 )}
 
-                {(canManageArchiveWindow || canReviewAcademicAffairs) && !isCompleted && (
+                {canManageArchiveWindow && !isCompleted && (
                     <Button
                         icon={<ClockCircleOutlined />}
                         disabled={actionLoading}

@@ -72,7 +72,7 @@ const ManualReviewModal = ({ open, caseItem, canResolve = true, onClose, onSucce
                     showIcon
                     icon={<ExclamationCircleOutlined />}
                     title="Hồ sơ được đưa vào hàng đợi kiểm toán tự động"
-                    description="Dữ liệu chuyển đổi từ hệ thống cũ cần Quản trị viên xác nhận tính hợp lệ trước khi cấp phiên bản chính sách học vụ chuẩn."
+                    description="Dữ liệu chuyển đổi từ hệ thống cũ cần Viện trưởng xác nhận tính hợp lệ trước khi cấp phiên bản chính sách học vụ chuẩn."
                 />
 
                 <Descriptions bordered size="small" column={{ xs: 1, sm: 2 }}>
