@@ -332,7 +332,12 @@ describe('BM03 & BM04 GVHD respond-more-info workflow', () => {
 
             expect(mockInstituteDefenseReview.updateMany).toHaveBeenCalledWith(
                 expect.objectContaining({
-                    where: expect.objectContaining({ id: defenseReviewId }),
+                    where: {
+                        id: defenseReviewId,
+                        status: 'PENDING_INSTITUTE_REVIEW',
+                        decision: 'REQUEST_MORE_INFO',
+                        moreInfoResponseNote: null,
+                    },
                     data: expect.objectContaining({
                         status: 'PENDING_INSTITUTE_REVIEW',
                         decision: 'MORE_INFO_RESPONDED',
@@ -442,6 +447,42 @@ describe('BM03 & BM04 GVHD respond-more-info workflow', () => {
 
             expect(res.status).toBe(400);
             expect(mockInstituteDefenseReview.updateMany).not.toHaveBeenCalled();
+        });
+
+        it('409: concurrent/stale updateMany guard rejects when another request already responded (count === 0) without writing AuditLog or Notification', async () => {
+            const token = authAs(advisorUser);
+            mockInstituteDefenseReview.findUnique.mockResolvedValueOnce({
+                id: defenseReviewId,
+                bm04EvaluationId: 901,
+                registrationId: bm04Registration.id,
+                status: 'PENDING_INSTITUTE_REVIEW',
+                decision: 'REQUEST_MORE_INFO',
+                moreInfoRequestedById: 901,
+                moreInfoResponseNote: null,
+                registration: bm04Registration,
+            });
+            mockInstituteDefenseReview.updateMany.mockResolvedValueOnce({ count: 0 });
+
+            const res = await request(app)
+                .post(`/api/bm04/defense-reviews/${defenseReviewId}/respond-more-info`)
+                .set('Authorization', token)
+                .send({ responseNote: 'Phản hồi bổ sung hợp lệ bị xung đột đồng thời.' });
+
+            expect(res.status).toBe(409);
+            expect(res.body.success).toBe(false);
+            expect(res.body.code).toBe('INVALID_STATUS');
+            expect(mockInstituteDefenseReview.updateMany).toHaveBeenCalledWith(
+                expect.objectContaining({
+                    where: {
+                        id: defenseReviewId,
+                        status: 'PENDING_INSTITUTE_REVIEW',
+                        decision: 'REQUEST_MORE_INFO',
+                        moreInfoResponseNote: null,
+                    },
+                }),
+            );
+            expect(mockAuditLog.create).not.toHaveBeenCalled();
+            expect(mockNotification.createMany).not.toHaveBeenCalled();
         });
     });
 });

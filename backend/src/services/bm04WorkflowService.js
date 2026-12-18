@@ -862,11 +862,15 @@ async function respondMoreInfoForDefenseReview(input, options = {}) {
             );
         }
 
+        const updateWhere = {
+            id: revId,
+            status: review.status,
+            decision: review.decision ?? null,
+            ...(review.status === 'PENDING_INSTITUTE_REVIEW' ? { moreInfoResponseNote: null } : {}),
+        };
+
         const updateRes = await tx.instituteDefenseReview.updateMany({
-            where: {
-                id: revId,
-                status: review.status,
-            },
+            where: updateWhere,
             data: {
                 status: 'PENDING_INSTITUTE_REVIEW',
                 decision: 'MORE_INFO_RESPONDED',
