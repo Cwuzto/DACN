@@ -4,7 +4,46 @@
  * Đọc từ FEATURE_POLICIES, loại bỏ hoàn toàn bypass theo Role và synthetic permission injection.
  */
 
-import { FEATURE_POLICIES, FEATURE_POLICY_LIST, NAVIGATION_GROUPS } from './featurePolicies.js';
+import {
+    FEATURE_POLICIES,
+    FEATURE_POLICY_LIST,
+    NAVIGATION_GROUPS,
+    buildFeaturePolicies,
+    isProdEnvironment,
+} from './featurePolicies.js';
+
+const ACADEMIC_GOVERNANCE_PERMISSIONS = new Set([
+    'INSTITUTE_OPERATIONS_VIEW',
+    'ARCHIVE_ACADEMIC_AFFAIRS_REVIEW',
+    'ARCHIVE_WINDOW_MANAGE',
+    'MANUAL_REVIEW_VIEW',
+    'MANUAL_REVIEW_RESOLVE',
+    'VIEW_BM02_REVIEWS',
+    'BM02_REVIEW',
+    'BM02_DEPARTMENT_SIGN',
+    'BM03_STOP_REVIEW',
+    'BM04_REVIEW',
+    'BM04_REJECTION_REVIEW',
+    'SIGNATURE_APPEAL_REVIEW',
+    'VIEW_TOPIC_ASSIGNMENT_DECISIONS',
+    'VIEW_ASSIGNMENT_DECISIONS',
+    'PROJECT_ASSIGNMENT_PUBLISH',
+    'TOPIC_ASSIGNMENT_DECISION_ISSUE',
+    'BM02A_FINAL_APPROVE',
+    'TITLE_ADJUSTMENT_APPENDIX_ISSUE',
+    'DECISION_AMENDMENT_SIGN',
+    'VIEW_CLEARANCE_CERTIFICATES',
+    'CLEARANCE_CERTIFICATE_SIGN',
+    'VIEW_DEFENSE_RESULTS_APPROVAL',
+    'VIEW_DEFENSE_RESULT_APPROVALS',
+    'DEFENSE_RESULT_APPROVE',
+    'VIEW_DEFENSE_ASSIGNMENTS',
+    'VIEW_RESULT_PUBLICATIONS',
+    'RESULT_PUBLICATION_PUBLISH',
+    'VIEW_ACADEMIC_DELEGATIONS',
+    'ACADEMIC_DELEGATION_MANAGE',
+    'PERMISSION_ASSIGN_ACADEMIC',
+]);
 
 /**
  * Trích xuất tập quyền hiệu lực có tính đến phạm vi ủy quyền (Scoped Delegation).
@@ -111,18 +150,26 @@ function checkAssignment(assignment, user, permSet, context = {}) {
 }
 
 /**
- * Kiểm tra quyền xem một tính năng (Feature).
+ * Đánh giá quyền truy cập một policy cụ thể cho user trong ngữ cảnh hiện tại.
+ * Cho phép tài khoản ADMIN có quyền điều hành học vụ truy cập các policy thuộc workspace 'lecturer' (như /lecturer/institute).
  *
  * @param {object} user - User object hoặc context
- * @param {string} featureKey - Khóa tính năng trong FEATURE_POLICIES
- * @param {object} [context={}] - Ngữ cảnh lọc UI ({ semesterId, department })
+ * @param {object|string} policyOrKey - Policy object hoặc featureKey
+ * @param {object} [context={}] - Ngữ cảnh lọc UI ({ semesterId, department, isProd })
  * @returns {boolean}
  */
-export function canViewFeature(user, featureKey, context = {}) {
+export function evaluatePolicy(user, policyOrKey, context = {}) {
     if (!user) return false;
 
-    const policy = FEATURE_POLICIES[featureKey];
+    const policy = typeof policyOrKey === 'string'
+        ? FEATURE_POLICIES[policyOrKey]
+        : policyOrKey;
     if (!policy) return false;
+
+    const isProd = context.isProd ?? isProdEnvironment();
+    if (policy.devOnly && isProd) {
+        return false;
+    }
 
     // Phân tách không gian làm việc giữa Sinh viên và Giảng viên / Quản trị viên
     const role = user.role;
@@ -130,9 +177,6 @@ export function canViewFeature(user, featureKey, context = {}) {
         return false;
     }
     if (role && role !== 'STUDENT' && policy.workspace === 'student') {
-        return false;
-    }
-    if (role === 'ADMIN' && policy.workspace === 'lecturer') {
         return false;
     }
 
@@ -148,6 +192,13 @@ export function canViewFeature(user, featureKey, context = {}) {
     }
 
     const permSet = getEffectivePermissions(user, context);
+
+    if (role === 'ADMIN' && policy.workspace === 'lecturer') {
+        const hasAcademicGovernance = Array.from(permSet).some((p) => ACADEMIC_GOVERNANCE_PERMISSIONS.has(p));
+        if (!hasAcademicGovernance) {
+            return false;
+        }
+    }
 
     // Kiểm tra điều kiện gán vai trò / hội đồng
     if (!checkAssignment(policy.assignment, user, permSet, context)) {
@@ -167,6 +218,18 @@ export function canViewFeature(user, featureKey, context = {}) {
     }
 
     return true;
+}
+
+/**
+ * Kiểm tra quyền xem một tính năng (Feature).
+ *
+ * @param {object} user - User object hoặc context
+ * @param {string} featureKey - Khóa tính năng trong FEATURE_POLICIES
+ * @param {object} [context={}] - Ngữ cảnh lọc UI ({ semesterId, department })
+ * @returns {boolean}
+ */
+export function canViewFeature(user, featureKey, context = {}) {
+    return evaluatePolicy(user, featureKey, context);
 }
 
 /**
@@ -234,13 +297,17 @@ export function getVisibleNavigation(permissionsInput, context = {}) {
         userObject = { ...userObject, ...extra };
     }
 
-    const policies = Object.values(FEATURE_POLICIES);
+    const policies = Object.values(
+        context && typeof context.isProd === 'boolean'
+            ? buildFeaturePolicies({ isProd: context.isProd })
+            : FEATURE_POLICIES
+    );
     const visibleItems = [];
 
     for (const policy of policies) {
         if (!policy.menu) continue;
 
-        if (canViewFeature(userObject, policy.key, context)) {
+        if (evaluatePolicy(userObject, policy, context)) {
             visibleItems.push({
                 key: policy.key,
                 label: policy.menu.label,

@@ -106,7 +106,7 @@ describe('Task 3: Unified Capability Resolver Unit Tests', () => {
                         permissionGroup: {
                             code: 'CUSTOM_GROUP',
                             permissions: [
-                                { permission: { code: 'VIEW_ALL_TOPICS' } }, // alias của TOPIC_REVIEW
+                                { permission: { code: 'VIEW_RUBRIC_CONFIG' } }, // alias của RUBRIC_MANAGE
                                 { permission: { code: 'VIEW_NOTIFICATIONS' } }, // alias của NOTIFICATION_MANAGE
                                 { permission: { code: 'USER_MANAGE' } }, // canonical
                             ],
@@ -119,10 +119,10 @@ describe('Task 3: Unified Capability Resolver Unit Tests', () => {
 
             const identity = await resolveUserCapabilities({ userId: 3, db: mockPrisma, bypassCache: true });
 
-            expect(identity.basePermissions).toContain('TOPIC_REVIEW');
+            expect(identity.basePermissions).toContain('RUBRIC_MANAGE');
             expect(identity.basePermissions).toContain('NOTIFICATION_MANAGE');
             expect(identity.basePermissions).toContain('USER_MANAGE');
-            expect(identity.basePermissions).not.toContain('VIEW_ALL_TOPICS');
+            expect(identity.basePermissions).not.toContain('VIEW_RUBRIC_CONFIG');
             expect(identity.basePermissions).not.toContain('VIEW_NOTIFICATIONS');
         });
     });

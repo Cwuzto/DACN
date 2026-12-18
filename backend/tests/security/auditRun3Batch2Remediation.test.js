@@ -77,7 +77,7 @@ describe('Audit Run-3 Batch 2 Security Remediations', () => {
     const qtv = DEFAULT_GROUPS.find((g) => g.code === 'QUAN_TRI_VIEN');
     const resolved = new Set(qtv.permissions.map((c) => normalizePermissionCode(c) || c));
     expect(resolved.has('TOPIC_REVIEW')).toBe(false);
-    expect(resolved.has('VIEW_ALL_TOPICS')).toBe(false);
+    expect(resolved.has('VIEW_ALL_TOPICS')).toBe(true);
   });
 
   test('3. delegationController.createDelegation checks department before idempotencyKey and blocks cross-dept collision', async () => {

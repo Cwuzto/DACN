@@ -61,33 +61,39 @@ describe('Integration - RBAC Realignment & User Update Anti-Escalation (Task 1)'
     });
 
     describe('1. RBAC Group Re-alignment Invariants', () => {
-        test('QUAN_TRI_VIEN group contains no academic protected permissions except explicit operational RUBRIC_LOCK', () => {
+        test('QUAN_TRI_VIEN group contains no academic protected permissions (including RUBRIC_LOCK)', () => {
             const techAdminGroup = DEFAULT_GROUPS.find((g) => g.code === 'QUAN_TRI_VIEN');
             expect(techAdminGroup).toBeDefined();
+            expect(techAdminGroup.permissions).not.toContain('RUBRIC_LOCK');
+            expect(techAdminGroup.permissions).not.toContain('MANUAL_REVIEW_RESOLVE');
 
             const violating = techAdminGroup.permissions.filter((p) =>
-                ACADEMIC_PROTECTED_PERMISSIONS.includes(p) && p !== 'RUBRIC_LOCK'
+                ACADEMIC_PROTECTED_PERMISSIONS.includes(p)
             );
             expect(violating).toEqual([]);
         });
 
-        test('GIAO_VU and VIEN_TRUONG groups retain academic review and lock permissions', () => {
+        test('GIAO_VU retains academic affairs review & scorebook return while VIEN_TRUONG retains RUBRIC_LOCK', () => {
             const giaoVuGroup = DEFAULT_GROUPS.find((g) => g.code === 'GIAO_VU');
             const vienTruongGroup = DEFAULT_GROUPS.find((g) => g.code === 'VIEN_TRUONG');
 
             expect(giaoVuGroup).toBeDefined();
             expect(vienTruongGroup).toBeDefined();
 
-            const expectedAcademicPerms = [
-                'RUBRIC_LOCK',
+            const sharedAcademicPerms = [
                 'DEFENSE_SCOREBOOK_RETURN',
                 'ARCHIVE_ACADEMIC_AFFAIRS_REVIEW',
+                'ARCHIVE_WINDOW_MANAGE',
             ];
 
-            for (const perm of expectedAcademicPerms) {
+            for (const perm of sharedAcademicPerms) {
                 expect(giaoVuGroup.permissions).toContain(perm);
                 expect(vienTruongGroup.permissions).toContain(perm);
             }
+
+            expect(giaoVuGroup.permissions).not.toContain('RUBRIC_LOCK');
+            expect(vienTruongGroup.permissions).toContain('RUBRIC_LOCK');
+            expect(vienTruongGroup.permissions).toContain('MANUAL_REVIEW_RESOLVE');
         });
     });
 

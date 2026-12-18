@@ -36,9 +36,9 @@ flowchart TD
 | **1. STUDENT** | `STUDENT` | `role: 'STUDENT'` | Đăng ký đề tài, nộp đề cương BM01, nộp báo cáo BM02, ký biên bản BM03/BM04, nộp hồ sơ lưu chiểu 2 giai đoạn, tra cứu điểm. |
 | **2. GVHD** | `LECTURER` | `role: 'LECTURER'` | Đề xuất đề tài, tiếp nhận SV hướng dẫn, chấm điểm tiến độ, lập biên bản BM03, ký BM04, thẩm định lưu chiểu Giai đoạn 1. |
 | **2b. GVHD (Hội Đồng)** | `LECTURER` | Phân công `CHAIRMAN` / `SECRETARY` / `MEMBER` | Thẩm định đề cương (HĐ Đề cương), chấm điểm bảo vệ khóa luận BM05 (Ủy viên HĐ), tổng hợp điểm (Thư ký HĐ), phê duyệt lịch họp (Chủ tịch HĐ). |
-| **3. GIAO_VU** | `ADMIN` / `LECTURER` | Nhóm quyền `GIAO_VU` (30 quyền) | Theo dõi BM02, ban hành Phụ lục điều chỉnh tên (`TITLE_ADJUSTMENT_APPENDIX_ISSUE`), xem phê duyệt/công bố kết quả, duyệt lưu chiểu vòng 2 (`ARCHIVE_ACADEMIC_AFFAIRS_REVIEW`), hoàn trả sổ điểm (`DEFENSE_SCOREBOOK_RETURN`). |
-| **4. VIEN_TRUONG** | `LECTURER` / `ADMIN` | Nhóm quyền `VIEN_TRUONG` (71 quyền, bao gồm quyền GVHD) | Phê duyệt kết quả bảo vệ (`DEFENSE_RESULT_APPROVE`), công bố kết quả học kỳ (`RESULT_PUBLICATION_PUBLISH`), ký BM02/BM02-A cấp Viện, ban hành QĐ giao đề tài, quản lý ủy quyền (`PERMISSION_ASSIGN_ACADEMIC`), ký Giấy xác nhận hoàn thành (`CLEARANCE_CERTIFICATE_SIGN`). |
-| **5. QUAN_TRI_VIEN** | `ADMIN` | Nhóm quyền `QUAN_TRI_VIEN` (31 quyền) | Quản trị người dùng, nhập Excel, nhóm quyền RBAC, đợt đồ án, danh mục, quản lý & khóa Rubric (`RUBRIC_MANAGE`, `RUBRIC_LOCK`), lập Hội đồng Đề cương/Bảo vệ & xếp ca, quản trị cổng thông tin. **Không được chấm điểm hay phê duyệt điểm thay Viện trưởng/Hội đồng**. |
+| **3. GIAO_VU** | `ADMIN` / `LECTURER` | Nhóm quyền `GIAO_VU` (31 quyền) | Theo dõi BM02, thành lập Hội đồng Đề cương/Bảo vệ (`OUTLINE_COUNCIL_MANAGE`, `DEFENSE_COUNCIL_MANAGE`), gán môn (`ENROLLMENT_MANAGE`), ban hành Phụ lục điều chỉnh tên (`TITLE_ADJUSTMENT_APPENDIX_ISSUE`), xem phê duyệt/công bố kết quả, duyệt lưu chiểu vòng 2 (`ARCHIVE_ACADEMIC_AFFAIRS_REVIEW`), quản lý cửa sổ nộp & xuất lưu chiểu (`ARCHIVE_WINDOW_MANAGE`, `ARCHIVE_EXPORT`), xem thẩm định thủ công (`MANUAL_REVIEW_VIEW`), hoàn trả sổ điểm (`DEFENSE_SCOREBOOK_RETURN`). **Không được** duyệt đề cương (`OUTLINE_APPROVE`), duyệt đề tài (`TOPIC_REVIEW`), ban hành QĐ giao đề tài (`PROJECT_ASSIGNMENT_PUBLISH`), khóa Rubric (`RUBRIC_LOCK`) hay giải quyết ca thẩm định thủ công (`MANUAL_REVIEW_RESOLVE`). |
+| **4. VIEN_TRUONG** | `LECTURER` / `ADMIN` | Nhóm quyền `VIEN_TRUONG` (75 quyền, bao gồm quyền GVHD) | Phê duyệt kết quả bảo vệ (`DEFENSE_RESULT_APPROVE`), công bố kết quả học kỳ (`RESULT_PUBLICATION_PUBLISH`), khóa bất biến Rubric (`RUBRIC_LOCK`), ký BM02/BM02-A cấp Viện, ban hành QĐ giao đề tài (`PROJECT_ASSIGNMENT_PUBLISH`), giải quyết ca thẩm định thủ công (`MANUAL_REVIEW_RESOLVE`), quản lý cửa sổ & xuất lưu chiểu (`ARCHIVE_WINDOW_MANAGE`, `ARCHIVE_EXPORT`), quản lý ủy quyền (`PERMISSION_ASSIGN_ACADEMIC`), ký Giấy xác nhận hoàn thành (`CLEARANCE_CERTIFICATE_SIGN`). |
+| **5. QUAN_TRI_VIEN** | `ADMIN` | Nhóm quyền `QUAN_TRI_VIEN` (32 quyền) | Quản trị người dùng, nhập Excel, nhóm quyền RBAC, đợt đồ án, danh mục, quản lý Rubric (`RUBRIC_MANAGE`), lập Hội đồng Đề cương/Bảo vệ & xếp ca, xem danh mục đề tài (`VIEW_ALL_TOPICS`), xem hàng đợi thẩm định thủ công (`MANUAL_REVIEW_VIEW`), xuất gói lưu chiểu (`ARCHIVE_EXPORT`), quản trị cổng thông tin. **Không được khóa Rubric (`RUBRIC_LOCK`), không được giải quyết thẩm định thủ công (`MANUAL_REVIEW_RESOLVE`), không được chấm điểm hay phê duyệt điểm thay Viện trưởng/Hội đồng**. |
 
 ---
 
@@ -54,17 +54,18 @@ flowchart TD
 | **Hướng dẫn & tiến độ** | `mentored-students` | `/lecturer/approvals` | ✗ | **✓** | **✓** | ✗ | ✗ | ✗ |
 | | `progress-checkpoints`| `/lecturer/progress` | ✗ | **✓** | **✓** | ✗ | ✗ | ✗ |
 | **Thẩm định & quyết định**| `outline-reviews` | `/lecturer/outline-evaluations` | ✗ | ✗ | **✓** (HĐ Đề cương) | ✗ | **✓** (nếu thuộc HĐ) | ✗ |
-| **Hội đồng & bảo vệ** | `outline-councils` | `/admin/outline-councils` | ✗ | ✗ | ✗ | ✗ | ✗ | **✓** |
-| | `defense-councils` | `/admin/defense-councils` | ✗ | ✗ | ✗ | ✗ | ✗ | **✓** |
+| **Hội đồng & bảo vệ** | `outline-councils` | `/admin/outline-councils` | ✗ | ✗ | ✗ | **✓** | **✓** | **✓** |
+| | `defense-councils` | `/admin/defense-councils` | ✗ | ✗ | ✗ | **✓** | **✓** | **✓** |
 | | `defense-grading` | `/lecturer/grading` | ✗ | ✗ | **✓** (HĐ Bảo vệ) | ✗ | **✓** (nếu thuộc HĐ) | ✗ |
 | | `defense-lock` | `/admin/grading` | ✗ | ✗ | ✗ | **✓** (xem) | **✓** | **✓** (xem) |
 | **Kết quả & công bố** | `defense-result-approvals` | `/admin/grading?tab=approvals` | ✗ | ✗ | ✗ | **✓** (xem) | **✓** | ✗ |
 | | `result-publications` | `/admin/grading?tab=publish` | ✗ | ✗ | ✗ | **✓** (xem) | **✓** | **✓** (xem) |
-| | `rubric-config` | `/admin/rubric-management` | ✗ | ✗ | ✗ | **✓** (khóa) | **✓** | **✓** |
+| | `rubric-config` | `/admin/rubric-management` | ✗ | ✗ | ✗ | **✓** (quản trị) | **✓** (quản trị + khóa) | **✓** (quản trị) |
 | **Quản trị học vụ** | `project-periods` | `/admin/project-periods` | ✗ | ✗ | ✗ | ✗ | ✗ | **✓** |
-| | `project-enrollments`| `/admin/project-enrollments` | ✗ | ✗ | ✗ | ✗ | ✗ | **✓** |
-| | `all-topics` | `/admin/topics` | ✗ | ✗ | ✗ | **✓** | **✓** | **✓** |
-| | `project-oversight` | `/admin/oversight` | ✗ | ✗ | ✗ | ✗ | **✓** | **✓** |
+| | `project-enrollments`| `/admin/project-enrollments` | ✗ | ✗ | ✗ | **✓** | **✓** | **✓** |
+| | `all-topics` | `/admin/topics` | ✗ | ✗ | ✗ | **✓** (xem) | **✓** | **✓** (xem) |
+| | `project-oversight` | `/admin/oversight` | ✗ | ✗ | ✗ | **✓** | **✓** | **✓** |
+| | `manual-review` | `/admin/oversight?tab=manual` | ✗ | ✗ | ✗ | **✓** (xem) | **✓** (xem + giải quyết) | **✓** (xem) |
 | | `academic-reports` | `/admin/reports` | ✗ | ✗ | ✗ | ✗ | **✓** | **✓** |
 | **Quản trị hệ thống** | `users` | `/admin/users` | ✗ | ✗ | ✗ | ✗ | ✗ | **✓** |
 | | `permissions` | `/admin/permissions` | ✗ | ✗ | ✗ | ✗ | ✗ | **✓** |
@@ -133,6 +134,10 @@ flowchart LR
 
 | Chức Năng | Capability | QUAN_TRI_VIEN | GIAO_VU | VIEN_TRUONG | Giảng Viên / SV |
 | :--- | :--- | :---: | :---: | :---: | :---: |
+| Xem hàng đợi & chi tiết thẩm định thủ công (`GET /api/manual-review-cases*`) | `MANUAL_REVIEW_VIEW` | **✓** | **✓** | **✓** | ✗ |
+| Giải quyết & chuẩn hóa ca thẩm định (`POST /api/manual-review-cases/:id/resolve`) | `MANUAL_REVIEW_RESOLVE` | ✗ | ✗ | **✓** | ✗ |
+| Quản lý cửa sổ nộp lưu chiểu | `ARCHIVE_WINDOW_MANAGE` | ✗ | **✓** | **✓** | ✗ |
+| Xuất gói hồ sơ lưu chiểu (ZIP) | `ARCHIVE_EXPORT` | **✓** | **✓** | **✓** | ✗ |
 | Thêm người dùng mới | `USER_MANAGE` | **✓** | ✗ | ✗ | ✗ |
 | Khóa / Mở khóa người dùng | `USER_MANAGE` | **✓** | ✗ | ✗ | ✗ |
 | Nhập danh sách tài khoản Excel | `USER_IMPORT` | **✓** | ✗ | ✗ | ✗ |

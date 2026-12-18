@@ -61,26 +61,35 @@ describe('Integration - Manual Review Cases Routes', () => {
         process.env.JWT_SECRET = 'manual-review-secret';
         jwt.verify.mockImplementation((token) => {
             if (token === 'admin-token') return { userId: 1, role: 'ADMIN' };
+            if (token === 'giao-vu-token') return { userId: 2, role: 'LECTURER' };
+            if (token === 'vien-truong-token') return { userId: 3, role: 'LECTURER' };
             if (token === 'student-token') return { userId: 10, role: 'STUDENT' };
             if (token === 'lecturer-token') return { userId: 20, role: 'LECTURER' };
             throw new Error('invalid token');
         });
         prisma.user.findUnique.mockImplementation(async ({ where }) => {
-            if (where.id === 1) return buildUser(1, 'ADMIN', ['PROJECT_OVERSIGHT_MANAGE']);
+            if (where.id === 1) return buildUser(1, 'ADMIN', ['PROJECT_OVERSIGHT_MANAGE', 'MANUAL_REVIEW_VIEW']);
+            if (where.id === 2) return buildUser(2, 'LECTURER', ['MANUAL_REVIEW_VIEW']);
+            if (where.id === 3) return buildUser(3, 'LECTURER', ['MANUAL_REVIEW_VIEW', 'MANUAL_REVIEW_RESOLVE']);
             if (where.id === 10) return buildUser(10, 'STUDENT');
             if (where.id === 20) return buildUser(20, 'LECTURER');
             return null;
         });
     });
 
-    test('chặn người dùng không phải ADMIN truy cập danh sách', async () => {
+    test('chặn người dùng không có quyền xem truy cập danh sách', async () => {
         const res = await request(app)
             .get('/api/manual-review-cases')
             .set('Authorization', 'Bearer student-token');
         expect(res.status).toBe(403);
+
+        const lecturerRes = await request(app)
+            .get('/api/manual-review-cases')
+            .set('Authorization', 'Bearer lecturer-token');
+        expect(lecturerRes.status).toBe(403);
     });
 
-    test('ADMIN lấy danh sách hồ sơ cần thẩm định thủ công thành công', async () => {
+    test('ADMIN và GIAO_VU có MANUAL_REVIEW_VIEW lấy danh sách hồ sơ cần thẩm định thủ công thành công', async () => {
         prisma.manualReviewCase.findMany.mockResolvedValue([
             { id: 1, status: 'OPEN', reasonCodes: ['LEGACY_BYPASS_EVIDENCE'], registration: { id: 101 } },
         ]);
@@ -94,9 +103,15 @@ describe('Integration - Manual Review Cases Routes', () => {
         expect(res.body.success).toBe(true);
         expect(res.body.data.cases).toHaveLength(1);
         expect(res.body.data.pagination.total).toBe(1);
+
+        const gvRes = await request(app)
+            .get('/api/manual-review-cases?status=OPEN')
+            .set('Authorization', 'Bearer giao-vu-token');
+        expect(gvRes.status).toBe(200);
+        expect(gvRes.body.success).toBe(true);
     });
 
-    test('ADMIN xem chi tiết một ca thẩm định', async () => {
+    test('ADMIN xem chi tiết một ca thẩm định với MANUAL_REVIEW_VIEW', async () => {
         prisma.manualReviewCase.findUnique.mockResolvedValue({
             id: 1,
             status: 'OPEN',
@@ -112,7 +127,25 @@ describe('Integration - Manual Review Cases Routes', () => {
         expect(res.body.data.id).toBe(1);
     });
 
-    test('ADMIN giải quyết ca thẩm định thủ công (RESOLVE) thành công', async () => {
+    test('ADMIN và GIAO_VU bị từ chối (403) khi resolve ca thẩm định nếu thiếu MANUAL_REVIEW_RESOLVE', async () => {
+        const adminRes = await request(app)
+            .post('/api/manual-review-cases/1/resolve')
+            .set('Authorization', 'Bearer admin-token')
+            .send({
+                resolution: 'Admin không có thẩm quyền giải quyết',
+            });
+        expect(adminRes.status).toBe(403);
+
+        const gvRes = await request(app)
+            .post('/api/manual-review-cases/1/resolve')
+            .set('Authorization', 'Bearer giao-vu-token')
+            .send({
+                resolution: 'Giáo vụ chỉ có quyền xem',
+            });
+        expect(gvRes.status).toBe(403);
+    });
+
+    test('VIEN_TRUONG có MANUAL_REVIEW_RESOLVE giải quyết ca thẩm định thủ công thành công', async () => {
         prisma.manualReviewCase.findUnique.mockResolvedValue({
             id: 1,
             status: 'OPEN',
@@ -126,7 +159,7 @@ describe('Integration - Manual Review Cases Routes', () => {
 
         const res = await request(app)
             .post('/api/manual-review-cases/1/resolve')
-            .set('Authorization', 'Bearer admin-token')
+            .set('Authorization', 'Bearer vien-truong-token')
             .send({
                 resolution: 'Đã xác minh minh chứng hợp lệ từ hệ thống cũ và gán policy',
             });
@@ -139,7 +172,7 @@ describe('Integration - Manual Review Cases Routes', () => {
                 data: expect.objectContaining({
                     status: 'RESOLVED',
                     resolution: 'Đã xác minh minh chứng hợp lệ từ hệ thống cũ và gán policy',
-                    resolvedById: 1,
+                    resolvedById: 3,
                 }),
             }),
         );

@@ -14,7 +14,7 @@ const REASON_LABELS = {
     ARCHIVE_EVIDENCE_CONFLICT: 'Mâu thuẫn trạng thái lưu chiểu số sau bảo vệ',
 };
 
-const ManualReviewModal = ({ open, caseItem, onClose, onSuccess }) => {
+const ManualReviewModal = ({ open, caseItem, canResolve = true, onClose, onSuccess }) => {
     const [form] = Form.useForm();
     const [loading, setLoading] = useState(false);
     const user = useAuthStore((state) => state.user);
@@ -110,6 +110,7 @@ const ManualReviewModal = ({ open, caseItem, onClose, onSuccess }) => {
                     >
                         <Input.TextArea
                             rows={3}
+                            disabled={!canResolve || caseItem.status === 'RESOLVED'}
                             placeholder="Ví dụ: Đã đối chiếu biên bản bảo vệ giấy tại Viện, hồ sơ đủ điều kiện công nhận điểm và gán policy chuẩn..."
                         />
                     </Form.Item>
@@ -120,6 +121,7 @@ const ManualReviewModal = ({ open, caseItem, onClose, onSuccess }) => {
                     >
                         <Select
                             allowClear
+                            disabled={!canResolve || caseItem.status === 'RESOLVED'}
                             placeholder="Giữ nguyên trạng thái hiện hành nếu hợp lệ"
                             options={[
                                 { label: 'Đang theo dõi tiến độ', value: 'IN_PROGRESS_BM03' },
@@ -133,16 +135,18 @@ const ManualReviewModal = ({ open, caseItem, onClose, onSuccess }) => {
                     </Form.Item>
 
                     <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10, marginTop: 12 }}>
-                        <Button onClick={onClose}>Hủy bỏ</Button>
-                        <Button
-                            type="primary"
-                            htmlType="submit"
-                            loading={loading}
-                            icon={<CheckCircleOutlined />}
-                            style={{ background: '#0F766E', borderColor: '#0F766E' }}
-                        >
-                            Xác nhận xử lý
-                        </Button>
+                        <Button onClick={onClose}>{canResolve && caseItem.status !== 'RESOLVED' ? 'Hủy bỏ' : 'Đóng'}</Button>
+                        {canResolve && caseItem.status !== 'RESOLVED' && (
+                            <Button
+                                type="primary"
+                                htmlType="submit"
+                                loading={loading}
+                                icon={<CheckCircleOutlined />}
+                                style={{ background: '#0F766E', borderColor: '#0F766E' }}
+                            >
+                                Xác nhận xử lý
+                            </Button>
+                        )}
                     </div>
                 </Form>
             </div>

@@ -662,6 +662,36 @@ export const PERMISSION_DEFINITIONS = Object.freeze([
         ]
     },
     {
+        "code": "ARCHIVE_WINDOW_MANAGE",
+        "label": "Quản lý cửa sổ thời gian nộp lưu chiểu",
+        "module": "REVISION",
+        "kind": "ACTION",
+        "protectedDomain": "ACADEMIC",
+        "eligibleRoles": [
+            "LECTURER"
+        ],
+        "scopeTypes": [
+            "SEMESTER",
+            "DEPARTMENT",
+            "RESOURCE"
+        ]
+    },
+    {
+        "code": "ARCHIVE_EXPORT",
+        "label": "Xuất gói hồ sơ lưu chiểu (ZIP)",
+        "module": "REVISION",
+        "kind": "ACTION",
+        "protectedDomain": "TECHNICAL",
+        "eligibleRoles": [
+            "ADMIN",
+            "LECTURER"
+        ],
+        "scopeTypes": [
+            "SEMESTER",
+            "DEPARTMENT"
+        ]
+    },
+    {
         "code": "REPORT_VIEW",
         "label": "Xem báo cáo & thống kê học vụ",
         "module": "REPORT",
@@ -785,6 +815,35 @@ export const PERMISSION_DEFINITIONS = Object.freeze([
         "protectedDomain": "TECHNICAL",
         "eligibleRoles": [
             "ADMIN",
+            "LECTURER"
+        ],
+        "scopeTypes": [
+            "SEMESTER",
+            "DEPARTMENT"
+        ]
+    },
+    {
+        "code": "MANUAL_REVIEW_VIEW",
+        "label": "Xem danh sách hồ sơ cần thẩm định thủ công",
+        "module": "ADMIN",
+        "kind": "VIEW",
+        "protectedDomain": "TECHNICAL",
+        "eligibleRoles": [
+            "ADMIN",
+            "LECTURER"
+        ],
+        "scopeTypes": [
+            "SEMESTER",
+            "DEPARTMENT"
+        ]
+    },
+    {
+        "code": "MANUAL_REVIEW_RESOLVE",
+        "label": "Giải quyết & chuẩn hóa hồ sơ thẩm định thủ công",
+        "module": "ADMIN",
+        "kind": "ACTION",
+        "protectedDomain": "ACADEMIC",
+        "eligibleRoles": [
             "LECTURER"
         ],
         "scopeTypes": [
@@ -1336,6 +1395,22 @@ export const PERMISSION_DEFINITIONS = Object.freeze([
         "scopeTypes": [
             "GLOBAL"
         ]
+    },
+    {
+        "code": "VIEW_ALL_TOPICS",
+        "label": "Xem quản lý đề tài chung (Registry)",
+        "module": "TOPIC",
+        "kind": "VIEW",
+        "protectedDomain": "TECHNICAL",
+        "eligibleRoles": [
+            "ADMIN",
+            "LECTURER"
+        ],
+        "scopeTypes": [
+            "SEMESTER",
+            "DEPARTMENT",
+            "RESOURCE"
+        ]
     }
 ]);
 
@@ -1394,8 +1469,10 @@ export const ACADEMIC_PROTECTED_PERMISSIONS = Object.freeze([
     "FINAL_DOCUMENT_REVIEW",
     "ARCHIVE_MENTOR_REVIEW",
     "ARCHIVE_ACADEMIC_AFFAIRS_REVIEW",
+    "ARCHIVE_WINDOW_MANAGE",
     "CLEARANCE_CERTIFICATE_SIGN",
     "VIEW_CLEARANCE_CERTIFICATES",
+    "MANUAL_REVIEW_RESOLVE",
     "PERMISSION_ASSIGN_ACADEMIC",
     "VIEW_ACADEMIC_DELEGATIONS"
 ]);
@@ -1422,6 +1499,8 @@ export const TECHNICAL_PERMISSIONS = Object.freeze([
     "VIEW_NOTIFICATIONS",
     "PROJECT_OVERSIGHT_MANAGE",
     "VIEW_PROJECT_OVERSIGHT",
+    "MANUAL_REVIEW_VIEW",
+    "ARCHIVE_EXPORT",
     "REPORT_VIEW",
     "VIEW_ALL_TOPICS",
     "LECTURER_DIRECTORY_VIEW",
@@ -1443,7 +1522,6 @@ export const CANONICAL_ALIAS_MAP = Object.freeze({
     "VIEW_DEFENSE_LOCK_LEDGER": "VIEW_RESULT_LOCKS",
     "VIEW_DEFENSE_RESULT_APPROVALS": "VIEW_DEFENSE_RESULTS_APPROVAL",
     "VIEW_RUBRIC_CONFIG": "RUBRIC_MANAGE",
-    "VIEW_ALL_TOPICS": "TOPIC_REVIEW",
     "VIEW_PERMISSIONS": "VIEW_PERMISSION_GROUPS",
     "VIEW_ANNOUNCEMENTS": "PUBLIC_ANNOUNCEMENT_MANAGE",
     "VIEW_NOTIFICATIONS": "NOTIFICATION_MANAGE"

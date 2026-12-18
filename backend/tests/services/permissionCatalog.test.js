@@ -230,7 +230,7 @@ describe('Permission catalog invariants & 2-tier capability foundation', () => {
     test('PERMISSION_DEFINITIONS meets canonical metadata invariants', () => {
         expect(Array.isArray(PERMISSION_DEFINITIONS)).toBe(true);
         expect(Object.isFrozen(PERMISSION_DEFINITIONS)).toBe(true);
-        expect(PERMISSION_DEFINITIONS.length).toBe(95);
+        expect(PERMISSION_DEFINITIONS.length).toBe(100);
 
         const allowedKinds = new Set(['VIEW', 'ACTION']);
         const allowedDomains = new Set(['TECHNICAL', 'ACADEMIC', 'STUDENT_BASE']);
@@ -278,17 +278,17 @@ describe('Permission catalog invariants & 2-tier capability foundation', () => {
     });
 
     test('normalizePermissionCode and isCanonicalPermissionCode handle canonical, alias, and unknown codes', () => {
-        // Canonical codes
+        // Canonical codes (including VIEW_ALL_TOPICS separated from TOPIC_REVIEW)
         expect(isCanonicalPermissionCode('TOPIC_REVIEW')).toBe(true);
         expect(normalizePermissionCode('TOPIC_REVIEW')).toBe('TOPIC_REVIEW');
+        expect(isCanonicalPermissionCode('VIEW_ALL_TOPICS')).toBe(true);
+        expect(normalizePermissionCode('VIEW_ALL_TOPICS')).toBe('VIEW_ALL_TOPICS');
         expect(isCanonicalPermissionCode('VIEW_MY_REGISTRATION')).toBe(true);
         expect(normalizePermissionCode('VIEW_MY_REGISTRATION')).toBe('VIEW_MY_REGISTRATION');
 
         // Aliases
         expect(isCanonicalPermissionCode('VIEW_MENTORED_STUDENTS')).toBe(false);
         expect(normalizePermissionCode('VIEW_MENTORED_STUDENTS')).toBe('VIEW_MENTOR_STUDENTS');
-        expect(isCanonicalPermissionCode('VIEW_ALL_TOPICS')).toBe(false);
-        expect(normalizePermissionCode('VIEW_ALL_TOPICS')).toBe('TOPIC_REVIEW');
         expect(isCanonicalPermissionCode('VIEW_RUBRIC_CONFIG')).toBe(false);
         expect(normalizePermissionCode('VIEW_RUBRIC_CONFIG')).toBe('RUBRIC_MANAGE');
         expect(isCanonicalPermissionCode('TOPIC_ASSIGNMENT_DECISION_ISSUE')).toBe(false);
@@ -310,9 +310,9 @@ describe('Permission catalog invariants & 2-tier capability foundation', () => {
         expect(canonicalDef.code).toBe('TOPIC_REVIEW');
         expect(canonicalDef.module).toBe('TOPIC');
 
-        const aliasDef = getPermissionDefinition('VIEW_ALL_TOPICS');
+        const aliasDef = getPermissionDefinition('VIEW_RUBRIC_CONFIG');
         expect(aliasDef).toBeDefined();
-        expect(aliasDef.code).toBe('TOPIC_REVIEW');
+        expect(aliasDef.code).toBe('RUBRIC_MANAGE');
 
         expect(getPermissionDefinition('VIEW_TOPICS')).toBeUndefined();
         expect(getPermissionDefinition('UNKNOWN')).toBeUndefined();

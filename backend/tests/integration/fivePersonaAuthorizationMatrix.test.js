@@ -1266,4 +1266,81 @@ describe('Five-Persona Authorization Matrix (Task 10)', () => {
             expect(adminSignRes.status).toBe(403);
         });
     });
+
+    // =========================================================================
+    // SECTION 8: TASK 2 RBAC BOUNDARIES (ADMIN / GIAO_VU / VIEN_TRUONG)
+    // =========================================================================
+    describe('8. Task 2 RBAC Boundaries across QUAN_TRI_VIEN, GIAO_VU, VIEN_TRUONG', () => {
+        it('DEFAULT_GROUPS enforces strict separation between QUAN_TRI_VIEN, GIAO_VU, and VIEN_TRUONG', () => {
+            const qtv = getGroupPermissions('QUAN_TRI_VIEN');
+            const gv = getGroupPermissions('GIAO_VU');
+            const vt = getGroupPermissions('VIEN_TRUONG');
+
+            expect(qtv).not.toContain('RUBRIC_LOCK');
+            expect(qtv).not.toContain('MANUAL_REVIEW_RESOLVE');
+            expect(qtv).toContain('VIEW_ALL_TOPICS');
+            expect(qtv).toContain('ARCHIVE_EXPORT');
+            expect(qtv).toContain('MANUAL_REVIEW_VIEW');
+
+            expect(gv).not.toContain('PROJECT_ASSIGNMENT_PUBLISH');
+            expect(gv).not.toContain('OUTLINE_APPROVE');
+            expect(gv).not.toContain('TOPIC_REVIEW');
+            expect(gv).not.toContain('RUBRIC_LOCK');
+            expect(gv).not.toContain('MANUAL_REVIEW_RESOLVE');
+            expect(gv).toEqual(expect.arrayContaining([
+                'ENROLLMENT_MANAGE',
+                'OUTLINE_COUNCIL_MANAGE',
+                'DEFENSE_COUNCIL_MANAGE',
+                'ARCHIVE_ACADEMIC_AFFAIRS_REVIEW',
+                'ARCHIVE_WINDOW_MANAGE',
+                'ARCHIVE_EXPORT',
+                'MANUAL_REVIEW_VIEW',
+            ]));
+
+            expect(vt).toEqual(expect.arrayContaining([
+                'RUBRIC_LOCK',
+                'MANUAL_REVIEW_VIEW',
+                'MANUAL_REVIEW_RESOLVE',
+                'ARCHIVE_WINDOW_MANAGE',
+                'ARCHIVE_EXPORT',
+                'DEFENSE_RESULT_APPROVE',
+                'RESULT_PUBLICATION_PUBLISH',
+                'CLEARANCE_CERTIFICATE_SIGN',
+            ]));
+        });
+
+        it('POST /api/manual-review-cases/:id/resolve returns 403 for GIAO_VU and QUAN_TRI_VIEN, and allows VIEN_TRUONG', async () => {
+            mockPrisma.periodWorkflowPolicyVersion = {
+                findFirst: jest.fn().mockResolvedValue({ id: 1, version: 1 }),
+                create: jest.fn().mockResolvedValue({ id: 1, version: 1 }),
+            };
+            mockPrisma.manualReviewCase = {
+                findUnique: jest.fn().mockResolvedValue({
+                    id: 1,
+                    status: 'OPEN',
+                    registrationId: 100,
+                    registration: { id: 100, semesterId: 1, status: 'IN_PROGRESS', stateVersion: 1, periodPolicyVersionId: 1 },
+                }),
+                update: jest.fn().mockResolvedValue({ id: 1, status: 'RESOLVED' }),
+            };
+
+            const gvRes = await request(app)
+                .post('/api/manual-review-cases/1/resolve')
+                .set('Authorization', bearer(PERSONA_GIAO_VU))
+                .send({ resolution: 'Giao vu thu resolve' });
+            expect(gvRes.status).toBe(403);
+
+            const adminRes = await request(app)
+                .post('/api/manual-review-cases/1/resolve')
+                .set('Authorization', bearer(PERSONA_QUAN_TRI_VIEN))
+                .send({ resolution: 'Admin thu resolve' });
+            expect(adminRes.status).toBe(403);
+
+            const vtRes = await request(app)
+                .post('/api/manual-review-cases/1/resolve')
+                .set('Authorization', bearer(PERSONA_VIEN_TRUONG))
+                .send({ resolution: 'Vien truong phe duyet giai quyet' });
+            expect(vtRes.status).toBe(200);
+        });
+    });
 });

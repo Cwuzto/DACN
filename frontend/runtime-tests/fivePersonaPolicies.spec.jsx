@@ -12,9 +12,11 @@ import { describe, expect, it } from 'vitest';
 import {
     canViewFeature,
     canPerformFeatureAction,
+    evaluatePolicy,
     getVisibleNavigation,
     getEffectivePermissions,
 } from '../src/auth/policyEvaluator.js';
+import { FEATURE_POLICIES, buildFeaturePolicies } from '../src/auth/featurePolicies.js';
 
 // ==========================================
 // 5 PERSONA FIXTURES
@@ -457,6 +459,69 @@ describe('Five-Persona Policy Evaluation Runtime Tests (Task 10)', () => {
             expect(allItems).not.toContain('defense-result-approvals');
             expect(allItems).not.toContain('result-publications');
             expect(allItems).not.toContain('project-periods');
+        });
+    });
+
+    describe('5. Task 2 Governance Workspace & PROD Dev-Tool Hiding', () => {
+        it('allows ADMIN with academic governance permissions to pass evaluatePolicy for /lecturer/institute', () => {
+            const academicAdmin = {
+                id: 601,
+                role: 'ADMIN',
+                permissions: ['INSTITUTE_OPERATIONS_VIEW', 'ARCHIVE_ACADEMIC_AFFAIRS_REVIEW'],
+            };
+
+            expect(evaluatePolicy(academicAdmin, FEATURE_POLICIES['lecturer-institute'])).toBe(true);
+            expect(canViewFeature(academicAdmin, 'lecturer-institute')).toBe(true);
+
+            // Technical admin without institute governance perms stays blocked from /lecturer/institute
+            const techAdmin = {
+                id: 602,
+                role: 'ADMIN',
+                permissions: ['VIEW_USERS', 'USER_MANAGE', 'MANUAL_REVIEW_VIEW'],
+            };
+            expect(evaluatePolicy(techAdmin, FEATURE_POLICIES['lecturer-institute'])).toBe(false);
+        });
+
+        it('hides dev-date-adjuster in PROD mode and keeps it available in non-PROD mode', () => {
+            const semesterAdmin = {
+                id: 603,
+                role: 'ADMIN',
+                permissions: ['SEMESTER_MANAGE'],
+            };
+
+            const prodPolicies = buildFeaturePolicies({ isProd: true });
+            expect(prodPolicies['dev-date-adjuster']).toBeUndefined();
+
+            const devPolicies = buildFeaturePolicies({ isProd: false });
+            expect(devPolicies['dev-date-adjuster']).toBeDefined();
+
+            expect(evaluatePolicy(semesterAdmin, devPolicies['dev-date-adjuster'], { isProd: true })).toBe(false);
+            expect(evaluatePolicy(semesterAdmin, devPolicies['dev-date-adjuster'], { isProd: false })).toBe(true);
+
+            const prodNav = getVisibleNavigation(semesterAdmin, { isProd: true });
+            const prodKeys = prodNav.flatMap((g) => g.items.map((i) => i.key));
+            expect(prodKeys).not.toContain('dev-date-adjuster');
+
+            const devNav = getVisibleNavigation(semesterAdmin, { isProd: false });
+            const devKeys = devNav.flatMap((g) => g.items.map((i) => i.key));
+            expect(devKeys).toContain('dev-date-adjuster');
+        });
+
+        it('separates MANUAL_REVIEW_VIEW and MANUAL_REVIEW_RESOLVE in project-oversight / manual-review policies', () => {
+            const viewerOnly = {
+                id: 604,
+                role: 'ADMIN',
+                permissions: ['MANUAL_REVIEW_VIEW'],
+            };
+            const resolver = {
+                id: 605,
+                role: 'LECTURER',
+                permissions: ['MANUAL_REVIEW_VIEW', 'MANUAL_REVIEW_RESOLVE'],
+            };
+
+            expect(canViewFeature(viewerOnly, 'project-oversight')).toBe(true);
+            expect(canPerformFeatureAction(viewerOnly, 'project-oversight', 'resolveManualReview')).toBe(false);
+            expect(canPerformFeatureAction(resolver, 'project-oversight', 'resolveManualReview')).toBe(true);
         });
     });
 });

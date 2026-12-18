@@ -204,7 +204,11 @@ function ProjectOversightPage() {
     const canReviewArchive = userPermissions.includes('FINAL_DOCUMENT_REVIEW') || userPermissions.includes('ARCHIVE_ACADEMIC_AFFAIRS_REVIEW');
     const canReviewAcademicAffairs = userPermissions.includes('ARCHIVE_ACADEMIC_AFFAIRS_REVIEW');
     const canSignClearance = userPermissions.includes('CLEARANCE_CERTIFICATE_SIGN');
-    const canManageManualReview = userPermissions.includes('PROJECT_OVERSIGHT_MANAGE');
+    const canViewManualReview = userPermissions.includes('MANUAL_REVIEW_VIEW')
+        || userPermissions.includes('MANUAL_REVIEW_RESOLVE')
+        || userPermissions.includes('PROJECT_OVERSIGHT_MANAGE');
+    const canResolveManualReview = userPermissions.includes('MANUAL_REVIEW_RESOLVE');
+    const canManageManualReview = canViewManualReview;
     const canReviewAppeals = userPermissions.includes('SIGNATURE_APPEAL_REVIEW') || userPermissions.includes('PROJECT_OVERSIGHT_MANAGE');
     const canReviewBm03Stop = userPermissions.includes('BM03_STOP_REVIEW');
     const canReviewBm04Defense = userPermissions.includes('BM04_REVIEW') || userPermissions.includes('BM04_REJECTION_REVIEW');
@@ -1509,7 +1513,7 @@ function ProjectOversightPage() {
                         setIsManualReviewModalOpen(true);
                     }}
                 >
-                    {record.status === 'RESOLVED' ? 'Xem kết luận' : 'Thẩm định & Gán'}
+                    {record.status === 'RESOLVED' ? 'Xem kết luận' : (canResolveManualReview ? 'Thẩm định & Gán' : 'Xem chi tiết')}
                 </Button>
             ),
         },
@@ -2950,6 +2954,7 @@ function ProjectOversightPage() {
             <ManualReviewModal
                 open={isManualReviewModalOpen}
                 caseItem={selectedCaseForReview}
+                canResolve={canResolveManualReview}
                 onClose={() => {
                     setIsManualReviewModalOpen(false);
                     setSelectedCaseForReview(null);

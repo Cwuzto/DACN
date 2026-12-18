@@ -180,7 +180,7 @@ function App() {
                                 <Route element={<ProtectedRoute featureKey="all-topics" requiredAnyPermissions={['VIEW_ALL_TOPICS', 'TOPIC_REVIEW']} />}>
                                     <Route path="topics" element={<AdminTopicManagementPage />} />
                                 </Route>
-                                <Route element={<ProtectedRoute featureKey="project-oversight" requiredAnyPermissions={['VIEW_PROJECT_OVERSIGHT', 'PROJECT_OVERSIGHT_MANAGE', 'ARCHIVE_ACADEMIC_AFFAIRS_REVIEW']} />}>
+                                <Route element={<ProtectedRoute featureKey="project-oversight" requiredAnyPermissions={['VIEW_PROJECT_OVERSIGHT', 'PROJECT_OVERSIGHT_MANAGE', 'ARCHIVE_ACADEMIC_AFFAIRS_REVIEW', 'ARCHIVE_WINDOW_MANAGE', 'ARCHIVE_EXPORT', 'MANUAL_REVIEW_VIEW', 'MANUAL_REVIEW_RESOLVE']} />}>
                                     <Route path="oversight" element={<ProjectOversightPage />} />
                                 </Route>
                                 <Route element={<ProtectedRoute featureKey="academic-reports" requiredAnyPermissions={['REPORT_VIEW']} />}>
@@ -270,6 +270,10 @@ function App() {
                                         <ProtectedRoute
                                             featureKey="lecturer-institute"
                                             requiredAnyPermissions={[
+                                                'INSTITUTE_OPERATIONS_VIEW',
+                                                'ARCHIVE_ACADEMIC_AFFAIRS_REVIEW',
+                                                'ARCHIVE_WINDOW_MANAGE',
+                                                'MANUAL_REVIEW_RESOLVE',
                                                 'VIEW_BM02_REVIEWS',
                                                 'BM02_REVIEW',
                                                 'BM03_STOP_REVIEW',

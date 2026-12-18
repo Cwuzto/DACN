@@ -8,6 +8,10 @@
  * - Điều kiện phân công vai trò phụ / hội đồng (assignment)
  */
 
+export function isProdEnvironment(env = import.meta.env) {
+    return Boolean(env?.PROD);
+}
+
 export const NAVIGATION_GROUPS = Object.freeze([
     'Đăng ký & đề cương',
     'Thực hiện đồ án',
@@ -20,7 +24,7 @@ export const NAVIGATION_GROUPS = Object.freeze([
     'Nội dung & hệ thống',
 ]);
 
-export const FEATURE_POLICIES = Object.freeze({
+const BASE_FEATURE_POLICIES = {
     // KHỐI: ĐĂNG KÝ & ĐỀ CƯƠNG
     'my-registration': {
         key: 'my-registration',
@@ -225,9 +229,32 @@ export const FEATURE_POLICIES = Object.freeze({
             order: 3,
             requiredPermission: 'VIEW_PROJECT_OVERSIGHT',
         },
-        viewAnyOf: ['VIEW_PROJECT_OVERSIGHT', 'PROJECT_OVERSIGHT_MANAGE', 'ARCHIVE_ACADEMIC_AFFAIRS_REVIEW'],
+        viewAnyOf: [
+            'VIEW_PROJECT_OVERSIGHT',
+            'PROJECT_OVERSIGHT_MANAGE',
+            'ARCHIVE_ACADEMIC_AFFAIRS_REVIEW',
+            'ARCHIVE_WINDOW_MANAGE',
+            'ARCHIVE_EXPORT',
+            'MANUAL_REVIEW_VIEW',
+            'MANUAL_REVIEW_RESOLVE',
+        ],
         actions: {
             manage: 'PROJECT_OVERSIGHT_MANAGE',
+            viewManualReview: ['MANUAL_REVIEW_VIEW', 'MANUAL_REVIEW_RESOLVE', 'PROJECT_OVERSIGHT_MANAGE'],
+            resolveManualReview: 'MANUAL_REVIEW_RESOLVE',
+            manageArchiveWindow: 'ARCHIVE_WINDOW_MANAGE',
+            exportArchive: 'ARCHIVE_EXPORT',
+        },
+    },
+    'manual-review': {
+        key: 'manual-review',
+        workspace: 'admin',
+        route: '/admin/oversight?tab=manual',
+        menu: null,
+        viewAnyOf: ['MANUAL_REVIEW_VIEW', 'MANUAL_REVIEW_RESOLVE', 'PROJECT_OVERSIGHT_MANAGE'],
+        actions: {
+            view: ['MANUAL_REVIEW_VIEW', 'MANUAL_REVIEW_RESOLVE', 'PROJECT_OVERSIGHT_MANAGE'],
+            resolve: 'MANUAL_REVIEW_RESOLVE',
         },
     },
 
@@ -512,6 +539,7 @@ export const FEATURE_POLICIES = Object.freeze({
         key: 'dev-date-adjuster',
         workspace: 'admin',
         route: '/admin/dev-date-adjuster',
+        devOnly: true,
         menu: {
             label: 'Điều chỉnh mốc ngày (Tạm)',
             icon: 'calendar_month',
@@ -538,6 +566,10 @@ export const FEATURE_POLICIES = Object.freeze({
             requiredPermission: 'VIEW_BM02_REVIEWS',
         },
         viewAnyOf: [
+            'INSTITUTE_OPERATIONS_VIEW',
+            'ARCHIVE_ACADEMIC_AFFAIRS_REVIEW',
+            'ARCHIVE_WINDOW_MANAGE',
+            'MANUAL_REVIEW_RESOLVE',
             'VIEW_BM02_REVIEWS',
             'BM02_REVIEW',
             'BM03_STOP_REVIEW',
@@ -601,6 +633,18 @@ export const FEATURE_POLICIES = Object.freeze({
         viewAnyOf: [],
         actions: {},
     },
-});
+};
+
+export function buildFeaturePolicies({ isProd = isProdEnvironment() } = {}) {
+    if (!isProd) {
+        return Object.freeze({ ...BASE_FEATURE_POLICIES });
+    }
+    const filtered = Object.fromEntries(
+        Object.entries(BASE_FEATURE_POLICIES).filter(([, policy]) => !policy.devOnly)
+    );
+    return Object.freeze(filtered);
+}
+
+export const FEATURE_POLICIES = buildFeaturePolicies();
 
 export const FEATURE_POLICY_LIST = Object.freeze(Object.values(FEATURE_POLICIES));
