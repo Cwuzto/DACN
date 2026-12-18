@@ -1,6 +1,11 @@
 const prisma = require('../config/database');
 const { createExcelBuffer } = require('../utils/excelHelper');
 const {
+    ExcelJS,
+    buildStyledSheet,
+    sendWorkbookAsResponse,
+} = require('../utils/excelExport');
+const {
     resolveReportReadScope,
     buildRegistrationDepartmentWhere,
     matchesReportDepartment,
@@ -437,6 +442,114 @@ const getOverviewReport = async (req, res, next) => {
 };
 
 /**
+ * Helper tính toán dữ liệu tải giảng viên dùng chung cho JSON API và Excel export
+ */
+const computeLecturerWorkloadData = async (scope, semesterId) => {
+    const targetSemester = await resolveTargetSemester(semesterId);
+    if (!targetSemester) {
+        return { targetSemester: null, lecturers: [] };
+    }
+
+    const where = {
+        semesterId: targetSemester.id,
+        ...(!scope.global ? buildRegistrationDepartmentWhere(scope.departments) : {}),
+    };
+
+    let registrations = await prisma.topicRegistration.findMany({
+        where,
+        include: {
+            topic: { include: { mentor: true } },
+            bm04Evaluation: true,
+            defenseResult: true,
+            resultPublicationItems: {
+                include: {
+                    publication: { select: { id: true, semesterId: true, type: true, publishedAt: true } },
+                },
+                orderBy: { createdAt: 'desc' },
+            },
+        },
+    });
+
+    if (!scope.global) {
+        registrations = registrations.filter((reg) => matchesReportDepartment(reg, scope.departments));
+    }
+
+    const lecturerMap = new Map();
+
+    for (const reg of registrations) {
+        const mentor = reg.topic?.mentor;
+        if (!mentor || !mentor.id) continue;
+
+        if (!lecturerMap.has(mentor.id)) {
+            lecturerMap.set(mentor.id, {
+                lecturerId: mentor.id,
+                code: mentor.code || '',
+                academicTitle: mentor.academicTitle || '',
+                fullName: mentor.fullName || '',
+                email: mentor.email || '',
+                department: mentor.department || 'N/A',
+                maxStudents: mentor.maxStudents || 10,
+                assignedCount: 0,
+                completedCount: 0,
+                bm04ReviewedCount: 0,
+                bm04AgreedCount: 0,
+                bm04NotAgreedCount: 0,
+                councilScores: [],
+            });
+        }
+
+        const item = lecturerMap.get(mentor.id);
+        item.assignedCount++;
+        if (COMPLETED_SET.has(reg.status)) {
+            item.completedCount++;
+        }
+
+        if (reg.bm04Evaluation) {
+            item.bm04ReviewedCount++;
+            if (reg.bm04Evaluation.conclusion === 'AGREED_FOR_DEFENSE') {
+                item.bm04AgreedCount++;
+            } else if (reg.bm04Evaluation.conclusion === 'NOT_AGREED_FOR_DEFENSE') {
+                item.bm04NotAgreedCount++;
+            }
+        }
+
+        const cScore = getOfficialPublishedScore(reg);
+        if (cScore !== null) {
+            item.councilScores.push(cScore);
+        }
+    }
+
+    const lecturers = Array.from(lecturerMap.values()).map((item) => {
+        const completionRate = item.assignedCount > 0
+            ? Math.round((item.completedCount / item.assignedCount) * 1000) / 10
+            : 0;
+
+        const avgCouncilScore = item.councilScores.length > 0
+            ? Math.round((item.councilScores.reduce((a, b) => a + b, 0) / item.councilScores.length) * 100) / 100
+            : null;
+
+        return {
+            lecturerId: item.lecturerId,
+            code: item.code,
+            academicTitle: item.academicTitle,
+            fullName: item.fullName,
+            email: item.email,
+            department: item.department,
+            maxStudents: item.maxStudents,
+            assignedCount: item.assignedCount,
+            completedCount: item.completedCount,
+            completionRate,
+            bm04ReviewedCount: item.bm04ReviewedCount,
+            bm04AgreedCount: item.bm04AgreedCount,
+            bm04NotAgreedCount: item.bm04NotAgreedCount,
+            avgCouncilScore,
+        };
+    }).sort((a, b) => b.assignedCount - a.assignedCount || a.fullName.localeCompare(b.fullName));
+
+    return { targetSemester, lecturers };
+};
+
+/**
  * GET /api/reports/lecturer-workload
  */
 const getLecturerWorkloadReport = async (req, res, next) => {
@@ -445,97 +558,7 @@ const getLecturerWorkloadReport = async (req, res, next) => {
         if (!scope) return;
 
         const { semesterId } = req.query;
-        const targetSemester = await resolveTargetSemester(semesterId);
-
-        if (!targetSemester) {
-            return res.status(200).json({ success: true, data: [] });
-        }
-
-        const where = {
-            semesterId: targetSemester.id,
-            ...(!scope.global ? buildRegistrationDepartmentWhere(scope.departments) : {}),
-        };
-
-        let registrations = await prisma.topicRegistration.findMany({
-            where,
-            include: {
-                topic: { include: { mentor: true } },
-                bm04Evaluation: true,
-                defenseResult: true,
-                resultPublicationItems: {
-                    include: {
-                        publication: { select: { id: true, semesterId: true, type: true, publishedAt: true } },
-                    },
-                    orderBy: { createdAt: 'desc' },
-                },
-            },
-        });
-
-        if (!scope.global) {
-            registrations = registrations.filter((reg) => matchesReportDepartment(reg, scope.departments));
-        }
-
-        const lecturerMap = new Map();
-
-        for (const reg of registrations) {
-            const mentor = reg.topic?.mentor;
-            if (!mentor || !mentor.id) continue;
-
-            if (!lecturerMap.has(mentor.id)) {
-                lecturerMap.set(mentor.id, {
-                    lecturerId: mentor.id,
-                    fullName: mentor.fullName || '',
-                    email: mentor.email || '',
-                    department: mentor.department || 'N/A',
-                    assignedCount: 0,
-                    completedCount: 0,
-                    bm04ReviewedCount: 0,
-                    bm04AgreedCount: 0,
-                    councilScores: [],
-                });
-            }
-
-            const item = lecturerMap.get(mentor.id);
-            item.assignedCount++;
-            if (COMPLETED_SET.has(reg.status)) {
-                item.completedCount++;
-            }
-
-            if (reg.bm04Evaluation) {
-                item.bm04ReviewedCount++;
-                if (reg.bm04Evaluation.conclusion === 'AGREED_FOR_DEFENSE') {
-                    item.bm04AgreedCount++;
-                }
-            }
-
-            const cScore = getOfficialPublishedScore(reg);
-            if (cScore !== null) {
-                item.councilScores.push(cScore);
-            }
-        }
-
-        const lecturers = Array.from(lecturerMap.values()).map((item) => {
-            const completionRate = item.assignedCount > 0
-                ? Math.round((item.completedCount / item.assignedCount) * 1000) / 10
-                : 0;
-
-            const avgCouncilScore = item.councilScores.length > 0
-                ? Math.round((item.councilScores.reduce((a, b) => a + b, 0) / item.councilScores.length) * 100) / 100
-                : null;
-
-            return {
-                lecturerId: item.lecturerId,
-                fullName: item.fullName,
-                email: item.email,
-                department: item.department,
-                assignedCount: item.assignedCount,
-                completedCount: item.completedCount,
-                completionRate,
-                bm04ReviewedCount: item.bm04ReviewedCount,
-                bm04AgreedCount: item.bm04AgreedCount,
-                avgCouncilScore,
-            };
-        }).sort((a, b) => b.assignedCount - a.assignedCount || a.fullName.localeCompare(b.fullName));
+        const { lecturers } = await computeLecturerWorkloadData(scope, semesterId);
 
         return res.status(200).json({ success: true, data: lecturers });
     } catch (error) {
@@ -663,8 +686,446 @@ const exportAcademicSummaryExcel = async (req, res, next) => {
     }
 };
 
+const ACADEMIC_TITLE_PREFIX = {
+    TIEN_SI: 'TS.',
+    THAC_SI: 'ThS.',
+    PHO_GIAO_SU: 'PGS.TS.',
+    GIAO_SU: 'GS.TS.',
+};
+
+const formatLecturerTitleName = (user) => {
+    if (!user) return '';
+    const rawName = String(user.fullName || '').trim();
+    const prefix = ACADEMIC_TITLE_PREFIX[user.academicTitle];
+    if (!prefix || !rawName) return rawName;
+    if (rawName.startsWith(prefix)) return rawName;
+    return `${prefix} ${rawName}`;
+};
+
+const formatShiftLabel = (shift) => {
+    if (shift === 'MORNING') return 'Sáng';
+    if (shift === 'AFTERNOON') return 'Chiều';
+    return shift || '';
+};
+
+const resolveGradeLabel = (score) => {
+    if (score === null || score === undefined || !Number.isFinite(Number(score))) return 'Chưa có';
+    const val = Number(score);
+    if (val >= 8.5) return 'Xuất sắc';
+    if (val >= 7.0) return 'Giỏi';
+    if (val >= 5.5) return 'Khá';
+    if (val >= 4.0) return 'Trung bình';
+    return 'Chưa đạt';
+};
+
+/**
+ * GET /api/reports/export-lecturer-workload-excel
+ */
+const exportLecturerWorkloadExcel = async (req, res, next) => {
+    try {
+        const scope = await requireReportScope(req, res);
+        if (!scope) return;
+
+        const { semesterId } = req.query;
+        const { targetSemester, lecturers } = await computeLecturerWorkloadData(scope, semesterId);
+
+        if (!targetSemester) {
+            return res.status(404).json({ success: false, message: 'Không tìm thấy học kỳ yêu cầu.' });
+        }
+
+        const workbook = new ExcelJS.Workbook();
+        workbook.creator = 'DACN System';
+        workbook.created = new Date();
+
+        const columns = [
+            { header: 'STT', key: 'stt', width: 8 },
+            { header: 'Mã GV', key: 'code', width: 14 },
+            { header: 'Học vị & Họ tên', key: 'fullName', width: 28 },
+            { header: 'Khoa/Bộ môn', key: 'department', width: 22 },
+            { header: 'Đang hướng dẫn', key: 'assignedCount', width: 16 },
+            { header: 'Hạn mức', key: 'maxStudents', width: 12 },
+            { header: 'Tỷ lệ tải (%)', key: 'loadRate', width: 14 },
+            { header: 'BM04 Đồng ý', key: 'bm04AgreedCount', width: 14 },
+            { header: 'BM04 Không đồng ý', key: 'bm04NotAgreedCount', width: 18 },
+            { header: 'Hoàn tất lưu chiểu', key: 'completedCount', width: 18 },
+            { header: 'Điểm TB bảo vệ', key: 'avgCouncilScore', width: 16 },
+            { header: 'Cảnh báo', key: 'warning', width: 24 },
+        ];
+
+        const rows = lecturers.map((item, idx) => {
+            const quota = item.maxStudents || 10;
+            const loadRate = quota > 0 ? Math.round((item.assignedCount / quota) * 1000) / 10 : 0;
+            let warning = 'Bình thường';
+            if (item.assignedCount > quota) warning = 'Vượt hạn mức hướng dẫn';
+            else if (item.assignedCount === quota) warning = 'Đã đủ hạn mức';
+
+            return {
+                stt: idx + 1,
+                code: item.code || '',
+                fullName: formatLecturerTitleName(item),
+                department: item.department || '',
+                assignedCount: item.assignedCount,
+                maxStudents: quota,
+                loadRate,
+                bm04AgreedCount: item.bm04AgreedCount,
+                bm04NotAgreedCount: item.bm04NotAgreedCount,
+                completedCount: item.completedCount,
+                avgCouncilScore: item.avgCouncilScore !== null ? item.avgCouncilScore : '',
+                warning,
+            };
+        });
+
+        buildStyledSheet(workbook, 'TaiGiangVien', columns, rows);
+        const semCode = targetSemester.code || targetSemester.name || 'HocKy';
+        return sendWorkbookAsResponse(res, workbook, `Tai_Giang_Vien_${semCode}.xlsx`);
+    } catch (error) {
+        return next(error);
+    }
+};
+
+/**
+ * GET /api/reports/export-councils-excel
+ */
+const exportCouncilsExcel = async (req, res, next) => {
+    try {
+        const scope = await requireReportScope(req, res);
+        if (!scope) return;
+
+        const { semesterId, councilType, councilId } = req.query;
+        const parsedCouncilId = councilId ? Number.parseInt(councilId, 10) : null;
+        const targetSemester = parsedCouncilId ? null : await resolveTargetSemester(semesterId);
+
+        if (!parsedCouncilId && !targetSemester) {
+            return res.status(404).json({ success: false, message: 'Không tìm thấy học kỳ yêu cầu.' });
+        }
+
+        const where = {
+            deletedAt: null,
+            ...(parsedCouncilId ? { id: parsedCouncilId } : { semesterId: targetSemester.id }),
+            ...(councilType && councilType !== 'ALL' ? { councilType } : {}),
+        };
+
+        const councils = await prisma.council.findMany({
+            where,
+            include: {
+                semester: true,
+                members: {
+                    where: { isActive: true },
+                    include: { lecturer: true },
+                },
+                registrations: {
+                    include: {
+                        student: true,
+                        topic: { include: { mentor: true } },
+                    },
+                },
+                outlineRegistrations: {
+                    include: {
+                        student: true,
+                        topic: { include: { mentor: true } },
+                    },
+                },
+                defenseRegistrations: {
+                    include: {
+                        student: true,
+                        topic: { include: { mentor: true } },
+                    },
+                },
+            },
+            orderBy: [{ councilType: 'asc' }, { name: 'asc' }],
+        });
+
+        const workbook = new ExcelJS.Workbook();
+        workbook.creator = 'DACN System';
+        workbook.created = new Date();
+
+        const councilColumns = [
+            { header: 'STT', key: 'stt', width: 8 },
+            { header: 'Mã/Tên Hội đồng', key: 'name', width: 28 },
+            { header: 'Loại HĐ', key: 'councilType', width: 18 },
+            { header: 'Học kỳ', key: 'semester', width: 18 },
+            { header: 'Ngày họp/bảo vệ', key: 'defenseDate', width: 18 },
+            { header: 'Phòng/Địa điểm', key: 'location', width: 18 },
+            { header: 'Chủ tịch', key: 'chairman', width: 24 },
+            { header: 'Thư ký', key: 'secretary', width: 24 },
+            { header: 'Phản biện', key: 'reviewer', width: 24 },
+            { header: 'Ủy viên', key: 'member', width: 24 },
+            { header: 'Tổng SV', key: 'studentCount', width: 12 },
+            { header: 'Trạng thái lịch', key: 'scheduleStatus', width: 18 },
+        ];
+
+        const detailColumns = [
+            { header: 'Hội đồng', key: 'councilName', width: 26 },
+            { header: 'Ca', key: 'shift', width: 10 },
+            { header: 'STT', key: 'order', width: 8 },
+            { header: 'MSSV', key: 'studentCode', width: 16 },
+            { header: 'Họ tên SV', key: 'studentName', width: 24 },
+            { header: 'Lớp', key: 'className', width: 16 },
+            { header: 'Tên đề tài', key: 'topicTitle', width: 38 },
+            { header: 'GVHD', key: 'mentorName', width: 24 },
+            { header: 'Trạng thái', key: 'status', width: 22 },
+        ];
+
+        const councilRows = [];
+        const detailRows = [];
+
+        councils.forEach((council, idx) => {
+            const membersByRole = {
+                CHAIRMAN: [],
+                SECRETARY: [],
+                REVIEWER: [],
+                MEMBER: [],
+            };
+            (council.members || []).forEach((m) => {
+                const label = formatLecturerTitleName(m.lecturer);
+                if (label && membersByRole[m.roleInCouncil]) {
+                    membersByRole[m.roleInCouncil].push(label);
+                }
+            });
+
+            const regMap = new Map();
+            const rawRegs = council.councilType === 'OUTLINE_REVIEW'
+                ? [...(council.outlineRegistrations || []), ...(council.registrations || [])]
+                : [...(council.defenseRegistrations || []), ...(council.registrations || [])];
+
+            rawRegs.forEach((reg) => {
+                if (reg?.id && !regMap.has(reg.id)) {
+                    regMap.set(reg.id, reg);
+                }
+            });
+
+            let regs = Array.from(regMap.values());
+            if (!scope.global) {
+                regs = regs.filter((reg) => matchesReportDepartment(reg, scope.departments));
+            }
+
+            regs.sort((a, b) => {
+                const shiftA = a.defenseSessionShift || '';
+                const shiftB = b.defenseSessionShift || '';
+                if (shiftA !== shiftB) return shiftA.localeCompare(shiftB);
+                return (a.defenseOrderInShift || 999) - (b.defenseOrderInShift || 999);
+            });
+
+            councilRows.push({
+                stt: idx + 1,
+                name: council.name || `Hội đồng #${council.id}`,
+                councilType: council.councilType === 'OUTLINE_REVIEW' ? 'HĐ Đề cương' : 'HĐ Bảo vệ',
+                semester: council.semester?.code || council.semester?.name || '',
+                defenseDate: council.defenseDate
+                    ? new Date(council.defenseDate).toLocaleDateString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })
+                    : '',
+                location: council.location || '',
+                chairman: membersByRole.CHAIRMAN.join(', '),
+                secretary: membersByRole.SECRETARY.join(', '),
+                reviewer: membersByRole.REVIEWER.join(', '),
+                member: membersByRole.MEMBER.join(', '),
+                studentCount: regs.length,
+                scheduleStatus: council.schedulePublishedAt ? 'Đã công bố' : 'Chưa công bố',
+            });
+
+            regs.forEach((reg, rIdx) => {
+                detailRows.push({
+                    councilName: council.name || `Hội đồng #${council.id}`,
+                    shift: formatShiftLabel(reg.defenseSessionShift),
+                    order: reg.defenseOrderInShift || rIdx + 1,
+                    studentCode: reg.student?.code || '',
+                    studentName: reg.student?.fullName || '',
+                    className: reg.student?.department || '',
+                    topicTitle: reg.adjustedTitle || reg.bm01ApprovedTitleSnapshot || reg.topic?.title || '',
+                    mentorName: formatLecturerTitleName(reg.topic?.mentor),
+                    status: reg.status || '',
+                });
+            });
+        });
+
+        buildStyledSheet(workbook, 'DanhSachHoiDong', councilColumns, councilRows);
+        buildStyledSheet(workbook, 'LichChiTietSinhVien', detailColumns, detailRows);
+
+        const semCode = councils[0]?.semester?.code || targetSemester?.code || 'HocKy';
+        return sendWorkbookAsResponse(res, workbook, `Danh_Sach_Hoi_Dong_${semCode}.xlsx`);
+    } catch (error) {
+        return next(error);
+    }
+};
+
+/**
+ * GET /api/reports/export-defense-scorebook-excel
+ */
+const exportDefenseScorebookExcel = async (req, res, next) => {
+    try {
+        const scope = await requireReportScope(req, res);
+        if (!scope) return;
+
+        const { semesterId, councilId } = req.query;
+        const parsedCouncilId = councilId ? Number.parseInt(councilId, 10) : null;
+        const targetSemester = parsedCouncilId ? null : await resolveTargetSemester(semesterId);
+
+        if (!parsedCouncilId && !targetSemester) {
+            return res.status(404).json({ success: false, message: 'Không tìm thấy học kỳ yêu cầu.' });
+        }
+
+        const where = {
+            defenseCouncilId: parsedCouncilId || { not: null },
+            ...(!parsedCouncilId && targetSemester ? { semesterId: targetSemester.id } : {}),
+            ...(!scope.global ? buildRegistrationDepartmentWhere(scope.departments) : {}),
+        };
+
+        let registrations = await prisma.topicRegistration.findMany({
+            where,
+            include: {
+                semester: true,
+                student: true,
+                topic: { include: { mentor: true } },
+                defenseCouncil: {
+                    include: {
+                        members: {
+                            where: { isActive: true },
+                            select: { lecturerId: true, roleInCouncil: true },
+                        },
+                    },
+                },
+                bm04Evaluation: true,
+                defenseResult: {
+                    include: {
+                        approvals: {
+                            orderBy: { createdAt: 'desc' },
+                            take: 1,
+                        },
+                    },
+                },
+                defenseMemberScores: {
+                    where: { isEffective: true },
+                },
+                resultPublicationItems: {
+                    include: {
+                        publication: { select: { id: true, semesterId: true, type: true, publishedAt: true } },
+                    },
+                    orderBy: { createdAt: 'desc' },
+                },
+            },
+            orderBy: [
+                { defenseCouncilId: 'asc' },
+                { defenseSessionShift: 'asc' },
+                { defenseOrderInShift: 'asc' },
+            ],
+        });
+
+        if (!scope.global) {
+            registrations = registrations.filter((reg) => matchesReportDepartment(reg, scope.departments));
+        }
+
+        const workbook = new ExcelJS.Workbook();
+        workbook.creator = 'DACN System';
+        workbook.created = new Date();
+
+        const columns = [
+            { header: 'STT', key: 'stt', width: 8 },
+            { header: 'Hội đồng', key: 'councilName', width: 24 },
+            { header: 'Ca', key: 'shift', width: 10 },
+            { header: 'STT bảo vệ', key: 'order', width: 12 },
+            { header: 'MSSV', key: 'studentCode', width: 16 },
+            { header: 'Họ tên SV', key: 'studentName', width: 24 },
+            { header: 'Lớp', key: 'className', width: 16 },
+            { header: 'Tên đề tài', key: 'topicTitle', width: 38 },
+            { header: 'GVHD', key: 'mentorName', width: 24 },
+            { header: 'Điểm GVHD (20%)', key: 'advisorScore', width: 16 },
+            { header: 'Điểm Chủ tịch', key: 'chairScore', width: 15 },
+            { header: 'Điểm Thư ký', key: 'secretaryScore', width: 15 },
+            { header: 'Điểm Phản biện', key: 'reviewerScore', width: 15 },
+            { header: 'Điểm Ủy viên', key: 'memberScore', width: 15 },
+            { header: 'Điểm TB HĐ (80%)', key: 'councilAvg', width: 18 },
+            { header: 'Chênh lệch Max-Min', key: 'scoreDelta', width: 18 },
+            { header: 'Cảnh báo lệch (>=1.5)', key: 'discrepancyWarning', width: 22 },
+            { header: 'Điểm tổng kết (100%)', key: 'finalScore', width: 20 },
+            { header: 'Xếp loại', key: 'gradeLabel', width: 15 },
+            { header: 'Trạng thái sổ điểm', key: 'scorebookStatus', width: 22 },
+        ];
+
+        const rows = registrations.map((reg, idx) => {
+            const memberRoleMap = new Map();
+            (reg.defenseCouncil?.members || []).forEach((m) => {
+                memberRoleMap.set(m.lecturerId, m.roleInCouncil);
+            });
+
+            const scoresByRole = {
+                CHAIRMAN: null,
+                SECRETARY: null,
+                REVIEWER: null,
+                MEMBER: null,
+            };
+            const numericScores = [];
+
+            (reg.defenseMemberScores || []).forEach((ms) => {
+                const role = ms.roleInCouncilSnapshot || memberRoleMap.get(ms.evaluatorId);
+                if (ms.finalScore !== null && ms.finalScore !== undefined && Number.isFinite(Number(ms.finalScore))) {
+                    const val = Number(ms.finalScore);
+                    numericScores.push(val);
+                    if (role && scoresByRole[role] === null) {
+                        scoresByRole[role] = val;
+                    }
+                }
+            });
+
+            const scoreDelta = numericScores.length >= 2
+                ? Math.round((Math.max(...numericScores) - Math.min(...numericScores)) * 100) / 100
+                : null;
+            const discrepancyWarning = scoreDelta !== null && scoreDelta >= 1.5
+                ? `Cảnh báo lệch ${scoreDelta}`
+                : 'Bình thường';
+
+            const advisorScore = reg.defenseResult?.advisorScoreSnapshot
+                ?? reg.bm04Evaluation?.advisorScore
+                ?? null;
+            const councilAvg = reg.defenseResult?.councilAverageScore ?? null;
+            const finalScore = getOfficialPublishedScore(reg)
+                ?? reg.defenseResult?.roundedFinalScore
+                ?? reg.defenseResult?.finalScore
+                ?? null;
+
+            const publishedItem = getPublishedPublicationItem(reg);
+            const latestApproval = reg.defenseResult?.approvals?.[0] || null;
+            let scorebookStatus = 'Chưa khóa';
+            if (publishedItem) scorebookStatus = 'Đã công bố';
+            else if (latestApproval?.status === 'APPROVED') scorebookStatus = 'Viện đã duyệt';
+            else if (reg.defenseResult?.scoreLocked || reg.defenseCouncil?.scoreBookLocked) scorebookStatus = 'Đã khóa sổ điểm';
+
+            return {
+                stt: idx + 1,
+                councilName: reg.defenseCouncil?.name || '',
+                shift: formatShiftLabel(reg.defenseSessionShift),
+                order: reg.defenseOrderInShift || '',
+                studentCode: reg.student?.code || '',
+                studentName: reg.student?.fullName || '',
+                className: reg.student?.department || '',
+                topicTitle: reg.adjustedTitle || reg.bm01ApprovedTitleSnapshot || reg.topic?.title || '',
+                mentorName: formatLecturerTitleName(reg.topic?.mentor),
+                advisorScore: advisorScore !== null ? Number(advisorScore) : '',
+                chairScore: scoresByRole.CHAIRMAN !== null ? scoresByRole.CHAIRMAN : '',
+                secretaryScore: scoresByRole.SECRETARY !== null ? scoresByRole.SECRETARY : '',
+                reviewerScore: scoresByRole.REVIEWER !== null ? scoresByRole.REVIEWER : '',
+                memberScore: scoresByRole.MEMBER !== null ? scoresByRole.MEMBER : '',
+                councilAvg: councilAvg !== null ? Number(councilAvg) : '',
+                scoreDelta: scoreDelta !== null ? scoreDelta : '',
+                discrepancyWarning,
+                finalScore: finalScore !== null ? Number(finalScore) : '',
+                gradeLabel: resolveGradeLabel(finalScore),
+                scorebookStatus,
+            };
+        });
+
+        buildStyledSheet(workbook, 'SoDiemBaoVe', columns, rows);
+        const semCode = registrations[0]?.semester?.code || targetSemester?.code || 'HocKy';
+        return sendWorkbookAsResponse(res, workbook, `So_Diem_Bao_Ve_${semCode}.xlsx`);
+    } catch (error) {
+        return next(error);
+    }
+};
+
 module.exports = {
     getOverviewReport,
     getLecturerWorkloadReport,
     exportAcademicSummaryExcel,
+    exportLecturerWorkloadExcel,
+    exportCouncilsExcel,
+    exportDefenseScorebookExcel,
 };

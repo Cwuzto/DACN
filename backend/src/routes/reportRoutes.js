@@ -12,5 +12,8 @@ const reportAccessGuard = authorizePermission(PERMISSIONS.REPORT_VIEW);
 router.get('/overview', reportAccessGuard, reportController.getOverviewReport);
 router.get('/lecturer-workload', reportAccessGuard, reportController.getLecturerWorkloadReport);
 router.get('/export-excel', reportAccessGuard, reportController.exportAcademicSummaryExcel);
+router.get('/export-lecturer-workload-excel', reportAccessGuard, reportController.exportLecturerWorkloadExcel);
+router.get('/export-councils-excel', reportAccessGuard, reportController.exportCouncilsExcel);
+router.get('/export-defense-scorebook-excel', reportAccessGuard, reportController.exportDefenseScorebookExcel);
 
 module.exports = router;
