@@ -22,6 +22,7 @@ import {
     CheckCircleOutlined,
     DownloadOutlined,
     FallOutlined,
+    FileExcelOutlined,
     InfoCircleOutlined,
     ReloadOutlined,
     RiseOutlined,
@@ -100,6 +101,24 @@ export default function AcademicReportsPage() {
         if (!selectedSemesterId) return;
         overviewQuery.refetch();
         workloadQuery.refetch();
+    };
+
+    const [exportingWorkload, setExportingWorkload] = useState(false);
+
+    const handleExportWorkloadExcel = async () => {
+        if (!selectedSemesterId) {
+            message.warning('Vui lòng chọn học kỳ để xuất báo cáo tải giảng viên');
+            return;
+        }
+        setExportingWorkload(true);
+        try {
+            await reportService.exportLecturerWorkloadExcel({ semesterId: selectedSemesterId });
+            message.success('Xuất file Excel tải giảng viên thành công');
+        } catch (error) {
+            message.error(error?.message || 'Không thể xuất file Excel tải giảng viên');
+        } finally {
+            setExportingWorkload(false);
+        }
     };
 
     const handleExportExcel = async () => {
@@ -773,14 +792,24 @@ export default function AcademicReportsPage() {
                                         <p className="text-slate-500 text-sm">
                                             Theo dõi khối lượng hướng dẫn, trạng thái Phiếu nhận xét định tính và điểm Hội đồng bảo vệ BM05 đã công bố
                                         </p>
-                                        <div className="w-full sm:w-72">
-                                            <Input
-                                                prefix={<SearchOutlined className="text-slate-400" />}
-                                                placeholder="Tìm theo tên, email, bộ môn..."
-                                                value={lecturerSearch}
-                                                onChange={(e) => setLecturerSearch(e.target.value)}
-                                                allowClear
-                                            />
+                                        <div className="flex flex-wrap items-center gap-2.5 w-full sm:w-auto">
+                                            <div className="w-full sm:w-72">
+                                                <Input
+                                                    prefix={<SearchOutlined className="text-slate-400" />}
+                                                    placeholder="Tìm theo tên, email, bộ môn..."
+                                                    value={lecturerSearch}
+                                                    onChange={(e) => setLecturerSearch(e.target.value)}
+                                                    allowClear
+                                                />
+                                            </div>
+                                            <Button
+                                                icon={<FileExcelOutlined />}
+                                                loading={exportingWorkload}
+                                                disabled={!selectedSemesterId}
+                                                onClick={handleExportWorkloadExcel}
+                                            >
+                                                Xuất Excel tải GVHD
+                                            </Button>
                                         </div>
                                     </div>
 

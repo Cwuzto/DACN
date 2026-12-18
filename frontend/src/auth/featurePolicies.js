@@ -535,6 +535,22 @@ const BASE_FEATURE_POLICIES = {
             manage: ['PROJECT_CATALOG_MANAGE', 'SEMESTER_MANAGE'],
         },
     },
+    'audit-logs': {
+        key: 'audit-logs',
+        workspace: 'admin',
+        route: '/admin/audit-logs',
+        menu: {
+            label: 'Nhật ký hệ thống',
+            icon: 'fact_check',
+            group: 'Nội dung & hệ thống',
+            order: 5,
+            requiredPermission: 'AUDIT_LOG_VIEW',
+        },
+        viewAnyOf: ['AUDIT_LOG_VIEW'],
+        actions: {
+            export: 'AUDIT_LOG_VIEW',
+        },
+    },
     'dev-date-adjuster': {
         key: 'dev-date-adjuster',
         workspace: 'admin',

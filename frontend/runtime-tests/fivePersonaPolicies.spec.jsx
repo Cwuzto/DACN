@@ -157,6 +157,7 @@ const vienTruongPersona = {
         'CLEARANCE_CERTIFICATE_SIGN',
         'MANUAL_REVIEW_VIEW',
         'MANUAL_REVIEW_RESOLVE',
+        'AUDIT_LOG_VIEW',
         'SIGNATURE_APPEAL_REVIEW',
         'PUBLIC_ANNOUNCEMENT_MANAGE',
         'PERMISSION_ASSIGN_ACADEMIC',
@@ -203,6 +204,7 @@ const quanTriVienPersona = {
         'PROJECT_OVERSIGHT_MANAGE',
         'VIEW_PROJECT_OVERSIGHT',
         'MANUAL_REVIEW_VIEW',
+        'AUDIT_LOG_VIEW',
         'ARCHIVE_EXPORT',
         'VIEW_ALL_TOPICS',
         'PUBLIC_ANNOUNCEMENT_MANAGE',
@@ -289,6 +291,7 @@ describe('Five-Persona Policy Evaluation Runtime Tests (Task 10)', () => {
             expect(canViewFeature(vienTruongPersona, 'academic-reports')).toBe(true);
             expect(canViewFeature(vienTruongPersona, 'project-oversight')).toBe(true);
             expect(canViewFeature(vienTruongPersona, 'lecturer-institute')).toBe(true);
+            expect(canViewFeature(vienTruongPersona, 'audit-logs')).toBe(true);
 
             // Blocked from system administration and council grading without council assignment
             expect(canViewFeature(vienTruongPersona, 'permissions')).toBe(false);
@@ -305,6 +308,8 @@ describe('Five-Persona Policy Evaluation Runtime Tests (Task 10)', () => {
             expect(canViewFeature(quanTriVienPersona, 'project-oversight')).toBe(true);
             expect(canViewFeature(quanTriVienPersona, 'all-topics')).toBe(true);
             expect(canViewFeature(quanTriVienPersona, 'admin-dashboard')).toBe(true);
+            expect(canViewFeature(quanTriVienPersona, 'audit-logs')).toBe(true);
+            expect(canViewFeature(giaoVuPersona, 'audit-logs')).toBe(false);
 
             // Blocked from academic workflows, council grading, and institute governance
             expect(canViewFeature(quanTriVienPersona, 'defense-result-approvals')).toBe(false);

@@ -22,6 +22,7 @@ import {
     CloseOutlined,
     EditOutlined,
     ExclamationCircleOutlined,
+    FileExcelOutlined,
     FileTextOutlined,
     FilterOutlined,
     FolderOpenOutlined,
@@ -38,6 +39,7 @@ import {
 } from '@ant-design/icons';
 import dayjs from 'dayjs';
 import evaluationService from '../../services/evaluationService';
+import reportService from '../../services/reportService';
 import { queryKeys } from '../../query/queryKeys';
 import { useApproveDefenseResult, useDefenseResults, useGradingSemesters, useResultApprovals, useScoreBookReturnLogs } from '../../queries/gradingQueries';
 import { useProjectCatalogs } from '../../queries/topicQueries';
@@ -939,6 +941,27 @@ export default function GradingDefensePage() {
         }
     };
 
+    const [exportingScorebook, setExportingScorebook] = useState(false);
+
+    const handleExportScorebookExcel = async () => {
+        if (!selectedSemesterId && !selectedCouncilId) {
+            message.warning('Vui lòng chọn học kỳ hoặc hội đồng để xuất sổ điểm.');
+            return;
+        }
+        setExportingScorebook(true);
+        try {
+            await reportService.exportDefenseScorebookExcel({
+                semesterId: selectedSemesterId || undefined,
+                councilId: selectedCouncilId || undefined,
+            });
+            message.success('Đã xuất file Excel sổ điểm bảo vệ.');
+        } catch (err) {
+            message.error(err?.message || 'Không thể xuất file Excel sổ điểm.');
+        } finally {
+            setExportingScorebook(false);
+        }
+    };
+
     // Select row handling
     const toggleSelectRow = (id) => {
         setSelectedRowKeys((prev) =>
@@ -1004,6 +1027,17 @@ export default function GradingDefensePage() {
                                 className="font-medium"
                             >
                                 Làm mới
+                            </Button>
+                        )}
+                        {canReadLedger && (
+                            <Button
+                                icon={<FileExcelOutlined aria-hidden="true" />}
+                                onClick={handleExportScorebookExcel}
+                                loading={exportingScorebook}
+                                disabled={!ledgerEnabled}
+                                className="font-medium"
+                            >
+                                Xuất Excel sổ điểm
                             </Button>
                         )}
                         {canViewPublications && (

@@ -110,6 +110,7 @@ const PermissionGroupPage = lazy(() => import('./pages/admin/PermissionGroupPage
 const RubricManagementPage = lazy(() => import('./pages/admin/RubricManagementPage'));
 const PortalContentManagementPage = lazy(() => import('./pages/admin/PortalContentManagementPage'));
 const MasterDataPage = lazy(() => import('./pages/admin/MasterDataPage'));
+const AuditLogPage = lazy(() => import('./pages/admin/AuditLogPage'));
 const ENABLE_DEV_DATE_ADJUSTER = Boolean(import.meta.env.DEV || import.meta.env.VITE_ENABLE_DEV_TOOLS === 'true');
 const DevDateAdjusterPage = ENABLE_DEV_DATE_ADJUSTER
     ? lazy(() => import('./pages/admin/DevDateAdjusterPage'))
@@ -222,6 +223,9 @@ function App() {
                                 </Route>
                                 <Route element={<ProtectedRoute featureKey="master-data" requiredAnyPermissions={['PROJECT_CATALOG_MANAGE', 'SEMESTER_MANAGE', 'VIEW_PROJECT_CATALOGS']} />}>
                                     <Route path="master-data" element={<MasterDataPage />} />
+                                </Route>
+                                <Route element={<ProtectedRoute featureKey="audit-logs" requiredAnyPermissions={['AUDIT_LOG_VIEW']} />}>
+                                    <Route path="audit-logs" element={<AuditLogPage />} />
                                 </Route>
                                 {ENABLE_DEV_DATE_ADJUSTER && DevDateAdjusterPage && (
                                     <Route element={<ProtectedRoute featureKey="dev-date-adjuster" requiredAnyPermissions={['SEMESTER_MANAGE']} />}>

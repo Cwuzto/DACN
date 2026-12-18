@@ -48,6 +48,7 @@ import {
     WarningOutlined,
     ClockCircleOutlined,
     FileZipOutlined,
+    FileExcelOutlined,
 } from '@ant-design/icons';
 import dayjs from 'dayjs';
 import CouncilAuditLogModal from '../../components/admin/CouncilAuditLogModal';
@@ -57,6 +58,7 @@ import ArchiveDetailDrawer from '../../components/archive/ArchiveDetailDrawer';
 import ArchiveBulkExportModal from '../../components/archive/ArchiveBulkExportModal';
 import { ARCHIVE_STATUS_TAG_MAP, resolveArchiveStatusKey } from '../../components/archive/archiveConstants';
 import archiveService from '../../services/archiveService';
+import reportService from '../../services/reportService';
 import aiService from '../../services/aiService';
 
 import useAuthStore from '../../stores/authStore';
@@ -215,6 +217,35 @@ export default function CouncilDetailPage({ forcedCouncilType }) {
             }
         } catch (err) {
             message.error(err?.message || 'Không thể tải Giấy xác nhận hoàn thành');
+        }
+    };
+
+    const [exportingCouncilExcel, setExportingCouncilExcel] = useState(false);
+    const [exportingScorebookExcel, setExportingScorebookExcel] = useState(false);
+
+    const handleExportCouncilExcel = async () => {
+        if (!council?.id) return;
+        setExportingCouncilExcel(true);
+        try {
+            await reportService.exportCouncilsExcel({ councilId: council.id });
+            message.success('Đã xuất file Excel lịch hội đồng.');
+        } catch (err) {
+            message.error(err?.message || 'Không thể xuất file Excel hội đồng.');
+        } finally {
+            setExportingCouncilExcel(false);
+        }
+    };
+
+    const handleExportScorebookExcel = async () => {
+        if (!council?.id) return;
+        setExportingScorebookExcel(true);
+        try {
+            await reportService.exportDefenseScorebookExcel({ councilId: council.id });
+            message.success('Đã xuất file Excel sổ điểm hội đồng.');
+        } catch (err) {
+            message.error(err?.message || 'Không thể xuất file Excel sổ điểm.');
+        } finally {
+            setExportingScorebookExcel(false);
         }
     };
 
@@ -1056,6 +1087,22 @@ export default function CouncilDetailPage({ forcedCouncilType }) {
                         {effectiveCouncilType === 'DEFENSE_COUNCIL' && archivePermissions.canExport && (
                             <Button icon={<FileZipOutlined />} onClick={() => setBulkExportModalOpen(true)}>
                                 Tải ZIP lưu chiểu hội đồng
+                            </Button>
+                        )}
+                        <Button
+                            icon={<FileExcelOutlined />}
+                            loading={exportingCouncilExcel}
+                            onClick={handleExportCouncilExcel}
+                        >
+                            Xuất Excel hội đồng
+                        </Button>
+                        {effectiveCouncilType === 'DEFENSE_COUNCIL' && (
+                            <Button
+                                icon={<FileExcelOutlined />}
+                                loading={exportingScorebookExcel}
+                                onClick={handleExportScorebookExcel}
+                            >
+                                Xuất Excel sổ điểm
                             </Button>
                         )}
                         {canManageCouncil && !isSchedulePublished && (

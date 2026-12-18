@@ -838,6 +838,20 @@ export const PERMISSION_DEFINITIONS = Object.freeze([
         ]
     },
     {
+        "code": "AUDIT_LOG_VIEW",
+        "label": "Xem và xuất nhật ký kiểm toán hệ thống",
+        "module": "ADMIN",
+        "kind": "VIEW",
+        "protectedDomain": "TECHNICAL",
+        "eligibleRoles": [
+            "ADMIN",
+            "LECTURER"
+        ],
+        "scopeTypes": [
+            "GLOBAL"
+        ]
+    },
+    {
         "code": "MANUAL_REVIEW_RESOLVE",
         "label": "Giải quyết & chuẩn hóa hồ sơ thẩm định thủ công",
         "module": "ADMIN",
@@ -1500,6 +1514,7 @@ export const TECHNICAL_PERMISSIONS = Object.freeze([
     "PROJECT_OVERSIGHT_MANAGE",
     "VIEW_PROJECT_OVERSIGHT",
     "MANUAL_REVIEW_VIEW",
+    "AUDIT_LOG_VIEW",
     "ARCHIVE_EXPORT",
     "REPORT_VIEW",
     "VIEW_ALL_TOPICS",

@@ -53,6 +53,7 @@ import {
     ReloadOutlined,
     FileTextOutlined,
     AuditOutlined,
+    FileExcelOutlined,
 } from '@ant-design/icons';
 import dayjs from 'dayjs';
 
@@ -61,6 +62,7 @@ import CouncilAuditLogModal from '../../components/admin/CouncilAuditLogModal';
 import DefenseAssignmentPreview from '../../components/admin/DefenseAssignmentPreview';
 import EligibleDefenseListModal from '../../components/decisions/EligibleDefenseListModal';
 import councilService from '../../services/councilService';
+import reportService from '../../services/reportService';
 import { PROJECT_NAME, formatSemesterLabel } from '../../utils/semesterDisplay';
 import { getStudentMissingRequirements } from '../../utils/studentMissingRequirements';
 import useAuthStore from '../../stores/authStore';
@@ -647,6 +649,27 @@ function CouncilAssignmentPage({ forcedCouncilType }) {
         [semesters],
     );
 
+    const [exportingCouncils, setExportingCouncils] = useState(false);
+
+    const handleExportCouncilsExcel = async () => {
+        if (!selectedSemester) {
+            message.warning('Vui lòng chọn học kỳ để xuất danh sách hội đồng');
+            return;
+        }
+        setExportingCouncils(true);
+        try {
+            await reportService.exportCouncilsExcel({
+                semesterId: selectedSemester,
+                councilType: councilTypeFilter !== 'ALL' ? councilTypeFilter : undefined,
+            });
+            message.success('Xuất file Excel danh sách hội đồng thành công');
+        } catch (err) {
+            message.error(err?.message || 'Không thể xuất file Excel hội đồng');
+        } finally {
+            setExportingCouncils(false);
+        }
+    };
+
     const filteredCouncils = useMemo(() => {
         if (councilTypeFilter === 'ALL') return councils;
         return councils.filter((c) => c.councilType === councilTypeFilter);
@@ -976,6 +999,14 @@ function CouncilAssignmentPage({ forcedCouncilType }) {
                     <div className="flex flex-col items-end gap-2">
                         {/* Hàng trên: Phân công hội đồng (trái) + Lập Hội đồng (phải) */}
                         <div className="flex items-center justify-end gap-2.5 flex-wrap">
+                            <Button
+                                icon={<FileExcelOutlined />}
+                                loading={exportingCouncils}
+                                disabled={!selectedSemester}
+                                onClick={handleExportCouncilsExcel}
+                            >
+                                Xuất Excel hội đồng
+                            </Button>
                             {councilTypeFilter === 'OUTLINE_REVIEW' ? (
                                 canManageOutline && (
                                     <Button
