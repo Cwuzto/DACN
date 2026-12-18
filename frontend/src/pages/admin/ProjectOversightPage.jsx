@@ -76,6 +76,9 @@ import {
 } from '../../queries/oversightQueries';
 import { useCouncils } from '../../queries/councilQueries';
 import ArchiveRepositoryTab from '../../components/archive/ArchiveRepositoryTab';
+import MentorTransferModal from '../../components/admin/MentorTransferModal';
+import DeadlineExtensionsTab from '../../components/oversight/DeadlineExtensionsTab';
+import PostDecisionWithdrawalsTab from '../../components/oversight/PostDecisionWithdrawalsTab';
 import {
     useManualReviewCases,
     useCheckpointAppeals,
@@ -226,6 +229,10 @@ function ProjectOversightPage() {
     const canReviewAppeals = userPermissions.includes('SIGNATURE_APPEAL_REVIEW') || userPermissions.includes('PROJECT_OVERSIGHT_MANAGE');
     const canReviewBm03Stop = userPermissions.includes('BM03_STOP_REVIEW');
     const canReviewBm04Defense = userPermissions.includes('BM04_REVIEW') || userPermissions.includes('BM04_REJECTION_REVIEW');
+    const canManageDeadlineExtensions = effectiveArchivePermissions.has('DEADLINE_EXTENSION_MANAGE');
+    const canAcademicAffairsWithdrawal = effectiveArchivePermissions.has('DEADLINE_EXTENSION_MANAGE')
+        || effectiveArchivePermissions.has('POST_DECISION_WITHDRAWAL_APPROVE');
+    const canFinalApproveWithdrawal = effectiveArchivePermissions.has('POST_DECISION_WITHDRAWAL_APPROVE');
 
     const [lifecycleTab, setLifecycleTab] = useState('ACTIVE');
     const [searchText, setSearchText] = useState('');
@@ -253,6 +260,7 @@ function ProjectOversightPage() {
     const [isTransferModalOpen, setIsTransferModalOpen] = useState(false);
     const [transferTopic, setTransferTopic] = useState(null);
     const [transferLecturerId, setTransferLecturerId] = useState(null);
+    const [activeTransferReg, setActiveTransferReg] = useState(null);
 
     const [isProgressModalOpen, setIsProgressModalOpen] = useState(false);
     const [progressTopic, setProgressTopic] = useState(null);
@@ -743,6 +751,23 @@ function ProjectOversightPage() {
     };
 
     const openTransferModal = (record) => {
+        const inactiveRegStatuses = [
+            'REJECTED',
+            'DROPPED',
+            'WITHDRAWN',
+            'TERMINATED_BM01',
+            'TERMINATED_BM02',
+            'TERMINATED_FAILED_PROGRESS',
+            'TERMINATED_BM04',
+            'DEFENSE_FAILED',
+            'COMPLETED',
+        ];
+        const topicRegs = registrations.filter((r) => r.topicId === record.id);
+        const activeReg = topicRegs.find((r) => !inactiveRegStatuses.includes(r.status));
+        if (activeReg) {
+            setActiveTransferReg({ ...activeReg, topic: record });
+            return;
+        }
         setTransferTopic(record);
         setTransferLecturerId(record.mentorId || null);
         setIsTransferModalOpen(true);
@@ -2230,6 +2255,36 @@ function ProjectOversightPage() {
                                                 </div>
                                             ),
                                         },
+                                        {
+                                            key: 'DEADLINE_EXTENSION_QUEUE',
+                                            label: (
+                                                <span className="font-semibold text-sm">
+                                                    Gia hạn hạn nộp cá nhân
+                                                </span>
+                                            ),
+                                            children: (
+                                                <DeadlineExtensionsTab
+                                                    semesterId={semesterFilter}
+                                                    canManageExtensions={canManageDeadlineExtensions}
+                                                    registrations={registrations}
+                                                />
+                                            ),
+                                        },
+                                        {
+                                            key: 'POST_DECISION_WITHDRAWAL_QUEUE',
+                                            label: (
+                                                <span className="font-semibold text-sm">
+                                                    Đơn rút / bảo lưu sau QĐ
+                                                </span>
+                                            ),
+                                            children: (
+                                                <PostDecisionWithdrawalsTab
+                                                    semesterId={semesterFilter}
+                                                    canAcademicAffairsReview={canAcademicAffairsWithdrawal}
+                                                    canFinalApprove={canFinalApproveWithdrawal}
+                                                />
+                                            ),
+                                        },
                                     ]}
                                 />
                             </div>
@@ -2282,6 +2337,13 @@ function ProjectOversightPage() {
                     </div>
                 )}
             </Modal>
+
+            <MentorTransferModal
+                open={Boolean(activeTransferReg)}
+                registration={activeTransferReg}
+                onClose={() => setActiveTransferReg(null)}
+                onSuccess={() => fetchData()}
+            />
 
             {/* Audit History & Read-only Detail Modal */}
             <Modal

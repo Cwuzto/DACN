@@ -260,6 +260,14 @@ const registrationService = {
         }
     },
 
+    getMentorTransferHistory: async (registrationId) => {
+        try {
+            return await api.get(`/registrations/${registrationId}/mentor-transfers`);
+        } catch (error) {
+            throw wrapServiceError(error, 'Đã xảy ra lỗi khi tải lịch sử điều chuyển GVHD');
+        }
+    },
+
     getAllowedActions: async (registrationId) => {
         try {
             return await api.get(`/registrations/${registrationId}/allowed-actions`);
@@ -305,6 +313,7 @@ export const {
     getMyTitleAdjustments,
     getPendingTitleAdjustments,
     transferTopicMentor,
+    getMentorTransferHistory,
     getAllowedActions,
     getRegistrationHistory,
 } = registrationService;

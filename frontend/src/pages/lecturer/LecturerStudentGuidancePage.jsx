@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { Alert, Button, Card, Descriptions, Input, Modal, Popconfirm, Result, Tag, message } from 'antd';
-import { useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
     ArrowLeftOutlined,
     ArrowRightOutlined,
@@ -33,6 +33,8 @@ import { useDefenseDossier } from '../../queries/archiveQueries';
 import { getAssetDownloadUrl } from '../../services/resumableUploadService';
 import bm03Service from '../../services/bm03Service';
 import bm04Service from '../../services/bm04Service';
+import deadlineExtensionService from '../../services/deadlineExtensionService';
+import postDecisionWithdrawalService from '../../services/postDecisionWithdrawalService';
 import { getErrorStatus } from '../../utils/apiError';
 import ContentSkeleton from '../../components/common/ContentSkeleton';
 import QueryErrorState from '../../components/common/QueryErrorState';
@@ -216,6 +218,27 @@ export default function LecturerStudentGuidancePage({ mode: modeProp }) {
     const [moreInfoNote, setMoreInfoNote] = useState('');
     const [moreInfoError, setMoreInfoError] = useState('');
     const [submittingMoreInfo, setSubmittingMoreInfo] = useState(false);
+    const [withdrawalModal, setWithdrawalModal] = useState({ open: false, record: null });
+    const [advisorWithdrawalComment, setAdvisorWithdrawalComment] = useState('');
+    const [submittingWithdrawalReview, setSubmittingWithdrawalReview] = useState(false);
+
+    const regExceptionsEnabled = Boolean(registration?.id);
+    const advisorExtensionsQuery = useQuery({
+        queryKey: ['advisor-deadline-extensions', scope, registration?.id],
+        queryFn: () => deadlineExtensionService.getAll({ registrationId: registration.id }),
+        enabled: regExceptionsEnabled,
+    });
+    const advisorWithdrawalsQuery = useQuery({
+        queryKey: ['advisor-post-decision-withdrawals', scope, registration?.id],
+        queryFn: () => postDecisionWithdrawalService.getAll({ registrationId: registration.id }),
+        enabled: regExceptionsEnabled,
+    });
+    const activeApprovedExtensions = (advisorExtensionsQuery.data?.data?.items || []).filter(
+        (e) => e.status === 'APPROVED' && e.approvedDeadline,
+    );
+    const pendingAdvisorWithdrawal = (advisorWithdrawalsQuery.data?.data?.items || []).find(
+        (w) => w.status === 'PENDING_ADVISOR',
+    );
 
     const [searchParams, setSearchParams] = useSearchParams();
     const rawFocusedFormCode = searchParams.get('focus') || null;
@@ -1088,6 +1111,51 @@ export default function LecturerStudentGuidancePage({ mode: modeProp }) {
                 </ol>
             </section>
 
+            {/* Ngoại lệ học vụ (Gia hạn cá nhân & Đơn xin rút/bảo lưu) */}
+            {activeApprovedExtensions.length > 0 && (
+                <Alert
+                    type="info"
+                    showIcon
+                    title="Sinh viên đang có gia hạn hạn nộp cá nhân được Viện phê duyệt"
+                    description={
+                        <div className="flex flex-wrap gap-2 mt-1">
+                            {activeApprovedExtensions.map((ext) => (
+                                <Tag key={ext.id} color="blue">
+                                    {ext.milestoneType}: đến {dayjs(ext.approvedDeadline).format('DD/MM/YYYY HH:mm')}
+                                </Tag>
+                            ))}
+                        </div>
+                    }
+                />
+            )}
+
+            {pendingAdvisorWithdrawal && (
+                <Alert
+                    type="warning"
+                    showIcon
+                    title={`Sinh viên gửi đơn xin ${pendingAdvisorWithdrawal.requestType === 'DEFER' ? 'bảo lưu' : 'rút'} đề tài sau Quyết định giao`}
+                    description={
+                        <p className="m-0 text-sm text-slate-700">
+                            <strong>Lý do sinh viên nêu:</strong> {pendingAdvisorWithdrawal.reason}
+                        </p>
+                    }
+                    action={
+                        !isAdminMode && (
+                            <Button
+                                type="primary"
+                                icon={<AuditOutlined aria-hidden="true" />}
+                                onClick={() => {
+                                    setAdvisorWithdrawalComment('');
+                                    setWithdrawalModal({ open: true, record: pendingAdvisorWithdrawal });
+                                }}
+                            >
+                                Xác nhận ý kiến GVHD
+                            </Button>
+                        )
+                    }
+                />
+            )}
+
             {/* Yêu cầu bổ sung thông tin từ Viện (BM03 & BM04) */}
             {(isBm03MoreInfoRequired || isBm04MoreInfoRequired) && (
                 <section aria-label="Yêu cầu bổ sung thông tin từ Viện" className="space-y-3">
@@ -1289,6 +1357,52 @@ export default function LecturerStudentGuidancePage({ mode: modeProp }) {
                             </p>
                         )}
                     </div>
+                </div>
+            </Modal>
+
+            <Modal
+                open={withdrawalModal.open}
+                title="Xác nhận ý kiến GVHD cho đơn xin rút / bảo lưu"
+                onCancel={() => !submittingWithdrawalReview && setWithdrawalModal({ open: false, record: null })}
+                onOk={async () => {
+                    const comment = advisorWithdrawalComment.trim();
+                    if (comment.length < 5) {
+                        message.warning('Vui lòng nhập ý kiến xác nhận (tối thiểu 5 ký tự).');
+                        return;
+                    }
+                    try {
+                        setSubmittingWithdrawalReview(true);
+                        await postDecisionWithdrawalService.advisorReview(withdrawalModal.record.id, {
+                            advisorComment: comment,
+                        });
+                        message.success('Đã xác nhận ý kiến GVHD và chuyển hồ sơ lên Viện.');
+                        setWithdrawalModal({ open: false, record: null });
+                        await queryClient.invalidateQueries({
+                            queryKey: ['advisor-post-decision-withdrawals', scope, registration?.id],
+                        });
+                    } catch (error) {
+                        message.error(error?.message || 'Không thể gửi ý kiến xác nhận.');
+                    } finally {
+                        setSubmittingWithdrawalReview(false);
+                    }
+                }}
+                confirmLoading={submittingWithdrawalReview}
+                okText="Xác nhận & chuyển lên Viện"
+                cancelText="Hủy"
+                destroyOnHidden
+            >
+                <div className="space-y-3 pt-2">
+                    <p className="text-xs text-slate-600 m-0">
+                        <strong>Lý do của sinh viên:</strong> {withdrawalModal.record?.reason}
+                    </p>
+                    <Input.TextArea
+                        rows={4}
+                        maxLength={600}
+                        showCount
+                        value={advisorWithdrawalComment}
+                        onChange={(e) => setAdvisorWithdrawalComment(e.target.value)}
+                        placeholder="Nhập ý kiến xác nhận của GVHD về tình hình thực hiện và đề xuất của sinh viên..."
+                    />
                 </div>
             </Modal>
         </div>

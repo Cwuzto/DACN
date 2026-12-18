@@ -1,7 +1,7 @@
 import { useState, useEffect, useMemo } from 'react';
-import { Modal, Form, Select, Input, Alert, message, Divider } from 'antd';
-import { SwapOutlined } from '@ant-design/icons';
-import { useQueryClient } from '@tanstack/react-query';
+import { Modal, Form, Select, Input, Alert, message, Divider, Spin, Tag } from 'antd';
+import { SwapOutlined, HistoryOutlined } from '@ant-design/icons';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import registrationService from '../../services/registrationService';
 import useAuthStore from '../../stores/authStore';
 import { queryKeys } from '../../query/queryKeys';
@@ -23,6 +23,13 @@ export default function MentorTransferModal({
 
     const lecturersQuery = usePublicLecturers(scope, Boolean(open));
     const loadingLecturers = lecturersQuery.isPending && lecturersQuery.fetchStatus !== 'idle';
+
+    const historyQuery = useQuery({
+        queryKey: ['mentor-transfers', scope, registration?.id],
+        queryFn: () => registrationService.getMentorTransferHistory(registration.id),
+        enabled: Boolean(open && registration?.id),
+    });
+    const transferHistory = Array.isArray(historyQuery.data?.data) ? historyQuery.data.data : [];
 
     const lecturers = useMemo(() => {
         const rawList = Array.isArray(lecturersQuery.data?.data)
@@ -52,6 +59,7 @@ export default function MentorTransferModal({
                 message.success('Đã điều chuyển GVHD thành công!');
                 form.resetFields();
                 await queryClient.invalidateQueries({ queryKey: queryKeys.registrations.all(scope) });
+                await queryClient.invalidateQueries({ queryKey: ['mentor-transfers', scope, registration?.id] });
                 onSuccess?.();
                 onClose?.();
             } else {
@@ -156,6 +164,37 @@ export default function MentorTransferModal({
                         />
                     </Form.Item>
                 </Form>
+
+                <div className="border-t border-slate-200 pt-3">
+                    <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-700 mb-2">
+                        <HistoryOutlined className="text-teal-700" />
+                        <span>Lịch sử điều chuyển GVHD ({transferHistory.length})</span>
+                    </div>
+                    {historyQuery.isPending && historyQuery.fetchStatus !== 'idle' ? (
+                        <div className="py-3 text-center"><Spin size="small" /></div>
+                    ) : transferHistory.length === 0 ? (
+                        <p className="text-xs text-slate-500 m-0">Chưa có lịch sử điều chuyển trước đó.</p>
+                    ) : (
+                        <div className="space-y-2 max-h-40 overflow-y-auto pr-1">
+                            {transferHistory.map((item) => (
+                                <div key={item.id} className="rounded-lg border border-slate-200 bg-slate-50/70 p-2.5 text-xs space-y-1">
+                                    <div className="flex flex-wrap items-center justify-between gap-2">
+                                        <span className="font-semibold text-slate-800">
+                                            {item.previousMentor?.fullName || 'Chưa gán'} sang {item.newMentor?.fullName || 'GVHD mới'}
+                                        </span>
+                                        <Tag color="cyan" className="m-0 text-[11px]">
+                                            {item.effectiveAt ? new Date(item.effectiveAt).toLocaleString('vi-VN') : '—'}
+                                        </Tag>
+                                    </div>
+                                    <div className="text-slate-600">Lý do: {item.reason}</div>
+                                    {item.approvedBy?.fullName && (
+                                        <div className="text-[11px] text-slate-500">Người thực hiện: {item.approvedBy.fullName}</div>
+                                    )}
+                                </div>
+                            ))}
+                        </div>
+                    )}
+                </div>
             </div>
         </Modal>
     );

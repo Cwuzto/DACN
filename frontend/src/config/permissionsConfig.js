@@ -852,6 +852,35 @@ export const PERMISSION_DEFINITIONS = Object.freeze([
         ]
     },
     {
+        "code": "DEADLINE_EXTENSION_MANAGE",
+        "label": "Quản lý gia hạn hạn nộp cá nhân (BM01/BM02/BM04)",
+        "module": "ADMIN",
+        "kind": "ACTION",
+        "protectedDomain": "ACADEMIC",
+        "eligibleRoles": [
+            "LECTURER"
+        ],
+        "scopeTypes": [
+            "SEMESTER",
+            "DEPARTMENT",
+            "RESOURCE"
+        ]
+    },
+    {
+        "code": "POST_DECISION_WITHDRAWAL_APPROVE",
+        "label": "Phê duyệt rút / bảo lưu đề tài sau Quyết định giao (Viện trưởng)",
+        "module": "ADMIN",
+        "kind": "ACTION",
+        "protectedDomain": "ACADEMIC",
+        "eligibleRoles": [
+            "LECTURER"
+        ],
+        "scopeTypes": [
+            "SEMESTER",
+            "DEPARTMENT"
+        ]
+    },
+    {
         "code": "MANUAL_REVIEW_RESOLVE",
         "label": "Giải quyết & chuẩn hóa hồ sơ thẩm định thủ công",
         "module": "ADMIN",
@@ -1487,6 +1516,8 @@ export const ACADEMIC_PROTECTED_PERMISSIONS = Object.freeze([
     "CLEARANCE_CERTIFICATE_SIGN",
     "VIEW_CLEARANCE_CERTIFICATES",
     "MANUAL_REVIEW_RESOLVE",
+    "DEADLINE_EXTENSION_MANAGE",
+    "POST_DECISION_WITHDRAWAL_APPROVE",
     "PERMISSION_ASSIGN_ACADEMIC",
     "VIEW_ACADEMIC_DELEGATIONS"
 ]);

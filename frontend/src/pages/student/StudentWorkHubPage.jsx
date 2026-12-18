@@ -30,6 +30,7 @@ import { useRegistrationBm02aRequests } from '../../queries/bm02aQueries';
 import { useQueryClient } from '@tanstack/react-query';
 import StudentWorkActions from '../../components/student/work/StudentWorkActions';
 import DoneWorkItemsSection from '../../components/student/work/DoneWorkItemsSection';
+import StudentExceptionRequestsPanel from '../../components/student/StudentExceptionRequestsPanel';
 import { getStatusTagConfig } from '../../components/common/statusMap';
 import dayjs from 'dayjs';
 import './student-work-hub.css';
@@ -910,6 +911,8 @@ export default function StudentWorkHubPage() {
                     </div>
                 </section>
             )}
+
+            <StudentExceptionRequestsPanel registration={effectiveRegistration} />
         </div>
     );
 }
