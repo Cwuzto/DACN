@@ -67,10 +67,10 @@ export default function DefenseAbsencesTab({
 
     const defenseCouncilOptions = useMemo(() => {
         return (councils || [])
-            .filter((c) => c.councilType === 'DEFENSE' && (!modalState.record?.semesterId || c.semesterId === modalState.record.semesterId))
+            .filter((c) => (c.councilType === 'DEFENSE_COUNCIL' || c.councilType === 'DEFENSE') && (!modalState.record?.semesterId || c.semesterId === modalState.record.semesterId))
             .map((c) => ({
                 value: c.id,
-                label: `${c.name}${c.room ? ` (${c.room})` : ''}${c.defenseDate ? ` - ${dayjs(c.defenseDate).format('DD/MM/YYYY')}` : ''}`,
+                label: `${c.name}${(c.location || c.room) ? ` (${c.location || c.room})` : ''}${c.defenseDate ? ` - ${dayjs(c.defenseDate).format('DD/MM/YYYY')}` : ''}`,
             }));
     }, [councils, modalState.record?.semesterId]);
 
@@ -335,3 +335,4 @@ export default function DefenseAbsencesTab({
         </div>
     );
 }
+

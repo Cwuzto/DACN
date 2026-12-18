@@ -90,7 +90,7 @@ async function getCouncilMinutes(councilId, actor, options = {}) {
     const council = await loadCouncilForMinutes(councilId, db);
     assertCanViewMinutes(council, actor);
 
-    const registrations = council.councilType === 'OUTLINE'
+    const registrations = council.councilType === 'OUTLINE_REVIEW'
         ? (council.outlineRegistrations || [])
         : (council.defenseRegistrations || []);
 
@@ -99,7 +99,8 @@ async function getCouncilMinutes(councilId, actor, options = {}) {
             id: council.id,
             name: council.name,
             councilType: council.councilType,
-            room: council.room,
+            room: council.location || council.room || null,
+            location: council.location || null,
             defenseDate: council.defenseDate,
             semester: council.semester,
             members: council.members,
@@ -155,7 +156,7 @@ async function upsertCouncilMinutes({
         create: {
             councilId: council.id,
             meetingDate: parsedDate,
-            location: String(location || council.room || '').trim() || null,
+            location: String(location || council.location || council.room || '').trim() || null,
             summaryText: trimmedSummary,
             conclusionsText: String(conclusionsText || '').trim() || null,
             postDefenseRevisions: normalizedRevisions,
@@ -164,7 +165,7 @@ async function upsertCouncilMinutes({
         },
         update: {
             meetingDate: parsedDate,
-            location: String(location || council.room || '').trim() || null,
+            location: String(location || council.location || council.room || '').trim() || null,
             summaryText: trimmedSummary,
             conclusionsText: String(conclusionsText || '').trim() || null,
             postDefenseRevisions: normalizedRevisions,
@@ -290,3 +291,4 @@ module.exports = {
     approveCouncilMinutes,
     confirmPostDefenseRevision,
 };
+

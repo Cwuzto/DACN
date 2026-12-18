@@ -82,8 +82,8 @@ describe('Cluster 3 Batch 2: 3C Council Meeting Minutes & 3D Administrative Deci
         const councilPayload = {
             id: 12,
             name: 'HĐ Bảo vệ CNTT-01',
-            councilType: 'DEFENSE',
-            room: 'B204',
+            councilType: 'DEFENSE_COUNCIL',
+            location: 'B204',
             defenseDate: new Date('2026-12-20T08:00:00Z'),
             semester: { id: 2, code: 'HK1-2026', name: 'HK1 2026' },
             members: [
@@ -203,8 +203,8 @@ describe('Cluster 3 Batch 2: 3C Council Meeting Minutes & 3D Administrative Deci
         prisma.council.findUnique.mockResolvedValue({
             id: 12,
             name: 'HĐ Bảo vệ CNTT-01',
-            councilType: 'DEFENSE',
-            room: 'B204',
+            councilType: 'DEFENSE_COUNCIL',
+            location: 'B204',
             defenseDate: new Date('2026-12-20T08:00:00Z'),
             members: [
                 { lecturerId: 2, roleInCouncil: 'CHAIRMAN', lecturer: { fullName: 'PGS.TS Nguyễn Văn A', code: 'GV01', department: 'CNTT' } },
@@ -276,3 +276,4 @@ describe('Cluster 3 Batch 2: 3C Council Meeting Minutes & 3D Administrative Deci
         expect(revokeRes.body.data.status).toBe('REVOKED');
     });
 });
+

@@ -2,6 +2,7 @@ const crypto = require('crypto');
 const prisma = require('../config/database');
 const { WorkflowTransitionError } = require('./registrationTransitionService');
 const { safeNotifyMany } = require('./notificationService');
+const { assertMentorCapacity } = require('../constants/mentorCapacity');
 
 const TRANSFER_SCOPE = 'mentor-transfer-command';
 
@@ -114,16 +115,41 @@ async function transferMentor(input, options = {}) {
             throw new WorkflowTransitionError('TRANSFER_REASON_REQUIRED', 400);
         }
 
-        // Kiểm tra Quota của GVHD mới trong học kỳ này (tối đa 10 SV)
-        const activeRegistrationsCount = await tx.topicRegistration.count({
-            where: {
-                semesterId: registration.semesterId,
-                status: { notIn: ['DROPPED', 'WITHDRAWN', 'REJECTED', 'TERMINATED_BM01', 'TERMINATED_BM02', 'TERMINATED_FAILED_PROGRESS', 'TERMINATED_BM04'] },
-                topic: { mentorId: newMentorId },
-            },
-        });
-        if (activeRegistrationsCount >= 10) {
-            throw new WorkflowTransitionError('NEW_MENTOR_QUOTA_EXCEEDED', 409);
+        // Kiểm tra xung đột INV-11: GVHD mới không được là thành viên Hội đồng của SV này
+        const councilIds = [
+            registration.outlineCouncilId,
+            registration.defenseCouncilId,
+            registration.councilId,
+        ].filter(Boolean);
+        if (councilIds.length > 0 && tx.councilMember?.findFirst) {
+            const conflictMember = await tx.councilMember.findFirst({
+                where: {
+                    councilId: { in: councilIds },
+                    lecturerId: newMentorId,
+                    isActive: true,
+                },
+                select: { id: true, councilId: true },
+            });
+            if (conflictMember) {
+                throw new WorkflowTransitionError(
+                    'NEW_MENTOR_COUNCIL_CONFLICT_INV11',
+                    409,
+                    'Vi phạm nguyên tắc INV-11: Giảng viên hướng dẫn mới đang là thành viên Hội đồng đánh giá của sinh viên này.',
+                );
+            }
+        }
+
+        // Kiểm tra Quota của GVHD mới trong học kỳ này qua helper chuẩn assertMentorCapacity
+        try {
+            await assertMentorCapacity(newMentorId, registration.semesterId, {
+                db: tx,
+                excludeStudentId: registration.studentId,
+            });
+        } catch (err) {
+            if (err?.code === 'MENTOR_CAPACITY_EXCEEDED') {
+                throw new WorkflowTransitionError('NEW_MENTOR_QUOTA_EXCEEDED', 409, err.message);
+            }
+            throw err;
         }
 
         // Tạo bản ghi MentorTransfer

@@ -309,6 +309,12 @@ function ProjectOversightPage() {
         canReviewArchive && activeMainTab === 'ARCHIVE_REPOSITORY',
     );
     const defenseCouncils = defenseCouncilsQuery.data || [];
+    const allCouncilsQuery = useCouncils(
+        scope,
+        { semesterId: semesterFilter || undefined },
+        ['EXCEPTION_REQUESTS', 'ADMINISTRATIVE_DECISIONS'].includes(activeMainTab),
+    );
+    const councils = allCouncilsQuery.data || defenseCouncils;
 
     const healthRadarStats = healthRadarQuery.data || null;
     const archivesList = archivesQuery.data?.items || (Array.isArray(archivesQuery.data) ? archivesQuery.data : []);

@@ -112,9 +112,11 @@ const abortUploadSession = async (req, res, next) => {
 const getDownload = async (req, res, next) => {
     try {
         const { id: assetId } = req.params;
+        const inline = req.query?.inline === 'true' || req.query?.inline === '1';
         const downloadInfo = await storedAssetService.getAssetDownload({
             assetId,
             actor: req.user,
+            inline,
         });
 
         res.status(200).json(downloadInfo);

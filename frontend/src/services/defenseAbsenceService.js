@@ -48,3 +48,4 @@ const defenseAbsenceService = {
 };
 
 export default defenseAbsenceService;
+

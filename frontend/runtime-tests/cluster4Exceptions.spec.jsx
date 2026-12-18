@@ -168,3 +168,4 @@ test('StudentExceptionRequestsPanel renders active extension, transfer alert, an
     expect(screen.getByRole('button', { name: /Xin gia hạn hạn nộp/i })).toBeTruthy();
     expect(screen.queryByRole('button', { name: /Xin rút \/ bảo lưu đề tài/i })).toBeNull();
 });
+

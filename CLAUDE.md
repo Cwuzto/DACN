@@ -31,6 +31,45 @@ Tài liệu này là điểm bắt đầu ngắn gọn cho AI Agent (giữ `< 24
 
 > Đối chiếu `schema.prisma` và mã nguồn khi tài liệu mô tả enum/API khác hiện trạng. Chỉ giữ **1–2 phiên gần nhất** trong file này; các phiên cũ lưu sang `docs/sessions/`.
 
+## Session Update — 19/12/2026 (Phiên 10 — Rà Soát Toàn Hệ Thống, Vá Crash/Nghiệp Vụ Lõi Đợt A & Nâng Cấp Lưu Chiểu/ZIP Đợt B)
+
+### 1. Những phần đã hoàn thành
+
+- **Rà soát chuyên sâu toàn hệ thống**: Kiểm tra E2E các vai trò Sinh viên, Giảng viên/GVHD, Quản trị 3 lớp (`QUAN_TRI_VIEN`, `GIAO_VU`, `VIEN_TRUONG`), Sản phẩm nộp & Quản lý lưu chiểu.
+- **Đợt A — Vá crash, enum/route & 4 đứt mạch nghiệp vụ lõi**:
+  - Vá lỗi crash Prisma `Council.room` → `location` và sai enum `CouncilType` (`'OUTLINE'`/`'DEFENSE'` → `'OUTLINE_REVIEW'`/`'DEFENSE_COUNCIL'`) trong [administrativeDecisionService.js](backend/src/services/administrativeDecisionService.js), [councilMinutesService.js](backend/src/services/councilMinutesService.js), [defenseAbsenceService.js](backend/src/services/defenseAbsenceService.js), [AdministrativeDecisionsTab.jsx](frontend/src/components/oversight/AdministrativeDecisionsTab.jsx), [DefenseAbsencesTab.jsx](frontend/src/components/oversight/DefenseAbsencesTab.jsx), [CouncilMeetingMinutesPrintSheet.jsx](frontend/src/components/prints/CouncilMeetingMinutesPrintSheet.jsx).
+  - Vá `ReferenceError: councils is not defined` trong [ProjectOversightPage.jsx](frontend/src/pages/admin/ProjectOversightPage.jsx) bằng `allCouncilsQuery`.
+  - Sửa 7 link thông báo chết `/student/work-hub` → `/student/submissions` trong [deadlineExtensionService.js](backend/src/services/deadlineExtensionService.js) và [postDecisionWithdrawalService.js](backend/src/services/postDecisionWithdrawalService.js).
+  - Vá 4 lỗi logic lõi:
+    1. SV hủy đăng ký trước QĐ (`WITHDRAWN`, `!decisionIssuedAt`) được đăng ký đề tài khác và không khóa đề tài cũ ([registrationController.js](backend/src/controllers/registrationController.js), [topicController.js](backend/src/controllers/topicController.js)).
+    2. SV nộp lại lưu chiểu sau `REVISION_REQUIRED`/`REJECTED` tự reset trạng thái về `SUBMITTED`/`PENDING`, và đóng cổng ngày 15 lần 2 sau gia hạn cập nhật `ARCHIVE_FINAL_SNAPSHOT` ([defenseDossierService.js](backend/src/services/defenseDossierService.js)).
+    3. Phúc khảo điểm `APPROVE_REGRADE` mở khóa `DefenseMemberScore`; `RESOLVED` cập nhật `DefenseResult`, lật `DEFENSE_FAILED ↔ DEFENSE_PASSED` kèm `RegistrationStateHistory` và mở cổng lưu chiểu 14 ngày ([gradeAppealService.js](backend/src/services/gradeAppealService.js)).
+    4. Điều chuyển GVHD & xếp HĐ bảo vệ bổ sung kiểm tra xung đột **INV-11** và dùng `assertMentorCapacity` ([mentorTransferService.js](backend/src/services/mentorTransferService.js), [defenseAbsenceService.js](backend/src/services/defenseAbsenceService.js)).
+- **Đợt B — Nâng cấp Quản trị Lưu chiểu, Tải chung ZIP & Yêu cầu sửa sau bảo vệ**:
+  - Xem trước PDF trực tiếp (`?inline=true` trên `GET /api/assets/:id/download` ở [storedAssetController.js](backend/src/controllers/storedAssetController.js)/[storedAssetService.js](backend/src/services/storedAssetService.js), `resolveGovernedAssetUrl` ở [resumableUploadService.js](frontend/src/services/resumableUploadService.js), nút **Xem trước** + Modal `<iframe>` trong [ArchiveDetailDrawer.jsx](frontend/src/components/archive/ArchiveDetailDrawer.jsx)).
+  - Nâng cấp Hybrid ZIP: đóng gói kèm `SHA256SUMS.txt` ([archiveExportService.js](backend/src/services/archiveExportService.js)), ghi `auditLog` (`ARCHIVE_EXPORT_ZIP_DOWNLOAD`) khi tải kết quả async ZIP, bổ sung `POST /api/archives/export-jobs/:jobId/retry` + nút **Thử lại** cho job `FAILED`, truyền bộ lọc trạng thái & từ khóa vào [ArchiveBulkExportModal.jsx](frontend/src/components/archive/ArchiveBulkExportModal.jsx).
+  - Bổ sung nhắc nộp lưu chiểu hàng loạt: `POST /api/archives/bulk-remind` ([archiveController.js](backend/src/controllers/archiveController.js)/[archiveRoutes.js](backend/src/routes/archiveRoutes.js)) + nút **Nhắc nộp hàng loạt** trên [ArchiveRepositoryTab.jsx](frontend/src/components/archive/ArchiveRepositoryTab.jsx).
+  - Trả `postDefenseRevisions` & `hasUnconfirmedRevisions` trong `getDefenseDossier` ([defenseDossierService.js](backend/src/services/defenseDossierService.js)), hiển thị cảnh báo yêu cầu sửa sau bảo vệ trên [ArchiveDetailDrawer.jsx](frontend/src/components/archive/ArchiveDetailDrawer.jsx) & [ArchiveSubmissionModal.jsx](frontend/src/components/forms/ArchiveSubmissionModal.jsx); chuẩn hóa chỉ nhận `.docx`.
+
+### 2. Trạng thái cập nhật của từng phần
+
+- **Database / Prisma**: Không đổi schema (**55 migrations up to date**).
+- **Backend**: Jest Đợt A PASS `6/6` suites (`59/59` tests — gồm regression test `4D-INV11`, `4E-FLIP`, INV-11 chuyển GVHD); Jest Archive Đợt B PASS `3/3` suites (`36/36` tests — gồm retry job & bulk remind).
+- **Frontend**: `npm --prefix frontend test` PASS `89/89`, Vitest runtime PASS `3/3` files (`8/8` tests), `vite build` PASS (`✓ built in 22.54s`).
+- **Working tree**: Các thay đổi Đợt A + Đợt B đang nằm trong working tree (chưa tạo git commit).
+
+### 3. Bước tiếp theo cần làm (Next Session Plan)
+
+1. Commit toàn bộ thay đổi Đợt A + Đợt B (tách riêng khỏi các file demo/E2E có sẵn nếu cần).
+2. Chạy kiểm thử E2E trên trình duyệt thật cho các luồng Cụm 1–4 + Đợt A/B (Inline PDF preview, Bulk ZIP filter/retry, Bulk Remind, Quyết định hành chính, Vắng bảo vệ, Phúc khảo điểm).
+3. *(Tùy chọn Đợt C)* Nâng cấp Quyết định hành chính (upload scan PDF đóng dấu, tự sinh số QĐ), kiểm tra trùng phòng/ca HĐ, cảnh báo lệch điểm `>= 1.5`, và đồng bộ các quyền RBAC lệch nhỏ giữa `GIAO_VU`/`VIEN_TRUONG`.
+
+### 4. Quyết định quan trọng (Decisions & Rationale)
+
+- **Giữ key `room` song song `location` trong `bodySnapshot` / API biên bản & quyết định**: Đảm bảo tương thích ngược với mẫu in A4 hiện có mà không làm sập Prisma.
+- **Phân biệt rút trước QĐ (`!decisionIssuedAt`) vs rút sau QĐ (`decisionIssuedAt != null`)**: Cho phép SV đăng ký lại và giải phóng đề tài khi hủy trước QĐ, nhưng vẫn giữ chặn rút tùy tiện sau khi đã ban hành Quyết định giao.
+- **Dùng `?inline=true` tạo Supabase signed URL không ép `download`**: Cho phép xem trước PDF trực tiếp trong `<iframe>` mà không tốn RAM/băng thông proxy qua Node.js.
+
 ## Session Update — 18–19/12/2026 (Phiên 9 — Hoàn Thiện Quản Trị Học Vụ, Lưu Chiểu Hybrid ZIP, Kiểm Toán, Ngoại Lệ & Quyết Định Hành Chính — Cụm 1 đến Cụm 4)
 
 ### 1. Những phần đã hoàn thành
@@ -68,46 +107,6 @@ Tài liệu này là điểm bắt đầu ngắn gọn cho AI Agent (giữ `< 24
 - **Hybrid ZIP (`<= 25` sync / `> 25` async DB-backed)**: Tránh timeout HTTP khi tải lưu chiểu quy mô 100–300+ SV/kỳ.
 - **Đóng băng `bodySnapshot` khi ban hành Quyết định hành chính**: Đảm bảo bản in A4 bất biến theo thời điểm ký dù dữ liệu học kỳ thay đổi sau đó.
 - **Override deadline trực tiếp trong `outlineReviewService` & `outlineSweepService`**: Đảm bảo gia hạn cá nhân có hiệu lực thực thi thật, tránh bị job tự động quét hủy nhầm.
-
-## Session Update — 13/12/2026 (Phiên 8 — Kiểm Thử Tải Grafana k6, Khắc Phục Đồng Thời Đăng Ký Đề Tài, Khóa Sổ Điểm BM04 & Tối Ưu Xuất PDF 20 Hội Đồng)
-
-### 1. Những phần đã hoàn thành
-
-- **Hạ tầng Kiểm thử tải Grafana k6 (tách khỏi Jest, cài portable trên ổ E)**:
-  - Cài đặt `k6.exe v2.4.0 (windows/amd64)` tại `E:\Tools\k6\k6.exe` (và thêm vào User `PATH`) để tránh chiếm dung lượng ổ `C:\`.
-  - Xây dựng bộ seeder & cleanup cô lập tiền tố `LOADTEST_*` không làm ảnh hưởng dữ liệu demo (`seed:defense12`): [seedLoadTestData.js](backend/tests/load/seedLoadTestData.js) (80 SV đăng ký, 51 đề tài; 20 hội đồng bảo vệ, 60 GV chấm, 100 hồ sơ `AWAITING_SCORES`, `0` xung đột INV-11) và [cleanupLoadTestData.js](backend/tests/load/cleanupLoadTestData.js).
-  - Xây dựng 3 kịch bản k6 + runner: [helpers.js](backend/tests/load/k6/lib/helpers.js), [01-topic-registration.js](backend/tests/load/k6/scenarios/01-topic-registration.js), [02-defense-councils-20.js](backend/tests/load/k6/scenarios/02-defense-councils-20.js), [03-ws-notifications.js](backend/tests/load/k6/scenarios/03-ws-notifications.js), [runK6.js](backend/tests/load/runK6.js), [README.md](backend/tests/load/README.md); cập nhật [package.json](backend/package.json) (`load:seed`, `load:cleanup`, `load:k6:reg`, `load:k6:councils`, `load:k6:ws`) và [.gitignore](.gitignore) (`backend/tests/load/.generated/`).
-- **Khắc phục P0/P1/P2 từ phát hiện thực tế của k6**:
-  - **P2 — Prisma Migration thêm 5 index hotpath**: Cập nhật [schema.prisma](backend/prisma/schema.prisma) và deploy migration [20261213013800_add_load_hotpath_indexes](backend/prisma/migrations/20261213013800_add_load_hotpath_indexes/migration.sql) (`topics(semester_id, status)`, `topics(mentor_id, semester_id)`, `topic_registrations(defense_council_id)`, `topic_registrations(topic_id)`, `topic_registrations(semester_id, status)`).
-  - **P0.1 — Vá lỗi thiếu `bm04Evaluation` khi khóa sổ điểm**: Bổ sung `bm04Evaluation` (`id`, `advisorScore`, `status`, `isLocked`) vào `include` của `lockDefenseScoreBookByChairman` và `lockDefenseScores` trong [defenseScoringService.js](backend/src/services/defenseScoringService.js), khắc phục lỗi `409 MISSING_BM04_ADVISOR_SCORE` (`0/100` → **`100/100`** thành công).
-  - **P0.2 — Khắc phục false conflict `40001` khi nhiều SV đăng ký đề tài đồng thời**: Trong [registrationController.js](backend/src/controllers/registrationController.js), bổ sung khóa hàng `SELECT ... FOR UPDATE` theo thứ tự cố định `users` → `topics` → `lecturer_project_assignments` trước khi đếm `topic._count.registrations`, chuyển `isolationLevel` từ `Serializable` sang `ReadCommitted`, và mở rộng `isSerializationConflict` bắt cả `DriverAdapterError` (`40001`/`40P01`) (`9/38` → **`38/38`** thành công, **`0`** lỗi `5xx`).
-  - **P1 — Tối ưu xuất PDF phiếu điểm không còn `429`**: Trong [scoreSheetPdfService.js](backend/src/services/scoreSheetPdfService.js), cache HTML template trong RAM, tái sử dụng Chromium browser singleton (tự đóng sau `60s` nhàn rỗi, export `closeSharedPdfBrowser`), đổi sang `waitUntil: 'domcontentloaded'`, nâng mặc định `PDF_MAX_CONCURRENT=4`, `PDF_MAX_QUEUE_SIZE=50` (`52/100` với `48` lỗi `429` → **`100/100`** thành công, `pdf_export_ms p(95)` giảm từ `25.34s` xuống **`11.96s`**).
-  - **Regression Tests**: Bổ sung unit/integration test cho `DriverAdapterError 40001` trong [registrationController.test.js](backend/tests/controllers/registrationController.test.js) và `include.bm04Evaluation` trong [defenseScoringAndScorebookReturn.test.js](backend/tests/integration/defenseScoringAndScorebookReturn.test.js).
-
-### 2. Trạng thái cập nhật của từng phần
-
-- **Database / Prisma**: Đã deploy migration `20261213013800_add_load_hotpath_indexes` (51/51 migrations applied), sinh lại Prisma Client; đã chạy `npm run load:cleanup` dọn sạch toàn bộ `LOADTEST_*` (giữ nguyên dữ liệu demo `DATN-HK1-2026-27`).
-- **Backend & Jest**: `npx jest tests/controllers/registrationController.test.js tests/integration/defenseScoringAndScorebookReturn.test.js tests/integration/permissionMatrix.routes.test.js --runInBand --forceExit` → **PASS 3/3 suites, 45/45 tests**.
-- **Kết quả k6 đối chứng (Trước sửa `Pool=8` → Sau sửa `Pool=8` → Sau sửa `Pool=15`)**:
-  - `load:k6:reg` (80 VUs): Checks `93.19%` → `100%` → **`100%` (`426/426`)**; đăng ký 38 đề tài riêng biệt `9/38` → `38/38` → **`38/38`**; `0` lỗi `5xx`; `GET /topics p(95)` giảm xuống **`1.46s`** (`Pool=15`), `POST /registrations p(95)` giảm từ `9.82s` xuống **`5.23s`**.
-  - `load:k6:councils` (20 HĐ = 60 VUs, 100 hồ sơ): Checks `89.68%` → `100%` → **`100%` (`1900/1900`)**; khóa sổ điểm `0/100` → `100/100` → **`100/100`**; xuất PDF `52/100` → `100/100` → **`100/100`** (`0` lỗi `429`); trên `Pool=15`: **`0/1680` lỗi (`http_req_failed = 0.00%`)**, tổng thời gian 20 HĐ giảm gần 50% (`5m14s` → **`2m58s`**), `scorebook_lock_ms p(95)` `14.90s` → **`3.48s`**.
-  - `load:k6:ws` (100 VUs): **PASS `100%` (`100/100` kết nối, `0` lỗi, `ws_connecting p(95) = 157.23ms`)**.
-- **Frontend**: Không thay đổi trong phiên này.
-- **MCP**: `agy-fast` hoạt động ổn định.
-
-### 3. Bước tiếp theo cần làm (Next Session Plan)
-
-1. **Cấu hình vận hành ngày bảo vệ / mở đăng ký**:
-   - Trên môi trường chạy thật (1 instance backend nối Supabase Transaction Pooler port `6543`), đặt `DB_POOL_MAX=15` trong `backend/.env` (giữ `DIRECT_URL` port `5432` cho migration).
-2. **Tiếp tục hạng mục Demo từ Phiên 7**:
-   - Upload tài liệu PDF thật & Hồ sơ lưu chiểu khi có bộ file chính thức.
-   - Tổng duyệt kịch bản chấm trực tiếp **Tạ Gia Bảo (`2224802010927`)** tại HĐ 02 và phê duyệt/công bố kết quả HĐ 01 trên production.
-
-### 4. Quyết định quan trọng (Decisions & Rationale)
-
-- **Chuyển đăng ký đề tài sang `ReadCommitted` + khóa hàng `SELECT ... FOR UPDATE` (`users` → `topics` → `lecturer_project_assignments`)**: Đảm bảo tuyệt đối bất biến `maxStudents = 1` và trần 10 SV/GVHD mà không bị false conflict `40001` của PostgreSQL SSI khi sinh viên đăng ký các đề tài độc lập.
-- **Giữ `DEFAULT_DB_POOL_MAX = 8` trong code (`database.js`) và chỉnh qua `.env` (`DB_POOL_MAX=15`) khi cần**: Bảo vệ môi trường dev / Supabase Free khỏi `max clients reached` (và giữ nguyên unit test `dbPoolConfig.test.js`), đồng thời cho phép nâng tải linh hoạt lên `15` trên server chạy 1 instance với Transaction Pooler.
-- **Tái sử dụng Chromium singleton có idle-TTL `60s` trong `scoreSheetPdfService.js`**: `phieu_cham.html` là HTML/CSS thuần nội bộ; loại bỏ cold-boot Chromium mỗi request giúp xử lý trọn vẹn 20 hội đồng xuất PDF đồng thời (`0` lỗi `429`) mà vẫn tự thu hồi RAM khi nhàn rỗi.
 
 
 

@@ -72,6 +72,7 @@ flowchart TD
 | | `portal-content` | `/admin/portal` (gồm Tab Thông báo) | ✗ | ✗ | ✗ | ✗ | ✗ | **✓** |
 | | `notifications` | `/admin/notifications` | ✗ | ✗ | ✗ | ✗ | ✗ | **✓** |
 | | `master-data` | `/admin/master-data` | ✗ | ✗ | ✗ | ✗ | ✗ | **✓** |
+| | `audit-logs` | `/admin/audit-logs` | ✗ | ✗ | ✗ | ✗ | **✓** | **✓** |
 | **Vận hành Viện** | `lecturer-institute` | `/lecturer/institute` | ✗ | ✗ | ✗ | **✓** | **✓** | ✗ |
 
 ---

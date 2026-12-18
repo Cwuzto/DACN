@@ -150,6 +150,34 @@ router.delete(
     archiveController.deleteExportJobById,
 );
 
+router.post(
+    '/export-jobs/:jobId/retry',
+    authorizePermission(PERMISSIONS.ARCHIVE_EXPORT),
+    [
+        param('jobId').isString().trim().notEmpty().withMessage('jobId không hợp lệ.'),
+        validateRequest,
+    ],
+    archiveController.retryExportJobById,
+);
+
+router.post(
+    '/bulk-remind',
+    authorizePermission(
+        PERMISSIONS.ARCHIVE_WINDOW_MANAGE,
+        PERMISSIONS.ARCHIVE_ACADEMIC_AFFAIRS_REVIEW,
+        PERMISSIONS.CLEARANCE_CERTIFICATE_SIGN,
+    ),
+    [
+        body('semesterId').optional({ nullable: true }).isInt({ min: 1 }),
+        body('councilId').optional({ nullable: true }).isInt({ min: 1 }),
+        body('registrationIds').optional({ nullable: true }).isArray(),
+        body('registrationIds.*').optional().isInt({ min: 1 }),
+        body('customMessage').optional({ nullable: true }).isString().isLength({ max: 500 }),
+        validateRequest,
+    ],
+    archiveController.bulkRemindArchives,
+);
+
 // 3. Lay ho so luu chieu cua 1 registration
 router.get(
     '/registrations/:registrationId',

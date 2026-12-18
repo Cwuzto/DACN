@@ -5,6 +5,7 @@ import {
     Drawer,
     Empty,
     Input,
+    Modal,
     Select,
     Space,
     Table,
@@ -13,6 +14,7 @@ import {
     message,
 } from 'antd';
 import {
+    BellOutlined,
     CheckCircleOutlined,
     ClockCircleOutlined,
     DeleteOutlined,
@@ -73,6 +75,11 @@ export default function ArchiveRepositoryTab({
     const user = useAuthStore((state) => state.user);
     const scope = queryKeys.scope(user);
     const canExport = permissions?.canExport !== false;
+    const canRemind = Boolean(
+        permissions?.canReviewAcademicAffairs
+        || permissions?.canManageWindow
+        || permissions?.canSignCertificate,
+    );
 
     const [councilFilter, setCouncilFilter] = useState(null);
     const [statusFilter, setStatusFilter] = useState('ALL');
@@ -89,6 +96,10 @@ export default function ArchiveRepositoryTab({
 
     const [exportingExcel, setExportingExcel] = useState(false);
     const [singleZipLoadingId, setSingleZipLoadingId] = useState(null);
+    const [remindModalOpen, setRemindModalOpen] = useState(false);
+    const [remindMessage, setRemindMessage] = useState('');
+    const [reminding, setReminding] = useState(false);
+    const [retryingJobId, setRetryingJobId] = useState(null);
 
     useEffect(() => {
         const timer = setTimeout(() => {
@@ -259,6 +270,39 @@ export default function ArchiveRepositoryTab({
     const openBulkExportModal = (scopeMode) => {
         setBulkDefaultScope(scopeMode);
         setBulkModalOpen(true);
+    };
+
+    const handleBulkRemindSubmit = async () => {
+        setReminding(true);
+        try {
+            const res = await archiveService.bulkRemindArchives({
+                semesterId: semesterId || undefined,
+                councilId: councilFilter || undefined,
+                registrationIds: selectedRowKeys.length > 0 ? selectedRowKeys : undefined,
+                customMessage: remindMessage.trim() || undefined,
+            });
+            const count = res?.data?.remindedCount ?? res?.remindedCount ?? 0;
+            message.success(`Đã gửi nhắc nộp lưu chiểu tới ${count} sinh viên.`);
+            setRemindModalOpen(false);
+            setRemindMessage('');
+        } catch (err) {
+            message.error(err?.message || 'Không thể gửi nhắc nộp hàng loạt.');
+        } finally {
+            setReminding(false);
+        }
+    };
+
+    const handleRetryJob = async (jobId) => {
+        setRetryingJobId(jobId);
+        try {
+            await archiveService.retryExportJob(jobId);
+            message.success('Đã đưa tác vụ xuất gói ZIP vào hàng đợi chạy lại.');
+            await exportJobsQuery.refetch();
+        } catch (err) {
+            message.error(err?.message || 'Không thể chạy lại tác vụ xuất gói ZIP.');
+        } finally {
+            setRetryingJobId(null);
+        }
     };
 
     const handleDownloadJob = async (jobId) => {
@@ -557,33 +601,45 @@ export default function ArchiveRepositoryTab({
                         )}
                     </div>
 
-                    {canExport && (
+                    {(canExport || canRemind) && (
                         <div className="flex items-center gap-2 flex-wrap shrink-0">
-                            <Button
-                                icon={<FileExcelOutlined />}
-                                loading={exportingExcel}
-                                onClick={handleExportExcel}
-                            >
-                                Xuất Excel danh mục
-                            </Button>
-                            <Button
-                                type="primary"
-                                icon={<FileZipOutlined />}
-                                onClick={() => openBulkExportModal(councilFilter ? 'COUNCIL' : 'SEMESTER')}
-                            >
-                                Tải chung ZIP
-                            </Button>
-                            <Badge count={activeOrReadyJobsCount} size="small" overflowCount={99}>
+                            {canRemind && (
                                 <Button
-                                    icon={<HistoryOutlined />}
-                                    onClick={() => {
-                                        setHistoryDrawerOpen(true);
-                                        exportJobsQuery.refetch();
-                                    }}
+                                    icon={<BellOutlined />}
+                                    onClick={() => setRemindModalOpen(true)}
                                 >
-                                    Lịch sử gói tải
+                                    Nhắc nộp hàng loạt
                                 </Button>
-                            </Badge>
+                            )}
+                            {canExport && (
+                                <>
+                                    <Button
+                                        icon={<FileExcelOutlined />}
+                                        loading={exportingExcel}
+                                        onClick={handleExportExcel}
+                                    >
+                                        Xuất Excel danh mục
+                                    </Button>
+                                    <Button
+                                        type="primary"
+                                        icon={<FileZipOutlined />}
+                                        onClick={() => openBulkExportModal(councilFilter ? 'COUNCIL' : 'SEMESTER')}
+                                    >
+                                        Tải chung ZIP
+                                    </Button>
+                                    <Badge count={activeOrReadyJobsCount} size="small" overflowCount={99}>
+                                        <Button
+                                            icon={<HistoryOutlined />}
+                                            onClick={() => {
+                                                setHistoryDrawerOpen(true);
+                                                exportJobsQuery.refetch();
+                                            }}
+                                        >
+                                            Lịch sử gói tải
+                                        </Button>
+                                    </Badge>
+                                </>
+                            )}
                         </div>
                     )}
                 </div>
@@ -595,6 +651,15 @@ export default function ArchiveRepositoryTab({
                             Đã chọn {selectedRowKeys.length} hồ sơ
                         </span>
                         <Space size={8}>
+                            {canRemind && (
+                                <Button
+                                    size="small"
+                                    icon={<BellOutlined />}
+                                    onClick={() => setRemindModalOpen(true)}
+                                >
+                                    Nhắc nộp đã chọn
+                                </Button>
+                            )}
                             {canExport && (
                                 <Button
                                     type="primary"
@@ -674,9 +739,45 @@ export default function ArchiveRepositoryTab({
                 councilName={selectedCouncilName}
                 selectedRegistrationIds={selectedRowKeys}
                 estimatedTotalCount={totalCount}
+                defaultStatusFilter={statusFilter}
+                searchText={debouncedSearch}
                 onClose={() => setBulkModalOpen(false)}
                 onJobCreated={handleJobCreated}
             />
+
+            {/* Bulk Remind Modal */}
+            <Modal
+                open={remindModalOpen}
+                title="Nhắc nộp hồ sơ lưu chiểu hàng loạt"
+                onCancel={() => !reminding && setRemindModalOpen(false)}
+                onOk={handleBulkRemindSubmit}
+                okText="Gửi thông báo nhắc"
+                cancelText="Hủy"
+                confirmLoading={reminding}
+                destroyOnHidden
+            >
+                <div className="space-y-3 pt-1">
+                    <div className="text-xs text-slate-600">
+                        {selectedRowKeys.length > 0
+                            ? `Hệ thống sẽ gửi thông báo nhắc tới ${selectedRowKeys.length} hồ sơ đang được chọn.`
+                            : 'Hệ thống sẽ tự động lọc và gửi thông báo tới tất cả sinh viên có hồ sơ chưa nộp, nộp thiếu hoặc cần chỉnh sửa trong phạm vi đang xem.'}
+                    </div>
+                    <div>
+                        <label htmlFor="bulk-remind-msg" className="block text-xs font-semibold text-slate-800 mb-1">
+                            Nội dung lời nhắc tùy chọn (để trống sẽ dùng mẫu mặc định)
+                        </label>
+                        <Input.TextArea
+                            id="bulk-remind-msg"
+                            rows={3}
+                            maxLength={500}
+                            showCount
+                            value={remindMessage}
+                            onChange={(e) => setRemindMessage(e.target.value)}
+                            placeholder="Ví dụ: Vui lòng hoàn thiện báo cáo PDF/Word và video demo trước 17h00 ngày..."
+                        />
+                    </div>
+                </div>
+            </Modal>
 
             {/* Export Jobs History Drawer */}
             <Drawer
@@ -738,6 +839,18 @@ export default function ArchiveRepositoryTab({
                                 </div>
 
                                 <div className="flex items-center justify-end gap-2 pt-1">
+                                    {job.status === 'FAILED' && (
+                                        <Button
+                                            size="small"
+                                            type="primary"
+                                            ghost
+                                            icon={<ReloadOutlined />}
+                                            loading={retryingJobId === job.id}
+                                            onClick={() => handleRetryJob(job.id)}
+                                        >
+                                            Thử lại
+                                        </Button>
+                                    )}
                                     {job.status === 'COMPLETED' && (
                                         <Tooltip title="Tải xuống gói ZIP đã đóng gói">
                                             <Button

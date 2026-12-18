@@ -344,7 +344,7 @@ async function advisorReviewWithdrawal({ id, advisorComment, actor, req = null }
             title: 'GVHD đã xác nhận ý kiến đơn xin rút / bảo lưu',
             content: `GVHD đã ghi nhận ý kiến và chuyển đơn xin ${existing.requestType === 'DEFER' ? 'bảo lưu' : 'rút'} đề tài lên Giáo vụ & Viện trưởng xem xét.`,
             type: 'REGISTRATION',
-            referenceUrl: '/student/work-hub',
+            referenceUrl: '/student/submissions',
             dedupeKey: `post-decision-withdrawal-adv:${reqId}:stu:${existing.studentId}`,
         },
         'advisorReviewWithdrawal',
@@ -469,7 +469,7 @@ async function decideWithdrawalRequest({
                 title: 'Đơn xin rút / bảo lưu đề tài bị từ chối',
                 content: `Viện trưởng đã từ chối đơn xin ${existing.requestType === 'DEFER' ? 'bảo lưu' : 'rút'} đề tài. Lý do: ${trimmedNote}`,
                 type: 'REGISTRATION',
-                referenceUrl: '/student/work-hub',
+                referenceUrl: '/student/submissions',
                 dedupeKey: `post-decision-withdrawal-reject:${reqId}:stu:${existing.studentId}`,
             },
         ];
@@ -554,7 +554,7 @@ async function decideWithdrawalRequest({
             title: 'Đơn xin rút / bảo lưu đề tài đã được phê duyệt',
             content: `Viện trưởng đã ký duyệt (Số QĐ: ${trimmedDecisionNumber}) đơn xin ${existing.requestType === 'DEFER' ? 'bảo lưu' : 'rút'} đề tài "${existing.registration.topic?.title || ''}".`,
             type: 'REGISTRATION',
-            referenceUrl: '/student/work-hub',
+            referenceUrl: '/student/submissions',
             dedupeKey: `post-decision-withdrawal-approve:${reqId}:stu:${existing.studentId}`,
         },
     ];
@@ -584,3 +584,4 @@ module.exports = {
     recordAcademicAffairsNote,
     decideWithdrawalRequest,
 };
+

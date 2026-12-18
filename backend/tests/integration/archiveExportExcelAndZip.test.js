@@ -743,4 +743,47 @@ describe('Integration - Task 5: Archive Excel Manifest & Hybrid Streaming/Async 
             }));
         });
     });
+
+    describe('6. Batch B: SHA256SUMS, Retry Job & Bulk Remind', () => {
+        it('retries a FAILED archive export job via POST /api/archives/export-jobs/:jobId/retry', async () => {
+            const failedJob = {
+                id: 'job-failed-1',
+                requestedById: 3,
+                scope: 'SEMESTER',
+                semesterId: 1,
+                status: 'FAILED',
+                totalItems: 30,
+                processedItems: 10,
+                filterPayload: { documentTypes: ['REPORT_PDF'] },
+            };
+            prisma.archiveExportJob.findUnique.mockResolvedValue(failedJob);
+            prisma.archiveExportJob.update.mockResolvedValue({ ...failedJob, status: 'PENDING', processedItems: 0, errorMessage: null });
+
+            const res = await request(app)
+                .post('/api/archives/export-jobs/job-failed-1/retry')
+                .set('Authorization', 'Bearer giao-vu-a-token');
+
+            expect(res.status).toBe(200);
+            expect(res.body.data.status).toBe('PENDING');
+            await archiveExportService.waitForExportQueueIdle();
+        });
+
+        it('sends bulk reminders for incomplete/unsubmitted archives via POST /api/archives/bulk-remind', async () => {
+            const unsubmittedReg = buildSampleRegistration(7, {
+                archive: null,
+                documentVersions: [],
+            });
+            prisma.topicRegistration.findMany.mockResolvedValue([unsubmittedReg]);
+            prisma.notification.createMany.mockResolvedValue({ count: 1 });
+
+            const res = await request(app)
+                .post('/api/archives/bulk-remind')
+                .set('Authorization', 'Bearer giao-vu-a-token')
+                .send({ semesterId: 1, customMessage: 'Nộp lưu chiểu trước thứ 6.' });
+
+            expect(res.status).toBe(200);
+            expect(res.body.data.remindedCount).toBe(1);
+            expect(res.body.data.targetStudentIds).toEqual([107]);
+        });
+    });
 });

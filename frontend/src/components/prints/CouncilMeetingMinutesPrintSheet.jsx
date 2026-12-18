@@ -18,7 +18,7 @@ function formatDateVN(value) {
 export default function CouncilMeetingMinutesPrintSheet({ council, minutes }) {
     const members = council?.members || [];
     const revisions = Array.isArray(minutes?.postDefenseRevisions) ? minutes.postDefenseRevisions : [];
-    const isOutline = council?.councilType === 'OUTLINE';
+    const isOutline = council?.councilType === 'OUTLINE_REVIEW' || council?.councilType === 'OUTLINE';
 
     return (
         <A4PageContainer>
@@ -52,7 +52,7 @@ export default function CouncilMeetingMinutesPrintSheet({ council, minutes }) {
                         <strong>Thời gian họp:</strong> {formatDateVN(minutes?.meetingDate || council?.defenseDate)}
                     </div>
                     <div>
-                        <strong>Địa điểm:</strong> {minutes?.location || council?.room || 'Theo lịch phân công của Viện'}
+                        <strong>Địa điểm:</strong> {minutes?.location || council?.location || council?.room || 'Theo lịch phân công của Viện'}
                     </div>
                 </div>
 

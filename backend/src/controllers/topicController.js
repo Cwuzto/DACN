@@ -139,13 +139,13 @@ const getAllTopics = async (req, res, next) => {
                 _count: {
                     select: {
                         registrations: {
-                            where: { status: { not: 'REJECTED' } },
+                            where: { status: { notIn: ['REJECTED', 'WITHDRAWN', 'DROPPED'] } },
                         },
                     },
                 },
                 registrations: {
                     where: {
-                        status: { not: 'REJECTED' },
+                        status: { notIn: ['REJECTED', 'WITHDRAWN', 'DROPPED'] },
                     },
                     select: {
                         id: true,
@@ -636,7 +636,7 @@ const deleteTopic = async (req, res, next) => {
                 _count: {
                     select: {
                         registrations: {
-                            where: { status: { not: 'REJECTED' } },
+                            where: { status: { notIn: ['REJECTED', 'WITHDRAWN', 'DROPPED'] } },
                         },
                     },
                 },

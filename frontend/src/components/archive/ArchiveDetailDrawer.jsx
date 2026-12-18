@@ -23,6 +23,7 @@ import {
     ClockCircleOutlined,
     CloseCircleOutlined,
     DownloadOutlined,
+    EyeOutlined,
     FilePdfOutlined,
     FilePptOutlined,
     FileTextOutlined,
@@ -39,7 +40,7 @@ import {
 } from '@ant-design/icons';
 import dayjs from 'dayjs';
 import archiveService from '../../services/archiveService';
-import { openGovernedAsset } from '../../services/resumableUploadService';
+import { openGovernedAsset, resolveGovernedAssetUrl } from '../../services/resumableUploadService';
 import { getSafeAttachmentUrl } from '../../utils/portalSafety';
 import { formatMentorDisplayName } from '../../utils/academicTitle';
 import {
@@ -94,6 +95,12 @@ export default function ArchiveDetailDrawer({
     const [reopenModalOpen, setReopenModalOpen] = useState(false);
     const [reopenDate, setReopenDate] = useState(null);
     const [reopenReason, setReopenReason] = useState('');
+    const [previewState, setPreviewState] = useState({
+        open: false,
+        title: '',
+        url: '',
+        loading: false,
+    });
     const [reopenValidationError, setReopenValidationError] = useState('');
 
     const dossierQuery = useQuery({
@@ -189,6 +196,27 @@ export default function ArchiveDetailDrawer({
 
     const toggleHistory = (docType) => {
         setExpandedDocTypes((prev) => ({ ...prev, [docType]: !prev[docType] }));
+    };
+
+    const handlePreviewPdfFile = async (fileObj, title = 'Xem trước tài liệu PDF') => {
+        if (!fileObj) return;
+        setPreviewState({ open: true, title, url: '', loading: true });
+        try {
+            const url = await resolveGovernedAssetUrl({
+                assetId: fileObj.assetId || null,
+                fileUrl: fileObj.fileUrl || null,
+                inline: true,
+            });
+            if (!url) {
+                setPreviewState({ open: false, title: '', url: '', loading: false });
+                message.warning('Liên kết tệp không hợp lệ hoặc đã hết hạn.');
+                return;
+            }
+            setPreviewState({ open: true, title, url, loading: false });
+        } catch (err) {
+            setPreviewState({ open: false, title: '', url: '', loading: false });
+            message.error(err?.message || 'Không thể tải bản xem trước PDF.');
+        }
     };
 
     const handleOpenAssetFile = async (fileObj) => {
@@ -635,6 +663,33 @@ export default function ArchiveDetailDrawer({
                             )}
                         </div>
 
+                        {Array.isArray(dossier?.postDefenseRevisions) && dossier.postDefenseRevisions.length > 0 && (
+                            <div className="px-5 py-3 bg-white">
+                                <Alert
+                                    type={dossier.hasUnconfirmedRevisions ? 'warning' : 'success'}
+                                    showIcon
+                                    title="Yêu cầu chỉnh sửa sau bảo vệ từ Hội đồng"
+                                    description={
+                                        <div className="space-y-1 text-xs mt-1">
+                                            {dossier.postDefenseRevisions.map((rev, idx) => (
+                                                <div key={`${rev.registrationId || idx}-${idx}`} className="flex flex-wrap items-center gap-2">
+                                                    <span>- {rev.requirement || 'Chỉnh sửa theo góp ý của Hội đồng'}</span>
+                                                    {rev.deadline && (
+                                                        <span className="text-slate-500 font-mono">
+                                                            (Hạn: {dayjs(rev.deadline).format('DD/MM/YYYY')})
+                                                        </span>
+                                                    )}
+                                                    <Tag color={rev.confirmed ? 'success' : 'warning'} className="m-0 text-[11px]">
+                                                        {rev.confirmed ? 'Đã xác nhận sửa' : 'Chưa xác nhận sửa'}
+                                                    </Tag>
+                                                </div>
+                                            ))}
+                                        </div>
+                                    }
+                                />
+                            </div>
+                        )}
+
                         {/* Section 1: Documents & Version History */}
                         <section className="px-5 py-4 space-y-3 bg-[#FAFAFA]">
                             <div className="flex items-center justify-between">
@@ -695,13 +750,26 @@ export default function ArchiveDetailDrawer({
                                                         </Button>
                                                     )}
                                                     {file && (
-                                                        <Button
-                                                            size="small"
-                                                            icon={slot.key === 'DEMO_VIDEO' && file.demoVideoExternalUrl ? <LinkOutlined /> : <DownloadOutlined />}
-                                                            onClick={() => handleOpenAssetFile(file)}
-                                                        >
-                                                            Mở tệp
-                                                        </Button>
+                                                        <>
+                                                            {(slot.key === 'REPORT_PDF' || String(file.fileName || '').toLowerCase().endsWith('.pdf')) && (
+                                                                <Button
+                                                                    size="small"
+                                                                    type="primary"
+                                                                    ghost
+                                                                    icon={<EyeOutlined />}
+                                                                    onClick={() => handlePreviewPdfFile(file, `${slot.label} — ${file.fileName || 'PDF'}`)}
+                                                                >
+                                                                    Xem trước
+                                                                </Button>
+                                                            )}
+                                                            <Button
+                                                                size="small"
+                                                                icon={slot.key === 'DEMO_VIDEO' && file.demoVideoExternalUrl ? <LinkOutlined /> : <DownloadOutlined />}
+                                                                onClick={() => handleOpenAssetFile(file)}
+                                                            >
+                                                                Mở tệp
+                                                            </Button>
+                                                        </>
                                                     )}
                                                 </div>
                                             </div>
@@ -777,19 +845,19 @@ export default function ArchiveDetailDrawer({
                                     {dossier?.linkedBm03?.finalPdfFileUrl && (
                                         <Button
                                             size="small"
-                                            icon={<FileTextOutlined />}
-                                            onClick={() => handleOpenAssetFile({ fileUrl: dossier.linkedBm03.finalPdfFileUrl })}
+                                            icon={<EyeOutlined />}
+                                            onClick={() => handlePreviewPdfFile({ fileUrl: dossier.linkedBm03.finalPdfFileUrl }, 'Phiếu tiến độ (BM03)')}
                                         >
-                                            Phiếu tiến độ (BM03)
+                                            Xem BM03
                                         </Button>
                                     )}
                                     {dossier?.linkedBm04?.finalPdfFileUrl && (
                                         <Button
                                             size="small"
-                                            icon={<FileTextOutlined />}
-                                            onClick={() => handleOpenAssetFile({ fileUrl: dossier.linkedBm04.finalPdfFileUrl })}
+                                            icon={<EyeOutlined />}
+                                            onClick={() => handlePreviewPdfFile({ fileUrl: dossier.linkedBm04.finalPdfFileUrl }, 'Phiếu nhận xét (BM04)')}
                                         >
-                                            Phiếu nhận xét (BM04)
+                                            Xem BM04
                                         </Button>
                                     )}
                                     {effectiveArchive?.certificatePdfUrl && (
@@ -798,12 +866,12 @@ export default function ArchiveDetailDrawer({
                                             type="primary"
                                             ghost
                                             icon={<SafetyCertificateOutlined />}
-                                            onClick={() => handleOpenAssetFile({
+                                            onClick={() => handlePreviewPdfFile({
                                                 assetId: effectiveArchive.certificatePdfAssetId,
                                                 fileUrl: effectiveArchive.certificatePdfUrl,
-                                            })}
+                                            }, 'Giấy xác nhận lưu chiểu')}
                                         >
-                                            PDF Giấy xác nhận
+                                            Xem PDF Giấy xác nhận
                                         </Button>
                                     )}
                                     {!effectiveArchive?.sourceCodeUrl &&
@@ -966,6 +1034,49 @@ export default function ArchiveDetailDrawer({
                         />
                     </div>
                 </div>
+            </Modal>
+
+            {/* Inline PDF Preview Modal */}
+            <Modal
+                open={previewState.open}
+                title={previewState.title || 'Xem trước tài liệu PDF'}
+                onCancel={() => setPreviewState({ open: false, title: '', url: '', loading: false })}
+                width={960}
+                styles={{ wrapper: { maxWidth: '100vw' } }}
+                footer={[
+                    previewState.url && (
+                        <Button
+                            key="open-tab"
+                            icon={<LinkOutlined />}
+                            onClick={() => window.open(previewState.url, '_blank', 'noopener,noreferrer')}
+                        >
+                            Mở tab mới
+                        </Button>
+                    ),
+                    <Button
+                        key="close"
+                        type="primary"
+                        onClick={() => setPreviewState({ open: false, title: '', url: '', loading: false })}
+                    >
+                        Đóng
+                    </Button>,
+                ].filter(Boolean)}
+                destroyOnHidden
+            >
+                {previewState.loading ? (
+                    <div className="flex flex-col items-center justify-center py-16 gap-3">
+                        <Spin size="large" />
+                        <span className="text-xs text-slate-600">Đang tải bản xem trước PDF...</span>
+                    </div>
+                ) : previewState.url ? (
+                    <iframe
+                        src={previewState.url}
+                        title={previewState.title || 'Xem trước PDF'}
+                        className="w-full h-[75vh] border border-slate-200 rounded-lg bg-slate-50"
+                    />
+                ) : (
+                    <Empty description="Không có nội dung PDF để hiển thị." />
+                )}
             </Modal>
         </>
     );

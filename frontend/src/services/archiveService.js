@@ -363,7 +363,25 @@ const archiveService = {
         }
     },
 
-    // 19. Huy / xoa tac vu xuat goi ZIP luu chieu
+    // 19. Chay lai tac vu xuat goi ZIP bi loi (FAILED)
+    retryExportJob: async (jobId) => {
+        try {
+            return await api.post(`/archives/export-jobs/${jobId}/retry`);
+        } catch (error) {
+            throw wrapServiceError(error, 'Không thể chạy lại tác vụ xuất gói ZIP');
+        }
+    },
+
+    // 20. Nhac nop luu chieu hang loat
+    bulkRemindArchives: async (payload = {}) => {
+        try {
+            return await api.post('/archives/bulk-remind', payload);
+        } catch (error) {
+            throw wrapServiceError(error, 'Không thể gửi thông báo nhắc nộp hàng loạt');
+        }
+    },
+
+    // 21. Huy / xoa tac vu xuat goi ZIP luu chieu
     deleteArchiveExportJob: async (jobId) => {
         try {
             return await api.delete(`/archives/export-jobs/${jobId}`);

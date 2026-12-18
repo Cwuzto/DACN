@@ -117,12 +117,14 @@ const FORM_CONFIGS = {
 
 export default function HybridBMFormModal({
     visible,
+    open,
     task,
     registration,
     onClose,
     onSubmit,
     submitting,
 }) {
+    const isModalOpen = Boolean(open ?? visible);
     const [form] = Form.useForm();
     const [fileList, setFileList] = useState([]);
     const [uploading, setUploading] = useState(false);
@@ -223,7 +225,7 @@ export default function HybridBMFormModal({
     };
 
     useEffect(() => {
-        if (visible) {
+        if (isModalOpen) {
             form.resetFields();
             setFileList([]);
             setUploadedFile(null);
@@ -271,7 +273,7 @@ export default function HybridBMFormModal({
         } else {
             revokePreviewObjectUrl();
         }
-    }, [visible, task, registration]);
+    }, [isModalOpen, task, registration]);
 
     const BM01_MAX_SIZE_BYTES = 20 * 1024 * 1024;
 
@@ -389,7 +391,7 @@ export default function HybridBMFormModal({
 
     return (
         <Modal
-            open={visible}
+            open={isModalOpen}
             title={null}
             footer={null}
             onCancel={onClose}

@@ -13,7 +13,7 @@ const DECISION_TYPES = Object.freeze([
 
 const DECISION_INCLUDE = {
     semester: { select: { id: true, code: true, name: true } },
-    council: { select: { id: true, name: true, councilType: true, room: true, defenseDate: true } },
+    council: { select: { id: true, name: true, councilType: true, location: true, defenseDate: true } },
     issuedBy: { select: { id: true, fullName: true, code: true } },
     revokedBy: { select: { id: true, fullName: true, code: true } },
 };
@@ -150,7 +150,7 @@ async function issueDecision({
         if (!council) throw new NotFoundError('Không tìm thấy Hội đồng.');
         resolvedCouncilId = council.id;
 
-        const assignedRegs = council.councilType === 'OUTLINE'
+        const assignedRegs = council.councilType === 'OUTLINE_REVIEW'
             ? (council.outlineRegistrations || [])
             : (council.defenseRegistrations || []);
 
@@ -160,7 +160,8 @@ async function issueDecision({
             semesterName: semester.name,
             councilName: council.name,
             councilType: council.councilType,
-            room: council.room || null,
+            room: council.location || council.room || null,
+            location: council.location || null,
             defenseDate: council.defenseDate || null,
             members: (council.members || []).map((m, idx) => ({
                 stt: idx + 1,
@@ -297,3 +298,4 @@ module.exports = {
     issueDecision,
     revokeDecision,
 };
+

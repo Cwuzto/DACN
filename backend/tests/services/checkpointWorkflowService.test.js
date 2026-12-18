@@ -493,5 +493,25 @@ describe('checkpointWorkflowService', () => {
                 idempotencyKey: 'idem-key-transfer-full-quota',
             }, { db })).rejects.toMatchObject({ code: 'NEW_MENTOR_QUOTA_EXCEEDED', status: 409 });
         });
+
+        test('chặn điều chuyển nếu GVHD mới là thành viên Hội đồng của sinh viên (INV-11, 409)', async () => {
+            const regWithCouncil = {
+                ...baseRegistration,
+                defenseCouncilId: 33,
+            };
+            const db = dbFor(regWithCouncil, {
+                councilMember: {
+                    findFirst: jest.fn().mockResolvedValue({ id: 90, councilId: 33 }),
+                },
+            });
+
+            await expect(transferMentor({
+                registrationId: 50,
+                newMentorId: 25,
+                reason: 'Chuyển sang GVHD trùng thành viên HĐ',
+                actorId: 1,
+                idempotencyKey: 'idem-key-transfer-inv11',
+            }, { db })).rejects.toMatchObject({ code: 'NEW_MENTOR_COUNCIL_CONFLICT_INV11', status: 409 });
+        });
     });
 });

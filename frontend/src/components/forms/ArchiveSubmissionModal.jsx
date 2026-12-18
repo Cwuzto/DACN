@@ -65,8 +65,8 @@ const REPORT_DOCUMENT_TYPES = [
     {
         key: 'REPORT_WORD',
         title: 'Báo cáo tốt nghiệp (Word)',
-        ext: '.doc,.docx',
-        accept: '.doc,.docx,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+        ext: '.docx',
+        accept: '.docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document',
         icon: <FileWordOutlined className="text-blue-600 text-xl" />,
         desc: 'Định dạng .docx theo quy chuẩn biểu mẫu học vụ Viện.',
     },
@@ -654,6 +654,26 @@ export default function ArchiveSubmissionModal({
                     variant="prominent"
                     showAction={false}
                 />
+
+                {Array.isArray(dossier?.postDefenseRevisions) && dossier.postDefenseRevisions.length > 0 && (
+                    <Alert
+                        type={dossier.hasUnconfirmedRevisions ? 'warning' : 'success'}
+                        showIcon
+                        title="Yêu cầu chỉnh sửa sau bảo vệ từ Hội đồng"
+                        description={
+                            <div className="space-y-1 text-xs mt-1">
+                                {dossier.postDefenseRevisions.map((rev, idx) => (
+                                    <div key={`${rev.registrationId || idx}-${idx}`} className="flex flex-wrap items-center gap-2">
+                                        <span>- {rev.requirement || 'Chỉnh sửa theo góp ý của Hội đồng'}</span>
+                                        <Tag color={rev.confirmed ? 'success' : 'warning'} className="m-0 text-[11px]">
+                                            {rev.confirmed ? 'Đã xác nhận sửa' : 'Chờ xác nhận sửa'}
+                                        </Tag>
+                                    </div>
+                                ))}
+                            </div>
+                        }
+                    />
+                )}
 
                 {/* Bento Required Files Checklist Header */}
                 <div className="rounded-xl border border-slate-200 bg-slate-50/80 p-3.5 space-y-2.5">

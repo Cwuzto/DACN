@@ -159,6 +159,21 @@ async function uploadDefenseDocumentVersion(params) {
             submittedAt: currentTime,
         };
 
+        const existingArchive = registration.archive;
+        const needsReviewReset = Boolean(
+            existingArchive
+            && (
+                ['REVISION_REQUIRED', 'REJECTED', 'ARCHIVE_REJECTED', 'ARCHIVE_INCOMPLETE'].includes(existingArchive.status)
+                || ['REVISION_REQUIRED', 'REJECTED'].includes(existingArchive.mentorReviewStatus)
+                || ['REVISION_REQUIRED', 'REJECTED'].includes(existingArchive.academicAffairsReviewStatus)
+            ),
+        );
+        if (needsReviewReset) {
+            archiveFieldUpdates.status = 'SUBMITTED';
+            archiveFieldUpdates.mentorReviewStatus = 'PENDING';
+            archiveFieldUpdates.academicAffairsReviewStatus = 'PENDING';
+        }
+
         if (windows) {
             archiveFieldUpdates.softPreparationDeadlineAt = windows.softPreparationDeadlineAt;
             archiveFieldUpdates.defenseSnapshotAt = windows.defenseSnapshotAt;
@@ -327,6 +342,20 @@ async function getDefenseDossier(registrationId, options = {}) {
         const defenseSnapshot = snapshots.find((s) => s.snapshotType === 'DEFENSE_SNAPSHOT') || null;
         const finalArchiveSnapshot = snapshots.find((s) => s.snapshotType === 'ARCHIVE_FINAL_SNAPSHOT') || null;
 
+        let postDefenseRevisions = [];
+        if (registration.defenseCouncilId && tx.councilMeetingMinutes?.findUnique) {
+            const councilMinutes = await tx.councilMeetingMinutes.findUnique({
+                where: { councilId: registration.defenseCouncilId },
+                select: { id: true, status: true, postDefenseRevisions: true },
+            });
+            if (Array.isArray(councilMinutes?.postDefenseRevisions)) {
+                postDefenseRevisions = councilMinutes.postDefenseRevisions.filter(
+                    (item) => Number(item?.registrationId) === parsedRegId,
+                );
+            }
+        }
+        const hasUnconfirmedRevisions = postDefenseRevisions.some((item) => !item.confirmed);
+
         return {
             registrationId: parsedRegId,
             effectiveTitle,
@@ -338,6 +367,8 @@ async function getDefenseDossier(registrationId, options = {}) {
             windows,
             currentFiles,
             versionHistory,
+            postDefenseRevisions,
+            hasUnconfirmedRevisions,
             linkedBm03,
             linkedBm04,
             defenseSnapshot,
@@ -549,37 +580,46 @@ async function closeArchiveWindowAtDay15(registrationId, options = {}) {
             },
         });
 
-        if (!snapshot) {
-            const payload = {
-                registrationId: parsedRegId,
-                snapshotType: 'ARCHIVE_FINAL_SNAPSHOT',
-                capturedAt: closureTime.toISOString(),
-                reportWordVersionId: wordV?.id || null,
-                reportPdfVersionId: pdfV?.id || null,
-                demoVideoVersionId: videoV?.id || null,
-                slidePptxVersionId: slideV?.id || null,
-                bm03RecordId: bm03?.id || null,
-                bm04EvaluationId: bm04?.id || null,
-                missingDocumentTypes,
-            };
-            const payloadHash = crypto.createHash('sha256').update(JSON.stringify(payload)).digest('hex');
+        const payload = {
+            registrationId: parsedRegId,
+            snapshotType: 'ARCHIVE_FINAL_SNAPSHOT',
+            capturedAt: closureTime.toISOString(),
+            reportWordVersionId: wordV?.id || null,
+            reportPdfVersionId: pdfV?.id || null,
+            demoVideoVersionId: videoV?.id || null,
+            slidePptxVersionId: slideV?.id || null,
+            bm03RecordId: bm03?.id || null,
+            bm04EvaluationId: bm04?.id || null,
+            missingDocumentTypes,
+        };
+        const payloadHash = crypto.createHash('sha256').update(JSON.stringify(payload)).digest('hex');
 
+        const snapshotData = {
+            capturedAt: closureTime,
+            reportWordVersionId: wordV?.id || null,
+            reportPdfVersionId: pdfV?.id || null,
+            demoVideoVersionId: videoV?.id || null,
+            slidePptxVersionId: slideV?.id || null,
+            bm03RecordId: bm03?.id || null,
+            bm03PdfUrl: bm03?.finalPdfFileUrl || null,
+            bm04EvaluationId: bm04?.id || null,
+            bm04PdfUrl: bm04?.finalPdfFileUrl || null,
+            missingDocumentTypes,
+            payloadHash,
+        };
+
+        if (!snapshot) {
             snapshot = await tx.defenseDocumentSnapshot.create({
                 data: {
                     registrationId: parsedRegId,
                     snapshotType: 'ARCHIVE_FINAL_SNAPSHOT',
-                    capturedAt: closureTime,
-                    reportWordVersionId: wordV?.id || null,
-                    reportPdfVersionId: pdfV?.id || null,
-                    demoVideoVersionId: videoV?.id || null,
-                    slidePptxVersionId: slideV?.id || null,
-                    bm03RecordId: bm03?.id || null,
-                    bm03PdfUrl: bm03?.finalPdfFileUrl || null,
-                    bm04EvaluationId: bm04?.id || null,
-                    bm04PdfUrl: bm04?.finalPdfFileUrl || null,
-                    missingDocumentTypes,
-                    payloadHash,
+                    ...snapshotData,
                 },
+            });
+        } else if (tx.defenseDocumentSnapshot.update) {
+            snapshot = await tx.defenseDocumentSnapshot.update({
+                where: { id: snapshot.id },
+                data: snapshotData,
             });
         }
 

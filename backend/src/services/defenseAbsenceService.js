@@ -24,8 +24,8 @@ const ABSENCE_INCLUDE = {
     semester: { select: { id: true, code: true, name: true } },
     student: { select: { id: true, fullName: true, code: true, email: true } },
     reviewedBy: { select: { id: true, fullName: true, code: true } },
-    originalCouncil: { select: { id: true, name: true, room: true, defenseDate: true } },
-    supplementaryCouncil: { select: { id: true, name: true, room: true, defenseDate: true } },
+    originalCouncil: { select: { id: true, name: true, location: true, defenseDate: true } },
+    supplementaryCouncil: { select: { id: true, name: true, location: true, defenseDate: true } },
     registration: {
         select: {
             id: true,
@@ -373,14 +373,30 @@ async function assignSupplementaryCouncil({ id, supplementaryCouncilId, reviewNo
 
     const council = await db.council.findUnique({
         where: { id: councilIdInt },
-        select: { id: true, name: true, semesterId: true, councilType: true, defenseDate: true, room: true },
+        select: {
+            id: true,
+            name: true,
+            semesterId: true,
+            councilType: true,
+            defenseDate: true,
+            location: true,
+            members: {
+                where: { isActive: true },
+                select: { lecturerId: true },
+            },
+        },
     });
     if (!council) throw new NotFoundError('Không tìm thấy hội đồng bảo vệ bổ sung.');
-    if (council.councilType !== 'DEFENSE') {
-        throw new BadRequestError('Hội đồng được chọn phải là Hội đồng bảo vệ (DEFENSE).');
+    if (council.councilType !== 'DEFENSE_COUNCIL') {
+        throw new BadRequestError('Hội đồng được chọn phải là Hội đồng bảo vệ (DEFENSE_COUNCIL).');
     }
     if (council.semesterId !== existing.semesterId) {
         throw new BadRequestError('Hội đồng bảo vệ bổ sung phải thuộc cùng đợt đồ án với sinh viên.');
+    }
+
+    const mentorId = existing.registration?.topic?.mentorId;
+    if (mentorId && (council.members || []).some((m) => m.lecturerId === mentorId)) {
+        throw new ConflictError('Vi phạm nguyên tắc INV-11: Giảng viên hướng dẫn của sinh viên đang là thành viên của hội đồng bảo vệ bổ sung này.');
     }
 
     const trimmedNote = String(reviewNote || '').trim() || `Đã xếp lịch bảo vệ bổ sung tại ${council.name}.`;
@@ -400,6 +416,16 @@ async function assignSupplementaryCouncil({ id, supplementaryCouncilId, reviewNo
                 data: {
                     attendanceStatus: 'PRESENT',
                     scoreLocked: false,
+                },
+            });
+        }
+
+        if (tx.defenseMemberScore?.updateMany) {
+            await tx.defenseMemberScore.updateMany({
+                where: { registrationId: existing.registrationId, isEffective: true },
+                data: {
+                    isEffective: false,
+                    supersededReason: `Chuyển sang hội đồng bảo vệ bổ sung (${council.name}) do vắng có phép`,
                 },
             });
         }
@@ -431,7 +457,7 @@ async function assignSupplementaryCouncil({ id, supplementaryCouncilId, reviewNo
         {
             userId: existing.studentId,
             title: 'Đã xếp lịch hội đồng bảo vệ bổ sung',
-            content: `Bạn đã được phân công bảo vệ bổ sung tại hội đồng "${council.name}"${council.room ? ` (Phòng ${council.room})` : ''}.`,
+            content: `Bạn đã được phân công bảo vệ bổ sung tại hội đồng "${council.name}"${council.location ? ` (Phòng ${council.location})` : ''}.`,
             type: 'DEFENSE',
             referenceUrl: '/student/grades',
             dedupeKey: `defense-absence-reschedule:${absId}:stu:${existing.studentId}`,
@@ -460,3 +486,4 @@ module.exports = {
     rejectAbsenceRequest,
     assignSupplementaryCouncil,
 };
+

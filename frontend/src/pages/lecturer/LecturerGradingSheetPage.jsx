@@ -44,6 +44,7 @@ import {
     roundScore2,
 } from '../../utils/rubricLevelPolicy';
 import { formatMentorDisplayName } from '../../utils/academicTitle';
+import { extractAssetIdFromUrl } from '../../utils/portalSafety';
 
 const ROLE_LABELS = {
     CHAIRMAN: 'Chủ tịch Hội đồng',
@@ -133,9 +134,10 @@ const appendPdfViewerParams = (url) => {
 
 const resolveFileAccessUrl = async (file) => {
     if (!file) return '';
-    if (file.assetId) {
+    const resolvedAssetId = file.assetId || extractAssetIdFromUrl(file.demoVideoExternalUrl || file.fileUrl);
+    if (resolvedAssetId) {
         try {
-            const dl = await getAssetDownloadUrl(file.assetId);
+            const dl = await getAssetDownloadUrl(resolvedAssetId);
             if (dl?.downloadUrl || dl?.url) {
                 return dl.downloadUrl || dl.url;
             }

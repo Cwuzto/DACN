@@ -186,8 +186,9 @@ describe('Cluster 4 Batch 2: 4D Excused Absence, 4E Grade Appeals, 4F Overdue Re
             id: 19,
             name: 'HĐ Bảo vệ Bổ sung 01',
             semesterId: 2,
-            councilType: 'DEFENSE',
-            room: 'B204',
+            councilType: 'DEFENSE_COUNCIL',
+            location: 'B204',
+            members: [{ lecturerId: 99 }],
         });
         prisma.defenseAbsenceRequest.update.mockResolvedValue({
             id: 601,
@@ -327,6 +328,80 @@ describe('Cluster 4 Batch 2: 4D Excused Absence, 4E Grade Appeals, 4F Overdue Re
         expect(resolveRes.body.data.updatedScoreSnapshot).toBe(8.2);
     });
 
+    test('4D-INV11: Chặn xếp hội đồng bảo vệ bổ sung nếu GVHD là thành viên hội đồng (409)', async () => {
+        prisma.defenseAbsenceRequest.findUnique.mockResolvedValue({
+            id: 602,
+            registrationId: 202,
+            studentId: 5,
+            semesterId: 2,
+            status: 'APPROVED_EXCUSED',
+            registration: {
+                topic: { id: 15, title: 'Đề tài Blockchain', mentorId: 4 },
+                student: { id: 5, fullName: 'SV005' },
+                defenseResult: { id: 77, attendanceStatus: 'EXCUSED' },
+            },
+        });
+        prisma.council.findUnique.mockResolvedValue({
+            id: 20,
+            name: 'HĐ Bảo vệ Bổ sung Trùng GVHD',
+            semesterId: 2,
+            councilType: 'DEFENSE_COUNCIL',
+            location: 'B205',
+            members: [{ lecturerId: 4 }],
+        });
+
+        const res = await request(app)
+            .post('/api/defense-absences/602/assign-supplementary')
+            .set('Authorization', `Bearer ${makeToken(GIAO_VU_USER)}`)
+            .send({ supplementaryCouncilId: 20 });
+        expect(res.status).toBe(409);
+    });
+
+    test('4E-FLIP: Phúc khảo điểm lật từ DEFENSE_FAILED sang DEFENSE_PASSED sẽ cập nhật DefenseResult, trạng thái và mở cổng lưu chiểu 14 ngày', async () => {
+        prisma.defenseGradeAppeal.findUnique.mockResolvedValue({
+            id: 702,
+            registrationId: 203,
+            studentId: 5,
+            status: 'APPROVED_REGRADE',
+            finalDecisionNote: 'Phúc khảo đạt',
+            registration: {
+                id: 203,
+                status: 'DEFENSE_FAILED',
+                stateVersion: 4,
+                defenseResult: { id: 88, finalScore: 4.5, roundedFinalScore: 4.5, scoreLocked: false },
+                archive: null,
+            },
+        });
+        prisma.defenseResult.update.mockResolvedValue({ id: 88, roundedFinalScore: 6.5, scoreLocked: true });
+        prisma.topicRegistration.update.mockResolvedValue({ id: 203, status: 'DEFENSE_PASSED', stateVersion: 5 });
+        prisma.projectArchive.upsert = jest.fn().mockResolvedValue({ id: 901, status: 'NOT_SUBMITTED' });
+        prisma.registrationStateHistory = { create: jest.fn().mockResolvedValue({ id: 1 }) };
+        prisma.defenseGradeAppeal.update.mockResolvedValue({
+            id: 702,
+            status: 'RESOLVED',
+            updatedScoreSnapshot: 6.5,
+        });
+
+        const resolveRes = await request(app)
+            .post('/api/grade-appeals/702/resolve')
+            .set('Authorization', `Bearer ${makeToken(DEAN_USER)}`)
+            .send({ updatedScoreSnapshot: 6.5, finalDecisionNote: 'Chốt điểm sau phúc khảo 6.5' });
+        expect(resolveRes.status).toBe(200);
+        expect(prisma.defenseResult.update).toHaveBeenCalledWith(
+            expect.objectContaining({
+                where: { registrationId: 203 },
+                data: expect.objectContaining({ finalScore: 6.5, roundedFinalScore: 6.5, scoreLocked: true }),
+            }),
+        );
+        expect(prisma.topicRegistration.update).toHaveBeenCalledWith(
+            expect.objectContaining({
+                where: { id: 203 },
+                data: expect.objectContaining({ status: 'DEFENSE_PASSED' }),
+            }),
+        );
+        expect(prisma.projectArchive.upsert).toHaveBeenCalled();
+    });
+
     test('4F: runOverdueGovernanceReminderJob detects overdue MORE_INFO, archive review, and council member scores', async () => {
         prisma.instituteStopReview.findMany.mockResolvedValue([
             { id: 1, registrationId: 101, registration: { student: { fullName: 'SV A' }, topic: { mentorId: 11 } } },
@@ -363,3 +438,4 @@ describe('Cluster 4 Batch 2: 4D Excused Absence, 4E Grade Appeals, 4F Overdue Re
         });
     });
 });
+

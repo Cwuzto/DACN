@@ -309,6 +309,18 @@ async function decideGradeAppeal({ id, decision, finalDecisionNote, actor, req =
             });
         }
 
+        if (tx.defenseMemberScore?.updateMany) {
+            await tx.defenseMemberScore.updateMany({
+                where: { registrationId: existing.registrationId, isEffective: true },
+                data: {
+                    scoreLocked: false,
+                    reopenedAt: now,
+                    reopenedById: actor.id,
+                    reopenReason: trimmedNote,
+                },
+            });
+        }
+
         return tx.defenseGradeAppeal.update({
             where: { id: appealId },
             data: {
@@ -361,7 +373,17 @@ async function resolveGradeAppeal({ id, updatedScoreSnapshot, finalDecisionNote,
     const now = options.now || new Date();
     const appealId = parseInt(id, 10);
 
-    const existing = await db.defenseGradeAppeal.findUnique({ where: { id: appealId } });
+    const existing = await db.defenseGradeAppeal.findUnique({
+        where: { id: appealId },
+        include: {
+            registration: {
+                include: {
+                    defenseResult: true,
+                    archive: true,
+                },
+            },
+        },
+    });
     if (!existing) throw new NotFoundError('Không tìm thấy đơn phúc khảo điểm.');
     if (existing.status !== 'APPROVED_REGRADE') {
         throw new ConflictError('Chỉ có thể hoàn tất đơn phúc khảo đang ở trạng thái đã mở khóa chấm lại.');
@@ -375,16 +397,91 @@ async function resolveGradeAppeal({ id, updatedScoreSnapshot, finalDecisionNote,
         }
     }
 
-    const updated = await db.defenseGradeAppeal.update({
-        where: { id: appealId },
-        data: {
-            status: 'RESOLVED',
-            updatedScoreSnapshot: parsedScore,
-            finalReviewedById: actor.id,
-            finalReviewedAt: now,
-            finalDecisionNote: String(finalDecisionNote || '').trim() || existing.finalDecisionNote,
-        },
-        include: APPEAL_INCLUDE,
+    const resolvedNote = String(finalDecisionNote || '').trim() || existing.finalDecisionNote;
+
+    const updated = await db.$transaction(async (tx) => {
+        if (parsedScore !== null) {
+            const roundedScore = Math.round(parsedScore * 10) / 10;
+
+            if (existing.registration?.defenseResult && tx.defenseResult?.update) {
+                await tx.defenseResult.update({
+                    where: { registrationId: existing.registrationId },
+                    data: {
+                        finalScore: roundedScore,
+                        roundedFinalScore: roundedScore,
+                        scoreLocked: true,
+                        lockedAt: now,
+                        lockedBy: actor.id,
+                    },
+                });
+            }
+
+            const newRegStatus = roundedScore >= 5.0 ? 'DEFENSE_PASSED' : 'DEFENSE_FAILED';
+            const currentRegStatus = existing.registration?.status;
+            const canUpdateRegStatus = Boolean(
+                currentRegStatus
+                && currentRegStatus !== newRegStatus
+                && (
+                    ['DEFENSE_FAILED', 'DEFENSE_PASSED', 'AWAITING_FINAL_APPROVAL'].includes(currentRegStatus)
+                    || (currentRegStatus === 'COMPLETED' && newRegStatus === 'DEFENSE_FAILED')
+                ),
+            );
+
+            if (canUpdateRegStatus && tx.topicRegistration?.update) {
+                const prevVersion = existing.registration.stateVersion || 0;
+                await tx.topicRegistration.update({
+                    where: { id: existing.registrationId },
+                    data: {
+                        status: newRegStatus,
+                        stateVersion: { increment: 1 },
+                    },
+                });
+
+                if (tx.registrationStateHistory?.create) {
+                    await tx.registrationStateHistory.create({
+                        data: {
+                            registrationId: existing.registrationId,
+                            fromStatus: currentRegStatus,
+                            toStatus: newRegStatus,
+                            fromStateVersion: prevVersion,
+                            toStateVersion: prevVersion + 1,
+                            actorId: actor.id,
+                            reason: resolvedNote || `Cập nhật kết quả sau phúc khảo điểm (${roundedScore.toFixed(1)})`,
+                            reference: { gradeAppealId: appealId, updatedScore: roundedScore },
+                        },
+                    });
+                }
+            }
+
+            if (currentRegStatus === 'DEFENSE_FAILED' && newRegStatus === 'DEFENSE_PASSED' && tx.projectArchive?.upsert) {
+                const windowClosesAt = new Date(now.getTime() + 14 * 24 * 60 * 60 * 1000);
+                await tx.projectArchive.upsert({
+                    where: { registrationId: existing.registrationId },
+                    create: {
+                        registrationId: existing.registrationId,
+                        status: 'NOT_SUBMITTED',
+                        windowClosesAt,
+                        windowClosedAt: null,
+                    },
+                    update: {
+                        windowClosesAt,
+                        windowClosedAt: null,
+                    },
+                });
+            }
+        }
+
+        return tx.defenseGradeAppeal.update({
+            where: { id: appealId },
+            data: {
+                status: 'RESOLVED',
+                updatedScoreSnapshot: parsedScore,
+                finalReviewedById: actor.id,
+                finalReviewedAt: now,
+                finalDecisionNote: resolvedNote,
+            },
+            include: APPEAL_INCLUDE,
+        });
     });
 
     await auditLog(
@@ -421,3 +518,4 @@ module.exports = {
     decideGradeAppeal,
     resolveGradeAppeal,
 };
+

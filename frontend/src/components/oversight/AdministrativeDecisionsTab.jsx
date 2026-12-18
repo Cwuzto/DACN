@@ -88,7 +88,7 @@ export default function AdministrativeDecisionsTab({
             .filter((c) => !issueSemesterValue || c.semesterId === Number(issueSemesterValue))
             .map((c) => ({
                 value: c.id,
-                label: `${c.name} (${c.councilType === 'OUTLINE' ? 'Đề cương' : 'Bảo vệ'})`,
+                label: `${c.name} (${(c.councilType === 'OUTLINE_REVIEW' || c.councilType === 'OUTLINE') ? 'Đề cương' : 'Bảo vệ'})`,
             }));
     }, [councils, issueSemesterValue]);
 

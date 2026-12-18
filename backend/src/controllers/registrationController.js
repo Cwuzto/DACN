@@ -194,13 +194,13 @@ const registerTopic = async (req, res, next) => {
                 });
 
                 if (existingReg) {
-                    const canReplaceWithdrawn = regAccess.mode === 'ASSIGNED_GRACE' && existingReg.status === 'WITHDRAWN';
+                    const canReplaceWithdrawn = existingReg.status === 'WITHDRAWN' && !existingReg.decisionIssuedAt;
                     if (existingReg.status === 'REJECTED' || canReplaceWithdrawn) {
                         await tx.topicRegistration.delete({ where: { id: existingReg.id } });
                     } else {
                         throw createHttpError(
                             400,
-                            'Bạn đã đăng ký đề tài trong kỳ này. Chỉ có thể đổi khi bị từ chối.',
+                            'Bạn đã đăng ký đề tài trong kỳ này. Chỉ có thể đổi khi bị từ chối hoặc đã hủy trước quyết định giao.',
                         );
                     }
                 }
@@ -232,7 +232,7 @@ const registerTopic = async (req, res, next) => {
                         _count: {
                             select: {
                                 registrations: {
-                                    where: { status: { not: 'REJECTED' } },
+                                    where: { status: { notIn: ['REJECTED', 'WITHDRAWN', 'DROPPED'] } },
                                 },
                             },
                         },

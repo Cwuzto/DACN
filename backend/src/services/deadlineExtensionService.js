@@ -270,7 +270,7 @@ async function createDeadlineExtension({
                 title: 'Được cấp gia hạn hạn nộp cá nhân',
                 content: `Hồ sơ "${registration.topic?.title || ''}" được gia hạn mốc ${milestoneLabel} đến ${parsedDeadline.toLocaleString('vi-VN')}.`,
                 type: 'DEADLINE',
-                referenceUrl: '/student/work-hub',
+                referenceUrl: '/student/submissions',
                 dedupeKey: `deadline-ext-direct:${created.id}:stu:${registration.studentId}`,
             },
         ];
@@ -441,7 +441,7 @@ async function approveDeadlineExtension({ id, approvedDeadline, reviewNote, acto
             title: 'Đơn xin gia hạn hạn nộp đã được chấp thuận',
             content: `Mốc ${milestoneLabel} của bạn đã được gia hạn đến ${finalDeadline.toLocaleString('vi-VN')}.`,
             type: 'DEADLINE',
-            referenceUrl: '/student/work-hub',
+            referenceUrl: '/student/submissions',
             dedupeKey: `deadline-ext-approve:${extId}:stu:${existing.registration.studentId}`,
         },
     ];
@@ -513,7 +513,7 @@ async function rejectDeadlineExtension({ id, reviewNote, actor, req = null }, op
             title: 'Đơn xin gia hạn hạn nộp bị từ chối',
             content: `Đơn xin gia hạn mốc ${milestoneLabel} không được chấp thuận. Lý do: ${trimmedNote}`,
             type: 'DEADLINE',
-            referenceUrl: '/student/work-hub',
+            referenceUrl: '/student/submissions',
             dedupeKey: `deadline-ext-reject:${extId}:stu:${existing.registration.studentId}`,
         },
         'rejectDeadlineExtension',
@@ -575,7 +575,7 @@ async function revokeDeadlineExtension({ id, reviewNote, actor, req = null }, op
             title: 'Quyết định gia hạn hạn nộp đã bị thu hồi',
             content: `Gia hạn mốc ${milestoneLabel} đã bị thu hồi. Lý do: ${trimmedNote}`,
             type: 'DEADLINE',
-            referenceUrl: '/student/work-hub',
+            referenceUrl: '/student/submissions',
             dedupeKey: `deadline-ext-revoke:${extId}:stu:${existing.registration.studentId}`,
         },
         'revokeDeadlineExtension',
@@ -597,3 +597,4 @@ module.exports = {
     rejectDeadlineExtension,
     revokeDeadlineExtension,
 };
+

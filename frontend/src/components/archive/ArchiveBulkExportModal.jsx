@@ -6,6 +6,7 @@ import {
     Modal,
     Progress,
     Radio,
+    Select,
     Space,
     Tag,
     message,
@@ -36,6 +37,8 @@ export default function ArchiveBulkExportModal({
     selectedRegistrationIds = [],
     estimatedTotalCount = null,
     councilName = '',
+    defaultStatusFilter = 'ALL',
+    searchText = '',
     onClose,
     onJobCreated,
 }) {
@@ -45,6 +48,7 @@ export default function ArchiveBulkExportModal({
         || (selectedRegistrationIds.length > 0 ? 'SELECTED' : councilId ? 'COUNCIL' : 'SEMESTER');
 
     const [scope, setScope] = useState(resolvedDefaultScope);
+    const [exportStatusFilter, setExportStatusFilter] = useState(defaultStatusFilter || 'ALL');
     const [documentTypes, setDocumentTypes] = useState(DEFAULT_EXPORT_DOCUMENT_TYPES);
     const [includeManifestExcel, setIncludeManifestExcel] = useState(true);
     const [submitting, setSubmitting] = useState(false);
@@ -59,6 +63,7 @@ export default function ArchiveBulkExportModal({
                 defaultScope
                 || (selectedRegistrationIds.length > 0 ? 'SELECTED' : councilId ? 'COUNCIL' : 'SEMESTER'),
             );
+            setExportStatusFilter(defaultStatusFilter || 'ALL');
             setDocumentTypes(DEFAULT_EXPORT_DOCUMENT_TYPES);
             setIncludeManifestExcel(true);
             setErrorMessage('');
@@ -122,6 +127,8 @@ export default function ArchiveBulkExportModal({
                 semesterId: semesterId || undefined,
                 councilId: scope === 'COUNCIL' ? councilId : undefined,
                 registrationIds: scope === 'SELECTED' ? selectedRegistrationIds : undefined,
+                status: exportStatusFilter && exportStatusFilter !== 'ALL' ? exportStatusFilter : undefined,
+                search: searchText?.trim() ? searchText.trim() : undefined,
                 documentTypes,
                 includeManifestExcel,
             };
@@ -260,10 +267,25 @@ export default function ArchiveBulkExportModal({
                                         Hội đồng bảo vệ {councilName ? `(${councilName})` : `#${councilId}`}
                                     </Radio>
                                 )}
-                                <Radio value="SEMESTER">
-                                    Toàn bộ học kỳ hiện tại
-                                </Radio>
+                                <Radio value="SEMESTER">Toàn bộ học kỳ đang xem</Radio>
                             </Radio.Group>
+                            {scope !== 'SELECTED' && (
+                                <div className="pt-2 border-t border-slate-200/80 space-y-1">
+                                    <div className="text-xs font-semibold text-slate-700">Lọc theo trạng thái hồ sơ</div>
+                                    <Select
+                                        value={exportStatusFilter}
+                                        onChange={(val) => setExportStatusFilter(val || 'ALL')}
+                                        className="w-full"
+                                        options={[
+                                            { value: 'ALL', label: 'Tất cả hồ sơ trong phạm vi' },
+                                            { value: 'COMPLETED', label: 'Chỉ hồ sơ đã hoàn tất lưu chiểu (COMPLETED)' },
+                                            { value: 'PENDING_INSTITUTE_SIGNATURE', label: 'Chỉ hồ sơ chờ ký Viện trưởng' },
+                                            { value: 'SUBMITTED', label: 'Chỉ hồ sơ đã nộp (SUBMITTED)' },
+                                            { value: 'REVISION_REQUIRED', label: 'Hồ sơ yêu cầu chỉnh sửa' },
+                                        ]}
+                                    />
+                                </div>
+                            )}
                         </div>
 
                         <div className="bg-white border border-slate-200 rounded-xl p-3.5 space-y-2.5">

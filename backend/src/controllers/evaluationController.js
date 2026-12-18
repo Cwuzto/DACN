@@ -821,7 +821,7 @@ const getScoreSheet = async (req, res, next) => {
         const isLegacyWord = Boolean(legacyReportUrl && /\.(doc|docx)(\?.*)?$/i.test(legacyReportUrl));
 
         const reportPdf = latestPdf
-            ? { fileUrl: latestPdf.fileUrl, fileName: latestPdf.fileName, versionNumber: latestPdf.versionNumber, uploadedAt: latestPdf.uploadedAt }
+            ? { assetId: latestPdf.assetId || null, fileUrl: latestPdf.fileUrl, fileName: latestPdf.fileName, versionNumber: latestPdf.versionNumber, uploadedAt: latestPdf.uploadedAt }
             : (archive?.reportPdfFileUrl
                 ? { fileUrl: archive.reportPdfFileUrl, fileName: archive.reportPdfFileName || 'Bao_cao.pdf', versionNumber: null, uploadedAt: archive.submittedAt }
                 : (!isLegacyWord && legacyReportUrl
@@ -829,7 +829,7 @@ const getScoreSheet = async (req, res, next) => {
                     : null));
 
         const reportWord = latestWord
-            ? { fileUrl: latestWord.fileUrl, fileName: latestWord.fileName, versionNumber: latestWord.versionNumber, uploadedAt: latestWord.uploadedAt }
+            ? { assetId: latestWord.assetId || null, fileUrl: latestWord.fileUrl, fileName: latestWord.fileName, versionNumber: latestWord.versionNumber, uploadedAt: latestWord.uploadedAt }
             : (archive?.reportWordFileUrl
                 ? { fileUrl: archive.reportWordFileUrl, fileName: archive.reportWordFileName || 'Bao_cao.docx', versionNumber: null, uploadedAt: archive.submittedAt }
                 : (isLegacyWord && legacyReportUrl
@@ -837,13 +837,13 @@ const getScoreSheet = async (req, res, next) => {
                     : null));
 
         const slide = latestSlide
-            ? { fileUrl: latestSlide.fileUrl, fileName: latestSlide.fileName, versionNumber: latestSlide.versionNumber, uploadedAt: latestSlide.uploadedAt }
+            ? { assetId: latestSlide.assetId || null, fileUrl: latestSlide.fileUrl, fileName: latestSlide.fileName, versionNumber: latestSlide.versionNumber, uploadedAt: latestSlide.uploadedAt }
             : (archive?.slideFileUrl
                 ? { fileUrl: archive.slideFileUrl, fileName: archive.slideFileName || 'Slide.pptx', versionNumber: null, uploadedAt: archive.submittedAt }
                 : null);
 
         const demoVideo = latestVideo
-            ? { fileUrl: latestVideo.demoVideoExternalUrl || latestVideo.fileUrl, fileName: latestVideo.fileName, versionNumber: latestVideo.versionNumber, uploadedAt: latestVideo.uploadedAt }
+            ? { assetId: latestVideo.assetId || null, fileUrl: latestVideo.demoVideoExternalUrl || latestVideo.fileUrl, fileName: latestVideo.fileName, versionNumber: latestVideo.versionNumber, uploadedAt: latestVideo.uploadedAt }
             : (archive?.demoVideoUrl
                 ? { fileUrl: archive.demoVideoUrl, fileName: 'Video demo', versionNumber: null, uploadedAt: archive.submittedAt }
                 : null);

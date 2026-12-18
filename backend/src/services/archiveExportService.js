@@ -447,6 +447,7 @@ async function writeArchiveZipToStream({
         '========================================================================',
         '',
     ];
+    const sha256Lines = [];
 
     const archive = archiver('zip', { zlib: { level: 6 } });
 
@@ -551,6 +552,8 @@ async function writeArchiveZipToStream({
                 const rawEntryPath = `${semesterFolder}/${councilFolder}/${studentFolder}/${item.standardFileName}`;
                 const entryPath = dedupeZipEntryPath(usedZipPaths, rawEntryPath);
                 archive.append(item.buffer, { name: entryPath });
+                const fileHash = crypto.createHash('sha256').update(item.buffer).digest('hex');
+                sha256Lines.push(`${fileHash}  ${entryPath}`);
             } else {
                 studentIssues.push(`  - [THIẾU/LỖI] ${item.docType}: ${item.reason}`);
             }
@@ -583,6 +586,11 @@ async function writeArchiveZipToStream({
 
     const readmeEntryPath = dedupeZipEntryPath(usedZipPaths, `${semesterFolder}/README_LINKS_AND_MISSING.txt`);
     archive.append(Buffer.from(readmeLines.join('\n'), 'utf8'), { name: readmeEntryPath });
+
+    if (sha256Lines.length > 0) {
+        const sha256EntryPath = dedupeZipEntryPath(usedZipPaths, `${semesterFolder}/SHA256SUMS.txt`);
+        archive.append(Buffer.from(`${sha256Lines.join('\n')}\n`, 'utf8'), { name: sha256EntryPath });
+    }
 
     await archive.finalize();
     await completionPromise;
@@ -1109,6 +1117,39 @@ async function deleteExportJob({ jobId, user }, options = {}) {
     return serializeExportJob(updated);
 }
 
+async function retryArchiveExportJob({ jobId, user }, options = {}) {
+    const db = options.db || prismaClient;
+    const job = await db.archiveExportJob.findUnique({ where: { id: jobId } });
+    if (!job) {
+        throw new WorkflowTransitionError('EXPORT_JOB_NOT_FOUND', 404, 'Không tìm thấy tác vụ xuất lưu chiểu.');
+    }
+    if (!canAccessExportJob(user, job)) {
+        throw new WorkflowTransitionError('FORBIDDEN_EXPORT_JOB', 403, 'Bạn không có quyền thao tác tác vụ xuất này.');
+    }
+    if (job.status !== 'FAILED') {
+        throw new WorkflowTransitionError('INVALID_JOB_STATUS_FOR_RETRY', 409, 'Chỉ có thể thử lại các tác vụ xuất ZIP bị lỗi (FAILED).');
+    }
+
+    const nextExpiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000);
+    const updated = await db.archiveExportJob.update({
+        where: { id: job.id },
+        data: {
+            status: 'PENDING',
+            processedItems: 0,
+            errorMessage: null,
+            expiresAt: nextExpiresAt,
+        },
+    });
+
+    enqueueArchiveExportJob(job.id, {
+        db,
+        storageAdapter: options.storageAdapter,
+        user,
+    });
+
+    return serializeExportJob(updated);
+}
+
 module.exports = {
     ARCHIVE_ZIP_SYNC_THRESHOLD,
     MAX_CONCURRENT_ZIP_JOBS,
@@ -1129,4 +1170,5 @@ module.exports = {
     listExportJobs,
     getExportJobStatus,
     deleteExportJob,
+    retryArchiveExportJob,
 };

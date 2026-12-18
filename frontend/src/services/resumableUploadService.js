@@ -188,12 +188,32 @@ export async function uploadGovernedAsset({ file, documentType, resourceContext,
 /**
  * Obtain signed or public download URL for an active asset
  */
-export async function getAssetDownloadUrl(assetId) {
+export async function getAssetDownloadUrl(assetId, { inline = false } = {}) {
     if (!assetId) {
         throw new Error('assetId is required');
     }
-    const response = await api.get(`/assets/${assetId}/download`);
+    const response = await api.get(`/assets/${assetId}/download`, {
+        params: inline ? { inline: 'true' } : undefined,
+    });
     return unwrapData(response);
+}
+
+export async function resolveGovernedAssetUrl({ assetId = null, fileUrl = null, inline = false } = {}) {
+    const resolvedAssetId = assetId || extractAssetIdFromUrl(fileUrl);
+    if (resolvedAssetId) {
+        try {
+            const dl = await getAssetDownloadUrl(resolvedAssetId, { inline });
+            const targetUrl = dl?.downloadUrl || dl?.url;
+            if (targetUrl) {
+                return targetUrl;
+            }
+        } catch (err) {
+            if (!fileUrl || extractAssetIdFromUrl(fileUrl)) {
+                throw err;
+            }
+        }
+    }
+    return fileUrl || null;
 }
 
 /**
@@ -240,6 +260,7 @@ const resumableUploadService = {
     uploadAssetResumable,
     uploadGovernedAsset,
     getAssetDownloadUrl,
+    resolveGovernedAssetUrl,
     abortUploadSession,
     openGovernedAsset,
 };

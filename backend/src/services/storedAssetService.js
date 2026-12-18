@@ -978,7 +978,7 @@ class StoredAssetService {
     /**
      * Authorizes and generates download URL for an asset.
      */
-    async getAssetDownload({ assetId, actor, context = {} }) {
+    async getAssetDownload({ assetId, actor, context = {}, inline = false }) {
         const asset = await this.prisma.storedAsset.findUnique({
             where: { id: assetId },
         });
@@ -1080,7 +1080,7 @@ class StoredAssetService {
             bucket: bucketName,
             objectKey: asset.objectKey,
             expiresInSeconds: 600,
-            download: downloadFileName,
+            ...(inline ? {} : { download: downloadFileName }),
         });
 
         const numericActorId = actor?.id && Number.isInteger(Number(actor.id)) ? Number(actor.id) : null;
@@ -1099,6 +1099,7 @@ class StoredAssetService {
             expiresAt,
             fileName: downloadFileName,
             visibility: 'PRIVATE',
+            inline: Boolean(inline),
         };
     }
 

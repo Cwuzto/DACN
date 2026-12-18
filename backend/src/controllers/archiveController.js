@@ -2,7 +2,7 @@ const prisma = require('../config/database');
 const { PERMISSIONS } = require('../constants/permissions');
 const { hasAnyCapability } = require('../auth/capabilityResolver');
 const { auditLog } = require('../services/auditLogService');
-const { safeNotify } = require('../services/notificationService');
+const { safeNotify, safeNotifyMany } = require('../services/notificationService');
 const defenseDossierService = require('../services/defenseDossierService');
 const archivalWorkflowService = require('../services/archivalWorkflowService');
 const defenseAndArchivalSweepService = require('../services/defenseAndArchivalSweepService');
@@ -1741,6 +1741,16 @@ const getExportJobById = async (req, res, next) => {
             jobId: req.params.jobId,
             user: req.user,
         });
+        if (job?.status === 'COMPLETED' && job?.downloadUrl) {
+            await auditLog(
+                req.user.id,
+                'ARCHIVE_EXPORT_ZIP_DOWNLOAD',
+                'ArchiveExportJob',
+                job.id,
+                { scope: job.scope, totalItems: job.totalItems },
+                req.ip,
+            );
+        }
         res.json({
             success: true,
             data: job,
@@ -1814,4 +1824,110 @@ module.exports = {
     getExportJobs,
     getExportJobById,
     deleteExportJobById,
+    retryExportJobById: async (req, res, next) => {
+        try {
+            const job = await archiveExportService.retryArchiveExportJob({
+                jobId: req.params.jobId,
+                user: req.user,
+            });
+            await auditLog(
+                req.user.id,
+                'ARCHIVE_EXPORT_JOB_RETRIED',
+                'ArchiveExportJob',
+                req.params.jobId,
+                { status: job.status },
+                req.ip,
+            );
+            res.json({
+                success: true,
+                message: 'Đã đưa tác vụ xuất gói ZIP vào hàng đợi chạy lại.',
+                data: job,
+            });
+        } catch (error) {
+            if (error instanceof WorkflowTransitionError || error.code || error.status) {
+                return res.status(error.status || 400).json({
+                    success: false,
+                    code: error.code || 'EXPORT_JOB_RETRY_ERROR',
+                    message: error.message,
+                });
+            }
+            next(error);
+        }
+    },
+    bulkRemindArchives: async (req, res, next) => {
+        try {
+            const { semesterId, councilId, registrationIds, customMessage } = req.body || {};
+            const result = await archivalWorkflowService.getReconciledArchives({
+                semesterId: semesterId ? parseInt(semesterId, 10) : undefined,
+                councilId: councilId ? parseInt(councilId, 10) : undefined,
+                includeUnsubmitted: true,
+                paginate: false,
+            }, { user: req.user });
+
+            const incompleteStatuses = new Set([
+                'NOT_SUBMITTED',
+                'PARTIAL',
+                'REVISION_REQUIRED',
+                'ARCHIVE_INCOMPLETE',
+                'ARCHIVE_REJECTED',
+            ]);
+            const selectedIdSet = Array.isArray(registrationIds) && registrationIds.length > 0
+                ? new Set(registrationIds.map((id) => Number(id)).filter((id) => Number.isInteger(id) && id > 0))
+                : null;
+
+            const targets = (result.items || []).filter((row) => {
+                if (selectedIdSet) return selectedIdSet.has(row.registrationId);
+                return incompleteStatuses.has(row.submissionState) || incompleteStatuses.has(row.archive?.status);
+            });
+
+            const uniqueNotifications = [];
+            const seenStudentIds = new Set();
+            const trimmedCustom = typeof customMessage === 'string' ? customMessage.trim() : '';
+
+            for (const row of targets) {
+                const sId = row.student?.id;
+                if (!sId || seenStudentIds.has(sId)) continue;
+                seenStudentIds.add(sId);
+                uniqueNotifications.push({
+                    userId: sId,
+                    title: 'Nhắc nộp hồ sơ lưu chiểu khóa luận/đồ án',
+                    content: trimmedCustom
+                        || `Hồ sơ lưu chiểu đề tài "${row.topic?.title || ''}" hiện chưa hoàn tất. Vui lòng kiểm tra và nộp bổ sung đúng hạn quy định.`,
+                    type: 'SYSTEM',
+                    referenceUrl: '/student/submissions',
+                });
+            }
+
+            if (uniqueNotifications.length > 0) {
+                await safeNotifyMany(uniqueNotifications, 'bulkRemindArchives');
+            }
+
+            await auditLog(
+                req.user.id,
+                'ARCHIVE_BULK_REMIND',
+                'ProjectArchive',
+                semesterId || councilId || 0,
+                { remindedCount: uniqueNotifications.length, targetStudentIds: [...seenStudentIds] },
+                req.ip,
+            );
+
+            res.json({
+                success: true,
+                message: `Đã gửi thông báo nhắc nộp lưu chiểu tới ${uniqueNotifications.length} sinh viên.`,
+                data: {
+                    remindedCount: uniqueNotifications.length,
+                    targetStudentIds: [...seenStudentIds],
+                },
+            });
+        } catch (error) {
+            if (error instanceof WorkflowTransitionError || error.code || error.status) {
+                return res.status(error.status || 400).json({
+                    success: false,
+                    code: error.code || 'ARCHIVE_BULK_REMIND_ERROR',
+                    message: error.message,
+                });
+            }
+            next(error);
+        }
+    },
 };
