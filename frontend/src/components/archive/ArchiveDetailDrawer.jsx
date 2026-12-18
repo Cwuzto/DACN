@@ -1,4 +1,7 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import useAuthStore from '../../stores/authStore';
+import { queryKeys } from '../../query/queryKeys';
 import {
     Alert,
     Button,
@@ -75,9 +78,8 @@ export default function ArchiveDetailDrawer({
     onOpenAiCrossCheck,
     onOpenCertificate,
 }) {
-    const [loading, setLoading] = useState(false);
-    const [loadError, setLoadError] = useState(null);
-    const [dossier, setDossier] = useState(null);
+    const user = useAuthStore((state) => state.user);
+    const scope = queryKeys.scope(user);
     const [archiveOverride, setArchiveOverride] = useState(null);
     const [expandedDocTypes, setExpandedDocTypes] = useState({});
     const [actionLoading, setActionLoading] = useState(false);
@@ -94,46 +96,52 @@ export default function ArchiveDetailDrawer({
     const [reopenReason, setReopenReason] = useState('');
     const [reopenValidationError, setReopenValidationError] = useState('');
 
-    const loadDossier = useCallback(async () => {
-        if (!open || !registrationId) return;
-        setLoading(true);
-        setLoadError(null);
-        try {
+    const dossierQuery = useQuery({
+        queryKey: queryKeys.archives.dossier(scope, registrationId),
+        queryFn: async () => {
             const res = await archiveService.getDefenseDossier(registrationId);
-            const payload = res?.data ?? res;
-            setDossier(payload || null);
-            if (!archiveRecord?.archive && !payload?.archive) {
-                try {
-                    const regRes = await archiveService.getArchiveByRegistration(registrationId);
-                    const regPayload = regRes?.data ?? regRes;
-                    if (regPayload?.archive) {
-                        setArchiveOverride(regPayload.archive);
-                    }
-                } catch {
-                    // Optional secondary lookup: ignore 403/404 when dossier endpoint already succeeded
-                }
+            return (res?.data ?? res) || null;
+        },
+        enabled: Boolean(open && registrationId),
+    });
+
+    const dossier = dossierQuery.data || null;
+    const loading = dossierQuery.isPending || dossierQuery.isFetching;
+    const loadError = dossierQuery.error?.message || null;
+
+    const archiveDetailQuery = useQuery({
+        queryKey: queryKeys.archives.detail(scope, registrationId),
+        queryFn: async () => {
+            try {
+                const regRes = await archiveService.getArchiveByRegistration(registrationId);
+                const regPayload = regRes?.data ?? regRes;
+                return regPayload?.archive || null;
+            } catch {
+                // Optional secondary lookup: ignore 403/404 when dossier endpoint already succeeded
+                return null;
             }
-        } catch (err) {
-            setLoadError(err?.message || 'Không thể tải chi tiết hồ sơ lưu chiểu.');
-        } finally {
-            setLoading(false);
-        }
-    }, [open, registrationId, archiveRecord?.archive]);
+        },
+        enabled: Boolean(
+            open
+            && registrationId
+            && !archiveRecord?.archive
+            && dossierQuery.isSuccess
+            && !dossier?.archive,
+        ),
+        retry: false,
+    });
 
     useEffect(() => {
         if (open && registrationId) {
             setArchiveOverride(null);
             setExpandedDocTypes({});
-            loadDossier();
         } else if (!open) {
-            setDossier(null);
-            setLoadError(null);
             setReviewModalMode(null);
             setReopenModalOpen(false);
         }
-    }, [open, registrationId, loadDossier]);
+    }, [open, registrationId]);
 
-    const effectiveArchive = archiveOverride || archiveRecord?.archive || dossier?.archive || null;
+    const effectiveArchive = archiveOverride || archiveRecord?.archive || dossier?.archive || archiveDetailQuery.data || null;
     const effectiveRecord = useMemo(() => ({
         ...(archiveRecord || {}),
         ...(dossier || {}),
@@ -267,7 +275,7 @@ export default function ArchiveDetailDrawer({
                     : 'Đã gửi yêu cầu nộp lại hồ sơ lưu chiểu.',
             );
             setReviewModalMode(null);
-            await loadDossier();
+            await dossierQuery.refetch();
             await onMutated?.();
         } catch (err) {
             setReviewReasonError(err?.message || 'Không thể cập nhật kết quả đánh giá.');
@@ -315,7 +323,7 @@ export default function ArchiveDetailDrawer({
             if (updated) setArchiveOverride(updated);
             message.success('Đã mở gia hạn cổng nộp hồ sơ lưu chiểu.');
             setReopenModalOpen(false);
-            await loadDossier();
+            await dossierQuery.refetch();
             await onMutated?.();
         } catch (err) {
             setReopenValidationError(err?.message || 'Không thể gia hạn cửa sổ nộp lưu chiểu.');
@@ -569,7 +577,7 @@ export default function ArchiveDetailDrawer({
                             title="Không thể tải chi tiết hồ sơ"
                             description={loadError}
                             action={
-                                <Button size="small" onClick={loadDossier}>
+                                <Button size="small" onClick={() => dossierQuery.refetch()}>
                                     Thử lại
                                 </Button>
                             }

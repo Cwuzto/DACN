@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
     Alert,
     Button,
@@ -16,6 +16,9 @@ import {
     FileZipOutlined,
     LoadingOutlined,
 } from '@ant-design/icons';
+import { useQuery } from '@tanstack/react-query';
+import useAuthStore from '../../stores/authStore';
+import { queryKeys } from '../../query/queryKeys';
 import archiveService from '../../services/archiveService';
 import { openSafeExternalUrl } from '../../utils/portalSafety';
 import {
@@ -36,6 +39,8 @@ export default function ArchiveBulkExportModal({
     onClose,
     onJobCreated,
 }) {
+    const user = useAuthStore((state) => state.user);
+    const scopeKey = queryKeys.scope(user);
     const resolvedDefaultScope = defaultScope
         || (selectedRegistrationIds.length > 0 ? 'SELECTED' : councilId ? 'COUNCIL' : 'SEMESTER');
 
@@ -44,18 +49,8 @@ export default function ArchiveBulkExportModal({
     const [includeManifestExcel, setIncludeManifestExcel] = useState(true);
     const [submitting, setSubmitting] = useState(false);
     const [errorMessage, setErrorMessage] = useState('');
-    const [asyncJob, setAsyncJob] = useState(null);
-
-    const intervalRef = useRef(null);
-    const pollingRef = useRef(false);
-
-    const stopPolling = () => {
-        if (intervalRef.current) {
-            clearInterval(intervalRef.current);
-            intervalRef.current = null;
-        }
-        pollingRef.current = false;
-    };
+    const [initialAsyncJob, setInitialAsyncJob] = useState(null);
+    const [jobCreatedAtMs, setJobCreatedAtMs] = useState(0);
 
     useEffect(() => {
         if (open) {
@@ -66,46 +61,46 @@ export default function ArchiveBulkExportModal({
             setDocumentTypes(DEFAULT_EXPORT_DOCUMENT_TYPES);
             setIncludeManifestExcel(true);
             setErrorMessage('');
-            setAsyncJob(null);
+            setInitialAsyncJob(null);
+            setJobCreatedAtMs(0);
             setSubmitting(false);
-        } else {
-            stopPolling();
         }
-        return () => stopPolling();
     }, [open, defaultScope, councilId, selectedRegistrationIds.length]);
 
-    useEffect(() => {
-        const jobId = asyncJob?.jobId || asyncJob?.id;
-        const jobStatus = asyncJob?.status;
-        if (!open || !jobId || ['COMPLETED', 'FAILED', 'EXPIRED'].includes(jobStatus)) {
-            stopPolling();
-            return undefined;
-        }
+    const activeJobId = initialAsyncJob?.jobId || initialAsyncJob?.id || null;
 
-        stopPolling();
-        intervalRef.current = setInterval(async () => {
-            if (pollingRef.current) return;
-            pollingRef.current = true;
-            try {
-                const res = await archiveService.getArchiveExportJob(jobId);
-                const jobData = res?.data ?? res;
-                if (jobData) {
-                    setAsyncJob((prev) => ({ ...prev, ...jobData, jobId: jobData.id || jobId }));
-                    if (['COMPLETED', 'FAILED', 'EXPIRED'].includes(jobData.status)) {
-                        stopPolling();
-                        onJobCreated?.(jobData);
-                    }
-                }
-            } catch (err) {
-                setErrorMessage(err?.message || 'Không thể kiểm tra tiến độ đóng gói ZIP.');
-                stopPolling();
-            } finally {
-                pollingRef.current = false;
+    const jobPollQuery = useQuery({
+        queryKey: [...scopeKey, 'oversight', 'archive-export-job', activeJobId],
+        queryFn: async () => {
+            const res = await archiveService.getArchiveExportJob(activeJobId);
+            const jobData = res?.data ?? res;
+            return jobData ? { ...jobData, jobId: jobData.id || activeJobId } : null;
+        },
+        enabled: Boolean(open && activeJobId),
+        initialData: initialAsyncJob || undefined,
+        initialDataUpdatedAt: jobCreatedAtMs || undefined,
+        staleTime: POLL_INTERVAL_MS,
+        refetchOnMount: false,
+        refetchOnWindowFocus: false,
+        refetchInterval: (query) => {
+            const status = query.state.data?.status;
+            if (!open || !activeJobId || ['COMPLETED', 'FAILED', 'EXPIRED'].includes(status)) {
+                return false;
             }
-        }, POLL_INTERVAL_MS);
+            return POLL_INTERVAL_MS;
+        },
+    });
 
-        return () => stopPolling();
-    }, [open, asyncJob?.jobId, asyncJob?.id, asyncJob?.status, onJobCreated]);
+    const asyncJob = jobPollQuery.data || initialAsyncJob;
+    const pollErrorMessage = jobPollQuery.error?.message || '';
+    const displayErrorMessage = errorMessage || pollErrorMessage;
+
+    useEffect(() => {
+        const status = jobPollQuery.data?.status;
+        if (status && ['COMPLETED', 'FAILED', 'EXPIRED'].includes(status)) {
+            onJobCreated?.(jobPollQuery.data);
+        }
+    }, [jobPollQuery.data, onJobCreated]);
 
     const handleStartExport = async () => {
         if (!documentTypes.length) {
@@ -132,7 +127,8 @@ export default function ArchiveBulkExportModal({
                     totalItems: res.totalItems ?? 0,
                     downloadUrl: res.downloadUrl || null,
                 };
-                setAsyncJob(nextJob);
+                setJobCreatedAtMs(Date.now());
+                setInitialAsyncJob(nextJob);
                 onJobCreated?.(nextJob);
             } else {
                 message.success('Đã tải xuống gói ZIP hồ sơ lưu chiểu.');
@@ -215,12 +211,12 @@ export default function ArchiveBulkExportModal({
             }
         >
             <div className="space-y-4 pt-2">
-                {errorMessage && (
+                {displayErrorMessage && (
                     <Alert
                         type="error"
                         showIcon
                         title="Không thể xuất gói ZIP"
-                        description={errorMessage}
+                        description={displayErrorMessage}
                     />
                 )}
 
