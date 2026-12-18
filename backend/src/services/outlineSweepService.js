@@ -1,5 +1,6 @@
 const prisma = require('../config/database');
 const { safeNotifyMany } = require('./notificationService');
+const { getActiveApprovedExtensionsMap } = require('./deadlineExtensionService');
 
 /**
  * Check if a council's resubmission deadline has passed.
@@ -51,9 +52,20 @@ async function runOutlineOverdueSweep(options = {}) {
             },
         });
 
+        const extMap = await getActiveApprovedExtensionsMap({
+            registrationIds: candidates.map((c) => c.id),
+            milestoneType: 'BM01_REVISION',
+            db: tx,
+        });
+
         const overdueRegistrations = candidates.filter((reg) => {
             const latestEval = reg.bm01Evaluations?.[0];
-            return !latestEval?.revisionSubmissionId;
+            if (latestEval?.revisionSubmissionId) return false;
+            const ext = extMap.get(reg.id);
+            if (ext?.approvedDeadline && new Date(ext.approvedDeadline) >= now) {
+                return false;
+            }
+            return true;
         });
 
         if (overdueRegistrations.length === 0) {

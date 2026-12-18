@@ -31,6 +31,8 @@ const masterDataRoutes = require('./masterDataRoutes');
 const advisorAssignmentRoutes = require('./advisorAssignmentRoutes');
 const semesterOptOutRoutes = require('./semesterOptOutRoutes');
 const auditLogRoutes = require('./auditLogRoutes');
+const deadlineExtensionRoutes = require('./deadlineExtensionRoutes');
+const postDecisionWithdrawalRoutes = require('./postDecisionWithdrawalRoutes');
 
 // Đăng ký routes
 router.use('/assets', storedAssetRoutes);
@@ -62,6 +64,8 @@ router.use('/master-data', masterDataRoutes);
 router.use('/advisor-assignments', advisorAssignmentRoutes);
 router.use('/semester-opt-outs', semesterOptOutRoutes);
 router.use('/audit-logs', auditLogRoutes);
+router.use('/deadline-extensions', deadlineExtensionRoutes);
+router.use('/post-decision-withdrawals', postDecisionWithdrawalRoutes);
 router.use('/', meetingLogRoutes);
 
 // Health check

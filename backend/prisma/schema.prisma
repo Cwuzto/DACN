@@ -159,6 +159,12 @@ model User {
   ownedAssets                     StoredAsset[]                 @relation("AssetOwner")
   uploadedAssets                  StoredAsset[]                 @relation("AssetUploader")
   uploadSessions                  StoredAssetUploadSession[]    @relation("AssetUploadActor")
+  requestedDeadlineExtensions     IndividualDeadlineExtension[] @relation("DeadlineExtensionRequester")
+  reviewedDeadlineExtensions      IndividualDeadlineExtension[] @relation("DeadlineExtensionReviewer")
+  postDecisionWithdrawals         PostDecisionWithdrawalRequest[] @relation("PostDecisionWithdrawalStudent")
+  advisorPostDecisionWithdrawals  PostDecisionWithdrawalRequest[] @relation("PostDecisionWithdrawalAdvisor")
+  academicReviewedWithdrawals     PostDecisionWithdrawalRequest[] @relation("PostDecisionWithdrawalAcademicReviewer")
+  finalReviewedWithdrawals        PostDecisionWithdrawalRequest[] @relation("PostDecisionWithdrawalFinalReviewer")
 
   @@map("users")
 }
@@ -231,6 +237,8 @@ model Semester {
   registrations          TopicRegistration[]
   storedAssets           StoredAsset[]
   archiveExportJobs      ArchiveExportJob[]
+  individualDeadlineExtensions IndividualDeadlineExtension[]
+  postDecisionWithdrawalRequests PostDecisionWithdrawalRequest[]
 
   @@map("semesters")
 }
@@ -353,6 +361,8 @@ model TopicRegistration {
   defenseScheduleAdjustmentLogs DefenseScheduleAdjustmentLog[]
   defenseScoreBookReturnLogs DefenseScoreBookReturnLog[]
   storedAssets               StoredAsset[]
+  individualDeadlineExtensions IndividualDeadlineExtension[]
+  postDecisionWithdrawalRequests PostDecisionWithdrawalRequest[]
 
   @@unique([studentId, semesterId])
   @@index([semesterId, periodPolicyVersionId])
@@ -2494,6 +2504,95 @@ model ArchiveExportJob {
   @@index([requestedById, createdAt])
   @@index([status, expiresAt])
   @@map("archive_export_jobs")
+}
+
+enum DeadlineMilestoneType {
+  BM01_OUTLINE
+  BM01_REVISION
+  BM02_SUBMISSION
+  BM04_SUBMISSION
+}
+
+enum DeadlineExtensionStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  REVOKED
+}
+
+enum PostDecisionWithdrawalStatus {
+  PENDING_ADVISOR
+  PENDING_INSTITUTE
+  APPROVED
+  REJECTED
+  CANCELLED
+}
+
+model IndividualDeadlineExtension {
+  id                Int                     @id @default(autoincrement())
+  registrationId    Int                     @map("registration_id")
+  semesterId        Int                     @map("semester_id")
+  milestoneType     DeadlineMilestoneType   @map("milestone_type")
+  originalDeadline  DateTime?               @map("original_deadline")
+  requestedDeadline DateTime                @map("requested_deadline")
+  approvedDeadline  DateTime?               @map("approved_deadline")
+  reason            String                  @db.Text
+  evidenceUrl       String?                 @map("evidence_url")
+  status            DeadlineExtensionStatus @default(PENDING)
+  requestedById     Int                     @map("requested_by_id")
+  reviewedById      Int?                    @map("reviewed_by_id")
+  reviewedAt        DateTime?               @map("reviewed_at")
+  reviewNote        String?                 @map("review_note") @db.Text
+  createdAt         DateTime                @default(now()) @map("created_at")
+  updatedAt         DateTime                @updatedAt @map("updated_at")
+
+  registration TopicRegistration @relation(fields: [registrationId], references: [id], onDelete: Restrict)
+  semester     Semester          @relation(fields: [semesterId], references: [id], onDelete: Restrict)
+  requestedBy  User              @relation("DeadlineExtensionRequester", fields: [requestedById], references: [id], onDelete: Restrict)
+  reviewedBy   User?             @relation("DeadlineExtensionReviewer", fields: [reviewedById], references: [id], onDelete: SetNull)
+
+  @@index([registrationId, milestoneType, status])
+  @@index([semesterId, status])
+  @@index([requestedById])
+  @@index([reviewedById])
+  @@map("individual_deadline_extensions")
+}
+
+model PostDecisionWithdrawalRequest {
+  id                           Int                          @id @default(autoincrement())
+  registrationId               Int                          @map("registration_id")
+  semesterId                   Int                          @map("semester_id")
+  studentId                    Int                          @map("student_id")
+  requestType                  String                       @default("WITHDRAW") @map("request_type")
+  reason                       String                       @db.Text
+  evidenceUrl                  String?                      @map("evidence_url")
+  status                       PostDecisionWithdrawalStatus @default(PENDING_ADVISOR)
+  advisorId                    Int?                         @map("advisor_id")
+  advisorComment               String?                      @map("advisor_comment") @db.Text
+  advisorConfirmedAt           DateTime?                    @map("advisor_confirmed_at")
+  academicAffairsReviewedById  Int?                         @map("academic_affairs_reviewed_by_id")
+  academicAffairsNote          String?                      @map("academic_affairs_note") @db.Text
+  academicAffairsReviewedAt    DateTime?                    @map("academic_affairs_reviewed_at")
+  decisionNumber               String?                      @map("decision_number")
+  finalReviewedById            Int?                         @map("final_reviewed_by_id")
+  finalReviewedAt              DateTime?                    @map("final_reviewed_at")
+  finalReviewNote              String?                      @map("final_review_note") @db.Text
+  previousStatus               String?                      @map("previous_status")
+  createdAt                    DateTime                     @default(now()) @map("created_at")
+  updatedAt                    DateTime                     @updatedAt @map("updated_at")
+
+  registration              TopicRegistration @relation(fields: [registrationId], references: [id], onDelete: Restrict)
+  semester                  Semester          @relation(fields: [semesterId], references: [id], onDelete: Restrict)
+  student                   User              @relation("PostDecisionWithdrawalStudent", fields: [studentId], references: [id], onDelete: Restrict)
+  advisor                   User?             @relation("PostDecisionWithdrawalAdvisor", fields: [advisorId], references: [id], onDelete: SetNull)
+  academicAffairsReviewedBy User?             @relation("PostDecisionWithdrawalAcademicReviewer", fields: [academicAffairsReviewedById], references: [id], onDelete: SetNull)
+  finalReviewedBy           User?             @relation("PostDecisionWithdrawalFinalReviewer", fields: [finalReviewedById], references: [id], onDelete: SetNull)
+
+  @@index([registrationId, status])
+  @@index([semesterId, status])
+  @@index([studentId])
+  @@index([advisorId, status])
+  @@map("post_decision_withdrawal_requests")
 }
 
 

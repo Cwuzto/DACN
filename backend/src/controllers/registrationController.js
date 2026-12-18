@@ -17,7 +17,7 @@ const { transitionRegistration, WorkflowTransitionError } = require('../services
 const { submitBM02: submitBM02Command } = require('../services/academicDocumentService');
 const { reviewBM01 } = require('../services/bm01WorkflowService');
 const { reviewBM02 } = require('../services/bm02ReviewService');
-const { transferMentor } = require('../services/mentorTransferService');
+const { transferMentor, getMentorTransferHistory: fetchMentorTransferHistory } = require('../services/mentorTransferService');
 const { computeAllowedActions } = require('../services/workflowActionService');
 const { getEffectivePermissions, hasAnyCapability } = require('../auth/capabilityResolver');
 const { PERMISSIONS } = require('../constants/permissions');
@@ -2182,7 +2182,56 @@ const transferTopicMentor = async (req, res, next) => {
             actorId: req.user.id,
             idempotencyKey,
         });
+        if (!result?.idempotent) {
+            await auditLog(
+                req.user.id,
+                'TRANSFER_MENTOR',
+                'TopicRegistration',
+                regIdInt,
+                null,
+                result,
+                req,
+            );
+        }
         res.json({ success: true, message: 'Đã điều chuyển GVHD thành công.', data: result });
+    } catch (error) {
+        if (sendWorkflowError(res, error)) return;
+        next(error);
+    }
+};
+
+const getMentorTransferHistory = async (req, res, next) => {
+    try {
+        const regIdInt = parseInt(req.params.id, 10);
+        const registration = await prisma.topicRegistration.findUnique({
+            where: { id: regIdInt },
+            include: {
+                student: { select: { id: true, department: true } },
+                topic: {
+                    include: {
+                        mentor: { select: { id: true, department: true } },
+                        proposedBy: { select: { id: true, department: true } },
+                    },
+                },
+            },
+        });
+        if (!registration) {
+            return res.status(404).json({ success: false, message: 'Không tìm thấy hồ sơ đăng ký.' });
+        }
+        const history = await fetchMentorTransferHistory(regIdInt);
+        const isPreviousMentor = history.some((item) => item.previousMentorId === req.user.id);
+        const hasOversightAccess = hasAnyCapability(req.user, [
+            PERMISSIONS.VIEW_PROJECT_OVERSIGHT,
+            PERMISSIONS.MENTOR_ASSIGNMENT_ADJUST,
+            PERMISSIONS.VIEW_ALL_TOPICS,
+        ]);
+        const canAccess = hasOversightAccess
+            || isPreviousMentor
+            || (await canAccessRegistrationDetail(registration, req.user));
+        if (!canAccess) {
+            return res.status(403).json({ success: false, message: 'Bạn không có quyền xem lịch sử điều chuyển GVHD.' });
+        }
+        res.json({ success: true, data: history });
     } catch (error) {
         if (sendWorkflowError(res, error)) return;
         next(error);
@@ -2597,6 +2646,7 @@ module.exports = {
     getMyTitleAdjustments,
     getPendingTitleAdjustments,
     transferTopicMentor,
+    getMentorTransferHistory,
     getAllowedActions,
     getRegistrationHistory,
 };

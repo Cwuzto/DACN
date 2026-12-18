@@ -12,6 +12,7 @@ const { storedAssetService, StoredAssetServiceError } = require('./storedAssetSe
 const { isSafeAttachmentUrl } = require('../utils/urlValidator');
 const { safeNotify, safeNotifyMany } = require('./notificationService');
 const { notifyOutlineSchedulePublished, notifyOutlineSchedulePublishedToStudents } = require('./councilNotificationHelper');
+const { getEffectiveDeadline } = require('./deadlineExtensionService');
 
 const BM01_MAX_FILE_BYTES = 20 * 1024 * 1024; // 20 MB
 
@@ -261,7 +262,13 @@ async function submitInitialOutline(registrationIdOrInput, fileDataArg, userIdAr
             if (semester.outlineSubmissionOpenAt && now < new Date(semester.outlineSubmissionOpenAt)) {
                 throw new BadRequestError('SUBMISSION_WINDOW_NOT_OPEN');
             }
-            if (semester.outlineSubmissionDeadline && now > new Date(semester.outlineSubmissionDeadline)) {
+            const { effectiveDeadline: effectiveOutlineDeadline } = await getEffectiveDeadline({
+                registrationId: regId,
+                milestoneType: 'BM01_OUTLINE',
+                defaultDeadline: semester.outlineSubmissionDeadline,
+                db: tx,
+            });
+            if (effectiveOutlineDeadline && now > effectiveOutlineDeadline) {
                 throw new BadRequestError('SUBMISSION_WINDOW_CLOSED');
             }
         }
@@ -1134,8 +1141,13 @@ async function submitResubmissionOutline(registrationIdOrInput, fileDataArg, use
             throw new BadRequestError('INVALID_REGISTRATION_STATUS');
         }
 
-        const deadline = registration.outlineCouncil?.revisionSubmissionDeadline;
-        if (deadline && now > new Date(deadline)) {
+        const { effectiveDeadline: deadline } = await getEffectiveDeadline({
+            registrationId: regId,
+            milestoneType: 'BM01_REVISION',
+            defaultDeadline: registration.outlineCouncil?.revisionSubmissionDeadline,
+            db: tx,
+        });
+        if (deadline && now > deadline) {
             throw new BadRequestError('RESUBMISSION_DEADLINE_PASSED');
         }
 

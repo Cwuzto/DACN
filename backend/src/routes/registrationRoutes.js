@@ -277,6 +277,16 @@ router.post(
     registrationController.transferTopicMentor,
 );
 
+router.get(
+    '/:id/mentor-transfers',
+    [
+        authenticate,
+        param('id').isInt({ min: 1 }).withMessage('id phải là số nguyên dương.'),
+        validateRequest,
+    ],
+    registrationController.getMentorTransferHistory,
+);
+
 const cancelRegistrationGuards = [
     authorizePermission(PERMISSIONS.REGISTRATION_CANCEL),
     param('id').isInt({ min: 1 }).withMessage('id phải là số nguyên dương.'),

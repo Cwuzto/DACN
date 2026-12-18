@@ -226,7 +226,26 @@ async function transferMentor(input, options = {}) {
     return response;
 }
 
+async function getMentorTransferHistory(registrationId, options = {}) {
+    const db = options.db || prisma;
+    const regId = parseInt(registrationId, 10);
+    if (!Number.isInteger(regId) || regId <= 0) {
+        throw new WorkflowTransitionError('INVALID_REGISTRATION_ID', 400);
+    }
+
+    return db.mentorTransfer.findMany({
+        where: { registrationId: regId },
+        include: {
+            previousMentor: { select: { id: true, fullName: true, code: true, email: true } },
+            newMentor: { select: { id: true, fullName: true, code: true, email: true } },
+            approvedBy: { select: { id: true, fullName: true, code: true, email: true } },
+        },
+        orderBy: { effectiveAt: 'desc' },
+    });
+}
+
 module.exports = {
     TRANSFER_SCOPE,
     transferMentor,
+    getMentorTransferHistory,
 };
