@@ -170,6 +170,10 @@ model User {
   defenseGradeAppeals             DefenseGradeAppeal[]          @relation("GradeAppealStudent")
   academicReviewedGradeAppeals    DefenseGradeAppeal[]          @relation("GradeAppealAcademicReviewer")
   finalReviewedGradeAppeals       DefenseGradeAppeal[]          @relation("GradeAppealFinalReviewer")
+  confirmedCouncilMinutes         CouncilMeetingMinutes[]       @relation("CouncilMinutesSecretary")
+  approvedCouncilMinutes          CouncilMeetingMinutes[]       @relation("CouncilMinutesChair")
+  issuedAdministrativeDecisions   AdministrativeDecision[]      @relation("AdminDecisionIssuer")
+  revokedAdministrativeDecisions  AdministrativeDecision[]      @relation("AdminDecisionRevoker")
 
   @@map("users")
 }
@@ -246,6 +250,7 @@ model Semester {
   postDecisionWithdrawalRequests PostDecisionWithdrawalRequest[]
   defenseAbsenceRequests       DefenseAbsenceRequest[]
   defenseGradeAppeals          DefenseGradeAppeal[]
+  administrativeDecisions      AdministrativeDecision[]
 
   @@map("semesters")
 }
@@ -780,6 +785,8 @@ model Council {
   scheduleAdjustmentLogs     DefenseScheduleAdjustmentLog[]
   scoreBookReturnLogs        DefenseScoreBookReturnLog[]
   archiveExportJobs          ArchiveExportJob[]
+  meetingMinutes             CouncilMeetingMinutes?
+  administrativeDecisions    AdministrativeDecision[]
   originalAbsenceRequests    DefenseAbsenceRequest[] @relation("DefenseAbsenceOriginalCouncil")
   supplementaryAbsenceRequests DefenseAbsenceRequest[] @relation("DefenseAbsenceSupplementaryCouncil")
 
@@ -2680,6 +2687,69 @@ model DefenseGradeAppeal {
   @@index([semesterId, status])
   @@index([studentId])
   @@map("defense_grade_appeals")
+}
+
+enum AdministrativeDecisionType {
+  COUNCIL_ESTABLISHMENT
+  GRADUATION_RESULT_RECOGNITION
+}
+
+enum AdministrativeDecisionStatus {
+  DRAFT
+  ISSUED
+  REVOKED
+}
+
+model CouncilMeetingMinutes {
+  id                     Int       @id @default(autoincrement())
+  councilId              Int       @unique @map("council_id")
+  meetingDate            DateTime? @map("meeting_date")
+  location               String?
+  summaryText            String    @db.Text @map("summary_text")
+  conclusionsText        String?   @db.Text @map("conclusions_text")
+  postDefenseRevisions   Json?     @map("post_defense_revisions")
+  secretaryConfirmedAt   DateTime? @map("secretary_confirmed_at")
+  secretaryConfirmedById Int?      @map("secretary_confirmed_by_id")
+  chairApprovedAt        DateTime? @map("chair_approved_at")
+  chairApprovedById      Int?      @map("chair_approved_by_id")
+  createdAt              DateTime  @default(now()) @map("created_at")
+  updatedAt              DateTime  @updatedAt @map("updated_at")
+
+  council              Council @relation(fields: [councilId], references: [id], onDelete: Cascade)
+  secretaryConfirmedBy User?   @relation("CouncilMinutesSecretary", fields: [secretaryConfirmedById], references: [id], onDelete: SetNull)
+  chairApprovedBy      User?   @relation("CouncilMinutesChair", fields: [chairApprovedById], references: [id], onDelete: SetNull)
+
+  @@map("council_meeting_minutes")
+}
+
+model AdministrativeDecision {
+  id           Int                          @id @default(autoincrement())
+  semesterId   Int                          @map("semester_id")
+  councilId    Int?                         @map("council_id")
+  decisionType AdministrativeDecisionType   @map("decision_type")
+  decisionNumber String                     @unique @map("decision_number")
+  title        String
+  signedDate   DateTime                     @map("signed_date")
+  signerName   String                       @map("signer_name")
+  signerTitle  String                       @default("VIỆN TRƯỞNG") @map("signer_title")
+  preambleText String?                      @db.Text @map("preamble_text")
+  bodySnapshot Json                         @map("body_snapshot")
+  status       AdministrativeDecisionStatus @default(ISSUED)
+  issuedById   Int                          @map("issued_by_id")
+  revokedAt    DateTime?                    @map("revoked_at")
+  revokedById  Int?                         @map("revoked_by_id")
+  revokeReason String?                      @db.Text @map("revoke_reason")
+  createdAt    DateTime                     @default(now()) @map("created_at")
+  updatedAt    DateTime                     @updatedAt @map("updated_at")
+
+  semester  Semester @relation(fields: [semesterId], references: [id], onDelete: Restrict)
+  council   Council? @relation(fields: [councilId], references: [id], onDelete: SetNull)
+  issuedBy  User     @relation("AdminDecisionIssuer", fields: [issuedById], references: [id], onDelete: Restrict)
+  revokedBy User?    @relation("AdminDecisionRevoker", fields: [revokedById], references: [id], onDelete: SetNull)
+
+  @@index([semesterId, decisionType, status])
+  @@index([councilId])
+  @@map("administrative_decisions")
 }
 
 

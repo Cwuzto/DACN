@@ -11,6 +11,7 @@ const {
 const { PERMISSIONS } = require('../constants/permissions');
 const { validateRequest } = require('../middlewares/validate');
 const councilController = require('../controllers/councilController');
+const councilMinutesController = require('../controllers/councilMinutesController');
 
 const router = express.Router();
 
@@ -462,6 +463,38 @@ router.post(
     ],
     authorizeCouncilById,
     councilController.replaceDefenseCouncilMember
+);
+
+router.get(
+    '/:id/minutes',
+    [param('id').isInt({ min: 1 }).withMessage('id phải là số nguyên dương.'), validateRequest],
+    councilMinutesController.getCouncilMinutes,
+);
+
+router.put(
+    '/:id/minutes',
+    [
+        param('id').isInt({ min: 1 }).withMessage('id phải là số nguyên dương.'),
+        body('summaryText').isString().trim().isLength({ min: 10 }).withMessage('summaryText phải có ít nhất 10 ký tự.'),
+        validateRequest,
+    ],
+    councilMinutesController.upsertCouncilMinutes,
+);
+
+router.post(
+    '/:id/minutes/approve',
+    [param('id').isInt({ min: 1 }).withMessage('id phải là số nguyên dương.'), validateRequest],
+    councilMinutesController.approveCouncilMinutes,
+);
+
+router.post(
+    '/:id/minutes/revisions/:registrationId/confirm',
+    [
+        param('id').isInt({ min: 1 }).withMessage('id phải là số nguyên dương.'),
+        param('registrationId').isInt({ min: 1 }).withMessage('registrationId phải là số nguyên dương.'),
+        validateRequest,
+    ],
+    councilMinutesController.confirmPostDefenseRevision,
 );
 
 module.exports = router;

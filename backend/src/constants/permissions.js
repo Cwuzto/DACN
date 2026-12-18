@@ -603,6 +603,15 @@ const PERMISSION_CATALOG = Object.freeze([
     scopeTypes: ["SEMESTER","DEPARTMENT"],
   },
   {
+    code: 'ADMINISTRATIVE_DECISION_ISSUE',
+    label: 'Ban hành & thu hồi Quyết định hành chính (Viện trưởng)',
+    module: 'ADMIN',
+    kind: 'ACTION',
+    protectedDomain: 'ACADEMIC',
+    eligibleRoles: ["LECTURER"],
+    scopeTypes: ["SEMESTER","DEPARTMENT"],
+  },
+  {
     code: 'PERMISSION_ASSIGN_ACADEMIC',
     label: 'Ủy quyền chuyên môn học thuật',
     module: 'DELEGATION',
@@ -1159,6 +1168,7 @@ const academicProtectedPermissions = [
   'POST_DECISION_WITHDRAWAL_APPROVE',
   'DEFENSE_ABSENCE_MANAGE',
   'GRADE_APPEAL_DECIDE',
+  'ADMINISTRATIVE_DECISION_ISSUE',
   'PERMISSION_ASSIGN_ACADEMIC',
   'VIEW_ACADEMIC_DELEGATIONS',
 ];
@@ -1289,6 +1299,7 @@ const DEFAULT_GROUPS = [
       'POST_DECISION_WITHDRAWAL_APPROVE',
       'DEFENSE_ABSENCE_MANAGE',
       'GRADE_APPEAL_DECIDE',
+      'ADMINISTRATIVE_DECISION_ISSUE',
       'AUDIT_LOG_VIEW',
       'SIGNATURE_APPEAL_REVIEW',
       'PUBLIC_ANNOUNCEMENT_MANAGE',
