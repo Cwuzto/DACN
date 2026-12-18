@@ -167,7 +167,6 @@ export default function ArchiveSubmissionModal({
     const hasReportWord = Boolean(docs.some((d) => d.documentType === 'REPORT_WORD') || archiveRecord?.reportWordFileUrl);
     const hasSlide = Boolean(docs.some((d) => d.documentType === 'SLIDE_PPTX') || archiveRecord?.slideFileUrl);
     const hasDemoVideo = Boolean(existingDemoUrl || archiveRecord?.demoVideoUrl);
-    const hasSourceCode = Boolean(existingSourceCodeUrl);
 
     const requiredChecklist = isPreDefense
         ? [
@@ -179,7 +178,6 @@ export default function ArchiveSubmissionModal({
             { key: 'REPORT_WORD', label: 'Báo cáo Word (.docx)', done: hasReportWord },
             { key: 'SLIDE_PPTX', label: 'Slide thuyết trình', done: hasSlide },
             { key: 'DEMO_VIDEO', label: 'Video Demo (HTTPS)', done: hasDemoVideo },
-            { key: 'SOURCE_CODE', label: 'Đường dẫn Mã nguồn', done: hasSourceCode },
         ];
     const completedRequiredCount = requiredChecklist.filter((c) => c.done).length;
     const missingRequiredItems = requiredChecklist.filter((c) => !c.done);
@@ -223,7 +221,7 @@ export default function ArchiveSubmissionModal({
                     reportPdfFileUrl: pdfDoc?.fileUrl || archiveRecord?.reportPdfFileUrl,
                     reportWordFileUrl: wordDoc?.fileUrl || archiveRecord?.reportWordFileUrl,
                     slideFileUrl: slideDoc?.fileUrl || archiveRecord?.slideFileUrl,
-                    sourceCodeUrl: existingSourceCodeUrl,
+                    sourceCodeUrl: existingSourceCodeUrl || undefined,
                     demoVideoUrl: existingDemoUrl,
                 });
             }
@@ -715,7 +713,7 @@ export default function ArchiveSubmissionModal({
                 <div className="space-y-3">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                         <div className="font-bold text-slate-900 text-sm">
-                            2. Tài liệu bổ sung (Slide thuyết trình, Video Demo, Mã nguồn)
+                            2. Tài liệu bổ sung (Slide thuyết trình, Video Demo, Mã nguồn tùy chọn)
                         </div>
                         <Tag color={isPreDefense ? 'default' : 'volcano'} className="m-0 font-semibold">
                             {isPreDefense ? 'Có thể bổ sung sau bảo vệ' : 'Bắt buộc lưu chiểu'}
@@ -724,31 +722,31 @@ export default function ArchiveSubmissionModal({
                     <p className="text-xs text-slate-600 m-0">
                         {isPreDefense
                             ? 'Các tệp này có thể nộp sớm trước buổi bảo vệ hoặc bổ sung hoàn thiện sau buổi báo cáo trong thời hạn lưu chiểu.'
-                            : 'Cần hoàn thiện đầy đủ Slide thuyết trình, Video Demo và đường dẫn Mã nguồn để nghiệm thu lưu chiểu sau bảo vệ.'}
+                            : 'Cần hoàn thiện Slide thuyết trình và Video Demo để nghiệm thu lưu chiểu sau bảo vệ. Đường dẫn Mã nguồn là tùy chọn.'}
                     </p>
 
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                         {SUPPLEMENTAL_DOCUMENT_TYPES.map((dt) => renderDocumentCard(dt, supplementalBadgeMeta))}
 
-                        {/* Source Code URL Slot */}
+                        {/* Source Code URL Slot (Optional) */}
                         <div className="md:col-span-2 p-3.5 border border-slate-200 rounded-xl bg-slate-50/50 hover:bg-white hover:border-teal-500 transition-all flex flex-col justify-between space-y-2.5">
                             <div>
                                 <div className="flex items-start justify-between gap-2">
                                     <div className="flex items-center gap-2 min-w-0">
                                         <CodeOutlined className="text-slate-700 text-xl" />
-                                        <span className="font-bold text-slate-900 text-xs">Đường dẫn Mã nguồn (GitHub / GitLab / Drive)</span>
+                                        <span className="font-bold text-slate-900 text-xs">Đường dẫn Mã nguồn (GitHub / GitLab / Drive) (Tùy chọn)</span>
                                     </div>
-                                    <Tag color={existingSourceCodeUrl ? 'success' : supplementalBadgeMeta.missingColor} className="text-[10px] m-0">
+                                    <Tag color={existingSourceCodeUrl ? 'success' : 'default'} className="text-[10px] m-0">
                                         {existingSourceCodeUrl ? 'Đã lưu' : 'Chưa nộp'}
                                     </Tag>
                                 </div>
                                 <div className="mt-1.5">
-                                    <Tag color={supplementalBadgeMeta.color} className="text-[10px] font-medium m-0">
-                                        {supplementalBadgeMeta.label}
+                                    <Tag color="default" className="text-[10px] font-medium m-0">
+                                        Tùy chọn (Không bắt buộc)
                                     </Tag>
                                 </div>
                                 <p className="text-[11px] text-slate-600 mt-1.5 mb-0">
-                                    Cung cấp đường dẫn kho mã nguồn hoặc gói mã nguồn lưu trữ để GVHD và Hội đồng kiểm chứng sản phẩm.
+                                    Cung cấp đường dẫn kho mã nguồn hoặc gói mã nguồn lưu trữ (tùy chọn, không bắt buộc khi nộp hồ sơ lưu chiểu).
                                 </p>
                             </div>
 

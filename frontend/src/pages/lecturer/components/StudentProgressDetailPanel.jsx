@@ -15,6 +15,7 @@ import {
     Timeline,
     Tooltip,
     Typography,
+    message,
 } from 'antd';
 import {
     CalendarOutlined,
@@ -25,21 +26,26 @@ import {
     CloudUploadOutlined,
     DeleteOutlined,
     DownloadOutlined,
+    ExportOutlined,
+    EyeOutlined,
     FastForwardOutlined,
     FilePdfOutlined,
     FilePptOutlined,
     FileTextOutlined,
+    FileWordOutlined,
     GithubOutlined,
     NotificationOutlined,
     PlusOutlined,
     SafetyCertificateOutlined,
     TeamOutlined,
     UserOutlined,
+    VideoCameraOutlined,
     WarningOutlined,
     YoutubeOutlined,
 } from '@ant-design/icons';
 import dayjs from 'dayjs';
 import StatusBadge from '../../../components/common/StatusBadge';
+import { openGovernedAsset } from '../../../services/resumableUploadService';
 
 const { Title, Text } = Typography;
 
@@ -57,6 +63,96 @@ const statusColorMap = {
     SUBMITTED: 'blue',
     REVISION: 'orange',
     COMPLETED: 'success',
+};
+
+const ARCHIVE_STATUS_META = {
+    SUBMITTED: { tabLabel: 'Chờ duyệt', tabColor: 'orange', badgeLabel: 'CHỜ NGHIỆM THU', badgeColor: 'orange', iconType: 'clock' },
+    MENTOR_APPROVED: { tabLabel: 'GVHD đã duyệt', tabColor: 'cyan', badgeLabel: 'GVHD ĐÃ DUYỆT', badgeColor: 'cyan', iconType: 'check' },
+    ACADEMIC_AFFAIRS_APPROVED: { tabLabel: 'Giáo vụ đã duyệt', tabColor: 'blue', badgeLabel: 'GIÁO VỤ ĐÃ DUYỆT', badgeColor: 'blue', iconType: 'check' },
+    PENDING_INSTITUTE_SIGNATURE: { tabLabel: 'Chờ Viện trưởng ký', tabColor: 'purple', badgeLabel: 'CHỜ VIỆN TRƯỞNG KÝ', badgeColor: 'purple', iconType: 'clock' },
+    COMPLETED: { tabLabel: 'Đã hoàn tất', tabColor: 'green', badgeLabel: 'ĐÃ HOÀN TẤT LƯU CHIỂU', badgeColor: 'green', iconType: 'check' },
+    APPROVED: { tabLabel: 'Đã duyệt', tabColor: 'green', badgeLabel: 'ĐÃ NGHIỆM THU', badgeColor: 'green', iconType: 'check' },
+    REVISION_REQUIRED: { tabLabel: 'Cần sửa', tabColor: 'red', badgeLabel: 'YÊU CẦU SỬA', badgeColor: 'red', iconType: 'warning' },
+    ARCHIVE_INCOMPLETE: { tabLabel: 'Chưa đầy đủ', tabColor: 'orange', badgeLabel: 'HỒ SƠ CHƯA ĐẦY ĐỦ', badgeColor: 'warning', iconType: 'warning' },
+    ARCHIVE_REJECTED: { tabLabel: 'Từ chối', tabColor: 'red', badgeLabel: 'CẦN NỘP LẠI HỒ SƠ', badgeColor: 'red', iconType: 'close' },
+};
+
+const getArchiveStatusMeta = (status) => ARCHIVE_STATUS_META[status] || {
+    tabLabel: 'Chờ duyệt',
+    tabColor: 'orange',
+    badgeLabel: 'CHỜ NGHIỆM THU',
+    badgeColor: 'orange',
+    iconType: 'clock',
+};
+
+const renderArchiveStatusIcon = (iconType) => {
+    switch (iconType) {
+        case 'check':
+            return <CheckCircleOutlined />;
+        case 'warning':
+            return <WarningOutlined />;
+        case 'close':
+            return <CloseCircleOutlined />;
+        default:
+            return <ClockCircleOutlined />;
+    }
+};
+
+const ARCHIVE_DOCUMENT_SLOTS = [
+    { key: 'REPORT_WORD', label: 'Báo cáo Word (.docx)', icon: <FileWordOutlined className="text-blue-600" />, isVideo: false },
+    { key: 'REPORT_PDF', label: 'Báo cáo PDF (.pdf)', icon: <FilePdfOutlined className="text-rose-500" />, isVideo: false },
+    { key: 'SLIDE_PPTX', label: 'Slide thuyết trình (.pptx)', icon: <FilePptOutlined className="text-amber-600" />, isVideo: false },
+    { key: 'DEMO_VIDEO', label: 'Video Demo sản phẩm', icon: <VideoCameraOutlined className="text-purple-600" />, isVideo: true },
+];
+
+const resolveArchiveDocumentSlots = (archiveData) => {
+    if (!archiveData) return [];
+    const files = Array.isArray(archiveData.dossierFiles)
+        ? archiveData.dossierFiles
+        : (Array.isArray(archiveData.documentVersions) ? archiveData.documentVersions : []);
+
+    const fallbackMap = {
+        REPORT_WORD: {
+            fileUrl: archiveData.reportWordFileUrl || null,
+            fileName: archiveData.reportWordFileName || null,
+            assetId: archiveData.reportWordAssetId || null,
+        },
+        REPORT_PDF: {
+            fileUrl: archiveData.reportPdfFileUrl || archiveData.reportFileUrl || null,
+            fileName: archiveData.reportPdfFileName || archiveData.reportFileName || null,
+            assetId: archiveData.reportPdfAssetId || null,
+        },
+        SLIDE_PPTX: {
+            fileUrl: archiveData.slideFileUrl || null,
+            fileName: archiveData.slideFileName || null,
+            assetId: archiveData.slideAssetId || null,
+        },
+        DEMO_VIDEO: {
+            fileUrl: archiveData.demoVideoUrl || null,
+            fileName: archiveData.demoVideoUrl ? 'Video Demo sản phẩm' : null,
+            assetId: null,
+        },
+    };
+
+    return ARCHIVE_DOCUMENT_SLOTS.map((slot) => {
+        const doc = archiveData.currentFiles?.[slot.key]
+            || files.find((item) => (item?.docType || item?.documentType) === slot.key)
+            || null;
+        const fallback = fallbackMap[slot.key];
+        const fileUrl = doc?.demoVideoExternalUrl || doc?.fileUrl || fallback.fileUrl || null;
+        const assetId = doc?.assetId || fallback.assetId || null;
+        const fileName = doc?.fileName || fallback.fileName || (slot.isVideo ? fileUrl : null);
+        const versionNumber = doc?.versionNumber || doc?.version || null;
+        return {
+            ...slot,
+            doc,
+            fileUrl,
+            assetId,
+            fileName,
+            versionNumber,
+            hasContent: Boolean(doc || fileUrl || assetId),
+        };
+    });
 };
 
 function StudentProgressDetailPanel({
@@ -95,6 +191,16 @@ function StudentProgressDetailPanel({
         : 'S';
 
     const topicCode = selectedRegistration.topic?.code || `DT-${String(selectedRegistration.topic?.id || '').padStart(3, '0')}`;
+    const archiveStatusMeta = archiveData ? getArchiveStatusMeta(archiveData.status) : null;
+    const archiveSlots = resolveArchiveDocumentSlots(archiveData);
+
+    const handleOpenAssetLink = async ({ assetId = null, fileUrl = null } = {}) => {
+        try {
+            await openGovernedAsset({ assetId, fileUrl });
+        } catch (err) {
+            message.error(err?.message || 'Không thể mở tệp đính kèm');
+        }
+    };
 
     return (
         <div className="mt-4 grid grid-cols-1 lg:grid-cols-12 gap-5">
@@ -313,9 +419,7 @@ function StudentProgressDetailPanel({
                                                                                                 type="link"
                                                                                                 size="small"
                                                                                                 icon={<DownloadOutlined />}
-                                                                                                href={latestSubmission.fileUrl}
-                                                                                                target="_blank"
-                                                                                                rel="noopener noreferrer"
+                                                                                                onClick={() => handleOpenAssetLink({ assetId: latestSubmission.assetId, fileUrl: latestSubmission.fileUrl })}
                                                                                                 className="text-xs p-0 text-[#0F766E]"
                                                                                             >
                                                                                                 Tải file
@@ -423,10 +527,10 @@ function StudentProgressDetailPanel({
                                 key: 'archive',
                                 label: (
                                     <span className="font-bold text-xs">
-                                        Hồ Sơ Lưu Chiểu {archiveData ? (
-                                            archiveData.status === 'APPROVED' ? <Tag color="green" className="ml-1 text-[10px]">Đã duyệt</Tag> :
-                                            archiveData.status === 'REVISION_REQUIRED' ? <Tag color="red" className="ml-1 text-[10px]">Cần sửa</Tag> :
-                                            <Tag color="orange" className="ml-1 text-[10px]">Chờ duyệt</Tag>
+                                        Hồ Sơ Lưu Chiểu {archiveStatusMeta ? (
+                                            <Tag color={archiveStatusMeta.tabColor} className="ml-1 text-[10px]">
+                                                {archiveStatusMeta.tabLabel}
+                                            </Tag>
                                         ) : ''}
                                     </span>
                                 ),
@@ -435,32 +539,35 @@ function StudentProgressDetailPanel({
                                         <div className="flex items-center justify-between flex-wrap gap-2 pb-3 border-b border-slate-100">
                                             <div>
                                                 <h4 className="font-bold text-slate-800 text-xs">Hồ sơ lưu chiểu toàn khóa sau bảo vệ</h4>
-                                                <p className="text-[11px] text-slate-500">Kiểm tra bản thuyết minh, slide, video demo và link mã nguồn</p>
+                                                <p className="text-[11px] text-slate-500">Kiểm tra 4 tài liệu bắt buộc (Word, PDF, Slide, Video Demo) và mã nguồn tùy chọn</p>
                                             </div>
-                                            {archiveData && openArchiveReviewModal && archiveData.status === 'SUBMITTED' && (
-                                                <Button
-                                                    size="small"
-                                                    type="primary"
-                                                    icon={<CheckOutlined />}
-                                                    onClick={() => openArchiveReviewModal(archiveData)}
-                                                    className="!bg-[#0F766E] hover:!bg-[#115E59] font-medium text-xs"
-                                                >
-                                                    Nghiệm thu lưu chiểu
-                                                </Button>
-                                            )}
-                                            {archiveData && archiveData.status === 'APPROVED' && handleOpenCertificate && (
-                                                <Button
-                                                    size="small"
-                                                    type="primary"
-                                                    icon={<SafetyCertificateOutlined />}
-                                                    onClick={handleOpenCertificate}
-                                                    className="!bg-[#0F766E] hover:!bg-[#115E59] font-bold text-xs"
-                                                >
-                                                    Xem Giấy Xác Nhận
-                                                </Button>
-                                            )}
+                                            <div className="flex items-center gap-2 flex-wrap">
+                                                {archiveData && openArchiveReviewModal && ['SUBMITTED', 'ARCHIVE_INCOMPLETE'].includes(archiveData.status) && (
+                                                    <Button
+                                                        size="small"
+                                                        type="primary"
+                                                        icon={<CheckOutlined />}
+                                                        onClick={() => openArchiveReviewModal(archiveData)}
+                                                        className="!bg-[#0F766E] hover:!bg-[#115E59] font-medium text-xs"
+                                                    >
+                                                        Nghiệm thu lưu chiểu
+                                                    </Button>
+                                                )}
+                                                {archiveData && ['APPROVED', 'COMPLETED'].includes(archiveData.status) && handleOpenCertificate && (
+                                                    <Button
+                                                        size="small"
+                                                        type="primary"
+                                                        icon={<SafetyCertificateOutlined />}
+                                                        onClick={handleOpenCertificate}
+                                                        className="!bg-[#0F766E] hover:!bg-[#115E59] font-bold text-xs"
+                                                    >
+                                                        Xem Giấy Xác Nhận
+                                                    </Button>
+                                                )}
+                                            </div>
                                         </div>
 
+                                        <Spin spinning={archiveLoading}>
                                         {!archiveData ? (
                                             <Alert
                                                 type="info"
@@ -476,55 +583,89 @@ function StudentProgressDetailPanel({
                                                         <div>
                                                             <span className="text-slate-500">Trạng thái: </span>
                                                             <Tag
-                                                                color={
-                                                                    archiveData.status === 'APPROVED' ? 'green' :
-                                                                    archiveData.status === 'REVISION_REQUIRED' ? 'red' : 'orange'
-                                                                }
-                                                                icon={
-                                                                    archiveData.status === 'APPROVED' ? <CheckCircleOutlined /> :
-                                                                    archiveData.status === 'REVISION_REQUIRED' ? <WarningOutlined /> :
-                                                                    <ClockCircleOutlined />
-                                                                }
+                                                                color={archiveStatusMeta.badgeColor}
+                                                                icon={renderArchiveStatusIcon(archiveStatusMeta.iconType)}
                                                                 className="font-bold text-[11px] ml-1"
                                                             >
-                                                                {archiveData.status === 'APPROVED' ? 'ĐÃ NGHIỆM THU' :
-                                                                 archiveData.status === 'REVISION_REQUIRED' ? 'YÊU CẦU SỬA' :
-                                                                 'CHỜ NGHIỆM THU'}
+                                                                {archiveStatusMeta.badgeLabel}
                                                             </Tag>
                                                         </div>
                                                         <div className="font-mono text-slate-500 text-[11px]">
-                                                            {dayjs(archiveData.submittedAt).format('DD/MM/YYYY HH:mm')}
+                                                            {archiveData.submittedAt ? dayjs(archiveData.submittedAt).format('DD/MM/YYYY HH:mm') : 'Chưa ghi nhận thời gian'}
                                                         </div>
                                                     </div>
 
                                                     <div className="grid grid-cols-1 md:grid-cols-2 gap-3 pt-2">
-                                                        <div className="p-3 bg-white rounded border border-slate-200 text-xs space-y-1">
-                                                            <span className="text-slate-500 font-medium">Báo cáo Thuyết minh:</span>
-                                                            {archiveData.reportFileUrl ? (
-                                                                <div className="flex items-center gap-2">
-                                                                    <FilePdfOutlined className="text-rose-500" />
-                                                                    <a href={archiveData.reportFileUrl} target="_blank" rel="noopener noreferrer" className="font-bold text-blue-600 hover:underline truncate">
-                                                                        {archiveData.reportFileName || 'Xem tệp PDF'}
-                                                                    </a>
+                                                        {archiveSlots.map((slot) => (
+                                                            <div key={slot.key} className="p-3 bg-white rounded border border-slate-200 text-xs space-y-1.5">
+                                                                <div className="flex items-center justify-between gap-2">
+                                                                    <span className="text-slate-600 font-medium flex items-center gap-1.5">
+                                                                        {slot.icon}
+                                                                        <span>{slot.label}</span>
+                                                                    </span>
+                                                                    {slot.versionNumber && (
+                                                                        <Tag color="cyan" className="m-0 text-[10px] font-mono">
+                                                                            v{slot.versionNumber}
+                                                                        </Tag>
+                                                                    )}
                                                                 </div>
-                                                            ) : <div className="text-slate-500 italic font-medium">Chưa tải lên</div>}
-                                                        </div>
+                                                                {slot.hasContent ? (
+                                                                    <div className="flex items-center justify-between gap-2">
+                                                                        <span className="font-semibold text-slate-800 truncate" title={slot.fileName || slot.fileUrl || ''}>
+                                                                            {slot.fileName || (slot.isVideo ? slot.fileUrl : 'Tệp đính kèm')}
+                                                                        </span>
+                                                                        {(slot.assetId || slot.fileUrl) && (
+                                                                            <Button
+                                                                                type="link"
+                                                                                size="small"
+                                                                                icon={slot.isVideo ? <ExportOutlined /> : <EyeOutlined />}
+                                                                                onClick={() => handleOpenAssetLink({ assetId: slot.assetId, fileUrl: slot.fileUrl })}
+                                                                                className="p-0 h-auto font-semibold text-[#0F766E] shrink-0"
+                                                                            >
+                                                                                {slot.isVideo ? 'Mở video' : 'Xem tệp'}
+                                                                            </Button>
+                                                                        )}
+                                                                    </div>
+                                                                ) : (
+                                                                    <div className="text-slate-500 italic font-medium">Chưa tải lên</div>
+                                                                )}
+                                                            </div>
+                                                        ))}
 
-                                                        <div className="p-3 bg-white rounded border border-slate-200 text-xs space-y-1">
-                                                            <span className="text-slate-600 font-medium">Kho Mã Nguồn:</span>
-                                                            {archiveData.sourceCodeUrl ? (
-                                                                <div className="flex items-center gap-2">
+                                                        <div className="md:col-span-2 p-3 bg-white rounded border border-slate-200 text-xs space-y-1">
+                                                            <div className="flex items-center justify-between gap-2">
+                                                                <span className="text-slate-600 font-medium flex items-center gap-1.5">
                                                                     <GithubOutlined className="text-slate-800" />
-                                                                    <a href={archiveData.sourceCodeUrl} target="_blank" rel="noopener noreferrer" className="font-bold text-blue-600 hover:underline truncate">
+                                                                    <span>Kho Mã Nguồn (Tùy chọn)</span>
+                                                                </span>
+                                                                <Tag color={archiveData.sourceCodeUrl ? 'success' : 'default'} className="m-0 text-[10px]">
+                                                                    {archiveData.sourceCodeUrl ? 'Đã cung cấp' : 'Tùy chọn'}
+                                                                </Tag>
+                                                            </div>
+                                                            {archiveData.sourceCodeUrl ? (
+                                                                <div className="flex items-center justify-between gap-2">
+                                                                    <span className="text-slate-700 truncate" title={archiveData.sourceCodeUrl}>
+                                                                        {archiveData.sourceCodeUrl}
+                                                                    </span>
+                                                                    <Button
+                                                                        type="link"
+                                                                        size="small"
+                                                                        icon={<ExportOutlined />}
+                                                                        onClick={() => handleOpenAssetLink({ fileUrl: archiveData.sourceCodeUrl })}
+                                                                        className="p-0 h-auto font-semibold text-[#0F766E] shrink-0"
+                                                                    >
                                                                         Mở Repository
-                                                                    </a>
+                                                                    </Button>
                                                                 </div>
-                                                            ) : <div className="text-slate-500 italic font-medium">Chưa cung cấp</div>}
+                                                            ) : (
+                                                                <div className="text-slate-500 italic font-medium">Chưa cung cấp (Tùy chọn)</div>
+                                                            )}
                                                         </div>
                                                     </div>
                                                 </div>
                                             </div>
                                         )}
+                                        </Spin>
                                     </div>
                                 ),
                             },

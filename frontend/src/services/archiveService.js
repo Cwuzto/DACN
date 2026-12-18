@@ -6,6 +6,69 @@ const wrapServiceError = (error, fallbackMessage) => {
     return { ...normalized, message: error?.response?.data?.message || error?.message || fallbackMessage };
 };
 
+const wrapBlobServiceError = async (error, fallbackMessage) => {
+    const rawBlob = error?.response?.data;
+    if (rawBlob && typeof rawBlob?.text === 'function' && String(rawBlob.type || '').toLowerCase().includes('json')) {
+        try {
+            const parsed = JSON.parse(await rawBlob.text());
+            return wrapServiceError({ ...error, response: { ...error.response, data: parsed } }, fallbackMessage);
+        } catch {
+            // Fall back to default error wrapping when blob JSON cannot be parsed
+        }
+    }
+    return wrapServiceError(error, fallbackMessage);
+};
+
+const unwrapBlobResponse = (raw) => {
+    if (
+        raw &&
+        typeof raw === 'object' &&
+        !(raw instanceof Blob) &&
+        !(raw instanceof ArrayBuffer) &&
+        !ArrayBuffer.isView(raw) &&
+        'data' in raw &&
+        ('status' in raw || 'headers' in raw)
+    ) {
+        return { data: raw.data, headers: raw.headers || {}, status: raw.status };
+    }
+    return { data: raw, headers: {}, status: undefined };
+};
+
+const extractFilenameFromDisposition = (headers, fallbackName) => {
+    const disposition = headers?.['content-disposition'] || headers?.['Content-Disposition'];
+    if (!disposition || typeof disposition !== 'string') return fallbackName;
+    const utf8Match = disposition.match(/filename\*=UTF-8''([^;\s]+)/i);
+    if (utf8Match?.[1]) {
+        try {
+            return decodeURIComponent(utf8Match[1].replace(/['"]/g, ''));
+        } catch {
+            return utf8Match[1].replace(/['"]/g, '');
+        }
+    }
+    const asciiMatch = disposition.match(/filename="?([^";\n]+)"?/i);
+    return asciiMatch?.[1] ? asciiMatch[1].trim() : fallbackName;
+};
+
+const triggerBlobDownload = (blob, fileName) => {
+    if (
+        typeof window === 'undefined' ||
+        typeof window.URL?.createObjectURL !== 'function' ||
+        typeof document === 'undefined'
+    ) {
+        return;
+    }
+    const url = window.URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.setAttribute('download', fileName);
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    if (typeof window.URL?.revokeObjectURL === 'function') {
+        window.URL.revokeObjectURL(url);
+    }
+};
+
 const DOCUMENT_TYPES = ['REPORT_WORD', 'REPORT_PDF', 'DEMO_VIDEO', 'SLIDE_PPTX'];
 const pick = (value, fields) => Object.fromEntries(fields.filter(field => Object.hasOwn(value, field)).map(field => [field, value[field]]));
 
@@ -184,6 +247,122 @@ const archiveService = {
             return await api.post(`/archives/registrations/${registrationId}/close-window`, data);
         } catch (error) {
             throw wrapServiceError(error, 'Không thể đóng cổng nộp lưu chiểu');
+        }
+    },
+
+    // 14. Mo lai / gia han cua so nop luu chieu (VIEN_TRUONG / GIAO_VU)
+    reopenArchiveWindow: async (registrationId, { newClosesAt, reason } = {}) => {
+        try {
+            return await api.post(`/archives/registrations/${registrationId}/reopen-window`, {
+                newClosesAt,
+                reason,
+            });
+        } catch (error) {
+            throw wrapServiceError(error, 'Không thể gia hạn cửa sổ nộp hồ sơ lưu chiểu');
+        }
+    },
+
+    // 15. Xuat danh muc luu chieu Excel (.xlsx)
+    exportArchiveExcel: async (params = {}) => {
+        try {
+            const raw = await api.get('/archives/export-excel', {
+                params,
+                responseType: 'blob',
+            });
+            const { data, headers } = unwrapBlobResponse(raw);
+            if (data && typeof data?.text === 'function' && String(data.type || '').toLowerCase().includes('json')) {
+                const parsed = JSON.parse(await data.text());
+                if (parsed?.success === false) {
+                    throw wrapServiceError({ response: { data: parsed } }, 'Không thể xuất danh mục lưu chiểu Excel');
+                }
+            }
+            const excelMime = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+            const blob = data instanceof Blob ? data : new Blob([data], { type: excelMime });
+            const fileName = extractFilenameFromDisposition(headers, `Danh_muc_luu_chieu_${Date.now()}.xlsx`);
+            triggerBlobDownload(blob, fileName);
+            return { success: true, blob, fileName };
+        } catch (error) {
+            throw await wrapBlobServiceError(error, 'Không thể xuất danh mục lưu chiểu Excel');
+        }
+    },
+
+    // 16. Xuat goi ZIP ho so luu chieu (200 SYNC blob hoac 202 ASYNC JSON job)
+    exportArchiveZip: async (payload = {}) => {
+        try {
+            const raw = await api.post('/archives/export-zip', payload, {
+                responseType: 'blob',
+            });
+            const { data, headers, status } = unwrapBlobResponse(raw);
+
+            if (
+                data &&
+                typeof data === 'object' &&
+                !(data instanceof Blob) &&
+                !(data instanceof ArrayBuffer) &&
+                !ArrayBuffer.isView(data)
+            ) {
+                if (data.success === false) {
+                    throw wrapServiceError({ response: { data } }, 'Không thể xuất gói ZIP hồ sơ lưu chiểu');
+                }
+                const nested = data.data && typeof data.data === 'object' ? data.data : {};
+                const merged = { ...data, ...nested };
+                return {
+                    success: true,
+                    mode: merged.mode || 'ASYNC',
+                    ...merged,
+                };
+            }
+
+            if (data && typeof data?.text === 'function') {
+                const isJsonResponse = status === 202 || String(data.type || '').toLowerCase().includes('json');
+                if (isJsonResponse) {
+                    const parsed = JSON.parse(await data.text());
+                    if (parsed?.success === false) {
+                        throw wrapServiceError({ response: { data: parsed } }, 'Không thể xuất gói ZIP hồ sơ lưu chiểu');
+                    }
+                    const nested = parsed?.data && typeof parsed.data === 'object' ? parsed.data : {};
+                    const merged = { ...parsed, ...nested };
+                    return {
+                        success: true,
+                        mode: merged.mode || 'ASYNC',
+                        ...merged,
+                    };
+                }
+            }
+
+            const blob = data instanceof Blob ? data : new Blob([data], { type: 'application/zip' });
+            const fileName = extractFilenameFromDisposition(headers, `Ho_so_luu_chieu_${Date.now()}.zip`);
+            triggerBlobDownload(blob, fileName);
+            return { success: true, mode: 'SYNC', blob, fileName };
+        } catch (error) {
+            throw await wrapBlobServiceError(error, 'Không thể xuất gói ZIP hồ sơ lưu chiểu');
+        }
+    },
+
+    // 17. Danh sach tac vu xuat goi ZIP luu chieu
+    getArchiveExportJobs: async (params = {}) => {
+        try {
+            return await api.get('/archives/export-jobs', { params });
+        } catch (error) {
+            throw wrapServiceError(error, 'Không thể tải danh sách tác vụ xuất gói lưu chiểu');
+        }
+    },
+
+    // 18. Chi tiet tac vu xuat goi ZIP luu chieu
+    getArchiveExportJob: async (jobId) => {
+        try {
+            return await api.get(`/archives/export-jobs/${jobId}`);
+        } catch (error) {
+            throw wrapServiceError(error, 'Không thể tải chi tiết tác vụ xuất gói lưu chiểu');
+        }
+    },
+
+    // 19. Huy / xoa tac vu xuat goi ZIP luu chieu
+    deleteArchiveExportJob: async (jobId) => {
+        try {
+            return await api.delete(`/archives/export-jobs/${jobId}`);
+        } catch (error) {
+            throw wrapServiceError(error, 'Không thể xóa tác vụ xuất gói lưu chiểu');
         }
     },
 };
