@@ -47,6 +47,108 @@ const mapEnumToBucket = (bucketEnum) => {
     }
 };
 
+const DOWNLOAD_DOCUMENT_TYPE_LABEL_MAP = Object.freeze({
+    REPORT_PDF: 'BaoCaoPDF',
+    REPORT_WORD: 'BaoCaoWord',
+    SLIDE_PPTX: 'Slide',
+    SOURCE_ZIP: 'MaNguon',
+    CLEARANCE_CERTIFICATE: 'GiayXacNhan',
+    BM01: 'BM01',
+    BM02: 'BM02',
+    BM02_A: 'BM02A',
+    BM02A: 'BM02A',
+    BM03: 'BM03',
+    BM04: 'BM04',
+    BM05: 'BM05',
+    CHECKPOINT_EVIDENCE: 'MinhChungTienDo',
+    ASSIGNMENT_DECISION: 'QuyetDinhGiaoDeTai',
+    ADJUSTMENT_APPENDIX: 'PhuLucDieuChinhTen',
+    COUNCIL_DOCUMENT: 'TaiLieuHoiDong',
+    DEMO_VIDEO: 'VideoDemo',
+});
+
+const stripVietnameseToAscii = (input) => {
+    if (input === null || input === undefined) return '';
+    return String(input)
+        .replace(/[đĐ\u0111\u0110]/g, (ch) => (ch === 'Đ' || ch === '\u0110' ? 'D' : 'd'))
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .normalize('NFC');
+};
+
+const toAsciiPascalCase = (input) => {
+    const ascii = stripVietnameseToAscii(input);
+    const tokens = ascii.split(/[^A-Za-z0-9]+/).filter(Boolean);
+    return tokens
+        .map((token) => token.charAt(0).toUpperCase() + token.slice(1))
+        .join('');
+};
+
+const sanitizeAsciiFileName = (rawName, fallbackExt = '') => {
+    const baseName = path.basename(String(rawName || '').trim());
+    if (!baseName) {
+        return fallbackExt ? `download.${fallbackExt}` : 'download';
+    }
+    const parsed = path.parse(baseName);
+    const cleanStem = stripVietnameseToAscii(parsed.name)
+        .replace(/[^A-Za-z0-9._-]+/g, '_')
+        .replace(/_+/g, '_')
+        .replace(/^_+|_+$/g, '') || 'download';
+    const rawExt = (parsed.ext || (fallbackExt ? `.${fallbackExt}` : ''))
+        .replace(/^\.+/, '')
+        .toLowerCase()
+        .replace(/[^a-z0-9]/g, '');
+    return rawExt ? `${cleanStem}.${rawExt}` : cleanStem;
+};
+
+/**
+ * Build standardized ASCII-safe download filename:
+ * `{MSSV}_{HoTenKhongDau}_{LoaiTaiLieu}.{ext}` when tied to a student record,
+ * otherwise falls back to `asset.normalizedName` or sanitized `asset.originalName`.
+ */
+const buildStandardDownloadFileName = (asset = {}, context = {}) => {
+    const student =
+        context?.student
+        || context?.registration?.student
+        || asset?.registration?.student
+        || asset?.ownerUser
+        || null;
+
+    const rawCode = student?.code || student?.studentCode || context?.studentCode || '';
+    const studentCode = stripVietnameseToAscii(rawCode)
+        .trim()
+        .replace(/[^A-Za-z0-9_-]+/g, '');
+    const studentName = toAsciiPascalCase(student?.fullName || student?.name || context?.studentName || '');
+
+    const rawDocType = String(context?.documentType || asset?.documentType || '').trim().toUpperCase();
+    const docLabel = DOWNLOAD_DOCUMENT_TYPE_LABEL_MAP[rawDocType]
+        || toAsciiPascalCase(rawDocType)
+        || 'TaiLieu';
+
+    const rawExt = asset?.extension
+        || path.extname(asset?.originalName || asset?.normalizedName || asset?.objectKey || '');
+    const cleanExt = String(rawExt || '')
+        .trim()
+        .replace(/^\.+/, '')
+        .toLowerCase()
+        .replace(/[^a-z0-9]/g, '');
+
+    if (studentCode || studentName) {
+        const stem = [studentCode, studentName, docLabel].filter(Boolean).join('_');
+        return cleanExt ? `${stem}.${cleanExt}` : stem;
+    }
+
+    if (asset?.normalizedName && String(asset.normalizedName).trim()) {
+        return sanitizeAsciiFileName(asset.normalizedName, cleanExt);
+    }
+
+    if (asset?.originalName && String(asset.originalName).trim()) {
+        return sanitizeAsciiFileName(asset.originalName, cleanExt);
+    }
+
+    return cleanExt ? `${docLabel}.${cleanExt}` : docLabel;
+};
+
 class StoredAssetService {
     constructor({ prisma, storageAdapter } = {}) {
         this.prisma = prisma || prismaClient;
@@ -869,10 +971,14 @@ class StoredAssetService {
         }
     }
 
+    buildStandardDownloadFileName(asset, context = {}) {
+        return buildStandardDownloadFileName(asset, context);
+    }
+
     /**
      * Authorizes and generates download URL for an asset.
      */
-    async getAssetDownload({ assetId, actor }) {
+    async getAssetDownload({ assetId, actor, context = {} }) {
         const asset = await this.prisma.storedAsset.findUnique({
             where: { id: assetId },
         });
@@ -899,11 +1005,12 @@ class StoredAssetService {
                 bucket: 'cong-khai',
                 objectKey: asset.objectKey,
             });
+            const downloadFileName = buildStandardDownloadFileName(asset, context);
 
             return {
                 url: publicUrl,
                 expiresAt: null,
-                fileName: asset.originalName,
+                fileName: downloadFileName,
                 visibility: 'PUBLIC',
             };
         }
@@ -918,22 +1025,33 @@ class StoredAssetService {
             PERMISSIONS.PROJECT_OVERSIGHT_MANAGE,
             PERMISSIONS.VIEW_PROJECT_OVERSIGHT,
             PERMISSIONS.ARCHIVE_ACADEMIC_AFFAIRS_REVIEW,
+            PERMISSIONS.ARCHIVE_EXPORT,
             PERMISSIONS.DEFENSE_COUNCIL_MANAGE,
             PERMISSIONS.OUTLINE_COUNCIL_MANAGE,
             PERMISSIONS.USER_MANAGE,
         ]);
+
+        let reg = null;
+        if (
+            asset.registrationId
+            && ((!isOwner && !isPrivileged) || !context?.student)
+            && typeof this.prisma?.topicRegistration?.findUnique === 'function'
+        ) {
+            reg = await this.prisma.topicRegistration.findUnique({
+                where: { id: asset.registrationId },
+                include: {
+                    student: { select: { id: true, code: true, fullName: true } },
+                    topic: true,
+                    council: { include: { members: true } },
+                    outlineCouncil: { include: { members: true } },
+                    defenseCouncil: { include: { members: true } },
+                },
+            });
+        }
+
         if (!isOwner && !isPrivileged) {
             let hasContextAccess = false;
-            if (asset.registrationId) {
-                const reg = await this.prisma.topicRegistration.findUnique({
-                    where: { id: asset.registrationId },
-                    include: {
-                        topic: true,
-                        council: { include: { members: true } },
-                        outlineCouncil: { include: { members: true } },
-                        defenseCouncil: { include: { members: true } },
-                    },
-                });
+            if (asset.registrationId && reg) {
                 const allCouncilMembers = [
                     ...(reg?.council?.members || []),
                     ...(reg?.outlineCouncil?.members || []),
@@ -951,11 +1069,18 @@ class StoredAssetService {
             }
         }
 
+        const resolvedStudent = context?.student || context?.registration?.student || reg?.student || null;
+        const downloadFileName = buildStandardDownloadFileName(asset, {
+            ...(context || {}),
+            student: resolvedStudent,
+        });
+
         const bucketName = mapEnumToBucket(asset.bucket);
         const signed = await this.storageAdapter.createSignedUrl({
             bucket: bucketName,
             objectKey: asset.objectKey,
             expiresInSeconds: 600,
+            download: downloadFileName,
         });
 
         const numericActorId = actor?.id && Number.isInteger(Number(actor.id)) ? Number(actor.id) : null;
@@ -963,6 +1088,7 @@ class StoredAssetService {
             auditLog(numericActorId, 'ASSET_DOWNLOAD', 'StoredAsset', asset.id, {
                 documentType: asset.documentType,
                 objectKey: asset.objectKey,
+                downloadFileName,
             });
         }
 
@@ -971,7 +1097,7 @@ class StoredAssetService {
         return {
             url: signed.signedUrl,
             expiresAt,
-            fileName: asset.originalName,
+            fileName: downloadFileName,
             visibility: 'PRIVATE',
         };
     }
@@ -1115,4 +1241,5 @@ module.exports = {
     StoredAssetService,
     storedAssetService: defaultStoredAssetService,
     StoredAssetServiceError,
+    buildStandardDownloadFileName,
 };

@@ -111,9 +111,10 @@ async function uploadDefenseDocumentVersion(params) {
 
         if (registration.defenseCouncil?.defenseDate) {
             windows = computeDefenseTimeWindows(registration.defenseCouncil.defenseDate);
+            const effectiveClosesAt = registration.archive?.windowClosesAt || windows.windowClosesAt;
 
-            // Mốc đóng cổng: 00:00 ngày thứ 15 sau ngày bảo vệ
-            if (currentTime >= windows.windowClosesAt) {
+            // Mốc đóng cổng: 00:00 ngày thứ 15 sau ngày bảo vệ (hoặc hạn gia hạn mới)
+            if (effectiveClosesAt && currentTime >= new Date(effectiveClosesAt)) {
                 throw new WorkflowTransitionError(
                     'ARCHIVE_WINDOW_CLOSED',
                     409,
@@ -161,7 +162,9 @@ async function uploadDefenseDocumentVersion(params) {
         if (windows) {
             archiveFieldUpdates.softPreparationDeadlineAt = windows.softPreparationDeadlineAt;
             archiveFieldUpdates.defenseSnapshotAt = windows.defenseSnapshotAt;
-            archiveFieldUpdates.windowClosesAt = windows.windowClosesAt;
+            if (!registration.archive?.windowClosesAt || !(registration.archive?.windowReopenedCount > 0)) {
+                archiveFieldUpdates.windowClosesAt = windows.windowClosesAt;
+            }
         }
 
         if (documentType === 'REPORT_WORD') {
@@ -273,8 +276,9 @@ async function getDefenseDossier(registrationId, options = {}) {
 
         if (registration.defenseCouncil?.defenseDate) {
             windows = computeDefenseTimeWindows(registration.defenseCouncil.defenseDate);
+            const effectiveClosesAt = registration.archive?.windowClosesAt || windows.windowClosesAt;
             isSoftDeadlinePast = currentTime >= windows.softPreparationDeadlineAt;
-            isWindowClosed = isWindowClosed || currentTime >= windows.windowClosesAt;
+            isWindowClosed = isWindowClosed || (effectiveClosesAt ? currentTime >= new Date(effectiveClosesAt) : false);
         }
 
         // Lấy lịch sử phiên bản

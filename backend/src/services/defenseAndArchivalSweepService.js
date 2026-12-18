@@ -136,10 +136,14 @@ async function runDefenseAndArchivalSweep(input = {}, options = {}) {
             }
         }
 
+        const effectiveWindowClosesAt = reg.archive?.windowClosesAt
+            ? new Date(reg.archive.windowClosesAt)
+            : windows.windowClosesAt;
+
         // -------------------------------------------------------------
         // Task 3: In-window Reminders (7 days, 3 days, 24 hours before closure)
         // -------------------------------------------------------------
-        if (now >= windows.defenseSnapshotAt && now < windows.windowClosesAt) {
+        if (now >= windows.defenseSnapshotAt && now < effectiveWindowClosesAt) {
             const isRevisionRequired = reg.archive?.mentorReviewStatus === 'REVISION_REQUIRED' ||
                 reg.archive?.academicAffairsReviewStatus === 'REVISION_REQUIRED';
             const hasPendingUploads = missingTypes.length > 0 || isRevisionRequired;
@@ -186,7 +190,7 @@ async function runDefenseAndArchivalSweep(input = {}, options = {}) {
         // -------------------------------------------------------------
         // Task 4: Window Closure at Day 15 (00:00) & ARCHIVE_INCOMPLETE
         // -------------------------------------------------------------
-        if (now >= windows.windowClosesAt) {
+        if (now >= effectiveWindowClosesAt) {
             const isWindowAlreadyClosed = reg.archive?.windowClosedAt != null;
             const existingFinalSnapshot = await db.defenseDocumentSnapshot.findUnique({
                 where: {
@@ -199,7 +203,7 @@ async function runDefenseAndArchivalSweep(input = {}, options = {}) {
 
             if (!isWindowAlreadyClosed || !existingFinalSnapshot) {
                 const closeResult = await closeArchiveWindowAtDay15(reg.id, {
-                    closedAt: windows.windowClosesAt,
+                    closedAt: effectiveWindowClosesAt,
                     tx: db,
                 });
                 windowsClosed++;

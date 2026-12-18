@@ -9,16 +9,16 @@ const { WorkflowTransitionError } = require('../../src/services/registrationTran
 
 describe('archivalWorkflowService', () => {
     describe('checkArchiveComponents', () => {
-        it('phát hiện các thành phần còn thiếu khi nộp hồ sơ lưu chiểu', () => {
+        it('phát hiện các thành phần còn thiếu khi nộp hồ sơ lưu chiểu (đủ 4 tài liệu, sourceCodeUrl tùy chọn)', () => {
             const emptyCheck = checkArchiveComponents({});
             expect(emptyCheck.isComplete).toBe(false);
-            expect(emptyCheck.missingComponents.length).toBeGreaterThanOrEqual(2);
+            expect(emptyCheck.missingComponents).toHaveLength(4);
 
             const completeCheck = checkArchiveComponents({
-                reportFileUrl: 'https://storage/report.pdf',
-                sourceCodeUrl: 'https://github.com/org/repo',
+                reportWordFileUrl: 'https://storage/report.docx',
+                reportPdfFileUrl: 'https://storage/report.pdf',
                 demoVideoUrl: 'https://youtube.com/watch?v=123',
-                slideFileUrl: 'https://storage/slide.pdf',
+                slideFileUrl: 'https://storage/slide.pptx',
             });
             expect(completeCheck.isComplete).toBe(true);
             expect(completeCheck.missingComponents).toHaveLength(0);

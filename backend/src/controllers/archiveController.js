@@ -31,6 +31,10 @@ const hasPermission = (user, permissionCode) => (user.permissions || []).include
 
 const hasInstituteArchiveScope = (user) => (
     hasPermission(user, PERMISSIONS.ARCHIVE_ACADEMIC_AFFAIRS_REVIEW)
+    || hasPermission(user, PERMISSIONS.ARCHIVE_WINDOW_MANAGE)
+    || hasPermission(user, PERMISSIONS.ARCHIVE_EXPORT)
+    || hasPermission(user, PERMISSIONS.CLEARANCE_CERTIFICATE_SIGN)
+    || hasPermission(user, PERMISSIONS.VIEW_PROJECT_OVERSIGHT)
     || (
         hasPermission(user, PERMISSIONS.FINAL_DOCUMENT_REVIEW)
         && hasPermission(user, PERMISSIONS.PROJECT_ASSIGNMENT_PUBLISH)
@@ -222,6 +226,8 @@ const submitArchive = async (req, res, next) => {
             include: {
                 topic: true,
                 defenseResult: true,
+                defenseCouncil: true,
+                council: true,
             },
         });
 
@@ -257,7 +263,7 @@ const submitArchive = async (req, res, next) => {
 
         const existingArchive = await prisma.projectArchive?.findUnique?.({
             where: { registrationId },
-            select: { windowClosedAt: true },
+            select: { windowClosedAt: true, windowClosesAt: true },
         });
         if (existingArchive?.windowClosedAt) {
             return res.status(400).json({
@@ -267,20 +273,23 @@ const submitArchive = async (req, res, next) => {
             });
         }
         const defenseDate = registration.defenseCouncil?.defenseDate || registration.council?.defenseDate || null;
-        if (defenseDate) {
-            const windows = computeDefenseTimeWindows(defenseDate);
-            if (windows?.windowClosesAt && new Date() >= new Date(windows.windowClosesAt)) {
-                return res.status(400).json({
-                    success: false,
-                    code: 'ARCHIVE_WINDOW_CLOSED',
-                    message: 'Đã quá hạn 15 ngày kể từ ngày bảo vệ, không thể nộp hồ sơ lưu chiểu.',
-                });
-            }
+        const windows = defenseDate ? computeDefenseTimeWindows(defenseDate) : null;
+        const effectiveClosesAt = existingArchive?.windowClosesAt || windows?.windowClosesAt || null;
+        if (effectiveClosesAt && new Date() >= new Date(effectiveClosesAt)) {
+            return res.status(400).json({
+                success: false,
+                code: 'ARCHIVE_WINDOW_CLOSED',
+                message: 'Đã quá hạn 15 ngày kể từ ngày bảo vệ, không thể nộp hồ sơ lưu chiểu.',
+            });
         }
 
         const {
             reportFileUrl,
             reportFileName,
+            reportWordFileUrl,
+            reportWordFileName,
+            reportPdfFileUrl,
+            reportPdfFileName,
             slideFileUrl,
             slideFileName,
             sourceCodeUrl,
@@ -290,14 +299,17 @@ const submitArchive = async (req, res, next) => {
             summary,
         } = req.body;
 
-        if (!reportFileUrl && !sourceCodeUrl && !demoVideoUrl) {
+        const effectivePdfUrl = reportPdfFileUrl || reportFileUrl;
+        const effectivePdfName = reportPdfFileName || reportFileName;
+
+        if (!effectivePdfUrl && !reportWordFileUrl && !slideFileUrl && !sourceCodeUrl && !demoVideoUrl) {
             return res.status(400).json({
                 success: false,
-                message: 'Vui lòng cung cấp ít nhất tệp báo cáo toàn văn, link mã nguồn hoặc link video demo.',
+                message: 'Vui lòng cung cấp ít nhất một tài liệu lưu chiểu (Word, PDF, Slide hoặc link Video demo).',
             });
         }
 
-        for (const candidateUrl of [reportFileUrl, slideFileUrl, sourceCodeUrl, bm03FileUrl, bm04FileUrl]) {
+        for (const candidateUrl of [effectivePdfUrl, reportWordFileUrl, slideFileUrl, sourceCodeUrl, bm03FileUrl, bm04FileUrl]) {
             if (candidateUrl && !isSafeAttachmentUrl(candidateUrl)) {
                 return res.status(400).json({
                     success: false,
@@ -330,8 +342,12 @@ const submitArchive = async (req, res, next) => {
             where: { registrationId },
             update: {
                 phase: 'POST_DEFENSE',
-                reportFileUrl: reportFileUrl || undefined,
-                reportFileName: reportFileName || undefined,
+                reportFileUrl: effectivePdfUrl || undefined,
+                reportFileName: effectivePdfName || undefined,
+                reportWordFileUrl: reportWordFileUrl || undefined,
+                reportWordFileName: reportWordFileName || undefined,
+                reportPdfFileUrl: effectivePdfUrl || undefined,
+                reportPdfFileName: effectivePdfName || undefined,
                 slideFileUrl: slideFileUrl || undefined,
                 slideFileName: slideFileName || undefined,
                 sourceCodeUrl: sourceCodeUrl || undefined,
@@ -346,8 +362,12 @@ const submitArchive = async (req, res, next) => {
             create: {
                 registrationId,
                 phase: 'POST_DEFENSE',
-                reportFileUrl,
-                reportFileName,
+                reportFileUrl: effectivePdfUrl,
+                reportFileName: effectivePdfName,
+                reportWordFileUrl,
+                reportWordFileName,
+                reportPdfFileUrl: effectivePdfUrl,
+                reportPdfFileName: effectivePdfName,
                 slideFileUrl,
                 slideFileName,
                 sourceCodeUrl,
@@ -493,82 +513,34 @@ const reviewArchive = async (req, res, next) => {
     }
 };
 
-// 4. Danh sach Kho luu chieu toan khoa (Archive Repository)
+// 4. Danh sach Kho luu chieu toan khoa (2-way reconciliation)
 const getAllArchives = async (req, res, next) => {
     try {
         const {
             semesterId,
+            councilId,
             status,
             search,
+            includeUnsubmitted,
             page = 1,
             limit = 20,
         } = req.query;
 
-        const take = Math.min(Math.max(parseInt(limit, 10) || 20, 1), 100);
-        const skip = (Math.max(parseInt(page, 10) || 1, 1) - 1) * take;
-
-        const where = {};
-        if (status && status !== 'ALL') {
-            where.status = status;
-        }
-
-        const registrationWhere = {};
-        if (!hasInstituteArchiveScope(req.user)) {
-            registrationWhere.topic = { mentorId: req.user.id };
-        }
-        const parsedSemesterId = parsePositiveInt(semesterId);
-        if (parsedSemesterId) {
-            registrationWhere.semesterId = parsedSemesterId;
-        }
-
-        if (search && search.trim()) {
-            const keyword = search.trim();
-            registrationWhere.OR = [
-                { student: { fullName: { contains: keyword, mode: 'insensitive' } } },
-                { student: { code: { contains: keyword, mode: 'insensitive' } } },
-                { topic: { title: { contains: keyword, mode: 'insensitive' } } },
-                { topic: { mentor: { fullName: { contains: keyword, mode: 'insensitive' } } } },
-            ];
-        }
-
-        where.registration = registrationWhere;
-
-        const [total, archives] = await Promise.all([
-            prisma.projectArchive.count({ where }),
-            prisma.projectArchive.findMany({
-                where,
-                skip,
-                take,
-                orderBy: { submittedAt: 'desc' },
-                include: {
-                    reviewer: { select: { id: true, fullName: true, code: true, role: true } },
-                    registration: {
-                        include: {
-                            student: { select: { id: true, fullName: true, code: true, department: true } },
-                            topic: {
-                                include: {
-                                    mentor: { select: { id: true, fullName: true, code: true, academicTitle: true } },
-                                    semester: { select: { id: true, name: true, startDate: true, endDate: true } },
-                                    projectCatalog: { select: { id: true, name: true } },
-                                },
-                            },
-                            defenseResult: { select: { finalScore: true, comments: true } },
-                            defenseCouncil: { select: { id: true, name: true, defenseDate: true } },
-                        },
-                    },
-                },
-            }),
-        ]);
+        const data = await archivalWorkflowService.getReconciledArchives({
+            user: req.user,
+            semesterId,
+            councilId,
+            status,
+            search,
+            includeUnsubmitted,
+            page,
+            limit,
+            paginate: true,
+        });
 
         res.json({
             success: true,
-            data: {
-                total,
-                page: Math.max(parseInt(page, 10) || 1, 1),
-                limit: take,
-                totalPages: Math.ceil(total / take),
-                items: archives,
-            },
+            data,
         });
     } catch (error) {
         next(error);
@@ -719,26 +691,70 @@ const getHealthRadarStats = async (req, res, next) => {
         const fourteenDaysAgo = new Date(now.getTime() - 14 * 24 * 60 * 60 * 1000);
         const twentyOneDaysAgo = new Date(now.getTime() - 21 * 24 * 60 * 60 * 1000);
 
-        // 1. Sinh vien da bao ve (DEFENDED) nhung chua nop luu chieu hoac bi cham qua 14 ngay
+        // 1. Sinh vien da bao ve dat (DEFENSE_PASSED / DEFENDED) nhung chua nop, thieu tai lieu, hoac qua han 15 ngay
         const defendedRegistrations = await prisma.topicRegistration.findMany({
             where: {
                 ...whereBase,
-                status: 'DEFENDED',
+                status: { in: ['DEFENSE_PASSED', 'DEFENDED'] },
             },
             include: {
                 student: { select: { id: true, fullName: true, code: true } },
-                topic: { select: { title: true, mentor: { select: { fullName: true } } } },
+                topic: {
+                    select: {
+                        title: true,
+                        mentor: { select: { fullName: true } },
+                        semester: { select: { defenseDate: true } },
+                    },
+                },
+                semester: { select: { defenseDate: true } },
                 defenseCouncil: { select: { defenseDate: true } },
-                archive: { select: { status: true, submittedAt: true } },
+                council: { select: { defenseDate: true } },
+                archive: {
+                    include: {
+                        documentVersions: { select: { documentType: true } },
+                    },
+                },
             },
         });
 
-        const overdueArchiveStudents = defendedRegistrations.filter((r) => {
-            const hasArchive = !!r.archive;
-            const defenseDate = r.defenseCouncil?.defenseDate || r.updatedAt;
+        let unsubmittedCount = 0;
+        let incompleteCount = 0;
+        let overdueCount = 0;
+
+        const overdueArchiveStudents = [];
+        for (const r of defendedRegistrations) {
+            const docSummary = archivalWorkflowService.buildArchiveDocumentSummary(r.archive, r);
+            const hasAnyDoc = docSummary.hasWord || docSummary.hasPdf || docSummary.hasSlide || docSummary.hasVideo;
+            const isUnsubmitted = !r.archive || !hasAnyDoc;
+            const isIncomplete = r.archive?.status === 'ARCHIVE_INCOMPLETE'
+                || (!isUnsubmitted && docSummary.missingRequiredTypes.length > 0);
+            const deadlineSummary = buildArchiveDeadlineSummary(r, r.archive, now);
+            const isOverdue = Boolean(deadlineSummary.isWindowClosed && r.archive?.status !== 'COMPLETED');
+            const defenseDate = r.defenseCouncil?.defenseDate || r.council?.defenseDate || r.updatedAt;
             const isOver14Days = new Date(defenseDate) < fourteenDaysAgo;
-            return !hasArchive || (r.archive.status === 'REVISION_REQUIRED' && isOver14Days);
-        });
+
+            if (isUnsubmitted) unsubmittedCount += 1;
+            if (isIncomplete) incompleteCount += 1;
+            if (isOverdue) overdueCount += 1;
+
+            if (
+                isUnsubmitted
+                || isIncomplete
+                || isOverdue
+                || (r.archive?.status === 'REVISION_REQUIRED' && isOver14Days)
+            ) {
+                overdueArchiveStudents.push({
+                    registrationId: r.id,
+                    studentName: r.student?.fullName,
+                    studentCode: r.student?.code,
+                    topicTitle: r.topic?.title,
+                    mentorName: r.topic?.mentor?.fullName,
+                    archiveStatus: isUnsubmitted ? 'NOT_SUBMITTED' : (r.archive?.status || 'PARTIAL'),
+                    missingRequiredTypes: docSummary.missingRequiredTypes,
+                    isOverdue,
+                });
+            }
+        }
 
         // 2. Ho so luu chieu dang cho nghiem thu
         const pendingArchiveReviewCount = await prisma.projectArchive.count({
@@ -779,17 +795,13 @@ const getHealthRadarStats = async (req, res, next) => {
         res.json({
             success: true,
             data: {
+                unsubmittedCount,
+                incompleteCount,
+                overdueCount,
                 overdueArchiveCount: overdueArchiveStudents.length,
                 pendingArchiveReviewCount,
                 atRiskInactiveCount: atRiskInactiveStudents.length,
-                overdueArchiveStudents: overdueArchiveStudents.map((r) => ({
-                    registrationId: r.id,
-                    studentName: r.student?.fullName,
-                    studentCode: r.student?.code,
-                    topicTitle: r.topic?.title,
-                    mentorName: r.topic?.mentor?.fullName,
-                    archiveStatus: r.archive?.status || 'NOT_SUBMITTED',
-                })),
+                overdueArchiveStudents,
                 atRiskInactiveStudents: atRiskInactiveStudents.map((r) => ({
                     registrationId: r.id,
                     studentName: r.student?.fullName,
@@ -1384,6 +1396,54 @@ const closeArchiveWindow = async (req, res, next) => {
     }
 };
 
+// 10.5. Mở lại / Gia hạn cửa sổ nộp lưu chiểu (VIEN_TRUONG / GIAO_VU)
+const reopenArchiveWindow = async (req, res, next) => {
+    try {
+        const registrationId = parsePositiveInt(req.params.registrationId) || parsePositiveInt(req.body.registrationId);
+        if (!registrationId) {
+            return res.status(400).json({ success: false, code: 'INVALID_REGISTRATION_ID', message: 'registrationId không hợp lệ.' });
+        }
+
+        const { newClosesAt, reason } = req.body || {};
+        const result = await archivalWorkflowService.reopenArchiveWindow({
+            registrationId,
+            actorId: req.user.id,
+            newClosesAt,
+            reason,
+        });
+
+        await auditLog(
+            req.user.id,
+            'ARCHIVE_WINDOW_REOPENED',
+            'PROJECT_ARCHIVE',
+            result.archive.id,
+            {
+                registrationId,
+                previousClosesAt: result.previousClosesAt,
+                newClosesAt: result.archive.windowClosesAt,
+                reason: result.archive.windowReopenReason,
+                windowReopenedCount: result.archive.windowReopenedCount,
+            },
+            req.ip,
+        );
+
+        res.json({
+            success: true,
+            message: 'Đã gia hạn và mở lại cửa sổ nộp hồ sơ lưu chiểu thành công.',
+            data: result.archive,
+        });
+    } catch (error) {
+        if (error instanceof WorkflowTransitionError || error.code || error.status) {
+            return res.status(error.status || 400).json({
+                success: false,
+                code: error.code || 'REOPEN_WINDOW_ERROR',
+                message: error.message,
+            });
+        }
+        next(error);
+    }
+};
+
 // 11. GVHD duyệt chuyên môn/nội dung lưu chiểu (Tầng 1)
 const mentorReviewArchive = async (req, res, next) => {
     try {
@@ -1556,6 +1616,7 @@ module.exports = {
     getDefenseDossier,
     captureDefenseZeroHourSnapshot,
     closeArchiveWindow,
+    reopenArchiveWindow,
     mentorReviewArchive,
     academicAffairsReviewArchive,
     signClearanceCertificate,

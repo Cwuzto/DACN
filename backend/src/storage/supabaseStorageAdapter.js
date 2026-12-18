@@ -224,9 +224,11 @@ class SupabaseStorageAdapter {
     /**
      * Creates a signed download URL valid for expiresInSeconds (default 600s = 10 min).
      */
-    async createSignedUrl({ bucket, objectKey, expiresInSeconds = 600 }) {
+    async createSignedUrl({ bucket, objectKey, expiresInSeconds = 600, download } = {}) {
         const bucketRef = this._getBucketRef(bucket);
-        const { data, error } = await bucketRef.createSignedUrl(objectKey, expiresInSeconds);
+        const { data, error } = download
+            ? await bucketRef.createSignedUrl(objectKey, expiresInSeconds, { download })
+            : await bucketRef.createSignedUrl(objectKey, expiresInSeconds);
 
         if (error) {
             throw new StorageAdapterError(`Storage signed URL generation failed: ${error.message}`, 'STORAGE_SIGNED_URL_FAILED', 500);

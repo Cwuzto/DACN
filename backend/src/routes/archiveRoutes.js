@@ -8,14 +8,25 @@ const { validateRequest } = require('../middlewares/validate');
 
 router.use(authenticate);
 
-// 1. Danh sach Kho luu chieu toan khoa
+// 1. Danh sach Kho luu chieu toan khoa (Doi soat 2 chieu)
 router.get(
     '/',
-    authorizePermission(PERMISSIONS.FINAL_DOCUMENT_REVIEW, PERMISSIONS.ARCHIVE_ACADEMIC_AFFAIRS_REVIEW),
+    authorizePermission(
+        PERMISSIONS.FINAL_DOCUMENT_REVIEW,
+        PERMISSIONS.ARCHIVE_ACADEMIC_AFFAIRS_REVIEW,
+        PERMISSIONS.ARCHIVE_WINDOW_MANAGE,
+        PERMISSIONS.ARCHIVE_EXPORT,
+        PERMISSIONS.CLEARANCE_CERTIFICATE_SIGN,
+        PERMISSIONS.VIEW_PROJECT_OVERSIGHT,
+    ),
     [
         query('semesterId').optional().isInt({ min: 1 }),
+        query('councilId').optional().isInt({ min: 1 }),
+        query('includeUnsubmitted').optional().isBoolean(),
         query('status').optional().isIn([
             'ALL',
+            'NOT_SUBMITTED',
+            'PARTIAL',
             'SUBMITTED',
             'APPROVED',
             'REVISION_REQUIRED',
@@ -26,6 +37,7 @@ router.get(
             'ARCHIVE_INCOMPLETE',
             'ARCHIVE_REJECTED',
         ]),
+        query('search').optional().isString(),
         query('page').optional().isInt({ min: 1 }),
         query('limit').optional().isInt({ min: 1, max: 100 }),
         validateRequest,
@@ -36,7 +48,14 @@ router.get(
 // 2. Health Radar canh bao som tien do & luu chieu
 router.get(
     '/health-radar',
-    authorizePermission(PERMISSIONS.FINAL_DOCUMENT_REVIEW, PERMISSIONS.ARCHIVE_ACADEMIC_AFFAIRS_REVIEW),
+    authorizePermission(
+        PERMISSIONS.FINAL_DOCUMENT_REVIEW,
+        PERMISSIONS.ARCHIVE_ACADEMIC_AFFAIRS_REVIEW,
+        PERMISSIONS.ARCHIVE_WINDOW_MANAGE,
+        PERMISSIONS.ARCHIVE_EXPORT,
+        PERMISSIONS.CLEARANCE_CERTIFICATE_SIGN,
+        PERMISSIONS.VIEW_PROJECT_OVERSIGHT,
+    ),
     [
         query('semesterId').optional().isInt({ min: 1 }),
         validateRequest,
@@ -117,6 +136,10 @@ const finalArchiveGuards = [
         },
         body('reportFileUrl').optional({ nullable: true }).isString(),
         body('reportFileName').optional({ nullable: true }).isString(),
+        body('reportWordFileUrl').optional({ nullable: true }).isString(),
+        body('reportWordFileName').optional({ nullable: true }).isString(),
+        body('reportPdfFileUrl').optional({ nullable: true }).isString(),
+        body('reportPdfFileName').optional({ nullable: true }).isString(),
         body('slideFileUrl').optional({ nullable: true }).isString(),
         body('slideFileName').optional({ nullable: true }).isString(),
         body('sourceCodeUrl').optional({ nullable: true }).isString(),
@@ -254,6 +277,27 @@ router.post(
     ['/registration/:registrationId/close-window', '/registrations/:registrationId/close-window'],
     closeWindowGuards,
     archiveController.closeArchiveWindow,
+);
+
+// 10.5. Mo lai / gia han cua so nop luu chieu sau ngay 15 (VIEN_TRUONG / GIAO_VU)
+const reopenWindowGuards = [
+    authorizePermission(PERMISSIONS.ARCHIVE_WINDOW_MANAGE),
+    [
+        param('registrationId').isInt({ min: 1 }).withMessage('registrationId phải là số nguyên dương.'),
+        body('newClosesAt').isISO8601().withMessage('newClosesAt phải là ngày giờ ISO8601 hợp lệ.'),
+        body('reason')
+            .isString()
+            .trim()
+            .isLength({ min: 10, max: 1000 })
+            .withMessage('Lý do gia hạn phải từ 10 đến 1000 ký tự.'),
+        validateRequest,
+    ],
+];
+
+router.post(
+    ['/registration/:registrationId/reopen-window', '/registrations/:registrationId/reopen-window'],
+    reopenWindowGuards,
+    archiveController.reopenArchiveWindow,
 );
 
 // 11. GVHD duyệt chuyên môn/nội dung lưu chiểu (Tầng 1)

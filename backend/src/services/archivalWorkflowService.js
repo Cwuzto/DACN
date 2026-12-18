@@ -1,5 +1,7 @@
 const crypto = require('crypto');
 const prisma = require('../config/database');
+const { PERMISSIONS } = require('../constants/permissions');
+const { buildArchiveDeadlineSummary } = require('../utils/defenseTimeWindowUtils');
 const { transitionRegistration, WorkflowTransitionError } = require('./registrationTransitionService');
 const {
     uploadDefenseDocumentVersion,
@@ -23,6 +25,47 @@ const hasOfficialPassedDefense = (registration) => ['DEFENSE_PASSED', 'DEFENDED'
 
 const ARCHIVE_WORKFLOW_SCOPE = 'archive-workflow';
 
+const REQUIRED_ARCHIVE_DOC_TYPES = Object.freeze([
+    'REPORT_WORD',
+    'REPORT_PDF',
+    'SLIDE_PPTX',
+    'DEMO_VIDEO',
+]);
+
+const RECONCILIATION_ELIGIBLE_REGISTRATION_STATUSES = Object.freeze([
+    'DEFENSE_PASSED',
+    'DEFENDED',
+    'PENDING_INSTITUTE_SIGNATURE',
+    'COMPLETED',
+    'ARCHIVE_INCOMPLETE',
+    'ARCHIVE_REJECTED',
+]);
+
+const REOPEN_ELIGIBLE_REGISTRATION_STATUSES = new Set([
+    'DEFENSE_PASSED',
+    'DEFENDED',
+    'ARCHIVE_INCOMPLETE',
+    'ARCHIVE_REJECTED',
+    'PENDING_INSTITUTE_SIGNATURE',
+]);
+
+const MAX_REOPEN_WINDOW_DAYS = 30;
+
+const hasPermission = (user, permissionCode) => Array.isArray(user?.permissions)
+    && user.permissions.includes(permissionCode);
+
+const hasInstituteArchiveScope = (user) => (
+    hasPermission(user, PERMISSIONS.ARCHIVE_ACADEMIC_AFFAIRS_REVIEW)
+    || hasPermission(user, PERMISSIONS.ARCHIVE_WINDOW_MANAGE)
+    || hasPermission(user, PERMISSIONS.ARCHIVE_EXPORT)
+    || hasPermission(user, PERMISSIONS.CLEARANCE_CERTIFICATE_SIGN)
+    || hasPermission(user, PERMISSIONS.VIEW_PROJECT_OVERSIGHT)
+    || (
+        hasPermission(user, PERMISSIONS.FINAL_DOCUMENT_REVIEW)
+        && hasPermission(user, PERMISSIONS.PROJECT_ASSIGNMENT_PUBLISH)
+    )
+);
+
 const getLetterGrade = (score) => {
     if (score === null || score === undefined || isNaN(score)) return { letter: 'N/A', text: 'Chưa có điểm' };
     const num = Number(score);
@@ -33,28 +76,73 @@ const getLetterGrade = (score) => {
     return { letter: 'F', text: 'Không đạt' };
 };
 
+function buildArchiveDocumentSummary(archiveData = null, registration = null) {
+    const docVersions = [
+        ...(Array.isArray(archiveData?.documentVersions) ? archiveData.documentVersions : []),
+        ...(Array.isArray(registration?.documentVersions) ? registration.documentVersions : []),
+    ];
+    const presentDocTypes = new Set(
+        docVersions
+            .map((doc) => doc?.documentType || doc?.docType)
+            .filter(Boolean)
+    );
+
+    const hasWord = Boolean(archiveData?.reportWordFileUrl && String(archiveData.reportWordFileUrl).trim())
+        || presentDocTypes.has('REPORT_WORD');
+    const hasPdf = Boolean(
+        (archiveData?.reportPdfFileUrl && String(archiveData.reportPdfFileUrl).trim())
+        || (archiveData?.reportFileUrl && String(archiveData.reportFileUrl).trim())
+    ) || presentDocTypes.has('REPORT_PDF');
+    const hasSlide = Boolean(archiveData?.slideFileUrl && String(archiveData.slideFileUrl).trim())
+        || presentDocTypes.has('SLIDE_PPTX');
+    const hasVideo = Boolean(archiveData?.demoVideoUrl && String(archiveData.demoVideoUrl).trim())
+        || presentDocTypes.has('DEMO_VIDEO');
+    const hasSource = Boolean(archiveData?.sourceCodeUrl && String(archiveData.sourceCodeUrl).trim());
+
+    const missingRequiredTypes = [];
+    if (!hasWord) missingRequiredTypes.push('REPORT_WORD');
+    if (!hasPdf) missingRequiredTypes.push('REPORT_PDF');
+    if (!hasSlide) missingRequiredTypes.push('SLIDE_PPTX');
+    if (!hasVideo) missingRequiredTypes.push('DEMO_VIDEO');
+
+    return {
+        hasWord,
+        hasPdf,
+        hasSlide,
+        hasVideo,
+        hasSource,
+        missingRequiredTypes,
+    };
+}
+
 /**
- * Kiểm tra tính đầy đủ của 4 thành phần lưu chiểu số:
- * 1. Báo cáo toàn văn PDF
- * 2. Slide thuyết trình
- * 3. Link mã nguồn dự án (GitHub / Git repo)
- * 4. Video demo sản phẩm
+ * Kiểm tra tính đầy đủ của 4 thành phần lưu chiểu số bắt buộc:
+ * 1. Báo cáo toàn văn Word (REPORT_WORD)
+ * 2. Báo cáo toàn văn PDF (REPORT_PDF)
+ * 3. Slide thuyết trình (SLIDE_PPTX)
+ * 4. Link Video demo sản phẩm (DEMO_VIDEO HTTPS)
+ * (sourceCodeUrl là tùy chọn)
  */
 function checkArchiveComponents(archiveData = {}) {
+    const summary = buildArchiveDocumentSummary(archiveData);
     const missing = [];
-    if (!archiveData.reportFileUrl || !String(archiveData.reportFileUrl).trim()) {
+    if (!summary.hasWord) {
+        missing.push('Báo cáo toàn văn Word (.docx)');
+    }
+    if (!summary.hasPdf) {
         missing.push('Báo cáo toàn văn PDF');
     }
-    if (!archiveData.sourceCodeUrl || !String(archiveData.sourceCodeUrl).trim()) {
-        missing.push('Link mã nguồn dự án (GitHub / Git repository)');
+    if (!summary.hasSlide) {
+        missing.push('Slide thuyết trình');
     }
-    if (!archiveData.demoVideoUrl && !archiveData.slideFileUrl) {
-        missing.push('Video demo sản phẩm hoặc Slide thuyết trình');
+    if (!summary.hasVideo) {
+        missing.push('Link Video demo sản phẩm (HTTPS)');
     }
 
     return {
         isComplete: missing.length === 0,
         missingComponents: missing,
+        missingRequiredTypes: summary.missingRequiredTypes,
     };
 }
 
@@ -77,6 +165,10 @@ async function submitArchivePostDefense(input, options = {}) {
         actorRole,
         reportFileUrl,
         reportFileName,
+        reportWordFileUrl,
+        reportWordFileName,
+        reportPdfFileUrl,
+        reportPdfFileName,
         slideFileUrl,
         slideFileName,
         sourceCodeUrl,
@@ -120,19 +212,26 @@ async function submitArchivePostDefense(input, options = {}) {
             );
         }
 
-        if (!reportFileUrl && !sourceCodeUrl && !demoVideoUrl) {
+        if (!reportFileUrl && !reportWordFileUrl && !reportPdfFileUrl && !slideFileUrl && !sourceCodeUrl && !demoVideoUrl) {
             throw new WorkflowTransitionError(
                 'EMPTY_ARCHIVE_SUBMISSION',
                 400,
-                'Vui lòng cung cấp ít nhất tệp báo cáo toàn văn, link mã nguồn hoặc link video demo.',
+                'Vui lòng cung cấp ít nhất một tài liệu lưu chiểu (Word, PDF, Slide hoặc link Video demo).',
             );
         }
+
+        const effectivePdfUrl = reportPdfFileUrl || reportFileUrl;
+        const effectivePdfName = reportPdfFileName || reportFileName;
 
         const archive = await tx.projectArchive.upsert({
             where: { registrationId },
             update: {
-                reportFileUrl: reportFileUrl || undefined,
-                reportFileName: reportFileName || undefined,
+                reportFileUrl: effectivePdfUrl || undefined,
+                reportFileName: effectivePdfName || undefined,
+                reportWordFileUrl: reportWordFileUrl || undefined,
+                reportWordFileName: reportWordFileName || undefined,
+                reportPdfFileUrl: effectivePdfUrl || undefined,
+                reportPdfFileName: effectivePdfName || undefined,
                 slideFileUrl: slideFileUrl || undefined,
                 slideFileName: slideFileName || undefined,
                 sourceCodeUrl: sourceCodeUrl || undefined,
@@ -146,8 +245,12 @@ async function submitArchivePostDefense(input, options = {}) {
             },
             create: {
                 registrationId,
-                reportFileUrl,
-                reportFileName,
+                reportFileUrl: effectivePdfUrl,
+                reportFileName: effectivePdfName,
+                reportWordFileUrl,
+                reportWordFileName,
+                reportPdfFileUrl: effectivePdfUrl,
+                reportPdfFileName: effectivePdfName,
                 slideFileUrl,
                 slideFileName,
                 sourceCodeUrl,
@@ -1113,10 +1216,503 @@ async function signClearanceCertificateByInstituteDirector(input, options = {}) 
     return cleanResult;
 }
 
+function computeSubmissionState(archive, documentSummary) {
+    if (!archive) {
+        return 'NOT_SUBMITTED';
+    }
+    if (archive.status === 'SUBMITTED') {
+        const missingCount = documentSummary?.missingRequiredTypes?.length ?? 4;
+        if (missingCount === REQUIRED_ARCHIVE_DOC_TYPES.length) {
+            return 'NOT_SUBMITTED';
+        }
+        if (missingCount > 0) {
+            return 'PARTIAL';
+        }
+        return 'SUBMITTED';
+    }
+    return archive.status || 'SUBMITTED';
+}
+
+function buildReconciledArchiveRow(reg, now = new Date()) {
+    const archive = reg.archive || null;
+    const documentSummary = buildArchiveDocumentSummary(archive, reg);
+    const submissionState = computeSubmissionState(archive, documentSummary);
+    const resolvedCouncil = reg.defenseCouncil || reg.council || null;
+    const effectiveTitle = reg.adjustedTitle || reg.bm01ApprovedTitleSnapshot || reg.topic?.title || null;
+    const deadlineSummary = buildArchiveDeadlineSummary(reg, archive, now);
+
+    return {
+        id: archive?.id ?? `reg-${reg.id}`,
+        registrationId: reg.id,
+        student: {
+            id: reg.student?.id ?? reg.studentId ?? null,
+            code: reg.student?.code ?? null,
+            studentCode: reg.student?.code ?? null,
+            fullName: reg.student?.fullName ?? null,
+            className: reg.student?.department ?? null,
+            department: reg.student?.department ?? null,
+        },
+        topic: reg.topic ? {
+            id: reg.topic.id,
+            title: effectiveTitle,
+            originalTitle: reg.topic.title,
+            projectCatalog: reg.topic.projectCatalog || null,
+            semester: reg.topic.semester || reg.semester || null,
+        } : null,
+        mentor: reg.topic?.mentor ? {
+            id: reg.topic.mentor.id,
+            fullName: reg.topic.mentor.fullName,
+            code: reg.topic.mentor.code || null,
+            academicTitle: reg.topic.mentor.academicTitle || null,
+        } : null,
+        defenseCouncil: resolvedCouncil ? {
+            id: resolvedCouncil.id,
+            name: resolvedCouncil.name,
+            room: resolvedCouncil.location || null,
+            location: resolvedCouncil.location || null,
+            defenseDate: resolvedCouncil.defenseDate || null,
+        } : null,
+        defenseResult: reg.defenseResult ? {
+            finalScore: reg.defenseResult.finalScore ?? null,
+            comments: reg.defenseResult.comments ?? null,
+        } : null,
+        archive: archive || null,
+        documentSummary,
+        submissionState,
+        deadlineSummary,
+        // Backward-compatible flat keys for existing Oversight UI before Task 7
+        status: archive?.status || submissionState,
+        mentorReviewStatus: archive?.mentorReviewStatus || null,
+        academicAffairsReviewStatus: archive?.academicAffairsReviewStatus || null,
+        reportFileUrl: archive?.reportFileUrl || null,
+        reportFileName: archive?.reportFileName || null,
+        reportWordFileUrl: archive?.reportWordFileUrl || null,
+        reportWordFileName: archive?.reportWordFileName || null,
+        reportPdfFileUrl: archive?.reportPdfFileUrl || null,
+        reportPdfFileName: archive?.reportPdfFileName || null,
+        slideFileUrl: archive?.slideFileUrl || null,
+        slideFileName: archive?.slideFileName || null,
+        demoVideoUrl: archive?.demoVideoUrl || null,
+        sourceCodeUrl: archive?.sourceCodeUrl || null,
+        submittedAt: archive?.submittedAt || null,
+        certificateNumber: archive?.certificateNumber || null,
+        certificatePdfUrl: archive?.certificatePdfUrl || null,
+        windowClosesAt: deadlineSummary.timeWindows.windowClosesAt,
+        windowClosedAt: deadlineSummary.timeWindows.windowClosedAt,
+        windowReopenedCount: archive?.windowReopenedCount || 0,
+        bm03Record: reg.bm03Record || null,
+        bm04Evaluation: reg.bm04Evaluation || null,
+        registration: {
+            id: reg.id,
+            status: reg.status,
+            semesterId: reg.semesterId,
+            defenseCouncilId: reg.defenseCouncilId,
+            student: reg.student || null,
+            topic: reg.topic ? { ...reg.topic, title: effectiveTitle } : null,
+            defenseResult: reg.defenseResult || null,
+            defenseCouncil: resolvedCouncil || null,
+        },
+    };
+}
+
+function computeArchiveSummaryStats(rows = []) {
+    const stats = {
+        totalEligible: rows.length,
+        completed: 0,
+        pendingMentor: 0,
+        pendingAcademicAffairs: 0,
+        pendingSignature: 0,
+        revisionRequired: 0,
+        notSubmitted: 0,
+        incomplete: 0,
+        rejected: 0,
+    };
+
+    for (const row of rows) {
+        const state = row.submissionState;
+        const archive = row.archive;
+        if (state === 'NOT_SUBMITTED') {
+            stats.notSubmitted += 1;
+        } else if (state === 'PARTIAL' || state === 'ARCHIVE_INCOMPLETE') {
+            stats.incomplete += 1;
+        } else if (state === 'COMPLETED' || state === 'APPROVED') {
+            stats.completed += 1;
+        } else if (state === 'PENDING_INSTITUTE_SIGNATURE') {
+            stats.pendingSignature += 1;
+        } else if (state === 'REVISION_REQUIRED') {
+            stats.revisionRequired += 1;
+        } else if (state === 'ARCHIVE_REJECTED') {
+            stats.rejected += 1;
+        } else if (state === 'MENTOR_APPROVED') {
+            stats.pendingAcademicAffairs += 1;
+        } else if (state === 'ACADEMIC_AFFAIRS_APPROVED' || state === 'SUBMITTED') {
+            if (archive?.mentorReviewStatus === 'APPROVED' && archive?.academicAffairsReviewStatus !== 'APPROVED') {
+                stats.pendingAcademicAffairs += 1;
+            } else {
+                stats.pendingMentor += 1;
+            }
+        }
+    }
+
+    return stats;
+}
+
+/**
+ * 2-way archive reconciliation query & row builder.
+ * Queries eligible TopicRegistration records left-joined with ProjectArchive so Task 4 & Task 5 share one source of truth.
+ */
+async function getReconciledArchives(filters = {}, options = {}) {
+    const db = options.db || prisma;
+    const {
+        user = null,
+        semesterId = null,
+        councilId = null,
+        status = 'ALL',
+        search = '',
+        includeUnsubmitted,
+        page = 1,
+        limit = 20,
+        paginate = true,
+        includeForms = false,
+        now = new Date(),
+    } = filters;
+
+    const parsedSemesterId = parseInt(semesterId, 10);
+    const parsedCouncilId = parseInt(councilId, 10);
+    const isInstituteScope = user ? hasInstituteArchiveScope(user) : true;
+
+    const registrationWhere = {
+        status: { in: RECONCILIATION_ELIGIBLE_REGISTRATION_STATUSES },
+    };
+
+    if (!isInstituteScope && user?.id) {
+        registrationWhere.topic = { mentorId: user.id };
+    }
+    if (Number.isInteger(parsedSemesterId) && parsedSemesterId > 0) {
+        registrationWhere.semesterId = parsedSemesterId;
+    }
+    if (Number.isInteger(parsedCouncilId) && parsedCouncilId > 0) {
+        registrationWhere.OR = [
+            { defenseCouncilId: parsedCouncilId },
+            { defenseCouncilId: null, councilId: parsedCouncilId },
+        ];
+    }
+
+    const includeSpec = {
+        student: { select: { id: true, fullName: true, code: true, department: true } },
+        topic: {
+            include: {
+                mentor: { select: { id: true, fullName: true, code: true, academicTitle: true } },
+                semester: { select: { id: true, name: true, startDate: true, endDate: true, defenseDate: true } },
+                projectCatalog: { select: { id: true, name: true } },
+            },
+        },
+        semester: { select: { id: true, name: true, startDate: true, endDate: true, defenseDate: true } },
+        defenseResult: { select: { finalScore: true, comments: true } },
+        defenseCouncil: { select: { id: true, name: true, location: true, defenseDate: true } },
+        council: { select: { id: true, name: true, location: true, defenseDate: true } },
+        archive: {
+            include: {
+                reviewer: { select: { id: true, fullName: true, code: true, role: true } },
+                mentorReviewedBy: { select: { id: true, fullName: true, code: true, role: true } },
+                academicAffairsReviewedBy: { select: { id: true, fullName: true, code: true, role: true } },
+                certificateSignedBy: { select: { id: true, fullName: true, code: true, role: true } },
+                documentVersions: {
+                    orderBy: { versionNumber: 'desc' },
+                },
+            },
+        },
+    };
+
+    if (includeForms) {
+        includeSpec.bm03Record = true;
+        includeSpec.bm04Evaluation = true;
+    }
+
+    const registrations = await db.topicRegistration.findMany({
+        where: registrationWhere,
+        orderBy: [{ updatedAt: 'desc' }, { id: 'desc' }],
+        include: includeSpec,
+    });
+
+    const scopedRows = registrations.map((reg) => buildReconciledArchiveRow(reg, now));
+    const summaryStats = computeArchiveSummaryStats(scopedRows);
+
+    let effectiveIncludeUnsubmitted;
+    if (includeUnsubmitted === false || includeUnsubmitted === 'false' || includeUnsubmitted === '0') {
+        effectiveIncludeUnsubmitted = false;
+    } else if (includeUnsubmitted === true || includeUnsubmitted === 'true' || includeUnsubmitted === '1') {
+        effectiveIncludeUnsubmitted = true;
+    } else {
+        effectiveIncludeUnsubmitted = isInstituteScope;
+    }
+
+    const keyword = typeof search === 'string' ? search.trim().toLowerCase() : '';
+    const normalizedStatus = status ? String(status).trim().toUpperCase() : 'ALL';
+
+    const filteredRows = scopedRows.filter((row) => {
+        if (!effectiveIncludeUnsubmitted && (!row.archive || row.submissionState === 'NOT_SUBMITTED')) {
+            return false;
+        }
+
+        if (normalizedStatus && normalizedStatus !== 'ALL') {
+            if (normalizedStatus === 'NOT_SUBMITTED') {
+                if (row.submissionState !== 'NOT_SUBMITTED') return false;
+            } else if (normalizedStatus === 'PARTIAL') {
+                if (row.submissionState !== 'PARTIAL') return false;
+            } else if (row.archive?.status !== normalizedStatus && row.submissionState !== normalizedStatus) {
+                return false;
+            }
+        }
+
+        if (keyword) {
+            const haystack = [
+                row.student?.code,
+                row.student?.fullName,
+                row.student?.className,
+                row.topic?.title,
+                row.topic?.originalTitle,
+                row.mentor?.fullName,
+                row.defenseCouncil?.name,
+            ]
+                .filter(Boolean)
+                .join(' ')
+                .toLowerCase();
+            if (!haystack.includes(keyword)) {
+                return false;
+            }
+        }
+
+        return true;
+    });
+
+    filteredRows.sort((a, b) => {
+        const aTime = a.submittedAt ? new Date(a.submittedAt).getTime() : 0;
+        const bTime = b.submittedAt ? new Date(b.submittedAt).getTime() : 0;
+        if (bTime !== aTime) return bTime - aTime;
+        return b.registrationId - a.registrationId;
+    });
+
+    const total = filteredRows.length;
+    if (!paginate) {
+        return {
+            total,
+            items: filteredRows,
+            summaryStats,
+        };
+    }
+
+    const currentPage = Math.max(parseInt(page, 10) || 1, 1);
+    const take = Math.min(Math.max(parseInt(limit, 10) || 20, 1), 100);
+    const skip = (currentPage - 1) * take;
+
+    return {
+        total,
+        page: currentPage,
+        limit: take,
+        totalPages: Math.ceil(total / take),
+        items: filteredRows.slice(skip, skip + take),
+        summaryStats,
+    };
+}
+
+/**
+ * Mở lại / gia hạn cửa sổ nộp lưu chiểu sau mốc 15 ngày (chỉ VIEN_TRUONG / GIAO_VU).
+ */
+async function reopenArchiveWindow(input, options = {}) {
+    const db = options.db || options.tx || prisma;
+    const {
+        registrationId,
+        actorId,
+        newClosesAt,
+        reason,
+        now = new Date(),
+    } = input;
+
+    const parsedRegId = parseInt(registrationId, 10);
+    if (!Number.isInteger(parsedRegId) || parsedRegId <= 0) {
+        throw new WorkflowTransitionError('INVALID_REGISTRATION_ID', 400, 'registrationId không hợp lệ.');
+    }
+
+    const currentNow = now instanceof Date ? now : new Date(now);
+    const parsedClosesAt = newClosesAt instanceof Date ? newClosesAt : new Date(newClosesAt);
+    if (!newClosesAt || Number.isNaN(parsedClosesAt.getTime())) {
+        throw new WorkflowTransitionError('INVALID_REOPEN_DEADLINE', 400, 'Hạn gia hạn newClosesAt không hợp lệ.');
+    }
+
+    const maxAllowedClosesAt = new Date(currentNow.getTime() + MAX_REOPEN_WINDOW_DAYS * 24 * 60 * 60 * 1000);
+    if (parsedClosesAt <= currentNow) {
+        throw new WorkflowTransitionError('INVALID_REOPEN_DEADLINE', 400, 'Hạn gia hạn mới phải nằm ở tương lai.');
+    }
+    if (parsedClosesAt > maxAllowedClosesAt) {
+        throw new WorkflowTransitionError(
+            'INVALID_REOPEN_DEADLINE',
+            400,
+            `Hạn gia hạn mới chỉ được tối đa +${MAX_REOPEN_WINDOW_DAYS} ngày kể từ thời điểm hiện tại.`,
+        );
+    }
+
+    const trimmedReason = typeof reason === 'string' ? reason.trim() : '';
+    if (trimmedReason.length < 10 || trimmedReason.length > 1000) {
+        throw new WorkflowTransitionError(
+            'INVALID_REOPEN_REASON',
+            400,
+            'Lý do gia hạn phải có độ dài từ 10 đến 1000 ký tự.',
+        );
+    }
+
+    const execute = async (tx) => {
+        const registration = await tx.topicRegistration.findUnique({
+            where: { id: parsedRegId },
+            include: {
+                topic: true,
+                student: { select: { id: true, fullName: true, code: true } },
+                defenseCouncil: true,
+                council: true,
+                documentVersions: true,
+                archive: {
+                    include: {
+                        documentVersions: true,
+                    },
+                },
+            },
+        });
+
+        if (!registration) {
+            throw new WorkflowTransitionError('REGISTRATION_NOT_FOUND', 404, 'Không tìm thấy hồ sơ đăng ký.');
+        }
+
+        if (registration.status === 'COMPLETED' || registration.archive?.status === 'COMPLETED') {
+            throw new WorkflowTransitionError(
+                'ARCHIVE_ALREADY_COMPLETED',
+                409,
+                'Hồ sơ lưu chiểu đã hoàn tất và ký xác nhận, không thể gia hạn hoặc mở lại.',
+            );
+        }
+
+        if (!REOPEN_ELIGIBLE_REGISTRATION_STATUSES.has(registration.status)) {
+            throw new WorkflowTransitionError(
+                'REGISTRATION_NOT_FOUND',
+                404,
+                'Hồ sơ không ở trạng thái đủ điều kiện mở lại cửa sổ lưu chiểu.',
+            );
+        }
+
+        const existingArchive = registration.archive;
+        const previousClosesAt = existingArchive?.windowClosesAt || null;
+
+        let updatedArchive;
+        if (!existingArchive) {
+            updatedArchive = await tx.projectArchive.create({
+                data: {
+                    registrationId: parsedRegId,
+                    phase: 'POST_DEFENSE',
+                    status: 'REVISION_REQUIRED',
+                    windowClosesAt: parsedClosesAt,
+                    windowClosedAt: null,
+                    windowReopenedCount: 1,
+                    windowReopenedById: actorId,
+                    windowReopenedAt: currentNow,
+                    windowReopenReason: trimmedReason,
+                },
+            });
+        } else {
+            const docSummary = buildArchiveDocumentSummary(existingArchive, registration);
+            let nextArchiveStatus = existingArchive.status;
+            if (['ARCHIVE_INCOMPLETE', 'ARCHIVE_REJECTED'].includes(existingArchive.status)) {
+                nextArchiveStatus = docSummary.missingRequiredTypes.length === 0 ? 'SUBMITTED' : 'REVISION_REQUIRED';
+            }
+
+            updatedArchive = await tx.projectArchive.update({
+                where: { id: existingArchive.id },
+                data: {
+                    windowClosedAt: null,
+                    windowClosesAt: parsedClosesAt,
+                    windowReopenedCount: { increment: 1 },
+                    windowReopenedById: actorId,
+                    windowReopenedAt: currentNow,
+                    windowReopenReason: trimmedReason,
+                    status: nextArchiveStatus,
+                },
+            });
+        }
+
+        if (['ARCHIVE_INCOMPLETE', 'ARCHIVE_REJECTED'].includes(registration.status) && tx.topicRegistration?.update) {
+            await tx.topicRegistration.update({
+                where: { id: parsedRegId },
+                data: {
+                    status: 'DEFENSE_PASSED',
+                    ...(registration.stateVersion !== undefined ? { stateVersion: { increment: 1 } } : {}),
+                },
+            });
+            if (tx.registrationStateHistory?.create) {
+                await tx.registrationStateHistory.create({
+                    data: {
+                        registrationId: parsedRegId,
+                        fromStatus: registration.status,
+                        toStatus: 'DEFENSE_PASSED',
+                        changedById: actorId,
+                        reason: `Mở lại cửa sổ lưu chiểu: ${trimmedReason}`,
+                    },
+                }).catch(() => {});
+            }
+        }
+
+        return {
+            archive: updatedArchive,
+            previousClosesAt,
+            registration,
+        };
+    };
+
+    const result = options.tx ? await execute(options.tx) : await db.$transaction(execute);
+
+    const deadlineDisplay = parsedClosesAt.toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' });
+    const topicTitle = result.registration.topic?.title || 'Đồ án tốt nghiệp';
+    const studentName = result.registration.student?.fullName || result.registration.student?.code || 'Sinh viên';
+    const notifyRows = [];
+
+    if (result.registration.studentId) {
+        notifyRows.push({
+            userId: result.registration.studentId,
+            type: 'SYSTEM',
+            title: 'Cổng nộp hồ sơ lưu chiểu đã được gia hạn',
+            content: `Cổng nộp lưu chiểu đề tài "${topicTitle}" đã được mở lại đến ${deadlineDisplay}. Lý do: ${trimmedReason}`,
+            referenceUrl: '/student/submissions?work=SUBMIT_ARCHIVE',
+        });
+    }
+
+    const mentorId = result.registration.topic?.mentorId;
+    if (mentorId && mentorId !== result.registration.studentId) {
+        notifyRows.push({
+            userId: mentorId,
+            type: 'SYSTEM',
+            title: 'Cổng lưu chiểu của sinh viên hướng dẫn đã được gia hạn',
+            content: `Cổng nộp lưu chiểu của ${studentName} ("${topicTitle}") được gia hạn đến ${deadlineDisplay}. Lý do: ${trimmedReason}`,
+            referenceUrl: '/lecturer/progress',
+        });
+    }
+
+    if (notifyRows.length > 0 && !options.tx) {
+        await safeNotifyMany(notifyRows, 'reopenArchiveWindow');
+    }
+
+    return result;
+}
+
 module.exports = {
     ARCHIVE_WORKFLOW_SCOPE,
+    REQUIRED_ARCHIVE_DOC_TYPES,
+    RECONCILIATION_ELIGIBLE_REGISTRATION_STATUSES,
+    hasInstituteArchiveScope,
     getLetterGrade,
+    buildArchiveDocumentSummary,
     checkArchiveComponents,
+    computeSubmissionState,
+    buildReconciledArchiveRow,
+    computeArchiveSummaryStats,
+    getReconciledArchives,
+    reopenArchiveWindow,
     generateCertificateVerificationHash,
     submitArchivePostDefense,
     reviewArchivePostDefense,
