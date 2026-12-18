@@ -16,7 +16,6 @@ const ACADEMIC_GOVERNANCE_PERMISSIONS = new Set([
     'INSTITUTE_OPERATIONS_VIEW',
     'ARCHIVE_ACADEMIC_AFFAIRS_REVIEW',
     'ARCHIVE_WINDOW_MANAGE',
-    'MANUAL_REVIEW_VIEW',
     'MANUAL_REVIEW_RESOLVE',
     'VIEW_BM02_REVIEWS',
     'BM02_REVIEW',
@@ -37,8 +36,6 @@ const ACADEMIC_GOVERNANCE_PERMISSIONS = new Set([
     'VIEW_DEFENSE_RESULTS_APPROVAL',
     'VIEW_DEFENSE_RESULT_APPROVALS',
     'DEFENSE_RESULT_APPROVE',
-    'VIEW_DEFENSE_ASSIGNMENTS',
-    'VIEW_RESULT_PUBLICATIONS',
     'RESULT_PUBLICATION_PUBLISH',
     'VIEW_ACADEMIC_DELEGATIONS',
     'ACADEMIC_DELEGATION_MANAGE',
@@ -194,8 +191,9 @@ export function evaluatePolicy(user, policyOrKey, context = {}) {
     const permSet = getEffectivePermissions(user, context);
 
     if (role === 'ADMIN' && policy.workspace === 'lecturer') {
+        const allowsAcademicAdmin = policy.key === 'lecturer-institute' || Boolean(policy.allowAdminWithAcademicGovernance);
         const hasAcademicGovernance = Array.from(permSet).some((p) => ACADEMIC_GOVERNANCE_PERMISSIONS.has(p));
-        if (!hasAcademicGovernance) {
+        if (!allowsAcademicAdmin || !hasAcademicGovernance) {
             return false;
         }
     }

@@ -14,7 +14,6 @@ import {
     canPerformFeatureAction,
     evaluatePolicy,
     getVisibleNavigation,
-    getEffectivePermissions,
 } from '../src/auth/policyEvaluator.js';
 import { FEATURE_POLICIES, buildFeaturePolicies } from '../src/auth/featurePolicies.js';
 
@@ -88,29 +87,37 @@ const giaoVuPersona = {
     id: 301,
     role: 'ADMIN',
     permissions: [
+        'RUBRIC_MANAGE',
+        'DEFENSE_SCOREBOOK_RETURN',
+        'ARCHIVE_ACADEMIC_AFFAIRS_REVIEW',
+        'ARCHIVE_WINDOW_MANAGE',
+        'ARCHIVE_EXPORT',
+        'MANUAL_REVIEW_VIEW',
+        'TITLE_ADJUSTMENT_APPENDIX_ISSUE',
+        'OUTLINE_REVIEW',
+        'BM02_REVIEW',
+        'BM03_STOP_REVIEW',
+        'BM04_REVIEW',
+        'BM04_REJECTION_REVIEW',
+        'SIGNATURE_APPEAL_REVIEW',
         'REPORT_VIEW',
-        'VIEW_PROJECT_PERIODS',
-        'SEMESTER_MANAGE',
-        'VIEW_PROJECT_ENROLLMENTS',
-        'ENROLLMENT_MANAGE',
-        'MENTOR_ASSIGN',
-        'MENTOR_ASSIGNMENT_ADJUST',
         'VIEW_ALL_TOPICS',
-        'TOPIC_REVIEW',
-        'VIEW_PROJECT_OVERSIGHT',
-        'PROJECT_OVERSIGHT_MANAGE',
+        'VIEW_TOPIC_REVIEWS',
+        'VIEW_OUTLINE_REVIEWS',
+        'VIEW_BM02_REVIEWS',
+        'VIEW_TOPIC_ASSIGNMENT_DECISIONS',
         'OUTLINE_COUNCIL_MANAGE',
         'DEFENSE_COUNCIL_MANAGE',
-        'VIEW_COUNCIL_ASSIGNMENTS',
-        'VIEW_DEFENSE_LOCK_LEDGER',
-        'RESULT_LOCK',
-        'DEFENSE_SCOREBOOK_RETURN',
-        'VIEW_RUBRIC_CONFIG',
-        'RUBRIC_MANAGE',
-        'VIEW_PORTAL_CONTENT',
-        'PORTAL_CONTENT_MANAGE',
-        'VIEW_NOTIFICATIONS',
-        'NOTIFICATION_MANAGE',
+        'VIEW_DEFENSE_ASSIGNMENTS',
+        'VIEW_RESULT_LOCKS',
+        'VIEW_DEFENSE_RESULTS_APPROVAL',
+        'VIEW_RESULT_PUBLICATIONS',
+        'VIEW_CLEARANCE_CERTIFICATES',
+        'VIEW_PROJECT_PERIODS',
+        'VIEW_SEMESTERS',
+        'ENROLLMENT_MANAGE',
+        'VIEW_PROJECT_ENROLLMENTS',
+        'VIEW_PROJECT_CATALOGS',
     ],
 };
 
@@ -118,15 +125,58 @@ const vienTruongPersona = {
     id: 401,
     role: 'ADMIN',
     permissions: [
+        'LECTURER_DIRECTORY_VIEW',
         'REPORT_VIEW',
-        'VIEW_PROJECT_OVERSIGHT',
-        'VIEW_DEFENSE_RESULT_APPROVALS',
-        'DEFENSE_RESULT_APPROVE',
-        'VIEW_RESULT_PUBLICATIONS',
-        'RESULT_PUBLICATION_PUBLISH',
-        'VIEW_ACADEMIC_DELEGATIONS',
-        'ACADEMIC_DELEGATION_MANAGE',
+        'MENTOR_ASSIGN',
+        'MENTOR_ASSIGNMENT_ADJUST',
+        'TOPIC_REVIEW',
+        'OUTLINE_APPROVE',
+        'OUTLINE_COUNCIL_MANAGE',
+        'BM02_DEPARTMENT_SIGN',
+        'BM02_REVIEW',
         'PROJECT_ASSIGNMENT_PUBLISH',
+        'BM02A_FINAL_APPROVE',
+        'TITLE_ADJUSTMENT_APPENDIX_ISSUE',
+        'DECISION_AMENDMENT_SIGN',
+        'BM03_STOP_REVIEW',
+        'BM04_REVIEW',
+        'BM04_REJECTION_REVIEW',
+        'DEFENSE_COUNCIL_MANAGE',
+        'RESULT_LOCK',
+        'DEFENSE_RESULT_APPROVE',
+        'RESULT_PUBLISH',
+        'RESULT_PUBLICATION_PUBLISH',
+        'RUBRIC_MANAGE',
+        'RUBRIC_LOCK',
+        'DEFENSE_SCHEDULE_PUBLISH',
+        'DEFENSE_MEMBER_REPLACE',
+        'DEFENSE_SCOREBOOK_RETURN',
+        'ARCHIVE_ACADEMIC_AFFAIRS_REVIEW',
+        'ARCHIVE_WINDOW_MANAGE',
+        'ARCHIVE_EXPORT',
+        'CLEARANCE_CERTIFICATE_SIGN',
+        'MANUAL_REVIEW_VIEW',
+        'MANUAL_REVIEW_RESOLVE',
+        'SIGNATURE_APPEAL_REVIEW',
+        'PUBLIC_ANNOUNCEMENT_MANAGE',
+        'PERMISSION_ASSIGN_ACADEMIC',
+        'ENROLLMENT_MANAGE',
+        'VIEW_PROJECT_ENROLLMENTS',
+        'VIEW_PROJECT_CATALOGS',
+        'VIEW_ALL_TOPICS',
+        'VIEW_TOPIC_REVIEWS',
+        'VIEW_OUTLINE_REVIEWS',
+        'VIEW_BM02_REVIEWS',
+        'VIEW_TOPIC_ASSIGNMENT_DECISIONS',
+        'VIEW_ACADEMIC_DELEGATIONS',
+        'VIEW_DEFENSE_ASSIGNMENTS',
+        'VIEW_RESULT_LOCKS',
+        'VIEW_DEFENSE_RESULTS_APPROVAL',
+        'VIEW_RESULT_PUBLICATIONS',
+        'VIEW_CLEARANCE_CERTIFICATES',
+        'VIEW_PROJECT_PERIODS',
+        'VIEW_SEMESTERS',
+        'VIEW_USERS',
     ],
 };
 
@@ -134,19 +184,38 @@ const quanTriVienPersona = {
     id: 501,
     role: 'ADMIN',
     permissions: [
-        'VIEW_USERS',
         'USER_MANAGE',
         'USER_IMPORT',
-        'VIEW_PERMISSIONS',
-        'VIEW_PERMISSION_GROUPS',
+        'VIEW_USERS',
         'PERMISSION_GROUP_MANAGE',
-        'VIEW_ANNOUNCEMENTS',
-        'PUBLIC_ANNOUNCEMENT_MANAGE',
-        'VIEW_PORTAL_CONTENT',
-        'PORTAL_CONTENT_MANAGE',
-        'VIEW_NOTIFICATIONS',
+        'VIEW_PERMISSION_GROUPS',
+        'SEMESTER_MANAGE',
+        'VIEW_SEMESTERS',
+        'VIEW_PROJECT_PERIODS',
+        'PROJECT_CATALOG_MANAGE',
+        'VIEW_PROJECT_CATALOGS',
+        'ENROLLMENT_MANAGE',
+        'VIEW_PROJECT_ENROLLMENTS',
+        'RUBRIC_MANAGE',
+        'DEFENSE_SCHEDULE_PUBLISH',
+        'DEFENSE_MEMBER_REPLACE',
         'NOTIFICATION_MANAGE',
+        'PROJECT_OVERSIGHT_MANAGE',
+        'VIEW_PROJECT_OVERSIGHT',
+        'MANUAL_REVIEW_VIEW',
+        'ARCHIVE_EXPORT',
+        'VIEW_ALL_TOPICS',
+        'PUBLIC_ANNOUNCEMENT_MANAGE',
+        'PORTAL_CONTENT_MANAGE',
+        'VIEW_PORTAL_CONTENT',
         'REPORT_VIEW',
+        'LECTURER_DIRECTORY_VIEW',
+        'OUTLINE_COUNCIL_MANAGE',
+        'DEFENSE_COUNCIL_MANAGE',
+        'VIEW_DEFENSE_ASSIGNMENTS',
+        'DEFENSE_SCORE_VIEW',
+        'VIEW_RESULT_LOCKS',
+        'VIEW_RESULT_PUBLICATIONS',
     ],
 };
 
@@ -201,13 +270,14 @@ describe('Five-Persona Policy Evaluation Runtime Tests (Task 10)', () => {
             expect(canViewFeature(giaoVuPersona, 'defense-councils')).toBe(true);
             expect(canViewFeature(giaoVuPersona, 'defense-lock')).toBe(true);
             expect(canViewFeature(giaoVuPersona, 'rubric-config')).toBe(true);
-            expect(canViewFeature(giaoVuPersona, 'portal-content')).toBe(true);
-            expect(canViewFeature(giaoVuPersona, 'notifications')).toBe(true);
+            expect(canViewFeature(giaoVuPersona, 'lecturer-institute')).toBe(true);
             expect(canViewFeature(giaoVuPersona, 'admin-dashboard')).toBe(true);
 
-            // Blocked from user management and system permissions
+            // Blocked from user management, system permissions, and personal/council grading areas
             expect(canViewFeature(giaoVuPersona, 'users')).toBe(false);
             expect(canViewFeature(giaoVuPersona, 'permissions')).toBe(false);
+            expect(canViewFeature(giaoVuPersona, 'defense-grading')).toBe(false);
+            expect(canViewFeature(giaoVuPersona, 'outline-reviews')).toBe(false);
             // Blocked from student and lecturer workspaces
             expect(canViewFeature(giaoVuPersona, 'my-registration')).toBe(false);
             expect(canViewFeature(giaoVuPersona, 'my-topics')).toBe(false);
@@ -218,24 +288,29 @@ describe('Five-Persona Policy Evaluation Runtime Tests (Task 10)', () => {
             expect(canViewFeature(vienTruongPersona, 'result-publications')).toBe(true);
             expect(canViewFeature(vienTruongPersona, 'academic-reports')).toBe(true);
             expect(canViewFeature(vienTruongPersona, 'project-oversight')).toBe(true);
+            expect(canViewFeature(vienTruongPersona, 'lecturer-institute')).toBe(true);
 
-            // Blocked from system administration
-            expect(canViewFeature(vienTruongPersona, 'users')).toBe(false);
+            // Blocked from system administration and council grading without council assignment
             expect(canViewFeature(vienTruongPersona, 'permissions')).toBe(false);
             expect(canViewFeature(vienTruongPersona, 'my-registration')).toBe(false);
+            expect(canViewFeature(vienTruongPersona, 'defense-grading')).toBe(false);
         });
 
-        it('QUAN_TRI_VIEN can view user and system administration, but not academic council features', () => {
+        it('QUAN_TRI_VIEN can view user and system administration, but not academic council or institute features', () => {
             expect(canViewFeature(quanTriVienPersona, 'users')).toBe(true);
             expect(canViewFeature(quanTriVienPersona, 'permissions')).toBe(true);
             expect(canViewFeature(quanTriVienPersona, 'announcements')).toBe(true);
             expect(canViewFeature(quanTriVienPersona, 'portal-content')).toBe(true);
             expect(canViewFeature(quanTriVienPersona, 'notifications')).toBe(true);
+            expect(canViewFeature(quanTriVienPersona, 'project-oversight')).toBe(true);
+            expect(canViewFeature(quanTriVienPersona, 'all-topics')).toBe(true);
             expect(canViewFeature(quanTriVienPersona, 'admin-dashboard')).toBe(true);
 
-            // Blocked from academic workflows without explicit capability
+            // Blocked from academic workflows, council grading, and institute governance
             expect(canViewFeature(quanTriVienPersona, 'defense-result-approvals')).toBe(false);
-            expect(canViewFeature(quanTriVienPersona, 'result-publications')).toBe(false);
+            expect(canViewFeature(quanTriVienPersona, 'defense-grading')).toBe(false);
+            expect(canViewFeature(quanTriVienPersona, 'outline-reviews')).toBe(false);
+            expect(canViewFeature(quanTriVienPersona, 'lecturer-institute')).toBe(false);
             expect(canViewFeature(quanTriVienPersona, 'my-registration')).toBe(false);
             expect(canViewFeature(quanTriVienPersona, 'my-topics')).toBe(false);
         });
@@ -279,18 +354,19 @@ describe('Five-Persona Policy Evaluation Runtime Tests (Task 10)', () => {
         });
 
         it('GIAO_VU action capabilities', () => {
-            expect(canPerformFeatureAction(giaoVuPersona, 'project-periods', 'manage')).toBe(true);
-            expect(canPerformFeatureAction(giaoVuPersona, 'project-enrollments', 'assignMentor')).toBe(true);
-            expect(canPerformFeatureAction(giaoVuPersona, 'project-enrollments', 'adjustMentor')).toBe(true);
             expect(canPerformFeatureAction(giaoVuPersona, 'project-enrollments', 'manageEnrollment')).toBe(true);
-            expect(canPerformFeatureAction(giaoVuPersona, 'all-topics', 'review')).toBe(true);
             expect(canPerformFeatureAction(giaoVuPersona, 'outline-councils', 'manage')).toBe(true);
             expect(canPerformFeatureAction(giaoVuPersona, 'defense-councils', 'manage')).toBe(true);
-            expect(canPerformFeatureAction(giaoVuPersona, 'defense-lock', 'lock')).toBe(true);
             expect(canPerformFeatureAction(giaoVuPersona, 'defense-lock', 'returnScorebook')).toBe(true);
             expect(canPerformFeatureAction(giaoVuPersona, 'rubric-config', 'manage')).toBe(true);
+            expect(canPerformFeatureAction(giaoVuPersona, 'project-oversight', 'manageArchiveWindow')).toBe(true);
+            expect(canPerformFeatureAction(giaoVuPersona, 'project-oversight', 'exportArchive')).toBe(true);
 
-            // GIAO_VU CANNOT approve or publish defense results
+            // GIAO_VU CANNOT review topics, lock rubric, resolve manual reviews, or approve/publish defense results
+            expect(canPerformFeatureAction(giaoVuPersona, 'all-topics', 'review')).toBe(false);
+            expect(canPerformFeatureAction(giaoVuPersona, 'rubric-config', 'lock')).toBe(false);
+            expect(canPerformFeatureAction(giaoVuPersona, 'defense-lock', 'lock')).toBe(false);
+            expect(canPerformFeatureAction(giaoVuPersona, 'project-oversight', 'resolveManualReview')).toBe(false);
             expect(canPerformFeatureAction(giaoVuPersona, 'defense-result-approvals', 'approve')).toBe(false);
             expect(canPerformFeatureAction(giaoVuPersona, 'result-publications', 'publish')).toBe(false);
 
@@ -302,6 +378,10 @@ describe('Five-Persona Policy Evaluation Runtime Tests (Task 10)', () => {
             expect(canPerformFeatureAction(vienTruongPersona, 'defense-result-approvals', 'approve')).toBe(true);
             expect(canPerformFeatureAction(vienTruongPersona, 'result-publications', 'publish')).toBe(true);
             expect(canPerformFeatureAction(vienTruongPersona, 'academic-reports', 'export')).toBe(true);
+            expect(canPerformFeatureAction(vienTruongPersona, 'rubric-config', 'lock')).toBe(true);
+            expect(canPerformFeatureAction(vienTruongPersona, 'project-oversight', 'resolveManualReview')).toBe(true);
+            expect(canPerformFeatureAction(vienTruongPersona, 'project-oversight', 'manageArchiveWindow')).toBe(true);
+            expect(canPerformFeatureAction(vienTruongPersona, 'project-oversight', 'exportArchive')).toBe(true);
 
             // VIEN_TRUONG CANNOT perform technical administrator user management
             expect(canPerformFeatureAction(vienTruongPersona, 'users', 'create')).toBe(false);
@@ -315,12 +395,16 @@ describe('Five-Persona Policy Evaluation Runtime Tests (Task 10)', () => {
             expect(canPerformFeatureAction(quanTriVienPersona, 'users', 'import')).toBe(true);
             expect(canPerformFeatureAction(quanTriVienPersona, 'permissions', 'manageGroups')).toBe(true);
             expect(canPerformFeatureAction(quanTriVienPersona, 'announcements', 'create')).toBe(true);
+            expect(canPerformFeatureAction(quanTriVienPersona, 'project-oversight', 'exportArchive')).toBe(true);
 
-            // Strictly NO technical admin bypass for academic approvals
+            // Strictly NO technical admin bypass for academic approvals, rubric lock, or manual review resolution
             expect(canPerformFeatureAction(quanTriVienPersona, 'defense-result-approvals', 'approve')).toBe(false);
             expect(canPerformFeatureAction(quanTriVienPersona, 'result-publications', 'publish')).toBe(false);
             expect(canPerformFeatureAction(quanTriVienPersona, 'outline-reviews', 'review')).toBe(false);
             expect(canPerformFeatureAction(quanTriVienPersona, 'defense-lock', 'lock')).toBe(false);
+            expect(canPerformFeatureAction(quanTriVienPersona, 'rubric-config', 'lock')).toBe(false);
+            expect(canPerformFeatureAction(quanTriVienPersona, 'all-topics', 'review')).toBe(false);
+            expect(canPerformFeatureAction(quanTriVienPersona, 'project-oversight', 'resolveManualReview')).toBe(false);
         });
     });
 
@@ -450,28 +534,34 @@ describe('Five-Persona Policy Evaluation Runtime Tests (Task 10)', () => {
             expect(allItems).not.toContain('permissions');
         });
 
-        it('QUAN_TRI_VIEN receives system administration items without academic governance', () => {
+        it('QUAN_TRI_VIEN receives system administration items without academic governance or grading', () => {
             const nav = getVisibleNavigation(quanTriVienPersona);
             const allItems = nav.flatMap((g) => g.items.map((i) => i.key));
             expect(allItems).toContain('users');
             expect(allItems).toContain('permissions');
             expect(allItems).toContain('portal-content');
+            expect(allItems).toContain('project-periods');
+            expect(allItems).toContain('project-oversight');
+            expect(allItems).toContain('all-topics');
             expect(allItems).not.toContain('defense-result-approvals');
-            expect(allItems).not.toContain('result-publications');
-            expect(allItems).not.toContain('project-periods');
+            expect(allItems).not.toContain('defense-grading');
+            expect(allItems).not.toContain('outline-reviews');
+            expect(allItems).not.toContain('lecturer-institute');
         });
     });
 
     describe('5. Task 2 Governance Workspace & PROD Dev-Tool Hiding', () => {
-        it('allows ADMIN with academic governance permissions to pass evaluatePolicy for /lecturer/institute', () => {
+        it('allows ADMIN with academic governance permissions to pass evaluatePolicy for /lecturer/institute but NOT /lecturer/grading or /lecturer/outline-evaluations', () => {
             const academicAdmin = {
                 id: 601,
                 role: 'ADMIN',
-                permissions: ['INSTITUTE_OPERATIONS_VIEW', 'ARCHIVE_ACADEMIC_AFFAIRS_REVIEW'],
+                permissions: ['INSTITUTE_OPERATIONS_VIEW', 'ARCHIVE_ACADEMIC_AFFAIRS_REVIEW', 'DEFENSE_COUNCIL_MANAGE', 'DEFENSE_SCORE_VIEW', 'OUTLINE_COUNCIL_MANAGE', 'OUTLINE_REVIEW'],
             };
 
             expect(evaluatePolicy(academicAdmin, FEATURE_POLICIES['lecturer-institute'])).toBe(true);
             expect(canViewFeature(academicAdmin, 'lecturer-institute')).toBe(true);
+            expect(evaluatePolicy(academicAdmin, FEATURE_POLICIES['defense-grading'])).toBe(false);
+            expect(evaluatePolicy(academicAdmin, FEATURE_POLICIES['outline-reviews'])).toBe(false);
 
             // Technical admin without institute governance perms stays blocked from /lecturer/institute
             const techAdmin = {

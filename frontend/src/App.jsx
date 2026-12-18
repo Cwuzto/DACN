@@ -291,8 +291,6 @@ function App() {
                                                 'VIEW_DEFENSE_RESULTS_APPROVAL',
                                                 'VIEW_DEFENSE_RESULT_APPROVALS',
                                                 'DEFENSE_RESULT_APPROVE',
-                                                'VIEW_DEFENSE_ASSIGNMENTS',
-                                                'VIEW_RESULT_PUBLICATIONS',
                                                 'RESULT_PUBLICATION_PUBLISH',
                                                 'VIEW_ACADEMIC_DELEGATIONS',
                                                 'ACADEMIC_DELEGATION_MANAGE',
