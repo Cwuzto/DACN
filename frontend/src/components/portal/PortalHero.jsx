@@ -10,6 +10,7 @@ import {
     DownOutlined,
 } from '@ant-design/icons';
 import { formatSemesterLabel } from '../../utils/semesterDisplay';
+import { getSafePortalUrl } from '../../utils/portalSafety';
 
 function AnimatedCounter({ value, delay = 0, duration = 750, suffix = '' }) {
     const target = Number.isFinite(Number(value)) ? Math.max(0, Math.round(Number(value))) : 0;
@@ -298,12 +299,46 @@ export default function PortalHero({
     };
 
     const handleScrollToRoadmap = () => {
+        if (onNavigateSection) {
+            onNavigateSection('roadmap');
+            return;
+        }
         const el = document.getElementById('roadmap');
         if (el) {
             el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+    };
+
+    const handleSecondaryAction = () => {
+        const rawHref = String(configuration?.secondaryCtaHref || '#roadmap').trim();
+        const safeHref = getSafePortalUrl(rawHref, { allowHash: true, allowRelative: true }) || '#roadmap';
+
+        if (safeHref.startsWith('#') && safeHref.length > 1) {
+            const targetId = safeHref.slice(1);
+            if (onNavigateSection) {
+                onNavigateSection(targetId);
+                return;
+            }
+            document.getElementById(targetId)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
             return;
         }
-        onNavigateSection?.('roadmap');
+
+        if (safeHref === '/login') {
+            handlePrimaryAction();
+            return;
+        }
+
+        if (/^https?:\/\//i.test(safeHref)) {
+            window.open(safeHref, '_blank', 'noopener,noreferrer');
+            return;
+        }
+
+        if (safeHref.startsWith('/')) {
+            window.location.assign(safeHref);
+            return;
+        }
+
+        handleScrollToRoadmap();
     };
 
     const primaryLabel = isAuthenticated && user
@@ -385,7 +420,7 @@ export default function PortalHero({
 
                                 <button
                                     type="button"
-                                    onClick={handleScrollToRoadmap}
+                                    onClick={handleSecondaryAction}
                                     className="portal-btn w-full sm:w-auto inline-flex items-center justify-center gap-2 min-h-[46px] px-5 py-2.5 rounded-xl bg-white/10 text-white border border-white/40 hover:bg-white/20 backdrop-blur-sm text-[14.5px] font-semibold cursor-pointer"
                                 >
                                     <span>{secondaryLabel}</span>

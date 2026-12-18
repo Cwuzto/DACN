@@ -114,9 +114,8 @@ async function createAbsenceRequest({ registrationId, reason, evidenceUrl, actor
         'DEFENSE_ABSENCE_REQUEST_CREATE',
         'DefenseAbsenceRequest',
         created.id,
-        null,
         { registrationId: regId, originalCouncilId: created.originalCouncilId },
-        req,
+        req?.ip || null,
     );
 
     if (registration.topic?.mentorId) {
@@ -262,9 +261,8 @@ async function approveExcusedAbsence({ id, reviewNote, actor, req = null }, opti
         'DEFENSE_ABSENCE_APPROVE_EXCUSED',
         'DefenseAbsenceRequest',
         absId,
-        { status: existing.status },
-        { status: 'APPROVED_EXCUSED', attendanceStatus: 'EXCUSED', reviewNote: trimmedNote },
-        req,
+        { previousStatus: existing.status, status: 'APPROVED_EXCUSED', attendanceStatus: 'EXCUSED', reviewNote: trimmedNote },
+        req?.ip || null,
     );
 
     const recipients = [
@@ -324,9 +322,8 @@ async function rejectAbsenceRequest({ id, reviewNote, actor, req = null }, optio
         'DEFENSE_ABSENCE_REJECT',
         'DefenseAbsenceRequest',
         absId,
-        { status: existing.status },
-        { status: 'REJECTED', reviewNote: trimmedNote },
-        req,
+        { previousStatus: existing.status, status: 'REJECTED', reviewNote: trimmedNote },
+        req?.ip || null,
     );
 
     await safeNotify(
@@ -448,9 +445,8 @@ async function assignSupplementaryCouncil({ id, supplementaryCouncilId, reviewNo
         'DEFENSE_ABSENCE_ASSIGN_SUPPLEMENTARY',
         'DefenseAbsenceRequest',
         absId,
-        { status: existing.status, originalCouncilId: existing.originalCouncilId },
-        { status: 'RESCHEDULED', supplementaryCouncilId: council.id, reviewNote: trimmedNote },
-        req,
+        { previousStatus: existing.status, originalCouncilId: existing.originalCouncilId, status: 'RESCHEDULED', supplementaryCouncilId: council.id, reviewNote: trimmedNote },
+        req?.ip || null,
     );
 
     const recipients = [

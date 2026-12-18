@@ -100,6 +100,8 @@ export const normalizeDefenseDossier = (data) => {
         bm05Record: source.linkedBm05 ? pick(source.linkedBm05, ['id', 'finalPdfFileUrl', 'signedAt', 'lockedAt']) : null,
         isWindowClosed: Boolean(source.isWindowClosed),
         isSoftDeadlinePast: Boolean(source.isSoftDeadlinePast),
+        postDefenseRevisions: Array.isArray(source.postDefenseRevisions) ? source.postDefenseRevisions : [],
+        hasUnconfirmedRevisions: Boolean(source.hasUnconfirmedRevisions),
         missingTypes: DOCUMENT_TYPES.filter(type => !currentFiles[type]),
     };
 };

@@ -72,7 +72,7 @@ export default function ArchiveBulkExportModal({
             notifiedTerminalKeyRef.current = null;
             setSubmitting(false);
         }
-    }, [open, defaultScope, councilId, selectedRegistrationIds.length]);
+    }, [open, defaultScope, defaultStatusFilter, councilId, selectedRegistrationIds.length]);
 
     const activeJobId = initialAsyncJob?.jobId || initialAsyncJob?.id || null;
 

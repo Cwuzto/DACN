@@ -154,7 +154,7 @@ export default function AdministrativeDecisionsTab({
     const handleOpenSignedPdfPreview = async (record) => {
         if (!record?.signedPdfAssetId) return;
         try {
-            const url = await resolveGovernedAssetUrl(record.signedPdfAssetId, { inline: true });
+            const url = await resolveGovernedAssetUrl({ assetId: record.signedPdfAssetId, inline: true });
             if (!url) {
                 message.error('Không thể lấy đường dẫn xem bản scan PDF.');
                 return;

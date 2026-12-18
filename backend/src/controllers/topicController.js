@@ -323,7 +323,9 @@ const createTopic = async (req, res, next) => {
             const existingReg = await prisma.topicRegistration.findUnique({
                 where: { studentId_semesterId: { studentId: userId, semesterId: semesterIdInt } },
             });
-            if (existingReg && existingReg.status !== 'REJECTED' && !(regAccess.mode === 'ASSIGNED_GRACE' && existingReg.status === 'WITHDRAWN')) {
+            const canReproposeAfterWithdrawn = existingReg?.status === 'WITHDRAWN'
+                && (!existingReg.decisionIssuedAt || regAccess.mode === 'ASSIGNED_GRACE');
+            if (existingReg && existingReg.status !== 'REJECTED' && !canReproposeAfterWithdrawn) {
                 return res.status(400).json({
                     success: false,
                     message: 'Bạn đã đăng ký một đề tài trong học kỳ này, không thể đề xuất thêm đề tài mới.',
@@ -885,10 +887,14 @@ const changeTopicStatus = async (req, res, next) => {
                     const hasReg = await tx.topicRegistration.findUnique({
                         where: { studentId_semesterId: { studentId: proposer.id, semesterId: existing.semesterId } },
                     });
-                    if (hasReg && isAssignedGraceProposal && ['REJECTED', 'WITHDRAWN'].includes(hasReg.status)) {
-                        await tx.topicRegistration.delete({ where: { id: hasReg.id } });
-                    }
-                    if (!hasReg || (isAssignedGraceProposal && ['REJECTED', 'WITHDRAWN'].includes(hasReg.status))) {
+                    const canReplaceExistingReg = Boolean(
+                        hasReg
+                        && (
+                            hasReg.status === 'REJECTED'
+                            || (hasReg.status === 'WITHDRAWN' && (isAssignedGraceProposal || !hasReg.decisionIssuedAt))
+                        ),
+                    );
+                    if (!hasReg || canReplaceExistingReg) {
                         let activePolicy = null;
                         if (tx.periodWorkflowPolicyVersion?.findFirst) {
                             activePolicy = await tx.periodWorkflowPolicyVersion.findFirst({
@@ -903,17 +909,32 @@ const changeTopicStatus = async (req, res, next) => {
                             }
                         }
 
-                        await tx.topicRegistration.create({
-                            data: {
-                                topicId: existing.id,
-                                studentId: proposer.id,
-                                semesterId: existing.semesterId,
-                                status: 'APPROVED',
-                                assignmentStatus: 'ACTIVE',
-                                effectiveAt: new Date(),
-                                periodPolicyVersionId: activePolicy?.id || null,
-                            },
-                        });
+                        if (canReplaceExistingReg) {
+                            await tx.topicRegistration.update({
+                                where: { id: hasReg.id },
+                                data: {
+                                    topicId: existing.id,
+                                    status: 'APPROVED',
+                                    assignmentStatus: 'ACTIVE',
+                                    effectiveAt: new Date(),
+                                    periodPolicyVersionId: activePolicy?.id || null,
+                                    rejectReason: null,
+                                    stateVersion: { increment: 1 },
+                                },
+                            });
+                        } else {
+                            await tx.topicRegistration.create({
+                                data: {
+                                    topicId: existing.id,
+                                    studentId: proposer.id,
+                                    semesterId: existing.semesterId,
+                                    status: 'APPROVED',
+                                    assignmentStatus: 'ACTIVE',
+                                    effectiveAt: new Date(),
+                                    periodPolicyVersionId: activePolicy?.id || null,
+                                },
+                            });
+                        }
                     }
 
                     if (tx.studentAdvisorAssignment?.updateMany) {

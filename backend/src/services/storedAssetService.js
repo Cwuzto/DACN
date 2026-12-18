@@ -361,6 +361,20 @@ class StoredAssetService {
 
         if (!actor) return;
 
+        if (normalizedType === STORED_DOCUMENT_TYPES.ASSIGNMENT_DECISION) {
+            const canUploadDecision = hasAnyCapability(actor, [
+                PERMISSIONS.ADMINISTRATIVE_DECISION_ISSUE,
+                PERMISSIONS.PROJECT_ASSIGNMENT_PUBLISH,
+            ]);
+            if (!canUploadDecision) {
+                throw new StoredAssetServiceError(
+                    'Không có quyền tải lên tệp Quyết định hành chính.',
+                    'FORBIDDEN',
+                    403
+                );
+            }
+        }
+
         if (normalizedType.startsWith('PORTAL_')) {
             const canManagePortal = hasAnyCapability(actor, [
                 PERMISSIONS.PORTAL_CONTENT_MANAGE,
@@ -1077,11 +1091,12 @@ class StoredAssetService {
         });
 
         const bucketName = mapEnumToBucket(asset.bucket);
+        const allowInline = Boolean(inline) && asset.detectedMime === 'application/pdf';
         const signed = await this.storageAdapter.createSignedUrl({
             bucket: bucketName,
             objectKey: asset.objectKey,
             expiresInSeconds: 600,
-            ...(inline ? {} : { download: downloadFileName }),
+            ...(allowInline ? {} : { download: downloadFileName }),
         });
 
         const numericActorId = actor?.id && Number.isInteger(Number(actor.id)) ? Number(actor.id) : null;

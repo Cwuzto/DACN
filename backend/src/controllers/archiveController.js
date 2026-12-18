@@ -1172,6 +1172,25 @@ const uploadDocumentVersion = async (req, res, next) => {
                 code: 'FILE_REQUIRED',
                 message: 'Vui lòng cung cấp assetId hoặc fileUrl của tài liệu.',
             });
+        } else if (!assetId && fileUrl) {
+            const trimmedUrl = String(fileUrl).trim();
+            let isSafeFileUrl = trimmedUrl.startsWith('/api/assets/') || trimmedUrl.startsWith('/uploads/');
+            if (!isSafeFileUrl) {
+                try {
+                    const parsed = new URL(trimmedUrl);
+                    isSafeFileUrl = parsed.protocol === 'https:';
+                } catch (_) {
+                    isSafeFileUrl = false;
+                }
+            }
+            if (!isSafeFileUrl) {
+                return res.status(400).json({
+                    success: false,
+                    code: 'INVALID_FILE_URL',
+                    message: 'Đường dẫn tệp không hợp lệ (chỉ chấp nhận URL HTTPS hoặc tài sản hệ thống).',
+                });
+            }
+            finalFileUrl = trimmedUrl;
         } else if (assetId) {
             let asset;
             try {
@@ -1862,7 +1881,8 @@ module.exports = {
                 councilId: councilId ? parseInt(councilId, 10) : undefined,
                 includeUnsubmitted: true,
                 paginate: false,
-            }, { user: req.user });
+                user: req.user,
+            });
 
             const incompleteStatuses = new Set([
                 'NOT_SUBMITTED',

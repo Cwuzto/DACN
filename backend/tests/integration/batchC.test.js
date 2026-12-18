@@ -198,6 +198,35 @@ describe('Batch C — Auto decision number, Signed PDF, Room/Slot conflict, Scor
         expect(computeScoreDiscrepancy([{ finalScore: 8.0 }]).hasWarning).toBe(false);
     });
 
+    it('POST /api/administrative-decisions/:id/signed-pdf rejects REVOKED decisions with 409', async () => {
+        prisma.administrativeDecision.findUnique.mockResolvedValue({
+            id: 51,
+            status: 'REVOKED',
+            signedPdfAssetId: null,
+        });
+
+        const res = await request(app)
+            .post('/api/administrative-decisions/51/signed-pdf')
+            .set('Authorization', `Bearer ${makeToken(DEAN_USER)}`)
+            .send({ assetId: 'asset-pdf-1' });
+
+        expect(res.status).toBe(409);
+        expect(res.body.success).toBe(false);
+    });
+
+    it('storedAssetService._assertIngestAuthorization blocks STUDENT from uploading ASSIGNMENT_DECISION', async () => {
+        const { storedAssetService } = require('../../src/services/storedAssetService');
+        const studentActor = buildUser({ id: 99, role: 'STUDENT', groupCode: 'SYSTEM_STUDENT_BASE', permissions: groupPerms('SYSTEM_STUDENT_BASE') });
+
+        await expect(
+            storedAssetService._assertIngestAuthorization({
+                documentType: 'ASSIGNMENT_DECISION',
+                resourceContext: {},
+                actor: studentActor,
+            }),
+        ).rejects.toMatchObject({ statusCode: 403, code: 'FORBIDDEN' });
+    });
+
     it('RBAC alignment: GIAO_VU has oversight/directory/defense view without final VIEN_TRUONG approvals', () => {
         const giaoVuPerms = groupPerms('GIAO_VU');
         const deanPerms = groupPerms('VIEN_TRUONG');

@@ -143,6 +143,7 @@ const findScheduleWarnings = async (tx, { semesterId, councilId, defenseDate, lo
     if (lecturerIds?.length) {
         const conflictingMembers = await tx.councilMember.findMany({
             where: {
+                isActive: true,
                 lecturerId: { in: lecturerIds },
                 council: {
                     semesterId,

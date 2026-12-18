@@ -195,6 +195,7 @@ export default function LecturerGradingSheetPage() {
         setFallbackDossier(null);
         setTitleExpanded(false);
         setFocusGroupRequest(null);
+        setScoreDiscrepancy(null);
         setPdfPreview({ open: false, url: '', title: 'Xem trước tài liệu PDF' });
     }, [registrationId]);
 
@@ -835,7 +836,7 @@ export default function LecturerGradingSheetPage() {
                     <Alert
                         type="warning"
                         showIcon
-                        message="Cảnh báo lệch điểm giữa các thành viên Hội đồng"
+                        title="Cảnh báo lệch điểm giữa các thành viên Hội đồng"
                         description={`Chênh lệch điểm hiện tại là ${Number(scoreDiscrepancy.delta).toFixed(2)} điểm (ngưỡng quy chế >= ${scoreDiscrepancy.threshold ?? 1.5} điểm, thấp nhất ${scoreDiscrepancy.minScore} – cao nhất ${scoreDiscrepancy.maxScore}). Hội đồng cần trao đổi thống nhất trước khi khóa sổ điểm.`}
                     />
                 )}

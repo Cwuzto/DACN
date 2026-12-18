@@ -291,32 +291,66 @@ async function issueDecision({
         };
     }
 
-    const created = await db.administrativeDecision.create({
-        data: {
-            semesterId: semId,
-            councilId: resolvedCouncilId,
-            decisionType,
-            decisionNumber: trimmedNumber,
-            title: trimmedTitle,
-            signedDate: parsedSignedDate,
-            signerName: String(signerName || actor.fullName || 'Viện trưởng').trim(),
-            signerTitle: String(signerTitle || 'VIỆN TRƯỞNG').trim(),
-            preambleText: String(preambleText || '').trim() || null,
-            bodySnapshot,
-            status: 'ISSUED',
-            issuedById: actor.id,
-        },
-        include: DECISION_INCLUDE,
-    });
+    const wasAutoNumber = !String(decisionNumber || '').trim();
+    let created;
+    try {
+        created = await db.administrativeDecision.create({
+            data: {
+                semesterId: semId,
+                councilId: resolvedCouncilId,
+                decisionType,
+                decisionNumber: trimmedNumber,
+                title: trimmedTitle,
+                signedDate: parsedSignedDate,
+                signerName: String(signerName || actor.fullName || 'Viện trưởng').trim(),
+                signerTitle: String(signerTitle || 'VIỆN TRƯỞNG').trim(),
+                preambleText: String(preambleText || '').trim() || null,
+                bodySnapshot,
+                status: 'ISSUED',
+                issuedById: actor.id,
+            },
+            include: DECISION_INCLUDE,
+        });
+    } catch (err) {
+        if (err?.code === 'P2002') {
+            if (wasAutoNumber) {
+                const retrySuggestion = await suggestNextDecisionNumber(
+                    { semesterId: semId, decisionType, signedDate: parsedSignedDate },
+                    { db },
+                );
+                trimmedNumber = retrySuggestion.decisionNumber;
+                created = await db.administrativeDecision.create({
+                    data: {
+                        semesterId: semId,
+                        councilId: resolvedCouncilId,
+                        decisionType,
+                        decisionNumber: trimmedNumber,
+                        title: trimmedTitle,
+                        signedDate: parsedSignedDate,
+                        signerName: String(signerName || actor.fullName || 'Viện trưởng').trim(),
+                        signerTitle: String(signerTitle || 'VIỆN TRƯỞNG').trim(),
+                        preambleText: String(preambleText || '').trim() || null,
+                        bodySnapshot,
+                        status: 'ISSUED',
+                        issuedById: actor.id,
+                    },
+                    include: DECISION_INCLUDE,
+                });
+            } else {
+                throw new ConflictError(`Số quyết định "${trimmedNumber}" đã tồn tại.`);
+            }
+        } else {
+            throw err;
+        }
+    }
 
     await auditLog(
         actor.id,
         'ADMINISTRATIVE_DECISION_ISSUE',
         'AdministrativeDecision',
         created.id,
-        null,
         { decisionNumber: trimmedNumber, decisionType, semesterId: semId, councilId: resolvedCouncilId },
-        req,
+        req?.ip || null,
     );
 
     return serializeDecision(created);
@@ -354,9 +388,8 @@ async function revokeDecision({ id, revokeReason, actor, req = null }, options =
         'ADMINISTRATIVE_DECISION_REVOKE',
         'AdministrativeDecision',
         decId,
-        { status: existing.status },
-        { status: 'REVOKED', revokeReason: trimmedReason },
-        req,
+        { previousStatus: existing.status, status: 'REVOKED', revokeReason: trimmedReason },
+        req?.ip || null,
     );
 
     return serializeDecision(updated);
@@ -377,6 +410,9 @@ async function attachSignedPdf({ id, assetId, actor, req = null }, options = {})
 
     const existing = await db.administrativeDecision.findUnique({ where: { id: decId } });
     if (!existing) throw new NotFoundError('Không tìm thấy Quyết định hành chính.');
+    if (existing.status !== 'ISSUED') {
+        throw new ConflictError('Chỉ có thể đính kèm bản scan PDF cho Quyết định đang ở trạng thái đã ban hành.');
+    }
 
     const verifiedAsset = await assetService.assertAssetAccess({
         assetId: trimmedAssetId,
@@ -400,9 +436,8 @@ async function attachSignedPdf({ id, assetId, actor, req = null }, options = {})
         'ADMINISTRATIVE_DECISION_UPLOAD_SIGNED_PDF',
         'AdministrativeDecision',
         decId,
-        { signedPdfAssetId: existing.signedPdfAssetId || null },
-        { signedPdfAssetId: verifiedAsset.id },
-        req,
+        { previousSignedPdfAssetId: existing.signedPdfAssetId || null, signedPdfAssetId: verifiedAsset.id },
+        req?.ip || null,
     );
 
     return serializeDecision(updated);

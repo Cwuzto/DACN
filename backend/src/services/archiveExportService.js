@@ -759,7 +759,7 @@ async function processArchiveExportJob(jobId, options = {}) {
             objectKey,
             data: zipBuffer,
             contentType: 'application/zip',
-            upsert: false,
+            upsert: true,
         });
 
         const assetId = crypto.randomUUID();
@@ -1131,15 +1131,32 @@ async function retryArchiveExportJob({ jobId, user }, options = {}) {
     }
 
     const nextExpiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000);
-    const updated = await db.archiveExportJob.update({
-        where: { id: job.id },
-        data: {
-            status: 'PENDING',
-            processedItems: 0,
-            errorMessage: null,
-            expiresAt: nextExpiresAt,
-        },
-    });
+    if (typeof db.archiveExportJob.updateMany === 'function') {
+        const claimed = await db.archiveExportJob.updateMany({
+            where: { id: job.id, status: 'FAILED' },
+            data: {
+                status: 'PENDING',
+                processedItems: 0,
+                errorMessage: null,
+                expiresAt: nextExpiresAt,
+            },
+        });
+        if (!claimed || claimed.count === 0) {
+            throw new WorkflowTransitionError('INVALID_JOB_STATUS_FOR_RETRY', 409, 'Tác vụ xuất ZIP đã được xử lý hoặc không còn ở trạng thái lỗi (FAILED).');
+        }
+    }
+
+    const updated = typeof db.archiveExportJob.updateMany === 'function'
+        ? (await db.archiveExportJob.findUnique({ where: { id: job.id } }))
+        : await db.archiveExportJob.update({
+            where: { id: job.id },
+            data: {
+                status: 'PENDING',
+                processedItems: 0,
+                errorMessage: null,
+                expiresAt: nextExpiresAt,
+            },
+        });
 
     enqueueArchiveExportJob(job.id, {
         db,

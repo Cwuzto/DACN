@@ -112,9 +112,8 @@ async function createGradeAppeal({ registrationId, reason, evidenceUrl, actor, r
         'DEFENSE_GRADE_APPEAL_CREATE',
         'DefenseGradeAppeal',
         created.id,
-        null,
         { registrationId: regId, publishedScoreSnapshot: scoreSnapshot },
-        req,
+        req?.ip || null,
     );
 
     if (registration.topic?.mentorId) {
@@ -226,9 +225,8 @@ async function recordAcademicReview({ id, note, actor, req = null }, options = {
         'DEFENSE_GRADE_APPEAL_ACADEMIC_REVIEW',
         'DefenseGradeAppeal',
         appealId,
-        { status: existing.status },
-        { status: 'UNDER_REVIEW', academicAffairsNote: trimmedNote },
-        req,
+        { previousStatus: existing.status, status: 'UNDER_REVIEW', academicAffairsNote: trimmedNote },
+        req?.ip || null,
     );
 
     return updated;
@@ -282,9 +280,8 @@ async function decideGradeAppeal({ id, decision, finalDecisionNote, actor, req =
             'DEFENSE_GRADE_APPEAL_REJECT',
             'DefenseGradeAppeal',
             appealId,
-            { status: existing.status },
-            { status: 'REJECTED', finalDecisionNote: trimmedNote },
-            req,
+            { previousStatus: existing.status, status: 'REJECTED', finalDecisionNote: trimmedNote },
+            req?.ip || null,
         );
 
         await safeNotify(
@@ -338,9 +335,8 @@ async function decideGradeAppeal({ id, decision, finalDecisionNote, actor, req =
         'DEFENSE_GRADE_APPEAL_APPROVE_REGRADE',
         'DefenseGradeAppeal',
         appealId,
-        { status: existing.status },
-        { status: 'APPROVED_REGRADE', finalDecisionNote: trimmedNote },
-        req,
+        { previousStatus: existing.status, status: 'APPROVED_REGRADE', finalDecisionNote: trimmedNote },
+        req?.ip || null,
     );
 
     const recipients = [
@@ -459,7 +455,7 @@ async function resolveGradeAppeal({ id, updatedScoreSnapshot, finalDecisionNote,
                     where: { registrationId: existing.registrationId },
                     create: {
                         registrationId: existing.registrationId,
-                        status: 'NOT_SUBMITTED',
+                        status: 'ARCHIVE_INCOMPLETE',
                         windowClosesAt,
                         windowClosedAt: null,
                     },
@@ -469,6 +465,22 @@ async function resolveGradeAppeal({ id, updatedScoreSnapshot, finalDecisionNote,
                     },
                 });
             }
+        } else if (existing.registration?.defenseResult && tx.defenseResult?.update) {
+            await tx.defenseResult.update({
+                where: { registrationId: existing.registrationId },
+                data: {
+                    scoreLocked: true,
+                    lockedAt: now,
+                    lockedBy: actor.id,
+                },
+            });
+        }
+
+        if (tx.defenseMemberScore?.updateMany) {
+            await tx.defenseMemberScore.updateMany({
+                where: { registrationId: existing.registrationId, isEffective: true },
+                data: { scoreLocked: true },
+            });
         }
 
         return tx.defenseGradeAppeal.update({
@@ -489,9 +501,8 @@ async function resolveGradeAppeal({ id, updatedScoreSnapshot, finalDecisionNote,
         'DEFENSE_GRADE_APPEAL_RESOLVE',
         'DefenseGradeAppeal',
         appealId,
-        { status: existing.status },
-        { status: 'RESOLVED', updatedScoreSnapshot: parsedScore },
-        req,
+        { previousStatus: existing.status, status: 'RESOLVED', updatedScoreSnapshot: parsedScore },
+        req?.ip || null,
     );
 
     await safeNotify(

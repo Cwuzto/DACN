@@ -1,6 +1,6 @@
 import { Upload } from 'tus-js-client';
 import api from './api.js';
-import { extractAssetIdFromUrl, openSafeExternalUrl } from '../utils/portalSafety.js';
+import { extractAssetIdFromUrl, getSafeAttachmentUrl, openSafeExternalUrl } from '../utils/portalSafety.js';
 
 export const TUS_THRESHOLD_BYTES = 6291456; // 6 MB
 export const MAX_UPLOAD_BYTES = 52428800; // 50 MB
@@ -205,7 +205,7 @@ export async function resolveGovernedAssetUrl({ assetId = null, fileUrl = null, 
             const dl = await getAssetDownloadUrl(resolvedAssetId, { inline });
             const targetUrl = dl?.downloadUrl || dl?.url;
             if (targetUrl) {
-                return targetUrl;
+                return getSafeAttachmentUrl(targetUrl);
             }
         } catch (err) {
             if (!fileUrl || extractAssetIdFromUrl(fileUrl)) {
@@ -213,7 +213,7 @@ export async function resolveGovernedAssetUrl({ assetId = null, fileUrl = null, 
             }
         }
     }
-    return fileUrl || null;
+    return fileUrl ? getSafeAttachmentUrl(fileUrl) : null;
 }
 
 /**

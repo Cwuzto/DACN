@@ -30,6 +30,7 @@ import {
 import { useQueryClient } from '@tanstack/react-query';
 import archiveService from '../../services/archiveService';
 import { openGovernedAsset, uploadGovernedAsset } from '../../services/resumableUploadService';
+import { openSafeExternalUrl } from '../../utils/portalSafety';
 import {
     useDefenseDossier,
     useStudentArchive,
@@ -497,7 +498,7 @@ export default function ArchiveSubmissionModal({
                                     size="small"
                                     type="link"
                                     icon={<ExportOutlined />}
-                                    onClick={() => window.open(latestDoc.demoVideoExternalUrl || latestDoc.fileUrl, '_blank', 'noopener,noreferrer')}
+                                    onClick={() => openSafeExternalUrl(latestDoc.demoVideoExternalUrl || latestDoc.fileUrl)}
                                     className="p-0 text-xs min-h-[36px] sm:min-h-0"
                                 >
                                     Mở link video
@@ -785,7 +786,7 @@ export default function ArchiveSubmissionModal({
                                             size="small"
                                             type="link"
                                             icon={<ExportOutlined />}
-                                            onClick={() => window.open(existingSourceCodeUrl, '_blank', 'noopener,noreferrer')}
+                                            onClick={() => openSafeExternalUrl(existingSourceCodeUrl)}
                                             className="p-0 text-xs min-h-[36px] sm:min-h-0"
                                         >
                                             Mở đường dẫn mã nguồn

@@ -522,7 +522,7 @@ async function closeArchiveWindowAtDay15(registrationId, options = {}) {
     return runWithTx(options.tx, async (tx) => {
         const registration = await tx.topicRegistration.findUnique({
             where: { id: parsedRegId },
-            include: { defenseCouncil: true },
+            include: { defenseCouncil: true, archive: true },
         });
 
         if (!registration) {
@@ -532,6 +532,8 @@ async function closeArchiveWindowAtDay15(registrationId, options = {}) {
         let closureTime;
         if (options.closedAt) {
             closureTime = options.closedAt instanceof Date ? options.closedAt : new Date(options.closedAt);
+        } else if (registration.archive?.windowClosesAt) {
+            closureTime = new Date(registration.archive.windowClosesAt);
         } else if (registration.defenseCouncil?.defenseDate) {
             const windows = computeDefenseTimeWindows(registration.defenseCouncil.defenseDate);
             closureTime = windows.windowClosesAt;

@@ -193,10 +193,11 @@ const registerTopic = async (req, res, next) => {
                     where: { studentId_semesterId: { studentId, semesterId: semesterIdInt } },
                 });
 
+                let replaceableReg = null;
                 if (existingReg) {
                     const canReplaceWithdrawn = existingReg.status === 'WITHDRAWN' && !existingReg.decisionIssuedAt;
                     if (existingReg.status === 'REJECTED' || canReplaceWithdrawn) {
-                        await tx.topicRegistration.delete({ where: { id: existingReg.id } });
+                        replaceableReg = existingReg;
                     } else {
                         throw createHttpError(
                             400,
@@ -373,26 +374,57 @@ const registerTopic = async (req, res, next) => {
                     throw createHttpError(400, message, 'MENTOR_WORKLOAD_EXCEEDED');
                 }
 
-                const created = await tx.topicRegistration.create({
-                    data: {
-                        topicId: topicIdInt,
-                        studentId,
-                        semesterId: semesterIdInt,
-                        status: 'PENDING',
-                        assignmentStatus: 'ACTIVE',
-                        effectiveAt: new Date(),
-                        periodPolicyVersionId: activePolicy.id,
-                    },
-                    include: {
-                        topic: {
-                            select: {
-                                title: true,
-                                mentor: { select: { fullName: true } },
-                                projectCatalog: { select: { id: true, name: true } },
-                            },
+                const registrationInclude = {
+                    topic: {
+                        select: {
+                            title: true,
+                            mentor: { select: { fullName: true } },
+                            projectCatalog: { select: { id: true, name: true } },
                         },
                     },
-                });
+                };
+
+                const created = replaceableReg
+                    ? await tx.topicRegistration.update({
+                        where: { id: replaceableReg.id },
+                        data: {
+                            topicId: topicIdInt,
+                            status: 'PENDING',
+                            assignmentStatus: 'ACTIVE',
+                            effectiveAt: new Date(),
+                            periodPolicyVersionId: activePolicy.id,
+                            rejectReason: null,
+                            stateVersion: { increment: 1 },
+                        },
+                        include: registrationInclude,
+                    })
+                    : await tx.topicRegistration.create({
+                        data: {
+                            topicId: topicIdInt,
+                            studentId,
+                            semesterId: semesterIdInt,
+                            status: 'PENDING',
+                            assignmentStatus: 'ACTIVE',
+                            effectiveAt: new Date(),
+                            periodPolicyVersionId: activePolicy.id,
+                        },
+                        include: registrationInclude,
+                    });
+
+                if (replaceableReg && tx.registrationStateHistory?.create) {
+                    const prevVersion = replaceableReg.stateVersion || 0;
+                    await tx.registrationStateHistory.create({
+                        data: {
+                            registrationId: created.id,
+                            fromStatus: replaceableReg.status,
+                            toStatus: 'PENDING',
+                            fromStateVersion: prevVersion,
+                            toStateVersion: prevVersion + 1,
+                            actorId: studentId,
+                            reason: 'Sinh viên đăng ký lại đề tài mới sau khi bị từ chối hoặc hủy trước quyết định giao',
+                        },
+                    });
+                }
 
                 // Chuyển các đề tài do sinh viên này tự đề xuất đang chờ duyệt trong cùng đợt sang trạng thái CANCELLED (lưu lịch sử)
                 if (tx.topic?.updateMany) {

@@ -77,6 +77,7 @@ export default function ArchiveRepositoryTab({
     const canExport = permissions?.canExport !== false;
     const canRemind = Boolean(
         permissions?.canReviewAcademicAffairs
+        || permissions?.canManageArchiveWindow
         || permissions?.canManageWindow
         || permissions?.canSignCertificate,
     );
