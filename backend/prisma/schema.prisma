@@ -151,6 +151,8 @@ model User {
   reviewedArchiveMentors          ProjectArchive[]              @relation("ArchiveMentorReviewer")
   reviewedArchiveAcademicAffairs  ProjectArchive[]              @relation("ArchiveAcademicAffairsReviewer")
   signedArchiveCertificates       ProjectArchive[]              @relation("ArchiveCertificateSigner")
+  reopenedArchives                ProjectArchive[]              @relation("ArchiveWindowReopener")
+  archiveExportJobs               ArchiveExportJob[]            @relation("ArchiveExportRequester")
   adjustedDefenseSchedules        DefenseScheduleAdjustmentLog[] @relation("DefenseScheduleAdjuster")
   uploadedDefenseDocuments        DefenseDocumentVersion[]      @relation("DefenseDocUploader")
   returnedDefenseScoreBooks       DefenseScoreBookReturnLog[]   @relation("DefenseScoreBookReturner")
@@ -228,6 +230,7 @@ model Semester {
   topicAssignmentDecisions TopicAssignmentDecision[]
   registrations          TopicRegistration[]
   storedAssets           StoredAsset[]
+  archiveExportJobs      ArchiveExportJob[]
 
   @@map("semesters")
 }
@@ -626,6 +629,10 @@ model ProjectArchive {
   defenseSnapshotAt              DateTime?                 @map("defense_snapshot_at")
   windowClosesAt                 DateTime?                 @map("window_closes_at")
   windowClosedAt                 DateTime?                 @map("window_closed_at")
+  windowReopenedCount            Int                       @default(0) @map("window_reopened_count")
+  windowReopenedById             Int?                      @map("window_reopened_by_id")
+  windowReopenedAt               DateTime?                 @map("window_reopened_at")
+  windowReopenReason             String?                   @map("window_reopen_reason") @db.Text
   mentorReviewStatus             ArchiveReviewStageStatus  @default(PENDING) @map("mentor_review_status")
   mentorReviewedById             Int?                      @map("mentor_reviewed_by_id")
   mentorReviewedAt               DateTime?                 @map("mentor_reviewed_at")
@@ -664,6 +671,7 @@ model ProjectArchive {
   mentorReviewedBy            User?                     @relation("ArchiveMentorReviewer", fields: [mentorReviewedById], references: [id])
   academicAffairsReviewedBy   User?                     @relation("ArchiveAcademicAffairsReviewer", fields: [academicAffairsReviewedById], references: [id])
   certificateSignedBy         User?                     @relation("ArchiveCertificateSigner", fields: [certificateSignedById], references: [id])
+  windowReopenedBy            User?                     @relation("ArchiveWindowReopener", fields: [windowReopenedById], references: [id], onDelete: SetNull)
   documentVersions            DefenseDocumentVersion[]
 
   @@index([registrationId, phase])
@@ -752,6 +760,7 @@ model Council {
   bm01Evaluations            BM01Evaluation[]
   scheduleAdjustmentLogs     DefenseScheduleAdjustmentLog[]
   scoreBookReturnLogs        DefenseScoreBookReturnLog[]
+  archiveExportJobs          ArchiveExportJob[]
 
   @@map("councils")
 }
@@ -2227,6 +2236,7 @@ enum StoredDocumentType {
   PORTAL_IMAGE
   PORTAL_DOCUMENT
   PORTAL_TEMPLATE
+  ARCHIVE_EXPORT_ZIP
 }
 
 enum AssetUploadTransport {
@@ -2300,6 +2310,7 @@ model StoredAsset {
   defenseDocumentVersions DefenseDocumentVersion[] @relation("DefenseDocumentVersionAsset")
   announcements     PublicAnnouncement[]       @relation("AnnouncementFileAsset")
   portalRevisionAssets PortalContentRevisionAsset[]
+  archiveExportResults ArchiveExportJob[]        @relation("ArchiveExportResultAsset")
 
   @@unique([bucket, objectKey])
   @@index([ownerUserId])
@@ -2441,6 +2452,48 @@ model SemesterOptOutRequest {
   @@index([semesterId, status])
   @@index([studentId, semesterId, status])
   @@map("semester_opt_out_requests")
+}
+
+enum ArchiveExportJobStatus {
+  PENDING
+  RUNNING
+  COMPLETED
+  FAILED
+  EXPIRED
+}
+
+enum ArchiveExportScope {
+  SINGLE
+  SELECTED
+  COUNCIL
+  SEMESTER
+}
+
+model ArchiveExportJob {
+  id             String                 @id @default(uuid())
+  semesterId     Int?                   @map("semester_id")
+  councilId      Int?                   @map("council_id")
+  requestedById  Int                    @map("requested_by_id")
+  scope          ArchiveExportScope
+  filterPayload  Json                   @map("filter_payload")
+  status         ArchiveExportJobStatus @default(PENDING)
+  totalItems     Int                    @default(0) @map("total_items")
+  processedItems Int                    @default(0) @map("processed_items")
+  fileSizeBytes  BigInt?                @map("file_size_bytes")
+  resultAssetId  String?                @map("result_asset_id")
+  errorMessage   String?                @map("error_message") @db.Text
+  expiresAt      DateTime               @map("expires_at")
+  createdAt      DateTime               @default(now()) @map("created_at")
+  completedAt    DateTime?              @map("completed_at")
+
+  semester    Semester?    @relation(fields: [semesterId], references: [id], onDelete: SetNull)
+  council     Council?     @relation(fields: [councilId], references: [id], onDelete: SetNull)
+  requestedBy User         @relation("ArchiveExportRequester", fields: [requestedById], references: [id], onDelete: Cascade)
+  resultAsset StoredAsset? @relation("ArchiveExportResultAsset", fields: [resultAssetId], references: [id], onDelete: SetNull)
+
+  @@index([requestedById, createdAt])
+  @@index([status, expiresAt])
+  @@map("archive_export_jobs")
 }
 
 
