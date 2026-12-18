@@ -79,6 +79,8 @@ import ArchiveRepositoryTab from '../../components/archive/ArchiveRepositoryTab'
 import MentorTransferModal from '../../components/admin/MentorTransferModal';
 import DeadlineExtensionsTab from '../../components/oversight/DeadlineExtensionsTab';
 import PostDecisionWithdrawalsTab from '../../components/oversight/PostDecisionWithdrawalsTab';
+import DefenseAbsencesTab from '../../components/oversight/DefenseAbsencesTab';
+import GradeAppealsTab from '../../components/oversight/GradeAppealsTab';
 import {
     useManualReviewCases,
     useCheckpointAppeals,
@@ -233,6 +235,10 @@ function ProjectOversightPage() {
     const canAcademicAffairsWithdrawal = effectiveArchivePermissions.has('DEADLINE_EXTENSION_MANAGE')
         || effectiveArchivePermissions.has('POST_DECISION_WITHDRAWAL_APPROVE');
     const canFinalApproveWithdrawal = effectiveArchivePermissions.has('POST_DECISION_WITHDRAWAL_APPROVE');
+    const canManageDefenseAbsence = effectiveArchivePermissions.has('DEFENSE_ABSENCE_MANAGE');
+    const canAcademicReviewGradeAppeal = effectiveArchivePermissions.has('DEFENSE_ABSENCE_MANAGE')
+        || effectiveArchivePermissions.has('GRADE_APPEAL_DECIDE');
+    const canDecideGradeAppeal = effectiveArchivePermissions.has('GRADE_APPEAL_DECIDE');
 
     const [lifecycleTab, setLifecycleTab] = useState('ACTIVE');
     const [searchText, setSearchText] = useState('');
@@ -2282,6 +2288,36 @@ function ProjectOversightPage() {
                                                     semesterId={semesterFilter}
                                                     canAcademicAffairsReview={canAcademicAffairsWithdrawal}
                                                     canFinalApprove={canFinalApproveWithdrawal}
+                                                />
+                                            ),
+                                        },
+                                        {
+                                            key: 'DEFENSE_ABSENCE_QUEUE',
+                                            label: (
+                                                <span className="font-semibold text-sm">
+                                                    Vắng bảo vệ có phép
+                                                </span>
+                                            ),
+                                            children: (
+                                                <DefenseAbsencesTab
+                                                    semesterId={semesterFilter}
+                                                    canManageAbsence={canManageDefenseAbsence}
+                                                    councils={councils}
+                                                />
+                                            ),
+                                        },
+                                        {
+                                            key: 'GRADE_APPEAL_QUEUE',
+                                            label: (
+                                                <span className="font-semibold text-sm">
+                                                    Phúc khảo điểm bảo vệ
+                                                </span>
+                                            ),
+                                            children: (
+                                                <GradeAppealsTab
+                                                    semesterId={semesterFilter}
+                                                    canAcademicReview={canAcademicReviewGradeAppeal}
+                                                    canFinalDecide={canDecideGradeAppeal}
                                                 />
                                             ),
                                         },

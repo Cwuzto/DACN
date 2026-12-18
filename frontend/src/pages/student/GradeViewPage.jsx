@@ -25,6 +25,7 @@ import { getStatusTagConfig } from '../../components/common/statusMap';
 import ArchiveSubmissionModal from '../../components/forms/ArchiveSubmissionModal';
 import ArchiveDeadlineBanner, { computeArchiveDocumentStatus } from '../../components/forms/ArchiveDeadlineBanner';
 import ClearanceCertificateModal from '../../components/forms/ClearanceCertificateModal';
+import GradeAppealSection from '../../components/student/GradeAppealSection';
 
 const getLetterGrade = (score) => {
     if (score === null || score === undefined || isNaN(score)) {
@@ -563,6 +564,8 @@ export default function GradeViewPage() {
                     )}
                 </div>
             </div>
+
+            <GradeAppealSection registration={selectedRegistration} />
 
             {/* Archive Submission Modal */}
             <ArchiveSubmissionModal

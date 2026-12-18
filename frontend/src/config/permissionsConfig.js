@@ -881,6 +881,34 @@ export const PERMISSION_DEFINITIONS = Object.freeze([
         ]
     },
     {
+        "code": "DEFENSE_ABSENCE_MANAGE",
+        "label": "Xét duyệt vắng bảo vệ có phép & xếp hội đồng bảo vệ bổ sung",
+        "module": "ADMIN",
+        "kind": "ACTION",
+        "protectedDomain": "ACADEMIC",
+        "eligibleRoles": [
+            "LECTURER"
+        ],
+        "scopeTypes": [
+            "SEMESTER",
+            "DEPARTMENT"
+        ]
+    },
+    {
+        "code": "GRADE_APPEAL_DECIDE",
+        "label": "Quyết định phúc khảo điểm bảo vệ (Viện trưởng)",
+        "module": "ADMIN",
+        "kind": "ACTION",
+        "protectedDomain": "ACADEMIC",
+        "eligibleRoles": [
+            "LECTURER"
+        ],
+        "scopeTypes": [
+            "SEMESTER",
+            "DEPARTMENT"
+        ]
+    },
+    {
         "code": "MANUAL_REVIEW_RESOLVE",
         "label": "Giải quyết & chuẩn hóa hồ sơ thẩm định thủ công",
         "module": "ADMIN",
@@ -1518,6 +1546,8 @@ export const ACADEMIC_PROTECTED_PERMISSIONS = Object.freeze([
     "MANUAL_REVIEW_RESOLVE",
     "DEADLINE_EXTENSION_MANAGE",
     "POST_DECISION_WITHDRAWAL_APPROVE",
+    "DEFENSE_ABSENCE_MANAGE",
+    "GRADE_APPEAL_DECIDE",
     "PERMISSION_ASSIGN_ACADEMIC",
     "VIEW_ACADEMIC_DELEGATIONS"
 ]);
