@@ -68,6 +68,14 @@ router.post(
     bm04Controller.requestMoreInfoForDefenseReviewController,
 );
 
+// 4b. Advisor responds to institute's more-info request on defense review
+router.post(
+    '/bm04/defense-reviews/:id/respond-more-info',
+    authenticate,
+    authorizePermission(PERMISSIONS.BM04_CREATE_AND_SIGN, PERMISSIONS.BM04_SUBMIT),
+    bm04Controller.respondMoreInfoForDefenseReviewController,
+);
+
 // 5. Institute decision on defense review
 router.post(
     '/bm04/defense-reviews/:id/decision',

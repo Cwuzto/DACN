@@ -798,6 +798,151 @@ async function requestMoreInfoForDefenseReview(input, options = {}) {
 }
 
 /**
+ * Advisor responds to institute's REQUEST_MORE_INFO / MORE_INFO_REQUIRED on a BM04 defense review.
+ * Saves moreInfoResponseNote, transitions back to pending institute review, writes AuditLog & notifies reviewers.
+ */
+async function respondMoreInfoForDefenseReview(input, options = {}) {
+    const db = options.tx || options.prisma || prisma;
+    const { reviewId, advisorId, responseNote, ipAddress = null } = input || {};
+    const revId = Number(reviewId);
+    const advId = Number(advisorId);
+    const now = options.now ? new Date(options.now) : new Date();
+    let notifyContext = null;
+
+    const execute = async (tx) => {
+        if (!Number.isInteger(revId) || revId <= 0) {
+            throw new BM04WorkflowError('ID đề nghị thẩm định bảo vệ không hợp lệ.', 'INVALID_ID', 400);
+        }
+
+        const review = await tx.instituteDefenseReview.findUnique({
+            where: { id: revId },
+            include: {
+                registration: {
+                    include: {
+                        student: true,
+                        topic: { include: { mentor: true } },
+                    },
+                },
+            },
+        });
+
+        if (!review) {
+            throw new BM04WorkflowError('Đề nghị thẩm định bảo vệ không tồn tại.', 'DEFENSE_REVIEW_NOT_FOUND', 404);
+        }
+
+        if (review.registration?.topic?.mentorId !== advId) {
+            throw new BM04WorkflowError(
+                'Chỉ giảng viên hướng dẫn của đề tài mới có quyền phản hồi yêu cầu bổ sung thông tin.',
+                'FORBIDDEN',
+                403,
+            );
+        }
+
+        const isAwaitingMoreInfo = review.status === 'MORE_INFO_REQUIRED'
+            || (
+                review.status === 'PENDING_INSTITUTE_REVIEW'
+                && review.decision === 'REQUEST_MORE_INFO'
+                && !review.moreInfoResponseNote
+            );
+
+        if (!isAwaitingMoreInfo) {
+            throw new BM04WorkflowError(
+                'Đề nghị thẩm định bảo vệ hiện không ở trạng thái yêu cầu bổ sung thông tin.',
+                'INVALID_STATUS',
+                409,
+            );
+        }
+
+        const trimmedNote = typeof responseNote === 'string' ? responseNote.trim() : '';
+        if (trimmedNote.length < 10 || trimmedNote.length > 2000) {
+            throw new BM04WorkflowError(
+                'Nội dung phản hồi bổ sung phải từ 10 đến 2000 ký tự.',
+                'INVALID_RESPONSE_NOTE',
+                400,
+            );
+        }
+
+        const updateRes = await tx.instituteDefenseReview.updateMany({
+            where: {
+                id: revId,
+                status: review.status,
+            },
+            data: {
+                status: 'PENDING_INSTITUTE_REVIEW',
+                decision: 'MORE_INFO_RESPONDED',
+                moreInfoResponseNote: trimmedNote,
+            },
+        });
+
+        if (updateRes.count === 0) {
+            throw new BM04WorkflowError(
+                'Đề nghị thẩm định bảo vệ đã được cập nhật bởi phiên làm việc khác.',
+                'INVALID_STATUS',
+                409,
+            );
+        }
+
+        if (tx.auditLog?.create) {
+            await tx.auditLog.create({
+                data: {
+                    userId: advId,
+                    action: 'BM04_DEFENSE_REVIEW_MORE_INFO_RESPONDED',
+                    entityType: 'InstituteDefenseReview',
+                    entityId: String(revId),
+                    details: {
+                        registrationId: review.registrationId,
+                        bm04EvaluationId: review.bm04EvaluationId,
+                        responseNote: trimmedNote,
+                        respondedAt: now.toISOString(),
+                    },
+                    ipAddress: ipAddress || null,
+                },
+            });
+        }
+
+        notifyContext = {
+            advisorId: advId,
+            reviewId: revId,
+            moreInfoRequestedById: review.moreInfoRequestedById || null,
+            studentName: review.registration?.student?.fullName || '',
+            studentCode: review.registration?.student?.code || '',
+            topicTitle: review.registration?.topic?.title || '',
+            responseNote: trimmedNote,
+        };
+
+        return await tx.instituteDefenseReview.findUnique({ where: { id: revId } });
+    };
+
+    const result = options.tx ? await execute(options.tx) : await db.$transaction(execute);
+
+    if (notifyContext) {
+        const reviewerIds = await findInstituteDefenseReviewerUserIds(db, notifyContext.advisorId);
+        const recipientSet = new Set(reviewerIds || []);
+        if (notifyContext.moreInfoRequestedById && notifyContext.moreInfoRequestedById !== notifyContext.advisorId) {
+            recipientSet.add(notifyContext.moreInfoRequestedById);
+        }
+        const recipientIds = Array.from(recipientSet);
+        if (recipientIds.length > 0) {
+            const studentLabel = notifyContext.studentName
+                ? `${notifyContext.studentName}${notifyContext.studentCode ? ` (${notifyContext.studentCode})` : ''}`
+                : 'sinh viên';
+            await safeNotifyMany(
+                recipientIds.map((userId) => ({
+                    userId,
+                    title: 'GVHD đã phản hồi bổ sung thông tin Phiếu nhận xét',
+                    content: `GVHD đã gửi phản hồi bổ sung thông tin cho đề nghị thẩm định bảo vệ của ${studentLabel}${notifyContext.topicTitle ? ` ("${notifyContext.topicTitle}")` : ''}.`,
+                    type: 'APPROVAL',
+                    referenceUrl: `/lecturer/institute?tab=review&kind=BM04_REJECTION_REVIEW&resourceId=${notifyContext.reviewId}`,
+                })),
+                'respondMoreInfoForDefenseReview',
+            );
+        }
+    }
+
+    return result;
+}
+
+/**
  * Institute decides defense review:
  * - APPROVE_NOT_ELIGIBLE: marks NOT_ELIGIBLE_FOR_DEFENSE
  * - OVERRIDE_ELIGIBLE: marks DEFENSE_READY & ELIGIBLE_BY_INSTITUTE (without altering advisor's signed BM04)
@@ -1300,6 +1445,7 @@ module.exports = {
     signAndSubmitBM04,
     supplementBM04AdvisorScore,
     requestMoreInfoForDefenseReview,
+    respondMoreInfoForDefenseReview,
     decideDefenseReview,
     submitBM04,
     listDefenseReviews,

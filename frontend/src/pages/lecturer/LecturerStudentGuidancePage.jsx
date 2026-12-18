@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { Alert, Button, Card, Descriptions, Popconfirm, Result, Tag, message } from 'antd';
+import { Alert, Button, Card, Descriptions, Input, Modal, Popconfirm, Result, Tag, message } from 'antd';
+import { useQueryClient } from '@tanstack/react-query';
 import {
     ArrowLeftOutlined,
     ArrowRightOutlined,
@@ -14,6 +15,7 @@ import {
     PrinterOutlined,
     SafetyCertificateOutlined,
     ScheduleOutlined,
+    SendOutlined,
     TrophyOutlined,
     UserOutlined,
 } from '@ant-design/icons';
@@ -22,13 +24,15 @@ import useAuthStore from '../../stores/authStore';
 import { canViewFeature, getEffectivePermissions } from '../../auth/policyEvaluator';
 import { queryKeys } from '../../query/queryKeys';
 import { useRegistrationDetail } from '../../queries/registrationQueries';
-import { useRegistrationMeetingLogs, useBM03Record } from '../../queries/meetingQueries';
+import { meetingKeys, useRegistrationMeetingLogs, useBM03Record } from '../../queries/meetingQueries';
 import { useRegistrationCheckpoints } from '../../queries/checkpointQueries';
 import { useBM04Record } from '../../queries/gradingQueries';
 import { useRegistrationBm02aRequests } from '../../queries/bm02aQueries';
 import { useBm02Verification, useBm02AdvisorSignMutation } from '../../queries/bm02VerificationQueries';
 import { useDefenseDossier } from '../../queries/archiveQueries';
 import { getAssetDownloadUrl } from '../../services/resumableUploadService';
+import bm03Service from '../../services/bm03Service';
+import bm04Service from '../../services/bm04Service';
 import { getErrorStatus } from '../../utils/apiError';
 import ContentSkeleton from '../../components/common/ContentSkeleton';
 import QueryErrorState from '../../components/common/QueryErrorState';
@@ -184,6 +188,7 @@ export default function LecturerStudentGuidancePage({ mode: modeProp }) {
     const location = useLocation();
     const user = useAuthStore((state) => state.user);
     const scope = queryKeys.scope(user);
+    const queryClient = useQueryClient();
 
     const mode = modeProp || (location.pathname.startsWith('/admin/') ? 'admin' : 'lecturer');
     const isAdminMode = mode === 'admin';
@@ -207,6 +212,10 @@ export default function LecturerStudentGuidancePage({ mode: modeProp }) {
         title: '',
     });
     const [decisionModalOpen, setDecisionModalOpen] = useState(false);
+    const [moreInfoModal, setMoreInfoModal] = useState({ open: false, kind: null, review: null });
+    const [moreInfoNote, setMoreInfoNote] = useState('');
+    const [moreInfoError, setMoreInfoError] = useState('');
+    const [submittingMoreInfo, setSubmittingMoreInfo] = useState(false);
 
     const [searchParams, setSearchParams] = useSearchParams();
     const rawFocusedFormCode = searchParams.get('focus') || null;
@@ -266,8 +275,22 @@ export default function LecturerStudentGuidancePage({ mode: modeProp }) {
     };
     const meetingLogsQuery = useRegistrationMeetingLogs(scope, registration?.id, printDataEnabled && (isBundlePrint || printModal.formCode === 'BM03'));
     const checkpointsQuery = useRegistrationCheckpoints(scope, registration?.id, printDataEnabled && (isBundlePrint || printModal.formCode === 'BM03'));
-    const bm03Query = useBM03Record(scope, registration?.id, printDataEnabled && (isBundlePrint || printModal.formCode === 'BM03'));
-    const bm04Query = useBM04Record(scope, registration?.id, printDataEnabled && (isBundlePrint || printModal.formCode === 'BM04'));
+    const shouldFetchBm03Record = Boolean(
+        registration?.id && (
+            (printDataEnabled && (isBundlePrint || printModal.formCode === 'BM03'))
+            || registration.status === 'STOP_REVIEW_PENDING'
+            || Boolean(registration.bm03Record?.id)
+        )
+    );
+    const shouldFetchBm04Record = Boolean(
+        registration?.id && (
+            (printDataEnabled && (isBundlePrint || printModal.formCode === 'BM04'))
+            || registration.status === 'BM04_REVIEW'
+            || Boolean(registration.bm04Evaluation?.id)
+        )
+    );
+    const bm03Query = useBM03Record(scope, registration?.id, shouldFetchBm03Record);
+    const bm04Query = useBM04Record(scope, registration?.id, shouldFetchBm04Record);
     const bm02aQuery = useRegistrationBm02aRequests(scope, registration?.id, printDataEnabled && (isBundlePrint || printModal.formCode === 'BM02-A'));
 
     const handleBack = () => {
@@ -654,6 +677,80 @@ export default function LecturerStudentGuidancePage({ mode: modeProp }) {
     const isAssignedMentor = Boolean(user?.id && mentorId && Number(user.id) === Number(mentorId));
     const showProgressLogButton = !isAdminMode || isAssignedMentor;
 
+    const stopReview = bm03Query.data?.stopReviews?.[0]
+        || registration.bm03Record?.stopReviews?.[0]
+        || registration.stopReviews?.[0]
+        || null;
+    const defenseReview = bm04Query.data?.instituteDefenseReview
+        || registration.bm04Evaluation?.instituteDefenseReview
+        || registration.instituteDefenseReview
+        || null;
+    const isBm03MoreInfoRequired = Boolean(
+        !isAdminMode && isAssignedMentor && stopReview?.status === 'MORE_INFO_REQUIRED'
+    );
+    const isBm04MoreInfoRequired = Boolean(
+        !isAdminMode
+        && isAssignedMentor
+        && defenseReview
+        && (
+            defenseReview.status === 'MORE_INFO_REQUIRED'
+            || (
+                defenseReview.status === 'PENDING_INSTITUTE_REVIEW'
+                && defenseReview.decision === 'REQUEST_MORE_INFO'
+                && !defenseReview.moreInfoResponseNote
+            )
+        )
+    );
+
+    const openMoreInfoModal = (kind, review) => {
+        setMoreInfoNote('');
+        setMoreInfoError('');
+        setMoreInfoModal({ open: true, kind, review });
+    };
+
+    const closeMoreInfoModal = () => {
+        if (submittingMoreInfo) return;
+        setMoreInfoModal({ open: false, kind: null, review: null });
+        setMoreInfoNote('');
+        setMoreInfoError('');
+    };
+
+    const handleSubmitMoreInfo = async () => {
+        const trimmed = moreInfoNote.trim();
+        if (trimmed.length < 10) {
+            setMoreInfoError('Vui lòng nhập nội dung phản hồi ít nhất 10 ký tự.');
+            return;
+        }
+        if (trimmed.length > 2000) {
+            setMoreInfoError('Nội dung phản hồi không được vượt quá 2000 ký tự.');
+            return;
+        }
+        if (!moreInfoModal.review?.id) return;
+
+        setSubmittingMoreInfo(true);
+        try {
+            if (moreInfoModal.kind === 'BM03') {
+                await bm03Service.respondStopReviewMoreInfo(moreInfoModal.review.id, trimmed);
+            } else {
+                await bm04Service.respondDefenseReviewMoreInfo(moreInfoModal.review.id, trimmed);
+            }
+            message.success('Đã gửi phản hồi bổ sung thông tin lên Viện.');
+            setMoreInfoModal({ open: false, kind: null, review: null });
+            setMoreInfoNote('');
+            setMoreInfoError('');
+            await Promise.all([
+                queryClient.invalidateQueries({ queryKey: queryKeys.registrations.detail(scope, registration.id) }),
+                queryClient.invalidateQueries({ queryKey: meetingKeys.bm03(scope, registration.id) }),
+                queryClient.invalidateQueries({ queryKey: [...queryKeys.grading.all(scope), 'bm04', registration.id] }),
+            ]);
+            await detailQuery.refetch();
+        } catch (error) {
+            message.error(error?.message || 'Không thể gửi phản hồi bổ sung thông tin.');
+        } finally {
+            setSubmittingMoreInfo(false);
+        }
+    };
+
     const completedFormsCount = forms.filter((f) => COMPLETED_FORM_STATUSES.has(f?.status)).length;
     const progressPercent = forms.length > 0 ? Math.round((completedFormsCount / forms.length) * 100) : 0;
     const archiveDossier = dossierQuery.data?.data || null;
@@ -991,6 +1088,60 @@ export default function LecturerStudentGuidancePage({ mode: modeProp }) {
                 </ol>
             </section>
 
+            {/* Yêu cầu bổ sung thông tin từ Viện (BM03 & BM04) */}
+            {(isBm03MoreInfoRequired || isBm04MoreInfoRequired) && (
+                <section aria-label="Yêu cầu bổ sung thông tin từ Viện" className="space-y-3">
+                    {isBm03MoreInfoRequired && (
+                        <Alert
+                            type="warning"
+                            showIcon
+                            title="Viện yêu cầu bổ sung thông tin cho đề nghị dừng đề tài (Phiếu theo dõi tiến độ)"
+                            description={(
+                                <div className="space-y-2">
+                                    <p className="m-0 text-sm text-slate-700">
+                                        <strong>Nội dung yêu cầu:</strong>{' '}
+                                        {stopReview.moreInfoRequestNote || 'Viện đề nghị GVHD cung cấp thêm minh chứng và giải trình.'}
+                                    </p>
+                                </div>
+                            )}
+                            action={(
+                                <Button
+                                    type="primary"
+                                    icon={<SendOutlined aria-hidden="true" />}
+                                    onClick={() => openMoreInfoModal('BM03', stopReview)}
+                                >
+                                    Gửi phản hồi bổ sung
+                                </Button>
+                            )}
+                        />
+                    )}
+                    {isBm04MoreInfoRequired && (
+                        <Alert
+                            type="warning"
+                            showIcon
+                            title="Viện yêu cầu bổ sung thông tin cho Phiếu nhận xét của GVHD"
+                            description={(
+                                <div className="space-y-2">
+                                    <p className="m-0 text-sm text-slate-700">
+                                        <strong>Nội dung yêu cầu:</strong>{' '}
+                                        {defenseReview.moreInfoRequestNote || 'Viện đề nghị GVHD giải trình và bổ sung minh chứng cho đề nghị không cho bảo vệ.'}
+                                    </p>
+                                </div>
+                            )}
+                            action={(
+                                <Button
+                                    type="primary"
+                                    icon={<SendOutlined aria-hidden="true" />}
+                                    onClick={() => openMoreInfoModal('BM04', defenseReview)}
+                                >
+                                    Gửi phản hồi bổ sung
+                                </Button>
+                            )}
+                        />
+                    )}
+                </section>
+            )}
+
             {/* Hồ sơ biểu mẫu đã nộp */}
             <section aria-label="Danh sách biểu mẫu học vụ">
                 <GuidanceFormList
@@ -1077,6 +1228,69 @@ export default function LecturerStudentGuidancePage({ mode: modeProp }) {
                     canManage={false}
                 />
             )}
+
+            {/* Modal phản hồi yêu cầu bổ sung thông tin (BM03 / BM04) */}
+            <Modal
+                open={moreInfoModal.open}
+                title={
+                    moreInfoModal.kind === 'BM03'
+                        ? 'Phản hồi bổ sung thông tin đề nghị dừng đề tài'
+                        : 'Phản hồi bổ sung thông tin Phiếu nhận xét'
+                }
+                onCancel={closeMoreInfoModal}
+                mask={{ closable: !submittingMoreInfo }}
+                destroyOnHidden
+                footer={[
+                    <Button key="cancel" onClick={closeMoreInfoModal} disabled={submittingMoreInfo}>
+                        Hủy
+                    </Button>,
+                    <Button
+                        key="submit"
+                        type="primary"
+                        icon={<SendOutlined aria-hidden="true" />}
+                        loading={submittingMoreInfo}
+                        onClick={handleSubmitMoreInfo}
+                    >
+                        Xác nhận gửi phản hồi
+                    </Button>,
+                ]}
+            >
+                <div className="space-y-3 pt-2">
+                    {moreInfoModal.review?.moreInfoRequestNote && (
+                        <Alert
+                            type="info"
+                            showIcon
+                            title="Yêu cầu từ Viện"
+                            description={moreInfoModal.review.moreInfoRequestNote}
+                        />
+                    )}
+                    <div>
+                        <label
+                            htmlFor="advisor-more-info-response-textarea"
+                            className="mb-1.5 block text-sm font-medium text-slate-700"
+                        >
+                            Nội dung phản hồi bổ sung (tối thiểu 10 ký tự)
+                        </label>
+                        <Input.TextArea
+                            id="advisor-more-info-response-textarea"
+                            rows={4}
+                            maxLength={2000}
+                            showCount
+                            value={moreInfoNote}
+                            onChange={(e) => {
+                                setMoreInfoNote(e.target.value);
+                                if (moreInfoError) setMoreInfoError('');
+                            }}
+                            placeholder="Nhập nội dung giải trình và minh chứng bổ sung..."
+                        />
+                        {moreInfoError && (
+                            <p className="mt-1.5 mb-0 text-xs font-medium text-red-600" role="alert">
+                                {moreInfoError}
+                            </p>
+                        )}
+                    </div>
+                </div>
+            </Modal>
         </div>
     );
 }

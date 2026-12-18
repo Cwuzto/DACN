@@ -59,6 +59,14 @@ router.post(
     bm03Controller.requestMoreInfoForStopReviewController,
 );
 
+// 6b. Advisor responds to institute's more-info request for stop review
+router.post(
+    '/bm03/stop-reviews/:id/respond-more-info',
+    authenticate,
+    authorizePermission(PERMISSIONS.BM03_STAGE_EVALUATE, PERMISSIONS.BM03_MEETING_RECORD),
+    bm03Controller.respondMoreInfoForStopReviewController,
+);
+
 // 7. Institute decision for stop review
 router.post(
     '/bm03/stop-reviews/:id/decision',

@@ -832,6 +832,146 @@ async function requestMoreInfoForStopReview(input, options = {}) {
 }
 
 /**
+ * Advisor responds to institute's MORE_INFO_REQUIRED request on a BM03 stop review.
+ * Transitions status back to STOP_REVIEW_PENDING, records AuditLog & notifies institute reviewers.
+ */
+async function respondMoreInfoForStopReview(input, options = {}) {
+    let notifyContext = null;
+
+    const execute = async (tx) => {
+        const { stopReviewId, advisorId, responseNote, ipAddress = null } = input || {};
+
+        const stopId = Number(stopReviewId);
+        const advId = Number(advisorId);
+        const now = options.now ? new Date(options.now) : new Date();
+
+        if (!Number.isInteger(stopId) || stopId <= 0) {
+            throw new BM03WorkflowError('ID đề xuất dừng không hợp lệ.', 'INVALID_ID', 400);
+        }
+
+        const stopReview = await tx.instituteStopReview.findUnique({
+            where: { id: stopId },
+            include: {
+                registration: {
+                    include: {
+                        student: true,
+                        topic: { include: { mentor: true } },
+                    },
+                },
+            },
+        });
+
+        if (!stopReview) {
+            throw new BM03WorkflowError('Đề xuất dừng không tồn tại.', 'STOP_REVIEW_NOT_FOUND', 404);
+        }
+
+        if (stopReview.registration?.topic?.mentorId !== advId) {
+            throw new BM03WorkflowError(
+                'Chỉ giảng viên hướng dẫn của đề tài mới có quyền phản hồi yêu cầu bổ sung thông tin.',
+                'FORBIDDEN',
+                403,
+            );
+        }
+
+        if (stopReview.status !== 'MORE_INFO_REQUIRED') {
+            throw new BM03WorkflowError(
+                'Đề xuất dừng hiện không ở trạng thái yêu cầu bổ sung thông tin.',
+                'INVALID_STATUS',
+                409,
+            );
+        }
+
+        const trimmedNote = typeof responseNote === 'string' ? responseNote.trim() : '';
+        if (trimmedNote.length < 10 || trimmedNote.length > 2000) {
+            throw new BM03WorkflowError(
+                'Nội dung phản hồi bổ sung phải từ 10 đến 2000 ký tự.',
+                'INVALID_RESPONSE_NOTE',
+                400,
+            );
+        }
+
+        const updateRes = await tx.instituteStopReview.updateMany({
+            where: {
+                id: stopId,
+                status: 'MORE_INFO_REQUIRED',
+            },
+            data: {
+                status: 'STOP_REVIEW_PENDING',
+                moreInfoResponseNote: trimmedNote,
+                moreInfoRespondedAt: now,
+            },
+        });
+
+        if (updateRes.count === 0) {
+            throw new BM03WorkflowError(
+                'Đề xuất dừng đã được cập nhật bởi phiên làm việc khác.',
+                'INVALID_STATUS',
+                409,
+            );
+        }
+
+        if (tx.auditLog?.create) {
+            await tx.auditLog.create({
+                data: {
+                    userId: advId,
+                    action: 'BM03_STOP_REVIEW_MORE_INFO_RESPONDED',
+                    entityType: 'InstituteStopReview',
+                    entityId: String(stopId),
+                    details: {
+                        registrationId: stopReview.registrationId,
+                        bm03RecordId: stopReview.bm03RecordId,
+                        stage: stopReview.stage,
+                        responseNote: trimmedNote,
+                        respondedAt: now.toISOString(),
+                    },
+                    ipAddress: ipAddress || null,
+                },
+            });
+        }
+
+        notifyContext = {
+            advisorId: advId,
+            stopReviewId: stopId,
+            moreInfoRequestedById: stopReview.moreInfoRequestedById || null,
+            studentName: stopReview.registration?.student?.fullName || '',
+            studentCode: stopReview.registration?.student?.code || '',
+            topicTitle: stopReview.registration?.topic?.title || '',
+            responseNote: trimmedNote,
+        };
+
+        return await tx.instituteStopReview.findUnique({ where: { id: stopId } });
+    };
+
+    const result = options.tx ? await execute(options.tx) : await prisma.$transaction(execute);
+
+    if (notifyContext) {
+        const reviewerIds = await findInstituteStopReviewerUserIds(options.prisma || prisma, notifyContext.advisorId);
+        const recipientSet = new Set(reviewerIds || []);
+        if (notifyContext.moreInfoRequestedById && notifyContext.moreInfoRequestedById !== notifyContext.advisorId) {
+            recipientSet.add(notifyContext.moreInfoRequestedById);
+        }
+        const recipientIds = Array.from(recipientSet);
+        if (recipientIds.length > 0) {
+            const studentLabel = notifyContext.studentName
+                ? `${notifyContext.studentName}${notifyContext.studentCode ? ` (${notifyContext.studentCode})` : ''}`
+                : 'sinh viên';
+            await safeNotifyMany(
+                recipientIds.map((userId) => ({
+                    userId,
+                    title: 'GVHD đã phản hồi bổ sung đề nghị dừng đề tài',
+                    content: `GVHD đã gửi phản hồi bổ sung thông tin cho đề nghị dừng đề tài của ${studentLabel}${notifyContext.topicTitle ? ` ("${notifyContext.topicTitle}")` : ''}.`,
+                    type: 'APPROVAL',
+                    referenceUrl: `/lecturer/institute?tab=review&kind=BM03_STOP_REVIEW&resourceId=${notifyContext.stopReviewId}`,
+                })),
+                'respondMoreInfoForStopReview',
+            );
+        }
+    }
+
+    return result;
+}
+
+/**
  * Institute decides on stop proposal.
  * APPROVE_STOP closes BM03 early & terminates registration (TERMINATED_FAILED_PROGRESS).
  * REJECT_STOP sets STOP_REJECTED and lets student continue (IN_PROGRESS_BM03).
@@ -1391,6 +1531,7 @@ module.exports = {
     signBM03Meeting,
     submitStageEvaluation,
     requestMoreInfoForStopReview,
+    respondMoreInfoForStopReview,
     decideStopReview,
     advisorSignWholeBM03,
     studentAcknowledgeBM03,

@@ -8,6 +8,7 @@ const {
     signBM03Meeting,
     submitStageEvaluation,
     requestMoreInfoForStopReview,
+    respondMoreInfoForStopReview,
     decideStopReview,
     advisorSignWholeBM03,
     studentAcknowledgeBM03,
@@ -270,6 +271,36 @@ const requestMoreInfoForStopReviewController = async (req, res, next) => {
 };
 
 /**
+ * POST /api/bm03/stop-reviews/:id/respond-more-info
+ */
+const respondMoreInfoForStopReviewController = async (req, res, next) => {
+    try {
+        const { id } = req.params;
+        const stopReviewId = parsePositiveInteger(id);
+        if (!stopReviewId) {
+            return res.status(400).json({ success: false, code: 'INVALID_ID', message: 'ID đề xuất dừng không hợp lệ.' });
+        }
+        const advisorId = req.user.id;
+        const { responseNote } = req.body || {};
+        const ipAddress = req.ip || req.connection?.remoteAddress || null;
+
+        const result = await respondMoreInfoForStopReview({
+            stopReviewId,
+            advisorId,
+            responseNote,
+            ipAddress,
+        });
+
+        return res.status(200).json({
+            success: true,
+            data: result,
+        });
+    } catch (error) {
+        return handleWorkflowError(res, error, next);
+    }
+};
+
+/**
  * POST /api/bm03/stop-reviews/:id/decision
  */
 const decideStopReviewController = async (req, res, next) => {
@@ -427,6 +458,7 @@ module.exports = {
     submitMidtermEvaluationController,
     submitFinalEvaluationController,
     requestMoreInfoForStopReviewController,
+    respondMoreInfoForStopReviewController,
     decideStopReviewController,
     advisorSignWholeBM03Controller,
     studentAcknowledgeBM03Controller,

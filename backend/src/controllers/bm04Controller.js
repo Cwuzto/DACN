@@ -7,6 +7,7 @@ const {
     signAndSubmitBM04,
     supplementBM04AdvisorScore,
     requestMoreInfoForDefenseReview,
+    respondMoreInfoForDefenseReview,
     decideDefenseReview,
     listDefenseReviews,
     BM04WorkflowError,
@@ -252,6 +253,35 @@ const requestMoreInfoForDefenseReviewController = async (req, res, next) => {
 };
 
 /**
+ * POST /api/bm04/defense-reviews/:id/respond-more-info
+ */
+const respondMoreInfoForDefenseReviewController = async (req, res, next) => {
+    try {
+        const reviewId = Number(req.params.id);
+        if (!Number.isInteger(reviewId) || reviewId <= 0) {
+            return res.status(400).json({ success: false, code: 'INVALID_ID', message: 'ID đề nghị thẩm định bảo vệ không hợp lệ.' });
+        }
+        const advisorId = req.user?.id;
+        const { responseNote } = req.body || {};
+        const ipAddress = req.ip || req.connection?.remoteAddress || null;
+
+        const result = await respondMoreInfoForDefenseReview({
+            reviewId,
+            advisorId,
+            responseNote,
+            ipAddress,
+        });
+
+        return res.status(200).json({
+            success: true,
+            data: result,
+        });
+    } catch (error) {
+        return handleWorkflowError(res, error, next);
+    }
+};
+
+/**
  * POST /api/bm04/defense-reviews/:id/decision
  */
 const decideDefenseReviewController = async (req, res, next) => {
@@ -344,6 +374,7 @@ module.exports = {
     signAndSubmitBM04Controller,
     supplementBM04AdvisorScoreController,
     requestMoreInfoForDefenseReviewController,
+    respondMoreInfoForDefenseReviewController,
     decideDefenseReviewController,
     runSweepJobsController,
     listDefenseReviewsController,
