@@ -118,10 +118,32 @@ api.interceptors.request.use(
 // Xử lý lỗi chung (VD: token hết hạn -> đẩy ra login, 409 stale replay, 403 bảo toàn session)
 // ============================
 api.interceptors.response.use(
-    (response) => response.data?.success === false
-        ? Promise.reject(normalizeApiError({ response }))
-        : response.data,
+    (response) => {
+        if (response.config?.responseType === 'blob') {
+            return {
+                data: response.data,
+                headers: response.headers || {},
+                status: response.status,
+            };
+        }
+        return response.data?.success === false
+            ? Promise.reject(normalizeApiError({ response }))
+            : response.data;
+    },
     async (error) => {
+        if (error?.response?.data && typeof error.response.data.text === 'function') {
+            const mime = String(error.response.data.type || '').toLowerCase();
+            if (mime.includes('json') || error.response.status >= 400) {
+                try {
+                    const text = await error.response.data.text();
+                    if (text && text.trim().startsWith('{')) {
+                        error.response.data = JSON.parse(text);
+                    }
+                } catch {
+                    // Keep original Blob if response body is not valid JSON
+                }
+            }
+        }
         const config = error.config;
         const isLoginRequest = config?.url?.includes('/auth/login');
         const currentPath = typeof window !== 'undefined' && window.location ? window.location.pathname : '';

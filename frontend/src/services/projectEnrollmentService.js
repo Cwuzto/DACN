@@ -76,9 +76,10 @@ const projectEnrollmentService = {
 
     downloadTemplate: async () => {
         try {
-            const blobData = await api.get('/project-enrollments/template', {
+            const raw = await api.get('/project-enrollments/template', {
                 responseType: 'blob',
             });
+            const blobData = raw && typeof raw === 'object' && !(raw instanceof Blob) && 'data' in raw ? raw.data : raw;
             const url = window.URL.createObjectURL(new Blob([blobData]));
             const link = document.createElement('a');
             link.href = url;
@@ -103,10 +104,11 @@ const projectEnrollmentService = {
 
     exportEnrollmentsExcel: async (params = {}) => {
         try {
-            const blobData = await api.get('/project-enrollments/export-excel', {
+            const raw = await api.get('/project-enrollments/export-excel', {
                 params,
                 responseType: 'blob',
             });
+            const blobData = raw && typeof raw === 'object' && !(raw instanceof Blob) && 'data' in raw ? raw.data : raw;
             const url = window.URL.createObjectURL(new Blob([blobData]));
             const link = document.createElement('a');
             link.href = url;

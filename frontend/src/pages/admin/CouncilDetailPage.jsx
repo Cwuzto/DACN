@@ -1,11 +1,12 @@
 import { useCouncilDetail, useCouncilLogs, useCouncilAdjustments, useCouncilLecturers, useCouncilMutation } from '../../queries/councilQueries';
+import { useArchives } from '../../queries/oversightQueries';
 
 import { usePeriodRegistrations } from '../../queries/periodQueries';
 import { queryKeys } from '../../query/queryKeys';
 import QueryPanel from '../../components/common/QueryPanel';
 import { getStatusTagConfig } from '../../components/common/statusMap';
 import AuthorizedAction from '../../components/common/AuthorizedAction';
-import { canPerformFeatureAction } from '../../auth/policyEvaluator';
+import { canPerformFeatureAction, getEffectivePermissions } from '../../auth/policyEvaluator';
 import { useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import {
@@ -46,9 +47,17 @@ import {
     SwapOutlined,
     WarningOutlined,
     ClockCircleOutlined,
+    FileZipOutlined,
 } from '@ant-design/icons';
 import dayjs from 'dayjs';
 import CouncilAuditLogModal from '../../components/admin/CouncilAuditLogModal';
+import ArchivalCrossCheckModal from '../../components/admin/ArchivalCrossCheckModal';
+import ClearanceCertificateModal from '../../components/forms/ClearanceCertificateModal';
+import ArchiveDetailDrawer from '../../components/archive/ArchiveDetailDrawer';
+import ArchiveBulkExportModal from '../../components/archive/ArchiveBulkExportModal';
+import { ARCHIVE_STATUS_TAG_MAP, resolveArchiveStatusKey } from '../../components/archive/archiveConstants';
+import archiveService from '../../services/archiveService';
+import aiService from '../../services/aiService';
 
 import useAuthStore from '../../stores/authStore';
 
@@ -70,6 +79,37 @@ export default function CouncilDetailPage({ forcedCouncilType }) {
     const councilMutation = useCouncilMutation(scope, council?.semesterId);
     const effectiveCouncilType = forcedCouncilType || council?.councilType || 'DEFENSE_COUNCIL';
     const canManageCouncil = effectiveCouncilType === 'OUTLINE_REVIEW' ? canManageOutline : canManageDefense;
+
+    const effectivePerms = useMemo(
+        () => getEffectivePermissions(user, { semesterId: council?.semesterId }),
+        [user, council?.semesterId],
+    );
+    const canViewCouncilArchives = useMemo(
+        () => [
+            'FINAL_DOCUMENT_REVIEW',
+            'ARCHIVE_ACADEMIC_AFFAIRS_REVIEW',
+            'ARCHIVE_WINDOW_MANAGE',
+            'ARCHIVE_EXPORT',
+            'CLEARANCE_CERTIFICATE_SIGN',
+            'VIEW_PROJECT_OVERSIGHT',
+            'PROJECT_OVERSIGHT_MANAGE',
+        ].some((perm) => effectivePerms.has(perm)),
+        [effectivePerms],
+    );
+    const archivePermissions = useMemo(() => ({
+        canReviewAcademicAffairs: effectivePerms.has('ARCHIVE_ACADEMIC_AFFAIRS_REVIEW'),
+        canManageArchiveWindow: effectivePerms.has('ARCHIVE_WINDOW_MANAGE'),
+        canSignCertificate: effectivePerms.has('CLEARANCE_CERTIFICATE_SIGN'),
+        canExport: effectivePerms.has('ARCHIVE_EXPORT'),
+    }), [effectivePerms]);
+
+    const [archiveDrawerRegId, setArchiveDrawerRegId] = useState(null);
+    const [bulkExportModalOpen, setBulkExportModalOpen] = useState(false);
+    const [crossCheckModalOpen, setCrossCheckModalOpen] = useState(false);
+    const [crossCheckLoading, setCrossCheckLoading] = useState(false);
+    const [crossCheckData, setCrossCheckData] = useState(null);
+    const [certModalOpen, setCertModalOpen] = useState(false);
+    const [certificateData, setCertificateData] = useState(null);
 
     const [searchText, setSearchText] = useState('');
 
@@ -129,6 +169,72 @@ export default function CouncilDetailPage({ forcedCouncilType }) {
         if (council.defenseRegistrations && council.defenseRegistrations.length > 0) return council.defenseRegistrations;
         return [];
     }, [council]);
+
+    const councilArchivesQuery = useArchives(
+        scope,
+        { councilId: council?.id, includeUnsubmitted: true, limit: 100 },
+        effectiveCouncilType === 'DEFENSE_COUNCIL'
+            && Boolean(council?.id)
+            && effectiveRegistrations.length > 0
+            && canViewCouncilArchives,
+    );
+    const councilArchiveMap = useMemo(() => {
+        const raw = councilArchivesQuery.data;
+        const items = raw?.items || (Array.isArray(raw) ? raw : []);
+        const map = new Map();
+        items.forEach((item) => {
+            if (item?.registrationId) map.set(item.registrationId, item);
+        });
+        return map;
+    }, [councilArchivesQuery.data]);
+
+    const handleOpenCrossCheck = async (regId) => {
+        if (!regId) return;
+        setCrossCheckModalOpen(true);
+        setCrossCheckLoading(true);
+        try {
+            const res = await aiService.crossCheckArchive(regId);
+            if (res?.success) {
+                setCrossCheckData(res.data);
+            } else {
+                message.error(res?.message || 'Không thể đối soát hồ sơ lưu chiểu');
+            }
+        } catch (err) {
+            message.error(err?.message || 'Lỗi khi gọi AI đối soát hồ sơ lưu chiểu');
+        } finally {
+            setCrossCheckLoading(false);
+        }
+    };
+
+    const handleOpenCertificate = async (regId) => {
+        try {
+            const res = await archiveService.getClearanceCertificate(regId);
+            if (res?.success) {
+                setCertificateData(res.data);
+                setCertModalOpen(true);
+            }
+        } catch (err) {
+            message.error(err?.message || 'Không thể tải Giấy xác nhận hoàn thành');
+        }
+    };
+
+    const handleExportSingleArchiveZip = async (record) => {
+        const regId = record?.registrationId;
+        if (!regId) return;
+        try {
+            const res = await archiveService.exportArchiveZip({
+                scope: 'SINGLE',
+                registrationIds: [regId],
+            });
+            if (res?.mode === 'ASYNC') {
+                message.info('Yêu cầu xuất gói ZIP đang được xử lý nền.');
+            } else {
+                message.success('Đã tải xuống gói ZIP hồ sơ.');
+            }
+        } catch (err) {
+            message.error(err?.message || 'Không thể tải gói ZIP hồ sơ.');
+        }
+    };
 
     const isSemesterCompleted = council?.semester?.status === 'COMPLETED';
 
@@ -686,6 +792,32 @@ export default function CouncilDetailPage({ forcedCouncilType }) {
                         );
                     },
                 },
+                ...(canViewCouncilArchives
+                    ? [{
+                        title: 'Lưu chiểu',
+                        key: 'archiveStatus',
+                        width: 170,
+                        render: (_text, reg) => {
+                            const archiveRow = councilArchiveMap.get(reg.id);
+                            if (!archiveRow) {
+                                return <span className="text-xs text-slate-500">—</span>;
+                            }
+                            const statusKey = resolveArchiveStatusKey(archiveRow);
+                            const cfg = ARCHIVE_STATUS_TAG_MAP[statusKey] || { label: statusKey, color: 'default' };
+                            return (
+                                <button
+                                    type="button"
+                                    onClick={() => setArchiveDrawerRegId(reg.id)}
+                                    className="inline-flex items-center cursor-pointer rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
+                                >
+                                    <Tag color={cfg.color} className="m-0 font-medium">
+                                        {cfg.shortLabel || cfg.label}
+                                    </Tag>
+                                </button>
+                            );
+                        },
+                    }]
+                    : []),
             ]
             : []),
         {
@@ -919,6 +1051,11 @@ export default function CouncilDetailPage({ forcedCouncilType }) {
                         {effectiveCouncilType === 'DEFENSE_COUNCIL' && (
                             <Button icon={<HistoryOutlined />} onClick={() => handleOpenAdjustmentsModal()}>
                                 Nhật ký đổi ca
+                            </Button>
+                        )}
+                        {effectiveCouncilType === 'DEFENSE_COUNCIL' && archivePermissions.canExport && (
+                            <Button icon={<FileZipOutlined />} onClick={() => setBulkExportModalOpen(true)}>
+                                Tải ZIP lưu chiểu hội đồng
                             </Button>
                         )}
                         {canManageCouncil && !isSchedulePublished && (
@@ -1581,6 +1718,40 @@ export default function CouncilDetailPage({ forcedCouncilType }) {
                 </div>
             </QueryPanel>
             </Modal>
+
+            <ArchiveDetailDrawer
+                open={Boolean(archiveDrawerRegId)}
+                registrationId={archiveDrawerRegId}
+                archiveRecord={archiveDrawerRegId ? councilArchiveMap.get(archiveDrawerRegId) : null}
+                permissions={archivePermissions}
+                onClose={() => setArchiveDrawerRegId(null)}
+                onMutated={() => councilArchivesQuery.refetch()}
+                onExportSingleZip={archivePermissions.canExport ? handleExportSingleArchiveZip : undefined}
+                onOpenAiCrossCheck={handleOpenCrossCheck}
+                onOpenCertificate={handleOpenCertificate}
+            />
+
+            <ArchiveBulkExportModal
+                open={bulkExportModalOpen}
+                defaultScope="COUNCIL"
+                semesterId={council?.semesterId}
+                councilId={council?.id}
+                councilName={council?.name}
+                onClose={() => setBulkExportModalOpen(false)}
+            />
+
+            <ArchivalCrossCheckModal
+                open={crossCheckModalOpen}
+                onClose={() => setCrossCheckModalOpen(false)}
+                data={crossCheckData}
+                loading={crossCheckLoading}
+            />
+
+            <ClearanceCertificateModal
+                open={certModalOpen}
+                onCancel={() => setCertModalOpen(false)}
+                certificateData={certificateData}
+            />
         </div>
         </QueryPanel>
     );

@@ -80,10 +80,11 @@ const userService = {
 
     downloadTemplate: async (role = 'STUDENT') => {
         try {
-            const blobData = await api.get('/users/template', {
+            const raw = await api.get('/users/template', {
                 params: { role },
                 responseType: 'blob',
             });
+            const blobData = raw && typeof raw === 'object' && !(raw instanceof Blob) && 'data' in raw ? raw.data : raw;
             const url = window.URL.createObjectURL(new Blob([blobData]));
             const link = document.createElement('a');
             link.href = url;
@@ -108,10 +109,11 @@ const userService = {
 
     exportUsersExcel: async (params = {}) => {
         try {
-            const blobData = await api.get('/users/export-excel', {
+            const raw = await api.get('/users/export-excel', {
                 params,
                 responseType: 'blob',
             });
+            const blobData = raw && typeof raw === 'object' && !(raw instanceof Blob) && 'data' in raw ? raw.data : raw;
             const url = window.URL.createObjectURL(new Blob([blobData]));
             const link = document.createElement('a');
             link.href = url;

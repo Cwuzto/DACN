@@ -70,10 +70,11 @@ const semesterOptOutService = {
 
     exportExcel: async (semesterId, type = 'opt_out') => {
         try {
-            const blobData = await api.get(`/semester-opt-outs/semester/${semesterId}/export-excel`, {
+            const raw = await api.get(`/semester-opt-outs/semester/${semesterId}/export-excel`, {
                 params: { type },
                 responseType: 'blob',
             });
+            const blobData = raw && typeof raw === 'object' && !(raw instanceof Blob) && 'data' in raw ? raw.data : raw;
             const prefix = type === 'active_roster' ? 'Danh_sach_SV_cap_nhat' : 'Danh_sach_khong_tham_gia';
             triggerBlobDownload(blobData, `${prefix}_${semesterId}_${Date.now()}.xlsx`);
             return { success: true };

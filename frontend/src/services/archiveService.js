@@ -8,12 +8,18 @@ const wrapServiceError = (error, fallbackMessage) => {
 
 const wrapBlobServiceError = async (error, fallbackMessage) => {
     const rawBlob = error?.response?.data;
-    if (rawBlob && typeof rawBlob?.text === 'function' && String(rawBlob.type || '').toLowerCase().includes('json')) {
-        try {
-            const parsed = JSON.parse(await rawBlob.text());
-            return wrapServiceError({ ...error, response: { ...error.response, data: parsed } }, fallbackMessage);
-        } catch {
-            // Fall back to default error wrapping when blob JSON cannot be parsed
+    if (rawBlob && typeof rawBlob?.text === 'function') {
+        const mime = String(rawBlob.type || '').toLowerCase();
+        if (mime.includes('json') || !mime) {
+            try {
+                const text = await rawBlob.text();
+                if (text && text.trim().startsWith('{')) {
+                    const parsed = JSON.parse(text);
+                    return wrapServiceError({ ...error, response: { ...error.response, data: parsed } }, fallbackMessage);
+                }
+            } catch {
+                // Fall back to default error wrapping when blob JSON cannot be parsed
+            }
         }
     }
     return wrapServiceError(error, fallbackMessage);

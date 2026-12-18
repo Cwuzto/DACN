@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { getSafeAttachmentUrl } from '../../utils/portalSafety';
-import { openGovernedAsset } from '../../services/resumableUploadService';
+import { getEffectivePermissions } from '../../auth/policyEvaluator';
 import {
     Alert,
     Card,
@@ -33,8 +33,6 @@ import {
     EyeOutlined,
     FileDoneOutlined,
     FilePdfOutlined,
-    FilePptOutlined,
-    GithubOutlined,
     HistoryOutlined,
     MoreOutlined,
     ReloadOutlined,
@@ -44,8 +42,6 @@ import {
     SwapOutlined,
     TeamOutlined,
     WarningOutlined,
-    YoutubeOutlined,
-    ScanOutlined,
     FolderOpenOutlined,
 } from '@ant-design/icons';
 import dayjs from 'dayjs';
@@ -77,8 +73,9 @@ import { usePeriodRegistrations } from '../../queries/periodQueries';
 import {
     useHealthRadarStats,
     useArchives,
-    useArchiveMutation,
 } from '../../queries/oversightQueries';
+import { useCouncils } from '../../queries/councilQueries';
+import ArchiveRepositoryTab from '../../components/archive/ArchiveRepositoryTab';
 import {
     useManualReviewCases,
     useCheckpointAppeals,
@@ -201,9 +198,26 @@ function ProjectOversightPage() {
     const canViewUsers = userPermissions.includes('VIEW_USERS')
         || userPermissions.includes('USER_MANAGE')
         || userPermissions.includes('LECTURER_DIRECTORY_VIEW');
-    const canReviewArchive = userPermissions.includes('FINAL_DOCUMENT_REVIEW') || userPermissions.includes('ARCHIVE_ACADEMIC_AFFAIRS_REVIEW');
-    const canReviewAcademicAffairs = userPermissions.includes('ARCHIVE_ACADEMIC_AFFAIRS_REVIEW');
-    const canSignClearance = userPermissions.includes('CLEARANCE_CERTIFICATE_SIGN');
+    const [semesterFilter, setSemesterFilter] = useState(() => {
+        const raw = searchParams.get('semesterId');
+        const parsed = raw ? Number(raw) : null;
+        return Number.isInteger(parsed) && parsed > 0 ? parsed : null;
+    });
+    const effectiveArchivePermissions = useMemo(
+        () => getEffectivePermissions(user, { semesterId: semesterFilter }),
+        [user, semesterFilter],
+    );
+    const canReviewArchive = (
+        effectiveArchivePermissions.has('FINAL_DOCUMENT_REVIEW')
+        || effectiveArchivePermissions.has('ARCHIVE_ACADEMIC_AFFAIRS_REVIEW')
+        || effectiveArchivePermissions.has('ARCHIVE_WINDOW_MANAGE')
+        || effectiveArchivePermissions.has('ARCHIVE_EXPORT')
+        || effectiveArchivePermissions.has('CLEARANCE_CERTIFICATE_SIGN')
+    );
+    const canReviewAcademicAffairs = effectiveArchivePermissions.has('ARCHIVE_ACADEMIC_AFFAIRS_REVIEW');
+    const canSignClearance = effectiveArchivePermissions.has('CLEARANCE_CERTIFICATE_SIGN');
+    const canManageArchiveWindow = effectiveArchivePermissions.has('ARCHIVE_WINDOW_MANAGE');
+    const canExportArchive = effectiveArchivePermissions.has('ARCHIVE_EXPORT');
     const canViewManualReview = userPermissions.includes('MANUAL_REVIEW_VIEW')
         || userPermissions.includes('MANUAL_REVIEW_RESOLVE')
         || userPermissions.includes('PROJECT_OVERSIGHT_MANAGE');
@@ -217,11 +231,6 @@ function ProjectOversightPage() {
     const [searchText, setSearchText] = useState('');
     const [mentorFilter, setMentorFilter] = useState(null);
     const [statusFilter, setStatusFilter] = useState(null);
-    const [semesterFilter, setSemesterFilter] = useState(() => {
-        const raw = searchParams.get('semesterId');
-        const parsed = raw ? Number(raw) : null;
-        return Number.isInteger(parsed) && parsed > 0 ? parsed : null;
-    });
     const [projectNameFilter, setProjectNameFilter] = useState(null);
 
     // Queries: Overview
@@ -268,24 +277,26 @@ function ProjectOversightPage() {
             setActiveMainTab(resolveOversightTabFromParam(rawTab));
         }
     }, [searchParams]);
-    const [archiveStatusFilter, setArchiveStatusFilter] = useState('ALL');
-    const [archiveSearchText, setArchiveSearchText] = useState('');
     const [isHealthModalOpen, setIsHealthModalOpen] = useState(false);
     const [certModalOpen, setCertModalOpen] = useState(false);
     const [certificateData, setCertificateData] = useState(null);
-    const [certLoading, setCertLoading] = useState(false);
 
     const healthRadarQuery = useHealthRadarStats(scope, semesterFilter, canReviewArchive);
     const archivesQuery = useArchives(scope, {
         semesterId: semesterFilter || undefined,
-        status: archiveStatusFilter !== 'ALL' ? archiveStatusFilter : undefined,
-        limit: 100,
+        includeUnsubmitted: true,
+        limit: 20,
     }, canReviewArchive);
-    const archiveMutation = useArchiveMutation(scope);
+    const defenseCouncilsQuery = useCouncils(
+        scope,
+        { semesterId: semesterFilter || undefined, councilType: 'DEFENSE_COUNCIL' },
+        canReviewArchive && activeMainTab === 'ARCHIVE_REPOSITORY',
+    );
+    const defenseCouncils = defenseCouncilsQuery.data || [];
 
     const healthRadarStats = healthRadarQuery.data || null;
     const archivesList = archivesQuery.data?.items || (Array.isArray(archivesQuery.data) ? archivesQuery.data : []);
-    const archivesLoading = archivesQuery.isPending;
+    const archivesTotal = archivesQuery.data?.total ?? archivesList.length;
 
     // AI Archival Cross-Check state
     const [crossCheckModalOpen, setCrossCheckModalOpen] = useState(false);
@@ -520,7 +531,6 @@ function ProjectOversightPage() {
 
     const handleOpenCertificate = async (registrationId) => {
         try {
-            setCertLoading(true);
             const res = await archiveService.getClearanceCertificate(registrationId);
             if (res.success) {
                 setCertificateData(res.data);
@@ -528,47 +538,6 @@ function ProjectOversightPage() {
             }
         } catch (error) {
             message.error(error?.message || 'Không thể tải Giấy xác nhận tốt nghiệp');
-        } finally {
-            setCertLoading(false);
-        }
-    };
-
-    const handleQuickApproveArchive = async (registrationId) => {
-        try {
-            await archiveMutation.mutateAsync({
-                action: 'reviewArchive',
-                args: [registrationId, {
-                    decision: 'APPROVED',
-                    reviewerNotes: 'Ban Quản trị / Khoa đã nghiệm thu lưu chiểu hoàn tất.',
-                }],
-            });
-            message.success('Đã nghiệm thu lưu chiểu thành công! Đề tài chuyển sang COMPLETED.');
-        } catch (error) {
-            message.error(error?.message || 'Lỗi khi nghiệm thu lưu chiểu');
-        }
-    };
-
-    const handleAcademicAffairsReview = async (archiveId, status, notes = '') => {
-        try {
-            await archiveMutation.mutateAsync({
-                action: 'reviewArchiveByAcademicAffairs',
-                args: [archiveId, { status, notes: notes || undefined }],
-            });
-            message.success('Đã hoàn tất thẩm định thủ tục lưu chiểu (Giáo vụ)!');
-        } catch (error) {
-            message.error(error?.message || 'Lỗi khi thẩm định lưu chiểu Giáo vụ');
-        }
-    };
-
-    const handleSignClearanceCertificate = async (archiveId) => {
-        try {
-            await archiveMutation.mutateAsync({
-                action: 'signClearanceCertificate',
-                args: [archiveId],
-            });
-            message.success('Viện trưởng đã ký số Giấy xác nhận hoàn thành thành công!');
-        } catch (error) {
-            message.error(error?.message || 'Lỗi khi ký số Giấy xác nhận');
         }
     };
 
@@ -1147,269 +1116,6 @@ function ProjectOversightPage() {
             },
         },
     ];
-
-    const filteredArchives = useMemo(() => {
-        return archivesList.filter((item) => {
-            const keyword = archiveSearchText.trim().toLowerCase();
-            if (!keyword) return true;
-            const topicTitle = item.registration?.topic?.title?.toLowerCase() || '';
-            const topicCode = `dt-${String(item.registration?.topic?.id || '').padStart(3, '0')}`;
-            const studentName = item.registration?.student?.fullName?.toLowerCase() || '';
-            const studentCode = item.registration?.student?.code?.toLowerCase() || '';
-            const mentorName = item.registration?.topic?.mentor?.fullName?.toLowerCase() || '';
-            return (
-                topicTitle.includes(keyword) ||
-                topicCode.includes(keyword) ||
-                studentName.includes(keyword) ||
-                studentCode.includes(keyword) ||
-                mentorName.includes(keyword)
-            );
-        });
-    }, [archivesList, archiveSearchText]);
-
-    const archiveColumns = useMemo(
-        () => [
-            {
-                title: 'Mã & Tên đề tài',
-                key: 'topic',
-                width: 280,
-                render: (_, record) => {
-                    const reg = record.registration;
-                    const topic = reg?.topic;
-                    const code = topic?.id ? `DT-${String(topic.id).padStart(3, '0')}` : '—';
-                    return (
-                        <div className="space-y-1">
-                            <div className="flex items-center gap-1.5">
-                                <Tag color="blue" className="font-mono text-xs">{code}</Tag>
-                                {topic?.projectCatalog?.name && (
-                                    <Tag className="text-[11px] text-slate-600">{topic.projectCatalog.name}</Tag>
-                                )}
-                            </div>
-                            <div className="font-semibold text-slate-800 text-sm line-clamp-2" title={topic?.title}>
-                                {topic?.title || 'Chưa cập nhật'}
-                            </div>
-                        </div>
-                    );
-                },
-            },
-            {
-                title: 'Sinh viên thực hiện',
-                key: 'student',
-                width: 180,
-                render: (_, record) => {
-                    const student = record.registration?.student;
-                    return (
-                        <div>
-                            <div className="font-semibold text-slate-800 text-sm">{student?.fullName || '—'}</div>
-                            <div className="text-xs text-slate-600 font-mono font-medium">{student?.code || '—'}</div>
-                            <div className="text-[11px] text-slate-500">{student?.department || ''}</div>
-                        </div>
-                    );
-                },
-            },
-            {
-                title: 'GVHD',
-                key: 'mentor',
-                width: 170,
-                render: (_, record) => {
-                    const mentor = record.registration?.topic?.mentor;
-                    return (
-                        <div>
-                            <div className="font-semibold text-slate-800 text-sm">
-                                {mentor?.academicTitle ? `${mentor.academicTitle} ` : ''}{mentor?.fullName || '—'}
-                            </div>
-                            <div className="text-xs text-slate-600 font-mono font-medium">{mentor?.code || ''}</div>
-                        </div>
-                    );
-                },
-            },
-            {
-                title: 'Điểm bảo vệ',
-                key: 'score',
-                width: 110,
-                align: 'center',
-                render: (_, record) => {
-                    const score = record.registration?.defenseResult?.finalScore;
-                    return score !== null && score !== undefined ? (
-                        <Tag color="purple" className="font-bold text-xs px-2 py-0.5">
-                            {Number(score).toFixed(1)} / 10
-                        </Tag>
-                    ) : (
-                        <span className="text-slate-500 text-xs italic font-medium">Chưa có</span>
-                    );
-                },
-            },
-            {
-                title: 'Hồ sơ tài liệu lưu trữ',
-                key: 'files',
-                width: 250,
-                render: (_, record) => (
-                    <div className="flex flex-wrap gap-1.5">
-                        {record.reportFileUrl && getSafeAttachmentUrl(record.reportFileUrl) && (
-                            <Tooltip title={`Báo cáo toàn văn: ${record.reportFileName || 'Tệp báo cáo'}`}>
-                                <Button
-                                    size="small"
-                                    type="dashed"
-                                    icon={<FilePdfOutlined className="text-rose-500" />}
-                                    onClick={() => openGovernedAsset({ fileUrl: record.reportPdfFileUrl || record.reportFileUrl }).catch((err) => message.error(err?.message || 'Không thể mở tệp báo cáo'))}
-                                    className="text-xs flex items-center gap-1"
-                                >
-                                    Báo cáo
-                                </Button>
-                            </Tooltip>
-                        )}
-                        {record.slideFileUrl && getSafeAttachmentUrl(record.slideFileUrl) && (
-                            <Tooltip title={`Slide báo cáo: ${record.slideFileName || 'Tệp trình chiếu'}`}>
-                                <Button
-                                    size="small"
-                                    type="dashed"
-                                    icon={<FilePptOutlined className="text-amber-500" />}
-                                    onClick={() => openGovernedAsset({ fileUrl: record.slideFileUrl }).catch((err) => message.error(err?.message || 'Không thể mở slide thuyết trình'))}
-                                    className="text-xs flex items-center gap-1"
-                                >
-                                    Slide
-                                </Button>
-                            </Tooltip>
-                        )}
-                        {record.demoVideoUrl && getSafeAttachmentUrl(record.demoVideoUrl) && (
-                            <Tooltip title={`Video demo: ${record.demoVideoUrl}`}>
-                                <Button
-                                    size="small"
-                                    type="dashed"
-                                    icon={<YoutubeOutlined className="text-red-600" />}
-                                    href={getSafeAttachmentUrl(record.demoVideoUrl)}
-                                    target="_blank"
-                                    rel="noopener noreferrer"
-                                    className="text-xs flex items-center gap-1"
-                                >
-                                    Demo
-                                </Button>
-                            </Tooltip>
-                        )}
-                        {record.sourceCodeUrl && getSafeAttachmentUrl(record.sourceCodeUrl) && (
-                            <Tooltip title={`Mã nguồn: ${record.sourceCodeUrl}`}>
-                                <Button
-                                    size="small"
-                                    type="dashed"
-                                    icon={<GithubOutlined className="text-slate-800" />}
-                                    href={getSafeAttachmentUrl(record.sourceCodeUrl)}
-                                    target="_blank"
-                                    rel="noopener noreferrer"
-                                    className="text-xs flex items-center gap-1"
-                                >
-                                    Repo
-                                </Button>
-                            </Tooltip>
-                        )}
-                        {!record.reportFileUrl && !record.slideFileUrl && !record.demoVideoUrl && !record.sourceCodeUrl && (
-                            <span className="text-xs text-slate-500 italic font-medium">Chưa đính kèm tài liệu</span>
-                        )}
-                    </div>
-                ),
-            },
-            {
-                title: 'Nghiệm thu',
-                dataIndex: 'status',
-                key: 'status',
-                width: 140,
-                render: (status) => {
-                    if (status === 'APPROVED' || status === 'COMPLETED') {
-                        return <Tag color="success" icon={<CheckCircleOutlined />}>{status === 'COMPLETED' ? 'Đã hoàn tất' : 'Đã nghiệm thu'}</Tag>;
-                    }
-                    if (status === 'PENDING_INSTITUTE_SIGNATURE') {
-                        return <Tag color="purple" icon={<ClockCircleOutlined />}>Chờ Viện trưởng ký</Tag>;
-                    }
-                    if (status === 'MENTOR_APPROVED') {
-                        return <Tag color="cyan" icon={<CheckCircleOutlined />}>GVHD đã duyệt</Tag>;
-                    }
-                    if (status === 'ACADEMIC_AFFAIRS_APPROVED') {
-                        return <Tag color="geekblue" icon={<CheckCircleOutlined />}>Giáo vụ đã duyệt</Tag>;
-                    }
-                    if (status === 'REVISION_REQUIRED') {
-                        return <Tag color="warning" icon={<ExclamationCircleOutlined />}>Cần sửa đổi</Tag>;
-                    }
-                    if (status === 'ARCHIVE_INCOMPLETE') {
-                        return <Tag color="error" icon={<CloseCircleOutlined />}>Quá hạn nộp</Tag>;
-                    }
-                    if (status === 'ARCHIVE_REJECTED') {
-                        return <Tag color="error" icon={<CloseCircleOutlined />}>Bị từ chối</Tag>;
-                    }
-                    return <Tag color="processing" icon={<ClockCircleOutlined />}>Chờ duyệt</Tag>;
-                },
-            },
-            {
-                title: 'Thao tác',
-                key: 'actions',
-                width: 220,
-                align: 'right',
-                render: (_, record) => {
-                    const isInactiveReg = INACTIVE_TOPIC_STATUSES.has(record.registration?.status);
-                    const isApproved = record.status === 'APPROVED' || record.status === 'COMPLETED';
-                    const isAcademicApproved = record.academicAffairsReviewStatus === 'APPROVED';
-                    const canSign = !isInactiveReg && canSignClearance && !isApproved && record.status === 'PENDING_INSTITUTE_SIGNATURE';
-                    return (
-                        <Space size="small" wrap>
-                            <Button
-                                size="small"
-                                icon={<ScanOutlined />}
-                                onClick={() => handleOpenCrossCheck(record.registrationId)}
-                                className="text-teal-700 border-teal-500 hover:border-teal-700"
-                            >
-                                AI Đối soát
-                            </Button>
-                            {!isInactiveReg && canReviewAcademicAffairs && !isApproved && !isAcademicApproved && (
-                                <>
-                                    <Button
-                                        size="small"
-                                        type="primary"
-                                        icon={<CheckCircleOutlined />}
-                                        onClick={() => handleAcademicAffairsReview(record.id, 'APPROVED')}
-                                    >
-                                        Duyệt thủ tục
-                                    </Button>
-                                    <Button
-                                        size="small"
-                                        danger
-                                        icon={<CloseCircleOutlined />}
-                                        onClick={() => handleAcademicAffairsReview(record.id, 'REVISION_REQUIRED')}
-                                    >
-                                        Yêu cầu nộp lại
-                                    </Button>
-                                </>
-                            )}
-                            {canSign && (
-                                <Popconfirm
-                                    title="Ký số Giấy xác nhận"
-                                    description="Viện trưởng ký số cấp Giấy xác nhận hoàn thành khóa luận cho sinh viên."
-                                    onConfirm={() => handleSignClearanceCertificate(record.id)}
-                                    okText="Ký số"
-                                    cancelText="Hủy"
-                                >
-                                    <Button
-                                        size="small"
-                                        type="primary"
-                                        icon={<SafetyCertificateOutlined />}
-                                    >
-                                        Viện trưởng ký
-                                    </Button>
-                                </Popconfirm>
-                            )}
-                            {isApproved && (
-                                <Button
-                                    size="small"
-                                    icon={<SafetyCertificateOutlined />}
-                                    onClick={() => handleOpenCertificate(record.registrationId)}
-                                >
-                                    Xem Giấy xác nhận
-                                </Button>
-                            )}
-                        </Space>
-                    );
-                },
-            },
-        ],
-        [canReviewAcademicAffairs, canSignClearance]
-    );
 
     const manualReviewColumns = [
         {
@@ -2317,89 +2023,24 @@ function ProjectOversightPage() {
                         label: (
                             <span className="flex items-center gap-2 font-semibold text-sm">
                                 <SafetyCertificateOutlined />
-                                Kho Hồ Sơ Lưu Chiểu Toàn Khóa ({archivesList.length})
+                                Kho Hồ Sơ Lưu Chiểu Toàn Khóa ({archivesTotal})
                             </span>
                         ),
                         children: (
-                            <div className="space-y-5 pt-2">
-                                <div className="bg-white rounded-xl border border-slate-200/80 shadow-sm p-4 lg:p-6 space-y-4">
-                                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-3">
-                                        <div className="lg:col-span-5">
-                                            <Input
-                                                placeholder="Tìm theo tên đề tài, mã, sinh viên, GVHD..."
-                                                prefix={<SearchOutlined className="text-slate-400" />}
-                                                className="w-full"
-                                                value={archiveSearchText}
-                                                onChange={(e) => setArchiveSearchText(e.target.value)}
-                                                allowClear
-                                            />
-                                        </div>
-                                        <div className="lg:col-span-4">
-                                            <Select
-                                                placeholder="Trạng thái nghiệm thu"
-                                                className="w-full"
-                                                value={archiveStatusFilter}
-                                                onChange={setArchiveStatusFilter}
-                                                options={[
-                                                    { value: 'ALL', label: 'Tất cả trạng thái nghiệm thu' },
-                                                    { value: 'SUBMITTED', label: 'Chờ nghiệm thu' },
-                                                    { value: 'MENTOR_APPROVED', label: 'GVHD đã duyệt' },
-                                                    { value: 'ACADEMIC_AFFAIRS_APPROVED', label: 'Giáo vụ đã duyệt' },
-                                                    { value: 'APPROVED', label: 'Đã nghiệm thu' },
-                                                    { value: 'REVISION_REQUIRED', label: 'Cần chỉnh sửa' },
-                                                    { value: 'DEFENSE_PASSED', label: 'Đã bảo vệ đạt' },
-                                                    { value: 'DEFENSE_FAILED', label: 'Bảo vệ không đạt' },
-                                                    { value: 'ARCHIVE_INCOMPLETE', label: 'Chưa hoàn tất lưu chiểu' },
-                                                    { value: 'ARCHIVE_REJECTED', label: 'Lưu chiểu bị từ chối' },
-                                                    { value: 'PENDING_INSTITUTE_SIGNATURE', label: 'Chờ Viện trưởng ký' },
-                                                    { value: 'COMPLETED', label: 'Hoàn thành chương trình' },
-                                                ]}
-                                            />
-                                        </div>
-                                        <div className="lg:col-span-3">
-                                            <Select
-                                                placeholder="Đợt đồ án (Học kỳ)"
-                                                className="w-full"
-                                                allowClear
-                                                value={semesterFilter}
-                                                onChange={(value) => setSemesterFilter(value || null)}
-                                                options={semesterOptions}
-                                            />
-                                        </div>
-                                    </div>
-
-                                    <div className="flex items-center justify-between text-xs text-slate-500 pt-1 border-t border-slate-100">
-                                        <div>
-                                            Hiển thị: <b className="text-slate-800">{filteredArchives.length}</b> / {archivesList.length} hồ sơ lưu chiểu
-                                        </div>
-                                        <div className="flex items-center gap-3">
-                                            <span className="flex items-center gap-1">
-                                                <span className="w-2 h-2 rounded-full bg-emerald-500"></span> Đã nghiệm thu
-                                            </span>
-                                            <span className="flex items-center gap-1">
-                                                <span className="w-2 h-2 rounded-full bg-sky-500"></span> Chờ duyệt
-                                            </span>
-                                            <span className="flex items-center gap-1">
-                                                <span className="w-2 h-2 rounded-full bg-rose-500"></span> Cần chỉnh sửa
-                                            </span>
-                                        </div>
-                                    </div>
-
-                                    {/* Archive Table */}
-                                    <div className="border border-slate-200 rounded-xl overflow-hidden shadow-xs">
-                                        <QueryPanel query={archivesQuery} variant="table">
-                                            <Table
-                                                dataSource={filteredArchives}
-                                                rowKey="id"
-                                                columns={archiveColumns}
-                                                scroll={{ x: 1200 }}
-                                                pagination={{ pageSize: 12, showSizeChanger: true, showTotal: (t) => `Tổng cộng ${t} hồ sơ lưu chiểu` }}
-                                                size="middle"
-                                            />
-                                        </QueryPanel>
-                                    </div>
-                                </div>
-                            </div>
+                            <ArchiveRepositoryTab
+                                semesterId={semesterFilter}
+                                semesters={semesterOptions}
+                                onSemesterChange={(val) => setSemesterFilter(val || null)}
+                                councils={defenseCouncils}
+                                permissions={{
+                                    canReviewAcademicAffairs,
+                                    canSignCertificate: canSignClearance,
+                                    canManageArchiveWindow,
+                                    canExport: canExportArchive,
+                                }}
+                                onOpenAiCrossCheck={handleOpenCrossCheck}
+                                onOpenCertificate={handleOpenCertificate}
+                            />
                         ),
                     },
                     {
