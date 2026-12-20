@@ -628,6 +628,9 @@ export default function PeriodFormModal({
                 <Form.Item name="id" hidden>
                     <Input />
                 </Form.Item>
+                <Form.Item name="code" hidden>
+                    <Input />
+                </Form.Item>
                 <Form.Item name="outlineTemplateAssetId" hidden>
                     <Input />
                 </Form.Item>
@@ -636,17 +639,7 @@ export default function PeriodFormModal({
                 </Form.Item>
 
                 <Row gutter={16}>
-                    <Col xs={24} sm={12}>
-                        <Form.Item
-                            name="code"
-                            label="Mã đợt đồ án"
-                            rules={[{ required: true, message: 'Nhập mã đợt đồ án (VD: DATN-HK2-2026-27)' }]}
-                            tooltip="Quy chuẩn mã đợt đồ án: Tên-HK-Năm (VD: DATN-HK2-2026-27)"
-                        >
-                            <Input placeholder="VD: DATN-HK2-2026-27" style={{ textTransform: 'uppercase' }} />
-                        </Form.Item>
-                    </Col>
-                    <Col xs={24} sm={12}>
+                    <Col xs={24}>
                         <Form.Item
                             name="projectName"
                             label="Loại đồ án"
