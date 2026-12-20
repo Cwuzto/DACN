@@ -5,21 +5,27 @@ import {
     Modal,
     Popconfirm,
     Select,
+    Tag,
+    Tooltip,
 } from 'antd';
 import {
     AuditOutlined,
     BarChartOutlined,
     CheckCircleOutlined,
+    CheckOutlined,
     ClockCircleOutlined,
     CopyOutlined,
     DeleteOutlined,
+    DownOutlined,
+    EditOutlined,
     ExclamationCircleOutlined,
     InfoCircleOutlined,
     LockOutlined,
     PlusOutlined,
     ReloadOutlined,
+    RightOutlined,
     SaveOutlined,
-    SettingOutlined,
+    SlidersOutlined,
     WarningOutlined,
 } from '@ant-design/icons';
 import useAuthStore from '../../stores/authStore';
@@ -160,8 +166,47 @@ export default function RubricManagementPage() {
     const [saveError, setSaveError] = useState('');
     const [saving, setSaving] = useState(false);
     const [savedSnapshot, setSavedSnapshot] = useState('');
+    const [policyExpanded, setPolicyExpanded] = useState(false);
+    const [collapsedCategories, setCollapsedCategories] = useState(() => new Set());
+    const [expandedCriteriaKeys, setExpandedCriteriaKeys] = useState(() => new Set());
     const setDirtyState = useUnsavedChangesStore((state) => state.setDirtyState);
     const clearDirtyState = useUnsavedChangesStore((state) => state.clearDirtyState);
+
+    const toggleCategoryCollapse = (catKey) => {
+        setCollapsedCategories((prev) => {
+            const next = new Set(prev);
+            if (next.has(catKey)) next.delete(catKey);
+            else next.add(catKey);
+            return next;
+        });
+    };
+
+    const toggleCriterionExpand = (criKey) => {
+        setExpandedCriteriaKeys((prev) => {
+            const next = new Set(prev);
+            if (next.has(criKey)) next.delete(criKey);
+            else next.add(criKey);
+            return next;
+        });
+    };
+
+    const allCriteriaKeys = useMemo(
+        () =>
+            formCategories.flatMap((cat, catIdx) =>
+                (cat.criteria || []).map((cri, criIdx) => `${cat.id || catIdx}::${cri.id || criIdx}`)
+            ),
+        [formCategories]
+    );
+    const areAllCriteriaExpanded =
+        allCriteriaKeys.length > 0 && allCriteriaKeys.every((key) => expandedCriteriaKeys.has(key));
+
+    const toggleAllCriteriaExpand = () => {
+        if (areAllCriteriaExpanded) {
+            setExpandedCriteriaKeys(new Set());
+        } else {
+            setExpandedCriteriaKeys(new Set(allCriteriaKeys));
+        }
+    };
 
     // Lock Rubric Modal state
     const [lockModalOpen, setLockModalOpen] = useState(false);
@@ -964,7 +1009,7 @@ export default function RubricManagementPage() {
                 icon={<AuditOutlined />}
                 accent="amber"
                 title="Quản lý Tiêu chí Chấm điểm (Rubric)"
-                subtitle="Biên tập, chuẩn hóa thang điểm 10.0đ, cấu hình chính sách mức điểm và quản lý lịch sử các phiên bản Rubric đánh giá khóa luận tốt nghiệp toàn Viện."
+                subtitle="Biên tập barem thang 10.0đ, chính sách mức điểm và lịch sử phiên bản Rubric."
                 actions={
                     <>
                         <AuthorizedAction feature="rubric-config" action="manage">
@@ -986,7 +1031,7 @@ export default function RubricManagementPage() {
                                     });
                                 }}
                             >
-                                Thêm Phiên Bản Mới
+                                Tạo phiên bản mới
                             </Button>
                         </AuthorizedAction>
                         <AuthorizedAction feature="rubric-config" action="lock">
@@ -996,71 +1041,16 @@ export default function RubricManagementPage() {
                                     if (activeRubricId) {
                                         handleLockRubric(activeRubricId);
                                     } else {
-                                        message.info('Vui lòng chọn một phiên bản để kích hoạt và khóa cho học kỳ.');
+                                        message.info('Vui lòng chọn một phiên bản để khóa cho học kỳ.');
                                     }
                                 }}
                             >
-                                Kích hoạt &amp; Khóa
+                                Khóa cho học kỳ
                             </Button>
                         </AuthorizedAction>
                     </>
                 }
             />
-
-            {/* KPI Summary Cards */}
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                <div className="bg-white rounded-2xl border border-teal-200/80 p-4 shadow-sm hover:shadow-md transition-shadow flex flex-col justify-between">
-                    <div className="flex items-center justify-between gap-2">
-                        <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">Tổng phiên bản Rubric</span>
-                        <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200/80 shrink-0">
-                            {lockedVersionsCount} đã khóa
-                        </span>
-                    </div>
-                    <div className="text-2xl font-bold text-teal-800 mt-2 tabular-nums whitespace-nowrap">
-                        {versions.length} phiên bản
-                    </div>
-                    <div className="text-xs text-slate-500 mt-1.5">
-                        {draftVersionsCount} bản thảo · {activeVersionObj?.isActive ? '1 đang áp dụng chính thức' : 'Chưa có phiên bản kích hoạt'}
-                    </div>
-                </div>
-
-                <div className={`bg-white rounded-2xl border p-4 shadow-sm hover:shadow-md transition-shadow flex flex-col justify-between ${isScoreValid ? 'border-sky-200/80' : 'border-rose-200/80 bg-rose-50/30'}`}>
-                    <div className="flex items-center justify-between gap-2">
-                        <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">Thang điểm Rubric</span>
-                        <span
-                            className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold border shrink-0 ${
-                                isScoreValid
-                                    ? 'bg-sky-50 text-sky-700 border-sky-200/80'
-                                    : 'bg-rose-50 text-rose-700 border-rose-200/80'
-                            }`}
-                        >
-                            {isScoreValid ? <CheckCircleOutlined /> : <WarningOutlined />}
-                            <span>{isScoreValid ? 'Chuẩn 10đ' : 'Lệch điểm'}</span>
-                        </span>
-                    </div>
-                    <div className={`text-2xl font-bold mt-2 tabular-nums whitespace-nowrap ${isScoreValid ? 'text-sky-700' : 'text-rose-600'}`}>
-                        {totalScore.toFixed(2)}đ
-                    </div>
-                    <div className="text-xs text-slate-500 mt-1.5">
-                        {totalCriteriaCount} tiêu chí · {formCategories.length} nhóm đánh giá
-                    </div>
-                </div>
-
-                <div className="bg-white rounded-2xl border border-amber-200/80 p-4 shadow-sm hover:shadow-md transition-shadow flex flex-col justify-between">
-                    <div className="flex items-center justify-between gap-2">
-                        <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">Phiên bản đang áp dụng</span>
-                        <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-50 text-amber-700 border border-amber-200/80 shrink-0">
-                            {activeVersionObj?.isActive ? 'Đang hiệu lực' : 'Bản thảo'}
-                        </span>
-                    </div>
-                    <div className="text-xl font-bold text-amber-700 mt-2 tabular-nums whitespace-nowrap">
-                        {activeVersionObj?.version?.toUpperCase() || '—'}
-                    </div>
-                    <div className="text-xs text-slate-500 mt-1.5 truncate" title={activeVersionObj?.title || ''}>
-                        {activeVersionObj?.title || (defaultSemester?.name ? `Áp dụng cho ${defaultSemester.name}` : 'Chưa có phiên bản Rubric nào')}
-                    </div>
-                </div>
-            </div>
 
             {/* Navigation Tabs */}
             <div className="council-phase-nav">
@@ -1070,7 +1060,7 @@ export default function RubricManagementPage() {
                     onClick={() => setActiveTab('rubric')}
                 >
                     <BarChartOutlined aria-hidden="true" />
-                    <span>1. Biên tập Tiêu chuẩn Rubric Đánh giá</span>
+                    <span>1. Biên tập Rubric</span>
                 </button>
                 <button
                     type="button"
@@ -1078,7 +1068,7 @@ export default function RubricManagementPage() {
                     onClick={() => setActiveTab('history')}
                 >
                     <ClockCircleOutlined aria-hidden="true" />
-                    <span>2. Lịch sử Phiên bản & Quyết định Ban hành ({versions.length})</span>
+                    <span>2. Lịch sử phiên bản ({versions.length})</span>
                 </button>
             </div>
 
@@ -1087,36 +1077,53 @@ export default function RubricManagementPage() {
                 <QueryPanel query={versionsQuery}>
                     <QueryPanel query={activeRubricId ? detailQuery : { isPending: false, isError: false, isFetching: false, data: true }}>
                         <div>
-                    {/* High Privilege Admin Notice Banner */}
-                    <div className="rounded-2xl bg-gradient-to-r from-teal-50/90 via-white to-emerald-50/50 border border-teal-200/80 p-4 mb-5 flex justify-between items-center gap-3.5 flex-wrap shadow-sm">
-                        <div className="flex gap-3 items-start flex-1 min-w-0 sm:min-w-[260px]">
-                            <div className="w-9 h-9 rounded-xl bg-teal-100/90 border border-teal-200 text-teal-700 grid place-items-center shrink-0">
-                                <SettingOutlined className="text-base" />
-                            </div>
-                            <div>
-                                <div className="font-bold text-teal-800 text-sm">
-                                    Thẩm quyền Quản trị viên Viện & Ban Chủ Nhiệm
-                                </div>
-                                <p className="text-xs text-teal-900/80 mt-0.5 leading-relaxed">
-                                    Chỉ tài khoản Quản trị viên mới có quyền điều chỉnh tên tiêu chí, hướng dẫn và điểm tối đa của từng mục. Toàn bộ thay đổi sẽ lập tức đồng bộ thời gian thực đến giao diện chấm điểm của các Hội đồng và Giảng viên.
-                                </p>
-                            </div>
-                        </div>
-                        <div className="flex gap-2 flex-wrap items-center">
-                            {isDirty && (
-                                <span className="inline-flex items-center gap-1.5 rounded-lg border border-amber-300 bg-amber-50 px-2.5 py-1 text-xs font-semibold text-amber-800">
-                                    <WarningOutlined />
-                                    Chưa lưu thay đổi
+                    {/* Sticky Summary & Action Bar */}
+                    <div className="sticky top-0 z-20 bg-white/95 backdrop-blur border border-slate-200 rounded-xl px-4 py-3 mb-4 shadow-sm flex flex-wrap items-center justify-between gap-3">
+                        <div className="flex flex-wrap items-center gap-3">
+                            <div className="flex items-center gap-2">
+                                <Tag color={activeVersionObj?.isActive ? 'green' : 'gold'} className="m-0 font-bold">
+                                    {activeVersionObj?.version?.toUpperCase() || 'BẢN MỚI'}
+                                </Tag>
+                                <span className="text-xs font-medium text-slate-500">
+                                    {activeVersionObj?.isActive ? 'Đang áp dụng' : 'Bản thảo'}
                                 </span>
+                            </div>
+
+                            <div className="h-4 w-px bg-slate-200 hidden sm:block" />
+
+                            <div className="flex items-center gap-2">
+                                <span
+                                    className={`inline-flex items-center gap-1.5 text-sm font-extrabold tabular-nums ${
+                                        isScoreValid ? 'text-teal-700' : 'text-rose-600'
+                                    }`}
+                                >
+                                    {isScoreValid ? <CheckCircleOutlined /> : <WarningOutlined />}
+                                    <span>{totalScore.toFixed(2)} / 10.00đ</span>
+                                </span>
+                                {!isScoreValid && (
+                                    <Tag color="error" className="m-0 text-[11px] font-semibold">
+                                        Lệch {(totalScore - 10).toFixed(2)}đ
+                                    </Tag>
+                                )}
+                                <span className="text-xs text-slate-500">
+                                    ({formCategories.length} nhóm · {totalCriteriaCount} tiêu chí)
+                                </span>
+                            </div>
+
+                            {isDirty && (
+                                <Tag icon={<WarningOutlined />} color="warning" className="m-0 font-semibold">
+                                    Chưa lưu thay đổi
+                                </Tag>
                             )}
+                        </div>
+
+                        <div className="flex gap-2 flex-wrap items-center">
                             <AuthorizedAction feature="rubric-config" action="manage">
                                 <Button
-                                    type="primary"
-                                    icon={<SaveOutlined />}
-                                    onClick={handleSaveRubric}
-                                    loading={saving}
+                                    icon={<PlusOutlined />}
+                                    onClick={handleAddCategory}
                                 >
-                                    {saving ? 'Đang lưu...' : isDirty ? 'Lưu Cấu Hình Rubric (*)' : 'Lưu Cấu Hình Rubric'}
+                                    Thêm nhóm
                                 </Button>
                             </AuthorizedAction>
                             <AuthorizedAction feature="rubric-config" action="manage">
@@ -1127,98 +1134,45 @@ export default function RubricManagementPage() {
                                         'Khôi phục mẫu chuẩn sẽ ghi đè các thay đổi Rubric chưa lưu hiện tại. Bạn có chắc chắn?'
                                     )}
                                 >
-                                    Khôi phục mẫu chuẩn
+                                    Khôi phục chuẩn
                                 </Button>
                             </AuthorizedAction>
-                            <AuthorizedAction feature="rubric-config" action="lock">
-                                <Button
-                                    icon={<LockOutlined />}
-                                    onClick={() => handleLockRubric(activeRubricId)}
-                                >
-                                    Khóa Rubric đợt bảo vệ
-                                </Button>
-                            </AuthorizedAction>
-                        </div>
-                    </div>
-
-                    {/* Scale Integrity Validation Card */}
-                    <div className="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-5 mb-5 flex justify-between items-center flex-wrap gap-4">
-                        <div>
-                            <div className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Kiểm định thang điểm</div>
-                            <div className="text-base font-bold text-slate-900 mt-0.5">
-                                Tổng Điểm Thang Rubric Hiện Tại
-                            </div>
-                            <div className="text-xs text-slate-500 mt-0.5">
-                                Quy chế yêu cầu tổng điểm tối đa của toàn bộ các tiêu chí phải đạt chính xác 10.00đ
-                            </div>
-                        </div>
-                        <div className="flex items-center gap-4">
-                            <div className="text-right">
-                                <div
-                                    className={`text-3xl font-extrabold leading-none tabular-nums ${isScoreValid ? 'text-teal-700' : 'text-rose-600'}`}
-                                >
-                                    {totalScore.toFixed(2)}đ
-                                </div>
-                                <div
-                                    className={`mt-1.5 inline-flex items-center gap-1 text-xs font-bold ${isScoreValid ? 'text-emerald-600' : 'text-rose-600'}`}
-                                >
-                                    {isScoreValid ? (
-                                        <>
-                                            <CheckCircleOutlined aria-hidden="true" />
-                                            <span>Tổng điểm chính xác 10.00đ</span>
-                                        </>
-                                    ) : (
-                                        <>
-                                            <WarningOutlined aria-hidden="true" />
-                                            <span>Chênh lệch: {(totalScore - 10).toFixed(2)}đ so với thang chuẩn 10.0đ</span>
-                                        </>
-                                    )}
-                                </div>
-                            </div>
                             <AuthorizedAction feature="rubric-config" action="manage">
                                 <Button
-                                    icon={<PlusOutlined />}
-                                    onClick={handleAddCategory}
+                                    type="primary"
+                                    icon={<SaveOutlined />}
+                                    onClick={handleSaveRubric}
+                                    loading={saving}
                                 >
-                                    Thêm nhóm tiêu chí
+                                    {saving ? 'Đang lưu...' : isDirty ? 'Lưu Rubric (*)' : 'Lưu Rubric'}
                                 </Button>
                             </AuthorizedAction>
                         </div>
                     </div>
 
                     {/* Rubric Metadata inputs */}
-                    <div
-                        style={{
-                            background: 'var(--surface)',
-                            border: '1px solid var(--border)',
-                            borderRadius: 'var(--radius-lg)',
-                            padding: '16px 20px',
-                            marginBottom: 20,
-                        }}
-                    >
-                        <div className="grid grid-cols-1 lg:grid-cols-5 gap-4">
+                    <div className="bg-white border border-slate-200 rounded-xl p-4 mb-4">
+                        <div className="grid grid-cols-1 lg:grid-cols-5 gap-3">
                             <div className="lg:col-span-2">
-                                <label style={{ fontSize: 12, fontWeight: 700, color: 'var(--muted)', textTransform: 'uppercase' }}>
+                                <label className="block text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-1">
                                     Tên Barem / Phiên bản
                                 </label>
                                 <input
                                     type="text"
-                                    className="input-field"
+                                    className="input-field w-full font-semibold"
                                     value={formTitle}
                                     onChange={(e) => setFormTitle(e.target.value)}
-                                    style={{ width: '100%', marginTop: 6, fontWeight: 600 }}
                                 />
                             </div>
                             <div className="lg:col-span-3">
-                                <label style={{ fontSize: 12, fontWeight: 700, color: 'var(--muted)', textTransform: 'uppercase' }}>
+                                <label className="block text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-1">
                                     Mô tả Quy chế Áp dụng
                                 </label>
                                 <input
                                     type="text"
-                                    className="input-field"
+                                    className="input-field w-full"
                                     value={formDescription}
                                     onChange={(e) => setFormDescription(e.target.value)}
-                                    style={{ width: '100%', marginTop: 6 }}
                                 />
                             </div>
                         </div>
@@ -1227,118 +1181,108 @@ export default function RubricManagementPage() {
                     {saveError && (
                         <div
                             role="alert"
-                            style={{
-                                display: 'flex',
-                                alignItems: 'center',
-                                gap: 10,
-                                padding: '12px 16px',
-                                marginBottom: 20,
-                                borderRadius: 'var(--radius-lg)',
-                                background: '#FEF2F2',
-                                border: '1px solid #FECACA',
-                                color: '#B91C1C',
-                                fontSize: 13,
-                                fontWeight: 600,
-                            }}
+                            className="flex items-center gap-2.5 px-4 py-3 mb-4 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-sm font-semibold"
                         >
-                            <ExclamationCircleOutlined style={{ fontSize: 16, flexShrink: 0 }} />
+                            <ExclamationCircleOutlined className="text-base shrink-0" />
                             <span>{saveError}</span>
                         </div>
                     )}
 
-                    {/* Score Level Policy Section */}
+                    {/* Collapsible Score Level Policy Section */}
                     <section
                         aria-label="Chính sách mức điểm Rubric"
-                        style={{
-                            background: 'var(--surface)',
-                            border: '1px solid var(--border)',
-                            borderRadius: 'var(--radius-lg)',
-                            padding: '16px 20px',
-                            marginBottom: 20,
-                        }}
+                        className="bg-white border border-slate-200 rounded-xl px-4 py-3 mb-4"
                     >
-                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: 12, marginBottom: 14 }}>
-                            <div>
-                                <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                                    <span className="eyebrow">SCORE LEVEL POLICY</span>
-                                    {!canEditScoreLevelPolicy && (
+                        <div className="flex flex-wrap items-center justify-between gap-3">
+                            <button
+                                type="button"
+                                onClick={() => setPolicyExpanded((prev) => !prev)}
+                                className="flex items-center gap-2.5 text-left cursor-pointer bg-transparent border-0 p-0"
+                                aria-expanded={policyExpanded}
+                            >
+                                <span className="text-slate-400 text-xs">
+                                    {policyExpanded ? <DownOutlined /> : <RightOutlined />}
+                                </span>
+                                <span className="text-sm font-bold text-slate-800">
+                                    Chính sách quy đổi 4 mức điểm
+                                </span>
+                                {!canEditScoreLevelPolicy && (
+                                    <Tag icon={<LockOutlined />} className="m-0 text-[11px]">
+                                        Chỉ đọc
+                                    </Tag>
+                                )}
+                            </button>
+
+                            <div className="flex flex-wrap items-center gap-1.5">
+                                {SCORE_LEVEL_META.map((level) => {
+                                    const lp = formScoreLevelPolicy?.[level.key] || DEFAULT_SCORE_LEVEL_POLICY[level.key];
+                                    return (
                                         <span
+                                            key={level.key}
+                                            className="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-semibold border"
                                             style={{
-                                                display: 'inline-flex',
-                                                alignItems: 'center',
-                                                gap: 4,
-                                                fontSize: 11,
-                                                fontWeight: 700,
-                                                padding: '2px 8px',
-                                                borderRadius: 999,
-                                                background: '#F1F5F9',
-                                                color: '#475569',
+                                                color: level.color,
+                                                background: level.bg,
+                                                borderColor: level.border,
                                             }}
                                         >
-                                            <LockOutlined />
-                                            Chỉ đọc
+                                            {level.label}: {formatPolicyRangeText(level, lp)}
                                         </span>
-                                    )}
-                                </div>
-                                <h2 style={{ fontSize: 15, fontWeight: 700, color: 'var(--fg)', marginTop: 4, marginBottom: 2 }}>
-                                    Chính sách quy đổi 4 mức điểm
-                                </h2>
-                                <p style={{ fontSize: 12, color: 'var(--muted)', margin: 0 }}>
-                                    Biên dưới bao gồm và biên trên không bao gồm (riêng mức Tốt bao gồm 100%). Điểm gợi ý tính theo tỷ lệ phần trăm của điểm tối đa từng tiêu chí.
-                                </p>
-                            </div>
-                            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-                                {canEditScoreLevelPolicy ? (
-                                    <AuthorizedAction feature="rubric-config" action="manage">
-                                        <Button
-                                            size="small"
-                                            icon={<ReloadOutlined />}
-                                            onClick={handleResetDefaultPolicy}
-                                        >
-                                            Khôi phục mặc định
-                                        </Button>
-                                    </AuthorizedAction>
-                                ) : (
-                                    currentRubric && (
-                                        <AuthorizedAction feature="rubric-config" action="manage">
-                                            <Button
-                                                size="small"
-                                                icon={<CopyOutlined />}
-                                                onClick={() => handleOpenClone(currentRubric)}
-                                            >
-                                                Nhân bản phiên bản này
-                                            </Button>
-                                        </AuthorizedAction>
-                                    )
-                                )}
+                                    );
+                                })}
+                                <Button
+                                    size="small"
+                                    type="link"
+                                    onClick={() => setPolicyExpanded((prev) => !prev)}
+                                >
+                                    {policyExpanded ? 'Thu gọn' : 'Chỉnh sửa'}
+                                </Button>
                             </div>
                         </div>
 
-                        {!canEditScoreLevelPolicy && (
-                            <div
-                                style={{
-                                    display: 'flex',
-                                    alignItems: 'center',
-                                    gap: 8,
-                                    padding: '10px 12px',
-                                    marginBottom: 14,
-                                    borderRadius: 8,
-                                    background: '#F8FAFC',
-                                    border: '1px solid #E2E8F0',
-                                    fontSize: 12.5,
-                                    color: '#334155',
-                                }}
-                            >
-                                <InfoCircleOutlined style={{ color: '#0284C7', flexShrink: 0 }} />
-                                <span>
-                                    {isUsedInGrading
-                                        ? 'Phiên bản Rubric này đã được sử dụng để chấm điểm nên chính sách mức điểm ở chế độ chỉ đọc. Hãy nhân bản sang phiên bản mới nếu cần thay đổi.'
-                                        : 'Phiên bản Rubric này đã khóa hoặc đang áp dụng chính thức nên chính sách mức điểm ở chế độ chỉ đọc. Hãy nhân bản sang phiên bản nháp mới để chỉnh sửa.'}
-                                </span>
-                            </div>
-                        )}
+                        {policyExpanded && (
+                            <div className="mt-4 pt-3 border-t border-slate-100 space-y-3">
+                                <div className="flex flex-wrap items-center justify-between gap-2">
+                                    <p className="text-xs text-slate-500 m-0">
+                                        Biên dưới bao gồm và biên trên không bao gồm (riêng mức Tốt bao gồm 100%). Điểm gợi ý tính theo tỷ lệ phần trăm của điểm tối đa từng tiêu chí.
+                                    </p>
+                                    {canEditScoreLevelPolicy ? (
+                                        <AuthorizedAction feature="rubric-config" action="manage">
+                                            <Button
+                                                size="small"
+                                                icon={<ReloadOutlined />}
+                                                onClick={handleResetDefaultPolicy}
+                                            >
+                                                Khôi phục mặc định
+                                            </Button>
+                                        </AuthorizedAction>
+                                    ) : (
+                                        currentRubric && (
+                                            <AuthorizedAction feature="rubric-config" action="manage">
+                                                <Button
+                                                    size="small"
+                                                    icon={<CopyOutlined />}
+                                                    onClick={() => handleOpenClone(currentRubric)}
+                                                >
+                                                    Nhân bản phiên bản này
+                                                </Button>
+                                            </AuthorizedAction>
+                                        )
+                                    )}
+                                </div>
 
-                        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3">
+                                {!canEditScoreLevelPolicy && (
+                                    <div className="flex items-center gap-2 px-3 py-2 rounded-lg bg-slate-50 border border-slate-200 text-xs text-slate-700">
+                                        <InfoCircleOutlined className="text-sky-600 shrink-0" />
+                                        <span>
+                                            {isUsedInGrading
+                                                ? 'Phiên bản Rubric này đã được sử dụng để chấm điểm nên chính sách mức điểm ở chế độ chỉ đọc. Hãy nhân bản sang phiên bản mới nếu cần thay đổi.'
+                                                : 'Phiên bản Rubric này đã khóa hoặc đang áp dụng chính thức nên chính sách mức điểm ở chế độ chỉ đọc. Hãy nhân bản sang phiên bản nháp mới để chỉnh sửa.'}
+                                        </span>
+                                    </div>
+                                )}
+
+                                <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3">
                             {SCORE_LEVEL_META.map((level) => {
                                 const levelPolicy = formScoreLevelPolicy?.[level.key] || DEFAULT_SCORE_LEVEL_POLICY[level.key];
                                 return (
@@ -1433,34 +1377,59 @@ export default function RubricManagementPage() {
                                 );
                             })}
                         </div>
+                            </div>
+                        )}
                     </section>
 
+                    {/* Groups & Criteria Header */}
+                    <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+                        <h2 className="text-sm font-bold text-slate-800 m-0">
+                            Danh sách tiêu chí đánh giá
+                        </h2>
+                        <Button
+                            size="small"
+                            type="text"
+                            icon={<SlidersOutlined />}
+                            onClick={toggleAllCriteriaExpand}
+                        >
+                            {areAllCriteriaExpanded ? 'Thu gọn chi tiết' : 'Mở rộng tất cả chi tiết'}
+                        </Button>
+                    </div>
+
                     {/* Dynamic Groups Container */}
-                    <div>
+                    <div className="space-y-4">
                         {formCategories.map((cat, catIdx) => {
+                            const catKey = String(cat.id || catIdx);
+                            const isCatCollapsed = collapsedCategories.has(catKey);
                             const catSum = round2(
                                 (cat.criteria || []).reduce((acc, c) => acc + (Number(c.maxScore) || 0), 0)
                             );
                             const catBalanced = catSum === Number(cat.maxScore);
 
                             return (
-                                <div className="rubric-admin-group" key={cat.id || catIdx}>
-                                    <div className="rubric-admin-group-header flex-wrap">
-                                        <div className="flex items-center gap-3 flex-1 min-w-0 sm:min-w-[200px]">
-                                            <span className="text-xs font-bold text-teal-700 bg-teal-50 border border-teal-200 rounded-md px-2 py-0.5 shrink-0">
+                                <div className="rounded-xl border border-slate-200 bg-white overflow-hidden shadow-xs" key={cat.id || catIdx}>
+                                    <div className="bg-slate-50/80 border-b border-slate-200/80 px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+                                        <div className="flex items-center gap-2.5 flex-1 min-w-0 sm:min-w-[220px]">
+                                            <Button
+                                                size="small"
+                                                type="text"
+                                                icon={isCatCollapsed ? <RightOutlined /> : <DownOutlined />}
+                                                onClick={() => toggleCategoryCollapse(catKey)}
+                                                aria-label={isCatCollapsed ? 'Mở rộng nhóm tiêu chí' : 'Thu gọn nhóm tiêu chí'}
+                                            />
+                                            <Tag color="cyan" className="m-0 font-bold shrink-0">
                                                 Mục {catIdx + 1}
-                                            </span>
+                                            </Tag>
                                             <input
                                                 type="text"
-                                                className="input-field min-w-0"
+                                                className="input-field min-w-0 flex-1 max-w-[480px] font-semibold text-slate-900 text-sm"
                                                 value={cat.name}
                                                 onChange={(e) => handleUpdateCategory(catIdx, 'name', e.target.value)}
-                                                style={{ fontWeight: 700, fontSize: 14, flex: 1, maxWidth: 480 }}
                                             />
                                         </div>
-                                        <div className="flex flex-wrap items-center gap-3">
-                                            <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 13 }}>
-                                                <span style={{ color: 'var(--muted)' }}>Điểm nhóm:</span>
+                                        <div className="flex flex-wrap items-center gap-2.5">
+                                            <div className="flex items-center gap-1.5 text-xs">
+                                                <span className="text-slate-500">Điểm nhóm:</span>
                                                 <input
                                                     type="number"
                                                     className="rubric-score-input"
@@ -1469,27 +1438,17 @@ export default function RubricManagementPage() {
                                                     max="10"
                                                     value={cat.maxScore}
                                                     onChange={(e) => handleUpdateCategory(catIdx, 'maxScore', e.target.value)}
-                                                    style={{ width: 96, minWidth: 96, height: 32, fontWeight: 700 }}
+                                                    style={{ width: 96, minWidth: 96, height: 30, fontWeight: 700 }}
                                                 />
-                                                <span style={{ fontWeight: 700 }}>đ</span>
+                                                <span className="font-bold text-slate-700">đ</span>
                                             </div>
-                                            <span
-                                                style={{
-                                                    fontSize: 11,
-                                                    fontWeight: 700,
-                                                    padding: '2px 8px',
-                                                    borderRadius: 4,
-                                                    background: catBalanced ? 'var(--success-soft)' : 'var(--danger-soft)',
-                                                    color: catBalanced ? 'var(--success)' : 'var(--danger)',
-                                                }}
-                                            >
-                                                {catBalanced ? 'Khớp tổng' : `Lệch: ${catSum}đ / ${cat.maxScore}đ`}
-                                            </span>
+                                            <Tag color={catBalanced ? 'success' : 'error'} className="m-0 font-semibold">
+                                                {catBalanced ? 'Khớp' : `Lệch ${catSum}/${cat.maxScore}đ`}
+                                            </Tag>
                                             <Button
                                                 size="small"
                                                 icon={<PlusOutlined />}
                                                 onClick={() => handleAddCriterion(catIdx)}
-                                                style={{ fontSize: 11.5 }}
                                             >
                                                 Thêm tiêu chí
                                             </Button>
@@ -1510,129 +1469,165 @@ export default function RubricManagementPage() {
                                         </div>
                                     </div>
 
-                                    {/* Criteria rows */}
-                                    <div>
-                                        {(cat.criteria || []).map((cri, criIdx) => (
-                                            <div
-                                                className="grid grid-cols-1 lg:grid-cols-[140px_1fr_180px_40px] gap-3 items-start px-4 py-3 border-b border-slate-100 last:border-b-0 hover:bg-slate-50/70 transition-colors"
-                                                key={cri.id || criIdx}
-                                            >
-                                                <div className="flex flex-col gap-1.5">
-                                                    <span className="text-xs font-semibold text-slate-600">
-                                                        Tiêu chí {catIdx + 1}.{criIdx + 1}
-                                                    </span>
-                                                    <input
-                                                        type="text"
-                                                        className="input-field"
-                                                        value={cri.cloCode || ''}
-                                                        onChange={(e) => handleUpdateCriterion(catIdx, criIdx, 'cloCode', e.target.value)}
-                                                        placeholder="Chuẩn CLO (tùy chọn)"
-                                                        style={{ fontSize: 11, width: '100%' }}
-                                                    />
-                                                </div>
-                                                <div>
-                                                    <input
-                                                        type="text"
-                                                        className="input-field"
-                                                        value={cri.label}
-                                                        onChange={(e) => handleUpdateCriterion(catIdx, criIdx, 'label', e.target.value)}
-                                                        placeholder="Tên tiêu chí"
-                                                        style={{ fontWeight: 600, fontSize: 13, marginBottom: 4, width: '100%' }}
-                                                    />
-                                                    <input
-                                                        type="text"
-                                                        className="input-field"
-                                                        value={cri.description || ''}
-                                                        onChange={(e) => handleUpdateCriterion(catIdx, criIdx, 'description', e.target.value)}
-                                                        placeholder="Hướng dẫn chấm điểm cho giám khảo..."
-                                                        style={{ fontSize: 12, color: 'var(--muted)', width: '100%', marginBottom: 6 }}
-                                                    />
-                                                    <div className="grid grid-cols-1 sm:grid-cols-4 gap-1.5">
-                                                        <div>
-                                                            <span style={{ fontSize: 10, fontWeight: 700, color: '#16a34a', display: 'block' }}>
-                                                                {`Tốt (${formScoreLevelPolicy.good.minPercent}-${formScoreLevelPolicy.good.maxPercent}%):`}
+                                    {/* Criteria rows (Progressive Disclosure) */}
+                                    {!isCatCollapsed && (
+                                        <div>
+                                            {(cat.criteria || []).map((cri, criIdx) => {
+                                                const criKey = `${catKey}::${cri.id || criIdx}`;
+                                                const isExpanded = expandedCriteriaKeys.has(criKey);
+                                                const hasLevels = Boolean(
+                                                    (cri.levelGoodDesc ?? cri.descGood)
+                                                    || (cri.levelFairDesc ?? cri.descFair)
+                                                    || (cri.levelAverageDesc ?? cri.descAverage)
+                                                    || (cri.levelPoorDesc ?? cri.descPoor)
+                                                );
+
+                                                return (
+                                                    <div key={cri.id || criIdx} className="border-b border-slate-100 last:border-b-0">
+                                                        <div className="flex flex-wrap sm:flex-nowrap items-center gap-2.5 px-4 py-2.5 hover:bg-slate-50/60 transition-colors">
+                                                            <span className="w-10 text-xs font-mono font-semibold text-slate-500 shrink-0">
+                                                                {catIdx + 1}.{criIdx + 1}
                                                             </span>
                                                             <input
                                                                 type="text"
-                                                                className="input-field"
-                                                                aria-label="Mức Tốt"
-                                                                value={cri.levelGoodDesc ?? cri.descGood ?? ''}
-                                                                onChange={(e) => handleUpdateCriterion(catIdx, criIdx, 'levelGoodDesc', e.target.value)}
-                                                                placeholder="Mức Tốt"
-                                                                style={{ fontSize: 11, width: '100%' }}
+                                                                className="input-field flex-1 min-w-[180px] text-sm font-medium text-slate-800"
+                                                                value={cri.label}
+                                                                onChange={(e) => handleUpdateCriterion(catIdx, criIdx, 'label', e.target.value)}
+                                                                placeholder="Tên tiêu chí"
                                                             />
-                                                        </div>
-                                                        <div>
-                                                            <span style={{ fontSize: 10, fontWeight: 700, color: '#0284c7', display: 'block' }}>
-                                                                {`Khá (${formScoreLevelPolicy.fair.minPercent}-<${formScoreLevelPolicy.fair.maxPercent}%):`}
-                                                            </span>
-                                                            <input
+                                                            <div className="hidden md:flex items-center gap-1 shrink-0">
+                                                                {cri.cloCode && (
+                                                                    <Tag className="m-0 text-[11px]">{cri.cloCode}</Tag>
+                                                                )}
+                                                                {hasLevels && (
+                                                                    <Tooltip title="Đã cấu hình mô tả 4 mức điểm">
+                                                                        <Tag color="blue" className="m-0 text-[11px]">4 mức</Tag>
+                                                                    </Tooltip>
+                                                                )}
+                                                            </div>
+                                                            <div className="flex items-center gap-1 shrink-0">
+                                                                <input
+                                                                    type="number"
+                                                                    className="rubric-score-input"
+                                                                    step="0.05"
+                                                                    min="0.05"
+                                                                    max="10"
+                                                                    value={cri.maxScore}
+                                                                    onChange={(e) => handleUpdateCriterion(catIdx, criIdx, 'maxScore', e.target.value)}
+                                                                    style={{ width: 96, minWidth: 96, height: 30, fontSize: 13, fontWeight: 700 }}
+                                                                />
+                                                                <span className="text-xs font-semibold text-slate-600">đ</span>
+                                                            </div>
+                                                            <Button
+                                                                size="small"
+                                                                type={isExpanded ? 'primary' : 'text'}
+                                                                ghost={isExpanded}
+                                                                icon={<SlidersOutlined />}
+                                                                onClick={() => toggleCriterionExpand(criKey)}
+                                                            >
+                                                                Chi tiết
+                                                            </Button>
+                                                            <Button
+                                                                size="small"
                                                                 type="text"
-                                                                className="input-field"
-                                                                aria-label="Mức Khá"
-                                                                value={cri.levelFairDesc ?? cri.descFair ?? ''}
-                                                                onChange={(e) => handleUpdateCriterion(catIdx, criIdx, 'levelFairDesc', e.target.value)}
-                                                                placeholder="Mức Khá"
-                                                                style={{ fontSize: 11, width: '100%' }}
+                                                                danger
+                                                                icon={<DeleteOutlined />}
+                                                                onClick={() => handleDeleteCriterion(catIdx, criIdx)}
+                                                                aria-label="Xóa tiêu chí"
+                                                                title="Xóa tiêu chí"
                                                             />
                                                         </div>
-                                                        <div>
-                                                            <span style={{ fontSize: 10, fontWeight: 700, color: '#d97706', display: 'block' }}>
-                                                                {`Trung bình (${formScoreLevelPolicy.average.minPercent}-<${formScoreLevelPolicy.average.maxPercent}%):`}
-                                                            </span>
-                                                            <input
-                                                                type="text"
-                                                                className="input-field"
-                                                                aria-label="Mức Trung bình"
-                                                                value={cri.levelAverageDesc ?? cri.descAverage ?? ''}
-                                                                onChange={(e) => handleUpdateCriterion(catIdx, criIdx, 'levelAverageDesc', e.target.value)}
-                                                                placeholder="Mức TB"
-                                                                style={{ fontSize: 11, width: '100%' }}
-                                                            />
-                                                        </div>
-                                                        <div>
-                                                            <span style={{ fontSize: 10, fontWeight: 700, color: '#dc2626', display: 'block' }}>
-                                                                {`Kém (${formScoreLevelPolicy.poor.minPercent}-<${formScoreLevelPolicy.poor.maxPercent}%):`}
-                                                            </span>
-                                                            <input
-                                                                type="text"
-                                                                className="input-field"
-                                                                aria-label="Mức Kém"
-                                                                value={cri.levelPoorDesc ?? cri.descPoor ?? ''}
-                                                                onChange={(e) => handleUpdateCriterion(catIdx, criIdx, 'levelPoorDesc', e.target.value)}
-                                                                placeholder="Mức Kém"
-                                                                style={{ fontSize: 11, width: '100%' }}
-                                                            />
-                                                        </div>
+
+                                                        {isExpanded && (
+                                                            <div className="bg-slate-50/70 px-4 py-3 border-t border-slate-100 space-y-3">
+                                                                <div className="grid grid-cols-1 lg:grid-cols-4 gap-2.5">
+                                                                    <div>
+                                                                        <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+                                                                            Chuẩn CLO (tùy chọn)
+                                                                        </label>
+                                                                        <input
+                                                                            type="text"
+                                                                            className="input-field w-full text-xs"
+                                                                            value={cri.cloCode || ''}
+                                                                            onChange={(e) => handleUpdateCriterion(catIdx, criIdx, 'cloCode', e.target.value)}
+                                                                            placeholder="Ví dụ: CLO1"
+                                                                        />
+                                                                    </div>
+                                                                    <div className="lg:col-span-3">
+                                                                        <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+                                                                            Hướng dẫn chấm điểm cho giám khảo
+                                                                        </label>
+                                                                        <input
+                                                                            type="text"
+                                                                            className="input-field w-full text-xs text-slate-600"
+                                                                            value={cri.description || ''}
+                                                                            onChange={(e) => handleUpdateCriterion(catIdx, criIdx, 'description', e.target.value)}
+                                                                            placeholder="Mô tả nội dung đánh giá chi tiết..."
+                                                                        />
+                                                                    </div>
+                                                                </div>
+
+                                                                <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-2.5">
+                                                                    <div>
+                                                                        <span style={{ fontSize: 11, fontWeight: 700, color: '#16a34a', display: 'block', marginBottom: 3 }}>
+                                                                            {`Tốt (${formScoreLevelPolicy.good.minPercent}-${formScoreLevelPolicy.good.maxPercent}%):`}
+                                                                        </span>
+                                                                        <input
+                                                                            type="text"
+                                                                            className="input-field w-full text-xs"
+                                                                            aria-label="Mức Tốt"
+                                                                            value={cri.levelGoodDesc ?? cri.descGood ?? ''}
+                                                                            onChange={(e) => handleUpdateCriterion(catIdx, criIdx, 'levelGoodDesc', e.target.value)}
+                                                                            placeholder="Mức Tốt"
+                                                                        />
+                                                                    </div>
+                                                                    <div>
+                                                                        <span style={{ fontSize: 11, fontWeight: 700, color: '#0284c7', display: 'block', marginBottom: 3 }}>
+                                                                            {`Khá (${formScoreLevelPolicy.fair.minPercent}-<${formScoreLevelPolicy.fair.maxPercent}%):`}
+                                                                        </span>
+                                                                        <input
+                                                                            type="text"
+                                                                            className="input-field w-full text-xs"
+                                                                            aria-label="Mức Khá"
+                                                                            value={cri.levelFairDesc ?? cri.descFair ?? ''}
+                                                                            onChange={(e) => handleUpdateCriterion(catIdx, criIdx, 'levelFairDesc', e.target.value)}
+                                                                            placeholder="Mức Khá"
+                                                                        />
+                                                                    </div>
+                                                                    <div>
+                                                                        <span style={{ fontSize: 11, fontWeight: 700, color: '#d97706', display: 'block', marginBottom: 3 }}>
+                                                                            {`Trung bình (${formScoreLevelPolicy.average.minPercent}-<${formScoreLevelPolicy.average.maxPercent}%):`}
+                                                                        </span>
+                                                                        <input
+                                                                            type="text"
+                                                                            className="input-field w-full text-xs"
+                                                                            aria-label="Mức Trung bình"
+                                                                            value={cri.levelAverageDesc ?? cri.descAverage ?? ''}
+                                                                            onChange={(e) => handleUpdateCriterion(catIdx, criIdx, 'levelAverageDesc', e.target.value)}
+                                                                            placeholder="Mức TB"
+                                                                        />
+                                                                    </div>
+                                                                    <div>
+                                                                        <span style={{ fontSize: 11, fontWeight: 700, color: '#dc2626', display: 'block', marginBottom: 3 }}>
+                                                                            {`Kém (${formScoreLevelPolicy.poor.minPercent}-<${formScoreLevelPolicy.poor.maxPercent}%):`}
+                                                                        </span>
+                                                                        <input
+                                                                            type="text"
+                                                                            className="input-field w-full text-xs"
+                                                                            aria-label="Mức Kém"
+                                                                            value={cri.levelPoorDesc ?? cri.descPoor ?? ''}
+                                                                            onChange={(e) => handleUpdateCriterion(catIdx, criIdx, 'levelPoorDesc', e.target.value)}
+                                                                            placeholder="Mức Kém"
+                                                                        />
+                                                                    </div>
+                                                                </div>
+                                                            </div>
+                                                        )}
                                                     </div>
-                                                </div>
-                                                <div className="flex items-center gap-1.5 justify-start lg:justify-end pt-1">
-                                                    <span style={{ fontSize: 12, color: 'var(--muted)', whiteSpace: 'nowrap' }}>Tối đa:</span>
-                                                    <input
-                                                        type="number"
-                                                        className="rubric-score-input"
-                                                        step="0.05"
-                                                        min="0.05"
-                                                        max="10"
-                                                        value={cri.maxScore}
-                                                        onChange={(e) => handleUpdateCriterion(catIdx, criIdx, 'maxScore', e.target.value)}
-                                                        style={{ width: 96, minWidth: 96, height: 30, fontSize: 13, fontWeight: 700 }}
-                                                    />
-                                                    <span style={{ fontSize: 12, fontWeight: 600 }}>đ</span>
-                                                </div>
-                                                <div style={{ paddingTop: 4 }}>
-                                                    <Button
-                                                        size="small"
-                                                        type="text"
-                                                        danger
-                                                        icon={<DeleteOutlined />}
-                                                        onClick={() => handleDeleteCriterion(catIdx, criIdx)}
-                                                        title="Xóa tiêu chí"
-                                                    />
-                                                </div>
-                                            </div>
-                                        ))}
-                                    </div>
+                                                );
+                                            })}
+                                        </div>
+                                    )}
                                 </div>
                             );
                         })}
@@ -1702,9 +1697,10 @@ export default function RubricManagementPage() {
                                             {ver.updatedAt ? new Date(ver.updatedAt).toLocaleDateString('vi-VN') : '—'}
                                         </td>
                                         <td style={{ textAlign: 'right' }}>
-                                            <div style={{ display: 'flex', gap: 6, justifyContent: 'flex-end' }}>
-                                                <button
-                                                    className="btn btn-secondary btn-sm"
+                                            <div className="flex gap-1.5 justify-end flex-wrap">
+                                                <Button
+                                                    size="small"
+                                                    icon={<EditOutlined />}
                                                     onClick={() => {
                                                         if (ver.id === activeRubricId) {
                                                             setActiveTab('rubric');
@@ -1718,13 +1714,14 @@ export default function RubricManagementPage() {
                                                     }}
                                                 >
                                                     Xem / Sửa
-                                                </button>
-                                                <button
-                                                    className="btn btn-secondary btn-sm"
+                                                </Button>
+                                                <Button
+                                                    size="small"
+                                                    icon={<CopyOutlined />}
                                                     onClick={() => handleOpenClone(ver)}
                                                 >
                                                     Nhân bản
-                                                </button>
+                                                </Button>
                                                 {!ver.isLocked && (
                                                     <AuthorizedAction feature="rubric-config" action="lock">
                                                         <Button
@@ -1738,12 +1735,13 @@ export default function RubricManagementPage() {
                                                     </AuthorizedAction>
                                                 )}
                                                 {!ver.isActive && (
-                                                    <button
-                                                        className="btn btn-secondary btn-sm"
+                                                    <Button
+                                                        size="small"
+                                                        icon={<CheckOutlined />}
                                                         onClick={() => handleActivate(ver.id)}
                                                     >
                                                         Kích hoạt
-                                                    </button>
+                                                    </Button>
                                                 )}
                                                 {!ver.isActive && (
                                                     <Popconfirm
@@ -1752,12 +1750,13 @@ export default function RubricManagementPage() {
                                                         okText="Xóa"
                                                         cancelText="Hủy"
                                                     >
-                                                        <button
-                                                            className="btn btn-secondary btn-sm"
-                                                            style={{ color: 'var(--danger)' }}
+                                                        <Button
+                                                            size="small"
+                                                            danger
+                                                            icon={<DeleteOutlined />}
                                                         >
                                                             Xóa
-                                                        </button>
+                                                        </Button>
                                                     </Popconfirm>
                                                 )}
                                             </div>
