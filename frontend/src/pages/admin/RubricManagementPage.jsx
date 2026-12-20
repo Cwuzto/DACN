@@ -1333,7 +1333,7 @@ export default function RubricManagementPage() {
                                                     max="10"
                                                     value={cat.maxScore}
                                                     onChange={(e) => handleUpdateCategory(catIdx, 'maxScore', e.target.value)}
-                                                    style={{ width: 84, height: 32, fontWeight: 700, paddingRight: 6 }}
+                                                    style={{ width: 96, minWidth: 96, height: 32, fontWeight: 700 }}
                                                 />
                                                 <span style={{ fontWeight: 700 }}>đ</span>
                                             </div>
@@ -1378,7 +1378,7 @@ export default function RubricManagementPage() {
                                     <div>
                                         {(cat.criteria || []).map((cri, criIdx) => (
                                             <div
-                                                className="grid grid-cols-1 lg:grid-cols-[140px_1fr_168px_40px] gap-3 items-start px-4 py-3 border-b border-slate-100 last:border-b-0 hover:bg-slate-50/70 transition-colors"
+                                                className="grid grid-cols-1 lg:grid-cols-[140px_1fr_180px_40px] gap-3 items-start px-4 py-3 border-b border-slate-100 last:border-b-0 hover:bg-slate-50/70 transition-colors"
                                                 key={cri.id || criIdx}
                                             >
                                                 <div className="flex flex-col gap-1.5">
@@ -1480,7 +1480,7 @@ export default function RubricManagementPage() {
                                                         max="10"
                                                         value={cri.maxScore}
                                                         onChange={(e) => handleUpdateCriterion(catIdx, criIdx, 'maxScore', e.target.value)}
-                                                        style={{ width: 84, height: 30, fontSize: 13, fontWeight: 700, paddingRight: 6 }}
+                                                        style={{ width: 96, minWidth: 96, height: 30, fontSize: 13, fontWeight: 700 }}
                                                     />
                                                     <span style={{ fontSize: 12, fontWeight: 600 }}>đ</span>
                                                 </div>
