@@ -19,6 +19,7 @@ import {
     parseAndValidateDateOfBirth,
     validateStudentRow,
 } from '../../utils/studentImportHelper';
+import { LECTURER_DEPARTMENT_OPTIONS } from '../../constants/academicUnits';
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -1025,14 +1026,14 @@ export default function ExcelImportModal({
                 ),
         });
 
-        // Cột Thao tác (Sửa nhanh)
+        // Cột Thao tác (Chỉnh sửa thông tin)
         base.push({
             title: 'Sửa',
             key: 'action',
             width: 65,
             align: 'center',
             render: (_, record) => (
-                <Tooltip title="Chỉnh sửa nhanh dòng này">
+                <Tooltip title="Chỉnh sửa thông tin">
                     <Button
                         type="text"
                         size="small"
@@ -1282,9 +1283,9 @@ export default function ExcelImportModal({
                 </div>
             </div>
 
-            {/* Modal Sửa Nhanh Dòng Lỗi (Quick Fix Inline Modal) */}
+            {/* Modal Chỉnh sửa thông tin cá nhân */}
             <Modal
-                title={`Chỉnh sửa nhanh dòng số ${editingRow?.rowNumber || ''}`}
+                title={editingRow?.fullName ? `Chỉnh sửa thông tin — ${editingRow.fullName}` : 'Chỉnh sửa thông tin cá nhân'}
                 open={Boolean(editingRow)}
                 onCancel={() => setEditingRow(null)}
                 onOk={() => editForm.submit()}
@@ -1407,8 +1408,12 @@ export default function ExcelImportModal({
                                 <Form.Item name="phone" label="Số điện thoại">
                                     <Input placeholder="Số điện thoại" />
                                 </Form.Item>
-                                <Form.Item name="department" label="Bộ môn / Khoa">
-                                    <Input placeholder="Bộ môn / Khoa" />
+                                <Form.Item name="department" label="Bộ môn">
+                                    <Select
+                                        placeholder="Chọn bộ môn"
+                                        options={LECTURER_DEPARTMENT_OPTIONS}
+                                        allowClear
+                                    />
                                 </Form.Item>
                             </div>
 
