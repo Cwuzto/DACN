@@ -196,10 +196,16 @@ export default function ExcelImportModal({
                         ? row['Ngày sinh (*)']
                         : row['Ngày sinh'] !== undefined
                         ? row['Ngày sinh']
+                        : row['Năm sinh (*)'] !== undefined
+                        ? row['Năm sinh (*)']
+                        : row['Năm sinh'] !== undefined
+                        ? row['Năm sinh']
                         : row.dateOfBirth !== undefined
                         ? row.dateOfBirth
                         : row.ngaySinh !== undefined
                         ? row.ngaySinh
+                        : row.birthYear !== undefined
+                        ? row.birthYear
                         : row.dob;
                     const dobResult = parseAndValidateDateOfBirth(rawDob);
                     const dateOfBirth = dobResult.formatted || (rawDob ? String(rawDob).trim() : '');
@@ -235,6 +241,16 @@ export default function ExcelImportModal({
                         ''
                     ).trim();
 
+                    const academicYear = String(
+                        row['Khóa'] ||
+                        row['Khóa (*)'] ||
+                        row['Khóa đào tạo'] ||
+                        row['Niên khóa'] ||
+                        row.academicYear ||
+                        row.khoa ||
+                        ''
+                    ).trim();
+
                     const studentObj = {
                         code,
                         fullName,
@@ -244,6 +260,7 @@ export default function ExcelImportModal({
                         className,
                         email,
                         major,
+                        academicYear,
                     };
 
                     const errors = validateStudentRow(studentObj, seenCodes, seenEmails);
@@ -763,6 +780,7 @@ export default function ExcelImportModal({
                         className: r.className,
                         email: r.email,
                         major: r.major,
+                        ...(r.academicYear ? { academicYear: r.academicYear } : {}),
                     })),
                 };
             } else {
@@ -888,6 +906,13 @@ export default function ExcelImportModal({
                     key: 'major',
                     width: 160,
                     render: (m) => <span className="text-slate-700 text-xs">{m || '—'}</span>,
+                },
+                {
+                    title: 'Khóa',
+                    dataIndex: 'academicYear',
+                    key: 'academicYear',
+                    width: 120,
+                    render: (ay) => <span className="text-slate-700 text-xs font-mono">{ay || '—'}</span>,
                 }
             );
         } else if (effectiveType === 'LECTURER') {

@@ -117,16 +117,27 @@ export const parseAndValidateDateOfBirth = (rawDate) => {
 
         const match = trimmed.match(DD_MM_YYYY_REGEX);
         if (!match) {
-            // Check numeric string representing Excel serial
-            const num = Number(trimmed);
-            if (!isNaN(num) && num > 1000 && num < 100000 && !trimmed.includes('/')) {
-                const excelEpoch = new Date(Date.UTC(1899, 11, 30));
-                const dateObj = new Date(excelEpoch.getTime() + num * 86400000);
-                day = dateObj.getUTCDate();
-                month = dateObj.getUTCMonth() + 1;
-                year = dateObj.getUTCFullYear();
+            if (/^\d{4}$/.test(trimmed)) {
+                const yr = parseInt(trimmed, 10);
+                if (yr >= 1950 && yr <= 2025) {
+                    day = 1;
+                    month = 1;
+                    year = yr;
+                } else {
+                    return { formatted: trimmed, isValid: false, error: 'Năm sinh không hợp lệ' };
+                }
             } else {
-                return { formatted: trimmed, isValid: false, error: 'Ngày sinh phải có định dạng DD/MM/YYYY' };
+                // Check numeric string representing Excel serial
+                const num = Number(trimmed);
+                if (!isNaN(num) && num > 1000 && num < 100000 && !trimmed.includes('/')) {
+                    const excelEpoch = new Date(Date.UTC(1899, 11, 30));
+                    const dateObj = new Date(excelEpoch.getTime() + num * 86400000);
+                    day = dateObj.getUTCDate();
+                    month = dateObj.getUTCMonth() + 1;
+                    year = dateObj.getUTCFullYear();
+                } else {
+                    return { formatted: trimmed, isValid: false, error: 'Ngày sinh phải có định dạng DD/MM/YYYY' };
+                }
             }
         } else {
             day = parseInt(match[1], 10);

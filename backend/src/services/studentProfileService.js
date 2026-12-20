@@ -57,13 +57,23 @@ const parseDateOfBirth = (rawDate) => {
 
         const match = trimmed.match(DD_MM_YYYY_REGEX);
         if (!match) {
-            // Excel serial date as numeric string (e.g. "38214")
-            const num = Number(trimmed);
-            if (!isNaN(num) && num > 1000 && num < 100000 && !trimmed.includes('/')) {
-                const excelEpoch = new Date(Date.UTC(1899, 11, 30));
-                parsedDate = new Date(excelEpoch.getTime() + num * 86400000);
+            // Accept 4-digit birth year (e.g. "2004") -> 01/01/2004
+            if (/^\d{4}$/.test(trimmed)) {
+                const yr = parseInt(trimmed, 10);
+                if (yr >= 1950 && yr <= 2025) {
+                    parsedDate = new Date(Date.UTC(yr, 0, 1));
+                } else {
+                    return { date: null, isFuture: false, isInvalid: true, isMissing: false };
+                }
             } else {
-                return { date: null, isFuture: false, isInvalid: true, isMissing: false };
+                // Excel serial date as numeric string (e.g. "38214")
+                const num = Number(trimmed);
+                if (!isNaN(num) && num > 1000 && num < 100000 && !trimmed.includes('/')) {
+                    const excelEpoch = new Date(Date.UTC(1899, 11, 30));
+                    parsedDate = new Date(excelEpoch.getTime() + num * 86400000);
+                } else {
+                    return { date: null, isFuture: false, isInvalid: true, isMissing: false };
+                }
             }
         } else {
             const day = parseInt(match[1], 10);
@@ -126,8 +136,11 @@ const normalizeStudentPayload = (input = {}) => {
         : input.ngaySinh !== undefined ? input.ngaySinh
         : input.dob !== undefined ? input.dob
         : input.DOB !== undefined ? input.DOB
+        : input.birthYear !== undefined ? input.birthYear
         : input['Ngày sinh (*)'] !== undefined ? input['Ngày sinh (*)']
-        : input['Ngày sinh'];
+        : input['Ngày sinh'] !== undefined ? input['Ngày sinh']
+        : input['Năm sinh (*)'] !== undefined ? input['Năm sinh (*)']
+        : input['Năm sinh'];
     const dobResult = parseDateOfBirth(rawDob);
     const dateOfBirth = dobResult.date;
 
