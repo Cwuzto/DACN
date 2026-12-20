@@ -193,7 +193,7 @@ describe('Integration - Task 5: Archive Excel Manifest & Hybrid Streaming/Async 
                     role: 'ADMIN',
                     isActive: true,
                     fullName: 'Admin Kỹ Thuật',
-                    permissionGroups: permissionGroups('PROJECT_OVERSIGHT_MANAGE', 'VIEW_PROJECT_OVERSIGHT', 'ARCHIVE_EXPORT'),
+                    permissionGroups: permissionGroups('PROJECT_OVERSIGHT_MANAGE', 'VIEW_PROJECT_OVERSIGHT', 'ARCHIVE_EXPORT', 'USER_MANAGE'),
                 };
             }
             return null;

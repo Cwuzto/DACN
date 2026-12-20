@@ -192,9 +192,9 @@ export async function getAssetDownloadUrl(assetId, { inline = false } = {}) {
     if (!assetId) {
         throw new Error('assetId is required');
     }
-    const response = await api.get(`/assets/${assetId}/download`, {
-        params: inline ? { inline: 'true' } : undefined,
-    });
+    const response = inline
+        ? await api.get(`/assets/${assetId}/download`, { params: { inline: 'true' } })
+        : await api.get(`/assets/${assetId}/download`);
     return unwrapData(response);
 }
 

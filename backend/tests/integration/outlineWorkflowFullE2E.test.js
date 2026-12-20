@@ -433,6 +433,10 @@ const mockPrisma = {
     academicDelegation: {
         findMany: jest.fn(async () => []),
     },
+    individualDeadlineExtension: {
+        findFirst: jest.fn(async () => null),
+        findMany: jest.fn(async () => []),
+    },
 };
 
 jest.mock('../../src/config/database', () => mockPrisma);

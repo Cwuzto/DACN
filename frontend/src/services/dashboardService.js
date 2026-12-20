@@ -110,6 +110,43 @@ const dashboardService = {
             throw wrapServiceError(error, 'Lỗi gửi bàn giao hồ sơ cho Thư ký');
         }
     },
+
+    getMilestoneRemindersPreview: async (semesterId = null) => {
+        try {
+            const config = semesterId ? { params: { semesterId } } : undefined;
+            return await api.get('/dashboard/milestone-reminders/preview', config);
+        } catch (error) {
+            throw wrapServiceError(error, 'Lỗi tải xem trước danh sách nhắc nộp');
+        }
+    },
+
+    sendMilestoneBulkReminder: async ({ semesterId, milestoneType, customMessage }) => {
+        try {
+            return await api.post('/dashboard/milestone-reminders/send', {
+                semesterId: semesterId || undefined,
+                milestoneType,
+                customMessage: customMessage?.trim() || undefined,
+            });
+        } catch (error) {
+            throw wrapServiceError(error, 'Lỗi gửi thông báo nhắc nộp hàng loạt');
+        }
+    },
+
+    getProgramDirectorRadar: async ({ semesterId, scope, scopeMode } = {}) => {
+        try {
+            const resolvedScope = scopeMode ?? scope;
+            const params = {};
+            if (semesterId) params.semesterId = semesterId;
+            if (resolvedScope) {
+                params.scopeMode = resolvedScope;
+                params.scope = resolvedScope;
+            }
+            const config = Object.keys(params).length > 0 ? { params } : undefined;
+            return await api.get('/dashboard/program-director-radar', config);
+        } catch (error) {
+            throw wrapServiceError(error, 'Lỗi tải radar rủi ro và cân bằng tải giảng viên');
+        }
+    },
 };
 
 export default dashboardService;

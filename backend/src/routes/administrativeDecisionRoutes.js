@@ -47,6 +47,21 @@ router.get(
 );
 
 router.get(
+    '/:id/export-docx',
+    [
+        authorizePermission(
+            PERMISSIONS.ADMINISTRATIVE_DECISION_ISSUE,
+            PERMISSIONS.VIEW_PROJECT_OVERSIGHT,
+            PERMISSIONS.VIEW_ALL_TOPICS,
+            PERMISSIONS.REPORT_VIEW,
+        ),
+        param('id').isInt({ min: 1 }).withMessage('id phải là số nguyên dương.'),
+        validateRequest,
+    ],
+    administrativeDecisionController.exportDecisionDocx,
+);
+
+router.get(
     '/:id',
     [
         authorizePermission(

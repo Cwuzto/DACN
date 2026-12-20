@@ -1,4 +1,9 @@
 const administrativeDecisionService = require('../services/administrativeDecisionService');
+const {
+    buildAdministrativeDecisionDocx,
+    buildContentDisposition,
+    sanitizeFileSegment,
+} = require('../services/decisionDocxService');
 
 const getNextDecisionNumber = async (req, res, next) => {
     try {
@@ -26,6 +31,27 @@ const getDecisionById = async (req, res, next) => {
     try {
         const data = await administrativeDecisionService.getDecisionById(req.params.id);
         res.json({ success: true, data });
+    } catch (error) {
+        next(error);
+    }
+};
+
+const exportDecisionDocx = async (req, res, next) => {
+    try {
+        const decision = await administrativeDecisionService.getDecisionById(req.params.id);
+        const buffer = await buildAdministrativeDecisionDocx(decision);
+        const numberSlug = sanitizeFileSegment(decision.decisionNumber, `QD_${decision.id}`);
+        const typeSlug = sanitizeFileSegment(decision.decisionType, 'HanhChinh');
+        const asciiName = `QuyetDinh_${typeSlug}_${numberSlug}.docx`;
+        const utf8Name = `QuyetDinh_${decision.decisionType || 'HanhChinh'}_${decision.decisionNumber || decision.id}.docx`;
+
+        res.setHeader(
+            'Content-Type',
+            'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+        );
+        res.setHeader('Content-Disposition', buildContentDisposition(utf8Name, asciiName));
+        res.setHeader('Content-Length', buffer.length);
+        res.send(buffer);
     } catch (error) {
         next(error);
     }
@@ -88,6 +114,7 @@ module.exports = {
     getNextDecisionNumber,
     listDecisions,
     getDecisionById,
+    exportDecisionDocx,
     issueDecision,
     revokeDecision,
     attachSignedPdf,

@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
-import { Alert, Button, Card, Input, Popconfirm, Select, Spin, Tag, message } from 'antd';
+import { Alert, Button, Card, Input, Popconfirm, Segmented, Select, Spin, Tag, message } from 'antd';
 import {
     AuditOutlined,
     BellOutlined,
@@ -10,6 +10,7 @@ import {
     CheckOutlined,
     ClockCircleOutlined,
     CloseOutlined,
+    ControlOutlined,
     FileSearchOutlined,
     FileTextOutlined,
     FormOutlined,
@@ -17,6 +18,7 @@ import {
     ReloadOutlined,
     SafetyCertificateOutlined,
     ScheduleOutlined,
+    TeamOutlined,
     TrophyOutlined,
 } from '@ant-design/icons';
 import dayjs from 'dayjs';
@@ -36,6 +38,11 @@ import OverviewKpis from '../../components/lecturer/OverviewKpis';
 import AttentionQueue from '../../components/lecturer/AttentionQueue';
 import SupervisedStudentList from '../../components/lecturer/SupervisedStudentList';
 import SecretaryDashboardView from './components/SecretaryDashboardView';
+import ProgramDirectorDashboardView from './components/ProgramDirectorDashboardView';
+import useDirectorWorkspaceStore, {
+    DIRECTOR_WORKSPACE_MODES,
+    isProgramDirectorDualModeUser,
+} from '../../stores/useDirectorWorkspaceStore';
 import { formatSemesterLabel } from '../../utils/semesterDisplay';
 import {
     UNIFIED_ROADMAP_STAGES,
@@ -65,8 +72,18 @@ export default function LecturerDashboardPage() {
         return groups.includes('THU_KY') && !groups.some((code) => ['GIAM_DOC_CHUONG_TRINH', 'GVHD'].includes(code));
     }, [user]);
 
+    const isProgramDirectorDualMode = useMemo(() => isProgramDirectorDualModeUser(user), [user]);
+    const workspaceMode = useDirectorWorkspaceStore((state) => state.mode);
+    const setWorkspaceMode = useDirectorWorkspaceStore((state) => state.setMode);
+    const isDirectorDashboardActive =
+        isProgramDirectorDualMode && workspaceMode === DIRECTOR_WORKSPACE_MODES.DIRECTOR;
+
     const semestersQuery = useSemesters(scope);
-    const overviewQuery = useLecturerOverview(scope, selectedSemesterId, !isSecretary);
+    const overviewQuery = useLecturerOverview(
+        scope,
+        selectedSemesterId,
+        !isSecretary && !isDirectorDashboardActive,
+    );
     const titleAdjustmentsQuery = useBm02aQueue(scope);
 
     // Modals
@@ -288,12 +305,61 @@ export default function LecturerDashboardPage() {
         );
     }
 
+    const directorWorkspaceSwitcher = isProgramDirectorDualMode ? (
+        <div className="rounded-2xl border border-purple-200/80 bg-gradient-to-r from-purple-50/90 via-white to-teal-50/70 px-4 py-3 shadow-xs flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+            <div className="min-w-0">
+                <div className="text-xs font-bold uppercase tracking-wider text-purple-900">
+                    Chế độ làm việc Giám đốc chương trình
+                </div>
+                <div className="text-xs text-slate-600 mt-0.5">
+                    {isDirectorDashboardActive
+                        ? 'Đang xem bảng điều hành chương trình, tải GVHD và cảnh báo rủi ro toàn ngành.'
+                        : 'Đang xem không gian hướng dẫn cá nhân và danh sách sinh viên bạn trực tiếp hướng dẫn.'}
+                </div>
+            </div>
+            <Segmented
+                aria-label="Chuyển chế độ làm việc"
+                value={workspaceMode}
+                onChange={(val) => setWorkspaceMode(val)}
+                options={[
+                    {
+                        value: DIRECTOR_WORKSPACE_MODES.DIRECTOR,
+                        label: 'Điều hành chương trình',
+                        icon: <ControlOutlined />,
+                    },
+                    {
+                        value: DIRECTOR_WORKSPACE_MODES.MENTOR,
+                        label: 'GVHD cá nhân',
+                        icon: <TeamOutlined />,
+                    },
+                ]}
+                className="shrink-0 self-start sm:self-center"
+            />
+        </div>
+    ) : null;
+
+    if (isDirectorDashboardActive) {
+        return (
+            <div className="space-y-5 min-w-0">
+                {directorWorkspaceSwitcher}
+                <ProgramDirectorDashboardView
+                    user={user}
+                    scope={scope}
+                    semesters={semesters}
+                    selectedSemesterId={selectedSemesterId}
+                    onSemesterChange={handleSemesterSelectChange}
+                />
+            </div>
+        );
+    }
+
     if (overviewQuery.isPending && !overview) {
         return <ContentSkeleton variant="dashboard" />;
     }
 
     return (
         <section id="view-dashboard" className="lecturer-dashboard-scope space-y-5 min-w-0">
+            {directorWorkspaceSwitcher}
             {/* 1. Tiêu đề và ngữ cảnh đợt */}
             <header className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
                 <div className="min-w-0">

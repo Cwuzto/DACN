@@ -7,10 +7,12 @@ const {
     deleteStudentProjectEnrollment,
     downloadEnrollmentTemplate,
     importEnrollmentsExcel,
+    importEnrollmentsExcelFile,
     exportEnrollmentsExcel,
     getAvailableStudents,
 } = require('../controllers/projectEnrollmentController');
 const { authenticate, authorizePermission } = require('../middlewares/auth');
+const upload = require('../middlewares/upload');
 const { PERMISSIONS } = require('../constants/permissions');
 const { validateRequest } = require('../middlewares/validate');
 
@@ -46,6 +48,15 @@ router.post(
         PERMISSIONS.PERMISSION_ASSIGN_ACADEMIC
     ),
     importEnrollmentsExcel
+);
+router.post(
+    '/import-excel-file',
+    authorizePermission(
+        PERMISSIONS.ENROLLMENT_MANAGE,
+        PERMISSIONS.PERMISSION_ASSIGN_ACADEMIC
+    ),
+    upload.single('file'),
+    importEnrollmentsExcelFile
 );
 router.get(
     '/export-excel',

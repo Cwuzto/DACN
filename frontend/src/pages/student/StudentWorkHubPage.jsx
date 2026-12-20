@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useMemo } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { Spin, Alert, Tag, Button, Tooltip, Progress, message } from 'antd';
 import {
@@ -145,14 +145,11 @@ export default function StudentWorkHubPage() {
     const queryClient = useQueryClient();
     const [searchParams, setSearchParams] = useSearchParams();
 
-    // Việc READY đang được chọn để xử lý trong hero card
-    const [selectedReadyItem, setSelectedReadyItem] = useState(null);
+    // ID việc READY được người dùng chọn thủ công
+    const [manualSelectedId, setManualSelectedId] = useState(null);
 
-    // Thông báo trạng thái khi mở qua deep link (?work=... hoặc ?tab=archive)
-    const [deeplinkNotice, setDeeplinkNotice] = useState(null);
-
-    // Khóa của mục hoàn thành được mở rộng
-    const [expandedDoneKey, setExpandedDoneKey] = useState(null);
+    // Khóa thông báo deep link đã được người dùng chủ động đóng
+    const [dismissedNoticeKey, setDismissedNoticeKey] = useState(null);
 
     // Query nguồn chính: Student Dashboard (đã chuẩn hóa workItems, waitingStatus, nextAction)
     const studentDashboardQuery = useStudentDashboard(scope);
@@ -271,16 +268,156 @@ export default function StudentWorkHubPage() {
         [readyItems]
     );
 
+    // 2. Vùng Sắp tới (trong 7 ngày): việc có bucket UPCOMING
+    const upcomingItems = useMemo(() => {
+        return (rawWorkItems || []).filter((item) => item.bucket === 'UPCOMING');
+    }, [rawWorkItems]);
+
+    // 3. Vùng Đã hoàn thành: việc có bucket DONE
+    const doneItems = useMemo(() => {
+        return (rawWorkItems || []).filter((item) => item.bucket === 'DONE');
+    }, [rawWorkItems]);
+
+    const workParam = searchParams.get('work');
+    const tabParam = searchParams.get('tab');
+    const targetKind = tabParam === 'archive' ? 'SUBMIT_ARCHIVE' : workParam;
+
+    // Xử lý suy dẫn deep link `?work=<KIND>` / `?tab=archive` và lựa chọn việc READY hiện tại
+    const { selectedReadyItem, computedDeeplinkNotice, expandedDoneKey } = useMemo(() => {
+        const fallbackSelected =
+            readyItems.find((i) => i.id === manualSelectedId) ||
+            readyItems[0] ||
+            null;
+
+        if ((isLoading && !dashboardData) || !targetKind) {
+            return {
+                selectedReadyItem: fallbackSelected,
+                computedDeeplinkNotice: null,
+                expandedDoneKey: null,
+            };
+        }
+
+        // 1. Tìm trong readyItems
+        const manualMatchingTarget =
+            readyItems.find((i) => i.id === manualSelectedId && matchesWorkTarget(i, targetKind)) || null;
+        const matchReady = manualMatchingTarget || readyItems.find((i) => matchesWorkTarget(i, targetKind));
+        if (matchReady) {
+            return {
+                selectedReadyItem: matchReady,
+                computedDeeplinkNotice: null,
+                expandedDoneKey: null,
+            };
+        }
+
+        // 2. Tìm trong doneItems
+        const matchDone = doneItems.find((i) => matchesWorkTarget(i, targetKind));
+        if (matchDone) {
+            return {
+                selectedReadyItem: fallbackSelected,
+                computedDeeplinkNotice: {
+                    type: 'info',
+                    message: `Nhiệm vụ "${matchDone.title}" đã hoàn tất và đang được hiển thị trong mục Đã hoàn thành.`,
+                },
+                expandedDoneKey: matchDone.id,
+            };
+        }
+
+        // 3. Tìm trong upcomingItems
+        const matchUpcoming = upcomingItems.find((i) => matchesWorkTarget(i, targetKind));
+        if (matchUpcoming) {
+            return {
+                selectedReadyItem: fallbackSelected,
+                computedDeeplinkNotice: {
+                    type: 'warning',
+                    message: `Nhiệm vụ "${matchUpcoming.title}" chưa mở cổng thực hiện (dự kiến mở: ${matchUpcoming.openAt ? formatDate(matchUpcoming.openAt) : 'trong 7 ngày tới'}).`,
+                },
+                expandedDoneKey: null,
+            };
+        }
+
+        // 3.5. Fallback cho BM03 / BM03_ACK khi không còn ở trạng thái chờ xác nhận
+        if (targetKind === 'BM03_ACK' || targetKind === 'BM03') {
+            const matchBm03Ready = readyItems.find((i) => i.kind === 'BM03' || i.kind?.startsWith('BM03'));
+            if (matchBm03Ready) {
+                return {
+                    selectedReadyItem: matchBm03Ready,
+                    computedDeeplinkNotice: null,
+                    expandedDoneKey: null,
+                };
+            }
+            const matchBm03Done = doneItems.find((i) => i.kind === 'BM03' || i.kind?.startsWith('BM03'));
+            if (matchBm03Done) {
+                return {
+                    selectedReadyItem: fallbackSelected,
+                    computedDeeplinkNotice: {
+                        type: 'info',
+                        message: `Nhiệm vụ "${matchBm03Done.title}" đã hoàn tất và đang được hiển thị trong mục Đã hoàn thành.`,
+                    },
+                    expandedDoneKey: matchBm03Done.id,
+                };
+            }
+            const matchBm03Upcoming = upcomingItems.find((i) => i.kind === 'BM03' || i.kind?.startsWith('BM03'));
+            if (matchBm03Upcoming) {
+                return {
+                    selectedReadyItem: fallbackSelected,
+                    computedDeeplinkNotice: {
+                        type: 'warning',
+                        message: `Nhiệm vụ "${matchBm03Upcoming.title}" chưa mở cổng thực hiện (dự kiến mở: ${matchBm03Upcoming.openAt ? formatDate(matchBm03Upcoming.openAt) : 'trong 7 ngày tới'}).`,
+                    },
+                    expandedDoneKey: null,
+                };
+            }
+            return {
+                selectedReadyItem: fallbackSelected,
+                computedDeeplinkNotice: {
+                    type: 'info',
+                    message: 'Phiếu theo dõi tiến độ hiện không còn ở trạng thái chờ xác nhận. Bạn có thể xem lại chi tiết ở mục Đã hoàn thành bên dưới.',
+                },
+                expandedDoneKey: null,
+            };
+        }
+
+        // 3.6. Fallback cho BM04 nếu không nằm trong ready/done/upcoming (xem tại Đã hoàn thành bên dưới)
+        if (targetKind === 'BM04') {
+            return {
+                selectedReadyItem: fallbackSelected,
+                computedDeeplinkNotice: {
+                    type: 'info',
+                    message: 'Phiếu nhận xét (BM04) chưa hoàn tất ký xác nhận hoặc có thể xem chi tiết tại mục Đã hoàn thành bên dưới.',
+                },
+                expandedDoneKey: null,
+            };
+        }
+
+        // 4. Không tìm thấy mục hợp lệ
+        return {
+            selectedReadyItem: fallbackSelected,
+            computedDeeplinkNotice: {
+                type: 'warning',
+                message: 'Yêu cầu công việc trong liên kết không còn hiệu lực hoặc đã thay đổi theo tiến độ hiện tại.',
+            },
+            expandedDoneKey: null,
+        };
+    }, [isLoading, dashboardData, targetKind, readyItems, doneItems, upcomingItems, manualSelectedId]);
+
+    const noticeKey = computedDeeplinkNotice
+        ? `${targetKind || ''}:${computedDeeplinkNotice.type}:${computedDeeplinkNotice.message}`
+        : null;
+    const deeplinkNotice = computedDeeplinkNotice && dismissedNoticeKey !== noticeKey
+        ? computedDeeplinkNotice
+        : null;
+
     // Tiến độ tài liệu cho thẻ PRE_DEFENSE / SUBMIT_ARCHIVE ngay ngoài danh sách Cần làm ngay
+    const selectedKind = selectedReadyItem?.kind;
     const archiveProgressMeta = useMemo(() => {
         if (
-            selectedReadyItem?.kind !== 'PRE_DEFENSE' &&
-            selectedReadyItem?.kind !== 'SUBMIT_ARCHIVE'
+            selectedKind !== 'PRE_DEFENSE' &&
+            selectedKind !== 'SUBMIT_ARCHIVE'
         ) {
             return null;
         }
-        const docs = Array.isArray(sources?.dossier?.documents) ? sources.dossier.documents : [];
-        const arch = sources?.archive || null;
+        const docs = Array.isArray(sources.dossier?.documents) ? sources.dossier.documents : [];
+        const arch = sources.archive || null;
         const hasPdf = Boolean(
             docs.some((d) => d.documentType === 'REPORT_PDF') || arch?.reportPdfFileUrl || arch?.reportPdfUrl
         );
@@ -295,7 +432,7 @@ export default function StudentWorkHubPage() {
         );
         const hasSource = Boolean(arch?.sourceCodeUrl);
 
-        const checks = selectedReadyItem.kind === 'PRE_DEFENSE'
+        const checks = selectedKind === 'PRE_DEFENSE'
             ? [
                 { key: 'REPORT_PDF', label: 'Báo cáo tốt nghiệp (PDF)', done: hasPdf },
                 { key: 'REPORT_WORD', label: 'Báo cáo tốt nghiệp (Word)', done: hasWord },
@@ -318,17 +455,7 @@ export default function StudentWorkHubPage() {
             missingLabels,
             percent,
         };
-    }, [selectedReadyItem?.kind, sources?.dossier, sources?.archive]);
-
-    // 2. Vùng Sắp tới (trong 7 ngày): việc có bucket UPCOMING
-    const upcomingItems = useMemo(() => {
-        return (rawWorkItems || []).filter((item) => item.bucket === 'UPCOMING');
-    }, [rawWorkItems]);
-
-    // 3. Vùng Đã hoàn thành: việc có bucket DONE
-    const doneItems = useMemo(() => {
-        return (rawWorkItems || []).filter((item) => item.bucket === 'DONE');
-    }, [rawWorkItems]);
+    }, [selectedKind, sources.dossier, sources.archive]);
 
     const activeBm03Meetings = useMemo(() => {
         const fromRecord = Array.isArray(sources.bm03Record?.meetings)
@@ -351,144 +478,10 @@ export default function StudentWorkHubPage() {
         [readyItems]
     );
 
-    // Xử lý deep link `?work=<KIND>` và route cũ `?tab=archive`
-    useEffect(() => {
-        if (isLoading && !dashboardData) return;
-
-        const updateNotice = (nextNotice) => {
-            setDeeplinkNotice((prev) => {
-                if (!nextNotice) return prev === null ? prev : null;
-                if (prev?.type === nextNotice.type && prev?.message === nextNotice.message) return prev;
-                return nextNotice;
-            });
-        };
-
-        const workParam = searchParams.get('work');
-        const tabParam = searchParams.get('tab');
-        const targetKind = tabParam === 'archive' ? 'SUBMIT_ARCHIVE' : workParam;
-
-        if (!targetKind) {
-            if (readyItems.length > 0 && !selectedReadyItem) {
-                setSelectedReadyItem(readyItems[0]);
-            }
-            return;
-        }
-
-        // 1. Tìm trong readyItems
-        const matchReady = readyItems.find((i) => matchesWorkTarget(i, targetKind));
-        if (matchReady) {
-            setSelectedReadyItem((prev) => (prev?.id === matchReady.id ? prev : matchReady));
-            updateNotice(null);
-            return;
-        }
-
-        // 2. Tìm trong doneItems
-        const matchDone = doneItems.find((i) => matchesWorkTarget(i, targetKind));
-        if (matchDone) {
-            setExpandedDoneKey(matchDone.id);
-            updateNotice({
-                type: 'info',
-                message: `Nhiệm vụ "${matchDone.title}" đã hoàn tất và đang được hiển thị trong mục Đã hoàn thành.`,
-            });
-            if (readyItems.length > 0 && !selectedReadyItem) {
-                setSelectedReadyItem(readyItems[0]);
-            }
-            return;
-        }
-
-        // 3. Tìm trong upcomingItems
-        const matchUpcoming = upcomingItems.find((i) => matchesWorkTarget(i, targetKind));
-        if (matchUpcoming) {
-            updateNotice({
-                type: 'warning',
-                message: `Nhiệm vụ "${matchUpcoming.title}" chưa mở cổng thực hiện (dự kiến mở: ${matchUpcoming.openAt ? formatDate(matchUpcoming.openAt) : 'trong 7 ngày tới'}).`,
-            });
-            if (readyItems.length > 0 && !selectedReadyItem) {
-                setSelectedReadyItem(readyItems[0]);
-            }
-            return;
-        }
-
-        // 3.5. Fallback cho BM03 / BM03_ACK khi không còn ở trạng thái chờ xác nhận
-        if (targetKind === 'BM03_ACK' || targetKind === 'BM03') {
-            const matchBm03Ready = readyItems.find((i) => i.kind === 'BM03' || i.kind?.startsWith('BM03'));
-            if (matchBm03Ready) {
-                setSelectedReadyItem((prev) => (prev?.id === matchBm03Ready.id ? prev : matchBm03Ready));
-                updateNotice(null);
-                return;
-            }
-            const matchBm03Done = doneItems.find((i) => i.kind === 'BM03' || i.kind?.startsWith('BM03'));
-            if (matchBm03Done) {
-                setExpandedDoneKey(matchBm03Done.id);
-                updateNotice({
-                    type: 'info',
-                    message: `Nhiệm vụ "${matchBm03Done.title}" đã hoàn tất và đang được hiển thị trong mục Đã hoàn thành.`,
-                });
-                if (readyItems.length > 0 && !selectedReadyItem) {
-                    setSelectedReadyItem(readyItems[0]);
-                }
-                return;
-            }
-            const matchBm03Upcoming = upcomingItems.find((i) => i.kind === 'BM03' || i.kind?.startsWith('BM03'));
-            if (matchBm03Upcoming) {
-                updateNotice({
-                    type: 'warning',
-                    message: `Nhiệm vụ "${matchBm03Upcoming.title}" chưa mở cổng thực hiện (dự kiến mở: ${matchBm03Upcoming.openAt ? formatDate(matchBm03Upcoming.openAt) : 'trong 7 ngày tới'}).`,
-                });
-                if (readyItems.length > 0 && !selectedReadyItem) {
-                    setSelectedReadyItem(readyItems[0]);
-                }
-                return;
-            }
-            // Thông báo xem lại ở mục Đã hoàn thành bên dưới
-            updateNotice({
-                type: 'info',
-                message: 'Phiếu theo dõi tiến độ hiện không còn ở trạng thái chờ xác nhận. Bạn có thể xem lại chi tiết ở mục Đã hoàn thành bên dưới.',
-            });
-            if (readyItems.length > 0 && !selectedReadyItem) {
-                setSelectedReadyItem(readyItems[0]);
-            }
-            return;
-        }
-
-        // 3.6. Fallback cho BM04 nếu không nằm trong ready/done/upcoming (xem tại Đã hoàn thành bên dưới)
-        if (targetKind === 'BM04') {
-            updateNotice({
-                type: 'info',
-                message: 'Phiếu nhận xét (BM04) chưa hoàn tất ký xác nhận hoặc có thể xem chi tiết tại mục Đã hoàn thành bên dưới.',
-            });
-            if (readyItems.length > 0 && !selectedReadyItem) {
-                setSelectedReadyItem(readyItems[0]);
-            }
-            return;
-        }
-
-        // 4. Không tìm thấy mục hợp lệ
-        updateNotice({
-            type: 'warning',
-            message: 'Yêu cầu công việc trong liên kết không còn hiệu lực hoặc đã thay đổi theo tiến độ hiện tại.',
-        });
-        if (readyItems.length > 0 && !selectedReadyItem) {
-            setSelectedReadyItem(readyItems[0]);
-        }
-    }, [isLoading, dashboardData, searchParams, readyItems, doneItems, upcomingItems, selectedReadyItem]);
-
-    // Khi danh sách readyItems thay đổi hoặc item đang chọn bị xóa sau hoàn thành
-    useEffect(() => {
-        if (readyItems.length > 0) {
-            const exists = readyItems.some((i) => i.id === selectedReadyItem?.id);
-            if (!exists) {
-                setSelectedReadyItem(readyItems[0]);
-            }
-        } else {
-            setSelectedReadyItem(null);
-        }
-    }, [readyItems, selectedReadyItem]);
-
     // Xử lý chuyển đổi giữa các việc READY (khi có nhiều hơn 1 việc cần làm)
     const handleSelectReadyItem = (item) => {
-        setSelectedReadyItem(item);
-        setDeeplinkNotice(null);
+        setManualSelectedId(item.id);
+        setDismissedNoticeKey(null);
         setSearchParams({ work: item.kind });
     };
 
@@ -623,7 +616,7 @@ export default function StudentWorkHubPage() {
                     type={deeplinkNotice.type}
                     showIcon
                     closable
-                    onClose={() => setDeeplinkNotice(null)}
+                    onClose={() => setDismissedNoticeKey(noticeKey)}
                     title={deeplinkNotice.message}
                 />
             )}

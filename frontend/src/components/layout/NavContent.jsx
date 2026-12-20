@@ -1,7 +1,13 @@
-import { useEffect, useRef } from 'react';
-import { RightOutlined } from '@ant-design/icons';
+import { useEffect, useMemo, useRef } from 'react';
+import { Segmented } from 'antd';
+import { ControlOutlined, RightOutlined, TeamOutlined } from '@ant-design/icons';
 import NavIcon from './NavIcon';
 import QuotaMeter from '../common/QuotaMeter';
+import { FEATURE_POLICIES } from '../../auth/featurePolicies';
+import useDirectorWorkspaceStore, {
+    DIRECTOR_WORKSPACE_MODES,
+    isProgramDirectorDualModeUser,
+} from '../../stores/useDirectorWorkspaceStore';
 
 function getRoleTheme({ currentRole, isProgramDirector, roleLabel }) {
     if (isProgramDirector) {
@@ -65,6 +71,19 @@ function getGroupAccent(groupName) {
     }
 }
 
+function isInstituteOperationsNavItem(item) {
+    const routePath = String(item?.route || '').split('?')[0];
+    return (
+        item?.key === 'lecturer-institute' ||
+        routePath === '/lecturer/institute' ||
+        routePath === '/lecturer/institute-operations'
+    );
+}
+
+function getNavItemWorkspace(item) {
+    return item?.workspace || FEATURE_POLICIES[item?.key]?.workspace || null;
+}
+
 /**
  * NavContent - Shared Sidebar Navigation Component
  * Extracted as a standalone module-level component to ensure DOM preservation
@@ -90,14 +109,38 @@ function NavContent({
     handleLogout,
 }) {
     const navRef = useRef(null);
-    const renderedGroups = isMobileNav
-        ? visibleGroups
+    const isDualModeDirector = useMemo(() => isProgramDirectorDualModeUser(user), [user]);
+    const workspaceMode = useDirectorWorkspaceStore((state) => state.mode);
+    const setWorkspaceMode = useDirectorWorkspaceStore((state) => state.setMode);
+
+    const renderedGroups = useMemo(() => {
+        const baseGroups = isMobileNav
+            ? visibleGroups
+                .map((section) => ({
+                    ...section,
+                    items: section.items.filter((item) => !item.hideOnMobile),
+                }))
+                .filter((section) => section.items.length > 0)
+            : visibleGroups;
+
+        if (!isDualModeDirector) {
+            return baseGroups;
+        }
+
+        return baseGroups
             .map((section) => ({
                 ...section,
-                items: section.items.filter((item) => !item.hideOnMobile),
+                items: section.items.filter((item) => {
+                    const workspace = getNavItemWorkspace(item);
+                    const isInstituteOps = isInstituteOperationsNavItem(item);
+                    if (workspaceMode === DIRECTOR_WORKSPACE_MODES.DIRECTOR) {
+                        return workspace !== 'lecturer' || isInstituteOps;
+                    }
+                    return workspace === 'lecturer' && !isInstituteOps;
+                }),
             }))
-            .filter((section) => section.items.length > 0)
-        : visibleGroups;
+            .filter((section) => section.items.length > 0);
+    }, [isMobileNav, visibleGroups, isDualModeDirector, workspaceMode]);
 
     // Preserve scroll position across route changes and soft page reloads
     useEffect(() => {
@@ -109,12 +152,16 @@ function NavContent({
             if (savedScroll !== null) {
                 navEl.scrollTop = Number(savedScroll);
             }
-        } catch {}
+        } catch {
+            // Ignore sessionStorage errors
+        }
 
         const handleScroll = () => {
             try {
                 sessionStorage.setItem('sidebar_scroll_position', String(navEl.scrollTop));
-            } catch {}
+            } catch {
+                // Ignore sessionStorage errors
+            }
         };
 
         navEl.addEventListener('scroll', handleScroll, { passive: true });
@@ -200,13 +247,38 @@ function NavContent({
             )}
 
             {/* Quota Widget (Displayed only when user has mentoring/topic capabilities) */}
-            {showQuotaMeter && !isSidebarCollapsed && (
+            {showQuotaMeter && !isSidebarCollapsed && (!isDualModeDirector || workspaceMode === DIRECTOR_WORKSPACE_MODES.MENTOR) && (
                 <div className="px-4 py-2">
                     <QuotaMeter
                         current={lecturerStudentCount}
                         max={lecturerMaxQuota}
                         label="Chỉ tiêu hướng dẫn"
                         showRemaining={false}
+                    />
+                </div>
+            )}
+
+            {/* Dual-mode workspace switcher for Program Director */}
+            {isDualModeDirector && !isSidebarCollapsed && (
+                <div className="px-3 pt-1 pb-2">
+                    <Segmented
+                        block
+                        size="small"
+                        aria-label="Chế độ thanh điều hướng"
+                        value={workspaceMode}
+                        onChange={(val) => setWorkspaceMode(val)}
+                        options={[
+                            {
+                                value: DIRECTOR_WORKSPACE_MODES.DIRECTOR,
+                                label: 'Điều hành',
+                                icon: <ControlOutlined />,
+                            },
+                            {
+                                value: DIRECTOR_WORKSPACE_MODES.MENTOR,
+                                label: 'GVHD',
+                                icon: <TeamOutlined />,
+                            },
+                        ]}
                     />
                 </div>
             )}

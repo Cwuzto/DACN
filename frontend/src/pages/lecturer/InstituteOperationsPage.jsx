@@ -1,4 +1,4 @@
-import { useState, useMemo, useEffect } from 'react';
+import { useState, useMemo } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
     Card,
@@ -21,6 +21,7 @@ import {
     CalendarOutlined,
     ClockCircleOutlined,
     FolderOpenOutlined,
+    RadarChartOutlined,
 } from '@ant-design/icons';
 import dayjs from 'dayjs';
 import { useQueryClient } from '@tanstack/react-query';
@@ -34,6 +35,7 @@ import ReviewQueue from '../../components/institute/ReviewQueue';
 import DecisionQueue from '../../components/institute/DecisionQueue';
 import PublicationQueue from '../../components/institute/PublicationQueue';
 import AcademicDelegationDrawer from '../../components/institute/AcademicDelegationDrawer';
+import ProgramDirectorRadarPanel from '../../components/institute/ProgramDirectorRadarPanel';
 import ContentSkeleton from '../../components/common/ContentSkeleton';
 import QueryErrorState from '../../components/common/QueryErrorState';
 import DepartmentScopeBar from '../../components/common/DepartmentScopeBar';
@@ -43,7 +45,7 @@ import useDepartmentScopeFilter, { extractItemDepartment } from '../../hooks/use
 
 const { Title, Text } = Typography;
 
-export const TAB_CAPABILITIES = {
+const TAB_CAPABILITIES = {
     review: [
         'VIEW_BM02_REVIEWS',
         'BM02_REVIEW',
@@ -76,6 +78,12 @@ export const TAB_CAPABILITIES = {
         'VIEW_RESULT_PUBLICATIONS',
         'RESULT_PUBLICATION_PUBLISH',
     ],
+    radar: [
+        'PERMISSION_ASSIGN_ACADEMIC',
+        'BM02_DEPARTMENT_SIGN',
+        'VIEW_PROJECT_OVERSIGHT',
+        'REPORT_VIEW',
+    ],
 };
 
 const LEGACY_TAB_MAP = {
@@ -85,6 +93,7 @@ const LEGACY_TAB_MAP = {
     periods: 'decisions',
     decisions: 'decisions',
     publish: 'publish',
+    radar: 'radar',
 };
 
 const STATUS_FILTER_OPTIONS = {
@@ -115,7 +124,7 @@ const STATUS_FILTER_OPTIONS = {
     ],
 };
 
-export function resolveMappedTab(rawTab) {
+function resolveMappedTab(rawTab) {
     if (!rawTab) return null;
     if (rawTab === 'delegations') return 'decisions';
     return LEGACY_TAB_MAP[rawTab] || null;
@@ -144,23 +153,16 @@ export default function InstituteOperationsPage() {
     );
 
     const urlSemesterId = searchParams.get('semesterId');
-    const [selectedSemesterId, setSelectedSemesterId] = useState(() =>
-        urlSemesterId ? Number(urlSemesterId) : null
-    );
-
-    useEffect(() => {
+    const [manualSemesterId, setManualSemesterId] = useState(null);
+    const selectedSemesterId = useMemo(() => {
         if (urlSemesterId) {
             const parsed = Number(urlSemesterId);
-            if (!Number.isNaN(parsed) && parsed !== selectedSemesterId) {
-                setSelectedSemesterId(parsed);
-            }
-        } else if (semesters.length > 0 && !selectedSemesterId) {
-            const active = semesters.find((s) => s.status === 'ACTIVE') || semesters[0];
-            if (active?.id) {
-                setSelectedSemesterId(active.id);
-            }
+            if (!Number.isNaN(parsed)) return parsed;
         }
-    }, [urlSemesterId, semesters, selectedSemesterId]);
+        if (manualSemesterId) return manualSemesterId;
+        const active = semesters.find((s) => s.status === 'ACTIVE') || semesters[0];
+        return active?.id || null;
+    }, [urlSemesterId, manualSemesterId, semesters]);
 
     const effectivePermissions = useMemo(
         () => getEffectivePermissions(user, { semesterId: selectedSemesterId || undefined }),
@@ -168,7 +170,7 @@ export default function InstituteOperationsPage() {
     );
 
     const allowedTabs = useMemo(() => {
-        return ['review', 'decisions', 'publish'].filter((tab) =>
+        return ['review', 'decisions', 'publish', 'radar'].filter((tab) =>
             TAB_CAPABILITIES[tab].some((cap) => effectivePermissions.has(cap))
         );
     }, [effectivePermissions]);
@@ -200,29 +202,24 @@ export default function InstituteOperationsPage() {
 
     const [statusFilter, setStatusFilter] = useState('ALL');
     const [page, setPage] = useState(1);
-    const [delegationsDrawerOpen, setDelegationsDrawerOpen] = useState(
-        rawTabParam === 'delegations' && canViewDelegations
-    );
-
-    useEffect(() => {
-        if (rawTabParam === 'delegations' && canViewDelegations) {
-            setDelegationsDrawerOpen(true);
-        } else if (rawTabParam !== 'delegations') {
-            setDelegationsDrawerOpen(false);
-        }
-    }, [rawTabParam, canViewDelegations]);
+    const delegationsDrawerOpen = rawTabParam === 'delegations' && canViewDelegations;
 
     const selectedKind = searchParams.get('kind') || null;
     const selectedResourceId = searchParams.get('resourceId') || searchParams.get('registrationId') || null;
 
+    const operationsTabForQuery = activeTab === 'radar'
+        ? (allowedTabs.find((t) => t !== 'radar') || 'review')
+        : (activeTab || 'review');
+
     const canFetchOperations =
         Boolean(activeTab) &&
+        allowedTabs.some((t) => t !== 'radar') &&
         (Boolean(selectedSemesterId) || (semestersQuery.isFetched && semesters.length === 0));
 
     const operationsQuery = useInstituteOperations(
         scope,
         {
-            tab: activeTab || 'review',
+            tab: operationsTabForQuery,
             semesterId: selectedSemesterId,
             status: statusFilter,
             page,
@@ -245,7 +242,7 @@ export default function InstituteOperationsPage() {
     };
 
     const handleSemesterChange = (nextSemesterId) => {
-        setSelectedSemesterId(nextSemesterId);
+        setManualSemesterId(nextSemesterId);
         setStatusFilter('ALL');
         setPage(1);
         const nextParams = new URLSearchParams(searchParams);
@@ -259,14 +256,12 @@ export default function InstituteOperationsPage() {
 
     const handleOpenDelegations = () => {
         if (!canViewDelegations) return;
-        setDelegationsDrawerOpen(true);
         const nextParams = new URLSearchParams(searchParams);
         nextParams.set('tab', 'delegations');
         setSearchParams(nextParams);
     };
 
     const handleCloseDelegations = () => {
-        setDelegationsDrawerOpen(false);
         if (searchParams.get('tab') === 'delegations') {
             const nextParams = new URLSearchParams(searchParams);
             nextParams.set('tab', activeTab || 'decisions');
@@ -277,7 +272,7 @@ export default function InstituteOperationsPage() {
     const queueData = operationsQuery.data;
     const rawItems = useMemo(
         () => (Array.isArray(queueData?.items) ? queueData.items : []),
-        [queueData?.items]
+        [queueData]
     );
     const items = useMemo(
         () => rawItems.filter((item) => matchesScope(extractItemDepartment(item))),
@@ -328,9 +323,26 @@ export default function InstituteOperationsPage() {
                 </Space>
             ),
         },
+        allowedTabs.includes('radar') && {
+            key: 'radar',
+            label: (
+                <Space size={6}>
+                    <RadarChartOutlined />
+                    <span>Radar &amp; Tải GVHD</span>
+                </Space>
+            ),
+        },
     ].filter(Boolean);
 
     const renderQueueBody = () => {
+        if (activeTab === 'radar') {
+            return (
+                <ProgramDirectorRadarPanel
+                    semesterId={selectedSemesterId}
+                    scopeMode={scopeMode}
+                />
+            );
+        }
         if (operationsQuery.isPending) {
             return <ContentSkeleton variant="table" rows={5} />;
         }
@@ -519,13 +531,16 @@ export default function InstituteOperationsPage() {
                             <Button
                                 icon={<ReloadOutlined />}
                                 loading={operationsQuery.isFetching}
-                                disabled={!canFetchOperations}
+                                disabled={!canFetchOperations && activeTab !== 'radar'}
                                 className="min-h-[40px] sm:min-h-0 flex-1 sm:flex-none"
                                 onClick={() => {
                                     if (canFetchOperations) {
                                         operationsQuery.refetch();
                                         queryClient.invalidateQueries({ queryKey: topicDecisionKeys.all });
                                     }
+                                    queryClient.invalidateQueries({
+                                        queryKey: ['dashboard', 'program-director-radar'],
+                                    });
                                 }}
                             >
                                 Làm mới
@@ -592,9 +607,13 @@ export default function InstituteOperationsPage() {
                     activeKey={activeTab}
                     onChange={handleTabChange}
                     items={tabItems}
-                    tabBarExtraContent={isMobile ? undefined : { right: statusFilterSelect }}
+                    tabBarExtraContent={
+                        isMobile || activeTab === 'radar'
+                            ? undefined
+                            : { right: statusFilterSelect }
+                    }
                 />
-                {isMobile && <div className="mb-3">{statusFilterSelect}</div>}
+                {isMobile && activeTab !== 'radar' && <div className="mb-3">{statusFilterSelect}</div>}
                 {renderQueueBody()}
             </Card>
 

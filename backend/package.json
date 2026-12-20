@@ -27,7 +27,12 @@
     "load:cleanup": "node tests/load/cleanupLoadTestData.js",
     "load:k6:reg": "node tests/load/runK6.js reg",
     "load:k6:councils": "node tests/load/runK6.js councils",
-    "load:k6:ws": "node tests/load/runK6.js ws"
+    "load:k6:ws": "node tests/load/runK6.js ws",
+    "e2e:storage:sync": "node tests/e2e/syncSharedStorage.js",
+    "e2e:tgb:prepare": "node tests/e2e/prepareTgbFromBm04.js",
+    "e2e:verify:pre": "node tests/e2e/verifyDemoDataCompleteness.js --stage=pre",
+    "e2e:verify:post": "node tests/e2e/verifyDemoDataCompleteness.js --stage=post",
+    "e2e:demo:restore": "node tests/e2e/restoreDemoState.js"
   },
   "prisma": {
     "seed": "node prisma/seed.js"
@@ -43,6 +48,7 @@
     "archiver": "^7.0.1",
     "bcryptjs": "^3.0.3",
     "cors": "^2.8.6",
+    "docx": "^9.18.0",
     "dotenv": "^17.3.1",
     "exceljs": "^4.4.0",
     "express": "^5.2.1",

@@ -16,6 +16,7 @@ import {
 import {
     EyeOutlined,
     FileTextOutlined,
+    FileWordOutlined,
     PlusOutlined,
     PrinterOutlined,
     ReloadOutlined,
@@ -76,6 +77,7 @@ export default function AdministrativeDecisionsTab({
     const [printDecision, setPrintDecision] = useState(null);
     const [scanPreview, setScanPreview] = useState({ open: false, url: '', title: '' });
     const [uploadingId, setUploadingId] = useState(null);
+    const [downloadingDocxId, setDownloadingDocxId] = useState(null);
     const [suggestingNumber, setSuggestingNumber] = useState(false);
     const [submitting, setSubmitting] = useState(false);
 
@@ -173,6 +175,25 @@ export default function AdministrativeDecisionsTab({
             });
         } catch (error) {
             message.error(error?.message || 'Không thể mở bản scan PDF.');
+        }
+    };
+
+    const handleDownloadDocx = async (record) => {
+        if (!record?.id) return;
+        try {
+            setDownloadingDocxId(record.id);
+            const safeNumber = String(record?.decisionNumber || record.id)
+                .replace(/[^a-zA-Z0-9-_]+/g, '_')
+                .replace(/^_+|_+$/g, '');
+            await administrativeDecisionService.exportDocx(
+                record.id,
+                `QuyetDinh_${safeNumber || record.id}.docx`,
+            );
+            message.success('Đã tải tệp Word (.docx) Quyết định hành chính.');
+        } catch (error) {
+            message.error(error?.message || 'Không thể tải tệp Word Quyết định hành chính.');
+        } finally {
+            setDownloadingDocxId(null);
         }
     };
 
@@ -285,7 +306,7 @@ export default function AdministrativeDecisionsTab({
         {
             title: 'Thao tác',
             key: 'actions',
-            width: 310,
+            width: 360,
             align: 'right',
             render: (_, record) => (
                 <Space size="small" wrap>
@@ -295,6 +316,14 @@ export default function AdministrativeDecisionsTab({
                         onClick={() => setPrintDecision(record)}
                     >
                         In mẫu A4
+                    </Button>
+                    <Button
+                        size="small"
+                        icon={<FileWordOutlined />}
+                        loading={downloadingDocxId === record.id}
+                        onClick={() => handleDownloadDocx(record)}
+                    >
+                        Tải Word
                     </Button>
                     {record.signedPdfAssetId && (
                         <Button

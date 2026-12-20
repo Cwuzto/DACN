@@ -1,9 +1,10 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Alert, Badge, Button, Card, Empty, Select, Tag, Typography } from 'antd';
 import {
     ArrowRightOutlined,
     AuditOutlined,
+    BellOutlined,
     CalendarOutlined,
     CheckCircleOutlined,
     ClockCircleOutlined,
@@ -22,6 +23,7 @@ import {
 import dayjs from 'dayjs';
 import { useSecretaryQueue } from '../../../queries/dashboardQueries';
 import ContentSkeleton from '../../../components/common/ContentSkeleton';
+import MilestoneBulkRemindModal from '../../../components/common/MilestoneBulkRemindModal';
 import { formatSemesterLabel } from '../../../utils/semesterDisplay';
 
 const { Title, Text } = Typography;
@@ -71,6 +73,7 @@ export default function SecretaryDashboardView({
     onSemesterChange,
 }) {
     const navigate = useNavigate();
+    const [remindModalOpen, setRemindModalOpen] = useState(false);
     const queueQuery = useSecretaryQueue(scope, selectedSemesterId);
     const data = queueQuery.data || {};
 
@@ -269,6 +272,14 @@ export default function SecretaryDashboardView({
                                 placeholder="Chọn học kỳ"
                             />
                         )}
+                        <Button
+                            type="primary"
+                            icon={<BellOutlined />}
+                            onClick={() => setRemindModalOpen(true)}
+                            className="w-full sm:w-auto min-h-[38px] sm:min-h-0"
+                        >
+                            Nhắc nộp hàng loạt
+                        </Button>
                         <Button
                             icon={<ReloadOutlined />}
                             onClick={() => queueQuery.refetch()}
@@ -549,6 +560,12 @@ export default function SecretaryDashboardView({
                     </div>
                 )}
             </Card>
+
+            <MilestoneBulkRemindModal
+                open={remindModalOpen}
+                onClose={() => setRemindModalOpen(false)}
+                semesterId={effectiveSemesterId}
+            />
         </section>
     );
 }

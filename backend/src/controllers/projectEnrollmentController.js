@@ -1,8 +1,48 @@
+const fs = require('fs');
+const path = require('path');
 const prisma = require('../config/database');
 const { safeNotifyMany } = require('../services/notificationService');
+const { parseExcelBuffer } = require('../utils/excelHelper');
 
 const RESTRICTED_GRADUATION_STATUSES = ['COMPLETED', 'DEFENDED', 'DEFENSE_PASSED'];
 const CLOSED_SEMESTER_STATUSES = new Set(['COMPLETED', 'CLOSED']);
+const ALLOWED_EXCEL_EXTENSIONS = new Set(['.xlsx', '.xls']);
+
+const normalizeExcelHeader = (header) =>
+    String(header || '')
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .replace(/đ/g, 'd')
+        .replace(/Đ/g, 'D')
+        .replace(/\(\*\)/g, '')
+        .replace(/[^a-zA-Z0-9]+/g, ' ')
+        .trim()
+        .toLowerCase();
+
+const sanitizeExcelCellValue = (value) => {
+    if (value === null || value === undefined) return '';
+    let str = String(value).trim();
+    // Neutralize leading spreadsheet formula characters (=, +, -, @, tab, CR)
+    str = str.replace(/^[=+\-@\t\r]+/, '').trim();
+    return str;
+};
+
+const pickExcelColumn = (normalizedRow, aliases) => {
+    for (const alias of aliases) {
+        if (Object.prototype.hasOwnProperty.call(normalizedRow, alias)) {
+            const val = normalizedRow[alias];
+            if (val !== null && val !== undefined && String(val).trim() !== '') {
+                return sanitizeExcelCellValue(val);
+            }
+        }
+    }
+    return '';
+};
+
+const STUDENT_CODE_ALIASES = ['mssv', 'ma sv', 'ma sinh vien', 'studentcode', 'student code', 'code', 'ma so', 'ma so sv'];
+const FULL_NAME_ALIASES = ['ho ten', 'ho va ten', 'fullname', 'full name', 'ten sinh vien', 'ten sv', 'name'];
+const SEMESTER_CODE_ALIASES = ['ma hoc ky', 'hoc ky', 'semestercode', 'semester code', 'ma dot', 'dot', 'semester'];
+const CATALOG_CODE_ALIASES = ['ma do an', 'ma mon', 'ma mon do an', 'projectcatalogcode', 'project catalog code', 'catalogcode', 'catalog code', 'ma hoc phan'];
 
 const parsePositiveInt = (value) => {
     const parsed = parseInt(value, 10);
@@ -624,6 +664,340 @@ const getAvailableStudents = async (req, res, next) => {
     }
 };
 
+const importEnrollmentsExcelFile = async (req, res, next) => {
+    const filePath = req.file?.path || null;
+    try {
+        if (!req.file || !filePath) {
+            return res.status(400).json({
+                success: false,
+                message: 'Vui lòng tải lên tệp Excel (.xlsx hoặc .xls).',
+            });
+        }
+
+        const ext = path.extname(req.file.originalname || '').toLowerCase();
+        if (!ALLOWED_EXCEL_EXTENSIONS.has(ext)) {
+            return res.status(400).json({
+                success: false,
+                message: 'Chỉ hỗ trợ tệp Excel định dạng .xlsx hoặc .xls.',
+            });
+        }
+
+        const defaultSemesterId = parsePositiveInt(req.body?.semesterId);
+        const defaultCatalogId = parsePositiveInt(req.body?.projectCatalogId);
+        const dryRun = req.body?.dryRun === true || String(req.body?.dryRun || '').trim().toLowerCase() === 'true';
+
+        let rawRows = [];
+        try {
+            const fileBuffer = await fs.promises.readFile(filePath);
+            rawRows = parseExcelBuffer(fileBuffer);
+        } catch (_parseErr) {
+            return res.status(400).json({
+                success: false,
+                message: 'Không thể đọc tệp Excel. Vui lòng kiểm tra định dạng hoặc cấu trúc tệp.',
+            });
+        }
+
+        if (!Array.isArray(rawRows) || rawRows.length === 0) {
+            return res.status(400).json({
+                success: false,
+                message: 'Tệp Excel không có dòng dữ liệu nào để import.',
+            });
+        }
+
+        const parsedRows = rawRows.map((raw, idx) => {
+            const normalizedRow = {};
+            for (const [k, v] of Object.entries(raw || {})) {
+                normalizedRow[normalizeExcelHeader(k)] = v;
+            }
+            const studentCode = pickExcelColumn(normalizedRow, STUDENT_CODE_ALIASES).toUpperCase();
+            const fullName = pickExcelColumn(normalizedRow, FULL_NAME_ALIASES);
+            const semesterCode = pickExcelColumn(normalizedRow, SEMESTER_CODE_ALIASES).toUpperCase();
+            const projectCatalogCode = pickExcelColumn(normalizedRow, CATALOG_CODE_ALIASES).toUpperCase();
+            return {
+                rowNumber: idx + 2,
+                studentCode,
+                fullName,
+                semesterCode,
+                projectCatalogCode,
+            };
+        });
+
+        const uniqueStudentCodes = Array.from(new Set(parsedRows.map((r) => r.studentCode).filter(Boolean)));
+        const uniqueSemesterCodes = Array.from(new Set(parsedRows.map((r) => r.semesterCode).filter(Boolean)));
+        const uniqueCatalogCodes = Array.from(new Set(parsedRows.map((r) => r.projectCatalogCode).filter(Boolean)));
+
+        const [
+            defaultSemester,
+            defaultCatalog,
+            semestersByCode,
+            catalogsByCode,
+            students,
+        ] = await Promise.all([
+            defaultSemesterId
+                ? prisma.semester.findUnique({ where: { id: defaultSemesterId }, select: { id: true, code: true, name: true, status: true } })
+                : Promise.resolve(null),
+            defaultCatalogId
+                ? prisma.projectCatalog.findUnique({ where: { id: defaultCatalogId }, select: { id: true, code: true, name: true, isActive: true } })
+                : Promise.resolve(null),
+            uniqueSemesterCodes.length > 0
+                ? prisma.semester.findMany({
+                    where: { code: { in: uniqueSemesterCodes, mode: 'insensitive' } },
+                    select: { id: true, code: true, name: true, status: true },
+                })
+                : Promise.resolve([]),
+            uniqueCatalogCodes.length > 0
+                ? prisma.projectCatalog.findMany({
+                    where: { code: { in: uniqueCatalogCodes, mode: 'insensitive' } },
+                    select: { id: true, code: true, name: true, isActive: true },
+                })
+                : Promise.resolve([]),
+            uniqueStudentCodes.length > 0
+                ? prisma.user.findMany({
+                    where: { code: { in: uniqueStudentCodes }, role: 'STUDENT' },
+                    select: { id: true, code: true, fullName: true, isActive: true },
+                })
+                : Promise.resolve([]),
+        ]);
+
+        const semesterByCodeMap = new Map(
+            (semestersByCode || []).map((s) => [String(s.code || '').trim().toUpperCase(), s]),
+        );
+        const catalogByCodeMap = new Map(
+            (catalogsByCode || []).map((c) => [String(c.code || '').trim().toUpperCase(), c]),
+        );
+        const studentMap = new Map(
+            (students || []).map((s) => [String(s.code || '').trim().toUpperCase(), s]),
+        );
+
+        const activeFoundIds = (students || []).filter((s) => s.isActive).map((s) => s.id);
+        const allResolvedSemesterIds = Array.from(
+            new Set([
+                ...(defaultSemester ? [defaultSemester.id] : []),
+                ...(semestersByCode || []).map((s) => s.id),
+            ]),
+        );
+
+        const [restrictedRegistrations, existingEnrollments] = await Promise.all([
+            activeFoundIds.length > 0 && prisma.topicRegistration?.findMany
+                ? prisma.topicRegistration.findMany({
+                    where: {
+                        studentId: { in: activeFoundIds },
+                        status: { in: RESTRICTED_GRADUATION_STATUSES },
+                    },
+                    select: { studentId: true },
+                    distinct: ['studentId'],
+                })
+                : Promise.resolve([]),
+            activeFoundIds.length > 0 && allResolvedSemesterIds.length > 0
+                ? prisma.studentProjectEnrollment.findMany({
+                    where: {
+                        studentId: { in: activeFoundIds },
+                        semesterId: { in: allResolvedSemesterIds },
+                    },
+                    select: { id: true, studentId: true, semesterId: true, projectCatalogId: true, status: true },
+                })
+                : Promise.resolve([]),
+        ]);
+
+        const restrictedStudentIds = new Set((restrictedRegistrations || []).map((r) => r.studentId));
+        const existingEnrollmentMap = new Map(
+            (existingEnrollments || []).map((e) => [`${e.studentId}:${e.semesterId}:${e.projectCatalogId}`, e]),
+        );
+
+        const seenRowKeys = new Set();
+        const previewRows = [];
+        const validUpsertRows = [];
+
+        for (const row of parsedRows) {
+            const errors = [];
+            const resolvedSemester = row.semesterCode
+                ? semesterByCodeMap.get(row.semesterCode) || null
+                : defaultSemester;
+            const resolvedCatalog = row.projectCatalogCode
+                ? catalogByCodeMap.get(row.projectCatalogCode) || null
+                : defaultCatalog;
+            const foundStudent = row.studentCode ? studentMap.get(row.studentCode) || null : null;
+
+            if (!row.studentCode) {
+                errors.push('Thiếu mã sinh viên (MSSV).');
+            } else if (!foundStudent) {
+                errors.push('Không tìm thấy tài khoản sinh viên trong hệ thống.');
+            } else {
+                if (!foundStudent.isActive) {
+                    errors.push(`Tài khoản sinh viên (${foundStudent.fullName}) hiện đang bị khóa.`);
+                }
+                if (restrictedStudentIds.has(foundStudent.id)) {
+                    errors.push(`Sinh viên (${foundStudent.fullName}) đã hoàn thành hoặc bảo vệ đồ án tốt nghiệp.`);
+                }
+            }
+
+            if (!resolvedSemester) {
+                errors.push(
+                    row.semesterCode
+                        ? `Không tìm thấy học kỳ với mã "${row.semesterCode}".`
+                        : 'Thiếu thông tin học kỳ (vui lòng chọn học kỳ hoặc bổ sung cột Mã học kỳ).',
+                );
+            } else if (CLOSED_SEMESTER_STATUSES.has(resolvedSemester.status)) {
+                errors.push(`Học kỳ "${resolvedSemester.name}" đã kết thúc, không thể import.`);
+            }
+
+            if (!resolvedCatalog) {
+                errors.push(
+                    row.projectCatalogCode
+                        ? `Không tìm thấy danh mục đồ án với mã "${row.projectCatalogCode}".`
+                        : 'Thiếu thông tin môn đồ án (vui lòng chọn môn đồ án hoặc bổ sung cột Mã đồ án).',
+                );
+            } else if (!resolvedCatalog.isActive) {
+                errors.push(`Danh mục đồ án "${resolvedCatalog.name}" đã ngừng áp dụng.`);
+            }
+
+            const dedupeKey = `${row.studentCode}:${resolvedSemester?.id || row.semesterCode || ''}:${resolvedCatalog?.id || row.projectCatalogCode || ''}`;
+            if (row.studentCode && seenRowKeys.has(dedupeKey)) {
+                errors.push('Trùng lặp sinh viên trong cùng đợt/môn đồ án trong tệp Excel.');
+            } else if (row.studentCode) {
+                seenRowKeys.add(dedupeKey);
+            }
+
+            const existingEnrollment = foundStudent && resolvedSemester && resolvedCatalog
+                ? existingEnrollmentMap.get(`${foundStudent.id}:${resolvedSemester.id}:${resolvedCatalog.id}`)
+                : null;
+            const alreadyEnrolled = Boolean(existingEnrollment && existingEnrollment.status === 'ACTIVE');
+            const valid = errors.length === 0;
+
+            previewRows.push({
+                rowNumber: row.rowNumber,
+                studentCode: row.studentCode || null,
+                fullName: foundStudent?.fullName || row.fullName || null,
+                semesterCode: resolvedSemester?.code || row.semesterCode || null,
+                projectCatalogCode: resolvedCatalog?.code || row.projectCatalogCode || null,
+                valid,
+                errors,
+                alreadyEnrolled,
+            });
+
+            if (valid) {
+                validUpsertRows.push({
+                    studentId: foundStudent.id,
+                    semesterId: resolvedSemester.id,
+                    projectCatalogId: resolvedCatalog.id,
+                    semesterName: resolvedSemester.name,
+                    catalogName: resolvedCatalog.name,
+                });
+            }
+        }
+
+        const validCount = previewRows.filter((r) => r.valid).length;
+        const invalidCount = previewRows.length - validCount;
+
+        if (dryRun) {
+            return res.json({
+                success: true,
+                data: {
+                    dryRun: true,
+                    totalRows: previewRows.length,
+                    validCount,
+                    invalidCount,
+                    rows: previewRows,
+                },
+            });
+        }
+
+        const batchCode = typeof req.body?.importBatchId === 'string' && req.body.importBatchId.trim()
+            ? req.body.importBatchId.trim()
+            : `BATCH_${new Date().toISOString().slice(0, 10).replace(/-/g, '')}_${Math.floor(1000 + Math.random() * 9000)}`;
+
+        let createdCount = 0;
+        let updatedCount = 0;
+        const newlyAssignedNotifications = [];
+
+        if (validUpsertRows.length > 0) {
+            await prisma.$transaction(async (tx) => {
+                for (const row of validUpsertRows) {
+                    const existing = await tx.studentProjectEnrollment.findUnique({
+                        where: {
+                            studentId_semesterId_projectCatalogId: {
+                                studentId: row.studentId,
+                                semesterId: row.semesterId,
+                                projectCatalogId: row.projectCatalogId,
+                            },
+                        },
+                        select: { id: true, status: true },
+                    });
+
+                    if (existing) {
+                        await tx.studentProjectEnrollment.update({
+                            where: { id: existing.id },
+                            data: {
+                                status: 'ACTIVE',
+                                source: 'EXCEL',
+                                importBatchId: batchCode,
+                            },
+                        });
+                        if (existing.status !== 'ACTIVE') {
+                            newlyAssignedNotifications.push(row);
+                        }
+                        updatedCount += 1;
+                    } else {
+                        await tx.studentProjectEnrollment.create({
+                            data: {
+                                studentId: row.studentId,
+                                semesterId: row.semesterId,
+                                projectCatalogId: row.projectCatalogId,
+                                status: 'ACTIVE',
+                                source: 'EXCEL',
+                                importBatchId: batchCode,
+                            },
+                        });
+                        newlyAssignedNotifications.push(row);
+                        createdCount += 1;
+                    }
+                }
+            });
+        }
+
+        if (newlyAssignedNotifications.length > 0) {
+            const seenNotif = new Set();
+            const notifications = [];
+            for (const item of newlyAssignedNotifications) {
+                const key = `${item.studentId}:${item.semesterId}:${item.projectCatalogId}`;
+                if (seenNotif.has(key)) continue;
+                seenNotif.add(key);
+                notifications.push({
+                    userId: item.studentId,
+                    title: 'Bạn đã được gán vào đợt đồ án',
+                    content: `Bạn đã được gán tham gia ${item.semesterName} (${item.catalogName}). Vui lòng truy cập mục Đề tài để chọn hoặc đề xuất đề tài với GVHD.`,
+                    type: 'REGISTRATION',
+                    referenceUrl: '/student/topics',
+                });
+            }
+            if (notifications.length > 0) {
+                await safeNotifyMany(notifications, 'importEnrollmentsExcelFile');
+            }
+        }
+
+        return res.json({
+            success: true,
+            message: `Import Excel hoàn tất: Thêm mới ${createdCount}, Cập nhật ${updatedCount}, Lỗi ${invalidCount}.`,
+            data: {
+                dryRun: false,
+                totalRows: previewRows.length,
+                validCount,
+                invalidCount,
+                createdCount,
+                updatedCount,
+                batchId: batchCode,
+                rows: previewRows,
+            },
+        });
+    } catch (error) {
+        next(error);
+    } finally {
+        if (filePath) {
+            await fs.promises.unlink(filePath).catch(() => {});
+        }
+    }
+};
+
 module.exports = {
     listProjectCatalogs,
     listStudentProjectEnrollments,
@@ -631,6 +1005,7 @@ module.exports = {
     deleteStudentProjectEnrollment,
     downloadEnrollmentTemplate,
     importEnrollmentsExcel,
+    importEnrollmentsExcelFile,
     exportEnrollmentsExcel,
     getAvailableStudents,
 };

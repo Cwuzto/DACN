@@ -50,6 +50,41 @@ router.post(
     dashboardController.postDepartmentHandoff,
 );
 
+// Radar rủi ro & cân bằng tải GVHD cho Giám đốc chương trình
+router.get(
+    '/program-director-radar',
+    authorizePermission(
+        PERMISSIONS.PERMISSION_ASSIGN_ACADEMIC,
+        PERMISSIONS.BM02_DEPARTMENT_SIGN,
+        PERMISSIONS.VIEW_PROJECT_OVERSIGHT,
+        PERMISSIONS.REPORT_VIEW,
+    ),
+    dashboardController.getProgramDirectorRadar,
+);
+
+// Nhắc nộp hàng loạt các mốc trước lưu chiểu
+router.get(
+    '/milestone-reminders/preview',
+    authorizePermission(
+        PERMISSIONS.PROJECT_ASSIGNMENT_PUBLISH,
+        PERMISSIONS.ADMINISTRATIVE_DECISION_ISSUE,
+        PERMISSIONS.ARCHIVE_ACADEMIC_AFFAIRS_REVIEW,
+        PERMISSIONS.PROJECT_OVERSIGHT_MANAGE,
+    ),
+    dashboardController.getMilestoneRemindersPreview,
+);
+
+router.post(
+    '/milestone-reminders/send',
+    authorizePermission(
+        PERMISSIONS.PROJECT_ASSIGNMENT_PUBLISH,
+        PERMISSIONS.ADMINISTRATIVE_DECISION_ISSUE,
+        PERMISSIONS.ARCHIVE_ACADEMIC_AFFAIRS_REVIEW,
+        PERMISSIONS.PROJECT_OVERSIGHT_MANAGE,
+    ),
+    dashboardController.postMilestoneBulkReminder,
+);
+
 router.use(authorizePermission(PERMISSIONS.REPORT_VIEW));
 
 router.get(['/stats', '/summary'], dashboardController.getGeneralStats);

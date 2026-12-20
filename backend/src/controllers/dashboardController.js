@@ -12,6 +12,13 @@ const {
     getSecretaryQueueData,
     createDepartmentHandoff,
 } = require('../services/secretaryDashboardService');
+const {
+    getMilestoneReminderPreview,
+    sendMilestoneBulkReminder,
+} = require('../services/milestoneReminderService');
+const {
+    getProgramDirectorRadar,
+} = require('../services/programDirectorRadarService');
 const { computeAllowedActions } = require('../services/workflowActionService');
 const { buildStudentWorkState, normalizeStudentFormLabels } = require('../services/studentWorkItemService');
 const { buildStudentNextAction } = require('../services/studentDashboardActionService');
@@ -1336,6 +1343,92 @@ const postDepartmentHandoff = async (req, res, next) => {
     }
 };
 
+/**
+ * GET /api/dashboard/milestone-reminders/preview
+ * Xem trước danh sách đối tượng cần nhắc nộp theo 5 mốc trước lưu chiểu
+ */
+const getMilestoneRemindersPreview = async (req, res, next) => {
+    try {
+        const data = await getMilestoneReminderPreview({
+            semesterId: req.query?.semesterId,
+            db: prisma,
+        });
+        return res.json({
+            success: true,
+            data,
+        });
+    } catch (error) {
+        if (error?.status && error.status >= 400 && error.status < 500) {
+            return res.status(error.status).json({
+                success: false,
+                error: error.code || 'BAD_REQUEST',
+                message: error.message,
+            });
+        }
+        next(error);
+    }
+};
+
+/**
+ * POST /api/dashboard/milestone-reminders/send
+ * Gửi thông báo nhắc nộp hàng loạt theo mốc trước lưu chiểu
+ */
+const postMilestoneBulkReminder = async (req, res, next) => {
+    try {
+        const { semesterId, milestoneType, customMessage } = req.body || {};
+        const data = await sendMilestoneBulkReminder({
+            semesterId,
+            milestoneType,
+            customMessage,
+            actorId: req.user?.id,
+            ipAddress: req.ip || null,
+            db: prisma,
+        });
+        return res.json({
+            success: true,
+            message: data.message,
+            data,
+        });
+    } catch (error) {
+        if (error?.status && error.status >= 400 && error.status < 500) {
+            return res.status(error.status).json({
+                success: false,
+                error: error.code || 'BAD_REQUEST',
+                message: error.message,
+            });
+        }
+        next(error);
+    }
+};
+
+/**
+ * GET /api/dashboard/program-director-radar
+ * Radar rủi ro sinh viên & cân bằng tải GVHD theo ngành cho Giám đốc chương trình
+ */
+const getProgramDirectorRadarHandler = async (req, res, next) => {
+    try {
+        const data = await getProgramDirectorRadar({
+            semesterId: req.query?.semesterId,
+            scopeMode: req.query?.scopeMode,
+            user: req.user,
+            db: prisma,
+        });
+        return res.json({
+            success: true,
+            data,
+        });
+    } catch (error) {
+        if (error?.status && error.status >= 400 && error.status < 500) {
+            return res.status(error.status).json({
+                success: false,
+                error: error.code || 'BAD_REQUEST',
+                message: error.message,
+            });
+        }
+        next(error);
+    }
+};
+
 module.exports = {
     getGeneralStats,
     getSemesterOverview,
@@ -1347,4 +1440,7 @@ module.exports = {
     getAdminDashboardActions,
     getSecretaryQueue,
     postDepartmentHandoff,
+    getMilestoneRemindersPreview,
+    postMilestoneBulkReminder,
+    getProgramDirectorRadar: getProgramDirectorRadarHandler,
 };

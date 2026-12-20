@@ -18,7 +18,8 @@ import meetingLogService from '../src/services/meetingLogService.js';
 import evaluationService from '../src/services/evaluationService.js';
 import outlineService from '../src/services/outlineService.js';
 import bm02aService from '../src/services/bm02aService.js';
-import uploadService from '../src/services/uploadService.js';
+import deadlineExtensionService from '../src/services/deadlineExtensionService.js';
+import postDecisionWithdrawalService from '../src/services/postDecisionWithdrawalService.js';
 
 let client;
 let registration;
@@ -58,6 +59,9 @@ beforeEach(() => {
         },
     }));
     vi.spyOn(registrationService, 'getMyRegistration').mockImplementation(async () => ({ success: true, data: registration }));
+    vi.spyOn(registrationService, 'getMentorTransferHistory').mockResolvedValue({ success: true, data: [] });
+    vi.spyOn(deadlineExtensionService, 'getAll').mockResolvedValue({ success: true, data: { items: [] } });
+    vi.spyOn(postDecisionWithdrawalService, 'getAll').mockResolvedValue({ success: true, data: { items: [] } });
     vi.spyOn(archiveService, 'getArchiveByRegistration').mockResolvedValue({ success: true, data: { archive: { status: 'SUBMITTED' } } });
     vi.spyOn(taskService, 'getTasksByRegistration').mockResolvedValue({ success: true, data: [] });
     vi.spyOn(meetingLogService, 'getMeetingLogs').mockResolvedValue({ success: true, data: [] });
@@ -119,18 +123,26 @@ test('actual BM01 revision render resolves UploadOutlined', async () => {
 test('unsigned legal records never claim success and PDF availability is independent', async () => {
     dossier.linkedBm03 = { id: 3, advisorSignedAt: null, finalPdfFileUrl: '/bm03.pdf' };
     dossier.linkedBm04 = { id: 4, signedAt: null, finalPdfFileUrl: null };
+    const openSpy = vi.spyOn(window, 'open').mockImplementation(() => null);
     mount(<ArchiveSubmissionModal open registration={registration} />);
     expect(await screen.findAllByText('Chưa ký số')).toHaveLength(2);
-    expect(screen.getByRole('link', { name: 'Tải phiếu tiến độ' })).toHaveAttribute('href', '/bm03.pdf');
-    expect(screen.queryByRole('link', { name: 'Tải phiếu nhận xét' })).not.toBeInTheDocument();
+    const bm03Btn = screen.getByRole('button', { name: /Tải phiếu tiến độ/ });
+    expect(bm03Btn).toBeInTheDocument();
+    await userEvent.click(bm03Btn);
+    expect(openSpy).toHaveBeenCalledWith('/bm03.pdf', '_blank', 'noopener,noreferrer');
+    expect(screen.queryByRole('button', { name: /Tải phiếu nhận xét/ })).not.toBeInTheDocument();
 });
 
 test('signed records show actual signature and download states', async () => {
     dossier.linkedBm03 = { id: 3, advisorSignedAt: '2026-11-01', finalPdfFileUrl: '/bm03.pdf' };
     dossier.linkedBm04 = { id: 4, signedAt: '2026-11-02', finalPdfFileUrl: '/bm04.pdf' };
+    const openSpy = vi.spyOn(window, 'open').mockImplementation(() => null);
     mount(<ArchiveSubmissionModal open registration={registration} />);
     expect(await screen.findAllByText('Đã ký số')).toHaveLength(2);
-    expect(await screen.findByRole('link', { name: 'Tải phiếu nhận xét' })).toHaveAttribute('href', '/bm04.pdf');
+    const bm04Btn = await screen.findByRole('button', { name: /Tải phiếu nhận xét/ });
+    expect(bm04Btn).toBeInTheDocument();
+    await userEvent.click(bm04Btn);
+    expect(openSpy).toHaveBeenCalledWith('/bm04.pdf', '_blank', 'noopener,noreferrer');
 });
 
 test('closed window explains disabled upload controls', async () => {
@@ -190,8 +202,10 @@ test('successful file upload refreshes exact dossier/archive/registration caches
     const otherKey = queryKeys.archives.detail(scope, 202);
     client.setQueryData(otherKey, { untouched: true });
     client.setQueryData(['unrelated'], 'keep');
-    vi.spyOn(uploadService, 'uploadFile').mockResolvedValue({ success: true, data: { url: '/files/new.docx' } });
-    vi.spyOn(api, 'post').mockImplementation(async () => {
+    vi.spyOn(api, 'post').mockImplementation(async (url) => {
+        if (url === '/assets') {
+            return { success: true, data: { id: 'asset-new-1', url: '/files/new.docx', sha256: 'abc123' } };
+        }
         dossier = { ...dossier, currentFiles: { ...dossier.currentFiles, REPORT_WORD: { ...file, fileName: 'new.docx', fileUrl: '/files/new.docx', versionNumber: 3 } } };
         return { success: true };
     });
@@ -256,8 +270,12 @@ test('failed dossier refresh retains files, disables uploads and recovers on inl
 test('failed upload preserves current files and exact caches until a successful retry', async () => {
     mount(<ArchiveSubmissionModal open registration={registration} />);
     await screen.findByText('report.docx');
-    vi.spyOn(uploadService, 'uploadFile').mockResolvedValue({ success: true, data: { url: '/new.docx' } });
-    vi.spyOn(api, 'post').mockRejectedValueOnce({ status: 500, message: 'Lưu phiên bản thất bại' });
+    vi.spyOn(api, 'post').mockImplementation(async (url) => {
+        if (url === '/assets') {
+            return { success: true, data: { id: 'asset-fail-1', url: '/new.docx' } };
+        }
+        throw { status: 500, message: 'Lưu phiên bản thất bại' };
+    });
     const invalidate = vi.spyOn(client, 'invalidateQueries');
     const input = screen.getByRole('dialog').querySelectorAll('input[type="file"]')[1];
     await userEvent.upload(input, new File(['report'], 'new.docx', { type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' }));

@@ -68,6 +68,12 @@ router.get(
 );
 
 router.get(
+    '/topic-decisions/:id/export-docx',
+    authenticate,
+    bm02WorkflowController.exportTopicDecisionDocxController,
+);
+
+router.get(
     '/topic-decisions/:id',
     authenticate,
     bm02WorkflowController.getTopicDecisionByIdController,

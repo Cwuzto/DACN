@@ -287,6 +287,17 @@ describe('Task 3: 6-Document Defense Dossier, Multi-Version Uploads, 00:00 Defen
             return row;
         });
 
+        prisma.defenseDocumentSnapshot.update.mockImplementation(async ({ where, data }) => {
+            const idx = snapshotsStore.findIndex((s) => s.id === where.id);
+            if (idx === -1) return null;
+            snapshotsStore[idx] = {
+                ...snapshotsStore[idx],
+                ...data,
+                updatedAt: new Date(),
+            };
+            return snapshotsStore[idx];
+        });
+
         prisma.defenseDocumentSnapshot.findUnique.mockImplementation(async ({ where }) => {
             if (where.registrationId_snapshotType) {
                 return snapshotsStore.find(

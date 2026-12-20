@@ -81,10 +81,15 @@ describe('outlineReviewService & outlineSweepService', () => {
             auditLog: {
                 create: jest.fn(),
             },
+            individualDeadlineExtension: {
+                findFirst: jest.fn().mockResolvedValue(null),
+                findMany: jest.fn().mockResolvedValue([]),
+            },
         };
 
         mockDb = {
             $transaction: jest.fn(async (cb) => cb(mockTx)),
+            individualDeadlineExtension: mockTx.individualDeadlineExtension,
         };
     });
 

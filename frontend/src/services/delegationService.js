@@ -20,10 +20,22 @@ export const delegationService = {
     /**
      * Tạo ủy quyền chuyên môn mới kèm Idempotency-Key
      */
-    createDelegation: async (payload, idempotencyKey) => {
+    createDelegation: async (payload = {}, idempotencyKey) => {
         try {
-            const key = idempotencyKey || (typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : `delegation-${Date.now()}-${Math.random()}`);
-            return await api.post('/delegations', payload, {
+            const key =
+                (typeof idempotencyKey === 'string' && idempotencyKey.trim()) ||
+                globalThis.crypto?.randomUUID?.() ||
+                `delegation-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+            const body = {
+                delegateeId: payload.delegateeId,
+                capabilityCode: payload.capabilityCode,
+                semesterId: payload.semesterId ?? undefined,
+                effectiveFrom: payload.effectiveFrom,
+                effectiveTo: payload.effectiveTo,
+                reason: typeof payload.reason === 'string' ? payload.reason.trim() : payload.reason,
+                ...(payload.department ? { department: payload.department } : {}),
+            };
+            return await api.post('/delegations', body, {
                 headers: {
                     'Idempotency-Key': key,
                 },

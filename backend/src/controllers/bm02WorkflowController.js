@@ -18,6 +18,11 @@ const {
 const { safeNotify, safeNotifyMany } = require('../services/notificationService');
 const { resolveBM02ReviewRecipients } = require('../services/notificationRoutingService');
 const { auditLog } = require('../services/auditLogService');
+const {
+    buildTopicAssignmentDecisionDocx,
+    buildContentDisposition,
+    sanitizeFileSegment,
+} = require('../services/decisionDocxService');
 const { PERMISSIONS } = require('../constants/permissions');
 const { hasAnyCapability } = require('../auth/capabilityResolver');
 
@@ -360,6 +365,40 @@ const getTopicDecisionByIdController = async (req, res, next) => {
             success: true,
             data: decision,
         });
+    } catch (error) {
+        if (handleWorkflowError(res, error)) return;
+        next(error);
+    }
+};
+
+/**
+ * GET /api/topic-decisions/:id/export-docx
+ */
+const exportTopicDecisionDocxController = async (req, res, next) => {
+    try {
+        const decisionId = parseInt(req.params.id, 10);
+        if (!Number.isInteger(decisionId) || decisionId <= 0) {
+            return res.status(400).json({ success: false, message: 'decisionId không hợp lệ.' });
+        }
+
+        const decision = await getTopicDecisionById({
+            decisionId,
+            actorUserId: req.user.id,
+            isSuperScope: isDecisionSuperScope(req.user),
+        });
+
+        const buffer = await buildTopicAssignmentDecisionDocx(decision);
+        const numberSlug = sanitizeFileSegment(decision.decisionNumber, `QD_${decision.id}`);
+        const asciiName = `QuyetDinh_GiaoDeTai_${numberSlug}.docx`;
+        const utf8Name = `QuyetDinh_GiaoDeTai_${decision.decisionNumber || decision.id}.docx`;
+
+        res.setHeader(
+            'Content-Type',
+            'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+        );
+        res.setHeader('Content-Disposition', buildContentDisposition(utf8Name, asciiName));
+        res.setHeader('Content-Length', buffer.length);
+        return res.send(buffer);
     } catch (error) {
         if (handleWorkflowError(res, error)) return;
         next(error);
@@ -897,6 +936,7 @@ module.exports = {
     getBM02VerificationController,
     listTopicDecisionsController,
     getTopicDecisionByIdController,
+    exportTopicDecisionDocxController,
     createTopicDecisionController,
     updateDraftTopicDecisionController,
     deleteDraftTopicDecisionController,

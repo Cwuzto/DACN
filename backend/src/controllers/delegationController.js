@@ -1,9 +1,54 @@
 const prisma = require('../config/database');
 const { auditLog } = require('../services/auditLogService');
-const { grantablePermissionCodes } = require('../constants/permissions');
+const { grantablePermissionCodes, PERMISSION_CATALOG } = require('../constants/permissions');
+const { normalizeLecturerDepartment } = require('../constants/academicUnits');
 const { clearAuthCache } = require('../middlewares/auth');
 const { invalidatePermissions } = require('../services/permissionInvalidationService');
 const { safeNotify } = require('../services/notificationService');
+
+const PERMISSION_CATALOG_BY_CODE = new Map(
+    (PERMISSION_CATALOG || []).map((item) => [item.code, item]),
+);
+
+const normalizeDepartment = (value) => {
+    if (typeof value !== 'string') return '';
+    const canonical = normalizeLecturerDepartment(value);
+    const source = canonical || value;
+    return String(source)
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .replace(/[đĐ]/g, 'd')
+        .trim()
+        .replace(/\s+/g, ' ')
+        .toLowerCase()
+        .replace(/^bo mon\s+/, '')
+        .trim();
+};
+
+const isSameDepartment = (deptA, deptB) => {
+    const normA = normalizeDepartment(deptA);
+    const normB = normalizeDepartment(deptB);
+    return Boolean(normA && normB && normA === normB);
+};
+
+const hasSystemAdminGroup = (user) => {
+    const groups = Array.isArray(user?.permissionGroups) ? user.permissionGroups : [];
+    return groups.some((entry) => {
+        const code = typeof entry === 'string'
+            ? entry
+            : (entry?.permissionGroup?.code || entry?.code || null);
+        return code === 'QUAN_TRI_VIEN';
+    });
+};
+
+const buildGrantableCapabilitiesMeta = () => grantablePermissionCodes.map((code) => {
+    const def = PERMISSION_CATALOG_BY_CODE.get(code);
+    return {
+        code,
+        label: def?.label || code,
+        module: def?.module || null,
+    };
+});
 
 /**
  * GET /api/delegations
@@ -11,7 +56,8 @@ const { safeNotify } = require('../services/notificationService');
  */
 const getDelegations = async (req, res, next) => {
     try {
-        if (!req.user.department) {
+        const isAdmin = hasSystemAdminGroup(req.user);
+        if (!isAdmin && !req.user.department) {
             return res.status(403).json({
                 success: false,
                 error: 'DEPARTMENT_REQUIRED',
@@ -19,10 +65,14 @@ const getDelegations = async (req, res, next) => {
             });
         }
 
-        const { status, semesterId } = req.query;
-        const where = {
-            department: req.user.department,
-        };
+        const { status, semesterId, department } = req.query;
+        const where = {};
+
+        if (!isAdmin) {
+            where.department = req.user.department;
+        } else if (department && typeof department === 'string' && department.trim()) {
+            where.department = department.trim();
+        }
 
         if (status) {
             where.status = status;
@@ -51,6 +101,9 @@ const getDelegations = async (req, res, next) => {
         res.json({
             success: true,
             data: delegations,
+            meta: {
+                grantableCapabilities: buildGrantableCapabilitiesMeta(),
+            },
         });
     } catch (error) {
         next(error);
@@ -73,8 +126,10 @@ const createDelegation = async (req, res, next) => {
             });
         }
 
+        const isAdmin = hasSystemAdminGroup(req.user);
+
         // Kiểm tra delegator có cấu hình department trước khi tra cứu idempotency
-        if (!req.user.department) {
+        if (!isAdmin && !req.user.department) {
             return res.status(403).json({
                 success: false,
                 error: 'DEPARTMENT_REQUIRED',
@@ -91,7 +146,8 @@ const createDelegation = async (req, res, next) => {
             },
         });
         if (existing) {
-            if (existing.department !== req.user.department || existing.delegatorId !== req.user.id) {
+            const deptMismatch = !isAdmin && !isSameDepartment(existing.department, req.user.department);
+            if (deptMismatch || existing.delegatorId !== req.user.id) {
                 return res.status(409).json({
                     success: false,
                     error: 'IDEMPOTENCY_KEY_CONFLICT',
@@ -154,7 +210,7 @@ const createDelegation = async (req, res, next) => {
         }
 
         // Kiểm tra delegator có cấu hình department
-        if (!req.user.department) {
+        if (!isAdmin && !req.user.department) {
             return res.status(403).json({
                 success: false,
                 error: 'DEPARTMENT_REQUIRED',
@@ -176,7 +232,7 @@ const createDelegation = async (req, res, next) => {
             });
         }
 
-        if (delegatee.department !== req.user.department) {
+        if (!isAdmin && !isSameDepartment(delegatee.department, req.user.department)) {
             return res.status(403).json({
                 success: false,
                 error: 'DEPARTMENT_MISMATCH',
@@ -184,7 +240,9 @@ const createDelegation = async (req, res, next) => {
             });
         }
 
-        const delegationDepartment = req.user.department;
+        const delegationDepartment = isAdmin
+            ? (delegatee.department || req.user.department || 'ALL')
+            : req.user.department;
 
         const delegation = await prisma.$transaction(async (tx) => {
             const created = await tx.academicDelegation.create({
@@ -290,7 +348,8 @@ const revokeDelegation = async (req, res, next) => {
             });
         }
 
-        if (!req.user.department) {
+        const isAdmin = hasSystemAdminGroup(req.user);
+        if (!isAdmin && !req.user.department) {
             return res.status(403).json({
                 success: false,
                 error: 'DEPARTMENT_REQUIRED',
@@ -309,7 +368,7 @@ const revokeDelegation = async (req, res, next) => {
             });
         }
 
-        if (delegation.department !== req.user.department) {
+        if (!isAdmin && !isSameDepartment(delegation.department, req.user.department)) {
             return res.status(403).json({
                 success: false,
                 error: 'DEPARTMENT_MISMATCH',

@@ -22,6 +22,7 @@ const {
 } = require('../services/councilNotificationHelper');
 const { hasAnyCapability } = require('../auth/capabilityResolver');
 const { PERMISSIONS } = require('../constants/permissions');
+const { buildCouncilDefensePacketBuffer } = require('../services/councilPacketService');
 
 const splitConfirmedStudentsIntoShifts = (registrationIds = []) => {
     if (!Array.isArray(registrationIds)) return [];
@@ -523,6 +524,23 @@ const getCouncilById = async (req, res, next) => {
                 registrations: enrichedRegistrations,
             },
         });
+    } catch (error) {
+        next(error);
+    }
+};
+
+const exportCouncilDefensePacket = async (req, res, next) => {
+    try {
+        const councilId = parseInt(req.params.id, 10);
+        if (!Number.isInteger(councilId) || councilId <= 0) {
+            return res.status(400).json({ success: false, message: 'ID hội đồng không hợp lệ.' });
+        }
+
+        const { buffer, contentDisposition } = await buildCouncilDefensePacketBuffer(councilId);
+        res.setHeader('Content-Type', 'application/zip');
+        res.setHeader('Content-Disposition', contentDisposition);
+        res.setHeader('Content-Length', buffer.length);
+        return res.send(buffer);
     } catch (error) {
         next(error);
     }
@@ -2655,6 +2673,7 @@ module.exports = {
     confirmDefenseAssignmentPlan,
     getAllCouncils,
     getCouncilById,
+    exportCouncilDefensePacket,
     getCouncilAuditLogs,
     createCouncil,
     updateCouncil,

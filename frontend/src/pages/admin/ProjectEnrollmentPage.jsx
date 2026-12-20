@@ -20,6 +20,7 @@ import {
     UserDeleteOutlined,
     FilterOutlined,
     ReloadOutlined,
+    UploadOutlined,
 } from '@ant-design/icons';
 
 import AuthorizedAction from '../../components/common/AuthorizedAction';
@@ -33,6 +34,7 @@ import LecturerAssignmentTab from '../../components/coordination/LecturerAssignm
 import AdvisorAssignmentTab from '../../components/coordination/AdvisorAssignmentTab';
 import SemesterOptOutTab from '../../components/coordination/SemesterOptOutTab';
 import BulkAssignRosterModal from '../../components/coordination/BulkAssignRosterModal';
+import EnrollmentExcelImportModal from '../../components/enrollments/EnrollmentExcelImportModal';
 
 const EMPTY_LIST = [];
 
@@ -123,6 +125,7 @@ export function ProjectEnrollmentPage({ embeddedSemesterId = null } = {}) {
     const [selectedStudentIds, setSelectedStudentIds] = useState([]);
     const [showAssignPanel, setShowAssignPanel] = useState(false);
     const [bulkRosterOpen, setBulkRosterOpen] = useState(false);
+    const [importModalOpen, setImportModalOpen] = useState(false);
     const [exporting, setExporting] = useState(false);
 
     // Audit state
@@ -500,6 +503,15 @@ export function ProjectEnrollmentPage({ embeddedSemesterId = null } = {}) {
                                     {showAssignPanel ? 'Ẩn form gán' : 'Gán sinh viên vào đợt'}
                                 </Button>
                             </AuthorizedAction>
+                            <AuthorizedAction feature="project-enrollments" action="manageEnrollment">
+                                <Button
+                                    icon={<UploadOutlined />}
+                                    disabled={!filterSemesterId}
+                                    onClick={() => setImportModalOpen(true)}
+                                >
+                                    Import Excel
+                                </Button>
+                            </AuthorizedAction>
                             <Button
                                 icon={<DownloadOutlined />}
                                 onClick={handleExport}
@@ -868,6 +880,21 @@ export function ProjectEnrollmentPage({ embeddedSemesterId = null } = {}) {
                 onConfirm={async (ids) => {
                     await handleAssignBulk(ids);
                     setBulkRosterOpen(false);
+                }}
+            />
+
+            <EnrollmentExcelImportModal
+                open={importModalOpen}
+                onClose={() => setImportModalOpen(false)}
+                semesterId={filterSemesterId}
+                catalogs={catalogs}
+                defaultCatalogId={filterCatalogId || catalogs[0]?.id || null}
+                onSuccess={() => {
+                    rowsQuery.refetch();
+                    auditQuery.refetch();
+                    if (showAssignPanel) {
+                        availableStudentsQuery.refetch();
+                    }
                 }}
             />
         </div>

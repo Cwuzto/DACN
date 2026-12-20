@@ -47,12 +47,13 @@ const getActionTagColor = (action = '') => {
     return 'default';
 };
 
-const getRoleBadgeColor = (role = '') => {
-    if (role === 'ADMIN') return 'volcano';
-    if (role === 'LECTURER') return 'blue';
-    if (role === 'STUDENT') return 'green';
-    return 'default';
+const ROLE_BADGE_COLORS = {
+    ADMIN: 'volcano',
+    LECTURER: 'blue',
+    STUDENT: 'green',
 };
+
+const getRoleBadgeColor = (role = '') => ROLE_BADGE_COLORS[role] || 'default';
 
 export default function AuditLogPage() {
     const user = useAuthStore((state) => state.user);

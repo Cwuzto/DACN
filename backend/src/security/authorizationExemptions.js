@@ -14,6 +14,7 @@ const PLATFORM_AUTHORIZATION_EXEMPTIONS = [
   { routeFile: 'notificationRoutes', method: 'POST', path: '/lecturer-broadcast', type: 'OWNERSHIP_GUARDED', reason: 'Giảng viên gửi thông báo đến các sinh viên mình đang hướng dẫn.' },
   { routeFile: 'rubricRoutes', method: 'GET', path: '/active', type: 'SELF_SERVICE', reason: 'Rubric active cho user đã đăng nhập.' },
   { routeFile: 'portalContentRoutes', method: 'GET', path: '/public', type: 'PUBLIC', reason: 'Nội dung Portal đã công bố.' },
+  { routeFile: 'portalContentRoutes', method: 'GET', path: '/public/defense-schedules', type: 'PUBLIC', reason: 'Lịch bảo vệ đồ án tốt nghiệp công khai trên cổng thông tin.' },
   { routeFile: 'masterDataRoutes', method: 'GET', path: '/project-catalogs', type: 'SELF_SERVICE', reason: 'Danh mục loại đồ án dùng chung cho user đã đăng nhập.' },
   { routeFile: 'masterDataRoutes', method: 'GET', path: '/academic-units', type: 'SELF_SERVICE', reason: 'Danh mục bộ môn & ngành học dùng chung cho user đã đăng nhập.' },
 ];
@@ -30,6 +31,7 @@ const ACADEMIC_AUTHORIZATION_EXEMPTIONS = [
   { routeFile: 'registrationRoutes', method: 'GET', path: '/my', type: 'OWNERSHIP_GUARDED', reason: 'Hồ sơ đăng ký của chính sinh viên.' },
   { routeFile: 'registrationRoutes', method: 'GET', path: '/my-project-enrollments', type: 'OWNERSHIP_GUARDED', reason: 'Enrollment của chính sinh viên.' },
   { routeFile: 'registrationRoutes', method: 'GET', path: '/:id/history', type: 'OWNERSHIP_GUARDED', reason: 'Lịch sử trạng thái đề tài được kiểm tra quyền sở hữu sinh viên, GVHD hoặc quản trị.' },
+  { routeFile: 'registrationRoutes', method: 'GET', path: '/:id/mentor-transfers', type: 'OWNERSHIP_GUARDED', reason: 'Lịch sử điều chuyển GVHD được kiểm tra quyền sở hữu sinh viên, GVHD hiện tại/trước đó hoặc quản trị.' },
   { routeFile: 'registrationRoutes', method: 'POST', path: '/', type: 'OWNERSHIP_GUARDED', reason: 'Sinh viên tự đăng ký đề tài.' },
   { routeFile: 'registrationRoutes', method: 'POST', path: '/bm02-submit', type: 'OWNERSHIP_GUARDED', reason: 'Sinh viên tự nộp BM02.' },
   { routeFile: 'registrationRoutes', method: 'POST', path: '/adjust-title', type: 'OWNERSHIP_GUARDED', reason: 'Sinh viên tự đề nghị đổi tên.' },

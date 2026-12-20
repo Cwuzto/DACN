@@ -107,7 +107,6 @@ const getArchiveZipSyncThreshold = (options = {}) => {
  */
 const hasDeanOrAdminExportAuthority = (user) => {
     if (!user) return false;
-    if (user.role === 'ADMIN') return true;
     const groups = Array.isArray(user.permissionGroups) ? user.permissionGroups : [];
     if (groups.includes('GIAM_DOC_CHUONG_TRINH') || groups.includes('QUAN_TRI_VIEN')) {
         return true;

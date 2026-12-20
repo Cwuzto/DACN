@@ -94,11 +94,35 @@ const projectEnrollmentService = {
         }
     },
 
+    downloadEnrollmentTemplate: async () => projectEnrollmentService.downloadTemplate(),
+
     importEnrollmentsExcel: async (payload) => {
         try {
             return await api.post('/project-enrollments/import-excel', payload);
         } catch (error) {
             throw wrapServiceError(error, 'Lỗi khi import danh sách gán đồ án');
+        }
+    },
+
+    importEnrollmentsExcelFile: async ({ file, semesterId, projectCatalogId, dryRun = false }) => {
+        try {
+            const formData = new FormData();
+            if (file) {
+                formData.append('file', file);
+            }
+            if (semesterId !== undefined && semesterId !== null && semesterId !== '') {
+                formData.append('semesterId', String(semesterId));
+            }
+            if (projectCatalogId !== undefined && projectCatalogId !== null && projectCatalogId !== '') {
+                formData.append('projectCatalogId', String(projectCatalogId));
+            }
+            formData.append('dryRun', dryRun ? 'true' : 'false');
+
+            return await api.post('/project-enrollments/import-excel-file', formData, {
+                headers: { 'Content-Type': 'multipart/form-data' },
+            });
+        } catch (error) {
+            throw wrapServiceError(error, 'Lỗi khi import tệp Excel danh sách sinh viên');
         }
     },
 

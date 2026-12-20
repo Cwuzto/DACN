@@ -47,13 +47,8 @@ import {
 import dayjs from 'dayjs';
 
 import { topicService } from '../../services/topicService';
-import registrationService from '../../services/registrationService';
-import { semesterService } from '../../services/semesterService';
-import userService from '../../services/userService';
-import taskService from '../../services/taskService';
 import archiveService from '../../services/archiveService';
 import aiService from '../../services/aiService';
-import manualReviewService from '../../services/manualReviewService';
 import useAuthStore from '../../stores/authStore';
 import { formatSemesterLabel } from '../../utils/semesterDisplay';
 import ClearanceCertificateModal from '../../components/forms/ClearanceCertificateModal';
@@ -62,7 +57,6 @@ import DepartmentScopeBar from '../../components/common/DepartmentScopeBar';
 import useDepartmentScopeFilter, { extractItemDepartment } from '../../hooks/useDepartmentScopeFilter';
 import ArchivalCrossCheckModal from '../../components/admin/ArchivalCrossCheckModal';
 import CheckpointAppealReviewModal from '../../components/admin/CheckpointAppealReviewModal';
-import evaluationService from '../../services/evaluationService';
 import PageHeader from '../../components/common/PageHeader';
 import StatusBadge from '../../components/common/StatusBadge';
 import StatCard from '../../components/common/StatCard';
@@ -292,12 +286,11 @@ function ProjectOversightPage() {
     const semestersQuery = useSemesters(scope);
     const catalogsQuery = useProjectCatalogs(scope);
 
-    const topics = topicsQuery.data || [];
-    const registrations = registrationsQuery.data || [];
+    const topics = useMemo(() => topicsQuery.data || [], [topicsQuery.data]);
+    const registrations = useMemo(() => registrationsQuery.data || [], [registrationsQuery.data]);
     const lecturers = lecturersQuery.data?.data?.users || lecturersQuery.data?.data || lecturersQuery.data || [];
-    const semesters = semestersQuery.data || [];
+    const semesters = useMemo(() => semestersQuery.data || [], [semestersQuery.data]);
     const catalogs = catalogsQuery.data || [];
-    const loading = topicsQuery.isPending || registrationsQuery.isPending || semestersQuery.isPending;
 
     const [isAuditModalOpen, setIsAuditModalOpen] = useState(false);
     const [auditTopic, setAuditTopic] = useState(null);
@@ -311,7 +304,7 @@ function ProjectOversightPage() {
     const [progressTopic, setProgressTopic] = useState(null);
     const [progressRegistrationId, setProgressRegistrationId] = useState(null);
     const progressTasksQuery = useRegistrationTasks(scope, progressRegistrationId, Boolean(isProgressModalOpen && progressRegistrationId));
-    const progressTasks = progressTasksQuery.data || [];
+    const progressTasks = useMemo(() => progressTasksQuery.data || [], [progressTasksQuery.data]);
     const progressLoading = progressTasksQuery.isPending && progressTasksQuery.fetchStatus !== 'idle';
 
     // Gói 2: Archive & Health Radar queries
@@ -425,13 +418,10 @@ function ProjectOversightPage() {
 
     const manualReviewCases = manualReviewQuery.data?.cases || (Array.isArray(manualReviewQuery.data) ? manualReviewQuery.data : []);
     const manualReviewTotal = manualReviewQuery.data?.pagination?.total || manualReviewCases.length;
-    const manualReviewLoading = manualReviewQuery.isPending;
 
     const checkpointAppeals = appealsQuery.data || [];
     const checkpointSignatureAppeals = checkpointAppeals;
-    const appealsLoading = appealsQuery.isPending;
 
-    const bm03StopLoading = bm03StopQuery.isPending;
     const rawBm03 = bm03StopQuery.data;
     const bm03StopReviews = useMemo(() => {
         if (Array.isArray(rawBm03) && rawBm03.length > 0) return rawBm03;
@@ -452,7 +442,6 @@ function ProjectOversightPage() {
             }));
     }, [rawBm03, registrations]);
 
-    const bm04DefenseLoading = bm04DefenseQuery.isPending;
     const rawBm04 = bm04DefenseQuery.data;
     const bm04DefenseReviews = useMemo(() => {
         if (Array.isArray(rawBm04) && rawBm04.length > 0) return rawBm04;
@@ -854,10 +843,6 @@ function ProjectOversightPage() {
         setProgressTopic(record);
         setProgressRegistrationId(firstRegistrationId);
         setIsProgressModalOpen(true);
-    };
-
-    const loadProgressTasks = () => {
-        if (progressRegistrationId) progressTasksQuery.refetch();
     };
 
     const progressStats = useMemo(() => {
@@ -2773,7 +2758,7 @@ function ProjectOversightPage() {
                 onClose={() => setIsAppealReviewModalOpen(false)}
                 appeal={selectedAppealForReview}
                 onSuccess={() => {
-                    fetchCheckpointAppeals(appealStatusFilter, semesterFilter);
+                    appealsQuery.refetch();
                     fetchData();
                 }}
             />
@@ -2786,7 +2771,7 @@ function ProjectOversightPage() {
                     setIsManualReviewModalOpen(false);
                     setSelectedCaseForReview(null);
                 }}
-                onSuccess={() => fetchManualReviewCases(manualReviewStatusFilter, semesterFilter)}
+                onSuccess={() => manualReviewQuery.refetch()}
             />
 
             {/* BM03 Stop Review: Yêu cầu bổ sung (+72h) Modal */}
