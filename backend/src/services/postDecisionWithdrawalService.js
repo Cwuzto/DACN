@@ -47,7 +47,6 @@ const REQUEST_INCLUDE = {
             topic: {
                 select: {
                     id: true,
-                    code: true,
                     title: true,
                     mentorId: true,
                     mentor: { select: { id: true, fullName: true, code: true } },

@@ -224,6 +224,12 @@ function ProjectOversightPage() {
     const canSignClearance = effectiveArchivePermissions.has('CLEARANCE_CERTIFICATE_SIGN');
     const canManageArchiveWindow = effectiveArchivePermissions.has('ARCHIVE_WINDOW_MANAGE');
     const canExportArchive = effectiveArchivePermissions.has('ARCHIVE_EXPORT');
+    const canBulkRemindArchive = (
+        canReviewAcademicAffairs
+        || canManageArchiveWindow
+        || canSignClearance
+        || effectiveArchivePermissions.has('PROJECT_OVERSIGHT_MANAGE')
+    );
     const canViewManualReview = userPermissions.includes('MANUAL_REVIEW_VIEW')
         || userPermissions.includes('MANUAL_REVIEW_RESOLVE')
         || userPermissions.includes('PROJECT_OVERSIGHT_MANAGE');
@@ -2076,6 +2082,7 @@ function ProjectOversightPage() {
                                     canSignCertificate: canSignClearance,
                                     canManageArchiveWindow,
                                     canExport: canExportArchive,
+                                    canBulkRemind: canBulkRemindArchive,
                                 }}
                                 onOpenAiCrossCheck={handleOpenCrossCheck}
                                 onOpenCertificate={handleOpenCertificate}

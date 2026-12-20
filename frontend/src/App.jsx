@@ -318,6 +318,7 @@ function App() {
                                     </Route>
                                     <Route element={<ProtectedRoute featureKey="my-submissions" requiredAnyPermissions={['VIEW_MY_SUBMISSIONS', 'VIEW_MY_ARCHIVE', 'SUBMIT_BM01', 'SUBMIT_BM02', 'SUBMIT_TASK', 'SUBMIT_PRE_DEFENSE_ARCHIVE', 'SUBMIT_FINAL_ARCHIVE']} />}>
                                         <Route path="submissions" element={<StudentWorkHubPage />} />
+                                        <Route path="work-hub" element={<Navigate to="/student/submissions" replace />} />
                                     </Route>
                                     <Route element={<ProtectedRoute featureKey="my-grades" requiredAnyPermissions={['VIEW_MY_GRADES']} />}>
                                         <Route path="grades" element={<GradeViewPage />} />

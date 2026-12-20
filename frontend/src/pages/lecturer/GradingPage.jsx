@@ -829,17 +829,7 @@ export default function GradingPage() {
                                                                                             </Button>
                                                                                         )
                                                                                     )}
-                                                                                    {canLockScoreBook && (
-                                                                                        <Button
-                                                                                            type="primary"
-                                                                                            icon={<LockOutlined />}
-                                                                                            onClick={() => handleLockScoreBook(cand)}
-                                                                                            className="min-h-[44px] px-3 bg-amber-600 hover:bg-amber-700"
-                                                                                        >
-                                                                                            Khóa sổ
-                                                                                        </Button>
-                                                                                    )}
-                                                                                    <Button
+                                                                                     <Button
                                                                                         icon={<FileTextOutlined />}
                                                                                         onClick={() => handleViewDossier(cand)}
                                                                                         aria-label="Xem tài liệu và nhận xét GVHD"
@@ -860,6 +850,18 @@ export default function GradingPage() {
                                                                                     )}
                                                                                 </div>
                                                                             </div>
+                                                                            {canLockScoreBook && (
+                                                                                <div className="pt-1">
+                                                                                    <Button
+                                                                                        type="primary"
+                                                                                        icon={<LockOutlined />}
+                                                                                        onClick={() => handleLockScoreBook(cand)}
+                                                                                        className="w-full min-h-[44px] font-semibold bg-amber-600 hover:bg-amber-700"
+                                                                                    >
+                                                                                        Khóa sổ điểm
+                                                                                    </Button>
+                                                                                </div>
+                                                                            )}
                                                                         </div>
                                                                     );
                                                                 })}

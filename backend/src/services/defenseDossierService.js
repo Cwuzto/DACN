@@ -346,7 +346,7 @@ async function getDefenseDossier(registrationId, options = {}) {
         if (registration.defenseCouncilId && tx.councilMeetingMinutes?.findUnique) {
             const councilMinutes = await tx.councilMeetingMinutes.findUnique({
                 where: { councilId: registration.defenseCouncilId },
-                select: { id: true, status: true, postDefenseRevisions: true },
+                select: { id: true, postDefenseRevisions: true },
             });
             if (Array.isArray(councilMinutes?.postDefenseRevisions)) {
                 postDefenseRevisions = councilMinutes.postDefenseRevisions.filter(

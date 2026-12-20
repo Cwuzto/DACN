@@ -241,7 +241,7 @@ async function createDeadlineExtension({
                     id: true,
                     status: true,
                     student: { select: { id: true, fullName: true, code: true } },
-                    topic: { select: { id: true, code: true, title: true, mentorId: true } },
+                    topic: { select: { id: true, title: true, mentorId: true } },
                 },
             },
         },
@@ -358,7 +358,6 @@ async function listDeadlineExtensions(filters = {}, actor, options = {}) {
                     topic: {
                         select: {
                             id: true,
-                            code: true,
                             title: true,
                             mentorId: true,
                             mentor: { select: { id: true, fullName: true, code: true } },

@@ -79,7 +79,8 @@ export default function ArchiveRepositoryTab({
         permissions?.canReviewAcademicAffairs
         || permissions?.canManageArchiveWindow
         || permissions?.canManageWindow
-        || permissions?.canSignCertificate,
+        || permissions?.canSignCertificate
+        || permissions?.canBulkRemind,
     );
 
     const [councilFilter, setCouncilFilter] = useState(null);

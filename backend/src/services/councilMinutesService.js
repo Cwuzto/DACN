@@ -33,13 +33,13 @@ async function loadCouncilForMinutes(councilId, db = prisma) {
             outlineRegistrations: {
                 include: {
                     student: { select: { id: true, fullName: true, code: true } },
-                    topic: { select: { id: true, code: true, title: true } },
+                    topic: { select: { id: true, title: true } },
                 },
             },
             defenseRegistrations: {
                 include: {
                     student: { select: { id: true, fullName: true, code: true } },
-                    topic: { select: { id: true, code: true, title: true } },
+                    topic: { select: { id: true, title: true } },
                     defenseResult: {
                         select: { id: true, finalScore: true, roundedFinalScore: true, attendanceStatus: true },
                     },

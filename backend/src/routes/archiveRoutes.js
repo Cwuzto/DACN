@@ -166,6 +166,7 @@ router.post(
         PERMISSIONS.ARCHIVE_WINDOW_MANAGE,
         PERMISSIONS.ARCHIVE_ACADEMIC_AFFAIRS_REVIEW,
         PERMISSIONS.CLEARANCE_CERTIFICATE_SIGN,
+        PERMISSIONS.PROJECT_OVERSIGHT_MANAGE,
     ),
     [
         body('semesterId').optional({ nullable: true }).isInt({ min: 1 }),

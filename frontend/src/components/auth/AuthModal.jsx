@@ -172,7 +172,7 @@ export default function AuthModal({ open, onClose }) {
                                         autoFocus
                                         value={email}
                                         onChange={(e) => setEmail(e.target.value)}
-                                        placeholder="account@university.edu.vn"
+                                        placeholder="account@tdmu.edu.vn"
                                         className="w-full pl-9 pr-3.5 py-2.5 text-sm rounded-lg border border-slate-200 bg-slate-50/60 text-slate-900 focus:bg-white focus:outline-none focus:border-[#0F766E] focus:ring-2 focus:ring-[#0F766E]/15 transition-all"
                                     />
                                 </div>
