@@ -30,6 +30,7 @@ import { useSemesters } from '../../queries/semesterQueries';
 import QueryPanel from '../../components/common/QueryPanel';
 import AuthorizedAction from '../../components/common/AuthorizedAction';
 import PageHeader from '../../components/common/PageHeader';
+import ExpandableRubricInput from '../../components/admin/ExpandableRubricInput';
 import { formatSemesterLabel } from '../../utils/semesterDisplay';
 
 const round2 = (num) => Math.round((Number(num) || 0) * 100) / 100;
@@ -1213,9 +1214,7 @@ export default function RubricManagementPage() {
                                 <label style={{ fontSize: 12, fontWeight: 700, color: 'var(--muted)', textTransform: 'uppercase' }}>
                                     Tên Barem / Phiên bản
                                 </label>
-                                <input
-                                    type="text"
-                                    className="input-field"
+                                <ExpandableRubricInput
                                     value={formTitle}
                                     onChange={(e) => setFormTitle(e.target.value)}
                                     style={{ width: '100%', marginTop: 6, fontWeight: 600 }}
@@ -1225,9 +1224,7 @@ export default function RubricManagementPage() {
                                 <label style={{ fontSize: 12, fontWeight: 700, color: 'var(--muted)', textTransform: 'uppercase' }}>
                                     Mô tả Quy chế Áp dụng
                                 </label>
-                                <input
-                                    type="text"
-                                    className="input-field"
+                                <ExpandableRubricInput
                                     value={formDescription}
                                     onChange={(e) => setFormDescription(e.target.value)}
                                     style={{ width: '100%', marginTop: 6 }}
@@ -1441,9 +1438,8 @@ export default function RubricManagementPage() {
                                             <span className="text-xs font-semibold text-white bg-[#1E3A5F] rounded-md px-2.5 py-0.5 shrink-0">
                                                 Mục {catIdx + 1}
                                             </span>
-                                            <input
-                                                type="text"
-                                                className="input-field min-w-0"
+                                            <ExpandableRubricInput
+                                                className="min-w-0"
                                                 value={cat.name}
                                                 onChange={(e) => handleUpdateCategory(catIdx, 'name', e.target.value)}
                                                 style={{ fontWeight: 700, fontSize: 15.5, height: 36, flex: 1, maxWidth: 480 }}
@@ -1522,17 +1518,13 @@ export default function RubricManagementPage() {
                                                     />
                                                 </div>
                                                 <div>
-                                                    <input
-                                                        type="text"
-                                                        className="input-field"
+                                                    <ExpandableRubricInput
                                                         value={cri.label}
                                                         onChange={(e) => handleUpdateCriterion(catIdx, criIdx, 'label', e.target.value)}
                                                         placeholder="Tên tiêu chí"
                                                         style={{ fontWeight: 600, fontSize: 14.5, marginBottom: 6, width: '100%' }}
                                                     />
-                                                    <input
-                                                        type="text"
-                                                        className="input-field"
+                                                    <ExpandableRubricInput
                                                         value={cri.description || ''}
                                                         onChange={(e) => handleUpdateCriterion(catIdx, criIdx, 'description', e.target.value)}
                                                         placeholder="Hướng dẫn chấm điểm cho giám khảo..."
@@ -1543,9 +1535,7 @@ export default function RubricManagementPage() {
                                                             <span style={{ fontSize: 12, fontWeight: 700, color: '#047857', display: 'block', marginBottom: 3 }}>
                                                                 {`Tốt (${formScoreLevelPolicy.good.minPercent}-${formScoreLevelPolicy.good.maxPercent}%):`}
                                                             </span>
-                                                            <input
-                                                                type="text"
-                                                                className="input-field"
+                                                            <ExpandableRubricInput
                                                                 aria-label="Mức Tốt"
                                                                 value={cri.levelGoodDesc ?? cri.descGood ?? ''}
                                                                 onChange={(e) => handleUpdateCriterion(catIdx, criIdx, 'levelGoodDesc', e.target.value)}
@@ -1557,9 +1547,7 @@ export default function RubricManagementPage() {
                                                             <span style={{ fontSize: 12, fontWeight: 700, color: '#0369A1', display: 'block', marginBottom: 3 }}>
                                                                 {`Khá (${formScoreLevelPolicy.fair.minPercent}-<${formScoreLevelPolicy.fair.maxPercent}%):`}
                                                             </span>
-                                                            <input
-                                                                type="text"
-                                                                className="input-field"
+                                                            <ExpandableRubricInput
                                                                 aria-label="Mức Khá"
                                                                 value={cri.levelFairDesc ?? cri.descFair ?? ''}
                                                                 onChange={(e) => handleUpdateCriterion(catIdx, criIdx, 'levelFairDesc', e.target.value)}
@@ -1571,9 +1559,7 @@ export default function RubricManagementPage() {
                                                             <span style={{ fontSize: 12, fontWeight: 700, color: '#B45309', display: 'block', marginBottom: 3 }}>
                                                                 {`Trung bình (${formScoreLevelPolicy.average.minPercent}-<${formScoreLevelPolicy.average.maxPercent}%):`}
                                                             </span>
-                                                            <input
-                                                                type="text"
-                                                                className="input-field"
+                                                            <ExpandableRubricInput
                                                                 aria-label="Mức Trung bình"
                                                                 value={cri.levelAverageDesc ?? cri.descAverage ?? ''}
                                                                 onChange={(e) => handleUpdateCriterion(catIdx, criIdx, 'levelAverageDesc', e.target.value)}
@@ -1585,9 +1571,7 @@ export default function RubricManagementPage() {
                                                             <span style={{ fontSize: 12, fontWeight: 700, color: '#BE123C', display: 'block', marginBottom: 3 }}>
                                                                 {`Kém (${formScoreLevelPolicy.poor.minPercent}-<${formScoreLevelPolicy.poor.maxPercent}%):`}
                                                             </span>
-                                                            <input
-                                                                type="text"
-                                                                className="input-field"
+                                                            <ExpandableRubricInput
                                                                 aria-label="Mức Kém"
                                                                 value={cri.levelPoorDesc ?? cri.descPoor ?? ''}
                                                                 onChange={(e) => handleUpdateCriterion(catIdx, criIdx, 'levelPoorDesc', e.target.value)}

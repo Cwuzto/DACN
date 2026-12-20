@@ -2124,6 +2124,16 @@
  color: #334155 !important;
  font-size: 13px;
  }
+ [data-od-id="view-rubric"] .rubric-expandable-input {
+ display: block;
+ width: 100%;
+ resize: none;
+ transition: border-color 0.15s ease, box-shadow 0.15s ease, background-color 0.15s ease;
+ }
+ [data-od-id="view-rubric"] .rubric-expandable-input:focus {
+ position: relative;
+ z-index: 5;
+ }
 
  @media (max-width: 640px) {
  .grid-2,
