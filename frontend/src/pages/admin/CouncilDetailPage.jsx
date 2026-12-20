@@ -60,7 +60,6 @@ import ArchiveBulkExportModal from '../../components/archive/ArchiveBulkExportMo
 import CouncilMinutesModal from '../../components/council/CouncilMinutesModal';
 import { ARCHIVE_STATUS_TAG_MAP, resolveArchiveStatusKey } from '../../components/archive/archiveConstants';
 import archiveService from '../../services/archiveService';
-import councilService from '../../services/councilService';
 import reportService from '../../services/reportService';
 import aiService from '../../services/aiService';
 
@@ -225,27 +224,7 @@ export default function CouncilDetailPage({ forcedCouncilType }) {
 
     const [exportingCouncilExcel, setExportingCouncilExcel] = useState(false);
     const [exportingScorebookExcel, setExportingScorebookExcel] = useState(false);
-    const [downloadingDefensePacket, setDownloadingDefensePacket] = useState(false);
     const [minutesModalOpen, setMinutesModalOpen] = useState(false);
-
-    const handleDownloadDefensePacket = async () => {
-        if (!council?.id) return;
-        setDownloadingDefensePacket(true);
-        try {
-            const safeName = String(council?.name || council.id)
-                .replace(/[^a-zA-Z0-9-_]+/g, '_')
-                .replace(/^_+|_+$/g, '');
-            await councilService.exportDefensePacket(
-                council.id,
-                `Goi_Ho_So_HD_${safeName || council.id}.zip`,
-            );
-            message.success('Đã tải Gói hồ sơ Hội đồng (.zip).');
-        } catch (err) {
-            message.error(err?.message || 'Không thể tải Gói hồ sơ Hội đồng.');
-        } finally {
-            setDownloadingDefensePacket(false);
-        }
-    };
 
     const handleExportCouncilExcel = async () => {
         if (!council?.id) return;
@@ -1121,13 +1100,6 @@ export default function CouncilDetailPage({ forcedCouncilType }) {
                             onClick={() => setMinutesModalOpen(true)}
                         >
                             Biên bản họp HĐ
-                        </Button>
-                        <Button
-                            icon={<FileZipOutlined />}
-                            loading={downloadingDefensePacket}
-                            onClick={handleDownloadDefensePacket}
-                        >
-                            Gói hồ sơ HĐ (.zip)
                         </Button>
                         <Button
                             icon={<FileExcelOutlined />}

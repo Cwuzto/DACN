@@ -287,6 +287,13 @@ const getProgramDirectorRadar = async ({ semesterId, scopeMode, user, db = prism
             where: {
                 role: 'LECTURER',
                 isActive: true,
+                // Tài khoản Thư ký thuần (chỉ nhóm THU_KY, không kiêm GVHD) không tính vào tải GVHD
+                NOT: {
+                    AND: [
+                        { permissionGroups: { some: { permissionGroup: { code: 'THU_KY' } } } },
+                        { permissionGroups: { none: { permissionGroup: { code: 'GVHD' } } } },
+                    ],
+                },
             },
             select: {
                 id: true,

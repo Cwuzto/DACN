@@ -15,8 +15,8 @@ import {
 } from 'antd';
 import {
     EyeOutlined,
+    FileExcelOutlined,
     FileTextOutlined,
-    FileWordOutlined,
     PlusOutlined,
     PrinterOutlined,
     ReloadOutlined,
@@ -77,7 +77,7 @@ export default function AdministrativeDecisionsTab({
     const [printDecision, setPrintDecision] = useState(null);
     const [scanPreview, setScanPreview] = useState({ open: false, url: '', title: '' });
     const [uploadingId, setUploadingId] = useState(null);
-    const [downloadingDocxId, setDownloadingDocxId] = useState(null);
+    const [exportingExcelId, setExportingExcelId] = useState(null);
     const [suggestingNumber, setSuggestingNumber] = useState(false);
     const [submitting, setSubmitting] = useState(false);
 
@@ -178,22 +178,22 @@ export default function AdministrativeDecisionsTab({
         }
     };
 
-    const handleDownloadDocx = async (record) => {
+    const handleExportExcel = async (record) => {
         if (!record?.id) return;
         try {
-            setDownloadingDocxId(record.id);
+            setExportingExcelId(record.id);
             const safeNumber = String(record?.decisionNumber || record.id)
                 .replace(/[^a-zA-Z0-9-_]+/g, '_')
                 .replace(/^_+|_+$/g, '');
-            await administrativeDecisionService.exportDocx(
+            await administrativeDecisionService.exportExcel(
                 record.id,
-                `QuyetDinh_${safeNumber || record.id}.docx`,
+                `QuyetDinh_${safeNumber || record.id}.xlsx`,
             );
-            message.success('Đã tải tệp Word (.docx) Quyết định hành chính.');
+            message.success('Đã xuất danh sách Excel cho Quyết định hành chính.');
         } catch (error) {
-            message.error(error?.message || 'Không thể tải tệp Word Quyết định hành chính.');
+            message.error(error?.message || 'Không thể xuất danh sách Excel cho Quyết định hành chính.');
         } finally {
-            setDownloadingDocxId(null);
+            setExportingExcelId(null);
         }
     };
 
@@ -319,11 +319,11 @@ export default function AdministrativeDecisionsTab({
                     </Button>
                     <Button
                         size="small"
-                        icon={<FileWordOutlined />}
-                        loading={downloadingDocxId === record.id}
-                        onClick={() => handleDownloadDocx(record)}
+                        icon={<FileExcelOutlined />}
+                        loading={exportingExcelId === record.id}
+                        onClick={() => handleExportExcel(record)}
                     >
-                        Tải Word
+                        Xuất Excel
                     </Button>
                     {record.signedPdfAssetId && (
                         <Button

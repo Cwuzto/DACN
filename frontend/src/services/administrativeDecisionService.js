@@ -1,6 +1,6 @@
 import api from './api';
 
-const DOCX_MIME = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+const XLSX_MIME = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 
 const wrapServiceError = (error, fallbackMessage) => {
     const errorData = error?.response?.data || error;
@@ -129,27 +129,27 @@ const administrativeDecisionService = {
         }
     },
 
-    exportDocx: async (id, fallbackFileName) => {
+    exportExcel: async (id, fallbackFileName) => {
         try {
-            const raw = await api.get(`/administrative-decisions/${id}/export-docx`, {
+            const raw = await api.get(`/administrative-decisions/${id}/export-excel`, {
                 responseType: 'blob',
             });
             const { data, headers } = unwrapBlobResponse(raw);
             if (data && typeof data?.text === 'function' && String(data.type || '').toLowerCase().includes('json')) {
                 const parsed = JSON.parse(await data.text());
                 if (parsed?.success === false) {
-                    throw wrapServiceError({ response: { data: parsed } }, 'Không thể tải tệp Word Quyết định hành chính');
+                    throw wrapServiceError({ response: { data: parsed } }, 'Không thể xuất danh sách Excel Quyết định hành chính');
                 }
             }
-            const blob = data instanceof Blob ? data : new Blob([data], { type: DOCX_MIME });
+            const blob = data instanceof Blob ? data : new Blob([data], { type: XLSX_MIME });
             const fileName = extractFilenameFromDisposition(
                 headers,
-                fallbackFileName || `QuyetDinh_HanhChinh_${id}.docx`,
+                fallbackFileName || `QuyetDinh_HanhChinh_${id}.xlsx`,
             );
             triggerBlobDownload(blob, fileName);
             return { success: true, blob, fileName };
         } catch (error) {
-            throw await wrapBlobServiceError(error, 'Không thể tải tệp Word Quyết định hành chính');
+            throw await wrapBlobServiceError(error, 'Không thể xuất danh sách Excel Quyết định hành chính');
         }
     },
 };

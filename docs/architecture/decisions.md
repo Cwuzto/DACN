@@ -12,5 +12,7 @@
 | Dùng một `AcademicRoadmapStepper` cho sinh viên, giảng viên, quản trị viên, với dữ liệu/điều hướng theo vai trò. | Giữ sáu mốc và cách hiển thị thống nhất. [Thiết kế lộ trình](../superpowers/specs/2026-11-20-academic-roadmap-design.md). |
 | Trên thanh công cụ đề tài GVHD, ưu tiên hành động **Đề xuất đề tài mới**; ẩn hành động sao chép kỳ trước khỏi vị trí chính. | Giảm nhiễu cho thao tác thường dùng; không suy ra chức năng sao chép nội bộ đã bị xóa. [Phiên 21/11](../sessions/2026-10-to-11-session-history.md). |
 | Nhãn nút là tiếng Việt thuần, icon dùng `@ant-design/icons` qua prop `icon`; tệp text/code lưu UTF-8 không BOM. | Duy trì giao diện nhất quán và tránh lỗi mã hóa. [Quy chuẩn phát triển](../../.agents/rules/04-development-guidelines.md). |
+| Tài khoản `THU_KY` tách biệt hoàn toàn với `GVHD` và `GIAM_DOC_CHUONG_TRINH`; không dùng giảng viên hướng dẫn kiêm Thư ký chương trình/Viện. | Đảm bảo phân tách nhiệm vụ hành chính – học thuật (`SECRETARY_CANNOT_BE_MENTOR_OR_DIRECTOR`) và không làm nhiễu danh sách/radar GVHD. |
+| Thư ký chỉ xuất **danh sách Excel** (kèm mẫu in A4 trên web) để tự soạn Quyết định Word ngoài hệ thống theo mẫu Trường rồi tải bản scan PDF có dấu đỏ lên lại; hệ thống **không** tự sinh file `.docx` cho Quyết định hay Gói hồ sơ Hội đồng. | Giữ đúng thẩm quyền soạn thảo văn bản hành chính của Thư ký, tránh phụ thuộc mẫu `.docx` cứng. |
 
 Các chi tiết triển khai có thể thay đổi theo phiên; không dùng số test, PID, trạng thái kết nối hay kế hoạch cũ làm quy tắc kiến trúc.

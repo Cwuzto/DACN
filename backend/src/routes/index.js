@@ -72,9 +72,8 @@ router.use('/post-decision-withdrawals', postDecisionWithdrawalRoutes);
 router.use('/defense-absences', defenseAbsenceRoutes);
 router.use('/grade-appeals', gradeAppealRoutes);
 router.use('/administrative-decisions', administrativeDecisionRoutes);
-router.use('/', meetingLogRoutes);
 
-// Health check
+// Health check (public, đặt trước router.use('/', meetingLogRoutes) vốn yêu cầu authenticate)
 router.get('/health', (req, res) => {
     res.json({
         success: true,
@@ -82,5 +81,7 @@ router.get('/health', (req, res) => {
         timestamp: new Date().toISOString(),
     });
 });
+
+router.use('/', meetingLogRoutes);
 
 module.exports = router;

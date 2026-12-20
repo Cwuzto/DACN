@@ -1068,6 +1068,12 @@ const getAvailableMentors = async (req, res, next) => {
         const where = {
             role: 'LECTURER',
             isActive: true,
+            NOT: {
+                AND: [
+                    { permissionGroups: { some: { permissionGroup: { code: 'THU_KY' } } } },
+                    { permissionGroups: { none: { permissionGroup: { code: 'GVHD' } } } },
+                ],
+            },
         };
 
         const semesterIdInt = semesterId !== undefined && semesterId !== null && semesterId !== ''

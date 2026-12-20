@@ -31,108 +31,81 @@ Tài liệu này là điểm bắt đầu ngắn gọn cho AI Agent (giữ `< 24
 
 > Đối chiếu `schema.prisma` và mã nguồn khi tài liệu mô tả enum/API khác hiện trạng. Chỉ giữ **1–2 phiên gần nhất** trong file này; các phiên cũ lưu sang `docs/sessions/`.
 
-## Session Update — 20/12/2026 (Phiên 12 — Chuẩn Hóa GĐCT/Thư Ký & QĐ Cấp Trường, Security Audit, Đổi Triệt Để Key DB, E2E Trên DB Thật & Nhóm 1 Vận Hành Tức Thì)
+## Session Update — 20/12/2026 (Phiên 14 — Xác Thực Production, Tách Tài Khoản Thư Ký Riêng, Chuẩn Hóa Quy Trình Excel-Only & Security Audit)
 
 ### 1. Những phần đã hoàn thành
 
-- **Chuẩn hóa vai trò Giám đốc chương trình (`GIAM_DOC_CHUONG_TRINH`) / Thư ký (`THU_KY`) & QĐ cấp Trường (từ phiên đt + hoàn thiện)**:
-  - **CSDL/Prisma (3 migrations mới — tổng 59 migrations up to date)**:
-    - `20261220195500_align_roles_and_school_decisions`: Thêm enum `AdministrativeDecisionType.DEFENSE_ELIGIBILITY`, thêm `signerName` & `signerTitle` (default `'HIỆU TRƯỞNG'`) vào `TopicAssignmentDecision`, đổi default `AdministrativeDecision.signerTitle` → `'HIỆU TRƯỞNG'`, cập nhật tên/mô tả nhóm quyền.
-    - `20261220210000_sync_role_permissions_and_versions`: Đồng bộ trực tiếp bảng `permission_group_permissions` trên DB hiện hữu (tách `PROJECT_ASSIGNMENT_PUBLISH`, `ADMINISTRATIVE_DECISION_ISSUE` sang Thư ký; gỡ 7 quyền chuyên môn khỏi Thư ký) và tăng `users.permission_version += 1`.
-    - `20261220213000_rename_role_group_codes`: Đổi triệt để `permission_groups.code` từ `VIEN_TRUONG` → `GIAM_DOC_CHUONG_TRINH` và `GIAO_VU` → `THU_KY` kèm tăng `permission_version`.
-  - **Đổi sạch nhãn & key toàn codebase**: Thay toàn bộ `VIEN_TRUONG`/`GIAO_VU`, `vienTruong`/`giaoVu` và chuỗi hiển thị `"Viện trưởng"`/`"Giáo vụ"` → `GIAM_DOC_CHUONG_TRINH`/`THU_KY`, `"Giám đốc chương trình"`/`"Thư ký"` trên toàn bộ `backend/src/`, `backend/prisma/seed*.js`, `backend/scripts/`, `backend/tests/`, `frontend/src/`, `frontend/tests/`, `frontend/runtime-tests/`, `frontend/e2e*/` (**0 matches còn sót**).
-  - **Quyết định cấp Trường & Mẫu in A4**: Nâng cấp [TopicDecisionEditorModal.jsx](frontend/src/components/decisions/TopicDecisionEditorModal.jsx), [TopicDecisionDetailModal.jsx](frontend/src/components/decisions/TopicDecisionDetailModal.jsx) (hỗ trợ đính kèm/cập nhật bản scan PDF cả khi `PUBLISHED` qua `POST /api/topic-decisions/:decisionId/signed-pdf`), [AdministrativeDecisionsTab.jsx](frontend/src/components/oversight/AdministrativeDecisionsTab.jsx) (loại `DEFENSE_ELIGIBILITY`, tự đổi số QĐ `QĐ-ĐKBV` khi đổi loại, thêm KPI thứ 5), [EligibleDefenseListModal.jsx](frontend/src/components/decisions/EligibleDefenseListModal.jsx) (thêm cột Chương trình/Ngành), và 3 mẫu in A4.
-- **Security Audit & Vá toàn bộ lỗ hổng (`HIGH` / `MEDIUM` / `LOW` / `P0` / `P1`)**:
-  - Cách ly thẩm quyền 2 GĐCT theo ngành trong [academicScopeService.js](backend/src/services/academicScopeService.js) (loại `GIAM_DOC_CHUONG_TRINH` khỏi nhánh `bothUnderCsIt`).
-  - Chặn SoD bypass & IDOR trong [permissionService.js](backend/src/services/permissionService.js) & [userController.js](backend/src/controllers/userController.js): chạy `assertPermissionMutationAuthority` trước validation; chặn gán nhóm học thuật cho `role !== 'LECTURER'` (kể cả `ADMIN`); chặn GĐCT sửa/gỡ nhóm của GĐCT khác; chuẩn hóa ngành qua `normalizeLecturerDepartment`; thêm check 1 GĐCT/ngành & tăng `permissionVersion` trong `toggleActive`; xóa sạch custom group khi đổi sang `STUDENT`; dùng `Serializable` và `closeUserConnections`.
-  - Tách quyền [semesterRoutes.js](backend/src/routes/semesterRoutes.js) (bỏ `PROJECT_ASSIGNMENT_PUBLISH` khỏi `registration-toggle` & `amendments`); enforce `expectedDocumentTypes: ['ASSIGNMENT_DECISION']` & whitelist `ALLOWED_SIGNER_TITLES` (`maxLength <= 150`); sửa [storedAssetService.js](backend/src/services/storedAssetService.js) cấp quyền tải/xem bản scan `ASSIGNMENT_DECISION` cho SV & GVHD thuộc QĐ `PUBLISHED` (khắc phục lỗi `403`).
-- **Kiểm thử E2E trên PostgreSQL thật & Full Regression**:
-  - Chạy kịch bản E2E trực tiếp trên DB thật + Express app thật (`supertest(app)`) qua 4 giai đoạn tương tác Thư ký ↔ GĐCT (2 ngành) ↔ SV/GVHD: **27/27 PASS, 0 FAIL**, đã dọn sạch `0` bản ghi tạm tồn dư.
-  - Chạy full regression toàn hệ thống (Backend 208 suites, Frontend `npm test` + 59 files Vitest) và cập nhật dứt điểm 6 file test cũ bị ảnh hưởng bởi nhãn/kiểm tra mới.
-- **Nhóm 1 — Vận hành tức thì cho Thư ký & GĐCT (`/ui-ux-pro-max`)**:
-  - **Backend**: Thêm `GET /api/dashboard/secretary-queue` (6 KPI Work Queue + danh sách QĐ thiếu bản scan dấu đỏ + lịch sử bàn giao từ GĐCT) và `POST /api/dashboard/department-handoff` (GĐCT chốt mốc gửi `AuditLog` + `Notification` cho toàn bộ Thư ký) tại [secretaryDashboardService.js](backend/src/services/secretaryDashboardService.js), [dashboardController.js](backend/src/controllers/dashboardController.js), [dashboardRoutes.js](backend/src/routes/dashboardRoutes.js), kèm integration test [secretaryDashboardAndHandoff.test.js](backend/tests/integration/secretaryDashboardAndHandoff.test.js).
-  - **Frontend**: Tạo [SecretaryDashboardView.jsx](frontend/src/pages/lecturer/components/SecretaryDashboardView.jsx) tích hợp vào [LecturerDashboardPage.jsx](frontend/src/pages/lecturer/LecturerDashboardPage.jsx) cho `THU_KY`; tạo [useDepartmentScopeFilter.js](frontend/src/hooks/useDepartmentScopeFilter.js), [DepartmentScopeBar.jsx](frontend/src/components/common/DepartmentScopeBar.jsx) (mặc định lọc theo ngành, toggle *Xem toàn Viện — Chỉ xem*), và [DepartmentHandoffModal.jsx](frontend/src/components/common/DepartmentHandoffModal.jsx) tích hợp vào [InstituteOperationsPage.jsx](frontend/src/pages/lecturer/InstituteOperationsPage.jsx) & [ProjectOversightPage.jsx](frontend/src/pages/admin/ProjectOversightPage.jsx), kèm unit test [departmentScopeFilter.test.js](frontend/tests/departmentScopeFilter.test.js).
+- **Xác thực Production (`https://doanvcns-tdmu.tech`) & Sửa `GET /api/health`**:
+  - Kiểm tra DB Supabase (`59 migrations up to date`), khởi động lại backend daemon sau Cloudflare Tunnel, và sửa lỗi `GET /api/health` trả `401` bằng cách đặt route `/health` lên trước `router.use('/', meetingLogRoutes)` trong [index.js](backend/src/routes/index.js).
+- **Tạo tài khoản Thư ký riêng biệt (`THU_KY` thuần, không kiêm `GVHD`)**:
+  - Tạo `thuky@tdmu.edu.vn` (`TK001`, `role: 'LECTURER'`, chỉ gán nhóm `THU_KY` — không gán `GVHD`) trên DB.
+  - Bổ sung bộ lọc loại trừ tài khoản Thư ký thuần khỏi [programDirectorRadarService.js](backend/src/services/programDirectorRadarService.js), `getAvailableMentors` ([topicController.js](backend/src/controllers/topicController.js)) và `getPublicLecturers` ([userController.js](backend/src/controllers/userController.js)).
+- **Chuẩn hóa quy trình Thư ký về Excel-only (gỡ bỏ `.docx` & `Gói hồ sơ HĐ (.zip)`)**:
+  - Xóa `decisionDocxService.js`, `councilPacketService.js`, `topicDecisionService.js`, gỡ dependency `docx` khỏi [backend/package.json](backend/package.json), gỡ các route `/export-docx` và `/:id/defense-packet` cùng nút **Tải Word** / **Gói hồ sơ HĐ (.zip)** trên Frontend.
+  - Bổ sung `GET /api/administrative-decisions/:id/export-excel` ([administrativeDecisionService.js](backend/src/services/administrativeDecisionService.js), [administrativeDecisionController.js](backend/src/controllers/administrativeDecisionController.js)) dùng `ExcelJS` + `buildStyledSheet` (hỗ trợ cả 3 loại QĐ hành chính, chuẩn hóa tên file ASCII cho header `Content-Disposition`, bổ sung `mentorName` vào snapshot `COUNCIL_ESTABLISHMENT`) và gắn nút **Xuất Excel** tại [AdministrativeDecisionsTab.jsx](frontend/src/components/oversight/AdministrativeDecisionsTab.jsx).
+- **Security Audit & Vá 2 điểm bổ sung**:
+  - Tạo [excelSanitizer.js](frontend/src/utils/excelSanitizer.js) (`sanitizeExcelRow`) chặn Excel Formula Injection cho xuất Excel phía client tại [TopicDecisionDetailModal.jsx](frontend/src/components/decisions/TopicDecisionDetailModal.jsx) và [EligibleDefenseListModal.jsx](frontend/src/components/decisions/EligibleDefenseListModal.jsx).
+  - Cập nhật [secretaryAutomationGroup2.test.js](backend/tests/integration/secretaryAutomationGroup2.test.js) và ghi cố định quy tắc tách `THU_KY` + Excel-only vào [decisions.md](docs/architecture/decisions.md).
 
 ### 2. Trạng thái cập nhật của từng phần
 
-- **Database / Prisma**: **59 migrations up to date** (`20261220213000_rename_role_group_codes` đã deploy lên DB local); `permission_groups` sạch `0` mã cũ, ma trận quyền khớp 100% `DEFAULT_GROUPS`.
-- **Backend**: Live DB E2E **27/27 PASS**; Targeted & updated Jest suites PASS **100%** (17 RBAC/Security suites `228/228` + 5 updated regression suites `59/59` + `secretaryDashboardAndHandoff` `14/14`). Full suite `202/208` suites PASS (chỉ còn 6 suites pre-existing).
-- **Frontend**: `npm test` PASS **93/93**; Vitest `57/59` files PASS (chỉ còn 2 files pre-existing); `vite build` PASS (`✓ built in 14.84s`).
-- **Graphify**: Đã cập nhật (`graphify update .` PASS).
-- **Git working tree**: Toàn bộ thay đổi Phiên 12 đang nằm trên working tree nhánh `develop` (**chưa tạo commit & chưa merge/deploy Production**).
-
-### 3. Bước tiếp theo cần làm (Next Session Plan — Các hạng mục chưa làm)
-
-1. **P0 — Commit, Merge & Deploy Production**:
-   - Tạo commit sạch toàn bộ thay đổi Phiên 12 trên `develop` (tách riêng các thư mục untracked/demo như `backend/prisma/backup/`, `filebaocao/...`, `scripts/`).
-   - Merge `develop` → `main` & push để Vercel auto-deploy Production (`https://doanvcns-tdmu.tech`); chạy `prisma migrate deploy` trên DB Production để áp dụng 3 migration mới và kiểm thử smoke test trên trình duyệt thật (Dashboard Thư ký, lọc ngành GĐCT, Handoff, xem bản scan PDF inline).
-2. **P1 — Nhóm 2: Tự động hóa giấy tờ cho Thư ký (chưa làm)**:
-   - Xuất thẳng file Word (`.docx`) điền sẵn dữ liệu theo biểu mẫu Trường cho 4 loại Quyết định (QĐ giao đề tài, QĐ đủ ĐK bảo vệ, QĐ thành lập HĐ, QĐ công nhận kết quả ĐATN).
-   - In trọn bộ gói hồ sơ 1 Hội đồng (`Council Defense Packet`: danh sách SV theo ca/phòng, phiếu chấm Rubric trống, biên bản họp, danh sách ký nhận HĐ).
-   - Bổ sung nút **Nhắc nộp hàng loạt** cho các mốc trước lưu chiểu (SV chưa chọn đề tài, sắp quá hạn BM01/BM02, GVHD chưa ký BM02/BM04, HĐ chưa khóa điểm).
-   - Cho phép Thư ký **Import Excel danh sách SV đủ điều kiện dự đợt** từ Phòng Đào tạo trực tiếp vào học kỳ (`enrollment import`).
-3. **P1 — Nhóm 3: Điều hành chuyên sâu cho GĐCT (chưa làm)**:
-   - **Radar rủi ro & Cân bằng tải GVHD theo ngành**: thống kê GVHD quá tải/còn trống, GVHD chậm chấm BM03/BM04, SV có nguy cơ rớt/trễ hạn.
-   - **Tách bạch rõ 2 chế độ** *"GVHD cá nhân"* vs *"Điều hành chương trình"* trên Dashboard & thanh điều hướng của GĐCT.
-   - **Giao diện Ủy quyền tạm thời (`AcademicDelegation` UI)** cho phép GĐCT ủy quyền có thời hạn khi đi công tác.
-4. **P2 — Dọn dẹp nợ kỹ thuật pre-existing & AI vector cache (chưa làm)**:
-   - Rebuild cache vector AI [knowledgeVectorIndex.json](backend/src/services/ai/knowledge/knowledgeVectorIndex.json) (hiện còn 5 chuỗi `"giáo vụ"` trong dữ liệu embedding cũ).
-   - Sửa các test pre-existing: Backend (`routeAuthorizationCoverage.test.js`, `bm04AiSuggestion.test.js`, `noHardcodedAdminBypass.contract.test.js`, `defenseDossierAndSnapshots.test.js`, `outlineWorkflowFullE2E.test.js`, `outlineReviewService.test.js`) và Frontend (`archiveDossier.spec.jsx`, `assetUploadTransport.spec.jsx`).
-   - Dọn cảnh báo lint pre-existing ở `ProjectOversightPage.jsx` / `StudentWorkHubPage.jsx` và *(tùy chọn)* đổi tên project `fleet-oxygen-vcrutdl` trên Vercel Dashboard.
-
-### 4. Quyết định quan trọng (Decisions & Rationale)
-
-- **Đổi triệt để mã nội bộ `VIEN_TRUONG` → `GIAM_DOC_CHUONG_TRINH` & `GIAO_VU` → `THU_KY` bằng migration tiến (forward migration)**: Giữ nguyên các migration lịch sử đã chạy, dùng `UPDATE` có guard `NOT EXISTS` + tăng `permission_version` để không gãy lịch sử Prisma Migrate và buộc làm mới JWT cũ ngay lập tức.
-- **GĐCT mặc định lọc theo ngành + cho phép bật toggle "Xem toàn Viện (Chỉ xem)"**: Giảm nhiễu thao tác hằng ngày, ngăn bấm nhầm ăn `403` từ backend nhưng vẫn cho phép đối chiếu chéo toàn Viện khi cần.
-- **Handoff nhẹ GĐCT → Thư ký dùng `AuditLog` + `Notification` (không tạo bảng mới)**: Đáp ứng đủ nhu cầu bàn giao theo 3 mốc QĐ và hiển thị lịch sử trên Dashboard Thư ký mà không tăng độ phức tạp schema DB.
-
-## Session Update — 19/12/2026 (Phiên 11 — Commit Đợt A+B, Triển Khai Đợt C, Sửa PortalHero, Security Audit & Vá Đợt D, Merge/Deploy Production)
-
-### 1. Những phần đã hoàn thành
-
-- **P0 — Khóa mốc Đợt A + Đợt B (`36fd81d`)**: Commit sạch 54 tệp Đợt A + Đợt B + [CLAUDE.md](CLAUDE.md) + [authorization-matrix.md](docs/rbac/authorization-matrix.md) trên `develop` (tách riêng 5 tệp demo/E2E untracked/modified).
-- **Đợt C — Quyết định hành chính, Trùng phòng/ca HĐ, Lệch điểm & Đồng bộ RBAC (`54c3e25`)**:
-  - **CSDL/Prisma**: Thêm `signedPdfAssetId`, `signedPdfUploadedAt` và quan hệ `AdminDecisionSignedPdf` trên `AdministrativeDecision` ([schema.prisma](backend/prisma/schema.prisma), migration `20261219011500_add_admin_decision_signed_pdf` — tổng **56 migrations up to date**).
-  - **Backend**: Tự sinh số QĐ (`GET /api/administrative-decisions/next-number`, auto-generate khi bỏ trống `decisionNumber`), đính kèm bản scan PDF (`POST /api/administrative-decisions/:id/signed-pdf`), nâng cấp `findScheduleWarnings` kiểm tra trùng phòng/ca (`IN_PERSON`, ±2h) ở [councilController.js](backend/src/controllers/councilController.js), thêm `computeScoreDiscrepancy` (`>= 1.5`) vào `getAdminDefenseCenter` & `getScoreSheet` ([evaluationController.js](backend/src/controllers/evaluationController.js)), và đồng bộ quyền `VIEW_PROJECT_OVERSIGHT` / `LECTURER_DIRECTORY_VIEW` / `DEFENSE_SCORE_VIEW` cho `GIAO_VU` & `VIEN_TRUONG` ([permissions.js](backend/src/constants/permissions.js)).
-  - **Frontend**: Nút **Tự sinh số**, **Tải bản scan** & **Xem bản scan** PDF modal trên [AdministrativeDecisionsTab.jsx](frontend/src/components/oversight/AdministrativeDecisionsTab.jsx); hiển thị `warnings` trùng lịch/phòng trên [CouncilAssignmentPage.jsx](frontend/src/pages/admin/CouncilAssignmentPage.jsx) & [CouncilDetailPage.jsx](frontend/src/pages/admin/CouncilDetailPage.jsx); cảnh báo lệch điểm `>= 1.5` trên [LecturerGradingSheetPage.jsx](frontend/src/pages/lecturer/LecturerGradingSheetPage.jsx).
-- **Sửa lỗi Portal & Security Audit / Vá Đợt D (`3decc66`)**:
-  - Sửa nút CTA phụ **"Xem thông báo mới nhất"** trên [PortalHero.jsx](frontend/src/components/portal/PortalHero.jsx) để điều hướng đúng theo `configuration.secondaryCtaHref` (`#announcements`) qua `getSafePortalUrl` + `onNavigateSection`.
-  - Thực hiện `/security-audit` toàn diện cho Đợt A–C & Portal, vá dứt điểm toàn bộ lỗ hổng bảo mật & lỗi E2E (19 tệp):
-    - Chặn Stored XSS qua `fileUrl` không hợp lệ ([archiveController.js](backend/src/controllers/archiveController.js), [resumableUploadService.js](frontend/src/services/resumableUploadService.js), [ArchiveSubmissionModal.jsx](frontend/src/components/forms/ArchiveSubmissionModal.jsx)); siết quyền ingest `ASSIGNMENT_DECISION` & giới hạn `?inline=true` cho `application/pdf` ([storedAssetService.js](backend/src/services/storedAssetService.js)).
-    - Sửa đúng chữ ký 6 tham số của `auditLog` tại cả 12 điểm gọi ([administrativeDecisionService.js](backend/src/services/administrativeDecisionService.js), [gradeAppealService.js](backend/src/services/gradeAppealService.js), [defenseAbsenceService.js](backend/src/services/defenseAbsenceService.js)); chặn đính kèm scan lên QĐ đã `REVOKED`; xử lý race condition `P2002` khi tự sinh số QĐ; sửa `bulkRemindArchives` truyền `user` đúng vào `filters`.
-    - Vá các lỗi E2E chí mạng: gọi đúng object `{ assetId, inline: true }` ở nút **Xem bản scan** ([AdministrativeDecisionsTab.jsx](frontend/src/components/oversight/AdministrativeDecisionsTab.jsx)); sửa enum `'NOT_SUBMITTED'` → `'ARCHIVE_INCOMPLETE'` & khóa lại điểm sau phúc khảo ([gradeAppealService.js](backend/src/services/gradeAppealService.js)); chuyển đăng ký lại sau `WITHDRAWN` từ `delete` (dính `P2003`) sang update in-place ([registrationController.js](backend/src/controllers/registrationController.js), [topicController.js](backend/src/controllers/topicController.js)); giữ `postDefenseRevisions`/`hasUnconfirmedRevisions` trong `normalizeDefenseDossier` ([archiveService.js](frontend/src/services/archiveService.js)); sửa prop `canManageArchiveWindow` ([ArchiveRepositoryTab.jsx](frontend/src/components/archive/ArchiveRepositoryTab.jsx)); ưu tiên `archive.windowClosesAt` khi đóng cổng thủ công ([defenseDossierService.js](backend/src/services/defenseDossierService.js)); dùng `upsert: true` + `updateMany` atomic cho retry ZIP ([archiveExportService.js](backend/src/services/archiveExportService.js)); lọc `isActive: true` cho thành viên HĐ ([councilController.js](backend/src/controllers/councilController.js)); reset `scoreDiscrepancy` & sửa `Alert title=` trên [LecturerGradingSheetPage.jsx](frontend/src/pages/lecturer/LecturerGradingSheetPage.jsx).
-- **Git & Production Deploy**: Merge fast-forward `develop` → `main` (`3decc66`) và push lên `origin/main` để Vercel tự động build Production lên `https://doanvcns-tdmu.tech`.
-
-### 2. Trạng thái cập nhật của từng phần
-
-- **Database / Prisma**: **56 migrations up to date** (`20261219011500_add_admin_decision_signed_pdf` đã deploy), Prisma Client v7.4.2 đã generate.
-- **Backend**: Jest Đợt A–D (`batchC`, `cluster3Batch2`, `cluster4Batch2`, `archiveExportExcelAndZip`, `fivePersonaAuthorizationMatrix`) PASS `5/5` suites (`57/57` tests).
-- **Frontend**: `npm --prefix frontend test` PASS `89/89`, Vitest targeted (`cluster3Batch2`, `archiveHubComponents`) PASS, `vite build` PASS (`✓ built in 26.33s`).
-- **Vercel Production**: Chốt dùng **GitHub Auto-Deploy qua nhánh `main`** (không dùng CLI từ thư mục con `frontend/`); `origin/main` ở `3decc66`.
-- **Graphify**: Đã cập nhật (`7907 nodes, 20522 edges, 383 communities`).
-- **Working tree**: Giữ nguyên 5 tệp demo/E2E modified và các thư mục untracked như trước.
+- **Database / Prisma**: **59 migrations up to date** trên Supabase; có sẵn tài khoản `thuky@tdmu.edu.vn` (`THU_KY` thuần), `luanhnt@tdmu.edu.vn` (`GIAM_DOC_CHUONG_TRINH, GVHD`), `admin@tdmu.edu.vn` (`QUAN_TRI_VIEN`).
+- **Backend**: Jest `6/6` suites (`56/56` tests) PASS; `GET /api/health` trả `200 OK`; các route `.docx` / `.zip` trả `404`.
+- **Frontend**: `npm test` **95/95** PASS; ESLint trên các tệp sửa **0 lỗi**; `vite build` PASS.
+- **Playwright E2E Production (trước bước gỡ `.docx`)**: `31/31 PASS` trên `https://doanvcns-tdmu.tech` với 3 vai trò (`THU_KY`, `GIAM_DOC_CHUONG_TRINH`, `STUDENT`).
 
 ### 3. Bước tiếp theo cần làm (Next Session Plan)
 
-1. **P1 — Kiểm thử E2E trên trình duyệt thật (Staging/Production `https://doanvcns-tdmu.tech`)**:
-   - Xác thực nút **"Xem thông báo mới nhất"** trên Portal, luồng **Xem trước PDF inline / Xem bản scan QĐ** trong `<iframe>` với header Supabase Storage + `vercel.json`, luồng **Phúc khảo điểm (`DEFENSE_FAILED → DEFENSE_PASSED`)**, **Hủy trước QĐ rồi đăng ký lại**, **Nhắc nộp hàng loạt**, và **Tải ZIP / Retry**.
-   - Kiểm tra đồng bộ seed bảng `permission_groups` trên DB production để `GIAO_VU`/`VIEN_TRUONG` có đủ 3 quyền mới.
-2. **P2 — Dọn dẹp nợ kỹ thuật pre-existing**:
-   - Sửa 3 test pre-existing (`routeAuthorizationCoverage.test.js`, `bm04AiSuggestion.test.js`, `archiveDossier.spec.jsx`) và dọn cảnh báo lint pre-existing ở `ProjectOversightPage.jsx` / `StudentWorkHubPage.jsx`.
+1. **Smoke test nhanh giao diện mới sau khi Vercel auto-deploy `main`**: Kiểm tra nút **Xuất Excel** trên tab Quyết định hành chính và xác nhận không còn nút **Tải Word** / **Gói hồ sơ HĐ (.zip)**.
+2. **Dọn dữ liệu demo / chuẩn bị buổi bảo vệ** (nếu có yêu cầu mới).
+
+### 4. Quyết định quan trọng (Decisions & Rationale)
+
+- **Thư ký chỉ xuất danh sách Excel (kèm mẫu in A4) để tự lập Quyết định Word ngoài hệ thống và upload bản scan PDF có dấu đỏ**: Giữ đúng thẩm quyền soạn văn bản hành chính theo mẫu Trường, tránh phụ thuộc mẫu `.docx` cứng.
+- **Tài khoản `THU_KY` tách biệt hoàn toàn với `GVHD` và `GIAM_DOC_CHUONG_TRINH`**: Đảm bảo phân tách nhiệm vụ hành chính – học thuật và loại trừ Thư ký thuần khỏi danh sách/radar GVHD.
+
+## Session Update — 20/12/2026 (Phiên 13 — Commit Phiên 12, Triển Khai Nhóm 2 Tự Động Hóa Giấy Tờ Thư Ký, Nhóm 3 Điều Hành GĐCT, Dọn Nợ Kỹ Thuật P2 & Deploy Production)
+
+### 1. Những phần đã hoàn thành
+
+- **P0 — Khóa mốc Phiên 12 (`62882dc`)**: Commit sạch 194 tệp Phiên 12 (3 Prisma migrations chuẩn hóa `GIAM_DOC_CHUONG_TRINH`/`THU_KY`, đổi nhãn toàn repo, vá Security Audit, Nhóm 1 Dashboard Thư ký & Handoff) trên `develop`, giữ tách riêng các tệp/thư mục demo & E2E local.
+- **Nhóm 2 — Tự động hóa giấy tờ cho Thư ký**:
+  - **Xuất Word (`.docx`) 4 loại Quyết định**: Cài gói `docx` (`^9.18.0`), tạo [decisionDocxService.js](backend/src/services/decisionDocxService.js) chuẩn thể thức văn bản hành chính Việt Nam A4 (`Times New Roman` 13pt, Quốc hiệu, Điều 1–3, chữ ký Hiệu trưởng & bảng danh sách đính kèm) cho `TopicAssignmentDecision` và 3 loại `AdministrativeDecision` (`DEFENSE_ELIGIBILITY`, `COUNCIL_ESTABLISHMENT`, `GRADUATION_RESULT_RECOGNITION`); gắn `GET /api/topic-decisions/:id/export-docx`, `GET /api/administrative-decisions/:id/export-docx` và nút **Tải Word (.docx)** (`FileWordOutlined`) tại [TopicDecisionDetailModal.jsx](frontend/src/components/decisions/TopicDecisionDetailModal.jsx) & [AdministrativeDecisionsTab.jsx](frontend/src/components/oversight/AdministrativeDecisionsTab.jsx).
+  - **Gói hồ sơ 1 Hội đồng (`Council Defense Packet`)**: Tạo [councilPacketService.js](backend/src/services/councilPacketService.js) + `GET /api/councils/:id/defense-packet` đóng gói `.zip` gồm 4 file `.docx` (`01_Danh_sach_SV_bao_ve.docx`, `02_Phieu_cham_Rubric_trong.docx`, `03_Bien_ban_hop_Hoi_dong.docx`, `04_Danh_sach_ky_nhan_Hoi_dong.docx`); gắn nút **Gói hồ sơ HĐ (.zip)** (`FileZipOutlined`) tại [CouncilDetailPage.jsx](frontend/src/pages/admin/CouncilDetailPage.jsx).
+  - **Nhắc nộp hàng loạt 5 mốc trước lưu chiểu**: Tạo [milestoneReminderService.js](backend/src/services/milestoneReminderService.js) (`NO_TOPIC_SELECTED`, `BM01_MISSING`, `BM02_UNSUBMITTED`, `MENTOR_PENDING_BM02_BM04`, `COUNCIL_SCORE_UNLOCKED`, dedupe + cooldown 10 phút `429` + `AuditLog`), gắn `GET /api/dashboard/milestone-reminders/preview` & `POST /api/dashboard/milestone-reminders/send`; tạo [MilestoneBulkRemindModal.jsx](frontend/src/components/common/MilestoneBulkRemindModal.jsx) (`useQuery`) và gắn vào [SecretaryDashboardView.jsx](frontend/src/pages/lecturer/components/SecretaryDashboardView.jsx).
+  - **Import Excel trực tiếp danh sách SV dự đợt**: Bổ sung `POST /api/project-enrollments/import-excel-file` ([projectEnrollmentController.js](backend/src/controllers/projectEnrollmentController.js), hỗ trợ `dryRun=true` kiểm tra lỗi từng dòng & `dryRun=false` upsert, chống Formula Injection, tự dọn file tạm); tạo [EnrollmentExcelImportModal.jsx](frontend/src/components/enrollments/EnrollmentExcelImportModal.jsx) và gắn vào [ProjectEnrollmentPage.jsx](frontend/src/pages/admin/ProjectEnrollmentPage.jsx).
+- **Nhóm 3 — Điều hành chuyên sâu cho Giám đốc chương trình (`GIAM_DOC_CHUONG_TRINH`)**:
+  - **Radar rủi ro & Cân bằng tải GVHD theo ngành**: Tạo [programDirectorRadarService.js](backend/src/services/programDirectorRadarService.js) + `GET /api/dashboard/program-director-radar` (lọc theo ngành `MY_DEPARTMENT` / hỗ trợ `scopeMode=ALL` chỉ xem, phân loại tải GVHD `OVERLOADED/NEAR_FULL/NORMAL/AVAILABLE` so với hạn mức 10 SV, GVHD chậm chấm BM03/BM04, và 5 nhóm SV rủi ro); tạo [ProgramDirectorRadarPanel.jsx](frontend/src/components/institute/ProgramDirectorRadarPanel.jsx) tích hợp làm Tab thứ 4 (`?tab=radar`) trong [InstituteOperationsPage.jsx](frontend/src/pages/lecturer/InstituteOperationsPage.jsx).
+  - **Tách bạch 2 chế độ *"Điều hành chương trình"* vs *"GVHD cá nhân"***: Tạo [useDirectorWorkspaceStore.js](frontend/src/stores/useDirectorWorkspaceStore.js) & [ProgramDirectorDashboardView.jsx](frontend/src/pages/lecturer/components/ProgramDirectorDashboardView.jsx), gắn `Segmented` switcher đồng bộ trên [LecturerDashboardPage.jsx](frontend/src/pages/lecturer/LecturerDashboardPage.jsx) và [NavContent.jsx](frontend/src/components/layout/NavContent.jsx).
+  - **Đồng bộ & nâng cấp Ủy quyền tạm thời (`AcademicDelegation`)**: Mở rộng `grantablePermissionCodes` lên đủ 12 quyền học thuật ([permissions.js](backend/src/constants/permissions.js)), chuẩn hóa đối chiếu ngành & trả `meta.grantableCapabilities` ([delegationController.js](backend/src/controllers/delegationController.js)); nâng cấp [AcademicDelegationDrawer.jsx](frontend/src/components/institute/AcademicDelegationDrawer.jsx) với `DatePicker.RangePicker`, bắt buộc lý do, tự sinh `Idempotency-Key`, tách tab Đang hiệu lực & Lịch sử.
+- **P2 — Dọn dẹp nợ kỹ thuật pre-existing**:
+  - Rebuild [knowledgeVectorIndex.json](backend/src/services/ai/knowledge/knowledgeVectorIndex.json) qua `seedRagVectors.js` (**0 chuỗi `"giáo vụ"`** còn sót).
+  - Sửa toàn bộ 6 Backend test suites pre-existing (đồng thời vá bug bypass `role === 'ADMIN'` thật ở [archiveExportService.js](backend/src/services/archiveExportService.js), bổ sung 2 route exemption ở [authorizationExemptions.js](backend/src/security/authorizationExemptions.js), refactor badge ở [AuditLogPage.jsx](frontend/src/pages/admin/AuditLogPage.jsx), cập nhật mock `defenseDocumentSnapshot.update` & `individualDeadlineExtension`).
+  - Sửa 2 Frontend Vitest files (`archiveDossier.spec.jsx`, `assetUploadTransport.spec.jsx` — sửa contract `getAssetDownloadUrl` ở [resumableUploadService.js](frontend/src/services/resumableUploadService.js)) và dọn sạch 0 lỗi / 0 cảnh báo ESLint ở [ProjectOversightPage.jsx](frontend/src/pages/admin/ProjectOversightPage.jsx) (vá luôn 2 lỗi `no-undef` thật) & [StudentWorkHubPage.jsx](frontend/src/pages/student/StudentWorkHubPage.jsx).
+- **Git & Deploy Production (`aa97ed2`)**: Commit sạch Nhóm 2 + Nhóm 3 + P2 trên `develop`, push `origin/develop`, merge fast-forward sang `main` và push `origin/main` kích hoạt Vercel auto-deploy lên `https://doanvcns-tdmu.tech`.
+
+### 2. Trạng thái cập nhật của từng phần
+
+- **Database / Prisma**: **59 migrations up to date** trên DB local (`20261220213000_rename_role_group_codes`); lưu ý cần đảm bảo đã chạy `prisma migrate deploy` trên DB Production cho 3 migration mới.
+- **Backend**: Jest Nhóm 2 ([secretaryAutomationGroup2.test.js](backend/tests/integration/secretaryAutomationGroup2.test.js) `13/13`), Nhóm 3 ([programDirectorGroup3.test.js](backend/tests/integration/programDirectorGroup3.test.js) `6/6`), toàn bộ 6 suites pre-existing P2 (`routeAuthorizationCoverage`, `noHardcodedAdminBypass`, `bm04AiSuggestion`, `defenseDossierAndSnapshots`, `outlineWorkflowFullE2E`, `outlineReviewService`) và các suites liên quan (`academicDelegation`, `programDirectorAndSecretaryRoles`, `permissionCatalog`, `secretaryDashboardAndHandoff`, `batchC`, `archiveExportExcelAndZip`) đều **PASS 100%**.
+- **Frontend**: `npm test` PASS **95/95** (gồm [directorWorkspaceStore.test.js](frontend/tests/directorWorkspaceStore.test.js)); Vitest `archiveDossier.spec.jsx` + `assetUploadTransport.spec.jsx` (**34/34**) & `sidebarAccessibility.spec.jsx` (**3/3**) PASS; ESLint **0 lỗi / 0 cảnh báo** trên toàn bộ tệp mới & sửa; `vite build` PASS (`✓ built in 21.97s`).
+- **Graphify**: Đã cập nhật (`graphify update .` PASS).
+- **Git**: `develop`, `origin/develop`, `main`, `origin/main` đồng bộ tại `aa97ed2` (cập nhật `CLAUDE.md` hiện tại ở working tree chưa commit).
+
+### 3. Bước tiếp theo cần làm (Next Session Plan)
+
+1. **P0 — Xác thực Production sau Deploy (`https://doanvcns-tdmu.tech`)**:
+   - Đảm bảo đã chạy `npm --prefix backend run db:deploy` (`prisma migrate deploy`) và cài gói `docx` mới trên server backend Production.
+   - Smoke test thực tế trên trình duyệt với 3 tài khoản (`THU_KY`, `GIAM_DOC_CHUONG_TRINH`, `STUDENT`):
+     - Thư ký: Dashboard hàng đợi, Xuất Word `.docx` 4 loại QĐ, Tải Gói hồ sơ HĐ `.zip`, Nhắc nộp hàng loạt 5 mốc, Import Excel SV dự đợt (`dryRun` + import thật).
+     - GĐCT: Chuyển chế độ *Điều hành chương trình* ↔ *GVHD cá nhân* trên Dashboard & Sidebar, tab *Radar & Tải GVHD* (lọc ngành & Xem toàn Viện), Ủy quyền tạm thời có khoảng ngày & lý do, Handoff Thư ký.
+2. **P1 — Commit cập nhật `CLAUDE.md` & theo dõi phản hồi nghiệm thu / demo**:
+   - Commit cập nhật `CLAUDE.md` & `docs/sessions/2026-12-session-history.md` của Phiên 13.
+   - Tinh chỉnh UX/mẫu biểu Word (`.docx`) nếu có yêu cầu chi tiết hơn từ biểu mẫu thực tế của Viện Công nghệ Số.
    - *(Tùy chọn)* Đổi tên project `fleet-oxygen-vcrutdl` trên Vercel Dashboard → Settings → General → Project Name.
 
 ### 4. Quyết định quan trọng (Decisions & Rationale)
 
-- **Deploy Frontend hoàn toàn bằng GitHub Auto-Deploy qua nhánh `main`**: Vì Project Settings trên Vercel cấu hình Root Directory = `frontend`, đẩy `main` giúp build sạch từ Git và tránh lỗi trùng đường dẫn `frontend/frontend` khi chạy CLI trong thư mục con.
-- **Cập nhật trực tiếp (update in-place) `TopicRegistration` khi sinh viên đăng ký lại sau `WITHDRAWN`/`REJECTED`**: Tránh lỗi khóa ngoại `P2003` từ `RegistrationStateHistory` (`onDelete: Restrict`) đồng thời bảo toàn trọn vẹn lịch sử chuyển trạng thái học vụ.
-- **Chặn XSS & quyền ingest ngay tại biên dịch vụ (`storedAssetService`, `archiveController`, `resumableUploadService`)**: Chỉ cho phép `?inline=true` với `application/pdf`, bắt buộc quyền `ADMINISTRATIVE_DECISION_ISSUE` khi upload `ASSIGNMENT_DECISION`, và lọc mọi `fileUrl` qua `getSafeAttachmentUrl` trước khi đưa vào `<iframe>` hoặc `window.open`.
-
-
-
-
-
-
-
-
-
-
+- **Dùng thư viện `docx` (pure JS) thay vì phụ thuộc Word/LibreOffice để xuất 4 loại Quyết định & Gói hồ sơ Hội đồng (`.zip`)**: Không cần binary bên ngoài trên server Production, kiểm soát chính xác thể thức văn bản hành chính Việt Nam (`Times New Roman` 13pt, bảng Header Quốc hiệu, ngắt trang từng phiếu Rubric) và có thể chỉnh sửa trực tiếp bằng Microsoft Word trước khi trình Hiệu trưởng ký.
+- **Upload trực tiếp file `.xlsx` lên Backend với chế độ `dryRun=true` cho Import SV dự đợt**: Tái sử dụng `multer` + `exceljs` và kiểm tra magic bytes/chống Formula Injection ở Backend mà không làm tăng bundle Frontend, đồng thời cho Thư ký xem trước bảng hợp lệ/lỗi từng dòng trước khi ghi DB.
+- **Tách 2 chế độ `DIRECTOR` / `MENTOR` bằng Zustand store đồng bộ `localStorage` cho riêng `GIAM_DOC_CHUONG_TRINH`**: Giảm nhiễu giao diện khi GĐCT đóng đồng thời 2 vai trò, đồng bộ tức thì giữa Dashboard và Sidebar mà không ảnh hưởng menu của Admin, Thư ký, GVHD thường hay Sinh viên.

@@ -23,7 +23,6 @@ import {
     FilePdfOutlined,
     FileProtectOutlined,
     FileTextOutlined,
-    FileWordOutlined,
     PrinterOutlined,
     SendOutlined,
     TeamOutlined,
@@ -39,7 +38,7 @@ import {
     useTopicDecisionDetailQuery,
 } from '../../queries/topicDecisionQueries';
 import { resolveGovernedAssetUrl, uploadGovernedAsset } from '../../services/resumableUploadService';
-import topicDecisionService from '../../services/topicDecisionService';
+import { sanitizeExcelRow } from '../../utils/excelSanitizer';
 import TopicAssignmentDecisionPrintSheet from '../prints/TopicAssignmentDecisionPrintSheet';
 import ResponsiveA4Preview from '../prints/ResponsiveA4Preview';
 import useMobileViewport from '../../hooks/useMobileViewport';
@@ -173,7 +172,7 @@ function exportDecisionExcel(decision, departmentFilter = 'ALL') {
         const student = reg?.student || {};
         const topic = reg?.topic || {};
         const mentor = topic?.mentor || {};
-        return {
+        return sanitizeExcelRow({
             STT: idx + 1,
             MSSV: item?.studentCodeSnapshot || student?.code || '',
             'Họ và tên': item?.studentNameSnapshot || student?.fullName || '',
@@ -181,7 +180,7 @@ function exportDecisionExcel(decision, departmentFilter = 'ALL') {
             'Chương trình / Ngành': resolveItemDepartment(item),
             'Tên đề tài chính thức': item?.approvedTitleSnapshot || reg?.adjustedTitle || topic?.title || '',
             'Giảng viên hướng dẫn': item?.mentorNameSnapshot || formatAcademicName(mentor) || mentor?.fullName || '',
-        };
+        });
     });
 
     const worksheet = XLSX.utils.json_to_sheet(rows);
@@ -225,7 +224,6 @@ export default function TopicDecisionDetailModal({
     const { isCompact } = useMobileViewport();
     const [compactTab, setCompactTab] = useState('preview');
     const [exportDepartment, setExportDepartment] = useState('ALL');
-    const [downloadingDocx, setDownloadingDocx] = useState(false);
     const [uploadingPdf, setUploadingPdf] = useState(false);
     const [scanPreview, setScanPreview] = useState({ open: false, url: '', title: '' });
 
@@ -273,25 +271,6 @@ export default function TopicDecisionDetailModal({
             printSheetWrapperRef.current,
             `Quyet-dinh-${decision.decisionNumber || decision.id}`,
         );
-    };
-
-    const handleDownloadDocx = async () => {
-        if (!decision?.id) return;
-        try {
-            setDownloadingDocx(true);
-            const safeNumber = String(decision?.decisionNumber || decision.id)
-                .replace(/[^a-zA-Z0-9-_]+/g, '_')
-                .replace(/^_+|_+$/g, '');
-            await topicDecisionService.exportDocx(
-                decision.id,
-                `QuyetDinh_${safeNumber || decision.id}.docx`,
-            );
-            message.success('Đã tải tệp Word (.docx) Quyết định giao đề tài.');
-        } catch (error) {
-            message.error(error?.message || 'Không thể tải tệp Word Quyết định giao đề tài.');
-        } finally {
-            setDownloadingDocx(false);
-        }
     };
 
     const handleExportExcel = () => {
@@ -542,18 +521,6 @@ export default function TopicDecisionDetailModal({
                     className="cursor-pointer font-medium text-[#1E293B] border-[#CBD5E1] hover:border-[#2563EB] hover:text-[#2563EB]"
                 >
                     In / Lưu PDF
-                </Button>
-
-                <Button
-                    block
-                    size="large"
-                    icon={<FileWordOutlined />}
-                    loading={downloadingDocx}
-                    onClick={handleDownloadDocx}
-                    disabled={!decision?.id}
-                    className="cursor-pointer font-medium text-[#1E293B] border-[#CBD5E1] hover:border-[#2563EB] hover:text-[#2563EB]"
-                >
-                    Tải Word (.docx)
                 </Button>
 
                 {departmentOptions.length > 2 && (

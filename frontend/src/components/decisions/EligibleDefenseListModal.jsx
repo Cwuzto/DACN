@@ -25,6 +25,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import dayjs from 'dayjs';
 import * as XLSX from 'xlsx';
 import councilService from '../../services/councilService';
+import { sanitizeExcelRow } from '../../utils/excelSanitizer';
 import EligibleDefenseListPrintSheet from '../prints/EligibleDefenseListPrintSheet';
 import ResponsiveA4Preview from '../prints/ResponsiveA4Preview';
 import useMobileViewport from '../../hooks/useMobileViewport';
@@ -151,7 +152,7 @@ function printElementViaIframe(element, documentTitle = 'Danh-sach-du-dieu-kien-
 
 function exportEligibleDefenseExcel(data) {
     const items = Array.isArray(data?.items) ? data.items : [];
-    const rows = items.map((item, idx) => ({
+    const rows = items.map((item, idx) => sanitizeExcelRow({
         STT: idx + 1,
         MSSV: item?.studentCode || '',
         'Họ và tên': item?.fullName || '',

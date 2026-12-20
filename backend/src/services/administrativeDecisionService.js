@@ -1,3 +1,4 @@
+const ExcelJS = require('exceljs');
 const prisma = require('../config/database');
 const {
     BadRequestError,
@@ -6,6 +7,8 @@ const {
 } = require('../utils/errors');
 const { auditLog } = require('./auditLogService');
 const { storedAssetService } = require('./storedAssetService');
+const { buildStyledSheet, sanitizeDownloadFileName } = require('../utils/excelExport');
+const { getCouncilRoleLabel } = require('./councilNotificationHelper');
 
 const DECISION_TYPES = Object.freeze([
     'COUNCIL_ESTABLISHMENT',
@@ -232,13 +235,25 @@ async function issueDecision({
                 outlineRegistrations: {
                     include: {
                         student: { select: { id: true, fullName: true, code: true } },
-                        topic: { select: { id: true, title: true } },
+                        topic: {
+                            select: {
+                                id: true,
+                                title: true,
+                                mentor: { select: { fullName: true } },
+                            },
+                        },
                     },
                 },
                 defenseRegistrations: {
                     include: {
                         student: { select: { id: true, fullName: true, code: true } },
-                        topic: { select: { id: true, title: true } },
+                        topic: {
+                            select: {
+                                id: true,
+                                title: true,
+                                mentor: { select: { fullName: true } },
+                            },
+                        },
                     },
                 },
             },
@@ -275,6 +290,7 @@ async function issueDecision({
                 studentCode: r.student?.code || '—',
                 studentName: r.student?.fullName || '—',
                 topicTitle: r.topic?.title || '—',
+                mentorName: r.topic?.mentor?.fullName || '—',
             })),
         };
     } else if (decisionType === 'DEFENSE_ELIGIBILITY') {
@@ -548,6 +564,127 @@ async function attachSignedPdf({ id, assetId, actor, req = null }, options = {})
     return serializeDecision(updated);
 }
 
+/**
+ * Tạo Workbook Excel danh sách phục vụ Thư ký lập Quyết định hành chính theo mẫu Trường.
+ * @param {object} decision - Bản ghi AdministrativeDecision đã serialize.
+ * @returns {{ workbook: import('exceljs').Workbook, fileName: string }}
+ */
+function buildAdministrativeDecisionExcelWorkbook(decision) {
+    if (!decision) {
+        throw new NotFoundError('Không tìm thấy Quyết định hành chính.');
+    }
+    const workbook = new ExcelJS.Workbook();
+    const snapshot = decision.bodySnapshot || {};
+    const type = decision.decisionType;
+    const students = Array.isArray(snapshot.students) ? snapshot.students : [];
+
+    if (type === 'COUNCIL_ESTABLISHMENT') {
+        const members = Array.isArray(snapshot.members) ? snapshot.members : [];
+        buildStyledSheet(
+            workbook,
+            'ThanhVienHoiDong',
+            [
+                { header: 'STT', key: 'stt', width: 8 },
+                { header: 'Mã GV', key: 'code', width: 14 },
+                { header: 'Họ và tên', key: 'fullName', width: 28 },
+                { header: 'Học vị / Chức danh', key: 'academicTitle', width: 20 },
+                { header: 'Bộ môn / Đơn vị', key: 'department', width: 28 },
+                { header: 'Vai trò trong HĐ', key: 'roleLabel', width: 22 },
+            ],
+            members.map((m, idx) => ({
+                stt: m.stt ?? idx + 1,
+                code: m.code || '—',
+                fullName: m.fullName || '—',
+                academicTitle: m.academicTitle || '—',
+                department: m.department || '—',
+                roleLabel: getCouncilRoleLabel(m.roleInCouncil),
+            })),
+        );
+
+        buildStyledSheet(
+            workbook,
+            'SinhVienBaoVe',
+            [
+                { header: 'STT', key: 'stt', width: 8 },
+                { header: 'MSSV', key: 'studentCode', width: 16 },
+                { header: 'Họ và tên', key: 'studentName', width: 28 },
+                { header: 'Tên đề tài', key: 'topicTitle', width: 52 },
+                { header: 'GVHD', key: 'mentorName', width: 26 },
+            ],
+            students.map((st, idx) => ({
+                stt: st.stt ?? idx + 1,
+                studentCode: st.studentCode || '—',
+                studentName: st.studentName || st.fullName || '—',
+                topicTitle: st.topicTitle || '—',
+                mentorName: st.mentorName || '—',
+            })),
+        );
+    } else if (type === 'DEFENSE_ELIGIBILITY') {
+        buildStyledSheet(
+            workbook,
+            'DSDuDieuKienBaoVe',
+            [
+                { header: 'STT', key: 'stt', width: 8 },
+                { header: 'MSSV', key: 'studentCode', width: 16 },
+                { header: 'Họ và tên', key: 'fullName', width: 28 },
+                { header: 'Lớp', key: 'className', width: 15 },
+                { header: 'Chương trình / Ngành', key: 'department', width: 26 },
+                { header: 'Tên đề tài', key: 'topicTitle', width: 52 },
+                { header: 'GVHD', key: 'mentorName', width: 26 },
+                { header: 'Kết luận BM04', key: 'bm04Decision', width: 24 },
+            ],
+            students.map((st, idx) => ({
+                stt: st.stt ?? idx + 1,
+                studentCode: st.studentCode || '—',
+                fullName: st.fullName || st.studentName || '—',
+                className: st.className || '—',
+                department: st.department || '—',
+                topicTitle: st.topicTitle || '—',
+                mentorName: st.mentorName || '—',
+                bm04Decision: st.bm04Decision || '—',
+            })),
+        );
+    } else {
+        buildStyledSheet(
+            workbook,
+            'DSCongNhanKetQua',
+            [
+                { header: 'STT', key: 'stt', width: 8 },
+                { header: 'MSSV', key: 'studentCode', width: 16 },
+                { header: 'Họ và tên', key: 'studentName', width: 28 },
+                { header: 'Tên đề tài', key: 'topicTitle', width: 50 },
+                { header: 'GVHD', key: 'mentorName', width: 26 },
+                { header: 'Hội đồng bảo vệ', key: 'councilName', width: 26 },
+                { header: 'Điểm tổng kết', key: 'finalScore', width: 16 },
+            ],
+            students.map((st, idx) => ({
+                stt: st.stt ?? idx + 1,
+                studentCode: st.studentCode || '—',
+                studentName: st.studentName || st.fullName || '—',
+                topicTitle: st.topicTitle || '—',
+                mentorName: st.mentorName || '—',
+                councilName: st.councilName || '—',
+                finalScore: st.finalScore ?? '',
+            })),
+        );
+    }
+
+    const toAsciiSlug = (raw, fallback) => {
+        const ascii = String(raw || '')
+            .normalize('NFD')
+            .replace(/[\u0300-\u036f]/g, '')
+            .replace(/[đĐ]/g, 'D')
+            .replace(/[^a-zA-Z0-9._-]+/g, '_')
+            .replace(/^_+|_+$/g, '');
+        return ascii || fallback;
+    };
+
+    const safeNumber = toAsciiSlug(decision.decisionNumber || `QD_${decision.id}`, `QD_${decision.id}`);
+    const safeType = toAsciiSlug(type || 'HanhChinh', 'HanhChinh');
+    const fileName = sanitizeDownloadFileName(`QuyetDinh_${safeType}_${safeNumber}.xlsx`, `QuyetDinh_${decision.id}.xlsx`);
+    return { workbook, fileName };
+}
+
 module.exports = {
     DECISION_TYPES,
     ALLOWED_SIGNER_TITLES,
@@ -557,5 +694,6 @@ module.exports = {
     issueDecision,
     revokeDecision,
     attachSignedPdf,
+    buildAdministrativeDecisionExcelWorkbook,
 };
 

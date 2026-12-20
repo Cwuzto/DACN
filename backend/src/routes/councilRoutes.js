@@ -171,7 +171,6 @@ router.post(
     councilController.confirmDefenseAssignmentPlan
 );
 
-router.get('/:id/defense-packet', [param('id').isInt({ min: 1 }).withMessage('id phải là số nguyên dương.'), validateRequest], authorizeCouncilById, councilController.exportCouncilDefensePacket);
 router.get('/:id', [param('id').isInt({ min: 1 }), validateRequest], authorizeCouncilById, councilController.getCouncilById);
 router.get('/:id/logs', [param('id').isInt({ min: 1 }), validateRequest], authorizeCouncilLogsView, councilController.getCouncilAuditLogs);
 router.put(

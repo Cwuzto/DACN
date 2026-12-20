@@ -47,7 +47,7 @@ router.get(
 );
 
 router.get(
-    '/:id/export-docx',
+    '/:id/export-excel',
     [
         authorizePermission(
             PERMISSIONS.ADMINISTRATIVE_DECISION_ISSUE,
@@ -58,7 +58,7 @@ router.get(
         param('id').isInt({ min: 1 }).withMessage('id phải là số nguyên dương.'),
         validateRequest,
     ],
-    administrativeDecisionController.exportDecisionDocx,
+    administrativeDecisionController.exportDecisionExcel,
 );
 
 router.get(

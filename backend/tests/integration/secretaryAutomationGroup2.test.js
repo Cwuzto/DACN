@@ -4,7 +4,6 @@ const fs = require('fs');
 const request = require('supertest');
 const jwt = require('jsonwebtoken');
 const ExcelJS = require('exceljs');
-const yauzl = require('yauzl');
 
 jest.mock('../../src/config/database', () => {
     const mockDb = {
@@ -75,7 +74,6 @@ const app = require('../../src/app');
 const { DEFAULT_GROUPS } = require('../../src/constants/permissions');
 const { getTempUploadDir } = require('../../src/storage/tempFileManager');
 
-const DOCX_MIME = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
 const XLSX_MIME = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 
 const makeToken = (user) => jwt.sign(
@@ -137,23 +135,6 @@ const binaryParser = (res, callback) => {
     res.on('end', () => callback(null, Buffer.concat(chunks)));
 };
 
-const listZipEntries = (zipBuffer) => new Promise((resolve, reject) => {
-    yauzl.fromBuffer(zipBuffer, { lazyEntries: true }, (err, zipfile) => {
-        if (err) return reject(err);
-        const entries = [];
-        zipfile.readEntry();
-        zipfile.on('entry', (entry) => {
-            entries.push({
-                fileName: entry.fileName,
-                uncompressedSize: entry.uncompressedSize,
-            });
-            zipfile.readEntry();
-        });
-        zipfile.on('end', () => resolve(entries));
-        zipfile.on('error', reject);
-    });
-});
-
 const buildExcelBuffer = async (rows) => {
     const workbook = new ExcelJS.Workbook();
     const sheet = workbook.addWorksheet('DanhSachSV');
@@ -174,108 +155,28 @@ describe('Integration - Secretary Automation Group 2', () => {
         prisma.$transaction.mockImplementation(async (callback) => callback(prisma));
     });
 
-    describe('1. Export Word (.docx) for 4 Decision Types', () => {
-        describe('GET /api/topic-decisions/:id/export-docx', () => {
-            const mockTopicDecision = {
-                id: 10,
-                decisionNumber: '012/QĐ-GĐT-2026',
-                decisionDate: new Date('2026-10-01T00:00:00.000Z'),
-                decisionPublishedAt: new Date('2026-10-02T08:00:00.000Z'),
-                status: 'DRAFT',
-                signerTitle: 'HIỆU TRƯỞNG',
-                signerName: 'TS. Đoàn Ngọc Xuân',
-                semester: {
-                    id: 12,
-                    code: 'HK1-2627',
-                    name: 'Học kỳ 1 năm học 2026-2027',
-                    startDate: new Date('2026-09-01T00:00:00.000Z'),
-                    endDate: new Date('2027-01-15T00:00:00.000Z'),
-                },
-                issuedBy: {
-                    id: SECRETARY_USER.id,
-                    fullName: SECRETARY_USER.fullName,
-                    email: SECRETARY_USER.email,
-                    code: SECRETARY_USER.code,
-                    academicTitle: null,
-                },
-                items: [
-                    {
-                        id: 1,
-                        studentCodeSnapshot: '2224802010001',
-                        studentNameSnapshot: 'Nguyễn Văn An',
-                        studentClassSnapshot: 'D22CNTT01',
-                        approvedTitleSnapshot: 'Xây dựng hệ thống quản lý đồ án tốt nghiệp',
-                        mentorNameSnapshot: 'TS. Trần Minh Quân',
-                        registration: {
-                            id: 501,
-                            studentId: 999,
-                            status: 'TOPIC_ASSIGNED',
-                            adjustedTitle: null,
-                            student: {
-                                id: 999,
-                                fullName: 'Nguyễn Văn An',
-                                code: '2224802010001',
-                                email: 'an@student.tdmu.edu.vn',
-                                department: 'Công Nghệ Thông Tin',
-                                studentProfile: {
-                                    className: 'D22CNTT01',
-                                    major: 'Công Nghệ Thông Tin',
-                                },
-                            },
-                            topic: {
-                                id: 301,
-                                title: 'Xây dựng hệ thống quản lý đồ án tốt nghiệp',
-                                mentorId: 888,
-                                mentor: {
-                                    id: 888,
-                                    fullName: 'Trần Minh Quân',
-                                    code: 'GV001',
-                                    email: 'quan@tdmu.edu.vn',
-                                    academicTitle: 'TIEN_SI',
-                                    department: 'Công Nghệ Thông Tin',
-                                },
-                            },
-                        },
-                    },
-                ],
-                appendices: [],
-            };
+    describe('1. Excel-only Decisions & Administrative Decision Excel Export', () => {
+        it('does not expose removed .docx or defense-packet routes', async () => {
+            const token = makeToken(SECRETARY_USER);
+            const [topicDocxRes, adminDocxRes, packetRes] = await Promise.all([
+                request(app).get('/api/topic-decisions/10/export-docx').set('Authorization', `Bearer ${token}`),
+                request(app).get('/api/administrative-decisions/21/export-docx').set('Authorization', `Bearer ${token}`),
+                request(app).get('/api/councils/55/defense-packet').set('Authorization', `Bearer ${token}`),
+            ]);
 
-            it('returns 200 with valid DOCX buffer (PK header) for THU_KY', async () => {
-                prisma.topicAssignmentDecision.findUnique.mockResolvedValue(mockTopicDecision);
-
-                const res = await request(app)
-                    .get('/api/topic-decisions/10/export-docx')
-                    .set('Authorization', `Bearer ${makeToken(SECRETARY_USER)}`)
-                    .buffer(true)
-                    .parse(binaryParser);
-
-                expect(res.status).toBe(200);
-                expect(res.headers['content-type']).toContain(DOCX_MIME);
-                expect(res.headers['content-disposition']).toContain('.docx');
-                expect(Buffer.isBuffer(res.body)).toBe(true);
-                expect(res.body.length).toBeGreaterThan(100);
-                expect(res.body.subarray(0, 2).toString('ascii')).toBe('PK');
-            });
-
-            it('returns 403 for STUDENT without membership/published access', async () => {
-                prisma.topicAssignmentDecision.findUnique.mockResolvedValue(mockTopicDecision);
-
-                const res = await request(app)
-                    .get('/api/topic-decisions/10/export-docx')
-                    .set('Authorization', `Bearer ${makeToken(STUDENT_USER)}`);
-
-                expect(res.status).toBe(403);
-            });
+            expect(topicDocxRes.status).toBe(404);
+            expect(adminDocxRes.status).toBe(404);
+            expect(packetRes.status).toBe(404);
         });
 
-        describe('GET /api/administrative-decisions/:id/export-docx', () => {
+        describe('GET /api/administrative-decisions/:id/export-excel', () => {
             const adminDecisionCases = [
                 {
                     id: 21,
                     decisionType: 'DEFENSE_ELIGIBILITY',
                     decisionNumber: '021/QĐ-ĐKBV-2026',
                     title: 'Về việc công nhận danh sách sinh viên đủ điều kiện bảo vệ ĐATN',
+                    expectedSheets: ['DSDuDieuKienBaoVe'],
                     bodySnapshot: {
                         kind: 'DEFENSE_ELIGIBILITY',
                         semesterName: 'Học kỳ 1 2026-2027',
@@ -287,7 +188,7 @@ describe('Integration - Secretary Automation Group 2', () => {
                                 fullName: 'Nguyễn Văn An',
                                 className: 'D22CNTT01',
                                 department: 'Công Nghệ Thông Tin',
-                                topicTitle: 'Hệ thống quản lý ĐATN',
+                                topicTitle: '=CMD("calc") Hệ thống quản lý ĐATN',
                                 mentorName: 'TS. Trần Minh Quân',
                                 bm04Decision: 'AGREED_FOR_DEFENSE',
                             },
@@ -299,14 +200,15 @@ describe('Integration - Secretary Automation Group 2', () => {
                     decisionType: 'COUNCIL_ESTABLISHMENT',
                     decisionNumber: '022/QĐ-VCN-2026',
                     title: 'Về việc thành lập Hội đồng bảo vệ ĐATN số 1',
+                    expectedSheets: ['ThanhVienHoiDong', 'SinhVienBaoVe'],
                     bodySnapshot: {
                         kind: 'COUNCIL_ESTABLISHMENT',
                         semesterName: 'Học kỳ 1 2026-2027',
                         councilName: 'Hội đồng Bảo vệ 01',
                         studentCount: 1,
                         members: [
-                            { stt: 1, fullName: 'PGS.TS. Nguyễn Chủ Tịch', roleInCouncil: 'CHAIRMAN', isScoringMember: true },
-                            { stt: 2, fullName: 'ThS. Lê Thư Ký', roleInCouncil: 'SECRETARY', isScoringMember: true },
+                            { stt: 1, code: 'GV01', fullName: 'PGS.TS. Nguyễn Chủ Tịch', roleInCouncil: 'CHAIRMAN', isScoringMember: true },
+                            { stt: 2, code: 'GV02', fullName: 'ThS. Lê Thư Ký', roleInCouncil: 'SECRETARY', isScoringMember: true },
                         ],
                         students: [
                             {
@@ -324,6 +226,7 @@ describe('Integration - Secretary Automation Group 2', () => {
                     decisionType: 'GRADUATION_RESULT_RECOGNITION',
                     decisionNumber: '023/QĐ-VCN-2026',
                     title: 'Về việc công nhận kết quả bảo vệ ĐATN Học kỳ 1 2026-2027',
+                    expectedSheets: ['DSCongNhanKetQua'],
                     bodySnapshot: {
                         kind: 'GRADUATION_RESULT_RECOGNITION',
                         semesterName: 'Học kỳ 1 2026-2027',
@@ -344,7 +247,7 @@ describe('Integration - Secretary Automation Group 2', () => {
             ];
 
             it.each(adminDecisionCases)(
-                'returns 200 with valid DOCX buffer (PK header) for $decisionType',
+                'returns 200 with valid XLSX workbook and expected sheets for $decisionType',
                 async (testCase) => {
                     prisma.administrativeDecision.findUnique.mockResolvedValue({
                         id: testCase.id,
@@ -367,148 +270,33 @@ describe('Integration - Secretary Automation Group 2', () => {
                     });
 
                     const res = await request(app)
-                        .get(`/api/administrative-decisions/${testCase.id}/export-docx`)
+                        .get(`/api/administrative-decisions/${testCase.id}/export-excel`)
                         .set('Authorization', `Bearer ${makeToken(SECRETARY_USER)}`)
                         .buffer(true)
                         .parse(binaryParser);
 
                     expect(res.status).toBe(200);
-                    expect(res.headers['content-type']).toContain(DOCX_MIME);
+                    expect(res.headers['content-type']).toContain(XLSX_MIME);
+                    expect(res.headers['content-disposition']).toContain('.xlsx');
                     expect(Buffer.isBuffer(res.body)).toBe(true);
-                    expect(res.body.length).toBeGreaterThan(100);
-                    expect(res.body.subarray(0, 2).toString('ascii')).toBe('PK');
+
+                    const wb = new ExcelJS.Workbook();
+                    await wb.xlsx.load(res.body);
+                    expect(wb.worksheets.map((ws) => ws.name)).toEqual(testCase.expectedSheets);
+                    if (testCase.decisionType === 'DEFENSE_ELIGIBILITY') {
+                        const topicCellVal = wb.getWorksheet('DSDuDieuKienBaoVe').getRow(2).getCell(6).value;
+                        expect(String(topicCellVal)).toBe("'=CMD(\"calc\") Hệ thống quản lý ĐATN");
+                    }
                 },
             );
-        });
-    });
 
-    describe('2. Council Defense Packet ZIP (GET /api/councils/:id/defense-packet)', () => {
-        const mockCouncil = {
-            id: 55,
-            name: 'Hội đồng Bảo vệ CNTT 01',
-            councilType: 'DEFENSE_COUNCIL',
-            location: 'Phòng E2-301',
-            defenseDate: new Date('2026-12-10T01:00:00.000Z'),
-            semester: {
-                id: 12,
-                code: 'HK1-2627',
-                name: 'Học kỳ 1 2026-2027',
-                lockedDefenseRubricVersionId: null,
-            },
-            rubricVersion: {
-                id: 7,
-                name: 'Rubric ĐATN 2026',
-                categories: [
-                    {
-                        id: 1,
-                        name: 'Nội dung chuyên môn',
-                        orderIndex: 1,
-                        criteria: [
-                            { id: 11, name: 'Tính thực tiễn và khoa học', maxScore: 4, orderIndex: 1 },
-                            { id: 12, name: 'Mức độ hoàn thiện sản phẩm', maxScore: 6, orderIndex: 2 },
-                        ],
-                    },
-                ],
-            },
-            members: [
-                {
-                    id: 1,
-                    lecturerId: 301,
-                    roleInCouncil: 'CHAIRMAN',
-                    isActive: true,
-                    isScoringMember: true,
-                    lecturer: {
-                        id: 301,
-                        fullName: 'Nguyễn Văn Chủ Tịch',
-                        email: 'chutich@tdmu.edu.vn',
-                        code: 'GV101',
-                        department: 'Công Nghệ Thông Tin',
-                        academicTitle: 'PHO_GIAO_SU',
-                    },
-                },
-                {
-                    id: 2,
-                    lecturerId: 302,
-                    roleInCouncil: 'SECRETARY',
-                    isActive: true,
-                    isScoringMember: true,
-                    lecturer: {
-                        id: 302,
-                        fullName: 'Trần Thị Thư Ký HĐ',
-                        email: 'thukyhd@tdmu.edu.vn',
-                        code: 'GV102',
-                        department: 'Công Nghệ Thông Tin',
-                        academicTitle: 'THAC_SI',
-                    },
-                },
-            ],
-            outlineRegistrations: [],
-            defenseRegistrations: [
-                {
-                    id: 701,
-                    student: {
-                        id: 901,
-                        fullName: 'Phạm Minh Tuấn',
-                        code: '2224802010010',
-                        email: 'tuan@student.tdmu.edu.vn',
-                        department: 'Công Nghệ Thông Tin',
-                        studentProfile: {
-                            className: 'D22CNTT02',
-                            major: 'Công Nghệ Thông Tin',
-                        },
-                    },
-                    topic: {
-                        id: 401,
-                        title: 'Ứng dụng AI hỗ trợ phân loại văn bản hành chính',
-                        mentor: {
-                            id: 305,
-                            fullName: 'Lê Hoàng Nam',
-                            academicTitle: 'TIEN_SI',
-                            department: 'Công Nghệ Thông Tin',
-                        },
-                    },
-                    defenseResult: null,
-                },
-            ],
-            registrations: [],
-            meetingMinutes: null,
-        };
+            it('returns 403 when STUDENT requests administrative decision Excel export', async () => {
+                const res = await request(app)
+                    .get('/api/administrative-decisions/21/export-excel')
+                    .set('Authorization', `Bearer ${makeToken(STUDENT_USER)}`);
 
-        it('returns 200 application/zip containing all 4 expected .docx files for THU_KY', async () => {
-            prisma.council.findUnique.mockResolvedValue(mockCouncil);
-
-            const res = await request(app)
-                .get('/api/councils/55/defense-packet')
-                .set('Authorization', `Bearer ${makeToken(SECRETARY_USER)}`)
-                .buffer(true)
-                .parse(binaryParser);
-
-            expect(res.status).toBe(200);
-            expect(res.headers['content-type']).toContain('application/zip');
-            expect(Buffer.isBuffer(res.body)).toBe(true);
-            expect(res.body.subarray(0, 2).toString('ascii')).toBe('PK');
-
-            const entries = await listZipEntries(res.body);
-            const fileNames = entries.map((e) => e.fileName).sort();
-            expect(fileNames).toEqual([
-                '01_Danh_sach_SV_bao_ve.docx',
-                '02_Phieu_cham_Rubric_trong.docx',
-                '03_Bien_ban_hop_Hoi_dong.docx',
-                '04_Danh_sach_ky_nhan_Hoi_dong.docx',
-            ]);
-            for (const entry of entries) {
-                expect(entry.uncompressedSize).toBeGreaterThan(100);
-            }
-        });
-
-        it('returns 404 when council does not exist', async () => {
-            prisma.council.findUnique.mockResolvedValue(null);
-
-            const res = await request(app)
-                .get('/api/councils/9999/defense-packet')
-                .set('Authorization', `Bearer ${makeToken(SECRETARY_USER)}`);
-
-            expect(res.status).toBe(404);
+                expect(res.status).toBe(403);
+            });
         });
     });
 

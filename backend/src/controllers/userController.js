@@ -1843,6 +1843,12 @@ const getPublicLecturers = async (req, res, next) => {
         const where = {
             role: 'LECTURER',
             isActive: true,
+            NOT: {
+                AND: [
+                    { permissionGroups: { some: { permissionGroup: { code: 'THU_KY' } } } },
+                    { permissionGroups: { none: { permissionGroup: { code: 'GVHD' } } } },
+                ],
+            },
         };
 
         if (department && department !== 'ALL') {
