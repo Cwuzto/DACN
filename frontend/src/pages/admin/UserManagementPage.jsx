@@ -298,11 +298,14 @@ function UserManagementPage() {
             else genderVal = g;
         }
 
+        const isSecretaryRecord = record.role !== 'ADMIN'
+            && (record.permissionGroups || []).some((g) => g?.code === 'THU_KY');
+
         const initialValues = {
             fullName: record.fullName || '',
             email: record.email || '',
             code: record.code || '',
-            role: record.role,
+            role: isSecretaryRecord ? 'SECRETARY' : record.role,
             department: record.department ? record.department.replace(/^Bộ môn\s+/i, '').trim() : undefined,
             phone: record.phone || '',
             academicTitle: record.academicTitle || undefined,
@@ -337,6 +340,9 @@ function UserManagementPage() {
             }
 
             if (editingUser) {
+                if (values.role === 'SECRETARY') {
+                    values.role = 'LECTURER';
+                }
                 const response = await userMutation.mutateAsync({ action: 'update', id: editingUser.id, data: values });
                 if (response.success) {
                     message.success(response.message);
@@ -1122,7 +1128,8 @@ function UserManagementPage() {
                         <Radio.Group
                             optionType="button"
                             buttonStyle="solid"
-                            className="w-full grid grid-cols-1 sm:grid-cols-3 text-center"
+                            className="w-full grid grid-cols-2 sm:grid-cols-4 text-center"
+                            disabled={Boolean(editingUser)}
                             onChange={(e) => {
                                 const nextRole = e.target.value;
                                 if (nextRole === 'LECTURER' && !form.getFieldValue('maxStudents')) {
@@ -1132,6 +1139,7 @@ function UserManagementPage() {
                         >
                             <Radio.Button value="STUDENT">Sinh viên</Radio.Button>
                             <Radio.Button value="LECTURER">Giảng viên</Radio.Button>
+                            <Radio.Button value="SECRETARY">Thư ký</Radio.Button>
                             <Radio.Button value="ADMIN">Quản trị viên</Radio.Button>
                         </Radio.Group>
                     </Form.Item>
@@ -1149,7 +1157,7 @@ function UserManagementPage() {
                             name="code"
                             rules={[{ required: true, message: 'Nhập mã số!' }]}
                         >
-                            <Input placeholder={selectedRole === 'STUDENT' ? 'VD: SV20260001' : selectedRole === 'LECTURER' ? 'VD: GV00123' : 'VD: AD001'} disabled={Boolean(editingUser)} />
+                            <Input placeholder={selectedRole === 'STUDENT' ? 'VD: SV20260001' : selectedRole === 'LECTURER' ? 'VD: GV00123' : selectedRole === 'SECRETARY' ? 'VD: TK001' : 'VD: AD001'} disabled={Boolean(editingUser)} />
                         </Form.Item>
                     </div>
 
@@ -1252,6 +1260,23 @@ function UserManagementPage() {
                                     <Input placeholder="VD: TP. Hồ Chí Minh" />
                                 </Form.Item>
                             </div>
+                        </>
+                    ) : selectedRole === 'SECRETARY' ? (
+                        <>
+                            <Form.Item
+                                label="Số điện thoại"
+                                name="phone"
+                                rules={[{ required: true, message: 'Vui lòng nhập số điện thoại!' }]}
+                            >
+                                <Input placeholder="Nhập số điện thoại liên hệ" />
+                            </Form.Item>
+                            <Alert
+                                type="info"
+                                showIcon
+                                message="Tài khoản Thư ký Học vụ"
+                                description="Tài khoản thuộc Viện Công nghệ Số, được tự động gán nhóm quyền Thư ký (THU_KY) và tách biệt hoàn toàn với Giảng viên hướng dẫn."
+                                className="mb-2"
+                            />
                         </>
                     ) : (
                         <>

@@ -48,6 +48,9 @@ const generateUserCode = async (role) => {
     if (role === 'ADMIN') {
         prefix = 'AD';
         length = 4;
+    } else if (role === 'SECRETARY') {
+        prefix = 'TK';
+        length = 4;
     } else if (role === 'LECTURER') {
         prefix = 'GV';
         length = 6;
@@ -459,11 +462,17 @@ const createUser = async (req, res, next) => {
             });
         }
 
+        const isSecretaryCreation = role === 'SECRETARY';
+        const dbRole = isSecretaryCreation ? 'LECTURER' : role;
+
         let normalizedExpertise = [];
         let normalizedDepartment =
             department !== undefined && department !== null
                 ? String(department).trim() || null
                 : null;
+        if (isSecretaryCreation && !normalizedDepartment) {
+            normalizedDepartment = 'Viện Công nghệ Số';
+        }
         if (role === 'LECTURER') {
             normalizedExpertise = normalizeExpertiseAreas(req.body.expertiseAreas);
             if (normalizedExpertise.length === 0) {
@@ -516,7 +525,7 @@ const createUser = async (req, res, next) => {
                     email,
                     fullName,
                     code,
-                    role,
+                    role: dbRole,
                     department: normalizedDepartment,
                     academicTitle: role === 'LECTURER' ? academicTitle : null,
                     expertiseAreas: role === 'LECTURER' ? normalizedExpertise : [],
@@ -538,7 +547,13 @@ const createUser = async (req, res, next) => {
                 },
             });
 
-            const defaultGroupCode = role === 'LECTURER' ? 'GVHD' : role === 'ADMIN' ? 'QUAN_TRI_VIEN' : null;
+            const defaultGroupCode = isSecretaryCreation
+                ? 'THU_KY'
+                : role === 'LECTURER'
+                    ? 'GVHD'
+                    : role === 'ADMIN'
+                        ? 'QUAN_TRI_VIEN'
+                        : null;
             if (defaultGroupCode) {
                 const group = await tx.permissionGroup.findUnique({ where: { code: defaultGroupCode } });
                 if (group) {
