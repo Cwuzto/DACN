@@ -155,6 +155,15 @@ const resolveRadarScope = ({ user, scopeMode }) => {
     }
 
     if (isProgramDirector) {
+        const isInstituteWide = ['vien cong nghe so', 'vien cong nghe thong tin', 'vien cntt'].includes(userDepartmentKey);
+        if (isInstituteWide) {
+            return {
+                effectiveScope: 'ALL',
+                isReadOnlyScope: false,
+                userDepartment,
+                userDepartmentKey,
+            };
+        }
         if (requestedMode === 'ALL' || !userDepartmentKey) {
             return {
                 effectiveScope: 'ALL',
