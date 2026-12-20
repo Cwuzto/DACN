@@ -139,6 +139,59 @@ export const getSuggestedScore = (maxScore, levelCode, policy = DEFAULT_RUBRIC_L
     return Math.min(clampedMax, Math.max(0, hundredths / 100));
 };
 
+export const getLevelScoreRange = (maxScore, levelCode, policy = DEFAULT_RUBRIC_LEVEL_POLICY) => {
+    const numMax = Number(maxScore);
+    if (!Number.isFinite(numMax) || numMax <= 0) {
+        return { minScore: 0, maxScore: 0 };
+    }
+    const resolvedPolicy = resolveRubricLevelPolicy(policy);
+    const band = resolvedPolicy[levelCode];
+    if (!band) {
+        return { minScore: 0, maxScore: roundScore2(numMax) };
+    }
+    const minScore = roundScore2((numMax * band.minPercent) / 100);
+    const upperScore = roundScore2((numMax * band.maxPercent) / 100);
+    return {
+        minScore,
+        maxScore: Math.max(minScore, upperScore),
+    };
+};
+
+export const getRandomRoundedScoreInLevel = (maxScore, levelCode, policy = DEFAULT_RUBRIC_LEVEL_POLICY) => {
+    const numMax = Number(maxScore);
+    if (!Number.isFinite(numMax) || numMax <= 0) {
+        throw new Error('maxScore phải lớn hơn 0');
+    }
+    const resolvedPolicy = resolveRubricLevelPolicy(policy);
+    const band = resolvedPolicy[levelCode];
+    if (!band) {
+        throw new Error(`Mức đánh giá không hợp lệ: ${levelCode}`);
+    }
+
+    const rawLow = (numMax * band.minPercent) / 100;
+    const rawHigh = (numMax * band.maxPercent) / 100;
+    const isGood = levelCode === 'good';
+    const minCents = Math.ceil(rawLow * 100 - 1e-9);
+    const maxCents = isGood
+        ? Math.floor(rawHigh * 100 + 1e-9)
+        : Math.ceil(rawHigh * 100 - 1e-9) - 1;
+
+    if (maxCents < minCents) {
+        return roundScore2(rawLow);
+    }
+
+    const step5Cents = [];
+    for (let c = minCents; c <= maxCents; c += 1) {
+        if (c % 5 === 0) step5Cents.push(c);
+    }
+    const candidates = step5Cents.length > 0
+        ? step5Cents
+        : Array.from({ length: maxCents - minCents + 1 }, (_, i) => minCents + i);
+
+    const chosenCents = candidates[Math.floor(Math.random() * candidates.length)];
+    return Math.min(roundScore2(numMax), Math.max(0, roundScore2(chosenCents / 100)));
+};
+
 export const fillEmptyCriteria = (criteria = [], scoresMap = {}, levelCode, policy = DEFAULT_RUBRIC_LEVEL_POLICY) => {
     const nextScoresMap = { ...(scoresMap || {}) };
     let filledCount = 0;

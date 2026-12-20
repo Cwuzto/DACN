@@ -110,10 +110,22 @@ const sanitizeScoreLevelPolicy = (policy) => {
             const num = Number(val);
             return Number.isFinite(num) ? num : null;
         };
+        const minPercent = parseNumeric(raw.minPercent);
+        const maxPercent = parseNumeric(raw.maxPercent);
+        let autoSuggested = null;
+        if (minPercent !== null && maxPercent !== null) {
+            if (key === 'good') {
+                autoSuggested = Math.round((minPercent + maxPercent) / 2);
+            } else if (maxPercent - minPercent > 1) {
+                autoSuggested = Math.min(maxPercent - 1, Math.max(minPercent, Math.round((minPercent + maxPercent) / 2)));
+            } else {
+                autoSuggested = minPercent + (maxPercent - minPercent) / 2;
+            }
+        }
         result[key] = {
-            minPercent: parseNumeric(raw.minPercent),
-            maxPercent: parseNumeric(raw.maxPercent),
-            suggestedPercent: parseNumeric(raw.suggestedPercent),
+            minPercent,
+            maxPercent,
+            suggestedPercent: autoSuggested,
         };
     }
     return result;
@@ -122,9 +134,8 @@ const sanitizeScoreLevelPolicy = (policy) => {
 const formatPolicyRangeText = (levelMeta, levelPolicy) => {
     const min = levelPolicy?.minPercent ?? '—';
     const max = levelPolicy?.maxPercent ?? '—';
-    const suggested = levelPolicy?.suggestedPercent ?? '—';
     const upperPrefix = levelMeta.upperInclusive ? '' : '<';
-    return `${min}% – ${upperPrefix}${max}% · Gợi ý ${suggested}%`;
+    return `${min}% – ${upperPrefix}${max}%`;
 };
 
 export default function RubricManagementPage() {
@@ -1285,8 +1296,8 @@ export default function RubricManagementPage() {
                                 <h2 style={{ fontSize: 15, fontWeight: 700, color: 'var(--fg)', marginTop: 4, marginBottom: 2 }}>
                                     Chính sách quy đổi 4 mức điểm
                                 </h2>
-                                <p style={{ fontSize: 12, color: 'var(--muted)', margin: 0 }}>
-                                    Biên dưới bao gồm và biên trên không bao gồm (riêng mức Tốt bao gồm 100%). Điểm gợi ý tính theo tỷ lệ phần trăm của điểm tối đa từng tiêu chí.
+                                <p style={{ fontSize: 12.5, color: 'var(--muted)', margin: 0 }}>
+                                    Biên dưới bao gồm và biên trên không bao gồm (riêng mức Tốt bao gồm 100%). Khi giám khảo bấm chọn nhanh mức đánh giá, hệ thống tự động chọn ngẫu nhiên điểm làm tròn trong khoảng biên tương ứng.
                                 </p>
                             </div>
                             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
@@ -1363,7 +1374,7 @@ export default function RubricManagementPage() {
                                             </span>
                                         </div>
 
-                                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                                        <div className="grid grid-cols-2 gap-2.5">
                                             <div>
                                                 <label
                                                     htmlFor={`policy-${level.key}-min`}
@@ -1405,28 +1416,6 @@ export default function RubricManagementPage() {
                                                     disabled={!canEditScoreLevelPolicy}
                                                     readOnly={!canEditScoreLevelPolicy}
                                                     onChange={(e) => handleUpdateScoreLevelField(level.key, 'maxPercent', e.target.value)}
-                                                    style={{ width: '100%', fontSize: 14, fontWeight: 600 }}
-                                                />
-                                            </div>
-                                            <div>
-                                                <label
-                                                    htmlFor={`policy-${level.key}-suggested`}
-                                                    style={{ fontSize: 12.5, fontWeight: 600, color: '#475569', display: 'block', marginBottom: 4 }}
-                                                >
-                                                    Điểm gợi ý (%)
-                                                </label>
-                                                <input
-                                                    id={`policy-${level.key}-suggested`}
-                                                    aria-label={`${level.label} - Điểm gợi ý (%)`}
-                                                    type="number"
-                                                    className="input-field"
-                                                    min="0"
-                                                    max="100"
-                                                    step="1"
-                                                    value={levelPolicy.suggestedPercent ?? ''}
-                                                    disabled={!canEditScoreLevelPolicy}
-                                                    readOnly={!canEditScoreLevelPolicy}
-                                                    onChange={(e) => handleUpdateScoreLevelField(level.key, 'suggestedPercent', e.target.value)}
                                                     style={{ width: '100%', fontSize: 14, fontWeight: 600 }}
                                                 />
                                             </div>

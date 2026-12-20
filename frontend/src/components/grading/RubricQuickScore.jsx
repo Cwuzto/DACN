@@ -13,7 +13,8 @@ import {
     RUBRIC_LEVEL_LABELS,
     fillEmptyCriteria,
     getLevelForScore,
-    getSuggestedScore,
+    getLevelScoreRange,
+    getRandomRoundedScoreInLevel,
     isScoredValue,
     resolveRubricLevelPolicy,
     roundScore2,
@@ -120,7 +121,7 @@ export default function RubricQuickScore({
         const max = Number(criterion.maxScore) || 0;
         if (max <= 0) return;
 
-        const suggested = getSuggestedScore(max, levelCode, resolvedPolicy);
+        const randomScore = getRandomRoundedScoreInLevel(max, levelCode, resolvedPolicy);
         setDraftInputs((prev) => {
             if (!(criterion.code in prev)) return prev;
             const next = { ...prev };
@@ -129,7 +130,7 @@ export default function RubricQuickScore({
         });
         onScoresChange?.({
             ...(scoresMap || {}),
-            [criterion.code]: suggested,
+            [criterion.code]: randomScore,
         });
     };
 
@@ -691,8 +692,9 @@ export default function RubricQuickScore({
                                                     >
                                                         {RUBRIC_LEVELS.map((lvl) => {
                                                             const isSelected = activeLevel === lvl.code;
-                                                            const suggested = max > 0 ? getSuggestedScore(max, lvl.code, resolvedPolicy) : 0;
                                                             const band = resolvedPolicy[lvl.code];
+                                                            const range = max > 0 ? getLevelScoreRange(max, lvl.code, resolvedPolicy) : { minScore: 0, maxScore: 0 };
+                                                            const rangeText = `${range.minScore.toFixed(2)}–${range.maxScore.toFixed(2)}đ`;
                                                             const levelDesc = c[lvl.descKey] || c[lvl.legacyDescKey] || '';
                                                             const shortCompactLabel = lvl.code === 'average' ? 'TB' : lvl.label;
 
@@ -743,7 +745,7 @@ export default function RubricQuickScore({
                                                                                 <span>{shortCompactLabel}</span>
                                                                             </span>
                                                                             <span className="mono" style={{ fontSize: 11, fontWeight: 700, color: lvl.accentColor }}>
-                                                                                {suggested.toFixed(2)}đ
+                                                                                {rangeText}
                                                                             </span>
                                                                         </>
                                                                     ) : (
@@ -773,7 +775,7 @@ export default function RubricQuickScore({
                                                                                         borderRadius: 5,
                                                                                     }}
                                                                                 >
-                                                                                    {suggested.toFixed(2)}đ
+                                                                                    {rangeText}
                                                                                 </span>
                                                                             </div>
                                                                             <div style={{ fontSize: 11, color: '#334155', lineHeight: 1.38, wordBreak: 'break-word' }}>
@@ -814,12 +816,12 @@ export default function RubricQuickScore({
                                                             <div style={{ display: 'grid', gap: 3 }}>
                                                                 {RUBRIC_LEVELS.map((lvl) => {
                                                                     const band = resolvedPolicy[lvl.code];
-                                                                    const suggested = max > 0 ? getSuggestedScore(max, lvl.code, resolvedPolicy) : 0;
+                                                                    const range = max > 0 ? getLevelScoreRange(max, lvl.code, resolvedPolicy) : { minScore: 0, maxScore: 0 };
                                                                     const levelDesc = c[lvl.descKey] || c[lvl.legacyDescKey] || `${band.minPercent}%–${band.maxPercent}%`;
                                                                     return (
                                                                         <div key={lvl.code}>
                                                                             <strong style={{ color: lvl.accentColor }}>
-                                                                                {lvl.label} ({suggested.toFixed(2)}đ):
+                                                                                {lvl.label} ({range.minScore.toFixed(2)}–{range.maxScore.toFixed(2)}đ):
                                                                             </strong>{' '}
                                                                             <span>{levelDesc}</span>
                                                                         </div>
