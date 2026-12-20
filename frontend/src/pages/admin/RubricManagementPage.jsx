@@ -1328,12 +1328,12 @@ export default function RubricManagementPage() {
                                                 <input
                                                     type="number"
                                                     className="rubric-score-input"
-                                                    step="0.1"
-                                                    min="0.1"
+                                                    step="0.05"
+                                                    min="0.05"
                                                     max="10"
                                                     value={cat.maxScore}
                                                     onChange={(e) => handleUpdateCategory(catIdx, 'maxScore', e.target.value)}
-                                                    style={{ width: 60, height: 30, fontWeight: 700 }}
+                                                    style={{ width: 84, height: 32, fontWeight: 700, paddingRight: 6 }}
                                                 />
                                                 <span style={{ fontWeight: 700 }}>đ</span>
                                             </div>
@@ -1378,7 +1378,7 @@ export default function RubricManagementPage() {
                                     <div>
                                         {(cat.criteria || []).map((cri, criIdx) => (
                                             <div
-                                                className="grid grid-cols-1 lg:grid-cols-[140px_1fr_140px_40px] gap-3 items-start px-4 py-3 border-b border-slate-100 last:border-b-0 hover:bg-slate-50/70 transition-colors"
+                                                className="grid grid-cols-1 lg:grid-cols-[140px_1fr_168px_40px] gap-3 items-start px-4 py-3 border-b border-slate-100 last:border-b-0 hover:bg-slate-50/70 transition-colors"
                                                 key={cri.id || criIdx}
                                             >
                                                 <div className="flex flex-col gap-1.5">
@@ -1471,16 +1471,16 @@ export default function RubricManagementPage() {
                                                     </div>
                                                 </div>
                                                 <div className="flex items-center gap-1.5 justify-start lg:justify-end pt-1">
-                                                    <span style={{ fontSize: 12, color: 'var(--muted)' }}>Tối đa:</span>
+                                                    <span style={{ fontSize: 12, color: 'var(--muted)', whiteSpace: 'nowrap' }}>Tối đa:</span>
                                                     <input
                                                         type="number"
                                                         className="rubric-score-input"
-                                                        step="0.1"
-                                                        min="0.1"
+                                                        step="0.05"
+                                                        min="0.05"
                                                         max="10"
                                                         value={cri.maxScore}
                                                         onChange={(e) => handleUpdateCriterion(catIdx, criIdx, 'maxScore', e.target.value)}
-                                                        style={{ width: 55, height: 28, fontSize: 12, fontWeight: 700 }}
+                                                        style={{ width: 84, height: 30, fontSize: 13, fontWeight: 700, paddingRight: 6 }}
                                                     />
                                                     <span style={{ fontSize: 12, fontWeight: 600 }}>đ</span>
                                                 </div>
