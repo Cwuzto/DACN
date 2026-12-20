@@ -2041,6 +2041,65 @@
  border-bottom: none;
  }
 
+ /* High-contrast scope for Rubric Configuration page */
+ [data-od-id="view-rubric"] .rubric-admin-group {
+ background: #FFFFFF;
+ border: 1.5px solid #94A3B8;
+ box-shadow: 0 2px 8px rgba(15, 23, 42, 0.08);
+ }
+ [data-od-id="view-rubric"] .rubric-admin-group-header {
+ background: #E2E8F0;
+ border-bottom: 1.5px solid #94A3B8;
+ border-left: 4px solid #0F766E;
+ color: #0F172A;
+ }
+ [data-od-id="view-rubric"] .input-field,
+ [data-od-id="view-rubric"] .rubric-score-input {
+ background: #FFFFFF;
+ color: #0F172A;
+ border: 1px solid #94A3B8;
+ }
+ [data-od-id="view-rubric"] .input-field::placeholder,
+ [data-od-id="view-rubric"] .rubric-score-input::placeholder {
+ color: #64748B;
+ opacity: 1;
+ }
+ [data-od-id="view-rubric"] .input-field:hover:not(:disabled),
+ [data-od-id="view-rubric"] .rubric-score-input:hover:not(:disabled) {
+ border-color: #475569;
+ }
+ [data-od-id="view-rubric"] .input-field:focus,
+ [data-od-id="view-rubric"] .rubric-score-input:focus {
+ border-color: #0F766E;
+ box-shadow: 0 0 0 3px rgba(15, 118, 110, 0.18);
+ background: #FFFFFF;
+ }
+ [data-od-id="view-rubric"] .input-field:disabled,
+ [data-od-id="view-rubric"] .input-field[readonly],
+ [data-od-id="view-rubric"] .rubric-score-input:disabled,
+ [data-od-id="view-rubric"] .rubric-score-input[readonly] {
+ background: #F1F5F9;
+ color: #1E293B;
+ border-color: #CBD5E1;
+ cursor: not-allowed;
+ }
+ [data-od-id="view-rubric"] .rubric-criterion-row {
+ border-bottom: 1px solid #CBD5E1;
+ background: #FFFFFF;
+ }
+ [data-od-id="view-rubric"] .rubric-criterion-row:nth-child(even) {
+ background: #F8FAFC;
+ }
+ [data-od-id="view-rubric"] .rubric-criterion-row:hover {
+ background: #F0FDFA;
+ }
+ [data-od-id="view-rubric"] .rubric-criterion-row:last-child {
+ border-bottom: none;
+ }
+ [data-od-id="view-rubric"] label {
+ color: #1E293B !important;
+ }
+
  @media (max-width: 640px) {
  .grid-2,
  .grid-3,

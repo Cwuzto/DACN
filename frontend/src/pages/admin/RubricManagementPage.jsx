@@ -1190,8 +1190,9 @@ export default function RubricManagementPage() {
                     <div
                         style={{
                             background: 'var(--surface)',
-                            border: '1px solid var(--border)',
+                            border: '1.5px solid #CBD5E1',
                             borderRadius: 'var(--radius-lg)',
+                            boxShadow: '0 1px 4px rgba(15, 23, 42, 0.06)',
                             padding: '16px 20px',
                             marginBottom: 20,
                         }}
@@ -1251,8 +1252,9 @@ export default function RubricManagementPage() {
                         aria-label="Chính sách mức điểm Rubric"
                         style={{
                             background: 'var(--surface)',
-                            border: '1px solid var(--border)',
+                            border: '1.5px solid #CBD5E1',
                             borderRadius: 'var(--radius-lg)',
+                            boxShadow: '0 1px 4px rgba(15, 23, 42, 0.06)',
                             padding: '16px 20px',
                             marginBottom: 20,
                         }}
@@ -1460,7 +1462,7 @@ export default function RubricManagementPage() {
                                         </div>
                                         <div className="flex flex-wrap items-center gap-3">
                                             <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 13 }}>
-                                                <span style={{ color: 'var(--muted)' }}>Điểm nhóm:</span>
+                                                <span style={{ color: '#1E293B', fontWeight: 600 }}>Điểm nhóm:</span>
                                                 <input
                                                     type="number"
                                                     className="rubric-score-input"
@@ -1514,7 +1516,7 @@ export default function RubricManagementPage() {
                                     <div>
                                         {(cat.criteria || []).map((cri, criIdx) => (
                                             <div
-                                                className="grid grid-cols-1 lg:grid-cols-[140px_1fr_180px_40px] gap-3 items-start px-4 py-3 border-b border-slate-100 last:border-b-0 hover:bg-slate-50/70 transition-colors"
+                                                className="rubric-criterion-row grid grid-cols-1 lg:grid-cols-[140px_1fr_180px_40px] gap-3 items-start px-4 py-3 transition-colors"
                                                 key={cri.id || criIdx}
                                             >
                                                 <div className="flex flex-col gap-1.5">
@@ -1545,11 +1547,11 @@ export default function RubricManagementPage() {
                                                         value={cri.description || ''}
                                                         onChange={(e) => handleUpdateCriterion(catIdx, criIdx, 'description', e.target.value)}
                                                         placeholder="Hướng dẫn chấm điểm cho giám khảo..."
-                                                        style={{ fontSize: 12, color: 'var(--muted)', width: '100%', marginBottom: 6 }}
+                                                        style={{ fontSize: 12, color: '#1E293B', width: '100%', marginBottom: 6 }}
                                                     />
                                                     <div className="grid grid-cols-1 sm:grid-cols-4 gap-1.5">
                                                         <div>
-                                                            <span style={{ fontSize: 10, fontWeight: 700, color: '#16a34a', display: 'block' }}>
+                                                            <span style={{ fontSize: 10, fontWeight: 700, color: '#15803D', display: 'block' }}>
                                                                 {`Tốt (${formScoreLevelPolicy.good.minPercent}-${formScoreLevelPolicy.good.maxPercent}%):`}
                                                             </span>
                                                             <input
@@ -1563,7 +1565,7 @@ export default function RubricManagementPage() {
                                                             />
                                                         </div>
                                                         <div>
-                                                            <span style={{ fontSize: 10, fontWeight: 700, color: '#0284c7', display: 'block' }}>
+                                                            <span style={{ fontSize: 10, fontWeight: 700, color: '#0369A1', display: 'block' }}>
                                                                 {`Khá (${formScoreLevelPolicy.fair.minPercent}-<${formScoreLevelPolicy.fair.maxPercent}%):`}
                                                             </span>
                                                             <input
@@ -1577,7 +1579,7 @@ export default function RubricManagementPage() {
                                                             />
                                                         </div>
                                                         <div>
-                                                            <span style={{ fontSize: 10, fontWeight: 700, color: '#d97706', display: 'block' }}>
+                                                            <span style={{ fontSize: 10, fontWeight: 700, color: '#B45309', display: 'block' }}>
                                                                 {`Trung bình (${formScoreLevelPolicy.average.minPercent}-<${formScoreLevelPolicy.average.maxPercent}%):`}
                                                             </span>
                                                             <input
@@ -1591,7 +1593,7 @@ export default function RubricManagementPage() {
                                                             />
                                                         </div>
                                                         <div>
-                                                            <span style={{ fontSize: 10, fontWeight: 700, color: '#dc2626', display: 'block' }}>
+                                                            <span style={{ fontSize: 10, fontWeight: 700, color: '#B91C1C', display: 'block' }}>
                                                                 {`Kém (${formScoreLevelPolicy.poor.minPercent}-<${formScoreLevelPolicy.poor.maxPercent}%):`}
                                                             </span>
                                                             <input
@@ -1607,7 +1609,7 @@ export default function RubricManagementPage() {
                                                     </div>
                                                 </div>
                                                 <div className="flex items-center gap-1.5 justify-start lg:justify-end pt-1">
-                                                    <span style={{ fontSize: 12, color: 'var(--muted)', whiteSpace: 'nowrap' }}>Tối đa:</span>
+                                                    <span style={{ fontSize: 12, color: '#1E293B', fontWeight: 600, whiteSpace: 'nowrap' }}>Tối đa:</span>
                                                     <input
                                                         type="number"
                                                         className="rubric-score-input"
