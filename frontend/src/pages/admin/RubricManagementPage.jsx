@@ -23,6 +23,7 @@ import {
     WarningOutlined,
 } from '@ant-design/icons';
 import useAuthStore from '../../stores/authStore';
+import useUnsavedChangesStore from '../../stores/useUnsavedChangesStore';
 import { queryKeys } from '../../query/queryKeys';
 import { useRubricVersions, useRubricDetail, useRubricMutation } from '../../queries/rubricQueries';
 import { useSemesters } from '../../queries/semesterQueries';
@@ -32,6 +33,30 @@ import PageHeader from '../../components/common/PageHeader';
 import { formatSemesterLabel } from '../../utils/semesterDisplay';
 
 const round2 = (num) => Math.round((Number(num) || 0) * 100) / 100;
+
+const buildRubricDraftSnapshot = ({ title, description, scoreLevelPolicy, categories }) =>
+    JSON.stringify({
+        title: String(title || '').trim(),
+        description: String(description || '').trim(),
+        scoreLevelPolicy: scoreLevelPolicy || null,
+        categories: (categories || []).map((cat) => ({
+            code: String(cat.code || '').trim(),
+            name: String(cat.name || '').trim(),
+            description: String(cat.description || '').trim(),
+            maxScore: Number(cat.maxScore) || 0,
+            criteria: (cat.criteria || []).map((cri) => ({
+                code: String(cri.code || '').trim(),
+                cloCode: String(cri.cloCode || '').trim(),
+                label: String(cri.label || '').trim(),
+                description: String(cri.description || '').trim(),
+                maxScore: Number(cri.maxScore) || 0,
+                levelGoodDesc: String(cri.levelGoodDesc ?? cri.descGood ?? '').trim(),
+                levelFairDesc: String(cri.levelFairDesc ?? cri.descFair ?? '').trim(),
+                levelAverageDesc: String(cri.levelAverageDesc ?? cri.descAverage ?? '').trim(),
+                levelPoorDesc: String(cri.levelPoorDesc ?? cri.descPoor ?? '').trim(),
+            })),
+        })),
+    });
 
 const DEFAULT_SCORE_LEVEL_POLICY = {
     good: { minPercent: 85, maxPercent: 100, suggestedPercent: 90 },
@@ -134,6 +159,9 @@ export default function RubricManagementPage() {
     const [formScoreLevelPolicy, setFormScoreLevelPolicy] = useState(cloneDefaultScoreLevelPolicy);
     const [saveError, setSaveError] = useState('');
     const [saving, setSaving] = useState(false);
+    const [savedSnapshot, setSavedSnapshot] = useState('');
+    const setDirtyState = useUnsavedChangesStore((state) => state.setDirtyState);
+    const clearDirtyState = useUnsavedChangesStore((state) => state.clearDirtyState);
 
     // Lock Rubric Modal state
     const [lockModalOpen, setLockModalOpen] = useState(false);
@@ -166,29 +194,82 @@ export default function RubricManagementPage() {
         if (detailQuery.data && detailQuery.data.id === activeRubricId && lastLoadedRubricIdRef.current !== activeRubricId) {
             const r = detailQuery.data;
             const versionFallback = versions.find((v) => v.id === activeRubricId);
-            setFormTitle(r.title || '');
-            setFormDescription(r.description || '');
-            setFormCategories(
-                (r.categories || []).map((cat) => ({
-                    ...cat,
-                    criteria: (cat.criteria || []).map((cri) => ({
-                        ...cri,
-                        levelGoodDesc: cri.levelGoodDesc ?? cri.descGood ?? '',
-                        levelFairDesc: cri.levelFairDesc ?? cri.descFair ?? '',
-                        levelAverageDesc: cri.levelAverageDesc ?? cri.descAverage ?? '',
-                        levelPoorDesc: cri.levelPoorDesc ?? cri.descPoor ?? '',
-                        descGood: cri.descGood ?? cri.levelGoodDesc ?? '',
-                        descFair: cri.descFair ?? cri.levelFairDesc ?? '',
-                        descAverage: cri.descAverage ?? cri.levelAverageDesc ?? '',
-                        descPoor: cri.descPoor ?? cri.levelPoorDesc ?? '',
-                    })),
-                }))
-            );
-            setFormScoreLevelPolicy(normalizeScoreLevelPolicy(r.scoreLevelPolicy || versionFallback?.scoreLevelPolicy));
+            const loadedTitle = r.title || '';
+            const loadedDesc = r.description || '';
+            const loadedCategories = (r.categories || []).map((cat) => ({
+                ...cat,
+                criteria: (cat.criteria || []).map((cri) => ({
+                    ...cri,
+                    levelGoodDesc: cri.levelGoodDesc ?? cri.descGood ?? '',
+                    levelFairDesc: cri.levelFairDesc ?? cri.descFair ?? '',
+                    levelAverageDesc: cri.levelAverageDesc ?? cri.descAverage ?? '',
+                    levelPoorDesc: cri.levelPoorDesc ?? cri.descPoor ?? '',
+                    descGood: cri.descGood ?? cri.levelGoodDesc ?? '',
+                    descFair: cri.descFair ?? cri.levelFairDesc ?? '',
+                    descAverage: cri.descAverage ?? cri.levelAverageDesc ?? '',
+                    descPoor: cri.descPoor ?? cri.levelPoorDesc ?? '',
+                })),
+            }));
+            const loadedPolicy = normalizeScoreLevelPolicy(r.scoreLevelPolicy || versionFallback?.scoreLevelPolicy);
+            setFormTitle(loadedTitle);
+            setFormDescription(loadedDesc);
+            setFormCategories(loadedCategories);
+            setFormScoreLevelPolicy(loadedPolicy);
+            setSavedSnapshot(buildRubricDraftSnapshot({
+                title: loadedTitle,
+                description: loadedDesc,
+                scoreLevelPolicy: loadedPolicy,
+                categories: loadedCategories,
+            }));
             setSaveError('');
             lastLoadedRubricIdRef.current = activeRubricId;
         }
     }, [detailQuery.data, activeRubricId, versions]);
+
+    const currentSnapshot = useMemo(
+        () => buildRubricDraftSnapshot({
+            title: formTitle,
+            description: formDescription,
+            scoreLevelPolicy: formScoreLevelPolicy,
+            categories: formCategories,
+        }),
+        [formTitle, formDescription, formScoreLevelPolicy, formCategories]
+    );
+
+    const isDirty = Boolean(savedSnapshot) && currentSnapshot !== savedSnapshot;
+
+    useEffect(() => {
+        setDirtyState(
+            isDirty,
+            'Bạn có thay đổi cấu hình Rubric chưa lưu. Nếu rời khỏi hoặc chuyển trang, các chỉnh sửa đang làm sẽ bị mất.'
+        );
+        return () => clearDirtyState();
+    }, [isDirty, setDirtyState, clearDirtyState]);
+
+    useEffect(() => {
+        if (!isDirty) return undefined;
+        const handleBeforeUnload = (event) => {
+            event.preventDefault();
+            event.returnValue = '';
+        };
+        window.addEventListener('beforeunload', handleBeforeUnload);
+        return () => window.removeEventListener('beforeunload', handleBeforeUnload);
+    }, [isDirty]);
+
+    const confirmDiscardIfDirty = (onProceed, customText) => {
+        if (!isDirty) {
+            onProceed?.();
+            return;
+        }
+        Modal.confirm({
+            title: 'Thay đổi Rubric chưa được lưu',
+            content: customText || 'Bạn đang có chỉnh sửa Rubric chưa lưu. Tiếp tục thao tác này sẽ làm mất các thay đổi hiện tại.',
+            okText: 'Bỏ thay đổi & tiếp tục',
+            okButtonProps: { danger: true },
+            cancelText: 'Ở lại tiếp tục sửa',
+            onOk: () => onProceed?.(),
+        });
+    };
 
     const currentRubric = useMemo(() => {
         if (!activeRubricId) return null;
@@ -467,9 +548,18 @@ export default function RubricManagementPage() {
 
             if (activeRubricId) {
                 const res = await rubricMutation.mutateAsync({ action: 'updateRubric', args: [activeRubricId, payload] });
+                const nextPolicy = res?.data?.scoreLevelPolicy
+                    ? normalizeScoreLevelPolicy(res.data.scoreLevelPolicy)
+                    : formScoreLevelPolicy;
                 if (res?.data?.scoreLevelPolicy) {
-                    setFormScoreLevelPolicy(normalizeScoreLevelPolicy(res.data.scoreLevelPolicy));
+                    setFormScoreLevelPolicy(nextPolicy);
                 }
+                setSavedSnapshot(buildRubricDraftSnapshot({
+                    title: formTitle,
+                    description: formDescription,
+                    scoreLevelPolicy: nextPolicy,
+                    categories: formCategories,
+                }));
                 lastLoadedRubricIdRef.current = null;
                 message.success('Đã lưu cấu hình Rubric thành công!');
             } else {
@@ -477,9 +567,18 @@ export default function RubricManagementPage() {
                 const res = await rubricMutation.mutateAsync({ action: 'createRubric', args: [payload] });
                 message.success('Đã tạo phiên bản Rubric mới thành công!');
                 lastLoadedRubricIdRef.current = null;
+                const nextPolicy = res.data?.scoreLevelPolicy
+                    ? normalizeScoreLevelPolicy(res.data.scoreLevelPolicy)
+                    : formScoreLevelPolicy;
                 if (res.data?.scoreLevelPolicy) {
-                    setFormScoreLevelPolicy(normalizeScoreLevelPolicy(res.data.scoreLevelPolicy));
+                    setFormScoreLevelPolicy(nextPolicy);
                 }
+                setSavedSnapshot(buildRubricDraftSnapshot({
+                    title: formTitle,
+                    description: formDescription,
+                    scoreLevelPolicy: nextPolicy,
+                    categories: formCategories,
+                }));
                 setActiveRubricId(res.data?.id);
             }
         } catch (error) {
@@ -737,15 +836,18 @@ export default function RubricManagementPage() {
                                 type="primary"
                                 icon={<PlusOutlined />}
                                 onClick={() => {
-                                    hasAutoSelectedRef.current = true;
-                                    lastLoadedRubricIdRef.current = null;
-                                    setActiveRubricId(null);
-                                    setFormTitle('Barem đánh giá bảo vệ đồ án tốt nghiệp khóa mới');
-                                    setFormDescription('Barem đánh giá chuẩn hóa theo quy chế học vụ.');
-                                    setFormScoreLevelPolicy(cloneDefaultScoreLevelPolicy());
-                                    setSaveError('');
-                                    handleResetToDefault();
-                                    setActiveTab('rubric');
+                                    confirmDiscardIfDirty(() => {
+                                        hasAutoSelectedRef.current = true;
+                                        lastLoadedRubricIdRef.current = null;
+                                        setActiveRubricId(null);
+                                        setFormTitle('Barem đánh giá bảo vệ đồ án tốt nghiệp khóa mới');
+                                        setFormDescription('Barem đánh giá chuẩn hóa theo quy chế học vụ.');
+                                        setFormScoreLevelPolicy(cloneDefaultScoreLevelPolicy());
+                                        setSavedSnapshot('__NEW_RUBRIC_DRAFT__');
+                                        setSaveError('');
+                                        handleResetToDefault();
+                                        setActiveTab('rubric');
+                                    });
                                 }}
                             >
                                 Thêm Phiên Bản Mới
@@ -864,7 +966,13 @@ export default function RubricManagementPage() {
                                 </p>
                             </div>
                         </div>
-                        <div className="flex gap-2 flex-wrap">
+                        <div className="flex gap-2 flex-wrap items-center">
+                            {isDirty && (
+                                <span className="inline-flex items-center gap-1.5 rounded-lg border border-amber-300 bg-amber-50 px-2.5 py-1 text-xs font-semibold text-amber-800">
+                                    <WarningOutlined />
+                                    Chưa lưu thay đổi
+                                </span>
+                            )}
                             <AuthorizedAction feature="rubric-config" action="manage">
                                 <Button
                                     type="primary"
@@ -872,13 +980,16 @@ export default function RubricManagementPage() {
                                     onClick={handleSaveRubric}
                                     loading={saving}
                                 >
-                                    {saving ? 'Đang lưu...' : 'Lưu Cấu Hình Rubric'}
+                                    {saving ? 'Đang lưu...' : isDirty ? 'Lưu Cấu Hình Rubric (*)' : 'Lưu Cấu Hình Rubric'}
                                 </Button>
                             </AuthorizedAction>
                             <AuthorizedAction feature="rubric-config" action="manage">
                                 <Button
                                     icon={<ReloadOutlined />}
-                                    onClick={() => handleRestoreDefaultRubric(activeRubricId)}
+                                    onClick={() => confirmDiscardIfDirty(
+                                        () => handleRestoreDefaultRubric(activeRubricId),
+                                        'Khôi phục mẫu chuẩn sẽ ghi đè các thay đổi Rubric chưa lưu hiện tại. Bạn có chắc chắn?'
+                                    )}
                                 >
                                     Khôi phục mẫu chuẩn
                                 </Button>
@@ -1459,9 +1570,15 @@ export default function RubricManagementPage() {
                                                 <button
                                                     className="btn btn-secondary btn-sm"
                                                     onClick={() => {
-                                                        lastLoadedRubricIdRef.current = null;
-                                                        setActiveRubricId(ver.id);
-                                                        setActiveTab('rubric');
+                                                        if (ver.id === activeRubricId) {
+                                                            setActiveTab('rubric');
+                                                            return;
+                                                        }
+                                                        confirmDiscardIfDirty(() => {
+                                                            lastLoadedRubricIdRef.current = null;
+                                                            setActiveRubricId(ver.id);
+                                                            setActiveTab('rubric');
+                                                        });
                                                     }}
                                                 >
                                                     Xem / Sửa

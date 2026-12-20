@@ -3,6 +3,7 @@ import { useNavigate, useLocation, Outlet } from 'react-router-dom';
 import { Button } from 'antd';
 import { MenuOutlined } from '@ant-design/icons';
 import useAuthStore from '../../stores/authStore';
+import useUnsavedChangesStore from '../../stores/useUnsavedChangesStore';
 import authService from '../../services/authService';
 import { resolveCurrentSemester } from '../../utils/semesterDisplay';
 import { getVisibleNavigation, isNavigationItemActive } from '../../auth/policyEvaluator';
@@ -316,8 +317,10 @@ function AppLayout({ role }) {
     }, [user]);
 
     const handleLogout = () => {
-        logout();
-        navigate('/', { replace: true });
+        useUnsavedChangesStore.getState().confirmLeaveIfDirty(() => {
+            logout();
+            navigate('/', { replace: true });
+        });
     };
 
     const isActive = (targetRoute) => isNavigationItemActive(targetRoute, location.pathname, location.search);
@@ -337,8 +340,15 @@ function AppLayout({ role }) {
     }, []);
 
     const handleNavigate = (path) => {
-        navigate(path);
-        setMobileDrawerOpen(false);
+        const currentFullPath = `${location.pathname}${location.search || ''}`;
+        if (path === currentFullPath) {
+            setMobileDrawerOpen(false);
+            return;
+        }
+        useUnsavedChangesStore.getState().confirmLeaveIfDirty(() => {
+            navigate(path);
+            setMobileDrawerOpen(false);
+        });
     };
 
     const navProps = {
