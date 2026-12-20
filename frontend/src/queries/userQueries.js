@@ -85,7 +85,7 @@ export const useUserMutation = scope => {
         },
         onSuccess: async (_, { action, id }) => {
             if (action === 'resetPassword') return;
-            const keys = [queryKeys.users.lists(scope)];
+            const keys = [queryKeys.users.lists(scope), userKeys.programDirectors(scope)];
             if (action !== 'permissionGroups') keys.push(userKeys.counts(scope));
             if (id) keys.push(queryKeys.users.detail(scope, id));
             if (action === 'permissionGroups') keys.push(queryKeys.permissions.list(scope, { resource: 'groups' }));

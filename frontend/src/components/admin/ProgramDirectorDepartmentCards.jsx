@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Alert, Button, Modal, Select, Skeleton, Tag, message } from 'antd';
+import { Alert, Button, Modal, Select, Skeleton, Tag, Tooltip, message } from 'antd';
 import {
     BankOutlined,
     CheckCircleOutlined,
@@ -97,6 +97,13 @@ function ProgramDirectorDepartmentCards({ onUpdated }) {
                     {departments.map((item) => {
                         const director = item.currentDirector;
                         const isAssigned = Boolean(director);
+                        const eligibleCandidates = (item.candidates || []).filter((c) => c.id !== director?.id);
+                        const isActionDisabled = eligibleCandidates.length === 0;
+                        const disabledReason = isActionDisabled
+                            ? (isAssigned
+                                ? 'Chưa có giảng viên khác thuộc bộ môn này để thay thế'
+                                : 'Chưa có giảng viên thuộc bộ môn này — hãy thêm hoặc nhập danh sách giảng viên trước')
+                            : '';
 
                         return (
                             <div
@@ -169,16 +176,19 @@ function ProgramDirectorDepartmentCards({ onUpdated }) {
                                         </div>
                                     )}
 
-                                    <Button
-                                        type={isAssigned ? 'default' : 'primary'}
-                                        size="small"
-                                        icon={isAssigned ? <SwapOutlined /> : <UserAddOutlined />}
-                                        onClick={() => openAssignModal(item)}
-                                        disabled={!item.candidates?.length}
-                                        className="shrink-0"
-                                    >
-                                        {isAssigned ? 'Đổi GĐCT' : 'Bổ nhiệm GĐCT'}
-                                    </Button>
+                                    <Tooltip title={disabledReason}>
+                                        <span className="shrink-0">
+                                            <Button
+                                                type={isAssigned ? 'default' : 'primary'}
+                                                size="small"
+                                                icon={isAssigned ? <SwapOutlined /> : <UserAddOutlined />}
+                                                onClick={() => openAssignModal(item)}
+                                                disabled={isActionDisabled}
+                                            >
+                                                {isAssigned ? 'Đổi GĐCT' : 'Bổ nhiệm GĐCT'}
+                                            </Button>
+                                        </span>
+                                    </Tooltip>
                                 </div>
                             </div>
                         );
