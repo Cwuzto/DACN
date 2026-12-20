@@ -375,7 +375,6 @@ const createDepartmentHandoff = async ({
 
     const canonicalDepartment = normalizeLecturerDepartment(rawDepartment) || rawDepartment;
     const targetDeptKey = normalizeDeptKey(canonicalDepartment);
-    const isInstituteWideDirector = ['vien cong nghe so', 'vien cong nghe thong tin', 'vien cntt'].includes(targetDeptKey);
 
     let whereMilestone;
     if (milestoneKey === 'TOPIC_ASSIGNMENT') {
@@ -405,11 +404,9 @@ const createDepartmentHandoff = async ({
         },
     });
 
-    const readyCount = isInstituteWideDirector
-        ? (candidates || []).length
-        : (candidates || []).filter(
-            (reg) => resolveRegistrationDepartmentKey(reg) === targetDeptKey,
-        ).length;
+    const readyCount = (candidates || []).filter(
+        (reg) => resolveRegistrationDepartmentKey(reg) === targetDeptKey,
+    ).length;
 
     const createdAt = new Date();
     const directorName = actor.fullName || 'Giám đốc chương trình';

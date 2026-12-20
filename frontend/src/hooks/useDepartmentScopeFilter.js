@@ -83,18 +83,8 @@ export function isProgramDirectorUser(user) {
     return groups.includes('GIAM_DOC_CHUONG_TRINH') && Boolean(user?.department && String(user.department).trim());
 }
 
-export function isInstituteWideDepartment(value) {
-    const normalized = normalizeDepartmentName(value);
-    return (
-        normalized === 'vien cong nghe so' ||
-        normalized === 'vien cong nghe thong tin' ||
-        normalized === 'vien cntt'
-    );
-}
-
 export function doesDepartmentMatchScope({ itemDepartment, myDepartment, scopeMode }) {
     if (scopeMode !== 'MY_DEPARTMENT') return true;
-    if (isInstituteWideDepartment(myDepartment)) return true;
     const normalizedMine = normalizeDepartmentName(myDepartment);
     if (!normalizedMine) return true;
 
@@ -106,7 +96,6 @@ export function doesDepartmentMatchScope({ itemDepartment, myDepartment, scopeMo
 
 export function isDepartmentCrossScopeReadOnly({ itemDepartment, myDepartment, isProgramDirector }) {
     if (!isProgramDirector) return false;
-    if (isInstituteWideDepartment(myDepartment)) return false;
     const normalizedMine = normalizeDepartmentName(myDepartment);
     if (!normalizedMine) return false;
 
