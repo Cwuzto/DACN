@@ -56,7 +56,6 @@ import {
     isViewPermission,
     isActionPermission,
     isAliasPermission,
-    getCanonicalCode,
     getAliasCode,
     isStudentPermission,
 } from '../../config/permissionsConfig';
@@ -299,15 +298,6 @@ function PermissionGroupPage() {
         });
     };
 
-    const expandAllModules = () => {
-        const all = new Set((matrixData.modules || []).map((m) => m.module_name));
-        setOpenModules(all);
-    };
-
-    const collapseAllModules = () => {
-        setOpenModules(new Set());
-    };
-
     // Đặt lại ma trận về trạng thái ban đầu
     const handleResetMatrix = () => {
         const local = {};
@@ -427,13 +417,7 @@ function PermissionGroupPage() {
         };
     }, [matrixData, localMatrix, allFlatPermissions]);
 
-    // Handlers cho CRUD Groups (Tab 2)
-    const handleAdd = () => {
-        setEditingGroup(null);
-        form.resetFields();
-        setIsModalOpen(true);
-    };
-
+    // Handlers cho CRUD Groups (Tab 2 - chỉ đọc trong chế độ kiểm toán)
     const handleEdit = (record) => {
         setEditingGroup(record);
         form.setFieldsValue({
@@ -654,40 +638,9 @@ function PermissionGroupPage() {
                         >
                             Làm mới
                         </Button>
-                        {activeTab === 'MATRIX' && (
-                            <>
-                                {dirty && (
-                                    <Button
-                                        icon={<UndoOutlined />}
-                                        onClick={handleResetMatrix}
-                                    >
-                                        Khôi phục
-                                    </Button>
-                                )}
-                                <AuthorizedAction feature="permissions" action="manageGroups">
-                                    <Button
-                                        type="primary"
-                                        icon={<SaveOutlined />}
-                                        loading={savingMatrix}
-                                        disabled={!matrixQuery.data}
-                                        onClick={handleSaveMatrix}
-                                    >
-                                        {dirty ? 'Lưu thay đổi (*)' : 'Lưu thay đổi'}
-                                    </Button>
-                                </AuthorizedAction>
-                            </>
-                        )}
-                        {activeTab === 'GROUPS' && (
-                            <AuthorizedAction feature="permissions" action="manageGroups">
-                                <Button
-                                    type="primary"
-                                    icon={<PlusOutlined />}
-                                    onClick={handleAdd}
-                                >
-                                    Tạo nhóm vai trò mới
-                                </Button>
-                            </AuthorizedAction>
-                        )}
+                        <Tag color="blue" icon={<LockOutlined />} className="m-0 px-3 py-1 font-semibold">
+                            Chế độ chỉ xem (Kiểm toán)
+                        </Tag>
                     </>
                 }
             />
@@ -756,6 +709,17 @@ function PermissionGroupPage() {
                     }
                 />
             )}
+
+            {/* Thông báo chế độ chỉ xem */}
+            <div className="rounded-xl border border-sky-200 bg-sky-50/80 px-4 py-3 flex items-start gap-3 text-slate-800">
+                <LockOutlined className="text-sky-700 text-base mt-0.5 shrink-0" />
+                <div className="text-xs leading-relaxed">
+                    <div className="font-bold text-slate-900">Bảng phân quyền đang ở chế độ chỉ xem (kiểm toán)</div>
+                    <div className="text-slate-600 mt-0.5">
+                        Các nhóm vai trò chuẩn (Quản trị viên, Giám đốc chương trình, Thư ký, GVHD) đã được cố định theo quy chế. Để gán hoặc thay đổi vai trò của từng tài khoản, vui lòng thao tác tại trang Quản lý người dùng.
+                    </div>
+                </div>
+            </div>
 
             {/* Các thẻ nội dung phân quyền */}
             <Tabs
@@ -1026,7 +990,7 @@ function PermissionGroupPage() {
                                                                                 {/* Các ô Phân quyền của từng Vai trò */}
                                                                                 {(matrixData.roles || []).map((role) => {
                                                                                     const checked = localMatrix[role.id]?.has(perm.id) ?? false;
-                                                                                    const isCellDisabled = !canAssignAcademic && isProt;
+                                                                                    const isCellDisabled = true;
 
                                                                                     return (
                                                                                         <td
@@ -1038,11 +1002,7 @@ function PermissionGroupPage() {
                                                                                             }}
                                                                                         >
                                                                                             <Tooltip
-                                                                                                title={
-                                                                                                    isCellDisabled
-                                                                                                        ? `Bị khóa: Chức năng "${formatPermissionLabel(perm.label)}" thuộc quy chế chuyên môn học vụ, chỉ người có thẩm quyền mới được điều chỉnh.`
-                                                                                                        : `${role.name}: ${formatPermissionLabel(perm.label)} (${checked ? 'Đang cấp' : 'Chưa cấp'})`
-                                                                                                }
+                                                                                                title={`Chế độ chỉ xem: ${role.name} — ${formatPermissionLabel(perm.label)} (${checked ? 'Đang cấp' : 'Chưa cấp'})`}
                                                                                             >
                                                                                                 <button
                                                                                                     type="button"

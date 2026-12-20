@@ -85,13 +85,14 @@ export default function SecretaryDashboardView({
         [semesters]
     );
 
-    const bm02ReadyForDecisionCount = Number(data.bm02ReadyForDecisionCount ?? 0);
-    const decisionsMissingScanCount = Number(data.decisionsMissingScanCount ?? 0);
-    const eligibleDefensePendingDecisionCount = Number(data.eligibleDefensePendingDecisionCount ?? 0);
-    const hasDefenseEligibilityDecision = Boolean(data.hasDefenseEligibilityDecision);
-    const archivesPendingSecretaryCount = Number(data.archivesPendingSecretaryCount ?? 0);
-    const pendingExtensionsCount = Number(data.pendingExtensionsCount ?? 0);
-    const pendingAbsencesCount = Number(data.pendingAbsencesCount ?? 0);
+    const kpis = data.kpis || data;
+    const bm02ReadyForDecisionCount = Number(kpis.bm02ReadyForDecisionCount ?? 0);
+    const decisionsMissingScanCount = Number(kpis.decisionsMissingScanCount ?? 0);
+    const eligibleDefensePendingDecisionCount = Number(kpis.eligibleDefensePendingDecisionCount ?? 0);
+    const hasDefenseEligibilityDecision = Boolean(kpis.hasDefenseEligibilityDecision);
+    const archivesPendingSecretaryCount = Number(kpis.archivesPendingSecretaryCount ?? 0);
+    const pendingExtensionsCount = Number(kpis.pendingExtensionsCount ?? 0);
+    const pendingAbsencesCount = Number(kpis.pendingAbsencesCount ?? 0);
 
     const missingScanDecisions = Array.isArray(data.missingScanDecisions) ? data.missingScanDecisions : [];
     const recentHandoffs = Array.isArray(data.recentHandoffs) ? data.recentHandoffs : [];

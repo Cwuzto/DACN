@@ -200,26 +200,25 @@ test('permissions lazy-load groups independently of a failed catalog request', a
     expect(await screen.findByRole('alert')).toHaveTextContent('Danh mục quyền gián đoạn');
 });
 
-test('background matrix refresh preserves unsaved permission selections and collapsed modules', async () => {
+test('background matrix refresh preserves collapsed modules in read-only audit mode', async () => {
     mockPermissions();
     mount(PermissionGroupPage);
     await screen.findByText('Quản lý tài khoản thật');
-    await userEvent.click(screen.getByRole('button', { name: 'Quản trị: 0/1' }));
+    expect(screen.queryByRole('button', { name: /Lưu thay đổi/ })).not.toBeInTheDocument();
     await userEvent.click(screen.getByText('1 chức năng'));
     permissionService.getPermissionMatrix.mockResolvedValueOnce({ success: true, data: { ...matrix, roles: [{ ...matrix.roles[0], name: 'Tên cập nhật từ máy chủ' }] } });
     await userEvent.click(screen.getByRole('button', { name: /Làm mới/ }));
     await waitFor(() => expect(permissionService.getPermissionMatrix).toHaveBeenCalledTimes(2));
-    expect(screen.getByRole('button', { name: 'Tên cập nhật từ máy chủ: 1/1' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Tên cập nhật từ máy chủ: 0/1' })).toBeInTheDocument();
     expect(screen.queryByText('Quản lý tài khoản thật')).not.toBeInTheDocument();
-    expect(screen.getByText(/Bạn có thay đổi chưa lưu/)).toBeInTheDocument();
 });
 
-test('initial matrix failure cannot be saved as a valid empty matrix', async () => {
+test('initial matrix failure renders error alert without exposing save button', async () => {
     mockPermissions();
     permissionService.getPermissionMatrix.mockRejectedValue({ status: 500, message: 'Ma trận chưa tải được' });
     mount(PermissionGroupPage);
     expect(await screen.findByRole('alert')).toHaveTextContent('Ma trận chưa tải được');
-    expect(screen.getByRole('button', { name: /Lưu thay đổi/ })).toBeDisabled();
+    expect(screen.queryByRole('button', { name: /Lưu thay đổi/ })).not.toBeInTheDocument();
     expect(screen.queryByText('Tổng số vai trò')).not.toBeInTheDocument();
 });
 
@@ -276,23 +275,15 @@ test.each([{ groups: [] }, { groups: [{ id: 2, code: 'GVHD', name: 'Nhóm hướ
     expect(within(dialog).queryByRole('checkbox')).not.toBeInTheDocument();
 });
 
-test('matrix mutation invalidates owning matrix and group lists without fetching lazy catalog or unrelated resources', async () => {
+test('read-only matrix does not trigger bulkUpdatePermissionMatrix or fetch lazy catalog on refresh', async () => {
     mockPermissions();
     vi.spyOn(permissionService, 'bulkUpdatePermissionMatrix').mockResolvedValue({ success: true });
     mount(PermissionGroupPage);
     await screen.findByText('Quản lý tài khoản thật');
-    const scope = ['scope', 7, null];
-    const groupsKey = [...scope, 'permissions', 'list', { resource: 'groups' }];
-    const catalogKey = [...scope, 'permissions', 'list', { resource: 'catalog' }];
-    client.setQueryData(groupsKey, []);
-    client.setQueryData(catalogKey, []);
-    client.setQueryData(['unrelated'], 'keep');
-    await userEvent.click(screen.getByRole('button', { name: 'Quản trị: 0/1' }));
-    await userEvent.click(screen.getByRole('button', { name: /Lưu thay đổi \(\*\)/ }));
-    await waitFor(() => expect(permissionService.bulkUpdatePermissionMatrix).toHaveBeenCalledWith([{ role_id: 1, permission_ids: [10] }]));
+    expect(screen.getByText(/Chế độ chỉ xem/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Lưu thay đổi/ })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: /Làm mới/ }));
     await waitFor(() => expect(permissionService.getPermissionMatrix).toHaveBeenCalledTimes(2));
-    expect(client.getQueryState(groupsKey).isInvalidated).toBe(true);
-    expect(client.getQueryState(catalogKey).isInvalidated).toBe(false);
-    expect(client.getQueryState(['unrelated']).isInvalidated).toBe(false);
+    expect(permissionService.bulkUpdatePermissionMatrix).not.toHaveBeenCalled();
     expect(permissionService.listPermissions).not.toHaveBeenCalled();
 });
