@@ -3,6 +3,7 @@ const { validatePlannedQuotaSweep, calculateMentorPeakWorkload } = require('../u
 const { getDefaultSemester } = require('../utils/semesterResolver');
 const { safeNotify, safeNotifyMany } = require('../services/notificationService');
 const { fetchMentorWorkloadRegistrations } = require('../services/advisorAssignmentService');
+const { buildAcademicLecturerWhere } = require('../auth/lecturerFilter');
 
 const INACTIVE_REGISTRATION_STATUSES = [
     'PENDING',
@@ -884,12 +885,9 @@ const getAvailableLecturers = async (req, res, next) => {
             return res.status(404).json({ success: false, message: 'Đợt đồ án không tồn tại.' });
         }
 
-        // 1. All active lecturers
+        // 1. All active academic lecturers (excluding THU_KY)
         const allLecturers = await prisma.user.findMany({
-            where: {
-                role: 'LECTURER',
-                isActive: true,
-            },
+            where: buildAcademicLecturerWhere(),
             select: {
                 id: true,
                 fullName: true,

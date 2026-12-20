@@ -52,6 +52,7 @@ import PageHeader from '../../components/common/PageHeader';
 import ExcelImportModal from '../../components/common/ExcelImportModal';
 import AuthorizedAction from '../../components/common/AuthorizedAction';
 import { canPerformFeatureAction } from '../../auth/policyEvaluator';
+import ProgramDirectorDepartmentCards from '../../components/admin/ProgramDirectorDepartmentCards';
 import { LECTURER_DEPARTMENT_OPTIONS, STUDENT_MAJOR_OPTIONS } from '../../constants/academicUnits';
 import useMobileViewport from '../../hooks/useMobileViewport';
 
@@ -732,6 +733,14 @@ function UserManagementPage() {
             </div>
 
             </QueryPanel>
+            {(canManageUser || canAssignGroups) && (
+                <ProgramDirectorDepartmentCards
+                    onUpdated={() => {
+                        usersQuery.refetch();
+                        countsQuery.refetch();
+                    }}
+                />
+            )}
             {/* Faceted Filter Toolbar & Data Table Container */}
             <div className="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-4 lg:p-5 space-y-4">
                 {/* Segmented Role Tabs with Counters */}

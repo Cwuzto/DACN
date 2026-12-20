@@ -1,6 +1,7 @@
 const prisma = require('../config/database');
 const { MAX_STUDENTS_PER_OUTLINE_COUNCIL } = require('../constants/councilLimits');
 const { notifyCouncilMembersAssigned } = require('./councilNotificationHelper');
+const { buildAcademicLecturerWhere } = require('../auth/lecturerFilter');
 
 const OUTLINE_COUNCIL_NAME_PREFIX = 'Hội đồng Xét duyệt Đề cương';
 const OUTLINE_COUNCIL_REGEX = /^Hội đồng Xét duyệt Đề cương\s+(\d+)$/i;
@@ -151,7 +152,7 @@ const previewAutoOutlineCouncilSetup = async (semesterId, dbOrOptions = prisma, 
 
     // Fetch active lecturers
     const lecturers = await db.user.findMany({
-        where: { role: 'LECTURER', isActive: true },
+        where: buildAcademicLecturerWhere(),
         select: { id: true, fullName: true },
     });
 
@@ -338,14 +339,12 @@ const runAutoOutlineCouncilSetupForSemester = async (semesterId, options = {}, d
                     throw error;
                 }
 
-                // Validate all 3 members are active LECTURER users
+                // Validate all 3 members are active academic LECTURER users (excluding THU_KY)
                 if (tx.user?.findMany) {
                     const validLecturers = await tx.user.findMany({
-                        where: {
+                        where: buildAcademicLecturerWhere({
                             id: { in: Array.from(uniqueLecturers) },
-                            role: 'LECTURER',
-                            isActive: true,
-                        },
+                        }),
                         select: { id: true },
                     });
                     if (validLecturers.length !== 3) {
@@ -572,7 +571,7 @@ const runAutoOutlineCouncilSetupForSemester = async (semesterId, options = {}, d
 
             // Fetch active lecturers
             const lecturers = await tx.user.findMany({
-                where: { role: 'LECTURER', isActive: true },
+                where: buildAcademicLecturerWhere(),
                 select: { id: true, fullName: true, code: true },
             });
 

@@ -1,5 +1,6 @@
 const prisma = require('../config/database');
-const { normalizeLecturerDepartment } = require('../constants/academicUnits');
+const { normalizeLecturerDepartment, resolveDepartmentForMajor } = require('../constants/academicUnits');
+const { buildAcademicLecturerWhere } = require('../auth/lecturerFilter');
 
 const ACTIVE_SEMESTER_STATUSES = ['REGISTRATION', 'ONGOING', 'DEFENSE'];
 
@@ -215,19 +216,30 @@ const resolveRadarSemester = async (semesterIdParam, db = prisma) => {
     });
 };
 
-const resolveRegistrationDepartment = (reg) => (
-    reg?.topic?.mentor?.department
-    || reg?.topic?.proposedBy?.department
-    || reg?.student?.department
-    || reg?.student?.studentProfile?.major
-    || null
-);
+const resolveRegistrationDepartment = (reg) => {
+    const raw = (
+        reg?.topic?.mentor?.department
+        || reg?.topic?.proposedBy?.department
+        || reg?.student?.department
+        || reg?.student?.studentProfile?.major
+        || null
+    );
+    if (!raw) return null;
+    if (reg?.topic?.mentor?.department || reg?.topic?.proposedBy?.department) {
+        return normalizeLecturerDepartment(raw) || raw;
+    }
+    return resolveDepartmentForMajor(raw) || raw;
+};
 
-const resolveEnrollmentDepartment = (enrollment) => (
-    enrollment?.student?.department
-    || enrollment?.student?.studentProfile?.major
-    || null
-);
+const resolveEnrollmentDepartment = (enrollment) => {
+    const raw = (
+        enrollment?.student?.department
+        || enrollment?.student?.studentProfile?.major
+        || null
+    );
+    if (!raw) return null;
+    return resolveDepartmentForMajor(raw) || raw;
+};
 
 const hasBm03WarningConclusion = (finalConclusion) => {
     if (!finalConclusion || typeof finalConclusion !== 'string') return false;
@@ -284,17 +296,7 @@ const getProgramDirectorRadar = async ({ semesterId, scopeMode, user, db = prism
 
     const [lecturers, lecturerAssignments, registrations, activeEnrollments] = await Promise.all([
         db.user.findMany({
-            where: {
-                role: 'LECTURER',
-                isActive: true,
-                // Tài khoản Thư ký thuần (chỉ nhóm THU_KY, không kiêm GVHD) không tính vào tải GVHD
-                NOT: {
-                    AND: [
-                        { permissionGroups: { some: { permissionGroup: { code: 'THU_KY' } } } },
-                        { permissionGroups: { none: { permissionGroup: { code: 'GVHD' } } } },
-                    ],
-                },
-            },
+            where: buildAcademicLecturerWhere(),
             select: {
                 id: true,
                 code: true,

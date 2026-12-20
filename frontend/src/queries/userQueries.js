@@ -10,6 +10,7 @@ export const userKeys = {
     counts: scope => [...queryKeys.users.all(scope), 'counts'],
     permissions: (scope, id) => [...queryKeys.users.detail(scope, id), 'permissions'],
     publicLecturers: (scope) => [...queryKeys.users.all(scope), 'public-lecturers'],
+    programDirectors: (scope) => [...queryKeys.users.all(scope), 'program-directors'],
     currentUser: (scope) => [...queryKeys.users.detail(scope, 'me')],
 };
 export const useUsers = (scope, filters, enabled = true) => useQuery({
@@ -44,6 +45,28 @@ export const useUserPermissions = (scope, id) => useQuery({
     queryFn: async () => requireSuccess(await userService.getUserPermissions(id)).data,
     enabled: Boolean(id),
 });
+
+export const useDepartmentProgramDirectors = (scope, enabled = true) => useQuery({
+    queryKey: userKeys.programDirectors(scope),
+    queryFn: async () => requireSuccess(await userService.getDepartmentProgramDirectors()).data || [],
+    enabled,
+});
+
+export const useAssignDepartmentProgramDirector = (scope) => {
+    const client = useQueryClient();
+    return useMutation({
+        mutationFn: async (payload) => requireSuccess(await userService.assignDepartmentProgramDirector(payload)),
+        onSuccess: async () => {
+            await Promise.all([
+                client.invalidateQueries({ queryKey: userKeys.programDirectors(scope) }),
+                client.invalidateQueries({ queryKey: queryKeys.users.lists(scope) }),
+                client.invalidateQueries({ queryKey: userKeys.counts(scope) }),
+                client.invalidateQueries({ queryKey: queryKeys.permissions.list(scope, { resource: 'groups' }) }),
+            ]);
+            broadcastPermissionsUpdated({ reason: 'department_program_director_assigned' });
+        },
+    });
+};
 
 export const useUserMutation = scope => {
     const client = useQueryClient();

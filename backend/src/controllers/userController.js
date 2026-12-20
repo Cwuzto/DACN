@@ -6,7 +6,13 @@ const { COMPLETED_GRADUATION_STATUSES } = require('../utils/studentAccountRestri
 const { getMentorMaxSlots } = require('../constants/mentorCapacity');
 const { validateStudentPayload, normalizeStudentPayload } = require('../services/studentProfileService');
 const { normalizeExpertiseAreas } = require('../services/lecturerExpertiseService');
-const { normalizeLecturerDepartment } = require('../constants/academicUnits');
+const {
+    LECTURER_DEPARTMENTS,
+    DEPARTMENT_MAJORS_MAP,
+    normalizeLecturerDepartment,
+} = require('../constants/academicUnits');
+const { invalidatePermissions } = require('../services/permissionInvalidationService');
+const { buildAcademicLecturerWhere } = require('../auth/lecturerFilter');
 const { hasAnyCapability } = require('../auth/capabilityResolver');
 const { PERMISSIONS } = require('../constants/permissions');
 const { assertUniqueProgramDirectorPerDepartment } = require('../services/permissionService');
@@ -1840,16 +1846,7 @@ const exportUsersExcel = async (req, res, next) => {
 const getPublicLecturers = async (req, res, next) => {
     try {
         const { search, department } = req.query;
-        const where = {
-            role: 'LECTURER',
-            isActive: true,
-            NOT: {
-                AND: [
-                    { permissionGroups: { some: { permissionGroup: { code: 'THU_KY' } } } },
-                    { permissionGroups: { none: { permissionGroup: { code: 'GVHD' } } } },
-                ],
-            },
-        };
+        const where = buildAcademicLecturerWhere();
 
         if (department && department !== 'ALL') {
             where.department = { contains: department, mode: 'insensitive' };
@@ -1904,10 +1901,214 @@ const getPublicLecturers = async (req, res, next) => {
     }
 };
 
+const getDepartmentProgramDirectors = async (req, res, next) => {
+    try {
+        const lecturers = await prisma.user.findMany({
+            where: buildAcademicLecturerWhere(),
+            select: {
+                id: true,
+                code: true,
+                fullName: true,
+                email: true,
+                department: true,
+                academicTitle: true,
+                permissionGroups: {
+                    select: {
+                        permissionGroup: {
+                            select: { code: true },
+                        },
+                    },
+                },
+            },
+            orderBy: { fullName: 'asc' },
+        });
+
+        const data = LECTURER_DEPARTMENTS.map((department) => {
+            const deptLecturers = lecturers.filter(
+                (lec) => normalizeLecturerDepartment(lec.department) === department
+            );
+
+            const formatLecturer = (lec) => ({
+                id: lec.id,
+                code: lec.code,
+                fullName: lec.fullName,
+                email: lec.email,
+                department,
+                academicTitle: lec.academicTitle || null,
+            });
+
+            const currentDirectorRaw = deptLecturers.find((lec) =>
+                (lec.permissionGroups || []).some(
+                    (pg) => pg?.permissionGroup?.code === 'GIAM_DOC_CHUONG_TRINH'
+                )
+            );
+
+            return {
+                department,
+                majors: DEPARTMENT_MAJORS_MAP[department] || [],
+                currentDirector: currentDirectorRaw ? formatLecturer(currentDirectorRaw) : null,
+                candidates: deptLecturers.map(formatLecturer),
+            };
+        });
+
+        res.json({ success: true, data });
+    } catch (error) {
+        next(error);
+    }
+};
+
+const assignDepartmentProgramDirector = async (req, res, next) => {
+    try {
+        const canonicalDepartment = normalizeLecturerDepartment(req.body?.department);
+        if (!canonicalDepartment) {
+            return res.status(400).json({
+                success: false,
+                message: `Bộ môn không hợp lệ. Chỉ chấp nhận: ${LECTURER_DEPARTMENTS.join(', ')}.`,
+            });
+        }
+
+        const lecturerId = Number.parseInt(req.body?.lecturerId, 10);
+        if (!Number.isInteger(lecturerId) || lecturerId <= 0) {
+            return res.status(400).json({
+                success: false,
+                message: 'Vui lòng chọn giảng viên hợp lệ để bổ nhiệm.',
+            });
+        }
+
+        const targetLecturer = await prisma.user.findFirst({
+            where: buildAcademicLecturerWhere({ id: lecturerId }),
+            select: {
+                id: true,
+                code: true,
+                fullName: true,
+                email: true,
+                department: true,
+            },
+        });
+
+        if (!targetLecturer) {
+            return res.status(404).json({
+                success: false,
+                message: 'Không tìm thấy giảng viên học thuật đang hoạt động (tài khoản Thư ký không thể làm Giám đốc chương trình).',
+            });
+        }
+
+        if (normalizeLecturerDepartment(targetLecturer.department) !== canonicalDepartment) {
+            return res.status(400).json({
+                success: false,
+                message: `Giảng viên ${targetLecturer.fullName} không thuộc bộ môn ${canonicalDepartment}.`,
+            });
+        }
+
+        const result = await prisma.$transaction(async (tx) => {
+            const [gdctGroup, gvhdGroup] = await Promise.all([
+                tx.permissionGroup.findUnique({ where: { code: 'GIAM_DOC_CHUONG_TRINH' } }),
+                tx.permissionGroup.findUnique({ where: { code: 'GVHD' } }),
+            ]);
+
+            if (!gdctGroup) {
+                const err = new Error('Chưa cấu hình nhóm quyền GIAM_DOC_CHUONG_TRINH trong hệ thống.');
+                err.statusCode = 500;
+                throw err;
+            }
+
+            const existingDirectorsInSystem = await tx.user.findMany({
+                where: {
+                    role: 'LECTURER',
+                    id: { not: lecturerId },
+                    permissionGroups: {
+                        some: {
+                            permissionGroup: { code: 'GIAM_DOC_CHUONG_TRINH' },
+                        },
+                    },
+                },
+                select: {
+                    id: true,
+                    code: true,
+                    fullName: true,
+                    email: true,
+                    department: true,
+                },
+            });
+
+            const previousDirectors = existingDirectorsInSystem.filter(
+                (dir) => normalizeLecturerDepartment(dir.department) === canonicalDepartment
+            );
+
+            for (const prev of previousDirectors) {
+                await tx.userPermissionGroup.deleteMany({
+                    where: {
+                        userId: prev.id,
+                        permissionGroupId: gdctGroup.id,
+                    },
+                });
+                if (gvhdGroup) {
+                    const hasGvhd = await tx.userPermissionGroup.findFirst({
+                        where: { userId: prev.id, permissionGroupId: gvhdGroup.id },
+                    });
+                    if (!hasGvhd) {
+                        await tx.userPermissionGroup.create({
+                            data: { userId: prev.id, permissionGroupId: gvhdGroup.id },
+                        });
+                    }
+                }
+            }
+
+            const hasGdctAlready = await tx.userPermissionGroup.findFirst({
+                where: { userId: lecturerId, permissionGroupId: gdctGroup.id },
+            });
+            if (!hasGdctAlready) {
+                await tx.userPermissionGroup.create({
+                    data: { userId: lecturerId, permissionGroupId: gdctGroup.id },
+                });
+            }
+
+            if (gvhdGroup) {
+                await tx.userPermissionGroup.deleteMany({
+                    where: {
+                        userId: lecturerId,
+                        permissionGroupId: gvhdGroup.id,
+                    },
+                });
+            }
+
+            const affectedUserIds = [...previousDirectors.map((d) => d.id), lecturerId];
+            await invalidatePermissions({
+                userIds: affectedUserIds,
+                actor: req.user,
+                reason: `Bổ nhiệm GĐCT bộ môn ${canonicalDepartment}`,
+                tx,
+            });
+
+            return {
+                department: canonicalDepartment,
+                previousDirector: previousDirectors[0] || null,
+                newDirector: {
+                    id: targetLecturer.id,
+                    code: targetLecturer.code,
+                    fullName: targetLecturer.fullName,
+                    email: targetLecturer.email,
+                    department: canonicalDepartment,
+                },
+            };
+        });
+
+        res.json({
+            success: true,
+            message: `Đã bổ nhiệm ${result.newDirector.fullName} làm Giám đốc chương trình bộ môn ${canonicalDepartment}.`,
+            data: result,
+        });
+    } catch (error) {
+        next(error);
+    }
+};
+
 module.exports = {
     getAllUsers,
     getUserById,
     getPublicLecturers,
+    getDepartmentProgramDirectors,
+    assignDepartmentProgramDirector,
     createUser,
     updateUser,
     toggleActive,

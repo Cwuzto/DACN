@@ -5,6 +5,7 @@ const {
     assertMentorCapacity,
 } = require('../constants/mentorCapacity');
 const { calculateMentorPeakWorkload, formatWorkloadExceededMessage } = require('../utils/workloadSweep');
+const { buildAcademicLecturerWhere } = require('../auth/lecturerFilter');
 
 const VIETNAM_UTC_OFFSET_MS = 7 * 60 * 60 * 1000;
 const DEFAULT_ASSIGNED_REGISTRATION_DAYS = 5;
@@ -711,9 +712,9 @@ const commitAdvisorAssignments = async (db, {
             );
         }
 
-        // Validate mentors are active LECTURERs assigned to this semester
+        // Validate mentors are active academic LECTURERs (excluding THU_KY)
         const mentors = await tx.user.findMany({
-            where: { id: { in: mentorIds }, role: 'LECTURER', isActive: true },
+            where: buildAcademicLecturerWhere({ id: { in: mentorIds } }),
             select: { id: true, fullName: true, code: true },
         });
         const validMentorMap = new Map(mentors.map((m) => [m.id, m]));

@@ -78,6 +78,22 @@ const userService = {
         }
     },
 
+    getDepartmentProgramDirectors: async () => {
+        try {
+            return await api.get('/users/program-directors');
+        } catch (error) {
+            throw wrapServiceError(error, 'Lỗi khi tải danh sách Giám đốc chương trình theo bộ môn');
+        }
+    },
+
+    assignDepartmentProgramDirector: async ({ department, lecturerId }) => {
+        try {
+            return await api.put('/users/program-directors', { department, lecturerId });
+        } catch (error) {
+            throw wrapServiceError(error, 'Lỗi khi bổ nhiệm Giám đốc chương trình');
+        }
+    },
+
     downloadTemplate: async (role = 'STUDENT') => {
         try {
             const raw = await api.get('/users/template', {

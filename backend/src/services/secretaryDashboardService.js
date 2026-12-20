@@ -1,5 +1,5 @@
 const prisma = require('../config/database');
-const { normalizeLecturerDepartment } = require('../constants/academicUnits');
+const { normalizeLecturerDepartment, resolveDepartmentForMajor } = require('../constants/academicUnits');
 const { auditLog } = require('./auditLogService');
 const { safeNotifyMany } = require('./notificationService');
 
@@ -77,7 +77,7 @@ const buildGraduationReadyWhere = (semesterId) => ({
 
 const normalizeDeptKey = (value) => {
     if (typeof value !== 'string') return null;
-    const canonical = normalizeLecturerDepartment(value);
+    const canonical = normalizeLecturerDepartment(value) || resolveDepartmentForMajor(value);
     if (canonical) return canonical.toLocaleLowerCase('vi-VN');
     const cleaned = value.trim().replace(/\s+/g, ' ').toLocaleLowerCase('vi-VN');
     return cleaned || null;

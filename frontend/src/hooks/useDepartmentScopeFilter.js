@@ -83,12 +83,25 @@ export function isProgramDirectorUser(user) {
     return groups.includes('GIAM_DOC_CHUONG_TRINH') && Boolean(user?.department && String(user.department).trim());
 }
 
+const STUDENT_MAJOR_TO_DEPARTMENT_KEY = {
+    'tri tue nhan tao': 'cong nghe thong tin',
+    'cong nghe thong tin': 'cong nghe thong tin',
+    'ky thuat phan mem': 'he thong thong tin',
+    'he thong thong tin': 'he thong thong tin',
+};
+
+const resolveDepartmentScopeKey = (value) => {
+    const normalized = normalizeDepartmentName(value);
+    if (!normalized) return '';
+    return STUDENT_MAJOR_TO_DEPARTMENT_KEY[normalized] || normalized;
+};
+
 export function doesDepartmentMatchScope({ itemDepartment, myDepartment, scopeMode }) {
     if (scopeMode !== 'MY_DEPARTMENT') return true;
-    const normalizedMine = normalizeDepartmentName(myDepartment);
+    const normalizedMine = resolveDepartmentScopeKey(myDepartment);
     if (!normalizedMine) return true;
 
-    const normalizedItem = normalizeDepartmentName(itemDepartment);
+    const normalizedItem = resolveDepartmentScopeKey(itemDepartment);
     if (!normalizedItem) return true;
 
     return normalizedItem === normalizedMine;
@@ -96,10 +109,10 @@ export function doesDepartmentMatchScope({ itemDepartment, myDepartment, scopeMo
 
 export function isDepartmentCrossScopeReadOnly({ itemDepartment, myDepartment, isProgramDirector }) {
     if (!isProgramDirector) return false;
-    const normalizedMine = normalizeDepartmentName(myDepartment);
+    const normalizedMine = resolveDepartmentScopeKey(myDepartment);
     if (!normalizedMine) return false;
 
-    const normalizedItem = normalizeDepartmentName(itemDepartment);
+    const normalizedItem = resolveDepartmentScopeKey(itemDepartment);
     if (!normalizedItem) return false;
 
     return normalizedItem !== normalizedMine;

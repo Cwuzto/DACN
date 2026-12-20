@@ -13,6 +13,18 @@ router.get('/template', authorizePermission(PERMISSIONS.USER_IMPORT), userContro
 router.post('/import-excel', authorizePermission(PERMISSIONS.USER_IMPORT), userController.importUsersExcel);
 router.get('/export-excel', authorizePermission(PERMISSIONS.USER_IMPORT), userController.exportUsersExcel);
 
+// Program Director per-department atomic assignment
+router.get(
+    '/program-directors',
+    authorizePermission(PERMISSIONS.USER_MANAGE, PERMISSIONS.PERMISSION_GROUP_MANAGE, PERMISSIONS.PERMISSION_ASSIGN_ACADEMIC),
+    userController.getDepartmentProgramDirectors
+);
+router.put(
+    '/program-directors',
+    authorizePermission(PERMISSIONS.USER_MANAGE, PERMISSIONS.PERMISSION_GROUP_MANAGE, PERMISSIONS.PERMISSION_ASSIGN_ACADEMIC),
+    userController.assignDepartmentProgramDirector
+);
+
 // CRUD
 router.get(
     '/',

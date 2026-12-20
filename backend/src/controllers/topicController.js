@@ -13,6 +13,7 @@ const { hasCompletedGraduationProject, STUDENT_RESTRICTION_MESSAGE } = require('
 const { getDefaultSemester } = require('../utils/semesterResolver');
 const { hasAnyCapability } = require('../auth/capabilityResolver');
 const { PERMISSIONS } = require('../constants/permissions');
+const { buildAcademicLecturerWhere } = require('../auth/lecturerFilter');
 const { resolveStudentRegistrationAccess } = require('../services/advisorAssignmentService');
 
 const TOPIC_STATUS_VALUES = ['DRAFT', 'PENDING', 'APPROVED', 'REJECTED', 'CANCELLED'];
@@ -1065,16 +1066,7 @@ const getMentorCapacity = async (req, res, next) => {
 const getAvailableMentors = async (req, res, next) => {
     try {
         const { semesterId, projectCatalogId } = req?.query || {};
-        const where = {
-            role: 'LECTURER',
-            isActive: true,
-            NOT: {
-                AND: [
-                    { permissionGroups: { some: { permissionGroup: { code: 'THU_KY' } } } },
-                    { permissionGroups: { none: { permissionGroup: { code: 'GVHD' } } } },
-                ],
-            },
-        };
+        const where = buildAcademicLecturerWhere();
 
         const semesterIdInt = semesterId !== undefined && semesterId !== null && semesterId !== ''
             ? parseInt(semesterId, 10)

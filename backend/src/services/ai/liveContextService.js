@@ -10,6 +10,7 @@
  */
 
 const prisma = require('../../config/database');
+const { buildAcademicLecturerWhere } = require('../../auth/lecturerFilter');
 
 const INSTITUTIONAL_CACHE_TTL_MS = 5 * 60 * 1000; // 5 minutes
 const PERSONAL_CACHE_TTL_MS = 45 * 1000; // 45 seconds
@@ -342,13 +343,12 @@ async function fetchLecturers(activeSemester) {
   try {
     if (activeSemester?.id) {
       const semesterLecturers = await prisma.user.findMany({
-        where: {
-          role: 'LECTURER',
+        where: buildAcademicLecturerWhere({
           OR: [
             { mentoredTopics: { some: { semesterId: activeSemester.id } } },
             { proposedTopics: { some: { semesterId: activeSemester.id } } },
           ],
-        },
+        }),
         select: {
           id: true,
           fullName: true,
@@ -366,9 +366,7 @@ async function fetchLecturers(activeSemester) {
     }
 
     const activeLecturers = await prisma.user.findMany({
-      where: {
-        role: 'LECTURER',
-      },
+      where: buildAcademicLecturerWhere(),
       select: {
         id: true,
         fullName: true,

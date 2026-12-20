@@ -29,7 +29,7 @@ test('normalizeDepartmentName canonicalizes Vietnamese diacritics, prefixes, and
     assert.equal(normalizeDepartmentName(undefined), '');
 });
 
-test('doesDepartmentMatchScope filters strictly in MY_DEPARTMENT mode and allows all in ALL mode', () => {
+test('doesDepartmentMatchScope maps 4 student majors into 2 GDCT departments and allows all in ALL mode', () => {
     assert.equal(
         doesDepartmentMatchScope({
             itemDepartment: 'CNTT',
@@ -40,8 +40,32 @@ test('doesDepartmentMatchScope filters strictly in MY_DEPARTMENT mode and allows
     );
     assert.equal(
         doesDepartmentMatchScope({
+            itemDepartment: 'Trí Tuệ Nhân Tạo',
+            myDepartment: 'Công Nghệ Thông Tin',
+            scopeMode: 'MY_DEPARTMENT',
+        }),
+        true
+    );
+    assert.equal(
+        doesDepartmentMatchScope({
+            itemDepartment: 'Kỹ thuật phần mềm',
+            myDepartment: 'Hệ thống Thông tin',
+            scopeMode: 'MY_DEPARTMENT',
+        }),
+        true
+    );
+    assert.equal(
+        doesDepartmentMatchScope({
             itemDepartment: 'Kỹ thuật phần mềm',
             myDepartment: 'Công Nghệ Thông Tin',
+            scopeMode: 'MY_DEPARTMENT',
+        }),
+        false
+    );
+    assert.equal(
+        doesDepartmentMatchScope({
+            itemDepartment: 'Trí Tuệ Nhân Tạo',
+            myDepartment: 'Hệ thống Thông tin',
             scopeMode: 'MY_DEPARTMENT',
         }),
         false
@@ -77,8 +101,32 @@ test('isDepartmentCrossScopeReadOnly flags only cross-department items for Progr
     );
     assert.equal(
         isDepartmentCrossScopeReadOnly({
+            itemDepartment: 'Trí Tuệ Nhân Tạo',
+            myDepartment: 'Công Nghệ Thông Tin',
+            isProgramDirector: true,
+        }),
+        false
+    );
+    assert.equal(
+        isDepartmentCrossScopeReadOnly({
+            itemDepartment: 'KTPM',
+            myDepartment: 'Hệ thống Thông tin',
+            isProgramDirector: true,
+        }),
+        false
+    );
+    assert.equal(
+        isDepartmentCrossScopeReadOnly({
             itemDepartment: 'KTPM',
             myDepartment: 'Công Nghệ Thông Tin',
+            isProgramDirector: true,
+        }),
+        true
+    );
+    assert.equal(
+        isDepartmentCrossScopeReadOnly({
+            itemDepartment: 'Trí Tuệ Nhân Tạo',
+            myDepartment: 'Hệ thống Thông tin',
             isProgramDirector: true,
         }),
         true

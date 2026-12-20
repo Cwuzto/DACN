@@ -7,6 +7,7 @@ const prisma = require('../config/database');
 const { getEligibleDefenseRegistrations } = require('./defenseCouncilEligibilityService');
 const { getAcceptedExpertise } = require('./topicExpertiseService');
 const { normalizeExpertiseAreas } = require('./lecturerExpertiseService');
+const { buildAcademicLecturerWhere } = require('../auth/lecturerFilter');
 
 const MAX_COUNCIL_CAPACITY = 30;
 const DEFAULT_TARGET_SIZE = 22;
@@ -593,10 +594,7 @@ async function buildDefenseCouncilPlan(
 
     // 5. Đọc danh sách giảng viên khả dụng
     const allLecturers = await db.user.findMany({
-        where: {
-            role: 'LECTURER',
-            isActive: true,
-        },
+        where: buildAcademicLecturerWhere(),
         select: {
             id: true,
             fullName: true,
