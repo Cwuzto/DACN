@@ -2059,6 +2059,9 @@
  color: #0F172A;
  border: 1px solid #D5DEE8;
  border-radius: 8px;
+ font-size: 14px;
+ line-height: 1.45;
+ padding: 8px 12px;
  transition: all 0.15s ease;
  }
  [data-od-id="view-rubric"] .input-field::placeholder {
@@ -2086,6 +2089,8 @@
  color: #1E3A5F;
  border: 1px solid #BFDBFE;
  border-radius: 8px;
+ font-size: 14.5px;
+ height: 34px;
  transition: all 0.15s ease;
  }
  [data-od-id="view-rubric"] .rubric-score-input:hover:not(:disabled) {
@@ -2117,6 +2122,7 @@
  }
  [data-od-id="view-rubric"] label {
  color: #334155 !important;
+ font-size: 13px;
  }
 
  @media (max-width: 640px) {
