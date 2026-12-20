@@ -1262,22 +1262,13 @@ function UserManagementPage() {
                             </div>
                         </>
                     ) : selectedRole === 'SECRETARY' ? (
-                        <>
-                            <Form.Item
-                                label="Số điện thoại"
-                                name="phone"
-                                rules={[{ required: true, message: 'Vui lòng nhập số điện thoại!' }]}
-                            >
-                                <Input placeholder="Nhập số điện thoại liên hệ" />
-                            </Form.Item>
-                            <Alert
-                                type="info"
-                                showIcon
-                                message="Tài khoản Thư ký Học vụ"
-                                description="Tài khoản thuộc Viện Công nghệ Số, được tự động gán nhóm quyền Thư ký (THU_KY) và tách biệt hoàn toàn với Giảng viên hướng dẫn."
-                                className="mb-2"
-                            />
-                        </>
+                        <Form.Item
+                            label="Số điện thoại"
+                            name="phone"
+                            rules={[{ required: true, message: 'Vui lòng nhập số điện thoại!' }]}
+                        >
+                            <Input placeholder="Nhập số điện thoại liên hệ" />
+                        </Form.Item>
                     ) : (
                         <>
                             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
