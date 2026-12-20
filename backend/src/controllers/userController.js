@@ -12,7 +12,7 @@ const {
     normalizeLecturerDepartment,
 } = require('../constants/academicUnits');
 const { invalidatePermissions } = require('../services/permissionInvalidationService');
-const { buildAcademicLecturerWhere } = require('../auth/lecturerFilter');
+const { buildAcademicLecturerWhere, EXCLUDE_SECRETARY_WHERE } = require('../auth/lecturerFilter');
 const { hasAnyCapability } = require('../auth/capabilityResolver');
 const { PERMISSIONS } = require('../constants/permissions');
 const { assertUniqueProgramDirectorPerDepartment } = require('../services/permissionService');
@@ -105,7 +105,7 @@ const getAllUsers = async (req, res, next) => {
         const conditions = [];
 
         if (!hasFullUserRead) {
-            conditions.push({ role: 'LECTURER' }, { isActive: true });
+            conditions.push({ role: 'LECTURER' }, { isActive: true }, EXCLUDE_SECRETARY_WHERE);
         } else {
             if (role === 'ADMIN') {
                 conditions.push({
@@ -122,6 +122,8 @@ const getAllUsers = async (req, res, next) => {
                         },
                     ],
                 });
+            } else if (role === 'LECTURER') {
+                conditions.push({ role: 'LECTURER' }, EXCLUDE_SECRETARY_WHERE);
             } else if (role) {
                 conditions.push({ role });
             }

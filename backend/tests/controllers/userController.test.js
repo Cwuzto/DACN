@@ -690,7 +690,21 @@ describe('H10 & H3 security guards in userController', () => {
 
         const callArg = mockPrisma.user.findMany.mock.calls[0][0];
         expect(callArg.take).toBe(100);
-        expect(callArg.where).toEqual({ AND: [{ role: 'LECTURER' }, { isActive: true }] });
+        expect(callArg.where).toEqual({
+            AND: [
+                { role: 'LECTURER' },
+                { isActive: true },
+                {
+                    NOT: {
+                        permissionGroups: {
+                            some: {
+                                permissionGroup: { code: 'THU_KY' },
+                            },
+                        },
+                    },
+                },
+            ],
+        });
         expect(callArg.select.phone).toBeUndefined();
         expect(callArg.select.studentProfile).toBeUndefined();
         expect(callArg.select.permissionGroups).toBeUndefined();
