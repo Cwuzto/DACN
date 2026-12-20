@@ -2041,63 +2041,82 @@
  border-bottom: none;
  }
 
- /* High-contrast scope for Rubric Configuration page */
+ /* High-contrast Academic Navy & Soft Paper scope for Rubric Configuration page */
  [data-od-id="view-rubric"] .rubric-admin-group {
  background: #FFFFFF;
- border: 1.5px solid #94A3B8;
- box-shadow: 0 2px 8px rgba(15, 23, 42, 0.08);
+ border: 1px solid #DBE4EE;
+ border-radius: 16px;
+ box-shadow: 0 4px 16px -4px rgba(15, 23, 42, 0.06);
  }
  [data-od-id="view-rubric"] .rubric-admin-group-header {
- background: #E2E8F0;
- border-bottom: 1.5px solid #94A3B8;
- border-left: 4px solid #0F766E;
- color: #0F172A;
+ background: linear-gradient(90deg, #EEF4FB 0%, #F8FAFC 100%);
+ border-bottom: 1px solid #DBE4EE;
+ border-left: 3px solid #1E3A5F;
+ color: #1E3A5F;
  }
- [data-od-id="view-rubric"] .input-field,
- [data-od-id="view-rubric"] .rubric-score-input {
- background: #FFFFFF;
+ [data-od-id="view-rubric"] .input-field {
+ background: #F8FAFC;
  color: #0F172A;
- border: 1px solid #94A3B8;
+ border: 1px solid #D5DEE8;
+ border-radius: 8px;
+ transition: all 0.15s ease;
  }
- [data-od-id="view-rubric"] .input-field::placeholder,
- [data-od-id="view-rubric"] .rubric-score-input::placeholder {
- color: #64748B;
+ [data-od-id="view-rubric"] .input-field::placeholder {
+ color: #94A3B8;
  opacity: 1;
  }
- [data-od-id="view-rubric"] .input-field:hover:not(:disabled),
- [data-od-id="view-rubric"] .rubric-score-input:hover:not(:disabled) {
- border-color: #475569;
- }
- [data-od-id="view-rubric"] .input-field:focus,
- [data-od-id="view-rubric"] .rubric-score-input:focus {
- border-color: #0F766E;
- box-shadow: 0 0 0 3px rgba(15, 118, 110, 0.18);
+ [data-od-id="view-rubric"] .input-field:hover:not(:disabled) {
  background: #FFFFFF;
+ border-color: #94A3B8;
+ }
+ [data-od-id="view-rubric"] .input-field:focus {
+ background: #FFFFFF;
+ border-color: #1E3A5F;
+ box-shadow: 0 0 0 3px rgba(30, 58, 95, 0.12);
  }
  [data-od-id="view-rubric"] .input-field:disabled,
- [data-od-id="view-rubric"] .input-field[readonly],
+ [data-od-id="view-rubric"] .input-field[readonly] {
+ background: #F1F5F9;
+ color: #475569;
+ border-color: #E2E8F0;
+ cursor: not-allowed;
+ }
+ [data-od-id="view-rubric"] .rubric-score-input {
+ background: #EFF6FF;
+ color: #1E3A5F;
+ border: 1px solid #BFDBFE;
+ border-radius: 8px;
+ transition: all 0.15s ease;
+ }
+ [data-od-id="view-rubric"] .rubric-score-input:hover:not(:disabled) {
+ border-color: #60A5FA;
+ background: #FFFFFF;
+ }
+ [data-od-id="view-rubric"] .rubric-score-input:focus {
+ background: #FFFFFF;
+ border-color: #1E3A5F;
+ box-shadow: 0 0 0 3px rgba(30, 58, 95, 0.14);
+ }
  [data-od-id="view-rubric"] .rubric-score-input:disabled,
  [data-od-id="view-rubric"] .rubric-score-input[readonly] {
  background: #F1F5F9;
- color: #1E293B;
- border-color: #CBD5E1;
+ color: #475569;
+ border-color: #E2E8F0;
  cursor: not-allowed;
  }
  [data-od-id="view-rubric"] .rubric-criterion-row {
- border-bottom: 1px solid #CBD5E1;
+ border-bottom: 1px solid #EDF2F7;
  background: #FFFFFF;
- }
- [data-od-id="view-rubric"] .rubric-criterion-row:nth-child(even) {
- background: #F8FAFC;
+ transition: background 0.15s ease;
  }
  [data-od-id="view-rubric"] .rubric-criterion-row:hover {
- background: #F0FDFA;
+ background: #F8FAFF;
  }
  [data-od-id="view-rubric"] .rubric-criterion-row:last-child {
  border-bottom: none;
  }
  [data-od-id="view-rubric"] label {
- color: #1E293B !important;
+ color: #334155 !important;
  }
 
  @media (max-width: 640px) {
