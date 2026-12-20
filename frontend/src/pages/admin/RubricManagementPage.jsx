@@ -435,7 +435,7 @@ export default function RubricManagementPage() {
                 description: formDescription.trim(),
                 scoreLevelPolicy: sanitizeScoreLevelPolicy(formScoreLevelPolicy),
                 categories: formCategories.map((cat, catIdx) => ({
-                    code: cat.code.trim().toUpperCase(),
+                    code: (cat.code || `CAT_${catIdx + 1}`).trim().toUpperCase(),
                     name: cat.name.trim(),
                     description: cat.description ? cat.description.trim() : null,
                     maxScore: Number(cat.maxScore),
@@ -446,7 +446,7 @@ export default function RubricManagementPage() {
                         const levelAverageDesc = cri.levelAverageDesc ?? cri.descAverage ?? null;
                         const levelPoorDesc = cri.levelPoorDesc ?? cri.descPoor ?? null;
                         return {
-                            code: cri.code.trim().toUpperCase(),
+                            code: (cri.code || `CRI_${catIdx + 1}_${criIdx + 1}`).trim().toUpperCase(),
                             label: cri.label.trim(),
                             description: cri.description ? cri.description.trim() : null,
                             cloCode: cri.cloCode ? cri.cloCode.trim() : null,
@@ -1200,8 +1200,8 @@ export default function RubricManagementPage() {
                                 <div className="rubric-admin-group" key={cat.id || catIdx}>
                                     <div className="rubric-admin-group-header flex-wrap">
                                         <div className="flex items-center gap-3 flex-1 min-w-0 sm:min-w-[200px]">
-                                            <span style={{ fontWeight: 800, color: 'var(--primary)', fontFamily: 'var(--font-mono)' }}>
-                                                {cat.code || `CAT_${catIdx + 1}`}
+                                            <span className="text-xs font-bold text-teal-700 bg-teal-50 border border-teal-200 rounded-md px-2 py-0.5 shrink-0">
+                                                Mục {catIdx + 1}
                                             </span>
                                             <input
                                                 type="text"
@@ -1270,22 +1270,17 @@ export default function RubricManagementPage() {
                                                 className="grid grid-cols-1 lg:grid-cols-[140px_1fr_140px_40px] gap-3 items-start px-4 py-3 border-b border-slate-100 last:border-b-0 hover:bg-slate-50/70 transition-colors"
                                                 key={cri.id || criIdx}
                                             >
-                                                <div>
-                                                    <input
-                                                        type="text"
-                                                        className="input-field"
-                                                        value={cri.code || ''}
-                                                        onChange={(e) => handleUpdateCriterion(catIdx, criIdx, 'code', e.target.value)}
-                                                        placeholder="Mã tiêu chí"
-                                                        style={{ fontFamily: 'var(--font-mono)', fontSize: 12, width: '100%' }}
-                                                    />
+                                                <div className="flex flex-col gap-1.5">
+                                                    <span className="text-xs font-semibold text-slate-600">
+                                                        Tiêu chí {catIdx + 1}.{criIdx + 1}
+                                                    </span>
                                                     <input
                                                         type="text"
                                                         className="input-field"
                                                         value={cri.cloCode || ''}
                                                         onChange={(e) => handleUpdateCriterion(catIdx, criIdx, 'cloCode', e.target.value)}
-                                                        placeholder="Mã CLO (VD: CLO1)"
-                                                        style={{ fontFamily: 'var(--font-mono)', fontSize: 11, marginTop: 4, width: '100%' }}
+                                                        placeholder="Chuẩn CLO (tùy chọn)"
+                                                        style={{ fontSize: 11, width: '100%' }}
                                                     />
                                                 </div>
                                                 <div>
