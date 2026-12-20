@@ -713,17 +713,17 @@ describe('H10 & H3 security guards in userController', () => {
         expect(mockPrisma.user.create).not.toHaveBeenCalled();
     });
 
-    test('H3: toggleActive, deleteUser, and resetPassword reject VIEN_TRUONG target without PERMISSION_ASSIGN_ACADEMIC', async () => {
-        const vienTruongTarget = {
+    test('H3: toggleActive, deleteUser, and resetPassword reject GIAM_DOC_CHUONG_TRINH target without PERMISSION_ASSIGN_ACADEMIC', async () => {
+        const programDirectorTarget = {
             id: 99,
             fullName: 'PGS.TS Vien Truong',
             code: 'GV000099',
             isActive: true,
-            permissionGroups: [{ permissionGroup: { code: 'VIEN_TRUONG' } }],
+            permissionGroups: [{ permissionGroup: { code: 'GIAM_DOC_CHUONG_TRINH' } }],
         };
         req.params = { id: '99' };
         req.user = { id: 10, permissions: ['USER_MANAGE'], permissionGroups: ['QUAN_TRI_VIEN'] };
-        mockPrisma.user.findUnique.mockResolvedValue(vienTruongTarget);
+        mockPrisma.user.findUnique.mockResolvedValue(programDirectorTarget);
 
         await userController.toggleActive(req, res, next);
         expect(res.status).toHaveBeenLastCalledWith(403);

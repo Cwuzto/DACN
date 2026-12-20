@@ -49,8 +49,8 @@ const SOURCE_LABELS = {
     GVHD: { label: 'GVHD', color: 'teal', isNonMentor: false },
     OUTLINE_COUNCIL: { label: 'HĐ Đề cương', color: 'geekblue', isNonMentor: false },
     DEFENSE_COUNCIL: { label: 'HĐ Bảo vệ', color: 'cyan', isNonMentor: false },
-    INSTITUTE_DIRECTOR: { label: 'Viện trưởng', color: 'gold', isNonMentor: true },
-    VIEN_TRUONG: { label: 'Viện trưởng', color: 'gold', isNonMentor: true },
+    INSTITUTE_DIRECTOR: { label: 'Giám đốc chương trình', color: 'gold', isNonMentor: true },
+    GIAM_DOC_CHUONG_TRINH: { label: 'Giám đốc chương trình', color: 'gold', isNonMentor: true },
     DEAN: { label: 'Trưởng khoa', color: 'purple', isNonMentor: true },
     ADMIN: { label: 'Quản trị', color: 'geekblue', isNonMentor: true },
     DEPARTMENT_HEAD: { label: 'Phụ trách bộ môn', color: 'cyan', isNonMentor: true },
@@ -71,7 +71,7 @@ const ACTION_LABELS = {
 };
 
 /**
- * Hàng đợi chung cho việc GVHD và việc/thông báo Viện trưởng đã kiểm tra quyền.
+ * Hàng đợi chung cho việc GVHD và việc/thông báo Giám đốc chương trình đã kiểm tra quyền.
  */
 export default function AttentionQueue({
     items = [],

@@ -54,7 +54,7 @@ async function runThreeSemestersSeed() {
   await seedPermissionCatalog(prisma);
 
   const groups = await prisma.permissionGroup.findMany({
-    where: { code: { in: ['QUAN_TRI_VIEN', 'VIEN_TRUONG', 'GIAO_VU', 'GVHD'] } },
+    where: { code: { in: ['QUAN_TRI_VIEN', 'GIAM_DOC_CHUONG_TRINH', 'THU_KY', 'GVHD'] } },
   });
   const groupByCode = new Map(groups.map((g) => [g.code, g.id]));
 
@@ -79,12 +79,14 @@ async function runThreeSemestersSeed() {
   });
 
   const userByEmail = new Map();
+  const userByCode = new Map();
   const lecturerList = [];
   const studentList = [];
   let adminUser = null;
 
   for (const u of allUsers) {
     userByEmail.set(u.email, u);
+    if (u.code) userByCode.set(u.code, u);
     if (u.role === 'ADMIN') {
       adminUser = u;
     } else if (u.role === 'LECTURER') {
@@ -103,8 +105,8 @@ async function runThreeSemestersSeed() {
 
   // Gán nhóm quyền:
   // - Admin: QUAN_TRI_VIEN
-  // - lecturer01: VIEN_TRUONG, GVHD
-  // - lecturer02: GIAO_VU, GVHD
+  // - lecturer01: GIAM_DOC_CHUONG_TRINH, GVHD
+  // - lecturer02: THU_KY, GVHD
   // - lecturer03..lecturer20: GVHD
   // - TUYỆT ĐỐI KHÔNG GÁN BẤT KỲ NHÓM QUYỀN NÀO CHO SINH VIÊN
   const userPermAssignments = [];
@@ -209,7 +211,7 @@ async function runThreeSemestersSeed() {
     },
   });
 
-  const lecturer01 = userByEmail.get('gv001@tdmu.edu.vn'); // Viện trưởng
+  const lecturer01 = userByCode.get('GV001'); // Viện trưởng
 
   // 6. Xử lý phân bổ đề tài & hồ sơ cho 3 đợt
   console.log('[seed:3semesters] Bước 6/8: Phân bổ 300 sinh viên qua 3 đợt, đề tài, BM01, BM02, QĐ giao đề tài...');
@@ -965,7 +967,7 @@ async function runThreeSemestersSeed() {
         mentorReviewedAt: addDays(defenseDate, 7),
         mentorReviewNotes: 'Đã rà soát đầy đủ bản chỉnh sửa sau bảo vệ, đồng ý lưu chiểu.',
         academicAffairsReviewStatus: 'APPROVED',
-        academicAffairsReviewedById: userByEmail.get('gv002@tdmu.edu.vn')?.id || adminUser.id,
+        academicAffairsReviewedById: userByCode.get('GV002')?.id || adminUser.id,
         academicAffairsReviewedAt: addDays(defenseDate, 9),
         academicAffairsReviewNotes: 'Hồ sơ đạt chuẩn lưu chiểu của Viện.',
         certificateNumber: certNumber,
@@ -990,7 +992,7 @@ async function runThreeSemestersSeed() {
       entityId: arc.id,
       versionNumber: 1,
       signerId: lecturer01.id,
-      signerRole: 'VIEN_TRUONG',
+      signerRole: 'GIAM_DOC_CHUONG_TRINH',
       action: 'SIGN_CLEARANCE_CERTIFICATE',
       signedAt: arc.certificateSignedAt || addDays(defenseDate, 12),
       payloadHash: arc.certificatePayloadHash,

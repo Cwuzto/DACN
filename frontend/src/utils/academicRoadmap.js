@@ -164,7 +164,7 @@ export const UNIFIED_ROADMAP_STAGES = [
         ],
         rules: [
             'Điểm bảo vệ là trung bình cộng chấm độc lập của 3 thành viên Hội đồng',
-            'Hoàn tất lưu chiểu (GVHD -> Giáo vụ -> Viện trưởng) mới đạt trạng thái Hoàn tất',
+            'Hoàn tất lưu chiểu (GVHD -> Thư ký -> Giám đốc chương trình) mới đạt trạng thái Hoàn tất',
         ],
         styleVars: {
             '--step-tint': '#ECFDF5',

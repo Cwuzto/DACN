@@ -82,14 +82,14 @@ function getPeriodBadgeConfig(semester) {
     }
 }
 
-function getTopbarRoleStyle({ currentRole, isVienTruong, roleLabel }) {
-    if (isVienTruong) {
+function getTopbarRoleStyle({ currentRole, isProgramDirector, roleLabel }) {
+    if (isProgramDirector) {
         return {
             pill: 'bg-purple-50 border-purple-200/80 text-purple-800',
             avatar: 'bg-gradient-to-br from-purple-600 to-amber-500',
         };
     }
-    if (roleLabel === 'Giáo vụ') {
+    if (roleLabel === 'Thư ký') {
         return {
             pill: 'bg-sky-50 border-sky-200/80 text-sky-800',
             avatar: 'bg-gradient-to-br from-sky-600 to-blue-600',
@@ -301,10 +301,10 @@ function AppLayout({ role }) {
 
     // Determine role and navigation endpoints
     const currentRole = role || user?.role || 'STUDENT';
-    const isVienTruong = isInstituteDirector(user);
+    const isProgramDirector = isInstituteDirector(user);
     const roleLabel = getUserDisplayRole(user);
     const periodBadge = getPeriodBadgeConfig(currentSemester);
-    const topbarRoleStyle = getTopbarRoleStyle({ currentRole, isVienTruong, roleLabel });
+    const topbarRoleStyle = getTopbarRoleStyle({ currentRole, isProgramDirector, roleLabel });
     const basePath = currentRole === 'ADMIN' ? '/admin' : currentRole === 'LECTURER' ? '/lecturer' : '/student';
     const dashboardPath = `${basePath}/dashboard`;
     const profilePath = `${basePath}/profile`;
@@ -347,7 +347,7 @@ function AppLayout({ role }) {
         currentRole,
         initials,
         roleLabel,
-        isVienTruong,
+        isProgramDirector,
         showQuotaMeter,
         lecturerStudentCount,
         lecturerMaxQuota,

@@ -411,7 +411,7 @@ export default function ArchiveDetailDrawer({
             ),
         },
         {
-            title: 'Tầng 2: Giáo vụ duyệt thủ tục',
+            title: 'Tầng 2: Thư ký duyệt thủ tục',
             status: stageReviewToStepStatus(effectiveArchive?.academicAffairsReviewStatus),
             content: (
                 <div className="text-xs text-slate-600 space-y-0.5">
@@ -444,7 +444,7 @@ export default function ArchiveDetailDrawer({
             ),
         },
         {
-            title: 'Tầng 3: Viện trưởng ký Giấy xác nhận',
+            title: 'Tầng 3: Giám đốc chương trình ký Giấy xác nhận',
             status: effectiveArchive?.certificateSignedAt || isCompleted ? 'finish' : 'wait',
             content: (
                 <div className="text-xs text-slate-600 space-y-0.5">
@@ -803,7 +803,7 @@ export default function ArchiveDetailDrawer({
                                                                     )}
                                                                     {ver.academicAffairsFeedback && (
                                                                         <div className="text-rose-700">
-                                                                            Góp ý Giáo vụ: {ver.academicAffairsFeedback}
+                                                                            Góp ý Thư ký: {ver.academicAffairsFeedback}
                                                                         </div>
                                                                     )}
                                                                 </div>

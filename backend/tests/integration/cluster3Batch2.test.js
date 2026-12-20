@@ -58,15 +58,15 @@ const buildUser = ({ id, role, groupCode, permissions }) => ({
 const groupPerms = (code) => DEFAULT_GROUPS.find((g) => g.code === code)?.permissions || [];
 
 const ADMIN_USER = buildUser({ id: 1, role: 'ADMIN', groupCode: 'QUAN_TRI_VIEN', permissions: groupPerms('QUAN_TRI_VIEN') });
-const DEAN_USER = buildUser({ id: 2, role: 'LECTURER', groupCode: 'VIEN_TRUONG', permissions: groupPerms('VIEN_TRUONG') });
-const GIAO_VU_USER = buildUser({ id: 3, role: 'LECTURER', groupCode: 'GIAO_VU', permissions: groupPerms('GIAO_VU') });
+const DEAN_USER = buildUser({ id: 2, role: 'LECTURER', groupCode: 'GIAM_DOC_CHUONG_TRINH', permissions: groupPerms('GIAM_DOC_CHUONG_TRINH') });
+const THU_KY_USER = buildUser({ id: 3, role: 'LECTURER', groupCode: 'THU_KY', permissions: groupPerms('THU_KY') });
 const SECRETARY_USER = buildUser({ id: 4, role: 'LECTURER', groupCode: 'LECTURER_BASE', permissions: [] });
 const STUDENT_USER = buildUser({ id: 5, role: 'STUDENT', groupCode: 'SYSTEM_STUDENT_BASE', permissions: groupPerms('SYSTEM_STUDENT_BASE') });
 
 const USERS_BY_ID = {
     1: ADMIN_USER,
     2: DEAN_USER,
-    3: GIAO_VU_USER,
+    3: THU_KY_USER,
     4: SECRETARY_USER,
     5: STUDENT_USER,
 };
@@ -175,21 +175,23 @@ describe('Cluster 3 Batch 2: 3C Council Meeting Minutes & 3D Administrative Deci
         expect(approveRes.body.data.chairApprovedById).toBe(2);
     });
 
-    test('3D: VIEN_TRUONG issues & revokes AdministrativeDecision; GIAO_VU & QUAN_TRI_VIEN get 403', async () => {
+    test('3D: THU_KY (Thư ký) issues & revokes AdministrativeDecision; GIAM_DOC_CHUONG_TRINH & QUAN_TRI_VIEN get 403', async () => {
         const payload = {
             semesterId: 2,
             councilId: 12,
             decisionType: 'COUNCIL_ESTABLISHMENT',
             decisionNumber: '156/QĐ-VCN',
             title: 'Về việc thành lập Hội đồng bảo vệ ĐATN đợt HK1 2026',
+            signerName: 'TS. Nguyễn Văn Hiệu Trưởng',
+            signerTitle: 'HIỆU TRƯỞNG',
         };
 
-        // GIAO_VU & QUAN_TRI_VIEN blocked (403)
-        const gvRes = await request(app)
+        // GIAM_DOC_CHUONG_TRINH & QUAN_TRI_VIEN blocked (403)
+        const deanBlockedRes = await request(app)
             .post('/api/administrative-decisions')
-            .set('Authorization', `Bearer ${makeToken(GIAO_VU_USER)}`)
+            .set('Authorization', `Bearer ${makeToken(DEAN_USER)}`)
             .send(payload);
-        expect(gvRes.status).toBe(403);
+        expect(deanBlockedRes.status).toBe(403);
 
         const adminRes = await request(app)
             .post('/api/administrative-decisions')
@@ -197,7 +199,7 @@ describe('Cluster 3 Batch 2: 3C Council Meeting Minutes & 3D Administrative Deci
             .send(payload);
         expect(adminRes.status).toBe(403);
 
-        // VIEN_TRUONG issues COUNCIL_ESTABLISHMENT
+        // THU_KY issues COUNCIL_ESTABLISHMENT
         prisma.administrativeDecision.findUnique.mockResolvedValueOnce(null);
         prisma.semester.findUnique.mockResolvedValue({ id: 2, code: 'HK1-2026', name: 'HK1 2026' });
         prisma.council.findUnique.mockResolvedValue({
@@ -222,14 +224,14 @@ describe('Cluster 3 Batch 2: 3C Council Meeting Minutes & 3D Administrative Deci
             bodySnapshot: { kind: 'COUNCIL_ESTABLISHMENT', councilName: 'HĐ Bảo vệ CNTT-01', studentCount: 1 },
         });
 
-        const deanIssue1 = await request(app)
+        const secretaryIssue1 = await request(app)
             .post('/api/administrative-decisions')
-            .set('Authorization', `Bearer ${makeToken(DEAN_USER)}`)
+            .set('Authorization', `Bearer ${makeToken(THU_KY_USER)}`)
             .send(payload);
-        expect(deanIssue1.status).toBe(201);
-        expect(deanIssue1.body.data.decisionNumber).toBe('156/QĐ-VCN');
+        expect(secretaryIssue1.status).toBe(201);
+        expect(secretaryIssue1.body.data.decisionNumber).toBe('156/QĐ-VCN');
 
-        // VIEN_TRUONG issues GRADUATION_RESULT_RECOGNITION
+        // THU_KY issues GRADUATION_RESULT_RECOGNITION
         prisma.administrativeDecision.findUnique.mockResolvedValueOnce(null);
         prisma.topicRegistration.findMany.mockResolvedValue([
             {
@@ -248,19 +250,21 @@ describe('Cluster 3 Batch 2: 3C Council Meeting Minutes & 3D Administrative Deci
             bodySnapshot: { kind: 'GRADUATION_RESULT_RECOGNITION', passedCount: 1 },
         });
 
-        const deanIssue2 = await request(app)
+        const secretaryIssue2 = await request(app)
             .post('/api/administrative-decisions')
-            .set('Authorization', `Bearer ${makeToken(DEAN_USER)}`)
+            .set('Authorization', `Bearer ${makeToken(THU_KY_USER)}`)
             .send({
                 semesterId: 2,
                 decisionType: 'GRADUATION_RESULT_RECOGNITION',
                 decisionNumber: '157/QĐ-VCN',
                 title: 'Về việc công nhận kết quả bảo vệ ĐATN đợt HK1 2026',
+                signerName: 'TS. Nguyễn Văn Hiệu Trưởng',
+                signerTitle: 'HIỆU TRƯỞNG',
             });
-        expect(deanIssue2.status).toBe(201);
-        expect(deanIssue2.body.data.decisionType).toBe('GRADUATION_RESULT_RECOGNITION');
+        expect(secretaryIssue2.status).toBe(201);
+        expect(secretaryIssue2.body.data.decisionType).toBe('GRADUATION_RESULT_RECOGNITION');
 
-        // VIEN_TRUONG revokes decision
+        // THU_KY revokes decision
         prisma.administrativeDecision.findUnique.mockResolvedValueOnce({ id: 801, status: 'ISSUED' });
         prisma.administrativeDecision.update.mockResolvedValue({
             id: 801,
@@ -270,7 +274,7 @@ describe('Cluster 3 Batch 2: 3C Council Meeting Minutes & 3D Administrative Deci
 
         const revokeRes = await request(app)
             .post('/api/administrative-decisions/801/revoke')
-            .set('Authorization', `Bearer ${makeToken(DEAN_USER)}`)
+            .set('Authorization', `Bearer ${makeToken(THU_KY_USER)}`)
             .send({ revokeReason: 'Điều chỉnh danh sách thành viên hội đồng' });
         expect(revokeRes.status).toBe(200);
         expect(revokeRes.body.data.status).toBe('REVOKED');

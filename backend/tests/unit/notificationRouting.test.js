@@ -41,7 +41,7 @@ describe('Notification Routing & Delivery Refactor', () => {
 
     test('resolveStopReviewRecipients never includes ADMIN role and resolves active AcademicDelegation', async () => {
         prisma.user.findMany.mockResolvedValue([
-            { id: 139, department: 'Công Nghệ Thông Tin', permissionGroups: [{ permissionGroup: { code: 'VIEN_TRUONG' } }] },
+            { id: 139, department: 'Công Nghệ Thông Tin', permissionGroups: [{ permissionGroup: { code: 'GIAM_DOC_CHUONG_TRINH' } }] },
         ]);
         prisma.academicDelegation.findMany.mockResolvedValue([
             { delegateeId: 182, department: 'Công Nghệ Thông Tin' },
@@ -62,7 +62,7 @@ describe('Notification Routing & Delivery Refactor', () => {
 
     test('resolveDefenseResultApproverUserIds uses canonical DEFENSE_RESULT_APPROVE and never queries ADMIN', async () => {
         prisma.user.findMany.mockResolvedValue([
-            { id: 139, department: 'Công Nghệ Thông Tin', permissionGroups: [{ permissionGroup: { code: 'VIEN_TRUONG' } }] },
+            { id: 139, department: 'Công Nghệ Thông Tin', permissionGroups: [{ permissionGroup: { code: 'GIAM_DOC_CHUONG_TRINH' } }] },
         ]);
         prisma.academicDelegation.findMany.mockResolvedValue([]);
 
@@ -88,7 +88,7 @@ describe('Notification Routing & Delivery Refactor', () => {
 
     test('resolveAcademicRecipientUserIds respects excludeUserIds across groups and delegations', async () => {
         prisma.user.findMany.mockResolvedValue([
-            { id: 10, department: 'Công Nghệ Thông Tin', permissionGroups: [{ permissionGroup: { code: 'VIEN_TRUONG' } }] },
+            { id: 10, department: 'Công Nghệ Thông Tin', permissionGroups: [{ permissionGroup: { code: 'GIAM_DOC_CHUONG_TRINH' } }] },
         ]);
         prisma.academicDelegation.findMany.mockResolvedValue([
             { delegateeId: 10, department: 'Công Nghệ Thông Tin' },

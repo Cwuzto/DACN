@@ -1768,6 +1768,8 @@ model TopicAssignmentDecision {
   fileName            String?                       @map("file_name")
   assetId             String?                       @map("asset_id")
   asset               StoredAsset?                  @relation("TopicAssignmentDecisionAsset", fields: [assetId], references: [id], onDelete: SetNull)
+  signerName          String?                       @map("signer_name")
+  signerTitle         String                        @default("HIỆU TRƯỞNG") @map("signer_title")
   issuedById          Int                           @map("issued_by_id")
   policyVersionId     Int                           @map("policy_version_id")
   status              String                        @default("PUBLISHED")
@@ -2692,6 +2694,7 @@ model DefenseGradeAppeal {
 
 enum AdministrativeDecisionType {
   COUNCIL_ESTABLISHMENT
+  DEFENSE_ELIGIBILITY
   GRADUATION_RESULT_RECOGNITION
 }
 
@@ -2732,7 +2735,7 @@ model AdministrativeDecision {
   title        String
   signedDate   DateTime                     @map("signed_date")
   signerName   String                       @map("signer_name")
-  signerTitle  String                       @default("VIỆN TRƯỞNG") @map("signer_title")
+  signerTitle  String                       @default("HIỆU TRƯỞNG") @map("signer_title")
   preambleText String?                      @db.Text @map("preamble_text")
   bodySnapshot Json                         @map("body_snapshot")
   status       AdministrativeDecisionStatus @default(ISSUED)

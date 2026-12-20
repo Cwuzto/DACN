@@ -68,8 +68,8 @@ const statusColorMap = {
 const ARCHIVE_STATUS_META = {
     SUBMITTED: { tabLabel: 'Chờ duyệt', tabColor: 'orange', badgeLabel: 'CHỜ NGHIỆM THU', badgeColor: 'orange', iconType: 'clock' },
     MENTOR_APPROVED: { tabLabel: 'GVHD đã duyệt', tabColor: 'cyan', badgeLabel: 'GVHD ĐÃ DUYỆT', badgeColor: 'cyan', iconType: 'check' },
-    ACADEMIC_AFFAIRS_APPROVED: { tabLabel: 'Giáo vụ đã duyệt', tabColor: 'blue', badgeLabel: 'GIÁO VỤ ĐÃ DUYỆT', badgeColor: 'blue', iconType: 'check' },
-    PENDING_INSTITUTE_SIGNATURE: { tabLabel: 'Chờ Viện trưởng ký', tabColor: 'purple', badgeLabel: 'CHỜ VIỆN TRƯỞNG KÝ', badgeColor: 'purple', iconType: 'clock' },
+    ACADEMIC_AFFAIRS_APPROVED: { tabLabel: 'Thư ký đã duyệt', tabColor: 'blue', badgeLabel: 'THƯ KÝ ĐÃ DUYỆT', badgeColor: 'blue', iconType: 'check' },
+    PENDING_INSTITUTE_SIGNATURE: { tabLabel: 'Chờ Giám đốc chương trình ký', tabColor: 'purple', badgeLabel: 'CHỜ GIÁM ĐỐC CHƯƠNG TRÌNH KÝ', badgeColor: 'purple', iconType: 'clock' },
     COMPLETED: { tabLabel: 'Đã hoàn tất', tabColor: 'green', badgeLabel: 'ĐÃ HOÀN TẤT LƯU CHIỂU', badgeColor: 'green', iconType: 'check' },
     APPROVED: { tabLabel: 'Đã duyệt', tabColor: 'green', badgeLabel: 'ĐÃ NGHIỆM THU', badgeColor: 'green', iconType: 'check' },
     REVISION_REQUIRED: { tabLabel: 'Cần sửa', tabColor: 'red', badgeLabel: 'YÊU CẦU SỬA', badgeColor: 'red', iconType: 'warning' },

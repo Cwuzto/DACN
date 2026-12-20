@@ -1,12 +1,14 @@
-import React, { useRef, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import {
     Alert,
     Button,
     Modal,
     Popconfirm,
+    Select,
     Spin,
     Tabs,
     Tag,
+    Upload,
     message,
 } from 'antd';
 import {
@@ -17,21 +19,25 @@ import {
     DeleteOutlined,
     DownloadOutlined,
     EditOutlined,
+    EyeOutlined,
     FilePdfOutlined,
     FileProtectOutlined,
     FileTextOutlined,
     PrinterOutlined,
     SendOutlined,
     TeamOutlined,
+    UploadOutlined,
     UserOutlined,
 } from '@ant-design/icons';
 import dayjs from 'dayjs';
 import * as XLSX from 'xlsx';
 import {
+    useAttachTopicDecisionSignedPdfMutation,
     useDeleteDraftTopicDecisionMutation,
     usePublishTopicDecisionMutation,
     useTopicDecisionDetailQuery,
 } from '../../queries/topicDecisionQueries';
+import { resolveGovernedAssetUrl, uploadGovernedAsset } from '../../services/resumableUploadService';
 import TopicAssignmentDecisionPrintSheet from '../prints/TopicAssignmentDecisionPrintSheet';
 import ResponsiveA4Preview from '../prints/ResponsiveA4Preview';
 import useMobileViewport from '../../hooks/useMobileViewport';
@@ -148,8 +154,18 @@ function printElementViaIframe(element, documentTitle = 'Quyet-dinh-giao-de-tai'
     }, 350);
 }
 
-function exportDecisionExcel(decision) {
-    const items = Array.isArray(decision?.items) ? decision.items : [];
+function resolveItemDepartment(item) {
+    const reg = item?.registration || {};
+    const student = reg?.student || {};
+    const topic = reg?.topic || {};
+    return item?.department || reg?.department || topic?.department || student?.department || student?.studentProfile?.major || '';
+}
+
+function exportDecisionExcel(decision, departmentFilter = 'ALL') {
+    const allItems = Array.isArray(decision?.items) ? decision.items : [];
+    const items = departmentFilter && departmentFilter !== 'ALL'
+        ? allItems.filter((item) => resolveItemDepartment(item) === departmentFilter)
+        : allItems;
     const rows = items.map((item, idx) => {
         const reg = item?.registration || {};
         const student = reg?.student || {};
@@ -160,6 +176,7 @@ function exportDecisionExcel(decision) {
             MSSV: item?.studentCodeSnapshot || student?.code || '',
             'Họ và tên': item?.studentNameSnapshot || student?.fullName || '',
             Lớp: student?.studentProfile?.className || student?.className || '',
+            'Chương trình / Ngành': resolveItemDepartment(item),
             'Tên đề tài chính thức': item?.approvedTitleSnapshot || reg?.adjustedTitle || topic?.title || '',
             'Giảng viên hướng dẫn': item?.mentorNameSnapshot || formatAcademicName(mentor) || mentor?.fullName || '',
         };
@@ -171,6 +188,7 @@ function exportDecisionExcel(decision) {
         { wch: 15 },
         { wch: 26 },
         { wch: 14 },
+        { wch: 28 },
         { wch: 52 },
         { wch: 26 },
     ];
@@ -180,7 +198,11 @@ function exportDecisionExcel(decision) {
     const safeNumber = String(decision?.decisionNumber || 'QuyetDinh')
         .replace(/[^a-zA-Z0-9-_]+/g, '_')
         .replace(/^_+|_+$/g, '');
-    XLSX.writeFile(workbook, `QuyetDinh_${safeNumber || 'GiaoDeTai'}.xlsx`);
+    const deptSuffix = departmentFilter && departmentFilter !== 'ALL'
+        ? `_${String(departmentFilter).replace(/[^a-zA-Z0-9-_]+/g, '_').replace(/^_+|_+$/g, '')}`
+        : '';
+    XLSX.writeFile(workbook, `QuyetDinh_${safeNumber || 'GiaoDeTai'}${deptSuffix}.xlsx`);
+    return items.length;
 }
 
 /**
@@ -200,12 +222,16 @@ export default function TopicDecisionDetailModal({
     const printSheetWrapperRef = useRef(null);
     const { isCompact } = useMobileViewport();
     const [compactTab, setCompactTab] = useState('preview');
+    const [exportDepartment, setExportDepartment] = useState('ALL');
+    const [uploadingPdf, setUploadingPdf] = useState(false);
+    const [scanPreview, setScanPreview] = useState({ open: false, url: '', title: '' });
 
     const detailQuery = useTopicDecisionDetailQuery(decisionId, {
         enabled: open && Boolean(decisionId),
     });
     const publishMutation = usePublishTopicDecisionMutation();
     const deleteMutation = useDeleteDraftTopicDecisionMutation();
+    const attachSignedPdfMutation = useAttachTopicDecisionSignedPdfMutation();
 
     const decision = detailQuery.data || null;
     const isDraft = decision?.status === 'DRAFT';
@@ -218,7 +244,25 @@ export default function TopicDecisionDetailModal({
     const isDeadlineActive = Boolean(adjustmentDeadline && adjustmentDeadline.isAfter(dayjs()));
     const itemCount = decision?.itemCount ?? (Array.isArray(decision?.items) ? decision.items.length : 0);
     const appendixCount = decision?.appendixCount ?? (Array.isArray(decision?.appendices) ? decision.appendices.length : 0);
+    const signerTitleDisplay = decision?.signerTitle || 'HIỆU TRƯỞNG';
+    const signerNameDisplay = decision?.signerName?.trim() || 'Chưa nhập họ tên người ký';
     const issuerName = formatAcademicName(decision?.issuedBy) || 'Chưa cập nhật';
+    const signedAssetId = decision?.assetId || decision?.asset?.id || null;
+
+    const departmentOptions = useMemo(() => {
+        const unique = new Set();
+        for (const item of Array.isArray(decision?.items) ? decision.items : []) {
+            const dept = resolveItemDepartment(item);
+            if (dept) unique.add(dept);
+        }
+        return [
+            { value: 'ALL', label: 'Xuất toàn đợt (tất cả ngành)' },
+            ...Array.from(unique).sort((a, b) => a.localeCompare(b, 'vi')).map((dept) => ({
+                value: dept,
+                label: `Chỉ ngành: ${dept}`,
+            })),
+        ];
+    }, [decision?.items]);
 
     const handlePrint = () => {
         if (!decision) return;
@@ -231,11 +275,69 @@ export default function TopicDecisionDetailModal({
     const handleExportExcel = () => {
         if (!decision) return;
         try {
-            exportDecisionExcel(decision);
-            message.success('Đã xuất danh sách sinh viên ra tệp Excel.');
+            const exportedCount = exportDecisionExcel(decision, exportDepartment);
+            if (exportedCount === 0) {
+                message.warning('Không có sinh viên nào thuộc chương trình/ngành đã chọn.');
+                return;
+            }
+            message.success(`Đã xuất danh sách ${exportedCount} sinh viên ra tệp Excel.`);
         } catch (error) {
             message.error(error?.message || 'Không thể xuất danh sách Excel.');
         }
+    };
+
+    const handleOpenSignedPdf = async () => {
+        if (!signedAssetId) return;
+        try {
+            const url = await resolveGovernedAssetUrl({ assetId: signedAssetId, inline: true });
+            if (!url) {
+                message.error('Không thể lấy đường dẫn xem bản scan PDF.');
+                return;
+            }
+            setScanPreview({
+                open: true,
+                url,
+                title: `Bản scan Quyết định ${decision?.decisionNumber || ''}`.trim(),
+            });
+        } catch (error) {
+            message.error(error?.message || 'Không thể mở bản scan PDF.');
+        }
+    };
+
+    const handleUploadSignedPdf = async (file) => {
+        if (!decision?.id) return false;
+        const isPdf = file.type === 'application/pdf' || file.name?.toLowerCase().endsWith('.pdf');
+        if (!isPdf) {
+            message.error('Chỉ chấp nhận tệp PDF bản scan đã ký đóng dấu.');
+            return false;
+        }
+        try {
+            setUploadingPdf(true);
+            const uploaded = await uploadGovernedAsset({
+                file,
+                documentType: 'ASSIGNMENT_DECISION',
+                resourceContext: {
+                    semesterId: decision.semesterId || decision.semester?.id,
+                    topicDecisionId: decision.id,
+                },
+            });
+            const assetId = uploaded?.asset?.id || uploaded?.id;
+            if (!assetId) {
+                throw new Error('Không nhận được mã tài sản sau khi tải lên.');
+            }
+            await attachSignedPdfMutation.mutateAsync({
+                decisionId: decision.id,
+                assetId,
+                fileUrl: uploaded?.asset?.fileUrl || uploaded?.fileUrl || undefined,
+                fileName: uploaded?.asset?.originalName || file.name || 'ban-scan-quyet-dinh.pdf',
+            });
+            message.success('Đã tải lên và đính kèm bản scan PDF Quyết định.');
+        } catch (error) {
+            message.error(error?.message || 'Không thể tải lên bản scan PDF.');
+        } finally {
+            setUploadingPdf(false);
+        }
+        return false;
     };
 
     const handlePublish = async () => {
@@ -261,7 +363,10 @@ export default function TopicDecisionDetailModal({
         }
     };
 
-    const isMutating = publishMutation.isPending || deleteMutation.isPending;
+    const isMutating = publishMutation.isPending
+        || deleteMutation.isPending
+        || attachSignedPdfMutation.isPending
+        || uploadingPdf;
 
     const previewPane = (
         <ResponsiveA4Preview
@@ -362,6 +467,17 @@ export default function TopicDecisionDetailModal({
                             <UserOutlined className="text-slate-400" />
                             <span>Người ký</span>
                         </dt>
+                        <dd className="text-right m-0">
+                            <div className="font-medium text-[#1E293B]">{signerNameDisplay}</div>
+                            <div className="text-[11px] text-slate-500">{signerTitleDisplay}</div>
+                        </dd>
+                    </div>
+
+                    <div className="flex items-start justify-between gap-3">
+                        <dt className="text-slate-500 flex items-center gap-1.5 shrink-0">
+                            <UserOutlined className="text-slate-400" />
+                            <span>Người lập</span>
+                        </dt>
                         <dd className="font-medium text-[#1E293B] text-right m-0">
                             {issuerName}
                         </dd>
@@ -406,6 +522,16 @@ export default function TopicDecisionDetailModal({
                     In / Lưu PDF
                 </Button>
 
+                {departmentOptions.length > 2 && (
+                    <Select
+                        value={exportDepartment}
+                        onChange={setExportDepartment}
+                        options={departmentOptions}
+                        className="w-full"
+                        size="middle"
+                    />
+                )}
+
                 <Button
                     block
                     size="large"
@@ -417,7 +543,19 @@ export default function TopicDecisionDetailModal({
                     Xuất danh sách Excel
                 </Button>
 
-                {decision?.fileUrl && (
+                {signedAssetId && (
+                    <Button
+                        block
+                        size="large"
+                        icon={<EyeOutlined />}
+                        onClick={handleOpenSignedPdf}
+                        className="cursor-pointer font-medium text-[#1E293B] border-[#CBD5E1] hover:border-[#2563EB] hover:text-[#2563EB]"
+                    >
+                        Xem bản scan
+                    </Button>
+                )}
+
+                {!signedAssetId && decision?.fileUrl && (
                     <Button
                         block
                         size="large"
@@ -427,8 +565,28 @@ export default function TopicDecisionDetailModal({
                         rel="noopener noreferrer"
                         className="cursor-pointer font-medium text-[#1E293B] border-[#CBD5E1]"
                     >
-                        Mở bản scan đính kèm
+                        Xem bản scan đính kèm
                     </Button>
+                )}
+
+                {canManage && (isDraft || isPublished) && (
+                    <Upload
+                        accept=".pdf,application/pdf"
+                        showUploadList={false}
+                        beforeUpload={handleUploadSignedPdf}
+                        disabled={isMutating}
+                    >
+                        <Button
+                            block
+                            size="large"
+                            icon={<UploadOutlined />}
+                            loading={uploadingPdf}
+                            disabled={isMutating}
+                            className="cursor-pointer font-medium text-[#1E293B] border-[#CBD5E1]"
+                        >
+                            {signedAssetId ? 'Cập nhật bản scan PDF' : 'Tải lên bản scan PDF'}
+                        </Button>
+                    </Upload>
                 )}
 
                 {canManage && isDraft && (
@@ -512,11 +670,15 @@ export default function TopicDecisionDetailModal({
     );
 
     return (
+        <>
         <Modal
             open={open}
             onCancel={onClose}
             afterOpenChange={(nextOpen) => {
-                if (nextOpen) setCompactTab('preview');
+                if (nextOpen) {
+                    setCompactTab('preview');
+                    setExportDepartment('ALL');
+                }
             }}
             width={isCompact ? 'calc(100vw - 16px)' : 1180}
             centered
@@ -621,5 +783,22 @@ export default function TopicDecisionDetailModal({
                 </div>
             )}
         </Modal>
+        <Modal
+            open={scanPreview.open}
+            title={scanPreview.title || 'Xem bản scan PDF Quyết định'}
+            onCancel={() => setScanPreview({ open: false, url: '', title: '' })}
+            footer={null}
+            width={900}
+            destroyOnHidden
+        >
+            {scanPreview.url && (
+                <iframe
+                    src={scanPreview.url}
+                    title={scanPreview.title || 'Bản scan PDF Quyết định'}
+                    className="w-full h-[75vh] rounded-lg border border-slate-200"
+                />
+            )}
+        </Modal>
+        </>
     );
 }

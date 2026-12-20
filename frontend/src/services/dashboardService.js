@@ -89,6 +89,27 @@ const dashboardService = {
             throw wrapServiceError(error, 'Lỗi tải tổng quan sinh viên');
         }
     },
+
+    getSecretaryQueue: async (semesterId = null) => {
+        try {
+            const config = semesterId ? { params: { semesterId } } : undefined;
+            return await api.get('/dashboard/secretary-queue', config);
+        } catch (error) {
+            throw wrapServiceError(error, 'Lỗi tải hàng chờ xử lý của Thư ký');
+        }
+    },
+
+    submitDepartmentHandoff: async ({ semesterId, milestone, note }) => {
+        try {
+            return await api.post('/dashboard/department-handoff', {
+                semesterId,
+                milestone,
+                note: note?.trim() || undefined,
+            });
+        } catch (error) {
+            throw wrapServiceError(error, 'Lỗi gửi bàn giao hồ sơ cho Thư ký');
+        }
+    },
 };
 
 export default dashboardService;

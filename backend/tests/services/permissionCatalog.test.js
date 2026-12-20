@@ -193,8 +193,8 @@ describe('Permission catalog invariants & 2-tier capability foundation', () => {
         }
     });
 
-    test('defines VIEN_TRUONG group containing all lecturer capabilities PLUS institute decision approvals', () => {
-        const leaderGroup = DEFAULT_GROUPS.find((group) => group.code === 'VIEN_TRUONG');
+    test('defines GIAM_DOC_CHUONG_TRINH group containing all lecturer capabilities PLUS institute decision approvals', () => {
+        const leaderGroup = DEFAULT_GROUPS.find((group) => group.code === 'GIAM_DOC_CHUONG_TRINH');
         const lecturerGroup = DEFAULT_GROUPS.find((group) => group.code === 'GVHD');
         expect(leaderGroup).toBeDefined();
         expect(lecturerGroup).toBeDefined();
@@ -206,7 +206,7 @@ describe('Permission catalog invariants & 2-tier capability foundation', () => {
             expect(leaderPerms.has(lecturerPerm)).toBe(true);
         }
 
-        // Plus institute decision approvals
+        // Plus institute decision approvals (note: PROJECT_ASSIGNMENT_PUBLISH belongs exclusively to THU_KY / Thư ký)
         const requiredInstituteApprovals = [
             'MENTOR_ASSIGN',
             'MENTOR_ASSIGNMENT_ADJUST',
@@ -214,7 +214,6 @@ describe('Permission catalog invariants & 2-tier capability foundation', () => {
             'OUTLINE_APPROVE',
             'OUTLINE_COUNCIL_MANAGE',
             'BM02_REVIEW',
-            'PROJECT_ASSIGNMENT_PUBLISH',
             'DECISION_AMENDMENT_SIGN',
             'DEFENSE_COUNCIL_MANAGE',
             'RESULT_LOCK',
@@ -225,6 +224,8 @@ describe('Permission catalog invariants & 2-tier capability foundation', () => {
         for (const approval of requiredInstituteApprovals) {
             expect(leaderPerms.has(approval)).toBe(true);
         }
+        expect(leaderPerms.has('PROJECT_ASSIGNMENT_PUBLISH')).toBe(false);
+        expect(leaderPerms.has('ADMINISTRATIVE_DECISION_ISSUE')).toBe(false);
     });
 
     test('PERMISSION_DEFINITIONS meets canonical metadata invariants', () => {

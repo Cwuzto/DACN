@@ -47,8 +47,8 @@ describe('Task 2: Protect System Groups and Canonicalize Stored Permissions', ()
     const SYSTEM_GROUP_CODES = [
         'SYSTEM_STUDENT_BASE',
         'GVHD',
-        'GIAO_VU',
-        'VIEN_TRUONG',
+        'THU_KY',
+        'GIAM_DOC_CHUONG_TRINH',
         'QUAN_TRI_VIEN',
     ];
 
@@ -169,12 +169,12 @@ describe('Task 2: Protect System Groups and Canonicalize Stored Permissions', ()
     });
 
     describe('5. GVHD does not include REPORT_VIEW and migration is idempotent', () => {
-        test('GVHD trong DEFAULT_GROUPS không chứa REPORT_VIEW; VIEN_TRUONG, GIAO_VU, QUAN_TRI_VIEN vẫn giữ REPORT_VIEW', () => {
+        test('GVHD trong DEFAULT_GROUPS không chứa REPORT_VIEW; GIAM_DOC_CHUONG_TRINH, THU_KY, QUAN_TRI_VIEN vẫn giữ REPORT_VIEW', () => {
             const gvhd = DEFAULT_GROUPS.find((g) => g.code === 'GVHD');
             expect(gvhd).toBeDefined();
             expect(gvhd.permissions).not.toContain('REPORT_VIEW');
 
-            for (const code of ['VIEN_TRUONG', 'GIAO_VU', 'QUAN_TRI_VIEN']) {
+            for (const code of ['GIAM_DOC_CHUONG_TRINH', 'THU_KY', 'QUAN_TRI_VIEN']) {
                 const group = DEFAULT_GROUPS.find((g) => g.code === code);
                 expect(group).toBeDefined();
                 expect(group.permissions).toContain('REPORT_VIEW');
@@ -231,18 +231,18 @@ describe('Task 2: Protect System Groups and Canonicalize Stored Permissions', ()
             expect(ACADEMIC_PROTECTED_PERMISSIONS.has('BM02_DEPARTMENT_SIGN')).toBe(true);
         });
 
-        test('GVHD mặc định chỉ có BM02_ADVISOR_SIGN, không có BM02_DEPARTMENT_SIGN; chỉ VIEN_TRUONG có BM02_DEPARTMENT_SIGN', () => {
+        test('GVHD mặc định chỉ có BM02_ADVISOR_SIGN, không có BM02_DEPARTMENT_SIGN; chỉ GIAM_DOC_CHUONG_TRINH có BM02_DEPARTMENT_SIGN', () => {
             const gvhd = DEFAULT_GROUPS.find((g) => g.code === 'GVHD');
             expect(gvhd).toBeDefined();
             expect(gvhd.permissions).toContain('BM02_ADVISOR_SIGN');
             expect(gvhd.permissions).not.toContain('BM02_DEPARTMENT_SIGN');
 
-            const vienTruong = DEFAULT_GROUPS.find((g) => g.code === 'VIEN_TRUONG');
-            expect(vienTruong).toBeDefined();
-            expect(vienTruong.permissions).toContain('BM02_DEPARTMENT_SIGN');
+            const programDirector = DEFAULT_GROUPS.find((g) => g.code === 'GIAM_DOC_CHUONG_TRINH');
+            expect(programDirector).toBeDefined();
+            expect(programDirector.permissions).toContain('BM02_DEPARTMENT_SIGN');
 
             for (const group of DEFAULT_GROUPS) {
-                if (group.code === 'VIEN_TRUONG') continue;
+                if (group.code === 'GIAM_DOC_CHUONG_TRINH') continue;
                 expect(group.permissions).not.toContain('BM02_DEPARTMENT_SIGN');
             }
         });

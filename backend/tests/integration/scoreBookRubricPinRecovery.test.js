@@ -40,7 +40,7 @@ describe('Task 3: ScoreBook Rubric Pin Recovery & Council Lock Synchronization (
                     department: 'Viện Công nghệ Số',
                     permissionGroups: [{
                         permissionGroup: {
-                            code: 'VIEN_TRUONG',
+                            code: 'GIAM_DOC_CHUONG_TRINH',
                             permissions: [{ permission: { code: 'DEFENSE_SCOREBOOK_RETURN' } }],
                         },
                     }],

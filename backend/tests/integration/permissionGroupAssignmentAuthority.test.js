@@ -64,8 +64,8 @@ const buildGroupRecord = (id, code, name, isSystem = true) => {
 
 const GROUPS = {
     GVHD: buildGroupRecord(1, 'GVHD', 'Giảng viên hướng dẫn'),
-    VIEN_TRUONG: buildGroupRecord(2, 'VIEN_TRUONG', 'Viện trưởng'),
-    GIAO_VU: buildGroupRecord(3, 'GIAO_VU', 'Giáo vụ'),
+    GIAM_DOC_CHUONG_TRINH: buildGroupRecord(2, 'GIAM_DOC_CHUONG_TRINH', 'Viện trưởng'),
+    THU_KY: buildGroupRecord(3, 'THU_KY', 'Giáo vụ'),
     QUAN_TRI_VIEN: buildGroupRecord(4, 'QUAN_TRI_VIEN', 'Quản trị viên'),
 };
 
@@ -84,9 +84,9 @@ const makeActor = ({ id, role, groupCode }) => {
     };
 };
 
-describe('Extended Option A: Bootstrap VIEN_TRUONG, Admin revoke GVHD, VIEN_TRUONG user management & capability metadata', () => {
+describe('Extended Option A: Bootstrap GIAM_DOC_CHUONG_TRINH, Admin revoke GVHD, GIAM_DOC_CHUONG_TRINH user management & capability metadata', () => {
     const ADMIN_ACTOR = makeActor({ id: 1, role: 'ADMIN', groupCode: 'QUAN_TRI_VIEN' });
-    const VIEN_TRUONG_ACTOR = makeActor({ id: 2, role: 'LECTURER', groupCode: 'VIEN_TRUONG' });
+    const PROGRAM_DIRECTOR_ACTOR = makeActor({ id: 2, role: 'LECTURER', groupCode: 'GIAM_DOC_CHUONG_TRINH' });
 
     let usersById;
 
@@ -97,7 +97,7 @@ describe('Extended Option A: Bootstrap VIEN_TRUONG, Admin revoke GVHD, VIEN_TRUO
 
         usersById = {
             1: ADMIN_ACTOR,
-            2: VIEN_TRUONG_ACTOR,
+            2: PROGRAM_DIRECTOR_ACTOR,
             10: {
                 id: 10,
                 role: 'LECTURER',
@@ -114,6 +114,7 @@ describe('Extended Option A: Bootstrap VIEN_TRUONG, Admin revoke GVHD, VIEN_TRUO
                 code: 'GV011',
                 fullName: 'Giảng viên 11 (chưa có nhóm)',
                 email: 'gv011@tdmu.edu.vn',
+                department: 'Công Nghệ Thông Tin',
                 isActive: true,
                 permissionVersion: 1,
                 permissionGroups: [],
@@ -122,22 +123,24 @@ describe('Extended Option A: Bootstrap VIEN_TRUONG, Admin revoke GVHD, VIEN_TRUO
                 id: 12,
                 role: 'LECTURER',
                 code: 'GV012',
-                fullName: 'Giáo vụ 12',
+                fullName: 'Thư ký 12',
                 email: 'gv012@tdmu.edu.vn',
+                department: 'Công Nghệ Thông Tin',
                 isActive: true,
                 permissionVersion: 1,
-                permissionGroups: [{ permissionGroup: GROUPS.GIAO_VU }],
+                permissionGroups: [{ permissionGroup: GROUPS.THU_KY }],
             },
             13: {
                 id: 13,
                 role: 'LECTURER',
                 code: 'GV013',
-                fullName: 'Viện trưởng + GVHD',
+                fullName: 'Giám đốc chương trình + GVHD',
                 email: 'gv013@tdmu.edu.vn',
+                department: 'Hệ thống Thông tin',
                 isActive: true,
                 permissionVersion: 1,
                 permissionGroups: [
-                    { permissionGroup: GROUPS.VIEN_TRUONG },
+                    { permissionGroup: GROUPS.GIAM_DOC_CHUONG_TRINH },
                     { permissionGroup: GROUPS.GVHD },
                 ],
             },
@@ -178,47 +181,47 @@ describe('Extended Option A: Bootstrap VIEN_TRUONG, Admin revoke GVHD, VIEN_TRUO
         });
     });
 
-    describe('1. Bootstrap VIEN_TRUONG', () => {
-        test('Admin can assign VIEN_TRUONG to a LECTURER when activeVienTruongCount === 0 (200 OK)', async () => {
+    describe('1. Bootstrap GIAM_DOC_CHUONG_TRINH', () => {
+        test('Admin can assign GIAM_DOC_CHUONG_TRINH to a LECTURER when activeProgramDirectorCount === 0 (200 OK)', async () => {
             mockPrisma.user.count.mockResolvedValue(0);
 
             const res = await request(app)
                 .post('/api/users/11/permission-groups')
                 .set('Authorization', 'Bearer admin-token')
-                .send({ groupIds: [GROUPS.VIEN_TRUONG.id] });
+                .send({ groupIds: [GROUPS.GIAM_DOC_CHUONG_TRINH.id] });
 
             expect(res.status).toBe(200);
             expect(res.body.success).toBe(true);
             expect(mockPrisma.userPermissionGroup.createMany).toHaveBeenCalledWith({
-                data: [{ userId: 11, permissionGroupId: GROUPS.VIEN_TRUONG.id }],
+                data: [{ userId: 11, permissionGroupId: GROUPS.GIAM_DOC_CHUONG_TRINH.id }],
             });
         });
 
-        test('Admin is blocked (403) from assigning VIEN_TRUONG when activeVienTruongCount >= 1', async () => {
+        test('Admin is blocked (403) from assigning GIAM_DOC_CHUONG_TRINH when activeProgramDirectorCount >= 1', async () => {
             mockPrisma.user.count.mockResolvedValue(1);
 
             const res = await request(app)
                 .post('/api/users/11/permission-groups')
                 .set('Authorization', 'Bearer admin-token')
-                .send({ groupIds: [GROUPS.VIEN_TRUONG.id] });
+                .send({ groupIds: [GROUPS.GIAM_DOC_CHUONG_TRINH.id] });
 
             expect(res.status).toBe(403);
             expect(res.body.error).toBe('FORBIDDEN_ACADEMIC_GROUP_ASSIGNMENT');
         });
 
-        test('Admin is blocked (403) from bootstrapping VIEN_TRUONG onto an ADMIN user even when count === 0', async () => {
+        test('Admin is blocked (403) from bootstrapping GIAM_DOC_CHUONG_TRINH onto an ADMIN user even when count === 0', async () => {
             mockPrisma.user.count.mockResolvedValue(0);
 
             const res = await request(app)
                 .post('/api/users/14/permission-groups')
                 .set('Authorization', 'Bearer admin-token')
-                .send({ groupIds: [GROUPS.VIEN_TRUONG.id] });
+                .send({ groupIds: [GROUPS.GIAM_DOC_CHUONG_TRINH.id] });
 
             expect(res.status).toBe(403);
             expect(res.body.error).toBe('FORBIDDEN_ACADEMIC_GROUP_ASSIGNMENT');
         });
 
-        test('Admin is blocked (403) from removing VIEN_TRUONG from an existing VIEN_TRUONG', async () => {
+        test('Admin is blocked (403) from removing GIAM_DOC_CHUONG_TRINH from an existing GIAM_DOC_CHUONG_TRINH', async () => {
             const res = await request(app)
                 .post('/api/users/13/permission-groups')
                 .set('Authorization', 'Bearer admin-token')
@@ -229,7 +232,7 @@ describe('Extended Option A: Bootstrap VIEN_TRUONG, Admin revoke GVHD, VIEN_TRUO
         });
     });
 
-    describe('2. Admin can revoke GVHD only (cannot add GVHD, cannot touch GIAO_VU, cannot edit GVHD matrix)', () => {
+    describe('2. Admin can revoke GVHD only (cannot add GVHD, cannot touch THU_KY, cannot edit GVHD matrix)', () => {
         test('Admin can remove GVHD from a LECTURER who currently has GVHD (200 OK)', async () => {
             const res = await request(app)
                 .post('/api/users/10/permission-groups')
@@ -241,11 +244,11 @@ describe('Extended Option A: Bootstrap VIEN_TRUONG, Admin revoke GVHD, VIEN_TRUO
             expect(mockPrisma.userPermissionGroup.deleteMany).toHaveBeenCalledWith({ where: { userId: 10 } });
         });
 
-        test('Admin can remove GVHD while keeping unchanged VIEN_TRUONG intact (200 OK)', async () => {
+        test('Admin can remove GVHD while keeping unchanged GIAM_DOC_CHUONG_TRINH intact (200 OK)', async () => {
             const res = await request(app)
                 .post('/api/users/13/permission-groups')
                 .set('Authorization', 'Bearer admin-token')
-                .send({ groupIds: [GROUPS.VIEN_TRUONG.id] });
+                .send({ groupIds: [GROUPS.GIAM_DOC_CHUONG_TRINH.id] });
 
             expect(res.status).toBe(200);
             expect(res.body.success).toBe(true);
@@ -261,17 +264,17 @@ describe('Extended Option A: Bootstrap VIEN_TRUONG, Admin revoke GVHD, VIEN_TRUO
             expect(res.body.error).toBe('FORBIDDEN_ACADEMIC_GROUP_ASSIGNMENT');
         });
 
-        test('Admin is blocked (403) from adding GIAO_VU to a LECTURER', async () => {
+        test('Admin is blocked (403) from adding THU_KY to a LECTURER', async () => {
             const res = await request(app)
                 .post('/api/users/11/permission-groups')
                 .set('Authorization', 'Bearer admin-token')
-                .send({ groupIds: [GROUPS.GIAO_VU.id] });
+                .send({ groupIds: [GROUPS.THU_KY.id] });
 
             expect(res.status).toBe(403);
             expect(res.body.error).toBe('FORBIDDEN_ACADEMIC_GROUP_ASSIGNMENT');
         });
 
-        test('Admin is blocked (403) from removing GIAO_VU from a LECTURER', async () => {
+        test('Admin is blocked (403) from removing THU_KY from a LECTURER', async () => {
             const res = await request(app)
                 .post('/api/users/12/permission-groups')
                 .set('Authorization', 'Bearer admin-token')
@@ -294,14 +297,14 @@ describe('Extended Option A: Bootstrap VIEN_TRUONG, Admin revoke GVHD, VIEN_TRUO
         });
     });
 
-    describe('3. VIEN_TRUONG user management & academic group assignment', () => {
-        test('DEFAULT_GROUPS VIEN_TRUONG includes VIEW_USERS and excludes USER_MANAGE', () => {
-            const vtGroup = DEFAULT_GROUPS.find((g) => g.code === 'VIEN_TRUONG');
+    describe('3. GIAM_DOC_CHUONG_TRINH user management & academic group assignment', () => {
+        test('DEFAULT_GROUPS GIAM_DOC_CHUONG_TRINH includes VIEW_USERS and excludes USER_MANAGE', () => {
+            const vtGroup = DEFAULT_GROUPS.find((g) => g.code === 'GIAM_DOC_CHUONG_TRINH');
             expect(vtGroup.permissions).toContain('VIEW_USERS');
             expect(vtGroup.permissions).not.toContain('USER_MANAGE');
         });
 
-        test('VIEN_TRUONG can list users (GET /api/users) and view user permissions', async () => {
+        test('GIAM_DOC_CHUONG_TRINH can list users (GET /api/users) and view user permissions', async () => {
             const listRes = await request(app)
                 .get('/api/users')
                 .set('Authorization', 'Bearer vt-token');
@@ -313,17 +316,25 @@ describe('Extended Option A: Bootstrap VIEN_TRUONG, Admin revoke GVHD, VIEN_TRUO
             expect(permRes.status).toBe(200);
         });
 
-        test('VIEN_TRUONG can assign GIAO_VU and GVHD to a LECTURER (200 OK)', async () => {
-            const res = await request(app)
+        test('GIAM_DOC_CHUONG_TRINH can assign THU_KY (standalone) to a LECTURER (200 OK) and is blocked from combining THU_KY + GVHD (400)', async () => {
+            const okRes = await request(app)
                 .post('/api/users/11/permission-groups')
                 .set('Authorization', 'Bearer vt-token')
-                .send({ groupIds: [GROUPS.GVHD.id, GROUPS.GIAO_VU.id] });
+                .send({ groupIds: [GROUPS.THU_KY.id] });
 
-            expect(res.status).toBe(200);
-            expect(res.body.success).toBe(true);
+            expect(okRes.status).toBe(200);
+            expect(okRes.body.success).toBe(true);
+
+            const blockedRes = await request(app)
+                .post('/api/users/11/permission-groups')
+                .set('Authorization', 'Bearer vt-token')
+                .send({ groupIds: [GROUPS.GVHD.id, GROUPS.THU_KY.id] });
+
+            expect(blockedRes.status).toBe(400);
+            expect(blockedRes.body.code || blockedRes.body.error).toBe('SECRETARY_CANNOT_BE_MENTOR_OR_DIRECTOR');
         });
 
-        test('VIEN_TRUONG is blocked (403) from assigning QUAN_TRI_VIEN', async () => {
+        test('GIAM_DOC_CHUONG_TRINH is blocked (403) from assigning QUAN_TRI_VIEN', async () => {
             const res = await request(app)
                 .post('/api/users/14/permission-groups')
                 .set('Authorization', 'Bearer vt-token')
@@ -334,7 +345,7 @@ describe('Extended Option A: Bootstrap VIEN_TRUONG, Admin revoke GVHD, VIEN_TRUO
     });
 
     describe('4. Capability metadata on GET /api/permissions/permission-groups', () => {
-        test('returns bootstrap metadata for Admin when activeVienTruongCount === 0', async () => {
+        test('returns bootstrap metadata for Admin when activeProgramDirectorCount === 0', async () => {
             mockPrisma.user.count.mockResolvedValue(0);
 
             const res = await request(app)
@@ -343,20 +354,20 @@ describe('Extended Option A: Bootstrap VIEN_TRUONG, Admin revoke GVHD, VIEN_TRUO
 
             expect(res.status).toBe(200);
             expect(res.body.meta).toEqual({
-                canBootstrapVienTruong: true,
-                activeVienTruongCount: 0,
+                canBootstrapProgramDirector: true,
+                activeProgramDirectorCount: 0,
                 hasAcademicAuthority: false,
                 hasTechnicalAuthority: true,
             });
 
             const byCode = Object.fromEntries(res.body.data.map((g) => [g.code, g]));
-            expect(byCode.VIEN_TRUONG).toMatchObject({ canAssign: true, canRemove: false });
+            expect(byCode.GIAM_DOC_CHUONG_TRINH).toMatchObject({ canAssign: true, canRemove: false });
             expect(byCode.GVHD).toMatchObject({ canAssign: false, canRemove: true });
-            expect(byCode.GIAO_VU).toMatchObject({ canAssign: false, canRemove: false });
+            expect(byCode.THU_KY).toMatchObject({ canAssign: false, canRemove: false });
             expect(byCode.QUAN_TRI_VIEN).toMatchObject({ canAssign: true, canRemove: true });
         });
 
-        test('returns locked VIEN_TRUONG metadata for Admin when activeVienTruongCount >= 1', async () => {
+        test('returns locked GIAM_DOC_CHUONG_TRINH metadata for Admin when activeProgramDirectorCount >= 1', async () => {
             mockPrisma.user.count.mockResolvedValue(1);
 
             const res = await request(app)
@@ -364,16 +375,16 @@ describe('Extended Option A: Bootstrap VIEN_TRUONG, Admin revoke GVHD, VIEN_TRUO
                 .set('Authorization', 'Bearer admin-token');
 
             expect(res.status).toBe(200);
-            expect(res.body.meta.canBootstrapVienTruong).toBe(false);
+            expect(res.body.meta.canBootstrapProgramDirector).toBe(false);
 
             const byCode = Object.fromEntries(res.body.data.map((g) => [g.code, g]));
-            expect(byCode.VIEN_TRUONG).toMatchObject({ canAssign: false, canRemove: false });
+            expect(byCode.GIAM_DOC_CHUONG_TRINH).toMatchObject({ canAssign: false, canRemove: false });
             expect(byCode.GVHD).toMatchObject({ canAssign: false, canRemove: true });
-            expect(byCode.GIAO_VU).toMatchObject({ canAssign: false, canRemove: false });
+            expect(byCode.THU_KY).toMatchObject({ canAssign: false, canRemove: false });
             expect(byCode.QUAN_TRI_VIEN).toMatchObject({ canAssign: true, canRemove: true });
         });
 
-        test('returns academic capability metadata for VIEN_TRUONG', async () => {
+        test('returns academic capability metadata for GIAM_DOC_CHUONG_TRINH', async () => {
             const res = await request(app)
                 .get('/api/permissions/permission-groups')
                 .set('Authorization', 'Bearer vt-token');
@@ -385,9 +396,9 @@ describe('Extended Option A: Bootstrap VIEN_TRUONG, Admin revoke GVHD, VIEN_TRUO
             });
 
             const byCode = Object.fromEntries(res.body.data.map((g) => [g.code, g]));
-            expect(byCode.VIEN_TRUONG).toMatchObject({ canAssign: true, canRemove: true });
+            expect(byCode.GIAM_DOC_CHUONG_TRINH).toMatchObject({ canAssign: true, canRemove: true });
             expect(byCode.GVHD).toMatchObject({ canAssign: true, canRemove: true });
-            expect(byCode.GIAO_VU).toMatchObject({ canAssign: true, canRemove: true });
+            expect(byCode.THU_KY).toMatchObject({ canAssign: true, canRemove: true });
             expect(byCode.QUAN_TRI_VIEN).toMatchObject({ canAssign: false, canRemove: false });
         });
     });

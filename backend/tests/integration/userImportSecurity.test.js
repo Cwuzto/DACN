@@ -202,11 +202,11 @@ describe('Task 1: User Import Security & RBAC Enforcement', () => {
         });
     });
 
-    describe('2. GIAO_VU Permission Group Configuration', () => {
-        test('GIAO_VU default group contains VIEW_PROJECT_ENROLLMENTS permission', () => {
-            const giaoVuGroup = DEFAULT_GROUPS.find((group) => group.code === 'GIAO_VU');
-            expect(giaoVuGroup).toBeDefined();
-            expect(giaoVuGroup.permissions).toContain('VIEW_PROJECT_ENROLLMENTS');
+    describe('2. THU_KY Permission Group Configuration', () => {
+        test('THU_KY default group contains VIEW_PROJECT_ENROLLMENTS permission', () => {
+            const secretaryGroup = DEFAULT_GROUPS.find((group) => group.code === 'THU_KY');
+            expect(secretaryGroup).toBeDefined();
+            expect(secretaryGroup.permissions).toContain('VIEW_PROJECT_ENROLLMENTS');
         });
     });
 

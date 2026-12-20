@@ -29,7 +29,7 @@ const { TextArea } = Input;
 
 const STATUS_META = {
     PENDING_ADVISOR: { color: 'gold', label: 'Chờ GVHD xác nhận' },
-    PENDING_INSTITUTE: { color: 'processing', label: 'Chờ Viện trưởng duyệt' },
+    PENDING_INSTITUTE: { color: 'processing', label: 'Chờ Giám đốc chương trình duyệt' },
     APPROVED: { color: 'green', label: 'Đã phê duyệt' },
     REJECTED: { color: 'red', label: 'Đã từ chối' },
     CANCELLED: { color: 'default', label: 'SV đã hủy' },
@@ -86,7 +86,7 @@ export default function PostDecisionWithdrawalsTab({
                 note: values.note.trim(),
                 escalateToInstitute: Boolean(values.escalateToInstitute),
             });
-            message.success('Đã ghi nhận ý kiến thẩm định của Giáo vụ.');
+            message.success('Đã ghi nhận ý kiến thẩm định của Thư ký.');
             setAaModal({ open: false, record: null });
             await invalidateAll();
         } catch (error) {
@@ -171,7 +171,7 @@ export default function PostDecisionWithdrawalsTab({
                     )}
                     {record.academicAffairsNote && (
                         <div className="text-sky-700 bg-sky-50 border border-sky-200 rounded px-2 py-0.5">
-                            Giáo vụ: {record.academicAffairsNote}
+                            Thư ký: {record.academicAffairsNote}
                         </div>
                     )}
                 </div>
@@ -252,7 +252,7 @@ export default function PostDecisionWithdrawalsTab({
                     <div className="text-2xl font-bold text-amber-900 tabular-nums mt-1">{summary.pendingAdvisor}</div>
                 </div>
                 <div className="rounded-xl border border-sky-200 bg-sky-50/70 p-3.5">
-                    <div className="text-xs font-medium text-sky-800">Chờ Viện trưởng duyệt</div>
+                    <div className="text-xs font-medium text-sky-800">Chờ Giám đốc chương trình duyệt</div>
                     <div className="text-2xl font-bold text-sky-900 tabular-nums mt-1">{summary.pendingInstitute}</div>
                 </div>
                 <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 p-3.5">
@@ -275,7 +275,7 @@ export default function PostDecisionWithdrawalsTab({
                             options={[
                                 { label: 'Tất cả trạng thái', value: 'ALL' },
                                 { label: 'Chờ GVHD xác nhận', value: 'PENDING_ADVISOR' },
-                                { label: 'Chờ Viện trưởng duyệt', value: 'PENDING_INSTITUTE' },
+                                { label: 'Chờ Giám đốc chương trình duyệt', value: 'PENDING_INSTITUTE' },
                                 { label: 'Đã phê duyệt', value: 'APPROVED' },
                                 { label: 'Đã từ chối', value: 'REJECTED' },
                             ]}
@@ -322,7 +322,7 @@ export default function PostDecisionWithdrawalsTab({
                 title={
                     <span className="flex items-center gap-2 font-semibold text-slate-900">
                         <AuditOutlined className="text-sky-600" />
-                        <span>Ghi nhận thẩm định Giáo vụ</span>
+                        <span>Ghi nhận thẩm định Thư ký</span>
                     </span>
                 }
                 onCancel={() => !submitting && setAaModal({ open: false, record: null })}
@@ -343,7 +343,7 @@ export default function PostDecisionWithdrawalsTab({
                     {aaModal.record?.status === 'PENDING_ADVISOR' && (
                         <Form.Item
                             name="escalateToInstitute"
-                            label="Chuyển thẳng lên Viện trưởng (khi GVHD vắng/quá hạn)"
+                            label="Chuyển thẳng lên Giám đốc chương trình (khi GVHD vắng/quá hạn)"
                             valuePropName="checked"
                         >
                             <Switch />
@@ -357,7 +357,7 @@ export default function PostDecisionWithdrawalsTab({
                 title={
                     <span className="flex items-center gap-2 font-semibold text-slate-900">
                         <SafetyCertificateOutlined className="text-teal-700" />
-                        <span>Viện trưởng quyết định đơn rút / bảo lưu</span>
+                        <span>Giám đốc chương trình quyết định đơn rút / bảo lưu</span>
                     </span>
                 }
                 onCancel={() => !submitting && setDecisionModal({ open: false, record: null })}

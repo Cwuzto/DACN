@@ -61,7 +61,7 @@ function ForgotPasswordPage() {
                                 type="info"
                                 showIcon
                                 title="Hỗ trợ khôi phục mật khẩu"
-                                description={`Tính năng gửi email tự động cho ${submittedEmail} chưa được kích hoạt. Vui lòng liên hệ Giáo vụ hoặc Quản trị viên Viện Công nghệ Số để được cấp lại mật khẩu.`}
+                                description={`Tính năng gửi email tự động cho ${submittedEmail} chưa được kích hoạt. Vui lòng liên hệ Thư ký hoặc Quản trị viên Viện Công nghệ Số để được cấp lại mật khẩu.`}
                             />
                         )}
                         <div className="flex flex-col gap-2">

@@ -4,7 +4,7 @@ const { authenticate, authorizePermission } = require('../middlewares/auth');
 const { PERMISSIONS } = require('../constants/permissions');
 const { validateRequest } = require('../middlewares/validate');
 const administrativeDecisionController = require('../controllers/administrativeDecisionController');
-const { DECISION_TYPES } = require('../services/administrativeDecisionService');
+const { DECISION_TYPES, ALLOWED_SIGNER_TITLES } = require('../services/administrativeDecisionService');
 
 const router = express.Router();
 
@@ -68,11 +68,11 @@ router.post(
         body('semesterId').isInt({ min: 1 }).withMessage('semesterId phải là số nguyên dương.'),
         body('councilId').optional({ nullable: true }).isInt({ min: 1 }).withMessage('councilId phải là số nguyên dương.'),
         body('decisionType').isIn(DECISION_TYPES).withMessage('decisionType không hợp lệ.'),
-        body('decisionNumber').optional({ nullable: true, checkFalsy: true }).isString().trim(),
+        body('decisionNumber').optional({ nullable: true, checkFalsy: true }).isString().trim().isLength({ max: 150 }).withMessage('decisionNumber tối đa 150 ký tự.'),
         body('title').isString().trim().isLength({ min: 10 }).withMessage('title phải có ít nhất 10 ký tự.'),
         body('signedDate').optional({ nullable: true }).isISO8601().withMessage('signedDate không hợp lệ.'),
-        body('signerName').optional({ nullable: true }).isString().trim(),
-        body('signerTitle').optional({ nullable: true }).isString().trim(),
+        body('signerName').optional({ nullable: true }).isString().trim().isLength({ max: 150 }).withMessage('signerName tối đa 150 ký tự.'),
+        body('signerTitle').optional({ nullable: true, checkFalsy: true }).isString().trim().isLength({ max: 150 }).isIn(ALLOWED_SIGNER_TITLES).withMessage('signerTitle không hợp lệ.'),
         body('preambleText').optional({ nullable: true }).isString().trim(),
         validateRequest,
     ],

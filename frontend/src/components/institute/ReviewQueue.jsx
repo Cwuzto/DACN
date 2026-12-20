@@ -159,6 +159,7 @@ export default function ReviewQueue({
     onPageChange,
     selectedKind,
     selectedResourceId,
+    isCrossDepartmentReadOnly = () => false,
 }) {
     const queryClient = useQueryClient();
     const { isMobile, isCompact } = useMobileViewport();
@@ -526,9 +527,14 @@ export default function ReviewQueue({
                             {record.subtitle}
                         </Text>
                     )}
-                    {record.department && (
-                        <div className="mt-1">
-                            <Tag>{record.department}</Tag>
+                    {(record.department || isCrossDepartmentReadOnly(record.department)) && (
+                        <div className="mt-1 flex flex-wrap gap-1">
+                            {record.department && <Tag>{record.department}</Tag>}
+                            {isCrossDepartmentReadOnly(record.department) && (
+                                <Tag color="orange" icon={<EyeOutlined />}>
+                                    Ngoài ngành · Chỉ xem
+                                </Tag>
+                            )}
                         </div>
                     )}
                 </div>

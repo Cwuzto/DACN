@@ -17,6 +17,9 @@ const APPLICATION_TABLES = Object.freeze([
   'defense_schedule_adjustment_logs', 'defense_document_versions', 'defense_document_snapshots', 'defense_score_book_return_logs',
   'stored_assets', 'stored_asset_upload_sessions', 'stored_asset_cleanup_jobs', 'portal_content_revision_assets',
   'student_advisor_assignments', 'semester_opt_out_requests', 'topic_expertise_assessments',
+  'archive_export_jobs', 'individual_deadline_extensions', 'post_decision_withdrawal_requests',
+  'defense_absence_requests', 'defense_grade_appeals', 'council_meeting_minutes',
+  'administrative_decisions', 'academic_units',
 ]);
 
 const RESET_CONFIRMATION = 'RESET_DACN_DEMO';

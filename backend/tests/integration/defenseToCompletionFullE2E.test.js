@@ -217,7 +217,7 @@ const adminPerms = makePermGroup('QUAN_TRI_VIEN', [
     'VIEW_PROJECT_OVERSIGHT',
 ]);
 
-const directorPerms = makePermGroup('VIEN_TRUONG', [
+const directorPerms = makePermGroup('GIAM_DOC_CHUONG_TRINH', [
     'CLEARANCE_CERTIFICATE_SIGN',
     'VIEW_CLEARANCE_CERTIFICATES',
     'FINAL_DOCUMENT_REVIEW',
@@ -1024,7 +1024,7 @@ describe('Task 8: Defense to Completion Full End-to-End Integration Verification
 
             expect(res.status).toBe(409);
             expect(res.body.success).toBe(false);
-            expect(res.body.message).toMatch(/Giáo vụ.*chưa duyệt|ACADEMIC_AFFAIRS_REVIEW_NOT_APPROVED/i);
+            expect(res.body.message).toMatch(/Thư ký.*chưa duyệt|ACADEMIC_AFFAIRS_REVIEW_NOT_APPROVED/i);
         });
 
         test('Viện trưởng successfully signs Clearance Certificate after both tiers approve -> COMPLETED and creates PDF', async () => {

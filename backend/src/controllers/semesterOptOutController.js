@@ -227,7 +227,7 @@ const withdrawOptOutRequest = async (req, res, next) => {
 
 /**
  * GET /api/semester-opt-outs/semester/:semesterId
- * Viện / Giáo vụ xem danh sách thông báo không tham gia đợt kèm thống kê.
+ * Viện / Thư ký xem danh sách thông báo không tham gia đợt kèm thống kê.
  */
 const listSemesterOptOutRequests = async (req, res, next) => {
     try {

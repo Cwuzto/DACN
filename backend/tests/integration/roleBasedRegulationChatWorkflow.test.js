@@ -73,7 +73,7 @@ describe('Role-Based Regulation Chat Workflow Integration Tests (Task 3)', () =>
     permissionGroups: [
       {
         permissionGroup: {
-          code: 'GIAO_VU',
+          code: 'THU_KY',
           permissions: [{ permission: { code: 'PROJECT_OVERSIGHT_MANAGE' } }],
         },
       },
@@ -252,7 +252,7 @@ describe('Role-Based Regulation Chat Workflow Integration Tests (Task 3)', () =>
       expect(res.body.data.provider).toBe('gemini-3.8-flash');
 
       const callArgs = chatSpy.mock.calls[0][0];
-      expect(callArgs.systemInstruction).toContain('Bạn đang hỗ trợ QUẢN TRỊ VIÊN / GIÁO VỤ VIỆN');
+      expect(callArgs.systemInstruction).toContain('Bạn đang hỗ trợ QUẢN TRỊ VIÊN / THƯ KÝ VIỆN');
       expect(callArgs.systemInstruction).toContain('bm02ToBm04SweepService');
     });
   });

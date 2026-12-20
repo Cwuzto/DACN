@@ -61,8 +61,8 @@ const buildUser = ({ id, role, groupCode, permissions }) => ({
 const groupPerms = (code) => DEFAULT_GROUPS.find((g) => g.code === code)?.permissions || [];
 
 const ADMIN_USER = buildUser({ id: 1, role: 'ADMIN', groupCode: 'QUAN_TRI_VIEN', permissions: groupPerms('QUAN_TRI_VIEN') });
-const DEAN_USER = buildUser({ id: 2, role: 'LECTURER', groupCode: 'VIEN_TRUONG', permissions: groupPerms('VIEN_TRUONG') });
-const ACADEMIC_AFFAIRS_USER = buildUser({ id: 3, role: 'LECTURER', groupCode: 'GIAO_VU', permissions: groupPerms('GIAO_VU') });
+const DEAN_USER = buildUser({ id: 2, role: 'LECTURER', groupCode: 'GIAM_DOC_CHUONG_TRINH', permissions: groupPerms('GIAM_DOC_CHUONG_TRINH') });
+const ACADEMIC_AFFAIRS_USER = buildUser({ id: 3, role: 'LECTURER', groupCode: 'THU_KY', permissions: groupPerms('THU_KY') });
 const LECTURER_USER = buildUser({ id: 4, role: 'LECTURER', groupCode: 'GIANG_VIEN', permissions: groupPerms('GIANG_VIEN') });
 const STUDENT_USER = buildUser({ id: 5, role: 'STUDENT', groupCode: 'SINH_VIEN', permissions: groupPerms('SINH_VIEN') });
 
@@ -100,7 +100,7 @@ describe('Audit Log Center & Multi-Template Excel Reports', () => {
     });
 
     describe('RBAC for /api/audit-logs', () => {
-        test('allows QUAN_TRI_VIEN and VIEN_TRUONG, denies GIAO_VU, LECTURER, and STUDENT', async () => {
+        test('allows QUAN_TRI_VIEN and GIAM_DOC_CHUONG_TRINH, denies THU_KY, LECTURER, and STUDENT', async () => {
             prisma.auditLog.count.mockResolvedValue(1);
             prisma.auditLog.findMany
                 .mockResolvedValueOnce([

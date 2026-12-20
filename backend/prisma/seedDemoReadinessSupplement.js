@@ -16,7 +16,7 @@
  * Intentionally skipped per user decision:
  * - Real PDF uploads / archival files (user will provide files later).
  * - BM02-A title adjustments.
- * - GIAO_VU account.
+ * - THU_KY account.
  */
 
 require('dotenv').config({ path: require('path').join(__dirname, '..', '.env') });
@@ -246,7 +246,10 @@ async function seedBM01Phase(semester, policy, defenseCouncils, registrations) {
 
     await prisma.topicRegistration.update({
       where: { id: reg.id },
-      data: { councilId: ocInfo.council.id },
+      data: {
+        councilId: ocInfo.council.id,
+        outlineCouncilId: ocInfo.council.id,
+      },
     });
 
     createdCount += 1;
@@ -743,7 +746,7 @@ async function runDemoReadinessSupplement() {
   });
   const adminUser = await prisma.user.findFirst({ where: { role: 'ADMIN' }, orderBy: { id: 'asc' } });
   const directorGroup = await prisma.permissionGroup.findUnique({
-    where: { code: 'VIEN_TRUONG' },
+    where: { code: 'GIAM_DOC_CHUONG_TRINH' },
     include: { users: { include: { user: true } } },
   });
   const directorUser = directorGroup?.users?.[0]?.user || adminUser;

@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import dashboardService from '../services/dashboardService';
 import { requireSuccess } from './semesterQueries';
 
@@ -11,6 +11,8 @@ export const dashboardKeys = {
     lecturerOverviewRoot: (scope) => [...scope, 'dashboard', 'lecturer-overview'],
     lecturerOverview: (scope, semesterId = null) => [...scope, 'dashboard', 'lecturer-overview', { semesterId: semesterId ?? null }],
     studentDashboard: (scope) => [...scope, 'dashboard', 'student'],
+    secretaryQueueRoot: (scope) => [...scope, 'dashboard', 'secretary-queue'],
+    secretaryQueue: (scope, semesterId = null) => [...scope, 'dashboard', 'secretary-queue', { semesterId: semesterId ?? null }],
 };
 export const useDashboardStats = (scope, semesterId = null, enabled = true) => useQuery({
     queryKey: dashboardKeys.stats(scope, semesterId),
@@ -47,3 +49,17 @@ export const useStudentDashboard = (scope, enabled = true) => useQuery({
     queryFn: async () => requireSuccess(await dashboardService.getStudentDashboard()).data,
     enabled,
 });
+export const useSecretaryQueue = (scope, semesterId = null, options = {}) => useQuery({
+    queryKey: dashboardKeys.secretaryQueue(scope, semesterId),
+    queryFn: async () => requireSuccess(await dashboardService.getSecretaryQueue(semesterId)).data,
+    ...options,
+});
+export const useDepartmentHandoffMutation = (scope) => {
+    const queryClient = useQueryClient();
+    return useMutation({
+        mutationFn: async (payload) => requireSuccess(await dashboardService.submitDepartmentHandoff(payload)),
+        onSuccess: () => {
+            queryClient.invalidateQueries({ queryKey: dashboardKeys.secretaryQueueRoot(scope) });
+        },
+    });
+};

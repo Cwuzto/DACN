@@ -51,6 +51,7 @@ export default function PublicationQueue({
     selectedResourceId,
     canViewPublications = false,
     canPublishResults = false,
+    isCrossDepartmentReadOnly = () => false,
 }) {
     const navigate = useNavigate();
     const queryClient = useQueryClient();
@@ -186,9 +187,14 @@ export default function PublicationQueue({
                             {record.subtitle}
                         </Text>
                     )}
-                    {record.department && (
-                        <div className="mt-1">
-                            <Tag>{record.department}</Tag>
+                    {(record.department || isCrossDepartmentReadOnly(record.department)) && (
+                        <div className="mt-1 flex flex-wrap gap-1">
+                            {record.department && <Tag>{record.department}</Tag>}
+                            {isCrossDepartmentReadOnly(record.department) && (
+                                <Tag color="orange" icon={<EyeOutlined />}>
+                                    Ngoài ngành · Chỉ xem
+                                </Tag>
+                            )}
                         </div>
                     )}
                 </div>

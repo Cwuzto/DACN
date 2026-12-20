@@ -8,6 +8,10 @@ const {
 const {
     buildAdminDashboardActions,
 } = require('../services/adminDashboardActionsService');
+const {
+    getSecretaryQueueData,
+    createDepartmentHandoff,
+} = require('../services/secretaryDashboardService');
 const { computeAllowedActions } = require('../services/workflowActionService');
 const { buildStudentWorkState, normalizeStudentFormLabels } = require('../services/studentWorkItemService');
 const { buildStudentNextAction } = require('../services/studentDashboardActionService');
@@ -1275,6 +1279,63 @@ const getAdminDashboardActions = async (req, res, next) => {
     }
 };
 
+/**
+ * GET /api/dashboard/secretary-queue
+ * Hàng đợi vận hành tức thì dành cho Thư ký (và GĐCT)
+ */
+const getSecretaryQueue = async (req, res, next) => {
+    try {
+        const data = await getSecretaryQueueData({
+            semesterId: req.query?.semesterId,
+            db: prisma,
+        });
+        return res.json({
+            success: true,
+            data,
+        });
+    } catch (error) {
+        if (error?.status && error.status >= 400 && error.status < 500) {
+            return res.status(error.status).json({
+                success: false,
+                error: error.code || 'BAD_REQUEST',
+                message: error.message,
+            });
+        }
+        next(error);
+    }
+};
+
+/**
+ * POST /api/dashboard/department-handoff
+ * Giám đốc chương trình chốt bàn giao danh sách ngành cho Thư ký
+ */
+const postDepartmentHandoff = async (req, res, next) => {
+    try {
+        const { semesterId, milestone, note } = req.body || {};
+        const data = await createDepartmentHandoff({
+            actor: req.user,
+            semesterId,
+            milestone,
+            note,
+            ipAddress: req.ip || null,
+            db: prisma,
+        });
+        return res.status(201).json({
+            success: true,
+            data,
+        });
+    } catch (error) {
+        if (error?.status && error.status >= 400 && error.status < 500) {
+            return res.status(error.status).json({
+                success: false,
+                error: error.code || 'BAD_REQUEST',
+                message: error.message,
+            });
+        }
+        next(error);
+    }
+};
+
 module.exports = {
     getGeneralStats,
     getSemesterOverview,
@@ -1284,4 +1345,6 @@ module.exports = {
     getLecturerDashboard,
     getStudentDashboard,
     getAdminDashboardActions,
+    getSecretaryQueue,
+    postDepartmentHandoff,
 };

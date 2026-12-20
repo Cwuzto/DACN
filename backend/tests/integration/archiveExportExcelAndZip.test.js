@@ -291,7 +291,7 @@ describe('Integration - Task 5: Archive Excel Manifest & Hybrid Streaming/Async 
                 'Link Video demo',
                 'Link Mã nguồn',
                 'Duyệt GVHD (Tầng 1)',
-                'Duyệt Giáo vụ (Tầng 2)',
+                'Duyệt Thư ký (Tầng 2)',
                 'Số Giấy xác nhận (Tầng 3)',
                 'Hạn nộp lưu chiểu',
                 'Ghi chú',
@@ -624,7 +624,7 @@ describe('Integration - Task 5: Archive Excel Manifest & Hybrid Streaming/Async 
             },
         };
 
-        it('allows creator (Giao Vu A), VIEN_TRUONG, and ADMIN to get job + signed downloadUrl, but forbids non-creator Giao Vu B (403)', async () => {
+        it('allows creator (Giao Vu A), GIAM_DOC_CHUONG_TRINH, and ADMIN to get job + signed downloadUrl, but forbids non-creator Giao Vu B (403)', async () => {
             prisma.archiveExportJob.findUnique.mockResolvedValue(completedJob);
             jest.spyOn(storageAdapter, 'createSignedUrl').mockResolvedValue({
                 signedUrl: 'https://supabase.test/signed/archive.zip',
@@ -644,7 +644,7 @@ describe('Integration - Task 5: Archive Excel Manifest & Hybrid Streaming/Async 
             expect(ownerRes.body.data.downloadUrl).toBe('https://supabase.test/signed/archive.zip');
             expect(ownerRes.body.data.fileSizeBytes).toBe(4096);
 
-            // VIEN_TRUONG -> 200
+            // GIAM_DOC_CHUONG_TRINH -> 200
             const deanRes = await request(app)
                 .get('/api/archives/export-jobs/job-idor-1')
                 .set('Authorization', 'Bearer vien-truong-token');
@@ -683,7 +683,7 @@ describe('Integration - Task 5: Archive Excel Manifest & Hybrid Streaming/Async 
             }));
         });
 
-        it('scopes GET /api/archives/export-jobs to caller for GIAO_VU and returns all for VIEN_TRUONG', async () => {
+        it('scopes GET /api/archives/export-jobs to caller for THU_KY and returns all for GIAM_DOC_CHUONG_TRINH', async () => {
             prisma.archiveExportJob.findMany.mockResolvedValue([completedJob]);
 
             const gvRes = await request(app)

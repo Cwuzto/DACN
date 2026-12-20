@@ -406,7 +406,7 @@ describe('Audit Run 2 - Dashboard & Institute Operations Security Remediation', 
                 id: 202,
                 role: 'LECTURER',
                 department: 'CNTT',
-                groupCode: 'GIAO_VU',
+                groupCode: 'THU_KY',
                 permissions: ['REPORT_VIEW'],
             });
             jwt.verify.mockReturnValue({ userId: 202, role: 'LECTURER', permissionVersion: 1 });
@@ -497,7 +497,7 @@ describe('Audit Run 2 - Dashboard & Institute Operations Security Remediation', 
                 id: 302,
                 role: 'LECTURER',
                 department: null,
-                permissionGroups: ['VIEN_TRUONG'],
+                permissionGroups: ['GIAM_DOC_CHUONG_TRINH'],
                 permissions: ['PROJECT_ASSIGNMENT_PUBLISH', 'TITLE_ADJUSTMENT_APPENDIX_ISSUE'],
             };
 
@@ -655,7 +655,7 @@ describe('Audit Run 2 - Dashboard & Institute Operations Security Remediation', 
                 id: 412,
                 role: 'LECTURER',
                 department: null,
-                permissionGroups: ['VIEN_TRUONG'],
+                permissionGroups: ['GIAM_DOC_CHUONG_TRINH'],
                 basePermissions: [],
                 activeDelegations: [
                     { capabilityCode: 'BM02_REVIEW', department: 'CNTT', semesterId: 1, status: 'ACTIVE' },
@@ -670,12 +670,12 @@ describe('Audit Run 2 - Dashboard & Institute Operations Security Remediation', 
                 capabilityCodes: ['BM02_REVIEW'],
             })).resolves.toBe(false);
 
-            // 4. Verified global oversight actor (VIEN_TRUONG with base capability) -> allowed
+            // 4. Verified global oversight actor (GIAM_DOC_CHUONG_TRINH with base capability) -> allowed
             const verifiedGlobalActor = {
                 id: 413,
                 role: 'LECTURER',
                 department: null,
-                permissionGroups: ['VIEN_TRUONG'],
+                permissionGroups: ['GIAM_DOC_CHUONG_TRINH'],
                 basePermissions: ['BM02_REVIEW'],
                 activeDelegations: [],
             };

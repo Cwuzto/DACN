@@ -42,7 +42,7 @@ export default function DefenseAssignmentPreview({
     const authUser = useAuthStore((state) => state.user);
     const currentUserRole = propUserRole || authUser?.role;
     const isAdmin = currentUserRole === 'ADMIN';
-    const isGiaoVu = currentUserRole === 'GIAO_VU';
+    const isSecretary = currentUserRole === 'THU_KY';
 
     const [confirmError, setConfirmError] = useState(null);
     const [is409Conflict, setIs409Conflict] = useState(false);
@@ -330,13 +330,13 @@ export default function DefenseAssignmentPreview({
                     />
                 )}
 
-                {/* Read-only notification for GIAO_VU */}
-                {isGiaoVu && (
+                {/* Read-only notification for THU_KY */}
+                {isSecretary && (
                     <Alert
                         type="info"
                         showIcon
-                        title="Chế độ xem dành cho Giáo vụ"
-                        description="Tài khoản Giáo vụ chỉ có quyền xem bản xem trước phương án phân công. Chỉ tài khoản Quản trị viên (Admin) mới có quyền xác nhận và ghi dữ liệu vào hệ thống."
+                        title="Chế độ xem dành cho Thư ký"
+                        description="Tài khoản Thư ký chỉ có quyền xem bản xem trước phương án phân công. Chỉ tài khoản Quản trị viên (Admin) mới có quyền xác nhận và ghi dữ liệu vào hệ thống."
                     />
                 )}
 

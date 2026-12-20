@@ -123,7 +123,7 @@ async function resolveAcademicRecipientUserIds({
             continue;
         }
         const userGroups = (user.permissionGroups || []).map((pg) => pg.permissionGroup?.code).filter(Boolean);
-        const isInstituteWide = userGroups.includes('VIEN_TRUONG') || userGroups.includes('GIAO_VU');
+        const isInstituteWide = userGroups.includes('GIAM_DOC_CHUONG_TRINH') || userGroups.includes('THU_KY');
         if (isInstituteWide ? sameOrInstituteScope(user.department, department) : (user.department && sameOrInstituteScope(user.department, department))) {
             recipientIds.add(user.id);
         }
@@ -161,7 +161,7 @@ async function resolveTechnicalAdminUserIds({ excludeUserIds = [], limit = 20, d
 async function resolveBM02ReviewRecipients(opts = {}) {
     return resolveAcademicRecipientUserIds({
         permissionCodes: ['BM02_REVIEW', 'BM02_DEPARTMENT_SIGN'],
-        groupCodes: ['VIEN_TRUONG'],
+        groupCodes: ['GIAM_DOC_CHUONG_TRINH'],
         ...opts,
     });
 }
@@ -169,7 +169,7 @@ async function resolveBM02ReviewRecipients(opts = {}) {
 async function resolveBM02AFinalReviewRecipients(opts = {}) {
     return resolveAcademicRecipientUserIds({
         permissionCodes: ['BM02A_FINAL_APPROVE'],
-        groupCodes: ['VIEN_TRUONG'],
+        groupCodes: ['GIAM_DOC_CHUONG_TRINH'],
         ...opts,
     });
 }
@@ -177,7 +177,7 @@ async function resolveBM02AFinalReviewRecipients(opts = {}) {
 async function resolveAppendixIssuerRecipients(opts = {}) {
     return resolveAcademicRecipientUserIds({
         permissionCodes: ['TITLE_ADJUSTMENT_APPENDIX_ISSUE'],
-        groupCodes: ['GIAO_VU', 'VIEN_TRUONG'],
+        groupCodes: ['THU_KY', 'GIAM_DOC_CHUONG_TRINH'],
         ...opts,
     });
 }
@@ -185,7 +185,7 @@ async function resolveAppendixIssuerRecipients(opts = {}) {
 async function resolveStopReviewRecipients(opts = {}) {
     return resolveAcademicRecipientUserIds({
         permissionCodes: ['BM03_STOP_REVIEW', 'INSTITUTE_OPERATIONS_MANAGE'],
-        groupCodes: ['VIEN_TRUONG'],
+        groupCodes: ['GIAM_DOC_CHUONG_TRINH'],
         ...opts,
     });
 }
@@ -193,7 +193,7 @@ async function resolveStopReviewRecipients(opts = {}) {
 async function resolveDefenseRejectionReviewRecipients(opts = {}) {
     return resolveAcademicRecipientUserIds({
         permissionCodes: ['BM04_REJECTION_REVIEW', 'BM04_REVIEW', 'INSTITUTE_OPERATIONS_MANAGE'],
-        groupCodes: ['VIEN_TRUONG'],
+        groupCodes: ['GIAM_DOC_CHUONG_TRINH'],
         ...opts,
     });
 }
@@ -201,7 +201,7 @@ async function resolveDefenseRejectionReviewRecipients(opts = {}) {
 async function resolveDefenseResultApproverUserIds(opts = {}) {
     return resolveAcademicRecipientUserIds({
         permissionCodes: ['DEFENSE_RESULT_APPROVE'],
-        groupCodes: ['VIEN_TRUONG'],
+        groupCodes: ['GIAM_DOC_CHUONG_TRINH'],
         ...opts,
     });
 }
@@ -209,7 +209,7 @@ async function resolveDefenseResultApproverUserIds(opts = {}) {
 async function resolveAcademicAffairsArchiveReviewers(opts = {}) {
     return resolveAcademicRecipientUserIds({
         permissionCodes: ['ARCHIVE_ACADEMIC_AFFAIRS_REVIEW'],
-        groupCodes: ['GIAO_VU'],
+        groupCodes: ['THU_KY'],
         ...opts,
     });
 }
@@ -217,7 +217,7 @@ async function resolveAcademicAffairsArchiveReviewers(opts = {}) {
 async function resolveClearanceCertificateSigners(opts = {}) {
     return resolveAcademicRecipientUserIds({
         permissionCodes: ['CLEARANCE_CERTIFICATE_SIGN'],
-        groupCodes: ['VIEN_TRUONG'],
+        groupCodes: ['GIAM_DOC_CHUONG_TRINH'],
         ...opts,
     });
 }

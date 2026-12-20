@@ -231,7 +231,7 @@ export default function TitleAdjustmentModal({
                         }
                         description={
                             adjustmentDeadline
-                                ? `Hạn chót nộp phiếu: ${adjustmentDeadline.format('DD/MM/YYYY HH:mm')} (trong vòng 7 ngày kể từ ngày công bố Quyết định giao đề tài). Sau khi nộp, phiếu sẽ được gửi tới Giảng viên hướng dẫn xác nhận và Viện trưởng phê duyệt.`
+                                ? `Hạn chót nộp phiếu: ${adjustmentDeadline.format('DD/MM/YYYY HH:mm')} (trong vòng 7 ngày kể từ ngày công bố Quyết định giao đề tài). Sau khi nộp, phiếu sẽ được gửi tới Giảng viên hướng dẫn xác nhận và Giám đốc chương trình phê duyệt.`
                                 : 'Chưa xác định thời điểm công bố Quyết định giao đề tài.'
                         }
                     />
@@ -254,7 +254,7 @@ export default function TitleAdjustmentModal({
                             items={[
                                 { title: 'Sinh viên', description: 'Ký và nộp phiếu', status: stepInfo.stuStatus },
                                 { title: 'Giảng viên hướng dẫn', description: 'Xác nhận đề nghị', status: stepInfo.advStatus },
-                                { title: 'Bộ môn / Viện trưởng', description: 'Phê duyệt điều chỉnh', status: stepInfo.deptStatus },
+                                { title: 'Bộ môn / Giám đốc chương trình', description: 'Phê duyệt điều chỉnh', status: stepInfo.deptStatus },
                             ]}
                         />
                     </div>

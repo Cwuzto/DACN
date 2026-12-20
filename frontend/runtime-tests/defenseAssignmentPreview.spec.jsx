@@ -16,10 +16,10 @@ const adminUser = {
     permissions: ['DEFENSE_COUNCIL_MANAGE'],
 };
 
-const giaoVuUser = {
+const secretaryUser = {
     id: 2,
-    role: 'GIAO_VU',
-    fullName: 'Giáo vụ Khoa',
+    role: 'THU_KY',
+    fullName: 'Thư ký Khoa',
     permissions: ['VIEW_DEFENSE_GRADING'],
 };
 
@@ -262,19 +262,19 @@ describe('DefenseAssignmentPreview Component', () => {
 
         unmount();
 
-        // Trường hợp GIAO_VU: không có nút xác nhận, hiển thị banner chỉ đọc
+        // Trường hợp THU_KY: không có nút xác nhận, hiển thị banner chỉ đọc
         render(
             <AppQueryProvider client={client}>
                 <DefenseAssignmentPreview
                     previewData={mockFeasible22Preview}
                     semesterId={10}
-                    userRole="GIAO_VU"
+                    userRole="THU_KY"
                 />
             </AppQueryProvider>
         );
 
         expect(screen.queryByText('Xác nhận phân công')).not.toBeInTheDocument();
-        expect(screen.getByText(/Chế độ xem dành cho Giáo vụ/i)).toBeInTheDocument();
+        expect(screen.getByText(/Chế độ xem dành cho Thư ký/i)).toBeInTheDocument();
     });
 
     test('5. Test xử lý lỗi 409 Conflict hiển thị thông báo và nút Tạo lại xem trước', async () => {

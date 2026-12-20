@@ -11,6 +11,51 @@ const {
 } = require('./bm02SignatureService');
 const { canonicalize } = require('./electronicSignatureService');
 const { isSafeAttachmentUrl } = require('../utils/urlValidator');
+const { ALLOWED_SIGNER_TITLES } = require('./administrativeDecisionService');
+
+const MAX_DECISION_FIELD_LENGTH = 150;
+
+const validateDecisionMetadata = ({ decisionNumber, signerName, signerTitle } = {}) => {
+    if (decisionNumber !== undefined && decisionNumber !== null) {
+        const trimmedNumber = String(decisionNumber).trim();
+        if (trimmedNumber.length > MAX_DECISION_FIELD_LENGTH) {
+            throw new WorkflowTransitionError(
+                'INVALID_DECISION_NUMBER',
+                400,
+                `Số quyết định không được vượt quá ${MAX_DECISION_FIELD_LENGTH} ký tự.`,
+            );
+        }
+    }
+    if (signerName !== undefined && signerName !== null) {
+        const trimmedSignerName = String(signerName).trim();
+        if (trimmedSignerName.length > MAX_DECISION_FIELD_LENGTH) {
+            throw new WorkflowTransitionError(
+                'INVALID_SIGNER_NAME',
+                400,
+                `Họ tên người ký không được vượt quá ${MAX_DECISION_FIELD_LENGTH} ký tự.`,
+            );
+        }
+    }
+    if (signerTitle !== undefined && signerTitle !== null) {
+        const trimmedSignerTitle = String(signerTitle).trim();
+        if (trimmedSignerTitle) {
+            if (trimmedSignerTitle.length > MAX_DECISION_FIELD_LENGTH) {
+                throw new WorkflowTransitionError(
+                    'INVALID_SIGNER_TITLE',
+                    400,
+                    `Chức danh người ký không được vượt quá ${MAX_DECISION_FIELD_LENGTH} ký tự.`,
+                );
+            }
+            if (!ALLOWED_SIGNER_TITLES.includes(trimmedSignerTitle)) {
+                throw new WorkflowTransitionError(
+                    'INVALID_SIGNER_TITLE',
+                    400,
+                    `Chức danh người ký không hợp lệ. Chỉ chấp nhận: ${ALLOWED_SIGNER_TITLES.join(', ')}.`,
+                );
+            }
+        }
+    }
+};
 
 const resolveDecisionAttachment = async ({ assetId, fileUrl, actorId, tx }) => {
     if (assetId !== undefined) {
@@ -19,6 +64,7 @@ const resolveDecisionAttachment = async ({ assetId, fileUrl, actorId, tx }) => {
             await storedAssetService.assertAssetAccess({
                 assetId: resolvedAssetId,
                 actorId: actorId || null,
+                expectedDocumentTypes: ['ASSIGNMENT_DECISION'],
                 allowedStatuses: ['ACTIVE'],
                 prismaClientOverride: tx,
             });
@@ -451,6 +497,8 @@ async function createTopicDecision({
     fileUrl,
     fileName,
     assetId,
+    signerName,
+    signerTitle,
     registrationIds,
     issuedById,
     idempotencyKey,
@@ -463,6 +511,8 @@ async function createTopicDecision({
     if (!semId || !decisionNumber || !Array.isArray(registrationIds) || registrationIds.length === 0) {
         throw new WorkflowTransitionError('INVALID_INPUT', 400);
     }
+
+    validateDecisionMetadata({ decisionNumber, signerName, signerTitle });
 
     const executeCreate = async (tx) => {
         if (tx.idempotencyRecord) {
@@ -569,6 +619,10 @@ async function createTopicDecision({
                 fileUrl: resolvedFileUrl,
                 fileName: fileName || null,
                 ...(resolvedAssetId ? { assetId: resolvedAssetId } : {}),
+                signerName: signerName !== undefined && signerName !== null ? (String(signerName).trim() || null) : null,
+                signerTitle: signerTitle !== undefined && signerTitle !== null
+                    ? (String(signerTitle).trim() || 'HIỆU TRƯỞNG')
+                    : 'HIỆU TRƯỞNG',
                 issuedById: uId,
                 policyVersionId,
                 status: 'DRAFT',
@@ -740,6 +794,7 @@ async function getTopicDecisionById({
                                     fullName: true,
                                     code: true,
                                     email: true,
+                                    department: true,
                                     studentProfile: {
                                         select: {
                                             className: true,
@@ -760,6 +815,7 @@ async function getTopicDecisionById({
                                             code: true,
                                             email: true,
                                             academicTitle: true,
+                                            department: true,
                                         },
                                     },
                                 },
@@ -800,9 +856,19 @@ async function getTopicDecisionById({
         }
     }
 
+    const enrichedItems = (decision.items || []).map((item) => ({
+        ...item,
+        department:
+            item.registration?.topic?.mentor?.department
+            || item.registration?.student?.studentProfile?.major
+            || item.registration?.student?.department
+            || null,
+    }));
+
     return {
         ...decision,
-        itemCount: (decision.items || []).length,
+        items: enrichedItems,
+        itemCount: enrichedItems.length,
         appendixCount: (decision.appendices || []).length,
         titleAdjustmentDeadline: decision.decisionPublishedAt
             ? new Date(new Date(decision.decisionPublishedAt).getTime() + 168 * 3600 * 1000)
@@ -820,6 +886,8 @@ async function updateDraftTopicDecision({
     fileUrl,
     fileName,
     assetId,
+    signerName,
+    signerTitle,
     registrationIds,
     actorUserId,
 }, options = {}) {
@@ -828,6 +896,8 @@ async function updateDraftTopicDecision({
     if (!Number.isInteger(dId) || dId <= 0) {
         throw new WorkflowTransitionError('INVALID_DECISION_ID', 400, 'ID quyết định không hợp lệ.');
     }
+
+    validateDecisionMetadata({ decisionNumber, signerName, signerTitle });
 
     const executeUpdate = async (tx) => {
         const decision = await tx.topicAssignmentDecision.findUnique({
@@ -884,6 +954,12 @@ async function updateDraftTopicDecision({
         }
         if (attachment.hasAssetUpdate) {
             updateData.assetId = attachment.assetId;
+        }
+        if (signerName !== undefined) {
+            updateData.signerName = signerName !== null ? (String(signerName).trim() || null) : null;
+        }
+        if (signerTitle !== undefined) {
+            updateData.signerTitle = signerTitle !== null ? (String(signerTitle).trim() || 'HIỆU TRƯỞNG') : 'HIỆU TRƯỞNG';
         }
 
         let updatedItems = decision.items || [];
@@ -1150,6 +1226,8 @@ async function publishTopicDecision({
     fileUrl,
     fileName,
     assetId,
+    signerName,
+    signerTitle,
     idempotencyKey,
 }, options = {}) {
     const db = options.db || options.tx || prisma;
@@ -1157,6 +1235,8 @@ async function publishTopicDecision({
     const dId = Number(decisionId);
     const pubAt = new Date(decisionPublishedAt || publishedAt || new Date());
     const deadline = new Date(pubAt.getTime() + 168 * 3600 * 1000); // 168h = 7 days
+
+    validateDecisionMetadata({ signerName, signerTitle });
 
     const executePublish = async (tx) => {
         if (tx.idempotencyRecord) {
@@ -1203,6 +1283,12 @@ async function publishTopicDecision({
         }
         if (attachment.hasAssetUpdate) {
             updateData.assetId = attachment.assetId;
+        }
+        if (signerName !== undefined) {
+            updateData.signerName = signerName !== null ? (String(signerName).trim() || null) : null;
+        }
+        if (signerTitle !== undefined) {
+            updateData.signerTitle = signerTitle !== null ? (String(signerTitle).trim() || 'HIỆU TRƯỞNG') : 'HIỆU TRƯỞNG';
         }
 
         const updatedDecision = await tx.topicAssignmentDecision.update({
@@ -1315,6 +1401,86 @@ async function publishTopicDecision({
     return result;
 }
 
+async function attachTopicDecisionSignedPdf({
+    decisionId,
+    assetId,
+    fileUrl,
+    fileName,
+    actorUserId,
+    ipAddress = null,
+}, options = {}) {
+    const db = options.db || options.tx || prisma;
+    const dId = Number(decisionId);
+    if (!Number.isInteger(dId) || dId <= 0) {
+        throw new WorkflowTransitionError('INVALID_DECISION_ID', 400, 'ID quyết định không hợp lệ.');
+    }
+
+    const hasAsset = assetId !== undefined && assetId !== null && String(assetId).trim() !== '';
+    const hasFileUrl = fileUrl !== undefined && fileUrl !== null && String(fileUrl).trim() !== '';
+    if (!hasAsset && !hasFileUrl) {
+        throw new WorkflowTransitionError(
+            'INVALID_INPUT',
+            400,
+            'Vui lòng cung cấp assetId hoặc fileUrl của bản scan PDF quyết định.',
+        );
+    }
+
+    const executeAttach = async (tx) => {
+        const decision = await tx.topicAssignmentDecision.findUnique({
+            where: { id: dId },
+        });
+        if (!decision) {
+            throw new WorkflowTransitionError(
+                'TOPIC_ASSIGNMENT_DECISION_NOT_FOUND',
+                404,
+                'Không tìm thấy Quyết định giao đề tài.',
+            );
+        }
+
+        const attachment = await resolveDecisionAttachment({
+            assetId: hasAsset ? assetId : undefined,
+            fileUrl: hasFileUrl ? fileUrl : undefined,
+            actorId: actorUserId ? Number(actorUserId) : null,
+            tx,
+        });
+
+        const updateData = {};
+        if (attachment.hasAssetUpdate) {
+            updateData.assetId = attachment.assetId;
+        }
+        if (attachment.hasFileUrlUpdate) {
+            updateData.fileUrl = attachment.fileUrl;
+        }
+        if (fileName !== undefined) {
+            updateData.fileName = fileName ? String(fileName).trim() : null;
+        }
+
+        const updated = await tx.topicAssignmentDecision.update({
+            where: { id: dId },
+            data: updateData,
+        });
+
+        await auditLog(
+            actorUserId,
+            'TOPIC_DECISION_UPLOAD_SIGNED_PDF',
+            'TopicAssignmentDecision',
+            dId,
+            {
+                previousAssetId: decision.assetId || null,
+                assetId: updated.assetId || null,
+                fileUrl: updated.fileUrl || null,
+                fileName: updated.fileName || null,
+            },
+            ipAddress,
+        );
+
+        return updated;
+    };
+
+    if (options.tx) return executeAttach(options.tx);
+    return db.$transaction(async (tx) => executeAttach(tx));
+}
+
 module.exports = {
     submitBM02,
     issueAssignmentDecision,
@@ -1326,4 +1492,5 @@ module.exports = {
     deleteDraftTopicDecision,
     notifyTopicDecisionPublished,
     publishTopicDecision,
+    attachTopicDecisionSignedPdf,
 };

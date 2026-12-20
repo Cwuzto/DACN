@@ -634,7 +634,7 @@ export const PERMISSION_DEFINITIONS = Object.freeze([
     },
     {
         "code": "ARCHIVE_ACADEMIC_AFFAIRS_REVIEW",
-        "label": "Duyệt thủ tục hồ sơ lưu chiểu (Giáo vụ)",
+        "label": "Duyệt thủ tục hồ sơ lưu chiểu (Thư ký)",
         "module": "REVISION",
         "kind": "ACTION",
         "protectedDomain": "ACADEMIC",
@@ -649,7 +649,7 @@ export const PERMISSION_DEFINITIONS = Object.freeze([
     },
     {
         "code": "CLEARANCE_CERTIFICATE_SIGN",
-        "label": "Ký số Giấy xác nhận hoàn thành đồ án (Viện trưởng)",
+        "label": "Ký số Giấy xác nhận hoàn thành đồ án (Giám đốc chương trình)",
         "module": "REVISION",
         "kind": "ACTION",
         "protectedDomain": "ACADEMIC",
@@ -868,7 +868,7 @@ export const PERMISSION_DEFINITIONS = Object.freeze([
     },
     {
         "code": "POST_DECISION_WITHDRAWAL_APPROVE",
-        "label": "Phê duyệt rút / bảo lưu đề tài sau Quyết định giao (Viện trưởng)",
+        "label": "Phê duyệt rút / bảo lưu đề tài sau Quyết định giao (Giám đốc chương trình)",
         "module": "ADMIN",
         "kind": "ACTION",
         "protectedDomain": "ACADEMIC",
@@ -896,7 +896,7 @@ export const PERMISSION_DEFINITIONS = Object.freeze([
     },
     {
         "code": "GRADE_APPEAL_DECIDE",
-        "label": "Quyết định phúc khảo điểm bảo vệ (Viện trưởng)",
+        "label": "Quyết định phúc khảo điểm bảo vệ (Giám đốc chương trình)",
         "module": "ADMIN",
         "kind": "ACTION",
         "protectedDomain": "ACADEMIC",
@@ -910,7 +910,7 @@ export const PERMISSION_DEFINITIONS = Object.freeze([
     },
     {
         "code": "ADMINISTRATIVE_DECISION_ISSUE",
-        "label": "Ban hành & thu hồi Quyết định hành chính (Viện trưởng)",
+        "label": "Ban hành & thu hồi Quyết định hành chính (Thư ký)",
         "module": "ADMIN",
         "kind": "ACTION",
         "protectedDomain": "ACADEMIC",

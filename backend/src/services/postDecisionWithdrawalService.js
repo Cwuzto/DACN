@@ -341,7 +341,7 @@ async function advisorReviewWithdrawal({ id, advisorComment, actor, req = null }
         {
             userId: existing.studentId,
             title: 'GVHD đã xác nhận ý kiến đơn xin rút / bảo lưu',
-            content: `GVHD đã ghi nhận ý kiến và chuyển đơn xin ${existing.requestType === 'DEFER' ? 'bảo lưu' : 'rút'} đề tài lên Giáo vụ & Viện trưởng xem xét.`,
+            content: `GVHD đã ghi nhận ý kiến và chuyển đơn xin ${existing.requestType === 'DEFER' ? 'bảo lưu' : 'rút'} đề tài lên Thư ký & Giám đốc chương trình xem xét.`,
             type: 'REGISTRATION',
             referenceUrl: '/student/submissions',
             dedupeKey: `post-decision-withdrawal-adv:${reqId}:stu:${existing.studentId}`,
@@ -359,7 +359,7 @@ async function recordAcademicAffairsNote({ id, note, escalateToInstitute = false
 
     const trimmedNote = String(note || '').trim();
     if (trimmedNote.length < 5) {
-        throw new BadRequestError('Vui lòng nhập nội dung thẩm định của Giáo vụ (tối thiểu 5 ký tự).');
+        throw new BadRequestError('Vui lòng nhập nội dung thẩm định của Thư ký (tối thiểu 5 ký tự).');
     }
 
     const existing = await db.postDecisionWithdrawalRequest.findUnique({ where: { id: reqId } });
@@ -416,7 +416,7 @@ async function decideWithdrawalRequest({
 
     const trimmedNote = String(reviewNote || '').trim();
     if (trimmedNote.length < 5) {
-        throw new BadRequestError('Vui lòng nhập ghi chú quyết định của Viện trưởng (tối thiểu 5 ký tự).');
+        throw new BadRequestError('Vui lòng nhập ghi chú quyết định của Giám đốc chương trình (tối thiểu 5 ký tự).');
     }
 
     const trimmedDecisionNumber = String(decisionNumber || '').trim();
@@ -437,7 +437,7 @@ async function decideWithdrawalRequest({
     });
     if (!existing) throw new NotFoundError('Không tìm thấy đơn xin rút / bảo lưu.');
     if (existing.status !== 'PENDING_INSTITUTE') {
-        throw new ConflictError('Chỉ có thể ra quyết định cho đơn đang ở trạng thái chờ Viện trưởng phê duyệt.');
+        throw new ConflictError('Chỉ có thể ra quyết định cho đơn đang ở trạng thái chờ Giám đốc chương trình phê duyệt.');
     }
 
     if (normalizedDecision === 'REJECT') {
@@ -466,7 +466,7 @@ async function decideWithdrawalRequest({
             {
                 userId: existing.studentId,
                 title: 'Đơn xin rút / bảo lưu đề tài bị từ chối',
-                content: `Viện trưởng đã từ chối đơn xin ${existing.requestType === 'DEFER' ? 'bảo lưu' : 'rút'} đề tài. Lý do: ${trimmedNote}`,
+                content: `Giám đốc chương trình đã từ chối đơn xin ${existing.requestType === 'DEFER' ? 'bảo lưu' : 'rút'} đề tài. Lý do: ${trimmedNote}`,
                 type: 'REGISTRATION',
                 referenceUrl: '/student/submissions',
                 dedupeKey: `post-decision-withdrawal-reject:${reqId}:stu:${existing.studentId}`,
@@ -551,7 +551,7 @@ async function decideWithdrawalRequest({
         {
             userId: existing.studentId,
             title: 'Đơn xin rút / bảo lưu đề tài đã được phê duyệt',
-            content: `Viện trưởng đã ký duyệt (Số QĐ: ${trimmedDecisionNumber}) đơn xin ${existing.requestType === 'DEFER' ? 'bảo lưu' : 'rút'} đề tài "${existing.registration.topic?.title || ''}".`,
+            content: `Giám đốc chương trình đã ký duyệt (Số QĐ: ${trimmedDecisionNumber}) đơn xin ${existing.requestType === 'DEFER' ? 'bảo lưu' : 'rút'} đề tài "${existing.registration.topic?.title || ''}".`,
             type: 'REGISTRATION',
             referenceUrl: '/student/submissions',
             dedupeKey: `post-decision-withdrawal-approve:${reqId}:stu:${existing.studentId}`,

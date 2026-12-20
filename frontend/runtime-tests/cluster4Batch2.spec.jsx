@@ -38,7 +38,7 @@ beforeEach(() => {
     client = createAppQueryClient();
     client.setDefaultOptions({ queries: { retry: false, staleTime: 0 }, mutations: { retry: false } });
     useAuthStore.setState({
-        user: { id: 2, role: 'LECTURER', fullName: 'Viện trưởng', permissions: ['DEFENSE_ABSENCE_MANAGE', 'GRADE_APPEAL_DECIDE'] },
+        user: { id: 2, role: 'LECTURER', fullName: 'Giám đốc chương trình', permissions: ['DEFENSE_ABSENCE_MANAGE', 'GRADE_APPEAL_DECIDE'] },
         token: 'mock-jwt',
         isAuthenticated: true,
     });
@@ -96,7 +96,7 @@ test('DefenseAbsencesTab shows approve & supplementary actions when canManageAbs
     expect(screen.getByRole('button', { name: /Xếp hội đồng bổ sung/i })).toBeTruthy();
 });
 
-test('GradeAppealsTab enforces RBAC split between GIAO_VU and VIEN_TRUONG', async () => {
+test('GradeAppealsTab enforces RBAC split between THU_KY and GIAM_DOC_CHUONG_TRINH', async () => {
     vi.spyOn(gradeAppealService, 'getAll').mockResolvedValue({
         success: true,
         data: {

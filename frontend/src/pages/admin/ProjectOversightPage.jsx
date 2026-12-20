@@ -58,6 +58,8 @@ import useAuthStore from '../../stores/authStore';
 import { formatSemesterLabel } from '../../utils/semesterDisplay';
 import ClearanceCertificateModal from '../../components/forms/ClearanceCertificateModal';
 import ManualReviewModal from '../../components/admin/ManualReviewModal';
+import DepartmentScopeBar from '../../components/common/DepartmentScopeBar';
+import useDepartmentScopeFilter, { extractItemDepartment } from '../../hooks/useDepartmentScopeFilter';
 import ArchivalCrossCheckModal from '../../components/admin/ArchivalCrossCheckModal';
 import CheckpointAppealReviewModal from '../../components/admin/CheckpointAppealReviewModal';
 import evaluationService from '../../services/evaluationService';
@@ -187,19 +189,48 @@ const LIFECYCLE_STATUS_OPTIONS = {
 function resolveOversightTabFromParam(rawTab) {
     const normalized = String(rawTab || '').trim().toLowerCase();
     if (!normalized) return 'TOPIC_OVERSIGHT';
-    if (normalized === 'archival' || normalized === 'archive' || normalized === 'archive_repository') {
+    if (
+        normalized === 'archival' ||
+        normalized === 'archive' ||
+        normalized === 'archives' ||
+        normalized === 'archive_repository'
+    ) {
         return 'ARCHIVE_REPOSITORY';
     }
-    if (normalized === 'manual' || normalized === 'manual_reviews' || normalized === 'appeals') {
-        return 'MANUAL_REVIEWS';
+    if (normalized === 'decisions' || normalized === 'administrative_decisions') {
+        return 'ADMINISTRATIVE_DECISIONS';
+    }
+    if (
+        normalized === 'manual' ||
+        normalized === 'manual_reviews' ||
+        normalized === 'appeals' ||
+        normalized === 'extensions' ||
+        normalized === 'absences'
+    ) {
+        return 'MANUAL_REVIEW_QUEUE';
     }
     return 'TOPIC_OVERSIGHT';
+}
+
+function resolveReviewSubTabFromParam(rawTab) {
+    const normalized = String(rawTab || '').trim().toLowerCase();
+    if (normalized === 'extensions') return 'DEADLINE_EXTENSION_QUEUE';
+    if (normalized === 'absences') return 'DEFENSE_ABSENCE_QUEUE';
+    return 'CHECKPOINT_SIGNATURE_APPEAL_QUEUE';
 }
 
 function ProjectOversightPage() {
     const [searchParams] = useSearchParams();
     const user = useAuthStore((state) => state.user);
     const scope = queryKeys.scope(user);
+    const {
+        isProgramDirector,
+        myDepartment,
+        scopeMode,
+        setScopeMode,
+        matchesScope,
+        isCrossDepartmentReadOnly,
+    } = useDepartmentScopeFilter(user);
     const userPermissions = user?.permissions || [];
     const canViewUsers = userPermissions.includes('VIEW_USERS')
         || userPermissions.includes('USER_MANAGE')
@@ -285,6 +316,9 @@ function ProjectOversightPage() {
 
     // Gói 2: Archive & Health Radar queries
     const [activeMainTab, setActiveMainTab] = useState(() => resolveOversightTabFromParam(searchParams.get('tab')));
+    const [activeReviewSubTab, setActiveReviewSubTab] = useState(() =>
+        resolveReviewSubTabFromParam(searchParams.get('tab'))
+    );
 
     useEffect(() => {
         const rawSem = searchParams.get('semesterId');
@@ -297,6 +331,7 @@ function ProjectOversightPage() {
         const rawTab = searchParams.get('tab');
         if (rawTab) {
             setActiveMainTab(resolveOversightTabFromParam(rawTab));
+            setActiveReviewSubTab(resolveReviewSubTabFromParam(rawTab));
         }
     }, [searchParams]);
     const [isHealthModalOpen, setIsHealthModalOpen] = useState(false);
@@ -650,9 +685,10 @@ function ProjectOversightPage() {
                 ? (item.projectCatalog?.code === projectNameFilter || item.projectCatalog?.name === projectNameFilter)
                 : true;
             const matchMentor = mentorFilter ? item.mentorId === mentorFilter || item.mentor?.id === mentorFilter : true;
-            return matchSearch && matchSemester && matchProjectName && matchMentor;
+            const matchDepartment = matchesScope(extractItemDepartment(item));
+            return matchSearch && matchSemester && matchProjectName && matchMentor && matchDepartment;
         });
-    }, [tableData, searchText, semesterFilter, projectNameFilter, mentorFilter]);
+    }, [tableData, searchText, semesterFilter, projectNameFilter, mentorFilter, matchesScope]);
 
     const lifecycleCounts = useMemo(() => {
         let active = 0;
@@ -692,8 +728,12 @@ function ProjectOversightPage() {
     };
 
     const scopedRegistrations = useMemo(
-        () => (semesterFilter ? registrations.filter((item) => item.semesterId === semesterFilter) : registrations),
-        [registrations, semesterFilter]
+        () =>
+            registrations.filter((item) => {
+                const matchSem = semesterFilter ? item.semesterId === semesterFilter : true;
+                return matchSem && matchesScope(extractItemDepartment(item));
+            }),
+        [registrations, semesterFilter, matchesScope]
     );
 
     const warningStats = useMemo(() => {
@@ -970,6 +1010,11 @@ function ProjectOversightPage() {
                                     ? `${record.projectCatalog.code} · ${record.projectCatalog.name}`
                                     : (record.projectCatalog?.name || 'DATN · Đồ án tốt nghiệp')}
                             </Tag>
+                            {scopeMode === 'ALL' && isCrossDepartmentReadOnly(extractItemDepartment(record)) && (
+                                <Tag color="orange" icon={<EyeOutlined />} className="m-0 text-[11px]">
+                                    Ngoài ngành · Chỉ xem
+                                </Tag>
+                            )}
                         </div>
                         {inactive && rejectReasonText && (
                             <div className="mt-1 flex items-start gap-1.5 text-xs text-rose-700 bg-rose-50/70 border border-rose-200/80 rounded-md px-2 py-1">
@@ -1730,6 +1775,16 @@ function ProjectOversightPage() {
                 }
             />
 
+            <DepartmentScopeBar
+                isProgramDirector={isProgramDirector}
+                myDepartment={myDepartment}
+                scopeMode={scopeMode}
+                onScopeModeChange={setScopeMode}
+                scope={scope}
+                semesterId={semesterFilter}
+                semesterName={semesters.find((s) => s.id === semesterFilter)?.name}
+            />
+
             {healthRadarQuery.isError && (
                 <div className="mb-4">
                     <QueryErrorState
@@ -2100,7 +2155,8 @@ function ProjectOversightPage() {
                         children: (
                             <div className="space-y-5 pt-2">
                                 <Tabs
-                                    defaultActiveKey="CHECKPOINT_SIGNATURE_APPEAL_QUEUE"
+                                    activeKey={activeReviewSubTab}
+                                    onChange={setActiveReviewSubTab}
                                     type="card"
                                     items={[
                                         {
@@ -2133,7 +2189,7 @@ function ProjectOversightPage() {
                                                             </Button>
                                                         </div>
                                                         <div className="text-xs text-slate-500">
-                                                            Danh sách đơn giải trình quá hạn ký xác nhận tiến độ cần Ban chủ nhiệm / Viện trưởng thẩm định gia hạn.
+                                                            Danh sách đơn giải trình quá hạn ký xác nhận tiến độ cần Ban chủ nhiệm / Giám đốc chương trình thẩm định gia hạn.
                                                         </div>
                                                     </div>
 

@@ -22,7 +22,7 @@ let client;
 const defaultUser = {
     id: 10,
     role: 'LECTURER',
-    fullName: 'Giáo vụ Khoa',
+    fullName: 'Thư ký Khoa',
     permissions: [
         'ARCHIVE_ACADEMIC_AFFAIRS_REVIEW',
         'ARCHIVE_WINDOW_MANAGE',
@@ -558,7 +558,7 @@ test('CouncilDetailPage shows archive status column, opens ArchiveDetailDrawer, 
     );
 
     expect(await screen.findByText('Hội đồng KTPM 01')).toBeInTheDocument();
-    const statusButton = await screen.findByRole('button', { name: /Chờ Giáo vụ/i });
+    const statusButton = await screen.findByRole('button', { name: /Chờ Thư ký/i });
     await userEv.click(statusButton);
     expect(await screen.findByText('Chi tiết Hồ sơ Lưu chiểu')).toBeInTheDocument();
 

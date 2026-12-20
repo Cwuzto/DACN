@@ -395,7 +395,7 @@ router.post(
     archiveController.closeArchiveWindow,
 );
 
-// 10.5. Mo lai / gia han cua so nop luu chieu sau ngay 15 (VIEN_TRUONG / GIAO_VU)
+// 10.5. Mo lai / gia han cua so nop luu chieu sau ngay 15 (GIAM_DOC_CHUONG_TRINH / THU_KY)
 const reopenWindowGuards = [
     authorizePermission(PERMISSIONS.ARCHIVE_WINDOW_MANAGE),
     [
@@ -435,7 +435,7 @@ router.post(
     archiveController.mentorReviewArchive,
 );
 
-// 12. Giáo vụ duyệt thủ tục/thành phần hồ sơ lưu chiểu (Tầng 2)
+// 12. Thư ký duyệt thủ tục/thành phần hồ sơ lưu chiểu (Tầng 2)
 const academicAffairsReviewGuards = [
     authorizePermission(PERMISSIONS.ARCHIVE_ACADEMIC_AFFAIRS_REVIEW),
     [
@@ -454,7 +454,7 @@ router.post(
     archiveController.academicAffairsReviewArchive,
 );
 
-// 13. Viện trưởng ký Giấy xác nhận hoàn thành đồ án
+// 13. Giám đốc chương trình ký Giấy xác nhận hoàn thành đồ án
 const signCertificateGuards = [
     authorizePermission(PERMISSIONS.CLEARANCE_CERTIFICATE_SIGN),
     [

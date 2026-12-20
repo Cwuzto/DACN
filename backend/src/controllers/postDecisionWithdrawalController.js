@@ -74,7 +74,7 @@ const recordAcademicAffairsNote = async (req, res, next) => {
             actor: req.user,
             req,
         });
-        res.json({ success: true, message: 'Đã ghi nhận ý kiến thẩm định của Giáo vụ.', data });
+        res.json({ success: true, message: 'Đã ghi nhận ý kiến thẩm định của Thư ký.', data });
     } catch (error) {
         next(error);
     }

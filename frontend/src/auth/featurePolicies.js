@@ -164,7 +164,7 @@ const BASE_FEATURE_POLICIES = {
             adjustMentor: ['MENTOR_ASSIGNMENT_ADJUST', 'PERMISSION_ASSIGN_ACADEMIC', 'ENROLLMENT_MANAGE'],
             manageEnrollment: 'ENROLLMENT_MANAGE',
             assignAcademic: 'PERMISSION_ASSIGN_ACADEMIC',
-            publishAssignment: ['PROJECT_ASSIGNMENT_PUBLISH', 'SEMESTER_MANAGE'],
+            publishAssignment: 'PROJECT_ASSIGNMENT_PUBLISH',
         },
     },
     'all-topics': {

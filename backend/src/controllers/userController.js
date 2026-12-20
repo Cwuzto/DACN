@@ -9,6 +9,7 @@ const { normalizeExpertiseAreas } = require('../services/lecturerExpertiseServic
 const { normalizeLecturerDepartment } = require('../constants/academicUnits');
 const { hasAnyCapability } = require('../auth/capabilityResolver');
 const { PERMISSIONS } = require('../constants/permissions');
+const { assertUniqueProgramDirectorPerDepartment } = require('../services/permissionService');
 
 const hasAcademicAdminAuthority = (actor) => {
     if (hasAnyCapability(actor, PERMISSIONS.PERMISSION_ASSIGN_ACADEMIC)) {
@@ -26,13 +27,13 @@ const hasAcademicAdminAuthority = (actor) => {
         : [];
     return (
         userPermissions.includes(PERMISSIONS.PERMISSION_ASSIGN_ACADEMIC) ||
-        userGroupCodes.includes('VIEN_TRUONG')
+        userGroupCodes.includes('GIAM_DOC_CHUONG_TRINH')
     );
 };
 
-const targetBelongsToVienTruong = (user) =>
+const targetBelongsToProgramDirector = (user) =>
     Array.isArray(user?.permissionGroups) &&
-    user.permissionGroups.some((pg) => (pg?.permissionGroup?.code || pg?.code) === 'VIEN_TRUONG');
+    user.permissionGroups.some((pg) => (pg?.permissionGroup?.code || pg?.code) === 'GIAM_DOC_CHUONG_TRINH');
 
 const generateUserCode = async (role) => {
     let prefix = 'US';
@@ -108,7 +109,7 @@ const getAllUsers = async (req, res, next) => {
                             permissionGroups: {
                                 some: {
                                     permissionGroup: {
-                                        code: { in: ['VIEN_TRUONG', 'GIAO_VU'] },
+                                        code: { in: ['GIAM_DOC_CHUONG_TRINH', 'THU_KY'] },
                                     },
                                 },
                             },
@@ -578,12 +579,12 @@ const updateUser = async (req, res, next) => {
             return res.status(404).json({ success: false, message: 'Không tìm thấy người dùng.' });
         }
 
-        if (targetBelongsToVienTruong(existing) && !hasAnyCapability(req.user, PERMISSIONS.PERMISSION_ASSIGN_ACADEMIC)) {
+        if (targetBelongsToProgramDirector(existing) && !hasAnyCapability(req.user, PERMISSIONS.PERMISSION_ASSIGN_ACADEMIC)) {
             return res.status(403).json({
                 success: false,
                 code: 'FORBIDDEN_ACADEMIC_PROTECTED',
                 error: 'FORBIDDEN_ACADEMIC_PROTECTED',
-                message: 'Không có thẩm quyền chỉnh sửa tài khoản Viện trưởng.',
+                message: 'Không có thẩm quyền chỉnh sửa tài khoản Giám đốc chương trình.',
             });
         }
 
@@ -593,7 +594,7 @@ const updateUser = async (req, res, next) => {
         if (
             role &&
             role !== existing.role &&
-            (existingGroupCodes.includes('VIEN_TRUONG') || existingGroupCodes.includes('GIAO_VU')) &&
+            (existingGroupCodes.includes('GIAM_DOC_CHUONG_TRINH') || existingGroupCodes.includes('THU_KY')) &&
             !hasAnyCapability(req.user, PERMISSIONS.PERMISSION_ASSIGN_ACADEMIC)
         ) {
             return res.status(403).json({
@@ -623,9 +624,9 @@ const updateUser = async (req, res, next) => {
                 ? req.user.permissions.map((p) => (typeof p === 'string' ? p : p?.code || p?.permission?.code)).filter(Boolean)
                 : [];
             const hasAcademicDelegation = userPermissions.includes('PERMISSION_ASSIGN_ACADEMIC');
-            const isVienTruong = userGroupCodes.includes('VIEN_TRUONG');
+            const isProgramDirector = userGroupCodes.includes('GIAM_DOC_CHUONG_TRINH');
 
-            if (!hasAcademicDelegation && !isVienTruong) {
+            if (!hasAcademicDelegation && !isProgramDirector) {
                 return res.status(403).json({
                     success: false,
                     code: 'FORBIDDEN',
@@ -709,17 +710,23 @@ const updateUser = async (req, res, next) => {
         };
 
         const syncRoleGroupsAndAuditTx = async (tx, userId, oldRole, nextRole) => {
-            const oldRoleGroups = [ROLE_TO_DEFAULT_GROUP[oldRole]];
-            if (oldRole === 'LECTURER') {
-                oldRoleGroups.push('VIEN_TRUONG', 'GIAO_VU');
-            }
+            if (nextRole === 'STUDENT') {
+                await tx.userPermissionGroup.deleteMany({
+                    where: { userId },
+                });
+            } else {
+                const oldRoleGroups = [ROLE_TO_DEFAULT_GROUP[oldRole]];
+                if (oldRole === 'LECTURER') {
+                    oldRoleGroups.push('GIAM_DOC_CHUONG_TRINH', 'THU_KY');
+                }
 
-            await tx.userPermissionGroup.deleteMany({
-                where: {
-                    userId,
-                    permissionGroup: { code: { in: oldRoleGroups.filter(Boolean) } },
-                },
-            });
+                await tx.userPermissionGroup.deleteMany({
+                    where: {
+                        userId,
+                        permissionGroup: { code: { in: oldRoleGroups.filter(Boolean) } },
+                    },
+                });
+            }
 
             const newGroupCode = ROLE_TO_DEFAULT_GROUP[nextRole];
             if (newGroupCode) {
@@ -934,6 +941,15 @@ const updateUser = async (req, res, next) => {
         }
 
         const updated = await prisma.$transaction(async (tx) => {
+            const willBeProgramDirector = targetBelongsToProgramDirector(existing) && !isRoleChanged;
+            if (willBeProgramDirector && department !== undefined) {
+                await assertUniqueProgramDirectorPerDepartment(tx, {
+                    userId: existing.id,
+                    department: updateData.department,
+                    willBeProgramDirector: true,
+                });
+            }
+
             const user = await tx.user.update({
                 where: { id: parseInt(id, 10) },
                 data: updateData,
@@ -956,8 +972,24 @@ const updateUser = async (req, res, next) => {
                 await syncRoleGroupsAndAuditTx(tx, existing.id, existing.role, role);
             }
 
+            if (req.user?.id && tx.auditLog?.create) {
+                await tx.auditLog.create({
+                    data: {
+                        userId: req.user.id,
+                        action: 'UPDATE_USER',
+                        entityType: 'User',
+                        entityId: String(existing.id),
+                        details: {
+                            previousDepartment: existing.department || null,
+                            department: user.department || null,
+                        },
+                        ipAddress: req.ip || null,
+                    },
+                });
+            }
+
             return user;
-        });
+        }, { isolationLevel: 'Serializable' });
 
         const isDepartmentChanged = department !== undefined && updated.department !== existing.department;
         const isActiveChanged = typeof updated.isActive === 'boolean' && updated.isActive !== existing.isActive;
@@ -970,6 +1002,14 @@ const updateUser = async (req, res, next) => {
 
         res.json({ success: true, message: 'Cập nhật người dùng thành công.', data: updated });
     } catch (error) {
+        if (error?.statusCode && error?.code) {
+            return res.status(error.statusCode).json({
+                success: false,
+                code: error.code,
+                error: error.code,
+                message: error.message,
+            });
+        }
         next(error);
     }
 };
@@ -999,19 +1039,33 @@ const toggleActive = async (req, res, next) => {
             return res.status(400).json({ success: false, message: 'Bạn không thể khóa chính tài khoản của mình.' });
         }
 
-        if (targetBelongsToVienTruong(existing) && !hasAnyCapability(req.user, PERMISSIONS.PERMISSION_ASSIGN_ACADEMIC)) {
+        if (targetBelongsToProgramDirector(existing) && !hasAnyCapability(req.user, PERMISSIONS.PERMISSION_ASSIGN_ACADEMIC)) {
             return res.status(403).json({
                 success: false,
                 code: 'FORBIDDEN_ACADEMIC_PROTECTED',
-                message: 'Không có thẩm quyền khóa hoặc mở khóa tài khoản Viện trưởng.',
+                message: 'Không có thẩm quyền khóa hoặc mở khóa tài khoản Giám đốc chương trình.',
             });
         }
 
-        const user = await prisma.user.update({
-            where: { id: parseInt(id) },
-            data: { isActive: !existing.isActive },
-            select: { id: true, fullName: true, isActive: true },
-        });
+        const nextIsActive = !existing.isActive;
+        const user = await prisma.$transaction(async (tx) => {
+            if (nextIsActive && targetBelongsToProgramDirector(existing)) {
+                await assertUniqueProgramDirectorPerDepartment(tx, {
+                    userId: existing.id,
+                    department: existing.department,
+                    willBeProgramDirector: true,
+                });
+            }
+
+            return tx.user.update({
+                where: { id: parseInt(id, 10) },
+                data: {
+                    isActive: nextIsActive,
+                    permissionVersion: { increment: 1 },
+                },
+                select: { id: true, fullName: true, isActive: true },
+            });
+        }, { isolationLevel: 'Serializable' });
         clearAuthCache(existing.id);
         if (!user.isActive) {
             closeUserConnections(existing.id, 4001, 'Account locked');
@@ -1023,6 +1077,14 @@ const toggleActive = async (req, res, next) => {
             data: user,
         });
     } catch (error) {
+        if (error?.statusCode && error?.code) {
+            return res.status(error.statusCode).json({
+                success: false,
+                code: error.code,
+                error: error.code,
+                message: error.message,
+            });
+        }
         next(error);
     }
 };
@@ -1052,11 +1114,11 @@ const deleteUser = async (req, res, next) => {
             return res.status(400).json({ success: false, message: 'Bạn không thể xóa chính tài khoản của mình.' });
         }
 
-        if (targetBelongsToVienTruong(existing) && !hasAnyCapability(req.user, PERMISSIONS.PERMISSION_ASSIGN_ACADEMIC)) {
+        if (targetBelongsToProgramDirector(existing) && !hasAnyCapability(req.user, PERMISSIONS.PERMISSION_ASSIGN_ACADEMIC)) {
             return res.status(403).json({
                 success: false,
                 code: 'FORBIDDEN_ACADEMIC_PROTECTED',
-                message: 'Không có thẩm quyền xóa tài khoản Viện trưởng.',
+                message: 'Không có thẩm quyền xóa tài khoản Giám đốc chương trình.',
             });
         }
 
@@ -1097,11 +1159,11 @@ const resetPassword = async (req, res, next) => {
             return res.status(404).json({ success: false, message: 'Không tìm thấy người dùng.' });
         }
 
-        if (targetBelongsToVienTruong(existing) && !hasAnyCapability(req.user, PERMISSIONS.PERMISSION_ASSIGN_ACADEMIC)) {
+        if (targetBelongsToProgramDirector(existing) && !hasAnyCapability(req.user, PERMISSIONS.PERMISSION_ASSIGN_ACADEMIC)) {
             return res.status(403).json({
                 success: false,
                 code: 'FORBIDDEN_ACADEMIC_PROTECTED',
-                message: 'Không có thẩm quyền đặt lại mật khẩu tài khoản Viện trưởng.',
+                message: 'Không có thẩm quyền đặt lại mật khẩu tài khoản Giám đốc chương trình.',
             });
         }
 
@@ -1579,7 +1641,7 @@ const importUsersExcel = async (req, res, next) => {
 
                 if (existing) {
                     if (onDuplicate === 'UPDATE') {
-                        if (existing.role === 'ADMIN' || targetBelongsToVienTruong(existing)) {
+                        if (existing.role === 'ADMIN' || targetBelongsToProgramDirector(existing)) {
                             skippedCount++;
                             continue;
                         }

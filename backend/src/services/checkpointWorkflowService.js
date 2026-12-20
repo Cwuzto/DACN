@@ -509,7 +509,7 @@ async function submitSignatureAppeal(input, options = {}) {
 }
 
 /**
- * Thẩm định đơn khiếu nại chữ ký Checkpoint (Admin / Viện trưởng thẩm định)
+ * Thẩm định đơn khiếu nại chữ ký Checkpoint (Admin / Giám đốc chương trình thẩm định)
  * GVHD không được tự thẩm định đơn khiếu nại của SV mình.
  */
 async function reviewSignatureAppeal(input, options = {}) {

@@ -38,8 +38,8 @@ const ARCHIVE_STATUS_META = {
     ARCHIVE_REJECTED: { label: 'Cần chỉnh sửa lại', color: 'error' },
     ARCHIVE_INCOMPLETE: { label: 'Hồ sơ chưa đầy đủ', color: 'warning' },
     MENTOR_APPROVED: { label: 'GVHD đã duyệt', color: 'cyan' },
-    ACADEMIC_AFFAIRS_APPROVED: { label: 'Giáo vụ đã duyệt', color: 'blue' },
-    PENDING_INSTITUTE_SIGNATURE: { label: 'Chờ Viện trưởng ký', color: 'purple' },
+    ACADEMIC_AFFAIRS_APPROVED: { label: 'Thư ký đã duyệt', color: 'blue' },
+    PENDING_INSTITUTE_SIGNATURE: { label: 'Chờ Giám đốc chương trình ký', color: 'purple' },
     APPROVED: { label: 'Đã hoàn tất lưu chiểu', color: 'success' },
     COMPLETED: { label: 'Đã hoàn tất lưu chiểu', color: 'success' },
 };
@@ -56,7 +56,7 @@ const ARCHIVE_STATUS_META = {
  *    - 4 tệp: Báo cáo hoàn chỉnh PDF, Source code zip/link, Slide thuyết trình, Video demo/tài liệu kèm theo.
  *    - Hỗ trợ mở ArchiveSubmissionModal để upload chuyên sâu từng slot.
  * 3. Tình trạng tiếp nhận & Giấy biên nhận điện tử / Giấy xác nhận hoàn thành đồ án:
- *    - Hiển thị phản hồi nghiệm thu của GVHD và Giáo vụ.
+ *    - Hiển thị phản hồi nghiệm thu của GVHD và Thư ký.
  *    - Mở ClearanceCertificateModal khi Viện đã ký xác nhận.
  *
  * Tuân thủ Rule 2.1 (TopicRegistration), Rule 2.4 (UTF-8 no BOM), Rule 2.6 (Icon component prop).
@@ -252,7 +252,7 @@ export default function StudentArchiveActions({
 
             const res = await archiveService.submitFinalArchive(regId, payload);
             if (res.success) {
-                message.success('Nộp hồ sơ lưu chiểu thành công! Chờ GVHD và Giáo vụ nghiệm thu.');
+                message.success('Nộp hồ sơ lưu chiểu thành công! Chờ GVHD và Thư ký nghiệm thu.');
                 setFinalArchiveModalOpen(false);
                 setResolvedArchive(res.data?.archive || res.data || payload);
                 await handleSuccessCallback();
@@ -519,7 +519,7 @@ export default function StudentArchiveActions({
                         type="warning"
                         showIcon
                         title="Lưu ý nộp lưu chiểu chính thức"
-                        description="Hồ sơ lưu chiểu gồm 4 thành phần: Báo cáo toàn văn PDF, Slide thuyết trình, Mã nguồn hoàn chỉnh và Video demo sản phẩm. Sau khi nộp, hồ sơ sẽ được GVHD và Giáo vụ thẩm định trước khi cấp Giấy xác nhận hoàn thành."
+                        description="Hồ sơ lưu chiểu gồm 4 thành phần: Báo cáo toàn văn PDF, Slide thuyết trình, Mã nguồn hoàn chỉnh và Video demo sản phẩm. Sau khi nộp, hồ sơ sẽ được GVHD và Thư ký thẩm định trước khi cấp Giấy xác nhận hoàn thành."
                     />
 
                     <div className="space-y-3">
@@ -691,7 +691,7 @@ export default function StudentArchiveActions({
                                 </Descriptions.Item>
                             )}
                             {resolvedArchive.academicAffairsFeedback && (
-                                <Descriptions.Item label="Nhận xét của Giáo vụ">
+                                <Descriptions.Item label="Nhận xét của Thư ký">
                                     <span className="text-slate-800">{resolvedArchive.academicAffairsFeedback}</span>
                                 </Descriptions.Item>
                             )}

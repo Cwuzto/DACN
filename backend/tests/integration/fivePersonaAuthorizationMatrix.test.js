@@ -433,8 +433,8 @@ const PERSONA_STUDENT = makePersonaUser({ id: 101, role: 'STUDENT', groupCode: '
 const PERSONA_OTHER_STUDENT = makePersonaUser({ id: 102, role: 'STUDENT', groupCode: 'SYSTEM_STUDENT_BASE' });
 const PERSONA_GVHD = makePersonaUser({ id: 201, role: 'LECTURER', groupCode: 'GVHD' });
 const PERSONA_UNASSIGNED_GVHD = makePersonaUser({ id: 202, role: 'LECTURER', groupCode: 'GVHD' });
-const PERSONA_GIAO_VU = makePersonaUser({ id: 301, role: 'LECTURER', groupCode: 'GIAO_VU' });
-const PERSONA_VIEN_TRUONG = makePersonaUser({ id: 401, role: 'LECTURER', groupCode: 'VIEN_TRUONG' });
+const PERSONA_THU_KY = makePersonaUser({ id: 301, role: 'LECTURER', groupCode: 'THU_KY' });
+const PERSONA_GIAM_DOC_CHUONG_TRINH = makePersonaUser({ id: 401, role: 'LECTURER', groupCode: 'GIAM_DOC_CHUONG_TRINH' });
 const PERSONA_QUAN_TRI_VIEN = makePersonaUser({ id: 501, role: 'ADMIN', groupCode: 'QUAN_TRI_VIEN' });
 
 // Council Persona Members for Council 50
@@ -468,8 +468,8 @@ const ALL_PERSONAS = [
     PERSONA_OTHER_STUDENT,
     PERSONA_GVHD,
     PERSONA_UNASSIGNED_GVHD,
-    PERSONA_GIAO_VU,
-    PERSONA_VIEN_TRUONG,
+    PERSONA_THU_KY,
+    PERSONA_GIAM_DOC_CHUONG_TRINH,
     PERSONA_QUAN_TRI_VIEN,
     COUNCIL_CHAIRMAN,
     COUNCIL_SECRETARY,
@@ -587,11 +587,11 @@ describe('Five-Persona Authorization Matrix (Task 10)', () => {
             const gvhdRes = await request(app).get('/api/dashboard/stats').set('Authorization', bearer(PERSONA_GVHD));
             expect(gvhdRes.status).toBe(403);
 
-            const giaoVuRes = await request(app).get('/api/dashboard/stats').set('Authorization', bearer(PERSONA_GIAO_VU));
-            expect(giaoVuRes.status).toBe(200);
+            const secretaryRes = await request(app).get('/api/dashboard/stats').set('Authorization', bearer(PERSONA_THU_KY));
+            expect(secretaryRes.status).toBe(200);
 
-            const vienTruongRes = await request(app).get('/api/dashboard/stats').set('Authorization', bearer(PERSONA_VIEN_TRUONG));
-            expect(vienTruongRes.status).toBe(200);
+            const programDirectorRes = await request(app).get('/api/dashboard/stats').set('Authorization', bearer(PERSONA_GIAM_DOC_CHUONG_TRINH));
+            expect(programDirectorRes.status).toBe(200);
 
             const adminRes = await request(app).get('/api/dashboard/stats').set('Authorization', bearer(PERSONA_QUAN_TRI_VIEN));
             expect(adminRes.status).toBe(200);
@@ -604,11 +604,11 @@ describe('Five-Persona Authorization Matrix (Task 10)', () => {
             const gvhdRes = await request(app).get('/api/dashboard/student').set('Authorization', bearer(PERSONA_GVHD));
             expect(gvhdRes.status).toBe(403);
 
-            const giaoVuRes = await request(app).get('/api/dashboard/student').set('Authorization', bearer(PERSONA_GIAO_VU));
-            expect(giaoVuRes.status).toBe(403);
+            const secretaryRes = await request(app).get('/api/dashboard/student').set('Authorization', bearer(PERSONA_THU_KY));
+            expect(secretaryRes.status).toBe(403);
 
-            const vienTruongRes = await request(app).get('/api/dashboard/student').set('Authorization', bearer(PERSONA_VIEN_TRUONG));
-            expect(vienTruongRes.status).toBe(403);
+            const programDirectorRes = await request(app).get('/api/dashboard/student').set('Authorization', bearer(PERSONA_GIAM_DOC_CHUONG_TRINH));
+            expect(programDirectorRes.status).toBe(403);
 
             const adminRes = await request(app).get('/api/dashboard/student').set('Authorization', bearer(PERSONA_QUAN_TRI_VIEN));
             expect(adminRes.status).toBe(403);
@@ -634,11 +634,11 @@ describe('Five-Persona Authorization Matrix (Task 10)', () => {
             const gvhdRes = await request(app).post('/api/users').set('Authorization', bearer(PERSONA_GVHD)).send({});
             expect(gvhdRes.status).toBe(403);
 
-            const giaoVuRes = await request(app).post('/api/users').set('Authorization', bearer(PERSONA_GIAO_VU)).send({});
-            expect(giaoVuRes.status).toBe(403);
+            const secretaryRes = await request(app).post('/api/users').set('Authorization', bearer(PERSONA_THU_KY)).send({});
+            expect(secretaryRes.status).toBe(403);
 
-            const vienTruongRes = await request(app).post('/api/users').set('Authorization', bearer(PERSONA_VIEN_TRUONG)).send({});
-            expect(vienTruongRes.status).toBe(403);
+            const programDirectorRes = await request(app).post('/api/users').set('Authorization', bearer(PERSONA_GIAM_DOC_CHUONG_TRINH)).send({});
+            expect(programDirectorRes.status).toBe(403);
         });
 
         it('Permission Group Management (POST /api/permissions/permission-groups): allowed ONLY for QUAN_TRI_VIEN', async () => {
@@ -648,17 +648,17 @@ describe('Five-Persona Authorization Matrix (Task 10)', () => {
                 .send({ name: 'Special Group', code: 'SPEC_GRP', permissionCodes: ['VIEW_USERS'] });
             expect(adminRes.status).toBe(201);
 
-            const vienTruongRes = await request(app)
+            const programDirectorRes = await request(app)
                 .post('/api/permissions/permission-groups')
-                .set('Authorization', bearer(PERSONA_VIEN_TRUONG))
+                .set('Authorization', bearer(PERSONA_GIAM_DOC_CHUONG_TRINH))
                 .send({ name: 'Group', code: 'G' });
-            expect(vienTruongRes.status).toBe(403);
+            expect(programDirectorRes.status).toBe(403);
 
-            const giaoVuRes = await request(app)
+            const secretaryRes = await request(app)
                 .post('/api/permissions/permission-groups')
-                .set('Authorization', bearer(PERSONA_GIAO_VU))
+                .set('Authorization', bearer(PERSONA_THU_KY))
                 .send({});
-            expect(giaoVuRes.status).toBe(403);
+            expect(secretaryRes.status).toBe(403);
 
             const gvhdRes = await request(app)
                 .post('/api/permissions/permission-groups')
@@ -667,10 +667,10 @@ describe('Five-Persona Authorization Matrix (Task 10)', () => {
             expect(gvhdRes.status).toBe(403);
         });
 
-        it('Academic Delegation Management (POST /api/delegations): allowed for VIEN_TRUONG, denied for QUAN_TRI_VIEN (no technical admin bypass)', async () => {
-            const vienTruongRes = await request(app)
+        it('Academic Delegation Management (POST /api/delegations): allowed for GIAM_DOC_CHUONG_TRINH, denied for QUAN_TRI_VIEN (no technical admin bypass)', async () => {
+            const programDirectorRes = await request(app)
                 .post('/api/delegations')
-                .set('Authorization', bearer(PERSONA_VIEN_TRUONG))
+                .set('Authorization', bearer(PERSONA_GIAM_DOC_CHUONG_TRINH))
                 .set('Idempotency-Key', 'idemp-del-01')
                 .send({
                     delegateeId: PERSONA_GVHD.id,
@@ -681,7 +681,7 @@ describe('Five-Persona Authorization Matrix (Task 10)', () => {
                     effectiveTo: new Date(Date.now() + 86400000).toISOString(),
                     reason: 'Uy quyen chuyen mon tham dinh de cuong',
                 });
-            expect(vienTruongRes.status).toBe(201);
+            expect(programDirectorRes.status).toBe(201);
 
             // Technical admin must NOT have academic assignment authority
             const adminRes = await request(app)
@@ -695,16 +695,16 @@ describe('Five-Persona Authorization Matrix (Task 10)', () => {
                 });
             expect(adminRes.status).toBe(403);
 
-            const giaoVuRes = await request(app)
+            const secretaryRes = await request(app)
                 .post('/api/delegations')
-                .set('Authorization', bearer(PERSONA_GIAO_VU))
+                .set('Authorization', bearer(PERSONA_THU_KY))
                 .set('Idempotency-Key', 'idemp-del-03')
                 .send({
                     delegateeId: PERSONA_GVHD.id,
                     capabilityCode: 'OUTLINE_REVIEW',
                     reason: 'Giao vu uy quyen',
                 });
-            expect(giaoVuRes.status).toBe(403);
+            expect(secretaryRes.status).toBe(403);
         });
     });
 
@@ -1008,12 +1008,12 @@ describe('Five-Persona Authorization Matrix (Task 10)', () => {
                 expect(adminRes.status).toBe(403);
             });
 
-            it('POST /api/bm02a/requests/:id/department-sign: allowed for VIEN_TRUONG, denied for GVHD, GIAO_VU and QUAN_TRI_VIEN', async () => {
-                const vienTruongRes = await request(app)
+            it('POST /api/bm02a/requests/:id/department-sign: allowed for GIAM_DOC_CHUONG_TRINH, denied for GVHD, THU_KY and QUAN_TRI_VIEN', async () => {
+                const programDirectorRes = await request(app)
                     .post('/api/bm02a/requests/1/department-sign')
-                    .set('Authorization', bearer(PERSONA_VIEN_TRUONG))
+                    .set('Authorization', bearer(PERSONA_GIAM_DOC_CHUONG_TRINH))
                     .send({ payloadHash: 'hash-3', signatureImageId: 3 });
-                expect(vienTruongRes.status).toBe(200);
+                expect(programDirectorRes.status).toBe(200);
 
                 const gvhdRes = await request(app)
                     .post('/api/bm02a/requests/1/department-sign')
@@ -1021,11 +1021,11 @@ describe('Five-Persona Authorization Matrix (Task 10)', () => {
                     .send({ payloadHash: 'hash-3', signatureImageId: 3 });
                 expect(gvhdRes.status).toBe(403);
 
-                const giaoVuRes = await request(app)
+                const secretaryRes = await request(app)
                     .post('/api/bm02a/requests/1/department-sign')
-                    .set('Authorization', bearer(PERSONA_GIAO_VU))
+                    .set('Authorization', bearer(PERSONA_THU_KY))
                     .send({ payloadHash: 'hash-3', signatureImageId: 3 });
-                expect(giaoVuRes.status).toBe(403);
+                expect(secretaryRes.status).toBe(403);
 
                 const adminRes = await request(app)
                     .post('/api/bm02a/requests/1/department-sign')
@@ -1034,18 +1034,18 @@ describe('Five-Persona Authorization Matrix (Task 10)', () => {
                 expect(adminRes.status).toBe(403);
             });
 
-            it('POST /api/title-adjustment-appendices: allowed for GIAO_VU and VIEN_TRUONG, denied for normal GVHD and QUAN_TRI_VIEN', async () => {
-                const giaoVuRes = await request(app)
+            it('POST /api/title-adjustment-appendices: allowed for THU_KY and GIAM_DOC_CHUONG_TRINH, denied for normal GVHD and QUAN_TRI_VIEN', async () => {
+                const secretaryRes = await request(app)
                     .post('/api/title-adjustment-appendices')
-                    .set('Authorization', bearer(PERSONA_GIAO_VU))
+                    .set('Authorization', bearer(PERSONA_THU_KY))
                     .send({ decisionId: 1, bm02aRequestIds: [1] });
-                expect(giaoVuRes.status).toBe(201);
+                expect(secretaryRes.status).toBe(201);
 
-                const vienTruongRes = await request(app)
+                const programDirectorRes = await request(app)
                     .post('/api/title-adjustment-appendices')
-                    .set('Authorization', bearer(PERSONA_VIEN_TRUONG))
+                    .set('Authorization', bearer(PERSONA_GIAM_DOC_CHUONG_TRINH))
                     .send({ decisionId: 1, bm02aRequestIds: [1] });
-                expect(vienTruongRes.status).toBe(201);
+                expect(programDirectorRes.status).toBe(201);
 
                 const gvhdRes = await request(app)
                     .post('/api/title-adjustment-appendices')
@@ -1119,18 +1119,18 @@ describe('Five-Persona Authorization Matrix (Task 10)', () => {
                 expect(adminRes.status).toBe(403);
             });
 
-            it('BM04 defense rejection review decision: allowed for GIAO_VU and VIEN_TRUONG, denied for normal GVHD', async () => {
-                const giaoVuRes = await request(app)
+            it('BM04 defense rejection review decision: allowed for GIAM_DOC_CHUONG_TRINH, denied for THU_KY and normal GVHD', async () => {
+                const secretaryRes = await request(app)
                     .post('/api/bm04/defense-reviews/1/decision')
-                    .set('Authorization', bearer(PERSONA_GIAO_VU))
+                    .set('Authorization', bearer(PERSONA_THU_KY))
                     .send({ decision: 'ALLOW_DEFENSE', notes: 'Giai trinh hop ly' });
-                expect(giaoVuRes.status).toBe(200);
+                expect(secretaryRes.status).toBe(403);
 
-                const vienTruongRes = await request(app)
+                const programDirectorRes = await request(app)
                     .post('/api/bm04/defense-reviews/1/decision')
-                    .set('Authorization', bearer(PERSONA_VIEN_TRUONG))
+                    .set('Authorization', bearer(PERSONA_GIAM_DOC_CHUONG_TRINH))
                     .send({ decision: 'ALLOW_DEFENSE' });
-                expect(vienTruongRes.status).toBe(200);
+                expect(programDirectorRes.status).toBe(200);
 
                 const gvhdRes = await request(app)
                     .post('/api/bm04/defense-reviews/1/decision')
@@ -1141,18 +1141,18 @@ describe('Five-Persona Authorization Matrix (Task 10)', () => {
         });
 
         describe('Scorebook Return (DEFENSE_SCOREBOOK_RETURN)', () => {
-            it('POST /api/evaluations/:registrationId/return-scorebook: allowed for GIAO_VU and VIEN_TRUONG, denied for GVHD and QUAN_TRI_VIEN', async () => {
-                const giaoVuRes = await request(app)
+            it('POST /api/evaluations/:registrationId/return-scorebook: allowed for GIAM_DOC_CHUONG_TRINH, denied for THU_KY, GVHD and QUAN_TRI_VIEN', async () => {
+                const secretaryRes = await request(app)
                     .post('/api/evaluations/100/return-scorebook')
-                    .set('Authorization', bearer(PERSONA_GIAO_VU))
+                    .set('Authorization', bearer(PERSONA_THU_KY))
                     .send({ reason: 'Sua diem thanh phan', reopenMemberScoreIds: [1] });
-                expect(giaoVuRes.status).toBe(200);
+                expect(secretaryRes.status).toBe(403);
 
-                const vienTruongRes = await request(app)
+                const programDirectorRes = await request(app)
                     .post('/api/evaluations/100/return-scorebook')
-                    .set('Authorization', bearer(PERSONA_VIEN_TRUONG))
+                    .set('Authorization', bearer(PERSONA_GIAM_DOC_CHUONG_TRINH))
                     .send({ reason: 'Sua diem thanh phan', reopenMemberScoreIds: [1] });
-                expect(vienTruongRes.status).toBe(200);
+                expect(programDirectorRes.status).toBe(200);
 
                 const gvhdRes = await request(app)
                     .post('/api/evaluations/100/return-scorebook')
@@ -1173,18 +1173,18 @@ describe('Five-Persona Authorization Matrix (Task 10)', () => {
     // SECTION 7: DEFENSE RESULT PUBLICATION & TWO-STAGE ARCHIVAL
     // =========================================================================
     describe('7. Defense Result Publication & Two-Stage Archival', () => {
-        it('Defense Result Approval (POST /api/evaluations/:id/approve-result): allowed ONLY for VIEN_TRUONG, denied for GIAO_VU, GVHD and QUAN_TRI_VIEN', async () => {
-            const vienTruongRes = await request(app)
+        it('Defense Result Approval (POST /api/evaluations/:id/approve-result): allowed ONLY for GIAM_DOC_CHUONG_TRINH, denied for THU_KY, GVHD and QUAN_TRI_VIEN', async () => {
+            const programDirectorRes = await request(app)
                 .post('/api/evaluations/1/approve-result')
-                .set('Authorization', bearer(PERSONA_VIEN_TRUONG))
+                .set('Authorization', bearer(PERSONA_GIAM_DOC_CHUONG_TRINH))
                 .send({ outcome: 'PASSED' });
-            expect([200, 201]).toContain(vienTruongRes.status);
+            expect([200, 201]).toContain(programDirectorRes.status);
 
-            const giaoVuRes = await request(app)
+            const secretaryRes = await request(app)
                 .post('/api/evaluations/1/approve-result')
-                .set('Authorization', bearer(PERSONA_GIAO_VU))
+                .set('Authorization', bearer(PERSONA_THU_KY))
                 .send({ outcome: 'PASSED' });
-            expect(giaoVuRes.status).toBe(403);
+            expect(secretaryRes.status).toBe(403);
 
             const gvhdRes = await request(app)
                 .post('/api/evaluations/1/approve-result')
@@ -1199,18 +1199,18 @@ describe('Five-Persona Authorization Matrix (Task 10)', () => {
             expect(adminRes.status).toBe(403);
         });
 
-        it('Defense Result Publication (POST /api/evaluations/semesters/:semesterId/results/publish): allowed ONLY for VIEN_TRUONG', async () => {
-            const vienTruongRes = await request(app)
+        it('Defense Result Publication (POST /api/evaluations/semesters/:semesterId/results/publish): allowed ONLY for GIAM_DOC_CHUONG_TRINH', async () => {
+            const programDirectorRes = await request(app)
                 .post('/api/evaluations/semesters/1/results/publish')
-                .set('Authorization', bearer(PERSONA_VIEN_TRUONG))
+                .set('Authorization', bearer(PERSONA_GIAM_DOC_CHUONG_TRINH))
                 .send({ type: 'INITIAL' });
-            expect([200, 201]).toContain(vienTruongRes.status);
+            expect([200, 201]).toContain(programDirectorRes.status);
 
-            const giaoVuRes = await request(app)
+            const secretaryRes = await request(app)
                 .post('/api/evaluations/semesters/1/results/publish')
-                .set('Authorization', bearer(PERSONA_GIAO_VU))
+                .set('Authorization', bearer(PERSONA_THU_KY))
                 .send({ type: 'INITIAL' });
-            expect(giaoVuRes.status).toBe(403);
+            expect(secretaryRes.status).toBe(403);
 
             const adminRes = await request(app)
                 .post('/api/evaluations/semesters/1/results/publish')
@@ -1220,23 +1220,23 @@ describe('Five-Persona Authorization Matrix (Task 10)', () => {
         });
 
         it('Two-Stage Archival Review: Stage 1 (Mentor) vs Stage 2 (Academic Affairs) vs Clearance Signature', async () => {
-            // Stage 1: Mentor Review - allowed for GVHD, denied for GIAO_VU
+            // Stage 1: Mentor Review - allowed for GVHD, denied for THU_KY
             const mentorReviewRes = await request(app)
                 .post('/api/archives/registrations/100/mentor-review')
                 .set('Authorization', bearer(PERSONA_GVHD))
                 .send({ status: 'APPROVED', notes: 'Noi dung tot' });
             expect([200, 201]).toContain(mentorReviewRes.status);
 
-            const giaoVuStage1Res = await request(app)
+            const secretaryStage1Res = await request(app)
                 .post('/api/archives/registrations/100/mentor-review')
-                .set('Authorization', bearer(PERSONA_GIAO_VU))
+                .set('Authorization', bearer(PERSONA_THU_KY))
                 .send({ status: 'APPROVED' });
-            expect(giaoVuStage1Res.status).toBe(403);
+            expect(secretaryStage1Res.status).toBe(403);
 
-            // Stage 2: Academic Affairs Review - allowed for GIAO_VU, denied for GVHD
+            // Stage 2: Academic Affairs Review - allowed for THU_KY, denied for GVHD
             const academicAffairsRes = await request(app)
                 .post('/api/archives/registrations/100/academic-affairs-review')
-                .set('Authorization', bearer(PERSONA_GIAO_VU))
+                .set('Authorization', bearer(PERSONA_THU_KY))
                 .send({ status: 'APPROVED', notes: 'Du thanh phan ho so' });
             expect([200, 201]).toContain(academicAffairsRes.status);
 
@@ -1246,18 +1246,18 @@ describe('Five-Persona Authorization Matrix (Task 10)', () => {
                 .send({ status: 'APPROVED' });
             expect(gvhdStage2Res.status).toBe(403);
 
-            // Final Clearance Certificate Signature - allowed ONLY for VIEN_TRUONG
+            // Final Clearance Certificate Signature - allowed ONLY for GIAM_DOC_CHUONG_TRINH
             const directorSignRes = await request(app)
                 .post('/api/archives/registrations/100/sign-certificate')
-                .set('Authorization', bearer(PERSONA_VIEN_TRUONG))
+                .set('Authorization', bearer(PERSONA_GIAM_DOC_CHUONG_TRINH))
                 .send({});
             expect([200, 201]).toContain(directorSignRes.status);
 
-            const giaoVuSignRes = await request(app)
+            const secretarySignRes = await request(app)
                 .post('/api/archives/registrations/100/sign-certificate')
-                .set('Authorization', bearer(PERSONA_GIAO_VU))
+                .set('Authorization', bearer(PERSONA_THU_KY))
                 .send({});
-            expect(giaoVuSignRes.status).toBe(403);
+            expect(secretarySignRes.status).toBe(403);
 
             const adminSignRes = await request(app)
                 .post('/api/archives/registrations/100/sign-certificate')
@@ -1268,13 +1268,13 @@ describe('Five-Persona Authorization Matrix (Task 10)', () => {
     });
 
     // =========================================================================
-    // SECTION 8: TASK 2 RBAC BOUNDARIES (ADMIN / GIAO_VU / VIEN_TRUONG)
+    // SECTION 8: TASK 2 RBAC BOUNDARIES (ADMIN / THU_KY / GIAM_DOC_CHUONG_TRINH)
     // =========================================================================
-    describe('8. Task 2 RBAC Boundaries across QUAN_TRI_VIEN, GIAO_VU, VIEN_TRUONG', () => {
-        it('DEFAULT_GROUPS enforces strict separation between QUAN_TRI_VIEN, GIAO_VU, and VIEN_TRUONG', () => {
+    describe('8. Task 2 RBAC Boundaries across QUAN_TRI_VIEN, THU_KY, GIAM_DOC_CHUONG_TRINH', () => {
+        it('DEFAULT_GROUPS enforces strict separation between QUAN_TRI_VIEN, THU_KY, and GIAM_DOC_CHUONG_TRINH', () => {
             const qtv = getGroupPermissions('QUAN_TRI_VIEN');
-            const gv = getGroupPermissions('GIAO_VU');
-            const vt = getGroupPermissions('VIEN_TRUONG');
+            const gv = getGroupPermissions('THU_KY');
+            const vt = getGroupPermissions('GIAM_DOC_CHUONG_TRINH');
 
             expect(qtv).not.toContain('RUBRIC_LOCK');
             expect(qtv).not.toContain('MANUAL_REVIEW_RESOLVE');
@@ -1282,11 +1282,15 @@ describe('Five-Persona Authorization Matrix (Task 10)', () => {
             expect(qtv).toContain('ARCHIVE_EXPORT');
             expect(qtv).toContain('MANUAL_REVIEW_VIEW');
 
-            expect(gv).not.toContain('PROJECT_ASSIGNMENT_PUBLISH');
+            expect(gv).toContain('PROJECT_ASSIGNMENT_PUBLISH');
+            expect(gv).toContain('ADMINISTRATIVE_DECISION_ISSUE');
             expect(gv).not.toContain('OUTLINE_APPROVE');
             expect(gv).not.toContain('TOPIC_REVIEW');
             expect(gv).not.toContain('RUBRIC_LOCK');
             expect(gv).not.toContain('MANUAL_REVIEW_RESOLVE');
+            expect(gv).not.toContain('OUTLINE_REVIEW');
+            expect(gv).not.toContain('BM04_REJECTION_REVIEW');
+            expect(gv).not.toContain('DEFENSE_SCOREBOOK_RETURN');
             expect(gv).toEqual(expect.arrayContaining([
                 'ENROLLMENT_MANAGE',
                 'OUTLINE_COUNCIL_MANAGE',
@@ -1296,6 +1300,9 @@ describe('Five-Persona Authorization Matrix (Task 10)', () => {
                 'ARCHIVE_EXPORT',
                 'MANUAL_REVIEW_VIEW',
             ]));
+
+            expect(vt).not.toContain('PROJECT_ASSIGNMENT_PUBLISH');
+            expect(vt).not.toContain('ADMINISTRATIVE_DECISION_ISSUE');
 
             expect(vt).toEqual(expect.arrayContaining([
                 'RUBRIC_LOCK',
@@ -1309,7 +1316,7 @@ describe('Five-Persona Authorization Matrix (Task 10)', () => {
             ]));
         });
 
-        it('POST /api/manual-review-cases/:id/resolve returns 403 for GIAO_VU and QUAN_TRI_VIEN, and allows VIEN_TRUONG', async () => {
+        it('POST /api/manual-review-cases/:id/resolve returns 403 for THU_KY and QUAN_TRI_VIEN, and allows GIAM_DOC_CHUONG_TRINH', async () => {
             mockPrisma.periodWorkflowPolicyVersion = {
                 findFirst: jest.fn().mockResolvedValue({ id: 1, version: 1 }),
                 create: jest.fn().mockResolvedValue({ id: 1, version: 1 }),
@@ -1326,7 +1333,7 @@ describe('Five-Persona Authorization Matrix (Task 10)', () => {
 
             const gvRes = await request(app)
                 .post('/api/manual-review-cases/1/resolve')
-                .set('Authorization', bearer(PERSONA_GIAO_VU))
+                .set('Authorization', bearer(PERSONA_THU_KY))
                 .send({ resolution: 'Giao vu thu resolve' });
             expect(gvRes.status).toBe(403);
 
@@ -1338,7 +1345,7 @@ describe('Five-Persona Authorization Matrix (Task 10)', () => {
 
             const vtRes = await request(app)
                 .post('/api/manual-review-cases/1/resolve')
-                .set('Authorization', bearer(PERSONA_VIEN_TRUONG))
+                .set('Authorization', bearer(PERSONA_GIAM_DOC_CHUONG_TRINH))
                 .send({ resolution: 'Vien truong phe duyet giai quyet' });
             expect(vtRes.status).toBe(200);
         });

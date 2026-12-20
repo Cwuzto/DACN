@@ -385,6 +385,7 @@ describe('Audit Run-3 Batch 4 security remediations', () => {
             prisma.storedAsset.findUnique.mockResolvedValueOnce({
                 id: 'asset-dec-1',
                 status: 'ACTIVE',
+                documentType: 'ASSIGNMENT_DECISION',
                 ownerUserId: 1,
                 uploadedById: 1,
             });

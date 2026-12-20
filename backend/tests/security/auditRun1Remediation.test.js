@@ -241,7 +241,7 @@ describe('Security Audit Run 1 Remediation Regression Suite (H1-H11, M1-M7, L1)'
         });
     });
 
-    describe('H3: Anti-escalation guards for QUAN_TRI_VIEN targeting VIEN_TRUONG / ADMIN', () => {
+    describe('H3: Anti-escalation guards for QUAN_TRI_VIEN targeting GIAM_DOC_CHUONG_TRINH / ADMIN', () => {
         const techAdminActor = {
             id: 10,
             role: 'ADMIN',
@@ -251,17 +251,17 @@ describe('Security Audit Run 1 Remediation Regression Suite (H1-H11, M1-M7, L1)'
             activeDelegations: [],
         };
 
-        const vienTruongTarget = {
+        const programDirectorTarget = {
             id: 2,
             code: 'VT0001',
             fullName: 'Viện trưởng',
             role: 'ADMIN',
             isActive: true,
-            permissionGroups: [{ permissionGroup: { code: 'VIEN_TRUONG' } }],
+            permissionGroups: [{ permissionGroup: { code: 'GIAM_DOC_CHUONG_TRINH' } }],
         };
 
-        test('userController.resetPassword returns 403 when QUAN_TRI_VIEN targets a VIEN_TRUONG user', async () => {
-            prisma.user.findUnique.mockResolvedValue(vienTruongTarget);
+        test('userController.resetPassword returns 403 when QUAN_TRI_VIEN targets a GIAM_DOC_CHUONG_TRINH user', async () => {
+            prisma.user.findUnique.mockResolvedValue(programDirectorTarget);
             const req = createMockReq({ user: techAdminActor, params: { id: '2' } });
             const res = createMockRes();
             const next = createNext();
@@ -273,8 +273,8 @@ describe('Security Audit Run 1 Remediation Regression Suite (H1-H11, M1-M7, L1)'
             expect(next).not.toHaveBeenCalled();
         });
 
-        test('userController.toggleActive returns 403 when QUAN_TRI_VIEN targets a VIEN_TRUONG user', async () => {
-            prisma.user.findUnique.mockResolvedValue(vienTruongTarget);
+        test('userController.toggleActive returns 403 when QUAN_TRI_VIEN targets a GIAM_DOC_CHUONG_TRINH user', async () => {
+            prisma.user.findUnique.mockResolvedValue(programDirectorTarget);
             const req = createMockReq({ user: techAdminActor, params: { id: '2' } });
             const res = createMockRes();
             const next = createNext();
@@ -304,9 +304,9 @@ describe('Security Audit Run 1 Remediation Regression Suite (H1-H11, M1-M7, L1)'
             expect(next).not.toHaveBeenCalled();
         });
 
-        test('permissionService.countActiveVienTruong queries without isActive: true', async () => {
+        test('permissionService.countActiveProgramDirector queries without isActive: true', async () => {
             prisma.permissionGroup.findMany.mockResolvedValue([
-                { id: 1, code: 'VIEN_TRUONG', permissions: [] },
+                { id: 1, code: 'GIAM_DOC_CHUONG_TRINH', permissions: [] },
             ]);
             prisma.user.count.mockResolvedValue(1);
 
@@ -317,7 +317,7 @@ describe('Security Audit Run 1 Remediation Regression Suite (H1-H11, M1-M7, L1)'
             expect(countArg.where).toEqual({
                 permissionGroups: {
                     some: {
-                        permissionGroup: { code: 'VIEN_TRUONG' },
+                        permissionGroup: { code: 'GIAM_DOC_CHUONG_TRINH' },
                     },
                 },
             });
@@ -1923,6 +1923,7 @@ describe('Security Audit Run 1 Remediation Regression Suite (H1-H11, M1-M7, L1)'
             const bcryptHashSpy = jest.spyOn(bcrypt, 'hash').mockResolvedValue('$2a$10$newHashed');
             prisma.user.update = jest.fn().mockResolvedValue({ id: 702, fullName: 'Target', isActive: false });
             prisma.user.delete = jest.fn().mockResolvedValue({ id: 703 });
+            prisma.$transaction = jest.fn(async (fn) => fn(prisma));
 
             const connectUserWs = async (uid) => {
                 prisma.user.findUnique.mockResolvedValueOnce({

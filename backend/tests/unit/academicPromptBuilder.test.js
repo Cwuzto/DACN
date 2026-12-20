@@ -124,12 +124,12 @@ describe('AcademicPromptBuilder & Knowledge Base Isolation', () => {
       expect(systemInstruction).toContain('168 giờ');
     });
 
-    test('Role LECTURER with GIAO_VU permission group: upgraded to full admin tier', () => {
+    test('Role LECTURER with THU_KY permission group: upgraded to full admin tier', () => {
       const academicAffairsUser = {
         id: 303,
         role: 'LECTURER',
         fullName: 'ThS. Lê Giáo Vụ',
-        permissionGroups: ['GIAO_VU'],
+        permissionGroups: ['THU_KY'],
       };
       const result = buildAcademicSystemInstruction(academicAffairsUser);
 

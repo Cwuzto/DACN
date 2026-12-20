@@ -146,8 +146,8 @@ test('Lecturer with GVHD: without defense council assignment sees 4 items across
     );
 });
 
-test('Institute leader (VIEN_TRUONG) sees workflow groups including single Điều hành học vụ item', () => {
-    const vienTruongPermissions = [
+test('Institute leader (GIAM_DOC_CHUONG_TRINH) sees workflow groups including single Điều hành học vụ item', () => {
+    const programDirectorPermissions = [
         'VIEW_MY_TOPICS',
         'VIEW_MENTORED_STUDENTS',
         'VIEW_CHECKPOINTS',
@@ -167,14 +167,14 @@ test('Institute leader (VIEN_TRUONG) sees workflow groups including single Đi�
         'REPORT_VIEW',
     ];
 
-    const vienTruongUser = {
+    const programDirectorUser = {
         role: 'LECTURER',
-        permissions: vienTruongPermissions,
+        permissions: programDirectorPermissions,
         hasDefenseCouncilAssignment: true,
         hasOutlineCouncilAssignment: true,
     };
 
-    const nav = getVisibleNavigation(vienTruongUser);
+    const nav = getVisibleNavigation(programDirectorUser);
     const groups = nav.map((n) => n.group);
 
     assert.ok(groups.includes('Đăng ký & đề cương'));
@@ -300,14 +300,14 @@ test('Returned navigation groups strictly preserve the canonical NAVIGATION_GROU
     );
 });
 
-test('GIAO_VU does not receive synthetic VIEW_PROJECT_ENROLLMENTS in navigation', () => {
-    const giaoVuWithoutEnrollment = {
+test('THU_KY does not receive synthetic VIEW_PROJECT_ENROLLMENTS in navigation', () => {
+    const secretaryWithoutEnrollment = {
         role: 'LECTURER',
         permissions: ['VIEW_ALL_TOPICS'],
-        permissionGroups: ['GIAO_VU'],
+        permissionGroups: ['THU_KY'],
     };
 
-    const nav = getVisibleNavigation(giaoVuWithoutEnrollment);
+    const nav = getVisibleNavigation(secretaryWithoutEnrollment);
     const allItems = nav.flatMap((g) => g.items);
     assert.ok(
         !allItems.some((i) => i.key === 'project-enrollments'),

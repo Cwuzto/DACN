@@ -113,4 +113,14 @@ router.post(
     bm02WorkflowController.publishTopicDecisionController,
 );
 
+router.post(
+    '/topic-decisions/:decisionId/signed-pdf',
+    authenticate,
+    authorizePermission(
+        PERMISSIONS.TOPIC_ASSIGNMENT_DECISION_ISSUE,
+        PERMISSIONS.PROJECT_ASSIGNMENT_PUBLISH,
+    ),
+    bm02WorkflowController.attachTopicDecisionSignedPdfController,
+);
+
 module.exports = router;

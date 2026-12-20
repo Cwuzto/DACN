@@ -279,7 +279,7 @@ export default function ArchiveBulkExportModal({
                                         options={[
                                             { value: 'ALL', label: 'Tất cả hồ sơ trong phạm vi' },
                                             { value: 'COMPLETED', label: 'Chỉ hồ sơ đã hoàn tất lưu chiểu (COMPLETED)' },
-                                            { value: 'PENDING_INSTITUTE_SIGNATURE', label: 'Chỉ hồ sơ chờ ký Viện trưởng' },
+                                            { value: 'PENDING_INSTITUTE_SIGNATURE', label: 'Chỉ hồ sơ chờ Giám đốc chương trình ký' },
                                             { value: 'SUBMITTED', label: 'Chỉ hồ sơ đã nộp (SUBMITTED)' },
                                             { value: 'REVISION_REQUIRED', label: 'Hồ sơ yêu cầu chỉnh sửa' },
                                         ]}

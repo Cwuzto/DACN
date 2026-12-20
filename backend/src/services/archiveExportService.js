@@ -102,14 +102,14 @@ const getArchiveZipSyncThreshold = (options = {}) => {
 };
 
 /**
- * Dean (VIEN_TRUONG) or Technical Admin authority check for cross-user export job access.
- * Deliberately excludes non-creator GIAO_VU accounts to prevent IDOR.
+ * Program Director (GIAM_DOC_CHUONG_TRINH) or Technical Admin authority check for cross-user export job access.
+ * Deliberately excludes non-creator THU_KY accounts to prevent IDOR.
  */
 const hasDeanOrAdminExportAuthority = (user) => {
     if (!user) return false;
     if (user.role === 'ADMIN') return true;
     const groups = Array.isArray(user.permissionGroups) ? user.permissionGroups : [];
-    if (groups.includes('VIEN_TRUONG') || groups.includes('QUAN_TRI_VIEN')) {
+    if (groups.includes('GIAM_DOC_CHUONG_TRINH') || groups.includes('QUAN_TRI_VIEN')) {
         return true;
     }
     return hasAnyCapability(user, [
@@ -199,7 +199,7 @@ const MANIFEST_COLUMNS = Object.freeze([
     { header: 'Link Video demo', key: 'demoVideoUrl', width: 32 },
     { header: 'Link Mã nguồn', key: 'sourceCodeUrl', width: 32 },
     { header: 'Duyệt GVHD (Tầng 1)', key: 'mentorReviewStatus', width: 20 },
-    { header: 'Duyệt Giáo vụ (Tầng 2)', key: 'academicAffairsReviewStatus', width: 22 },
+    { header: 'Duyệt Thư ký (Tầng 2)', key: 'academicAffairsReviewStatus', width: 22 },
     { header: 'Số Giấy xác nhận (Tầng 3)', key: 'certificateNumber', width: 24 },
     { header: 'Hạn nộp lưu chiểu', key: 'windowClosesAt', width: 16 },
     { header: 'Ghi chú', key: 'notes', width: 32 },

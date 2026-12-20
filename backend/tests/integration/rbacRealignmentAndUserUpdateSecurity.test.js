@@ -73,27 +73,28 @@ describe('Integration - RBAC Realignment & User Update Anti-Escalation (Task 1)'
             expect(violating).toEqual([]);
         });
 
-        test('GIAO_VU retains academic affairs review & scorebook return while VIEN_TRUONG retains RUBRIC_LOCK', () => {
-            const giaoVuGroup = DEFAULT_GROUPS.find((g) => g.code === 'GIAO_VU');
-            const vienTruongGroup = DEFAULT_GROUPS.find((g) => g.code === 'VIEN_TRUONG');
+        test('THU_KY retains academic affairs review while GIAM_DOC_CHUONG_TRINH retains RUBRIC_LOCK and scorebook return', () => {
+            const secretaryGroup = DEFAULT_GROUPS.find((g) => g.code === 'THU_KY');
+            const programDirectorGroup = DEFAULT_GROUPS.find((g) => g.code === 'GIAM_DOC_CHUONG_TRINH');
 
-            expect(giaoVuGroup).toBeDefined();
-            expect(vienTruongGroup).toBeDefined();
+            expect(secretaryGroup).toBeDefined();
+            expect(programDirectorGroup).toBeDefined();
 
             const sharedAcademicPerms = [
-                'DEFENSE_SCOREBOOK_RETURN',
                 'ARCHIVE_ACADEMIC_AFFAIRS_REVIEW',
                 'ARCHIVE_WINDOW_MANAGE',
             ];
 
             for (const perm of sharedAcademicPerms) {
-                expect(giaoVuGroup.permissions).toContain(perm);
-                expect(vienTruongGroup.permissions).toContain(perm);
+                expect(secretaryGroup.permissions).toContain(perm);
+                expect(programDirectorGroup.permissions).toContain(perm);
             }
 
-            expect(giaoVuGroup.permissions).not.toContain('RUBRIC_LOCK');
-            expect(vienTruongGroup.permissions).toContain('RUBRIC_LOCK');
-            expect(vienTruongGroup.permissions).toContain('MANUAL_REVIEW_RESOLVE');
+            expect(secretaryGroup.permissions).not.toContain('DEFENSE_SCOREBOOK_RETURN');
+            expect(programDirectorGroup.permissions).toContain('DEFENSE_SCOREBOOK_RETURN');
+            expect(secretaryGroup.permissions).not.toContain('RUBRIC_LOCK');
+            expect(programDirectorGroup.permissions).toContain('RUBRIC_LOCK');
+            expect(programDirectorGroup.permissions).toContain('MANUAL_REVIEW_RESOLVE');
         });
     });
 
@@ -352,7 +353,7 @@ describe('Integration - RBAC Realignment & User Update Anti-Escalation (Task 1)'
                         permissionGroups: [
                             {
                                 permissionGroup: {
-                                    code: 'VIEN_TRUONG',
+                                    code: 'GIAM_DOC_CHUONG_TRINH',
                                     permissions: [
                                         { permission: { code: 'USER_MANAGE' } },
                                         { permission: { code: 'PERMISSION_ASSIGN_ACADEMIC' } },

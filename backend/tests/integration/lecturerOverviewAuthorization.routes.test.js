@@ -51,7 +51,7 @@ describe('Integration - Lecturer Unified Overview Authorization', () => {
 
     const directorUser = {
         id: 88,
-        email: 'vientruong@tdmu.edu.vn',
+        email: 'programdirector@tdmu.edu.vn',
         fullName: 'TS. Viện Trưởng',
         code: 'VT088',
         role: 'LECTURER',
@@ -61,7 +61,7 @@ describe('Integration - Lecturer Unified Overview Authorization', () => {
         permissionGroups: [
             {
                 permissionGroup: {
-                    code: 'VIEN_TRUONG',
+                    code: 'GIAM_DOC_CHUONG_TRINH',
                     permissions: [
                         { permission: { code: 'VIEW_MY_TOPICS' } },
                         { permission: { code: 'REPORT_VIEW' } },

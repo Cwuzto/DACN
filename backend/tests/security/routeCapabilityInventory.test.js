@@ -157,7 +157,7 @@ describe('Route Capability Inventory & Role Decoupling', () => {
                         isActive: true,
                         permissionGroups: [{
                             permissionGroup: {
-                                code: 'VIEN_TRUONG',
+                                code: 'GIAM_DOC_CHUONG_TRINH',
                                 permissions: [
                                     { permission: { code: PERMISSIONS.RESULT_LOCK } },
                                     { permission: { code: PERMISSIONS.DEFENSE_RESULT_APPROVE } },

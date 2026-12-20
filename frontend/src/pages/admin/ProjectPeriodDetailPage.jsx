@@ -156,8 +156,7 @@ export default function ProjectPeriodDetailPage() {
     const canIssueDecision = useMemo(
         () =>
             userPermissions.includes('TOPIC_ASSIGNMENT_DECISION_ISSUE') ||
-            userPermissions.includes('PROJECT_ASSIGNMENT_PUBLISH') ||
-            userPermissions.includes('SEMESTER_MANAGE'),
+            userPermissions.includes('PROJECT_ASSIGNMENT_PUBLISH'),
         [userPermissions]
     );
     const canViewEnrollments = useMemo(
@@ -2770,7 +2769,7 @@ export default function ProjectPeriodDetailPage() {
 
                         <Alert
                             title="Quy chuẩn Học vụ về Quyết định Điều chỉnh"
-                            description="Quyết định gốc giữ nguyên tính toàn vẹn. Khi có thay đổi về tên đề tài, thông tin sinh viên hoặc người hướng dẫn, Viện trưởng ký ban hành Quyết định điều chỉnh bổ sung."
+                            description="Quyết định gốc giữ nguyên tính toàn vẹn. Khi có thay đổi về tên đề tài, thông tin sinh viên hoặc người hướng dẫn, hệ thống ghi nhận Phụ lục điều chỉnh bổ sung theo thẩm quyền phê duyệt."
                             type="info"
                             showIcon
                             className="text-xs"

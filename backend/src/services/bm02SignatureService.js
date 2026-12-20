@@ -439,8 +439,8 @@ async function signBM02Department({
                         || (
                             !identity.department
                             && (
-                                ['INSTITUTE_DIRECTOR', 'VIEN_TRUONG', 'ADMIN'].includes(identity.role)
-                                || (identity.groupCodes || []).includes('VIEN_TRUONG')
+                                ['INSTITUTE_DIRECTOR', 'GIAM_DOC_CHUONG_TRINH', 'ADMIN'].includes(identity.role)
+                                || (identity.groupCodes || []).includes('GIAM_DOC_CHUONG_TRINH')
                                 || (identity.groupCodes || []).includes('INSTITUTE_DIRECTOR')
                             )
                         )

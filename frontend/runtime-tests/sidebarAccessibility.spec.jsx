@@ -59,7 +59,7 @@ describe('Sidebar active state, accessibility, mobile drawer, and permission rev
     const adminUser = {
         id: 10,
         role: 'ADMIN',
-        fullName: 'Giáo vụ',
+        fullName: 'Thư ký',
         permissions: [
             'VIEW_DEFENSE_LOCK_LEDGER',
             'VIEW_DEFENSE_RESULT_APPROVALS',

@@ -1259,7 +1259,7 @@ export default function LecturerStudentGuidancePage({ mode: modeProp }) {
                         canAdvisorSignBm02InModal ? (
                             <Popconfirm
                                 title="Xác nhận Đơn đăng ký đề tài ĐATN"
-                                description="Sau khi GVHD xác nhận, hồ sơ sẽ được chuyển lên Viện trưởng thẩm định."
+                                description="Sau khi GVHD xác nhận, hồ sơ sẽ được chuyển lên Giám đốc chương trình thẩm định."
                                 okText="Xác nhận"
                                 cancelText="Hủy"
                                 onConfirm={handleAdvisorSignBm02InModal}

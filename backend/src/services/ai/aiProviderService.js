@@ -27,8 +27,8 @@ const isAcademicOversightTier = (user) => {
       PERMISSIONS.ARCHIVE_ACADEMIC_AFFAIRS_REVIEW,
       PERMISSIONS.SEMESTER_MANAGE,
     ]) ||
-    groups.includes('GIAO_VU') ||
-    groups.includes('VIEN_TRUONG') ||
+    groups.includes('THU_KY') ||
+    groups.includes('GIAM_DOC_CHUONG_TRINH') ||
     groups.includes('QUAN_TRI_VIEN')
   );
 };
@@ -1053,7 +1053,7 @@ async function answerAcademicChat({ message = '', history = [], user = null } = 
       const ragContextText =
         Array.isArray(ragChunks) && ragChunks.length > 0
           ? ragService.formatRagContext(ragChunks)
-          : '[LƯU Ý QUY CHẾ]: Không tìm thấy điều khoản quy chế trùng khớp trực tiếp cho câu hỏi này. Chỉ trả lời dựa trên thông tin thực tế học kỳ được cung cấp ở trên; nếu không có thông tin chắc chắn, hãy nói rõ cần liên hệ Giáo vụ Viện Công nghệ Số và KHÔNG tự bịa quy định hay mốc thời gian.';
+          : '[LƯU Ý QUY CHẾ]: Không tìm thấy điều khoản quy chế trùng khớp trực tiếp cho câu hỏi này. Chỉ trả lời dựa trên thông tin thực tế học kỳ được cung cấp ở trên; nếu không có thông tin chắc chắn, hãy nói rõ cần liên hệ Thư ký Viện Công nghệ Số và KHÔNG tự bịa quy định hay mốc thời gian.';
       const systemInstruction = ctx.buildSystemInstructionWithRag(ragContextText, { omitStaticKnowledge: true });
 
       const timeoutMs =
@@ -1154,7 +1154,7 @@ async function answerAcademicChatStream({ message = '', history = [], user = nul
       const ragContextText =
         Array.isArray(ragChunks) && ragChunks.length > 0
           ? ragService.formatRagContext(ragChunks)
-          : '[LƯU Ý QUY CHẾ]: Không tìm thấy điều khoản quy chế trùng khớp trực tiếp cho câu hỏi này. Chỉ trả lời dựa trên thông tin thực tế học kỳ được cung cấp ở trên; nếu không có thông tin chắc chắn, hãy nói rõ cần liên hệ Giáo vụ Viện Công nghệ Số và KHÔNG tự bịa quy định hay mốc thời gian.';
+          : '[LƯU Ý QUY CHẾ]: Không tìm thấy điều khoản quy chế trùng khớp trực tiếp cho câu hỏi này. Chỉ trả lời dựa trên thông tin thực tế học kỳ được cung cấp ở trên; nếu không có thông tin chắc chắn, hãy nói rõ cần liên hệ Thư ký Viện Công nghệ Số và KHÔNG tự bịa quy định hay mốc thời gian.';
       const systemInstruction = ctx.buildSystemInstructionWithRag(ragContextText, { omitStaticKnowledge: true });
       const timeoutMs = options.timeoutMs || parseInt(process.env.OLLAMA_TIMEOUT_MS, 10) || 30000;
 

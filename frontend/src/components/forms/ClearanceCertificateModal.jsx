@@ -49,7 +49,7 @@ export default function ClearanceCertificateModal({
         council = {},
         evaluation = {},
         archive = {},
-        instituteDirectorName = 'Viện trưởng Viện Công nghệ số',
+        instituteDirectorName = 'Giám đốc chương trình',
         instituteSignedAt = null,
     } = effectiveData;
 
@@ -215,7 +215,7 @@ export default function ClearanceCertificateModal({
                 {/* Signatures */}
                 <div className="flex justify-end mt-8 pt-6 text-center text-xs">
                     <div className="w-full sm:w-6/12 md:w-5/12">
-                        <div className="font-bold uppercase text-slate-800">VIỆN TRƯỞNG VIỆN CÔNG NGHỆ SỐ</div>
+                        <div className="font-bold uppercase text-slate-800">GIÁM ĐỐC CHƯƠNG TRÌNH</div>
                         <div className="text-[11px] text-slate-500 italic mb-6 font-medium">(Đã ký số điện tử)</div>
                         <div className="inline-block px-3 py-1 rounded border border-emerald-300 bg-emerald-50 text-emerald-700 font-bold text-[11px] mb-2">
                             ĐÃ KÝ SỐ XÁC NHẬN

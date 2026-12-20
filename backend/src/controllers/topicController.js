@@ -1288,7 +1288,7 @@ const getRegistrationHistory = async (req, res, next) => {
                 PERMISSIONS.PROJECT_OVERSIGHT_MANAGE,
             ])
         ) {
-            // Quản trị viên/Giáo vụ được phép truy cập
+            // Quản trị viên/Thư ký được phép truy cập
         } else {
             return res.status(403).json({
                 success: false,

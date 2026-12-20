@@ -124,7 +124,7 @@ export default function ArchivalCrossCheckModal({
                                 showIcon
                                 icon={<CheckCircleOutlined />}
                                 title="Hồ sơ lưu chiểu hoàn toàn khớp với văn bản pháp lý"
-                                description={guidance || 'Tên đề tài, thông tin sinh viên và GVHD hoàn toàn thống nhất. Đủ điều kiện để Giáo vụ duyệt thủ tục.'}
+                                description={guidance || 'Tên đề tài, thông tin sinh viên và GVHD hoàn toàn thống nhất. Đủ điều kiện để Thư ký duyệt thủ tục.'}
                             />
                         ) : (
                             <Alert

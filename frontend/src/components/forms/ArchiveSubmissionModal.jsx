@@ -475,7 +475,7 @@ export default function ArchiveSubmissionModal({
                             )}
                             {latestDoc.academicAffairsFeedback && (
                                 <div className="text-purple-800 font-sans text-[11px] pt-0.5">
-                                    Giáo vụ: {latestDoc.academicAffairsFeedback}
+                                    Thư ký: {latestDoc.academicAffairsFeedback}
                                 </div>
                             )}
                         </div>

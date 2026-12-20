@@ -78,14 +78,14 @@ describe('Defense Council Assignment Preview & Confirmation Integration', () => 
         }],
     };
 
-    const giaoVuUser = {
+    const secretaryUser = {
         id: 2,
         fullName: 'Giao Vu User',
-        role: 'GIAO_VU',
+        role: 'THU_KY',
         isActive: true,
         permissionGroups: [{
             permissionGroup: {
-                code: 'GIAO_VU_GROUP',
+                code: 'THU_KY_GROUP',
                 permissions: [
                     { permission: { code: 'VIEW_COUNCIL_ASSIGNMENTS' } },
                 ],
@@ -146,13 +146,13 @@ describe('Defense Council Assignment Preview & Confirmation Integration', () => 
 
         jwt.verify.mockImplementation((token) => {
             if (token === 'admin-token') return { userId: 1, role: 'ADMIN' };
-            if (token === 'giao-vu-token') return { userId: 2, role: 'GIAO_VU' };
+            if (token === 'giao-vu-token') return { userId: 2, role: 'THU_KY' };
             throw new Error('invalid token');
         });
 
         mockDatabase.user.findUnique.mockImplementation(async ({ where }) => {
             if (where.id === 1) return adminUser;
-            if (where.id === 2) return giaoVuUser;
+            if (where.id === 2) return secretaryUser;
             return null;
         });
 
@@ -204,7 +204,7 @@ describe('Defense Council Assignment Preview & Confirmation Integration', () => 
     });
 
     test('2. Giáo vụ can preview but cannot confirm (403 Forbidden on confirm)', async () => {
-        // GIAO_VU xem trước thành công
+        // THU_KY xem trước thành công
         const resPreview = await request(app)
             .post('/api/councils/defense-assignment/preview')
             .set('Authorization', 'Bearer giao-vu-token')
@@ -216,7 +216,7 @@ describe('Defense Council Assignment Preview & Confirmation Integration', () => 
 
         expect(resPreview.status).toBe(200);
 
-        // GIAO_VU xác nhận -> bị chặn 403 Forbidden
+        // THU_KY xác nhận -> bị chặn 403 Forbidden
         const resConfirm = await request(app)
             .post('/api/councils/defense-assignment/confirm')
             .set('Authorization', 'Bearer giao-vu-token')

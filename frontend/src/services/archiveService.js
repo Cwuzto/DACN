@@ -258,7 +258,7 @@ const archiveService = {
         }
     },
 
-    // 14. Mo lai / gia han cua so nop luu chieu (VIEN_TRUONG / GIAO_VU)
+    // 14. Mo lai / gia han cua so nop luu chieu (GIAM_DOC_CHUONG_TRINH / THU_KY)
     reopenArchiveWindow: async (registrationId, { newClosesAt, reason } = {}) => {
         try {
             return await api.post(`/archives/registrations/${registrationId}/reopen-window`, {

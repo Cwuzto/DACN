@@ -140,7 +140,7 @@ const archivalWorkflowService = require('../../src/services/archivalWorkflowServ
 const adminPerms = [
     {
         permissionGroup: {
-            code: 'VIEN_TRUONG',
+            code: 'GIAM_DOC_CHUONG_TRINH',
             permissions: [
                 { permission: { code: 'DEFENSE_COUNCIL_MANAGE' } },
                 { permission: { code: 'COUNCIL_VIEW' } },
@@ -605,7 +605,7 @@ describe('Event-Driven Academic Notification Triggers & SEC-12 Verification', ()
             expect.objectContaining({
                 data: expect.objectContaining({
                     userId: 101,
-                    title: 'Hồ sơ lưu chiểu cần bổ sung thủ tục (Giáo vụ)',
+                    title: 'Hồ sơ lưu chiểu cần bổ sung thủ tục (Thư ký)',
                     content: expect.stringContaining('Thiếu chữ ký số xác nhận của GVHD trang bìa'),
                     type: 'SUBMISSION',
                 }),
@@ -624,7 +624,7 @@ describe('Event-Driven Academic Notification Triggers & SEC-12 Verification', ()
             expect.objectContaining({
                 data: expect.objectContaining({
                     userId: 101,
-                    title: 'Hồ sơ lưu chiểu bị từ chối (Giáo vụ)',
+                    title: 'Hồ sơ lưu chiểu bị từ chối (Thư ký)',
                     content: expect.stringContaining('Quá hạn hoàn thiện hồ sơ lưu chiểu 15 ngày'),
                     type: 'SUBMISSION',
                 }),
@@ -683,7 +683,7 @@ describe('Event-Driven Academic Notification Triggers & SEC-12 Verification', ()
                 data: expect.objectContaining({
                     userId: 101,
                     title: 'Giấy xác nhận hoàn thành đồ án tốt nghiệp đã được cấp',
-                    content: expect.stringContaining('Viện trưởng đã ký Giấy xác nhận hoàn thành số XNHT-20261112-60'),
+                    content: expect.stringContaining('Giám đốc chương trình đã ký Giấy xác nhận hoàn thành số XNHT-20261112-60'),
                     type: 'APPROVAL',
                 }),
             })

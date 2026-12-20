@@ -1079,6 +1079,32 @@ class StoredAssetService {
                     hasContextAccess = true;
                 }
             }
+            if (
+                !hasContextAccess
+                && asset.documentType === 'ASSIGNMENT_DECISION'
+                && typeof this.prisma?.topicAssignmentDecision?.findFirst === 'function'
+            ) {
+                const matchingDecision = await this.prisma.topicAssignmentDecision.findFirst({
+                    where: {
+                        assetId: asset.id,
+                        status: 'PUBLISHED',
+                        items: {
+                            some: {
+                                registration: {
+                                    OR: [
+                                        { studentId: actor.id },
+                                        { topic: { mentorId: actor.id } },
+                                    ],
+                                },
+                            },
+                        },
+                    },
+                    select: { id: true },
+                });
+                if (matchingDecision) {
+                    hasContextAccess = true;
+                }
+            }
             if (!hasContextAccess) {
                 throw new StoredAssetServiceError('Forbidden asset download', 'FORBIDDEN', 403);
             }

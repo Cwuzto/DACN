@@ -7,6 +7,7 @@ const {
     updateDraftTopicDecision,
     deleteDraftTopicDecision,
     publishTopicDecision,
+    attachTopicDecisionSignedPdf,
 } = require('../services/academicDocumentService');
 const { reviewBM02 } = require('../services/bm02ReviewService');
 const {
@@ -370,7 +371,7 @@ const getTopicDecisionByIdController = async (req, res, next) => {
  */
 const createTopicDecisionController = async (req, res, next) => {
     try {
-        const { semesterId, decisionNumber, decisionDate, fileUrl, fileName, assetId, registrationIds } = req.body;
+        const { semesterId, decisionNumber, decisionDate, fileUrl, fileName, assetId, signerName, signerTitle, registrationIds } = req.body;
         const idempotencyKey = getIdempotencyKey(req, 'topic-dec-create');
 
         const decision = await createTopicDecision({
@@ -380,6 +381,8 @@ const createTopicDecisionController = async (req, res, next) => {
             fileUrl,
             fileName,
             assetId,
+            signerName,
+            signerTitle,
             registrationIds,
             issuedById: req.user.id,
             idempotencyKey,
@@ -391,7 +394,14 @@ const createTopicDecisionController = async (req, res, next) => {
                 'CREATE_TOPIC_DECISION',
                 'TopicAssignmentDecision',
                 decision.id,
-                { semesterId, decisionNumber, registrationIds },
+                {
+                    semesterId,
+                    decisionNumber: decision.decisionNumber,
+                    signerTitle: decision.signerTitle || null,
+                    signerName: decision.signerName || null,
+                    assetId: decision.assetId || null,
+                    registrationIds,
+                },
                 req.ip || null,
             );
         }
@@ -417,7 +427,7 @@ const updateDraftTopicDecisionController = async (req, res, next) => {
             return res.status(400).json({ success: false, message: 'decisionId không hợp lệ.' });
         }
 
-        const { decisionNumber, decisionDate, fileUrl, fileName, assetId, registrationIds } = req.body;
+        const { decisionNumber, decisionDate, fileUrl, fileName, assetId, signerName, signerTitle, registrationIds } = req.body;
         const updated = await updateDraftTopicDecision({
             decisionId,
             decisionNumber,
@@ -425,6 +435,8 @@ const updateDraftTopicDecisionController = async (req, res, next) => {
             fileUrl,
             fileName,
             assetId,
+            signerName,
+            signerTitle,
             registrationIds,
             actorUserId: req.user.id,
         });
@@ -434,7 +446,15 @@ const updateDraftTopicDecisionController = async (req, res, next) => {
             'UPDATE_DRAFT_TOPIC_DECISION',
             'TopicAssignmentDecision',
             updated.id,
-            { decisionId, decisionNumber, decisionDate, registrationIds },
+            {
+                decisionId,
+                decisionNumber: updated.decisionNumber,
+                decisionDate,
+                signerTitle: updated.signerTitle || null,
+                signerName: updated.signerName || null,
+                assetId: updated.assetId || null,
+                registrationIds,
+            },
             req.ip || null,
         );
 
@@ -486,7 +506,7 @@ const publishTopicDecisionController = async (req, res, next) => {
             return res.status(400).json({ success: false, message: 'decisionId không hợp lệ.' });
         }
 
-        const { publishedAt, decisionPublishedAt, fileUrl, fileName, assetId } = req.body;
+        const { publishedAt, decisionPublishedAt, fileUrl, fileName, assetId, signerName, signerTitle } = req.body;
         const idempotencyKey = getIdempotencyKey(req, 'topic-dec-publish');
 
         const result = await publishTopicDecision({
@@ -497,6 +517,8 @@ const publishTopicDecisionController = async (req, res, next) => {
             fileUrl,
             fileName,
             assetId,
+            signerName,
+            signerTitle,
             idempotencyKey,
         });
 
@@ -506,7 +528,14 @@ const publishTopicDecisionController = async (req, res, next) => {
                 'PUBLISH_TOPIC_DECISION',
                 'TopicAssignmentDecision',
                 result.id,
-                { decisionId, publishedAt: result.decisionPublishedAt },
+                {
+                    decisionId,
+                    decisionNumber: result.decisionNumber || null,
+                    signerTitle: result.signerTitle || null,
+                    signerName: result.signerName || null,
+                    assetId: result.assetId || null,
+                    publishedAt: result.decisionPublishedAt,
+                },
                 req.ip || null,
             );
         }
@@ -515,6 +544,37 @@ const publishTopicDecisionController = async (req, res, next) => {
             success: true,
             message: 'Ban hành Quyết định giao đề tài thành công.',
             data: result,
+        });
+    } catch (error) {
+        if (handleWorkflowError(res, error)) return;
+        next(error);
+    }
+};
+
+/**
+ * POST /api/topic-decisions/:decisionId/signed-pdf
+ */
+const attachTopicDecisionSignedPdfController = async (req, res, next) => {
+    try {
+        const decisionId = parseInt(req.params.decisionId || req.params.id, 10);
+        if (!Number.isInteger(decisionId) || decisionId <= 0) {
+            return res.status(400).json({ success: false, message: 'decisionId không hợp lệ.' });
+        }
+
+        const { assetId, fileUrl, fileName } = req.body || {};
+        const updated = await attachTopicDecisionSignedPdf({
+            decisionId,
+            assetId,
+            fileUrl,
+            fileName,
+            actorUserId: req.user.id,
+            ipAddress: req.ip || null,
+        });
+
+        return res.json({
+            success: true,
+            message: 'Đính kèm bản scan PDF Quyết định giao đề tài thành công.',
+            data: updated,
         });
     } catch (error) {
         if (handleWorkflowError(res, error)) return;
@@ -555,7 +615,7 @@ const advisorSignBM02Application = async (req, res, next) => {
                 req.ip || null,
             );
 
-            // Thông báo tới Viện trưởng / người có quyền thẩm định BM02 sau khi GVHD xác nhận
+            // Thông báo tới Giám đốc chương trình / người có quyền thẩm định BM02 sau khi GVHD xác nhận
             if (result.submission?.registrationId && typeof prisma.user?.findMany === 'function') {
                 const regInfo = await prisma.topicRegistration.findUnique({
                     where: { id: result.submission.registrationId },
@@ -841,4 +901,5 @@ module.exports = {
     updateDraftTopicDecisionController,
     deleteDraftTopicDecisionController,
     publishTopicDecisionController,
+    attachTopicDecisionSignedPdfController,
 };

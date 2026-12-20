@@ -358,7 +358,7 @@ export default function AcademicChatWidget() {
                 const errorMsg = {
                     id: `bot-err-${Date.now()}`,
                     sender: 'bot',
-                    text: error?.message || 'Trợ lý hiện chưa thể tra cứu thông tin này. Vui lòng tham khảo Sổ tay Đồ án tốt nghiệp của Viện hoặc liên hệ Giáo vụ.',
+                    text: error?.message || 'Trợ lý hiện chưa thể tra cứu thông tin này. Vui lòng tham khảo Sổ tay Đồ án tốt nghiệp của Viện hoặc liên hệ Thư ký.',
                     provider: 'academic_assistant',
                     relatedRegulations: ['Sổ tay Đồ án Tốt nghiệp'],
                     time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })

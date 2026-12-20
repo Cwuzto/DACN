@@ -22,7 +22,7 @@ const fullAdminActor = {
     id: 1,
     role: 'ADMIN',
     department: 'CNTT',
-    permissionGroups: ['GIAO_VU'],
+    permissionGroups: ['THU_KY'],
     basePermissions: [
         'REPORT_VIEW',
         'TOPIC_REVIEW',

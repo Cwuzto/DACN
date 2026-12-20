@@ -9,7 +9,13 @@ const { storedAssetService } = require('./storedAssetService');
 
 const DECISION_TYPES = Object.freeze([
     'COUNCIL_ESTABLISHMENT',
+    'DEFENSE_ELIGIBILITY',
     'GRADUATION_RESULT_RECOGNITION',
+]);
+
+const ALLOWED_SIGNER_TITLES = Object.freeze([
+    'HIỆU TRƯỞNG',
+    'KT. HIỆU TRƯỞNG - PHÓ HIỆU TRƯỞNG',
 ]);
 
 const DECISION_INCLUDE = {
@@ -68,11 +74,12 @@ async function suggestNextDecisionNumber({ semesterId = null, decisionType = nul
         }
     }
 
+    const numberSuffix = decisionType === 'DEFENSE_ELIGIBILITY' ? 'QĐ-ĐKBV' : 'QĐ-VCN';
     let sequence = maxSeq + 1;
-    let candidate = `${String(sequence).padStart(3, '0')}/QĐ-VCN-${year}`;
+    let candidate = `${String(sequence).padStart(3, '0')}/${numberSuffix}-${year}`;
     while (existingSet.has(candidate)) {
         sequence += 1;
-        candidate = `${String(sequence).padStart(3, '0')}/QĐ-VCN-${year}`;
+        candidate = `${String(sequence).padStart(3, '0')}/${numberSuffix}-${year}`;
     }
 
     return {
@@ -113,10 +120,11 @@ async function listDecisions(filters = {}, options = {}) {
             acc.total += 1;
             if (item.status === 'REVOKED') acc.revoked += 1;
             else if (item.decisionType === 'COUNCIL_ESTABLISHMENT') acc.councilEstablishment += 1;
+            else if (item.decisionType === 'DEFENSE_ELIGIBILITY') acc.defenseEligibility += 1;
             else if (item.decisionType === 'GRADUATION_RESULT_RECOGNITION') acc.graduationRecognition += 1;
             return acc;
         },
-        { total: 0, councilEstablishment: 0, graduationRecognition: 0, revoked: 0 },
+        { total: 0, councilEstablishment: 0, defenseEligibility: 0, graduationRecognition: 0, revoked: 0 },
     );
 
     return { items: items.map(serializeDecision), summary };
@@ -168,9 +176,26 @@ async function issueDecision({
         );
         trimmedNumber = suggested.decisionNumber;
     }
+    if (trimmedNumber.length > 150) {
+        throw new BadRequestError('Số quyết định không được vượt quá 150 ký tự.');
+    }
     const trimmedTitle = String(title || '').trim();
     if (trimmedTitle.length < 10) {
         throw new BadRequestError('Tiêu đề quyết định phải có ít nhất 10 ký tự.');
+    }
+
+    const trimmedSignerName = String(signerName || '').trim();
+    if (!trimmedSignerName) {
+        throw new BadRequestError('Vui lòng nhập họ tên Hiệu trưởng hoặc Phó Hiệu trưởng ký quyết định.');
+    }
+    if (trimmedSignerName.length > 150) {
+        throw new BadRequestError('Họ tên người ký không được vượt quá 150 ký tự.');
+    }
+    const resolvedSignerTitle = String(signerTitle || 'HIỆU TRƯỞNG').trim() || 'HIỆU TRƯỞNG';
+    if (resolvedSignerTitle.length > 150 || !ALLOWED_SIGNER_TITLES.includes(resolvedSignerTitle)) {
+        throw new BadRequestError(
+            `Chức danh người ký không hợp lệ. Chỉ chấp nhận: ${ALLOWED_SIGNER_TITLES.join(', ')}.`,
+        );
     }
 
     const existingDuplicate = await db.administrativeDecision.findUnique({
@@ -252,6 +277,86 @@ async function issueDecision({
                 topicTitle: r.topic?.title || '—',
             })),
         };
+    } else if (decisionType === 'DEFENSE_ELIGIBILITY') {
+        const eligibleRegs = await db.topicRegistration.findMany({
+            where: {
+                semesterId: semId,
+                status: {
+                    notIn: [
+                        'DROPPED',
+                        'WITHDRAWN',
+                        'REJECTED',
+                        'AUTO_TERMINATED',
+                        'TERMINATED_FAILED_PROGRESS',
+                        'TERMINATED_BM04',
+                        'NOT_ELIGIBLE_FOR_DEFENSE',
+                        'AUTO_NOT_ELIGIBLE',
+                        'DEFENSE_FAILED',
+                    ],
+                },
+                OR: [
+                    {
+                        status: {
+                            in: [
+                                'DEFENSE_READY',
+                                'DEFENSE_ELIGIBLE',
+                                'ELIGIBLE_BY_INSTITUTE',
+                                'DEFENDED',
+                                'DEFENSE_PASSED',
+                                'PENDING_INSTITUTE_SIGNATURE',
+                                'COMPLETED',
+                            ],
+                        },
+                    },
+                    {
+                        bm04Evaluation: {
+                            isLocked: true,
+                            conclusion: 'AGREED_FOR_DEFENSE',
+                        },
+                    },
+                ],
+            },
+            include: {
+                student: {
+                    select: {
+                        id: true,
+                        fullName: true,
+                        code: true,
+                        department: true,
+                        studentProfile: { select: { className: true, major: true } },
+                    },
+                },
+                topic: {
+                    select: {
+                        id: true,
+                        title: true,
+                        mentor: { select: { fullName: true, department: true } },
+                    },
+                },
+                bm04Evaluation: {
+                    select: { conclusion: true, isLocked: true },
+                },
+            },
+            orderBy: { id: 'asc' },
+        });
+
+        bodySnapshot = {
+            kind: 'DEFENSE_ELIGIBILITY',
+            semesterCode: semester.code,
+            semesterName: semester.name,
+            totalStudents: eligibleRegs.length,
+            students: eligibleRegs.map((r, idx) => ({
+                stt: idx + 1,
+                registrationId: r.id,
+                studentCode: r.student?.code || '—',
+                fullName: r.student?.fullName || '—',
+                className: r.student?.studentProfile?.className || '—',
+                department: r.topic?.mentor?.department || r.student?.studentProfile?.major || r.student?.department || '—',
+                topicTitle: r.adjustedTitle || r.topic?.title || '—',
+                mentorName: r.topic?.mentor?.fullName || '—',
+                bm04Decision: r.bm04Evaluation?.conclusion || (r.status === 'DEFENSE_ELIGIBLE' ? 'AGREED_FOR_DEFENSE' : r.status),
+            })),
+        };
     } else {
         const passedRegs = await db.topicRegistration.findMany({
             where: {
@@ -302,8 +407,8 @@ async function issueDecision({
                 decisionNumber: trimmedNumber,
                 title: trimmedTitle,
                 signedDate: parsedSignedDate,
-                signerName: String(signerName || actor.fullName || 'Viện trưởng').trim(),
-                signerTitle: String(signerTitle || 'VIỆN TRƯỞNG').trim(),
+                signerName: trimmedSignerName,
+                signerTitle: resolvedSignerTitle,
                 preambleText: String(preambleText || '').trim() || null,
                 bodySnapshot,
                 status: 'ISSUED',
@@ -327,8 +432,8 @@ async function issueDecision({
                         decisionNumber: trimmedNumber,
                         title: trimmedTitle,
                         signedDate: parsedSignedDate,
-                        signerName: String(signerName || actor.fullName || 'Viện trưởng').trim(),
-                        signerTitle: String(signerTitle || 'VIỆN TRƯỞNG').trim(),
+                        signerName: trimmedSignerName,
+                        signerTitle: resolvedSignerTitle,
                         preambleText: String(preambleText || '').trim() || null,
                         bodySnapshot,
                         status: 'ISSUED',
@@ -445,6 +550,7 @@ async function attachSignedPdf({ id, assetId, actor, req = null }, options = {})
 
 module.exports = {
     DECISION_TYPES,
+    ALLOWED_SIGNER_TITLES,
     listDecisions,
     getDecisionById,
     suggestNextDecisionNumber,

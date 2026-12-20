@@ -469,8 +469,8 @@ export default function ArchiveRepositoryTab({
 
                 const stages = [
                     { label: 'GVHD', done: s1Done },
-                    { label: 'Giáo vụ', done: s2Done },
-                    { label: 'Viện trưởng', done: s3Done },
+                    { label: 'Thư ký', done: s2Done },
+                    { label: 'Giám đốc CT', done: s3Done },
                 ];
 
                 return (

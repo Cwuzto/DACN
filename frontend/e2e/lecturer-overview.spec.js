@@ -14,8 +14,8 @@ const gvhdUser = {
 const directorUser = {
     id: 88,
     code: 'VT088',
-    fullName: 'PGS.TS Viện Trưởng',
-    email: 'vientruong@tdmu.edu.vn',
+    fullName: 'PGS.TS Giám Đốc Chương Trình',
+    email: 'programdirector@tdmu.edu.vn',
     role: 'LECTURER',
     status: 'ACTIVE',
     permissionVersion: 1,

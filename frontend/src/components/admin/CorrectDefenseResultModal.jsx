@@ -186,7 +186,7 @@ export default function CorrectDefenseResultModal({
 
                     <Form.Item
                         name="notes"
-                        label="Ghi chú thêm của Viện trưởng (Tùy chọn)"
+                        label="Ghi chú thêm của Giám đốc chương trình (Tùy chọn)"
                         rules={[{ max: 8000, message: 'Ghi chú không được vượt quá 8000 ký tự' }]}
                     >
                         <Input.TextArea

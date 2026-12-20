@@ -127,7 +127,7 @@ test('initial role count failure does not claim zero accounts in any role badge'
     });
     mount(UserManagementPage);
     expect(await screen.findByRole('alert')).toHaveTextContent('Số tài khoản theo vai trò gián đoạn');
-    for (const label of ['Giảng viên', 'Sinh viên', 'Quản trị & Giáo vụ']) {
+    for (const label of ['Giảng viên', 'Sinh viên', 'Quản trị & Thư ký']) {
         const roleButton = screen.getByRole('button', { name: new RegExp(label) });
         expect(within(roleButton).queryByText('0', { exact: true })).not.toBeInTheDocument();
     }
@@ -145,7 +145,7 @@ test('cached role count badges stay visible after refresh failure', async () => 
     });
     mount(UserManagementPage);
     expect(await screen.findByRole('alert')).toHaveTextContent('Số tài khoản theo vai trò chưa cập nhật được');
-    for (const label of ['Giảng viên', 'Sinh viên', 'Quản trị & Giáo vụ']) {
+    for (const label of ['Giảng viên', 'Sinh viên', 'Quản trị & Thư ký']) {
         expect(within(screen.getByRole('button', { name: new RegExp(label) })).getByText('1', { exact: true })).toBeInTheDocument();
     }
 });
@@ -270,7 +270,8 @@ test.each([{ groups: [] }, { groups: [{ id: 2, code: 'GVHD', name: 'Nhóm hướ
     await userEvent.click(await screen.findByText('Phân quyền nhóm'));
     const title = await screen.findByText('Phân nhóm quyền:', { exact: false });
     const dialog = title.closest('[role="dialog"]');
-    expect(await within(dialog).findByRole('alert')).toHaveTextContent('Quyền người dùng chưa tải được');
+    const alerts = await within(dialog).findAllByRole('alert');
+    expect(alerts.some((el) => el.textContent?.includes('Quyền người dùng chưa tải được'))).toBe(true);
     expect(within(dialog).getByRole('button', { name: 'Lưu nhóm quyền' })).toBeDisabled();
     expect(within(dialog).queryByRole('checkbox')).not.toBeInTheDocument();
 });

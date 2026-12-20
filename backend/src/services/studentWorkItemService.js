@@ -418,7 +418,7 @@ function buildStudentWorkState({
                 let description = 'Đề tài đã được duyệt, hiện chưa thể thực hiện nộp Đề cương đề tài ĐATN.';
                 if (isExpired) {
                     description =
-                        'Đã quá hạn nộp Đề cương đề tài ĐATN trong đợt này. Vui lòng liên hệ giảng viên hướng dẫn hoặc giáo vụ nếu cần hỗ trợ.';
+                        'Đã quá hạn nộp Đề cương đề tài ĐATN trong đợt này. Vui lòng liên hệ giảng viên hướng dẫn hoặc Thư ký nếu cần hỗ trợ.';
                 }
                 waitingStatus = {
                     title: 'Nộp Đề cương đề tài ĐATN',

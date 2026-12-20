@@ -303,7 +303,7 @@ export default function PortalAnnouncementsSection({
                             Chưa có bản tin hoặc quyết định nào được đăng tải
                         </h3>
                         <p className="mt-1.5 text-[14px] text-slate-500 max-w-md mx-auto">
-                            Các thông báo mới nhất từ Ban Chủ nhiệm Viện và Giáo vụ sẽ được hiển thị tại đây ngay khi ban hành.
+                            Các thông báo mới nhất từ Ban Chủ nhiệm Viện và Thư ký sẽ được hiển thị tại đây ngay khi ban hành.
                         </p>
                     </div>
                 ) : (

@@ -36,7 +36,7 @@ describe('portal content permission boundary', () => {
     });
     expect(groups.QUAN_TRI_VIEN.has('PORTAL_CONTENT_MANAGE')).toBe(true);
     expect(groups.GVHD.has('PORTAL_CONTENT_MANAGE')).toBe(false);
-    expect(groups.VIEN_TRUONG.has('PORTAL_CONTENT_MANAGE')).toBe(false);
+    expect(groups.GIAM_DOC_CHUONG_TRINH.has('PORTAL_CONTENT_MANAGE')).toBe(false);
   });
 });
 

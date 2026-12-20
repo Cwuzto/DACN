@@ -36,8 +36,10 @@ import PublicationQueue from '../../components/institute/PublicationQueue';
 import AcademicDelegationDrawer from '../../components/institute/AcademicDelegationDrawer';
 import ContentSkeleton from '../../components/common/ContentSkeleton';
 import QueryErrorState from '../../components/common/QueryErrorState';
+import DepartmentScopeBar from '../../components/common/DepartmentScopeBar';
 import { formatSemesterLabel } from '../../utils/semesterDisplay';
 import useMobileViewport from '../../hooks/useMobileViewport';
+import useDepartmentScopeFilter, { extractItemDepartment } from '../../hooks/useDepartmentScopeFilter';
 
 const { Title, Text } = Typography;
 
@@ -126,6 +128,14 @@ export default function InstituteOperationsPage() {
     const { isMobile } = useMobileViewport();
     const user = useAuthStore((state) => state.user);
     const scope = queryKeys.scope(user);
+    const {
+        isProgramDirector,
+        myDepartment,
+        scopeMode,
+        setScopeMode,
+        matchesScope,
+        isCrossDepartmentReadOnly,
+    } = useDepartmentScopeFilter(user);
 
     const semestersQuery = useSemesters(scope);
     const semesters = useMemo(
@@ -265,7 +275,14 @@ export default function InstituteOperationsPage() {
     };
 
     const queueData = operationsQuery.data;
-    const items = Array.isArray(queueData?.items) ? queueData.items : [];
+    const rawItems = useMemo(
+        () => (Array.isArray(queueData?.items) ? queueData.items : []),
+        [queueData?.items]
+    );
+    const items = useMemo(
+        () => rawItems.filter((item) => matchesScope(extractItemDepartment(item))),
+        [rawItems, matchesScope]
+    );
     const counts = queueData?.counts || { review: 0, decisions: 0, publish: 0 };
     const pagination = queueData?.pagination || null;
     const currentSemester = semesters.find((s) => s.id === (queueData?.semester?.id || selectedSemesterId));
@@ -344,6 +361,9 @@ export default function InstituteOperationsPage() {
                     onPageChange={setPage}
                     selectedKind={selectedKind}
                     selectedResourceId={selectedResourceId}
+                    isCrossDepartmentReadOnly={
+                        scopeMode === 'ALL' ? isCrossDepartmentReadOnly : () => false
+                    }
                 />
             );
         }
@@ -364,6 +384,9 @@ export default function InstituteOperationsPage() {
                     onPageChange={setPage}
                     selectedKind={selectedKind}
                     selectedResourceId={selectedResourceId}
+                    isCrossDepartmentReadOnly={
+                        scopeMode === 'ALL' ? isCrossDepartmentReadOnly : () => false
+                    }
                 />
             );
         }
@@ -381,6 +404,9 @@ export default function InstituteOperationsPage() {
                 selectedResourceId={selectedResourceId}
                 canViewPublications={canViewPublications}
                 canPublishResults={canPublishResults}
+                isCrossDepartmentReadOnly={
+                    scopeMode === 'ALL' ? isCrossDepartmentReadOnly : () => false
+                }
             />
         );
     };
@@ -508,6 +534,16 @@ export default function InstituteOperationsPage() {
                     </div>
                 </div>
             </Card>
+
+            <DepartmentScopeBar
+                isProgramDirector={isProgramDirector}
+                myDepartment={myDepartment}
+                scopeMode={scopeMode}
+                onScopeModeChange={setScopeMode}
+                scope={scope}
+                semesterId={queueData?.semester?.id || selectedSemesterId}
+                semesterName={currentSemester?.name || queueData?.semester?.name}
+            />
 
             {/* Interactive 3-Card KPI Strip */}
             {kpiCards.length > 0 && (

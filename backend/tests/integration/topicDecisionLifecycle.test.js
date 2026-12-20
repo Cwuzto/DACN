@@ -50,7 +50,13 @@ const mockUser = {
     findUnique: jest.fn(),
 };
 const mockStoredAsset = {
-    findUnique: jest.fn().mockResolvedValue({ id: 'asset-99', status: 'ACTIVE', ownerUserId: 1, uploadedById: 1 }),
+    findUnique: jest.fn().mockResolvedValue({
+        id: 'asset-99',
+        status: 'ACTIVE',
+        documentType: 'ASSIGNMENT_DECISION',
+        ownerUserId: 1,
+        uploadedById: 1,
+    }),
 };
 
 const mockTx = {

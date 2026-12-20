@@ -49,7 +49,7 @@ function stripAcademicPrefix(fullName) {
 
 function extractAcademicTitleEnum(rawWithTitle) {
   const s = normalizeVietnamese(rawWithTitle);
-  if (/^GS\.?\s*TS\.?/i.test(s)) return 'GIAO_SU';
+  if (/^GS\.?\s*TS\.?/i.test(s)) return 'PHO_GIAO_SU';
   if (/^PGS\.?\s*TS\.?/i.test(s)) return 'PHO_GIAO_SU';
   if (/^TS\.?/i.test(s)) return 'TIEN_SI';
   if (/^(ThS\.?|NCS\.?)/i.test(s)) return 'THAC_SI';
@@ -62,15 +62,22 @@ function extractTitlePrefix(rawWithTitle) {
   return m ? m[1] : null;
 }
 
-function toSlugEmail(name) {
-  return stripAcademicPrefix(name)
+function toTdmuEmailLocalPart(name) {
+  const ascii = stripAcademicPrefix(name)
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
     .replace(/đ/g, 'd')
     .replace(/Đ/g, 'D')
     .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '')
+    .replace(/[^a-z0-9\s]+/g, ' ')
+    .replace(/\s+/g, ' ')
     .trim();
+  const parts = ascii.split(' ').filter(Boolean);
+  if (parts.length === 0) return 'gv';
+  if (parts.length === 1) return parts[0];
+  const givenName = parts[parts.length - 1];
+  const initials = parts.slice(0, -1).map((p) => p[0]).join('');
+  return `${givenName}${initials}`;
 }
 
 function inferGenderFromName(fullName) {
@@ -192,6 +199,7 @@ function parseExcelData() {
     neededLecturerKeys.add(s.mentorKey);
   }
 
+  const usedEmails = new Set();
   const lecturers = [...neededLecturerKeys]
     .sort()
     .map((key) => {
@@ -200,12 +208,20 @@ function parseExcelData() {
         cleanName: key,
         academicTitle: 'THAC_SI',
       };
+      const baseLocal = toTdmuEmailLocalPart(info.cleanName);
+      let candidate = `${baseLocal}@tdmu.edu.vn`;
+      let suffix = 2;
+      while (usedEmails.has(candidate)) {
+        candidate = `${baseLocal}${suffix}@tdmu.edu.vn`;
+        suffix += 1;
+      }
+      usedEmails.add(candidate);
       return {
         key,
         fullName: info.cleanName,
         cleanName: info.cleanName,
         academicTitle: info.academicTitle,
-        email: `${toSlugEmail(info.cleanName)}@university.edu.vn`,
+        email: candidate,
       };
     });
 
@@ -238,7 +254,7 @@ async function runSeedDefenseCouncils12() {
   console.log('[seed:defense12] Creating user accounts...');
   const adminUser = await prisma.user.create({
     data: {
-      email: 'admin@university.edu.vn',
+      email: 'admin@tdmu.edu.vn',
       passwordHash: adminHash,
       fullName: 'Quản trị Hệ thống - Viện Công nghệ Số',
       code: 'ADMIN001',
@@ -301,7 +317,7 @@ async function runSeedDefenseCouncils12() {
 
   // 2. Gán nhóm quyền RBAC
   const groups = await prisma.permissionGroup.findMany({
-    where: { code: { in: ['QUAN_TRI_VIEN', 'VIEN_TRUONG', 'GVHD', 'SYSTEM_STUDENT_BASE'] } },
+    where: { code: { in: ['QUAN_TRI_VIEN', 'GIAM_DOC_CHUONG_TRINH', 'GVHD', 'SYSTEM_STUDENT_BASE'] } },
   });
   const groupByCode = new Map(groups.map((g) => [g.code, g.id]));
 
@@ -310,7 +326,7 @@ async function runSeedDefenseCouncils12() {
 
   const permAssignments = [
     { userId: adminUser.id, permissionGroupId: groupByCode.get('QUAN_TRI_VIEN') },
-    { userId: directorUser.id, permissionGroupId: groupByCode.get('VIEN_TRUONG') },
+    { userId: directorUser.id, permissionGroupId: groupByCode.get('GIAM_DOC_CHUONG_TRINH') },
   ];
   for (const user of lecturerUsersByKey.values()) {
     permAssignments.push({ userId: user.id, permissionGroupId: groupByCode.get('GVHD') });
@@ -936,7 +952,7 @@ async function runSeedDefenseCouncils12() {
     for (const m of cDef.members) {
       const u = lecturerUsersByKey.get(m.key);
       keyAccounts.push({
-        VaiTro: `${cDef.name} - ${m.roleInCouncil}${u.id === directorUser.id ? ' (+ VIEN_TRUONG)' : ''}`,
+        VaiTro: `${cDef.name} - ${m.roleInCouncil}${u.id === directorUser.id ? ' (+ GIAM_DOC_CHUONG_TRINH)' : ''}`,
         HoTen: u.fullName,
         Email: u.email,
         MatKhau: 'lecturer123',

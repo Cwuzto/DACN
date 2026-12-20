@@ -278,7 +278,7 @@ export default function GradeViewPage() {
                 {isCompleted && (
                     <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-700">
                         <CheckCircleFilled />
-                        <span>Đã được Viện trưởng ký Giấy xác nhận hoàn thành</span>
+                        <span>Đã được Giám đốc chương trình ký Giấy xác nhận hoàn thành</span>
                     </span>
                 )}
             </div>
@@ -555,7 +555,7 @@ export default function GradeViewPage() {
                     ) : (
                         <div className="py-6 text-center text-xs sm:text-sm text-slate-500 space-y-1">
                             <p className="m-0">
-                                Hồ sơ bảo vệ đang trong quy trình đánh giá hoặc chờ Viện trưởng ký phê duyệt đợt công bố kết quả.
+                                Hồ sơ bảo vệ đang trong quy trình đánh giá hoặc chờ Giám đốc chương trình ký phê duyệt đợt công bố kết quả.
                             </p>
                             <p className="m-0 text-xs">
                                 Dữ liệu điểm số chỉ được hiển thị chính thức sau khi ban hành quyết định công bố kết quả.

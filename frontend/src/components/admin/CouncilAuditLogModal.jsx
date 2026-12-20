@@ -96,7 +96,7 @@ const ROLE_NAME_MAP = {
 const USER_ROLE_LABEL = {
     ADMIN: 'Quản trị viên',
     QUAN_TRI_VIEN: 'Quản trị viên',
-    GIAO_VU: 'Giáo vụ',
+    THU_KY: 'Thư ký',
     LECTURER: 'Giảng viên',
     GIANG_VIEN: 'Giảng viên',
     STUDENT: 'Sinh viên',
@@ -106,7 +106,7 @@ const USER_ROLE_LABEL = {
 const USER_ROLE_COLOR = {
     ADMIN: 'red',
     QUAN_TRI_VIEN: 'red',
-    GIAO_VU: 'orange',
+    THU_KY: 'orange',
     LECTURER: 'blue',
     GIANG_VIEN: 'blue',
     STUDENT: 'green',

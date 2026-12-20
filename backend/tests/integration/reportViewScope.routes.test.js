@@ -70,7 +70,7 @@ describe('Task 1: REPORT_VIEW Scope, Route Guards & Mentor Isolation', () => {
         permissionVersion: 1,
         permissionGroups: [{
             permissionGroup: {
-                code: 'VIEN_TRUONG',
+                code: 'GIAM_DOC_CHUONG_TRINH',
                 permissions: [
                     { permission: { code: 'REPORT_VIEW' } },
                     { permission: { code: 'VIEW_MY_TOPICS' } },

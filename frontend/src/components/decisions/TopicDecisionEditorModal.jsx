@@ -8,29 +8,43 @@ import {
     Input,
     Modal,
     Popconfirm,
+    Select,
     Tabs,
     Tag,
+    Upload,
     message,
 } from 'antd';
 import {
     CheckSquareOutlined,
     CloseOutlined,
+    DeleteOutlined,
+    DownloadOutlined,
+    EyeOutlined,
     FileAddOutlined,
+    FilePdfOutlined,
     FileTextOutlined,
     SaveOutlined,
     SearchOutlined,
     SendOutlined,
     TeamOutlined,
+    UploadOutlined,
 } from '@ant-design/icons';
 import dayjs from 'dayjs';
+import * as XLSX from 'xlsx';
 import {
     useCreateTopicDecisionMutation,
     usePublishTopicDecisionMutation,
     useUpdateDraftTopicDecisionMutation,
 } from '../../queries/topicDecisionQueries';
+import { resolveGovernedAssetUrl, uploadGovernedAsset } from '../../services/resumableUploadService';
 import TopicAssignmentDecisionPrintSheet from '../prints/TopicAssignmentDecisionPrintSheet';
 import ResponsiveA4Preview from '../prints/ResponsiveA4Preview';
 import useMobileViewport from '../../hooks/useMobileViewport';
+
+const SIGNER_TITLE_OPTIONS = [
+    { value: 'HIỆU TRƯỞNG', label: 'Hiệu trưởng' },
+    { value: 'KT. HIỆU TRƯỞNG - PHÓ HIỆU TRƯỞNG', label: 'KT. Hiệu trưởng — Phó Hiệu trưởng' },
+];
 
 const ACADEMIC_TITLE_MAP = {
     PHO_GIAO_SU: 'PGS.TS',
@@ -65,6 +79,7 @@ function normalizeCandidateFromRegistration(reg) {
         studentCodeSnapshot: reg.studentCodeSnapshot || student.code || student.studentCode || '—',
         studentNameSnapshot: reg.studentNameSnapshot || student.fullName || 'Sinh viên',
         studentClassSnapshot: reg.studentClassSnapshot || student.studentProfile?.className || student.className || '—',
+        department: reg.department || topic.department || student.department || student.studentProfile?.major || '',
         approvedTitleSnapshot:
             reg.approvedTitleSnapshot
             || reg.adjustedTitle
@@ -92,6 +107,7 @@ function normalizeCandidateFromDecisionItem(item) {
         studentCodeSnapshot: item.studentCodeSnapshot || student.code || '—',
         studentNameSnapshot: item.studentNameSnapshot || student.fullName || 'Sinh viên',
         studentClassSnapshot: student.studentProfile?.className || student.className || '—',
+        department: item.department || reg.department || topic.department || student.department || student.studentProfile?.major || '',
         approvedTitleSnapshot: item.approvedTitleSnapshot || reg.adjustedTitle || topic.title || '—',
         mentorNameSnapshot: item.mentorNameSnapshot || formatAcademicName(mentor) || mentor.fullName || '—',
         registration: reg,
@@ -124,8 +140,12 @@ export default function TopicDecisionEditorModal({
     const [form] = Form.useForm();
     const [selectedIds, setSelectedIds] = useState([]);
     const [searchText, setSearchText] = useState('');
+    const [departmentFilter, setDepartmentFilter] = useState('ALL');
     const [savingAction, setSavingAction] = useState(null);
     const [compactTab, setCompactTab] = useState('preview');
+    const [uploadedAsset, setUploadedAsset] = useState({ assetId: null, fileName: '' });
+    const [uploadingPdf, setUploadingPdf] = useState(false);
+    const [scanPreview, setScanPreview] = useState({ open: false, url: '', title: '' });
     const { isCompact } = useMobileViewport();
 
     const createMutation = useCreateTopicDecisionMutation();
@@ -174,14 +194,22 @@ export default function TopicDecisionEditorModal({
         initializedKeyRef.current = initKey;
 
         setSearchText('');
+        setDepartmentFilter('ALL');
         setSavingAction(null);
         setCompactTab('preview');
+        setScanPreview({ open: false, url: '', title: '' });
 
         if (draftDecision?.id) {
             form.setFieldsValue({
                 decisionNumber: draftDecision.decisionNumber || '',
                 decisionDate: draftDecision.decisionDate ? dayjs(draftDecision.decisionDate) : dayjs(),
+                signerTitle: draftDecision.signerTitle || 'HIỆU TRƯỞNG',
+                signerName: draftDecision.signerName || '',
                 fileUrl: draftDecision.fileUrl || '',
+            });
+            setUploadedAsset({
+                assetId: draftDecision.assetId || draftDecision.asset?.id || null,
+                fileName: draftDecision.fileName || draftDecision.asset?.originalName || '',
             });
             const draftIds = (draftDecision.items || [])
                 .map((item) => Number(item.registrationId ?? item.registration?.id))
@@ -191,8 +219,11 @@ export default function TopicDecisionEditorModal({
             form.setFieldsValue({
                 decisionNumber: buildDefaultDecisionNumber(semester),
                 decisionDate: dayjs(),
+                signerTitle: 'HIỆU TRƯỞNG',
+                signerName: '',
                 fileUrl: '',
             });
+            setUploadedAsset({ assetId: null, fileName: '' });
             const normalizedInitial = (Array.isArray(initialSelectedIds) ? initialSelectedIds : [])
                 .map((id) => Number(id))
                 .filter((id) => Number.isInteger(id) && id > 0);
@@ -206,6 +237,8 @@ export default function TopicDecisionEditorModal({
 
     const watchedNumber = Form.useWatch('decisionNumber', form);
     const watchedDate = Form.useWatch('decisionDate', form);
+    const watchedSignerTitle = Form.useWatch('signerTitle', form);
+    const watchedSignerName = Form.useWatch('signerName', form);
     const watchedFileUrl = Form.useWatch('fileUrl', form);
 
     const selectedSet = useMemo(() => new Set(selectedIds), [selectedIds]);
@@ -215,23 +248,47 @@ export default function TopicDecisionEditorModal({
         [mergedCandidates, selectedSet],
     );
 
+    const departmentOptions = useMemo(() => {
+        const unique = new Set();
+        for (const item of mergedCandidates) {
+            if (item.department) unique.add(item.department);
+        }
+        return [
+            { value: 'ALL', label: 'Tất cả chương trình / ngành' },
+            ...Array.from(unique).sort((a, b) => a.localeCompare(b, 'vi')).map((dept) => ({
+                value: dept,
+                label: dept,
+            })),
+        ];
+    }, [mergedCandidates]);
+
     const filteredCandidates = useMemo(() => {
         const keyword = searchText.trim().toLowerCase();
-        if (!keyword) return mergedCandidates;
-        return mergedCandidates.filter((item) => (
-            String(item.studentCodeSnapshot).toLowerCase().includes(keyword)
-            || String(item.studentNameSnapshot).toLowerCase().includes(keyword)
-            || String(item.approvedTitleSnapshot).toLowerCase().includes(keyword)
-            || String(item.mentorNameSnapshot).toLowerCase().includes(keyword)
-        ));
-    }, [mergedCandidates, searchText]);
+        return mergedCandidates.filter((item) => {
+            if (departmentFilter !== 'ALL' && item.department !== departmentFilter) {
+                return false;
+            }
+            if (!keyword) return true;
+            return (
+                String(item.studentCodeSnapshot).toLowerCase().includes(keyword)
+                || String(item.studentNameSnapshot).toLowerCase().includes(keyword)
+                || String(item.approvedTitleSnapshot).toLowerCase().includes(keyword)
+                || String(item.mentorNameSnapshot).toLowerCase().includes(keyword)
+                || String(item.department || '').toLowerCase().includes(keyword)
+            );
+        });
+    }, [mergedCandidates, searchText, departmentFilter]);
 
     const previewDecision = useMemo(() => ({
         id: draftDecision?.id || null,
         decisionNumber: watchedNumber || '',
         decisionDate: watchedDate ? watchedDate.toISOString() : new Date().toISOString(),
+        signerTitle: watchedSignerTitle || 'HIỆU TRƯỞNG',
+        signerName: watchedSignerName || '',
         status: 'DRAFT',
         fileUrl: watchedFileUrl || null,
+        assetId: uploadedAsset.assetId || null,
+        fileName: uploadedAsset.fileName || null,
         semester: {
             id: effectiveSemester?.id || null,
             name: effectiveSemester?.name || 'Học kỳ hiện tại',
@@ -244,11 +301,108 @@ export default function TopicDecisionEditorModal({
         draftDecision,
         watchedNumber,
         watchedDate,
+        watchedSignerTitle,
+        watchedSignerName,
         watchedFileUrl,
+        uploadedAsset,
         effectiveSemester,
         currentUser,
         selectedItems,
     ]);
+
+    const handleExportExcel = () => {
+        const sourceItems = departmentFilter === 'ALL'
+            ? selectedItems
+            : selectedItems.filter((item) => item.department === departmentFilter);
+        if (sourceItems.length === 0) {
+            message.warning('Không có sinh viên nào được chọn để xuất Excel.');
+            return;
+        }
+        try {
+            const rows = sourceItems.map((item, idx) => ({
+                STT: idx + 1,
+                MSSV: item.studentCodeSnapshot === '—' ? '' : item.studentCodeSnapshot,
+                'Họ và tên': item.studentNameSnapshot || '',
+                Lớp: item.studentClassSnapshot === '—' ? '' : item.studentClassSnapshot,
+                'Chương trình / Ngành': item.department || '',
+                'Tên đề tài chính thức': item.approvedTitleSnapshot === '—' ? '' : item.approvedTitleSnapshot,
+                'Giảng viên hướng dẫn': item.mentorNameSnapshot === '—' ? '' : item.mentorNameSnapshot,
+            }));
+            const worksheet = XLSX.utils.json_to_sheet(rows);
+            worksheet['!cols'] = [
+                { wch: 6 },
+                { wch: 15 },
+                { wch: 26 },
+                { wch: 14 },
+                { wch: 28 },
+                { wch: 52 },
+                { wch: 26 },
+            ];
+            const workbook = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(workbook, worksheet, 'DanhSachDeTai');
+            const safeNumber = String(watchedNumber || effectiveSemester?.code || 'GiaoDeTai')
+                .replace(/[^a-zA-Z0-9-_]+/g, '_')
+                .replace(/^_+|_+$/g, '');
+            const deptSuffix = departmentFilter !== 'ALL'
+                ? `_${String(departmentFilter).replace(/[^a-zA-Z0-9-_]+/g, '_').replace(/^_+|_+$/g, '')}`
+                : '';
+            XLSX.writeFile(workbook, `DanhSachGiaoDeTai_${safeNumber || 'DATN'}${deptSuffix}.xlsx`);
+            message.success(`Đã xuất danh sách ${sourceItems.length} sinh viên ra tệp Excel.`);
+        } catch (error) {
+            message.error(error?.message || 'Không thể xuất danh sách Excel.');
+        }
+    };
+
+    const handleUploadSignedPdf = async (file) => {
+        const isPdf = file.type === 'application/pdf' || file.name?.toLowerCase().endsWith('.pdf');
+        if (!isPdf) {
+            message.error('Chỉ chấp nhận tệp PDF bản scan đã ký đóng dấu.');
+            return false;
+        }
+        try {
+            setUploadingPdf(true);
+            const uploaded = await uploadGovernedAsset({
+                file,
+                documentType: 'ASSIGNMENT_DECISION',
+                resourceContext: {
+                    semesterId: effectiveSemester?.id || undefined,
+                    topicDecisionId: draftDecision?.id || undefined,
+                },
+            });
+            const assetId = uploaded?.asset?.id || uploaded?.id;
+            if (!assetId) {
+                throw new Error('Không nhận được mã tài sản sau khi tải lên.');
+            }
+            setUploadedAsset({
+                assetId,
+                fileName: uploaded?.asset?.originalName || file.name || 'ban-scan-quyet-dinh.pdf',
+            });
+            message.success('Đã tải lên bản scan PDF thành công.');
+        } catch (error) {
+            message.error(error?.message || 'Không thể tải lên bản scan PDF.');
+        } finally {
+            setUploadingPdf(false);
+        }
+        return false;
+    };
+
+    const handlePreviewSignedPdf = async () => {
+        if (!uploadedAsset.assetId) return;
+        try {
+            const url = await resolveGovernedAssetUrl({ assetId: uploadedAsset.assetId, inline: true });
+            if (!url) {
+                message.error('Không thể lấy đường dẫn xem bản scan PDF.');
+                return;
+            }
+            setScanPreview({
+                open: true,
+                url,
+                title: `Bản scan Quyết định ${watchedNumber || ''}`.trim(),
+            });
+        } catch (error) {
+            message.error(error?.message || 'Không thể mở bản scan PDF.');
+        }
+    };
 
     const toggleCandidate = (registrationId) => {
         setSelectedIds((prev) => (
@@ -295,7 +449,11 @@ export default function TopicDecisionEditorModal({
         const payload = {
             decisionNumber: values.decisionNumber.trim(),
             decisionDate: values.decisionDate ? values.decisionDate.toISOString() : new Date().toISOString(),
+            signerTitle: values.signerTitle || 'HIỆU TRƯỞNG',
+            signerName: values.signerName?.trim() || null,
             fileUrl: values.fileUrl?.trim() || null,
+            assetId: uploadedAsset.assetId || null,
+            fileName: uploadedAsset.fileName || null,
             registrationIds: selectedIds,
         };
 
@@ -319,6 +477,10 @@ export default function TopicDecisionEditorModal({
                 const publishedDecision = await publishMutation.mutateAsync({
                     decisionId: savedDecision.id,
                     fileUrl: payload.fileUrl,
+                    assetId: payload.assetId,
+                    fileName: payload.fileName,
+                    signerTitle: payload.signerTitle,
+                    signerName: payload.signerName,
                 });
                 message.success('Đã lưu và ban hành Quyết định giao đề tài thành công.');
                 onSuccess?.(publishedDecision, { published: true });
@@ -340,6 +502,7 @@ export default function TopicDecisionEditorModal({
     };
 
     const isBusy = savingAction !== null
+        || uploadingPdf
         || createMutation.isPending
         || updateDraftMutation.isPending
         || publishMutation.isPending;
@@ -399,12 +562,86 @@ export default function TopicDecisionEditorModal({
                     </Form.Item>
 
                     <Form.Item
+                        name="signerTitle"
+                        label={<span className="font-medium text-[#1E293B]">Chức danh người ký</span>}
+                        rules={[{ required: true, message: 'Vui lòng chọn chức danh người ký!' }]}
+                        className="mb-3"
+                    >
+                        <Select
+                            options={SIGNER_TITLE_OPTIONS}
+                            disabled={isBusy}
+                        />
+                    </Form.Item>
+
+                    <Form.Item
+                        name="signerName"
+                        label={<span className="font-medium text-[#1E293B]">Họ tên người ký (Hiệu trưởng / Phó Hiệu trưởng)</span>}
+                        className="mb-3"
+                    >
+                        <Input
+                            placeholder="Ví dụ: TS. Nguyễn Văn A"
+                            maxLength={120}
+                            disabled={isBusy}
+                        />
+                    </Form.Item>
+
+                    <div className="mb-3 rounded-lg border border-dashed border-slate-300 bg-slate-50/70 p-3 space-y-2">
+                        <div className="text-xs font-medium text-[#1E293B]">
+                            Bản scan PDF đã ký đóng dấu (tùy chọn)
+                        </div>
+                        <div className="flex flex-wrap items-center gap-2">
+                            <Upload
+                                accept=".pdf,application/pdf"
+                                showUploadList={false}
+                                beforeUpload={handleUploadSignedPdf}
+                                disabled={isBusy}
+                            >
+                                <Button
+                                    size="small"
+                                    icon={<UploadOutlined />}
+                                    loading={uploadingPdf}
+                                    disabled={isBusy}
+                                >
+                                    {uploadedAsset.assetId ? 'Thay bản scan PDF' : 'Tải bản scan PDF'}
+                                </Button>
+                            </Upload>
+                            {uploadedAsset.assetId && (
+                                <>
+                                    <Button
+                                        size="small"
+                                        icon={<EyeOutlined />}
+                                        onClick={handlePreviewSignedPdf}
+                                        disabled={isBusy}
+                                    >
+                                        Xem bản scan
+                                    </Button>
+                                    <Button
+                                        size="small"
+                                        danger
+                                        icon={<DeleteOutlined />}
+                                        onClick={() => setUploadedAsset({ assetId: null, fileName: '' })}
+                                        disabled={isBusy}
+                                    >
+                                        Gỡ tệp
+                                    </Button>
+                                </>
+                            )}
+                        </div>
+                        {uploadedAsset.assetId && (
+                            <div className="flex items-center gap-1.5 text-[11px] text-emerald-700 font-medium truncate">
+                                <FilePdfOutlined />
+                                <span className="truncate">{uploadedAsset.fileName || 'Đã đính kèm bản scan PDF'}</span>
+                            </div>
+                        )}
+                    </div>
+
+                    <Form.Item
                         name="fileUrl"
-                        label={<span className="font-medium text-[#1E293B]">Đường dẫn bản scan (tùy chọn)</span>}
+                        label={<span className="font-medium text-[#1E293B]">Đường dẫn bản scan ngoài (tùy chọn)</span>}
                         className="mb-0"
                     >
                         <Input
-                            placeholder="https://... (nếu đã có bản PDF đóng dấu đỏ)"
+                            placeholder="https://... (nếu lưu trữ ngoài hệ thống)"
                             maxLength={500}
                             disabled={isBusy}
                         />
@@ -413,7 +650,7 @@ export default function TopicDecisionEditorModal({
             </div>
 
             {/* Danh sách sinh viên trong quyết định */}
-            <div className="rounded-xl border border-[#E4E5E7] bg-white p-4 flex-1 flex flex-col min-h-[260px] max-h-[340px]">
+            <div className="rounded-xl border border-[#E4E5E7] bg-white p-4 flex-1 flex flex-col min-h-[260px] max-h-[360px]">
                 <div className="flex items-center justify-between gap-2 mb-2.5">
                     <div className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-slate-600">
                         <TeamOutlined />
@@ -422,6 +659,26 @@ export default function TopicDecisionEditorModal({
                     <span className="text-xs font-semibold text-[#2563EB]">
                         Đã chọn {selectedIds.length}/{mergedCandidates.length}
                     </span>
+                </div>
+
+                <div className="flex items-center gap-2 mb-2">
+                    <Select
+                        size={isCompact ? 'middle' : 'small'}
+                        value={departmentFilter}
+                        onChange={setDepartmentFilter}
+                        options={departmentOptions}
+                        disabled={isBusy}
+                        className="flex-1 min-w-0"
+                    />
+                    <Button
+                        size={isCompact ? 'middle' : 'small'}
+                        icon={<DownloadOutlined />}
+                        onClick={handleExportExcel}
+                        disabled={isBusy || selectedIds.length === 0}
+                        className="shrink-0 cursor-pointer"
+                    >
+                        Xuất Excel
+                    </Button>
                 </div>
 
                 <div className="flex items-center gap-2 mb-2.5">
@@ -554,6 +811,7 @@ export default function TopicDecisionEditorModal({
     );
 
     return (
+        <>
         <Modal
             open={open}
             onCancel={isBusy ? undefined : onClose}
@@ -634,5 +892,22 @@ export default function TopicDecisionEditorModal({
                 </div>
             )}
         </Modal>
+        <Modal
+            open={scanPreview.open}
+            title={scanPreview.title || 'Xem bản scan PDF Quyết định'}
+            onCancel={() => setScanPreview({ open: false, url: '', title: '' })}
+            footer={null}
+            width={900}
+            destroyOnHidden
+        >
+            {scanPreview.url && (
+                <iframe
+                    src={scanPreview.url}
+                    title={scanPreview.title || 'Bản scan PDF Quyết định'}
+                    className="w-full h-[75vh] rounded-lg border border-slate-200"
+                />
+            )}
+        </Modal>
+        </>
     );
 }

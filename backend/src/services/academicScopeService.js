@@ -137,9 +137,9 @@ async function validateAcademicScope(tx, { actorId, registrationId, capabilityCo
         .map((g) => g.permissionGroup?.code || (typeof g === 'string' ? g : null))
         .filter(Boolean);
       const isInstituteScopeGroup =
-        groupCodes.includes('VIEN_TRUONG') ||
+        groupCodes.includes('GIAM_DOC_CHUONG_TRINH') ||
         groupCodes.includes('INSTITUTE_DIRECTOR') ||
-        groupCodes.includes('GIAO_VU') ||
+        groupCodes.includes('THU_KY') ||
         groupCodes.includes('QUAN_TRI_VIEN') ||
         (!hasPermissionGroupData && actor?.role === 'INSTITUTE_DIRECTOR');
       if (isInstituteScopeGroup) {
@@ -182,15 +182,21 @@ async function validateAcademicScope(tx, { actorId, registrationId, capabilityCo
         .map((g) => g.permissionGroup?.code || (typeof g === 'string' ? g : null))
         .filter(Boolean);
       const isInstituteScopeGroup =
-        groupCodes.includes('VIEN_TRUONG') ||
+        groupCodes.includes('GIAM_DOC_CHUONG_TRINH') ||
         groupCodes.includes('INSTITUTE_DIRECTOR') ||
-        groupCodes.includes('GIAO_VU') ||
+        groupCodes.includes('THU_KY') ||
         groupCodes.includes('QUAN_TRI_VIEN') ||
         (!hasPermissionGroupData && actor?.role === 'INSTITUTE_DIRECTOR');
 
       if (isInstituteScopeGroup) {
+        const isGlobalAdminOrSecretary =
+          groupCodes.includes('THU_KY') ||
+          groupCodes.includes('QUAN_TRI_VIEN') ||
+          groupCodes.includes('INSTITUTE_DIRECTOR') ||
+          (!hasPermissionGroupData && actor?.role === 'INSTITUTE_DIRECTOR');
         const bothUnderCsIt = Boolean(
-          actor?.department
+          isGlobalAdminOrSecretary
+          && actor?.department
           && CS_IT_DEPARTMENTS.some((d) => normalizeText(actor.department).includes(d) || d.includes(normalizeText(actor.department)))
           && CS_IT_DEPARTMENTS.some((d) => normalizeText(authoritativeDepartment).includes(d) || d.includes(normalizeText(authoritativeDepartment)))
         );

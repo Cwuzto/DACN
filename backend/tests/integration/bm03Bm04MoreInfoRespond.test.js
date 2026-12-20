@@ -128,7 +128,7 @@ describe('BM03 & BM04 GVHD respond-more-info workflow', () => {
         mockAuditLog.create.mockResolvedValue({ id: 9001 });
         mockNotification.createMany.mockResolvedValue({ count: 1 });
         mockUser.findMany.mockResolvedValue([
-            { id: 901, department: 'CNTT', permissionGroups: [{ permissionGroup: { code: 'VIEN_TRUONG' } }] },
+            { id: 901, department: 'CNTT', permissionGroups: [{ permissionGroup: { code: 'GIAM_DOC_CHUONG_TRINH' } }] },
         ]);
     });
 

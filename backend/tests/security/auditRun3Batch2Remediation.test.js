@@ -116,11 +116,11 @@ describe('Audit Run-3 Batch 2 Security Remediations', () => {
     expect(resConflict.body.error).toBe('IDEMPOTENCY_KEY_CONFLICT');
   });
 
-  test('4. userController.updateUser blocks Technical Admin from modifying VIEN_TRUONG', async () => {
+  test('4. userController.updateUser blocks Technical Admin from modifying GIAM_DOC_CHUONG_TRINH', async () => {
     prisma.user.findUnique.mockResolvedValue({
       id: 99,
       role: 'LECTURER',
-      permissionGroups: [{ permissionGroup: { code: 'VIEN_TRUONG' } }],
+      permissionGroups: [{ permissionGroup: { code: 'GIAM_DOC_CHUONG_TRINH' } }],
     });
 
     const app = express();

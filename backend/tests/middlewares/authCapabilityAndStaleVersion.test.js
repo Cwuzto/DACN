@@ -271,7 +271,7 @@ describe('Task 2: Server-Authoritative Permissions, Stale Version Guard & Anti-E
     });
 
     describe('5. Technical admin boundary & academic group assignment guard', () => {
-        test('technical admin with PERMISSION_GROUP_MANAGE cannot assign VIEN_TRUONG or GVHD -> 403', async () => {
+        test('technical admin with PERMISSION_GROUP_MANAGE cannot assign GIAM_DOC_CHUONG_TRINH or GVHD -> 403', async () => {
             prisma.user.findUnique.mockResolvedValue({
                 id: 20,
                 email: 'user20@example.com',

@@ -1710,7 +1710,7 @@ const getDefenseEligibleList = async (req, res, next) => {
                         fullName: true,
                         department: true,
                         studentProfile: {
-                            select: { className: true },
+                            select: { className: true, major: true },
                         },
                     },
                 },
@@ -1724,6 +1724,7 @@ const getDefenseEligibleList = async (req, res, next) => {
                                 id: true,
                                 fullName: true,
                                 academicTitle: true,
+                                department: true,
                             },
                         },
                     },
@@ -1757,7 +1758,7 @@ const getDefenseEligibleList = async (req, res, next) => {
                 studentCode: reg.student?.code || null,
                 fullName: reg.student?.fullName || null,
                 className: reg.student?.studentProfile?.className || null,
-                department: reg.student?.department || null,
+                department: reg.student?.department || reg.student?.studentProfile?.major || reg.topic?.mentor?.department || null,
                 effectiveTitle: reg.adjustedTitle
                     || reg.bm04Evaluation?.effectiveTitleSnapshot
                     || reg.bm01ApprovedTitleSnapshot

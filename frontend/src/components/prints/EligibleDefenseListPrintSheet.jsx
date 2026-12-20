@@ -64,7 +64,9 @@ export default function EligibleDefenseListPrintSheet({ data = {} }) {
 
     const items = Array.isArray(data?.items) ? data.items : [];
     const totalEligible = data?.totalEligible ?? items.length;
-    const publisherDisplayName = formatAcademicName(publishedBy) || 'Lãnh đạo Viện Công nghệ Số';
+    const rawSignerTitle = String(data?.signerTitle || 'HIỆU TRƯỞNG').trim().toUpperCase();
+    const isDeputySigner = rawSignerTitle.includes('KT. HIỆU TRƯỞNG') || rawSignerTitle.includes('PHÓ HIỆU TRƯỞNG');
+    const signerName = String(data?.signerName || '').trim();
 
     return (
         <A4PageContainer id="eligible-defense-list-print-sheet">
@@ -169,7 +171,7 @@ export default function EligibleDefenseListPrintSheet({ data = {} }) {
                 Tổng số sinh viên đủ điều kiện bảo vệ: <strong>{totalEligible}</strong> sinh viên./.
             </p>
 
-            {/* Nơi nhận & Chữ ký Viện trưởng */}
+            {/* Nơi nhận & Chữ ký Hiệu trưởng / Phó Hiệu trưởng */}
             <div className="flex justify-between items-start mt-7 page-break-avoid">
                 <div className="w-[46%] text-[10.5pt] leading-snug">
                     <p className="font-bold italic m-0 mb-1">Nơi nhận:</p>
@@ -178,21 +180,29 @@ export default function EligibleDefenseListPrintSheet({ data = {} }) {
                     <p className="m-0">- Lưu: VT, Viện Công nghệ Số.</p>
                 </div>
                 <div className="w-[48%] text-center">
-                    <p className="font-bold text-[11.5pt] uppercase m-0">
-                        VIỆN TRƯỞNG
+                    {isDeputySigner ? (
+                        <>
+                            <p className="font-bold text-[11.5pt] uppercase m-0 leading-snug">
+                                KT. HIỆU TRƯỞNG
+                            </p>
+                            <p className="font-bold text-[11.5pt] uppercase m-0 leading-snug">
+                                PHÓ HIỆU TRƯỞNG
+                            </p>
+                        </>
+                    ) : (
+                        <p className="font-bold text-[11.5pt] uppercase m-0">
+                            {rawSignerTitle || 'HIỆU TRƯỞNG'}
+                        </p>
+                    )}
+                    <p className="italic text-[10pt] mt-0.5 mb-0">
+                        (Ký tên và đóng dấu)
                     </p>
                     {isPublished ? (
-                        <div className="mt-3 mx-auto max-w-[220px] rounded border-2 border-emerald-700 bg-emerald-50/90 px-3 py-2 text-center">
-                            <p className="font-bold text-[8.5pt] uppercase tracking-wide text-emerald-800 m-0">
-                                ĐÃ CÔNG BỐ ĐIỆN TỬ
-                            </p>
-                            <p className="font-bold text-[10pt] text-slate-900 mt-1 mb-0 leading-tight">
-                                {publisherDisplayName}
-                            </p>
+                        <div className="h-20 flex flex-col items-center justify-center">
                             {publishedDateStr && (
-                                <p className="text-[8pt] text-emerald-900/85 mt-0.5 mb-0">
-                                    {publishedDateStr}
-                                </p>
+                                <span className="italic text-[9pt] text-slate-600">
+                                    (Đã công bố trên hệ thống: {publishedDateStr})
+                                </span>
                             )}
                         </div>
                     ) : (
@@ -202,9 +212,11 @@ export default function EligibleDefenseListPrintSheet({ data = {} }) {
                             </span>
                         </div>
                     )}
-                    <p className="font-bold text-[11.5pt] mt-3 mb-0">
-                        {publisherDisplayName}
-                    </p>
+                    {signerName && (
+                        <p className="font-bold text-[11.5pt] mt-2 mb-0">
+                            {signerName}
+                        </p>
+                    )}
                 </div>
             </div>
         </A4PageContainer>

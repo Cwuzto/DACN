@@ -59,16 +59,16 @@ describe('resolveNotificationTarget', () => {
         expect(resolveNotificationTarget({ title: 'Nộp hồ sơ lưu chiểu' }, 'STUDENT')).toBe('/student/submissions?work=SUBMIT_ARCHIVE');
     });
 
-    it('routes VIEN_TRUONG and GIAO_VU lecturers to /lecturer/institute for institute notifications without referenceUrl', () => {
-        const vienTruongUser = {
+    it('routes GIAM_DOC_CHUONG_TRINH and THU_KY lecturers to /lecturer/institute for institute notifications without referenceUrl', () => {
+        const programDirectorUser = {
             id: 10,
             role: 'LECTURER',
-            permissionGroups: ['VIEN_TRUONG'],
+            permissionGroups: ['GIAM_DOC_CHUONG_TRINH'],
         };
-        const giaoVuUser = {
+        const secretaryUser = {
             id: 11,
             role: 'LECTURER',
-            permissionGroups: [{ code: 'GIAO_VU' }],
+            permissionGroups: [{ code: 'THU_KY' }],
         };
         const gvhdUser = {
             id: 12,
@@ -76,12 +76,12 @@ describe('resolveNotificationTarget', () => {
             permissionGroups: ['GVHD'],
         };
 
-        expect(resolveNotificationTarget({ title: 'Hồ sơ lưu chiểu chờ Viện ký giấy xác nhận' }, 'LECTURER', vienTruongUser)).toBe('/lecturer/institute');
-        expect(resolveNotificationTarget({ title: 'Đề nghị thẩm định dừng đề tài' }, 'LECTURER', giaoVuUser)).toBe('/lecturer/institute');
-        expect(resolveNotificationTarget({ title: 'Phê duyệt kết quả bảo vệ' }, 'LECTURER', vienTruongUser)).toBe('/lecturer/institute');
-        expect(resolveNotificationTarget({ title: 'Phụ lục điều chỉnh tên đề tài' }, 'LECTURER', giaoVuUser)).toBe('/lecturer/institute');
+        expect(resolveNotificationTarget({ title: 'Hồ sơ lưu chiểu chờ Viện ký giấy xác nhận' }, 'LECTURER', programDirectorUser)).toBe('/lecturer/institute');
+        expect(resolveNotificationTarget({ title: 'Đề nghị thẩm định dừng đề tài' }, 'LECTURER', secretaryUser)).toBe('/lecturer/institute');
+        expect(resolveNotificationTarget({ title: 'Phê duyệt kết quả bảo vệ' }, 'LECTURER', programDirectorUser)).toBe('/lecturer/institute');
+        expect(resolveNotificationTarget({ title: 'Phụ lục điều chỉnh tên đề tài' }, 'LECTURER', secretaryUser)).toBe('/lecturer/institute');
 
-        expect(resolveNotificationTarget({ title: 'Thẩm định đề cương BM01' }, 'LECTURER', vienTruongUser)).toBe('/lecturer/outline-evaluations');
+        expect(resolveNotificationTarget({ title: 'Thẩm định đề cương BM01' }, 'LECTURER', programDirectorUser)).toBe('/lecturer/outline-evaluations');
         expect(resolveNotificationTarget({ title: 'Hồ sơ lưu chiểu chờ xác nhận' }, 'LECTURER', gvhdUser)).not.toBe('/lecturer/institute');
     });
 });

@@ -398,7 +398,7 @@ describe('registrationController', () => {
                     id: 135,
                     role: 'LECTURER',
                     permissions: ['VIEW_BM02_REVIEWS', 'BM02_REVIEW'],
-                    permissionGroups: ['VIEN_TRUONG', 'GVHD'],
+                    permissionGroups: ['GIAM_DOC_CHUONG_TRINH', 'GVHD'],
                 },
             });
             const res = createMockRes();

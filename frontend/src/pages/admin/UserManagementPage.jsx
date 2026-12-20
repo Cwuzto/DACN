@@ -64,11 +64,11 @@ const roleMap = {
 const getDisplayRoleMeta = (record) => {
     if (!record) return roleMap.LECTURER;
     const groupCodes = (record.permissionGroups || []).map((g) => g?.code).filter(Boolean);
-    if (groupCodes.includes('VIEN_TRUONG')) {
-        return { label: 'Viện trưởng', color: 'purple', badgeBg: 'bg-purple-50 text-purple-700 border-purple-200' };
+    if (groupCodes.includes('GIAM_DOC_CHUONG_TRINH')) {
+        return { label: 'Giám đốc chương trình', color: 'purple', badgeBg: 'bg-purple-50 text-purple-700 border-purple-200' };
     }
-    if (record.role !== 'ADMIN' && groupCodes.includes('GIAO_VU')) {
-        return { label: 'Giáo vụ', color: 'blue', badgeBg: 'bg-blue-50 text-blue-700 border-blue-200' };
+    if (record.role !== 'ADMIN' && groupCodes.includes('THU_KY')) {
+        return { label: 'Thư ký', color: 'blue', badgeBg: 'bg-blue-50 text-blue-700 border-blue-200' };
     }
     return roleMap[record.role] || { label: record.role, color: 'default', badgeBg: 'bg-slate-50 text-slate-700 border-slate-200' };
 };
@@ -180,7 +180,7 @@ function UserManagementPage() {
         ? allGroups.filter((g) => {
             if (permModal.user.role === 'STUDENT') return false;
             if (permModal.user.role === 'ADMIN') {
-                return !['VIEN_TRUONG', 'GVHD', 'GIAO_VU', 'SYSTEM_STUDENT_BASE'].includes(g.code);
+                return !['GIAM_DOC_CHUONG_TRINH', 'GVHD', 'THU_KY', 'SYSTEM_STUDENT_BASE'].includes(g.code);
             }
             if (permModal.user.role === 'LECTURER') {
                 return g.code !== 'QUAN_TRI_VIEN' && g.code !== 'SYSTEM_STUDENT_BASE';
@@ -721,7 +721,7 @@ function UserManagementPage() {
                 </div>
                 <div className="bg-white p-4 rounded-2xl border border-rose-200/80 bg-gradient-to-br from-rose-50/40 via-white to-white shadow-sm hover:shadow-md transition-shadow flex items-start justify-between gap-2">
                     <div>
-                        <div className="text-[11px] font-bold uppercase tracking-wider text-slate-500">Quản trị & Giáo vụ</div>
+                        <div className="text-[11px] font-bold uppercase tracking-wider text-slate-500">Quản trị &amp; Thư ký</div>
                         <div className="text-2xl font-bold text-rose-800 mt-1 tabular-nums">{roleCounts.ADMIN || 0}</div>
                         <div className="text-xs text-slate-500 mt-1">Toàn quyền hệ thống</div>
                     </div>
@@ -774,7 +774,7 @@ function UserManagementPage() {
                         }`}
                         onClick={() => { resetPage(); setActiveRole('ADMIN'); }}
                     >
-                        <span>Quản trị & Giáo vụ</span>
+                        <span>Quản trị &amp; Thư ký</span>
                         {countsQuery.data && (
                         <span className="px-1.5 py-0.2 rounded-full bg-rose-100 text-rose-800 font-mono text-[11px]">
                             {roleCounts.ADMIN}
@@ -1395,6 +1395,13 @@ function UserManagementPage() {
                             Tích chọn nhóm quyền cần cấp cho người dùng này. Các quyền hạn sẽ có hiệu lực ngay lập tức.
                         </p>
 
+                        <Alert
+                            type="info"
+                            showIcon
+                            title="Lưu ý phân quyền Giám đốc chương trình & Thư ký"
+                            description="Mỗi chương trình đào tạo chỉ có tối đa 01 Giám đốc chương trình (cần chọn Bộ môn / Chương trình cho tài khoản trước khi gán). Tài khoản Thư ký cần được tạo riêng, không kiêm nhiệm Giảng viên hướng dẫn."
+                        />
+
                         <QueryPanel query={permissionsQuery} />
                         <QueryPanel query={groupsQuery} empty={allGroups.length === 0 && permissionsQuery.data !== undefined}>
                         {permissionsQuery.data !== undefined && (
@@ -1426,7 +1433,7 @@ function UserManagementPage() {
                                     {actionableGroups.map((group) => {
                                         const checked = selectedGroupIds.includes(group.id);
                                         const isRevokeOnly = !group.canAssign && group.canRemove;
-                                        const isBootstrapVienTruong = group.code === 'VIEN_TRUONG' && !hasAcademicAuthority && group.canAssign;
+                                        const isBootstrapProgramDirector = group.code === 'GIAM_DOC_CHUONG_TRINH' && !hasAcademicAuthority && group.canAssign;
                                         return (
                                             <label
                                                 key={group.id}
@@ -1464,9 +1471,9 @@ function UserManagementPage() {
                                                                 Chỉ được gỡ
                                                             </Tag>
                                                         )}
-                                                        {isBootstrapVienTruong && (
+                                                        {isBootstrapProgramDirector && (
                                                             <Tag color="purple" className="text-[10px] m-0">
-                                                                Khởi tạo Viện trưởng
+                                                                Khởi tạo Giám đốc chương trình
                                                             </Tag>
                                                         )}
                                                     </div>

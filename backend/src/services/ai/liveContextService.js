@@ -3,7 +3,7 @@
  *
  * Grounding AI prompts in dynamic, real-time database state:
  * - Active Semester dates and deadlines (with fallback to latest semester)
- * - Institute Leadership (Viện Trưởng)
+ * - Institute Leadership (Giám đốc chương trình)
  * - Active Lecturers list (capped at 20)
  * - Caller's personalized state (Topic & Advisor for Student, Advised Students for Lecturer)
  * - In-memory TTL caching (5 minutes) for institutional context
@@ -92,7 +92,7 @@ const ACADEMIC_STATUS_MAP = {
   DEFENSE_FAILED: 'Bảo vệ chưa đạt',
   AWAITING_SCORES: 'Đang chờ đủ phiếu chấm',
   AWAITING_FINAL_APPROVAL: 'Đang chờ phê duyệt kết quả',
-  PENDING_INSTITUTE_SIGNATURE: 'Chờ Viện trưởng ký hoàn thành',
+  PENDING_INSTITUTE_SIGNATURE: 'Chờ Giám đốc chương trình ký hoàn thành',
   ARCHIVE_INCOMPLETE: 'Hồ sơ lưu chiểu chưa hoàn tất',
   ARCHIVE_REJECTED: 'Hồ sơ lưu chiểu không đạt',
   ELIGIBLE_BY_INSTITUTE: 'Đủ điều kiện bảo vệ',
@@ -260,7 +260,7 @@ async function fetchActiveSemester() {
 }
 
 /**
- * Fetch the Dean (Viện Trưởng)
+ * Fetch the Dean (Giám đốc chương trình)
  * @returns {Promise<object|null>}
  */
 async function fetchDean() {
@@ -268,7 +268,7 @@ async function fetchDean() {
     if (prisma.userPermissionGroup && typeof prisma.userPermissionGroup.findFirst === 'function') {
       const upg = await prisma.userPermissionGroup.findFirst({
         where: {
-          permissionGroup: { code: 'VIEN_TRUONG' },
+          permissionGroup: { code: 'GIAM_DOC_CHUONG_TRINH' },
         },
         include: {
           user: {
@@ -303,7 +303,7 @@ async function fetchDean() {
         where: {
           permissionGroups: {
             some: {
-              permissionGroup: { code: 'VIEN_TRUONG' },
+              permissionGroup: { code: 'GIAM_DOC_CHUONG_TRINH' },
             },
           },
         },
@@ -631,9 +631,9 @@ function formatLiveContextString({ activeSemester, dean, lecturers, personalCont
   if (dean) {
     const deanName = formatFullNameWithTitle(dean.academicTitle, dean.fullName);
     const deanEmail = dean.email ? ` (Email: ${dean.email})` : '';
-    parts.push(`- Viện trưởng Viện Công nghệ Số: ${deanName}${deanEmail}`);
+    parts.push(`- Giám đốc chương trình Viện Công nghệ Số: ${deanName}${deanEmail}`);
   } else {
-    parts.push('- Viện trưởng Viện Công nghệ Số: Chưa cập nhật trên hệ thống phân quyền.');
+    parts.push('- Giám đốc chương trình Viện Công nghệ Số: Chưa cập nhật trên hệ thống phân quyền.');
   }
 
   parts.push('- Danh sách Giảng viên hướng dẫn đợt này:');

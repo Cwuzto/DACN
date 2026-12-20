@@ -2,7 +2,7 @@
  * Five-Persona Frontend Policy Runtime Tests (Task 10)
  *
  * Verifies:
- * 1. canViewFeature across 5 personas (STUDENT, GVHD, GIAO_VU, VIEN_TRUONG, QUAN_TRI_VIEN).
+ * 1. canViewFeature across 5 personas (STUDENT, GVHD, THU_KY, GIAM_DOC_CHUONG_TRINH, QUAN_TRI_VIEN).
  * 2. canPerformFeatureAction strictly adhering to capability boundaries (no technical admin bypass).
  * 3. Scoped delegation evaluation with department, semester, and expiration context.
  * 4. getVisibleNavigation filtering based on effective capabilities.
@@ -83,7 +83,7 @@ const gvhdCouncilPersona = {
     hasOutlineCouncilAssignment: true,
 };
 
-const giaoVuPersona = {
+const secretaryPersona = {
     id: 301,
     role: 'ADMIN',
     permissions: [
@@ -121,7 +121,7 @@ const giaoVuPersona = {
     ],
 };
 
-const vienTruongPersona = {
+const programDirectorPersona = {
     id: 401,
     role: 'ADMIN',
     permissions: [
@@ -262,41 +262,41 @@ describe('Five-Persona Policy Evaluation Runtime Tests (Task 10)', () => {
             expect(canViewFeature(gvhdCouncilPersona, 'lecturer-grading-sheet')).toBe(true);
         });
 
-        it('GIAO_VU can view academic coordination features but not student/lecturer personal areas', () => {
-            expect(canViewFeature(giaoVuPersona, 'project-periods')).toBe(true);
-            expect(canViewFeature(giaoVuPersona, 'project-enrollments')).toBe(true);
-            expect(canViewFeature(giaoVuPersona, 'all-topics')).toBe(true);
-            expect(canViewFeature(giaoVuPersona, 'project-oversight')).toBe(true);
-            expect(canViewFeature(giaoVuPersona, 'academic-reports')).toBe(true);
-            expect(canViewFeature(giaoVuPersona, 'outline-councils')).toBe(true);
-            expect(canViewFeature(giaoVuPersona, 'defense-councils')).toBe(true);
-            expect(canViewFeature(giaoVuPersona, 'defense-lock')).toBe(true);
-            expect(canViewFeature(giaoVuPersona, 'rubric-config')).toBe(true);
-            expect(canViewFeature(giaoVuPersona, 'lecturer-institute')).toBe(true);
-            expect(canViewFeature(giaoVuPersona, 'admin-dashboard')).toBe(true);
+        it('THU_KY can view academic coordination features but not student/lecturer personal areas', () => {
+            expect(canViewFeature(secretaryPersona, 'project-periods')).toBe(true);
+            expect(canViewFeature(secretaryPersona, 'project-enrollments')).toBe(true);
+            expect(canViewFeature(secretaryPersona, 'all-topics')).toBe(true);
+            expect(canViewFeature(secretaryPersona, 'project-oversight')).toBe(true);
+            expect(canViewFeature(secretaryPersona, 'academic-reports')).toBe(true);
+            expect(canViewFeature(secretaryPersona, 'outline-councils')).toBe(true);
+            expect(canViewFeature(secretaryPersona, 'defense-councils')).toBe(true);
+            expect(canViewFeature(secretaryPersona, 'defense-lock')).toBe(true);
+            expect(canViewFeature(secretaryPersona, 'rubric-config')).toBe(true);
+            expect(canViewFeature(secretaryPersona, 'lecturer-institute')).toBe(true);
+            expect(canViewFeature(secretaryPersona, 'admin-dashboard')).toBe(true);
 
             // Blocked from user management, system permissions, and personal/council grading areas
-            expect(canViewFeature(giaoVuPersona, 'users')).toBe(false);
-            expect(canViewFeature(giaoVuPersona, 'permissions')).toBe(false);
-            expect(canViewFeature(giaoVuPersona, 'defense-grading')).toBe(false);
-            expect(canViewFeature(giaoVuPersona, 'outline-reviews')).toBe(false);
+            expect(canViewFeature(secretaryPersona, 'users')).toBe(false);
+            expect(canViewFeature(secretaryPersona, 'permissions')).toBe(false);
+            expect(canViewFeature(secretaryPersona, 'defense-grading')).toBe(false);
+            expect(canViewFeature(secretaryPersona, 'outline-reviews')).toBe(false);
             // Blocked from student and lecturer workspaces
-            expect(canViewFeature(giaoVuPersona, 'my-registration')).toBe(false);
-            expect(canViewFeature(giaoVuPersona, 'my-topics')).toBe(false);
+            expect(canViewFeature(secretaryPersona, 'my-registration')).toBe(false);
+            expect(canViewFeature(secretaryPersona, 'my-topics')).toBe(false);
         });
 
-        it('VIEN_TRUONG can view defense approvals, result publications, and academic reports', () => {
-            expect(canViewFeature(vienTruongPersona, 'defense-result-approvals')).toBe(true);
-            expect(canViewFeature(vienTruongPersona, 'result-publications')).toBe(true);
-            expect(canViewFeature(vienTruongPersona, 'academic-reports')).toBe(true);
-            expect(canViewFeature(vienTruongPersona, 'project-oversight')).toBe(true);
-            expect(canViewFeature(vienTruongPersona, 'lecturer-institute')).toBe(true);
-            expect(canViewFeature(vienTruongPersona, 'audit-logs')).toBe(true);
+        it('GIAM_DOC_CHUONG_TRINH can view defense approvals, result publications, and academic reports', () => {
+            expect(canViewFeature(programDirectorPersona, 'defense-result-approvals')).toBe(true);
+            expect(canViewFeature(programDirectorPersona, 'result-publications')).toBe(true);
+            expect(canViewFeature(programDirectorPersona, 'academic-reports')).toBe(true);
+            expect(canViewFeature(programDirectorPersona, 'project-oversight')).toBe(true);
+            expect(canViewFeature(programDirectorPersona, 'lecturer-institute')).toBe(true);
+            expect(canViewFeature(programDirectorPersona, 'audit-logs')).toBe(true);
 
             // Blocked from system administration and council grading without council assignment
-            expect(canViewFeature(vienTruongPersona, 'permissions')).toBe(false);
-            expect(canViewFeature(vienTruongPersona, 'my-registration')).toBe(false);
-            expect(canViewFeature(vienTruongPersona, 'defense-grading')).toBe(false);
+            expect(canViewFeature(programDirectorPersona, 'permissions')).toBe(false);
+            expect(canViewFeature(programDirectorPersona, 'my-registration')).toBe(false);
+            expect(canViewFeature(programDirectorPersona, 'defense-grading')).toBe(false);
         });
 
         it('QUAN_TRI_VIEN can view user and system administration, but not academic council or institute features', () => {
@@ -309,7 +309,7 @@ describe('Five-Persona Policy Evaluation Runtime Tests (Task 10)', () => {
             expect(canViewFeature(quanTriVienPersona, 'all-topics')).toBe(true);
             expect(canViewFeature(quanTriVienPersona, 'admin-dashboard')).toBe(true);
             expect(canViewFeature(quanTriVienPersona, 'audit-logs')).toBe(true);
-            expect(canViewFeature(giaoVuPersona, 'audit-logs')).toBe(false);
+            expect(canViewFeature(secretaryPersona, 'audit-logs')).toBe(false);
 
             // Blocked from academic workflows, council grading, and institute governance
             expect(canViewFeature(quanTriVienPersona, 'defense-result-approvals')).toBe(false);
@@ -358,39 +358,39 @@ describe('Five-Persona Policy Evaluation Runtime Tests (Task 10)', () => {
             expect(canPerformFeatureAction(gvhdPersona, 'defense-lock', 'lock')).toBe(false);
         });
 
-        it('GIAO_VU action capabilities', () => {
-            expect(canPerformFeatureAction(giaoVuPersona, 'project-enrollments', 'manageEnrollment')).toBe(true);
-            expect(canPerformFeatureAction(giaoVuPersona, 'outline-councils', 'manage')).toBe(true);
-            expect(canPerformFeatureAction(giaoVuPersona, 'defense-councils', 'manage')).toBe(true);
-            expect(canPerformFeatureAction(giaoVuPersona, 'defense-lock', 'returnScorebook')).toBe(true);
-            expect(canPerformFeatureAction(giaoVuPersona, 'rubric-config', 'manage')).toBe(true);
-            expect(canPerformFeatureAction(giaoVuPersona, 'project-oversight', 'manageArchiveWindow')).toBe(true);
-            expect(canPerformFeatureAction(giaoVuPersona, 'project-oversight', 'exportArchive')).toBe(true);
+        it('THU_KY action capabilities', () => {
+            expect(canPerformFeatureAction(secretaryPersona, 'project-enrollments', 'manageEnrollment')).toBe(true);
+            expect(canPerformFeatureAction(secretaryPersona, 'outline-councils', 'manage')).toBe(true);
+            expect(canPerformFeatureAction(secretaryPersona, 'defense-councils', 'manage')).toBe(true);
+            expect(canPerformFeatureAction(secretaryPersona, 'defense-lock', 'returnScorebook')).toBe(true);
+            expect(canPerformFeatureAction(secretaryPersona, 'rubric-config', 'manage')).toBe(true);
+            expect(canPerformFeatureAction(secretaryPersona, 'project-oversight', 'manageArchiveWindow')).toBe(true);
+            expect(canPerformFeatureAction(secretaryPersona, 'project-oversight', 'exportArchive')).toBe(true);
 
-            // GIAO_VU CANNOT review topics, lock rubric, resolve manual reviews, or approve/publish defense results
-            expect(canPerformFeatureAction(giaoVuPersona, 'all-topics', 'review')).toBe(false);
-            expect(canPerformFeatureAction(giaoVuPersona, 'rubric-config', 'lock')).toBe(false);
-            expect(canPerformFeatureAction(giaoVuPersona, 'defense-lock', 'lock')).toBe(false);
-            expect(canPerformFeatureAction(giaoVuPersona, 'project-oversight', 'resolveManualReview')).toBe(false);
-            expect(canPerformFeatureAction(giaoVuPersona, 'defense-result-approvals', 'approve')).toBe(false);
-            expect(canPerformFeatureAction(giaoVuPersona, 'result-publications', 'publish')).toBe(false);
+            // THU_KY CANNOT review topics, lock rubric, resolve manual reviews, or approve/publish defense results
+            expect(canPerformFeatureAction(secretaryPersona, 'all-topics', 'review')).toBe(false);
+            expect(canPerformFeatureAction(secretaryPersona, 'rubric-config', 'lock')).toBe(false);
+            expect(canPerformFeatureAction(secretaryPersona, 'defense-lock', 'lock')).toBe(false);
+            expect(canPerformFeatureAction(secretaryPersona, 'project-oversight', 'resolveManualReview')).toBe(false);
+            expect(canPerformFeatureAction(secretaryPersona, 'defense-result-approvals', 'approve')).toBe(false);
+            expect(canPerformFeatureAction(secretaryPersona, 'result-publications', 'publish')).toBe(false);
 
-            // GIAO_VU CANNOT manage system users
-            expect(canPerformFeatureAction(giaoVuPersona, 'users', 'create')).toBe(false);
+            // THU_KY CANNOT manage system users
+            expect(canPerformFeatureAction(secretaryPersona, 'users', 'create')).toBe(false);
         });
 
-        it('VIEN_TRUONG action capabilities', () => {
-            expect(canPerformFeatureAction(vienTruongPersona, 'defense-result-approvals', 'approve')).toBe(true);
-            expect(canPerformFeatureAction(vienTruongPersona, 'result-publications', 'publish')).toBe(true);
-            expect(canPerformFeatureAction(vienTruongPersona, 'academic-reports', 'export')).toBe(true);
-            expect(canPerformFeatureAction(vienTruongPersona, 'rubric-config', 'lock')).toBe(true);
-            expect(canPerformFeatureAction(vienTruongPersona, 'project-oversight', 'resolveManualReview')).toBe(true);
-            expect(canPerformFeatureAction(vienTruongPersona, 'project-oversight', 'manageArchiveWindow')).toBe(true);
-            expect(canPerformFeatureAction(vienTruongPersona, 'project-oversight', 'exportArchive')).toBe(true);
+        it('GIAM_DOC_CHUONG_TRINH action capabilities', () => {
+            expect(canPerformFeatureAction(programDirectorPersona, 'defense-result-approvals', 'approve')).toBe(true);
+            expect(canPerformFeatureAction(programDirectorPersona, 'result-publications', 'publish')).toBe(true);
+            expect(canPerformFeatureAction(programDirectorPersona, 'academic-reports', 'export')).toBe(true);
+            expect(canPerformFeatureAction(programDirectorPersona, 'rubric-config', 'lock')).toBe(true);
+            expect(canPerformFeatureAction(programDirectorPersona, 'project-oversight', 'resolveManualReview')).toBe(true);
+            expect(canPerformFeatureAction(programDirectorPersona, 'project-oversight', 'manageArchiveWindow')).toBe(true);
+            expect(canPerformFeatureAction(programDirectorPersona, 'project-oversight', 'exportArchive')).toBe(true);
 
-            // VIEN_TRUONG CANNOT perform technical administrator user management
-            expect(canPerformFeatureAction(vienTruongPersona, 'users', 'create')).toBe(false);
-            expect(canPerformFeatureAction(vienTruongPersona, 'permissions', 'manageGroups')).toBe(false);
+            // GIAM_DOC_CHUONG_TRINH CANNOT perform technical administrator user management
+            expect(canPerformFeatureAction(programDirectorPersona, 'users', 'create')).toBe(false);
+            expect(canPerformFeatureAction(programDirectorPersona, 'permissions', 'manageGroups')).toBe(false);
         });
 
         it('QUAN_TRI_VIEN action capabilities and strict lack of academic bypass', () => {
@@ -527,8 +527,8 @@ describe('Five-Persona Policy Evaluation Runtime Tests (Task 10)', () => {
             expect(allItems).not.toContain('outline-councils');
         });
 
-        it('GIAO_VU receives academic coordination items without system admin user management', () => {
-            const nav = getVisibleNavigation(giaoVuPersona);
+        it('THU_KY receives academic coordination items without system admin user management', () => {
+            const nav = getVisibleNavigation(secretaryPersona);
             const allItems = nav.flatMap((g) => g.items.map((i) => i.key));
             expect(allItems).toContain('project-periods');
             expect(allItems).toContain('all-topics');

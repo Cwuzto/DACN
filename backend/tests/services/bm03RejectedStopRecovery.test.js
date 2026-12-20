@@ -151,7 +151,7 @@ describe('BM03 Rejected Stop Recovery & Enum Safety (Fix P0.10, P0.12)', () => {
                     department: 'Viện Công nghệ Số',
                     permissionGroups: [{
                         permissionGroup: {
-                            code: 'VIEN_TRUONG',
+                            code: 'GIAM_DOC_CHUONG_TRINH',
                             permissions: [{ permission: { code: 'BM03_STOP_REVIEW' } }],
                         },
                     }],

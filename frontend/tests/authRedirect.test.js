@@ -30,7 +30,7 @@ test('allows institute routes only with the permission or institute group', () =
         isAuthenticated: true,
         allowedRoles: ['LECTURER'],
         requiredPermissions: ['PROJECT_ASSIGNMENT_PUBLISH'],
-        allowedPermissionGroups: ['VIEN_TRUONG'],
+        allowedPermissionGroups: ['GIAM_DOC_CHUONG_TRINH'],
     };
 
     assert.equal(getRouteRedirect({
@@ -39,7 +39,7 @@ test('allows institute routes only with the permission or institute group', () =
     }), null);
     assert.equal(getRouteRedirect({
         ...route,
-        user: { role: 'LECTURER', permissionGroups: [{ code: 'VIEN_TRUONG' }] },
+        user: { role: 'LECTURER', permissionGroups: [{ code: 'GIAM_DOC_CHUONG_TRINH' }] },
     }), null);
     assert.equal(getRouteRedirect({
         ...route,

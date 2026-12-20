@@ -43,7 +43,7 @@ async function createAccounts(db, precomputedHashes, options = {}) {
 
 async function assignPermissionGroups(db, accountsByEmail) {
   const groups = await db.permissionGroup.findMany({
-    where: { code: { in: ['GVHD', 'VIEN_TRUONG', 'QUAN_TRI_VIEN', 'SYSTEM_STUDENT_BASE'] } },
+    where: { code: { in: ['GVHD', 'GIAM_DOC_CHUONG_TRINH', 'QUAN_TRI_VIEN', 'SYSTEM_STUDENT_BASE'] } },
   });
   const groupByCode = new Map(groups.map((group) => [group.code, group.id]));
   const assignments = [];
@@ -57,7 +57,7 @@ async function assignPermissionGroups(db, accountsByEmail) {
   }
   assignments.push({
     userId: accountsByEmail.get('lecturer01@university.edu.vn').id,
-    permissionGroupId: groupByCode.get('VIEN_TRUONG'),
+    permissionGroupId: groupByCode.get('GIAM_DOC_CHUONG_TRINH'),
   });
   assignments.push({
     userId: accountsByEmail.get('admin@university.edu.vn').id,
@@ -115,7 +115,7 @@ async function runPhase2Seed() {
     console.log('\n[seed:phase2] === DANH SÁCH TÀI KHOẢN TEST GIAI ĐOẠN 2 (120 SINH VIÊN) ===');
     console.table([
       { Kịch_bản: 'Quản trị hệ thống (Ban hành QĐ, Phụ lục, Thẩm định dừng/bảo vệ)', Email: 'admin@university.edu.vn', Mật_khẩu: 'admin123', Ghi_chú: 'QUAN_TRI_VIEN' },
-      { Kịch_bản: 'Viện trưởng kiêm GVHD (Duyệt BM02, Ban hành QĐ/PL, Thẩm định BM03/BM04)', Email: 'lecturer01@university.edu.vn', Mật_khẩu: 'lecturer123', Ghi_chú: 'VIEN_TRUONG + GVHD (sv031, sv049, sv063, sv079)' },
+      { Kịch_bản: 'Viện trưởng kiêm GVHD (Duyệt BM02, Ban hành QĐ/PL, Thẩm định BM03/BM04)', Email: 'lecturer01@university.edu.vn', Mật_khẩu: 'lecturer123', Ghi_chú: 'GIAM_DOC_CHUONG_TRINH + GVHD (sv031, sv049, sv063, sv079)' },
       { Kịch_bản: 'Phụ trách Bộ môn kiêm GVHD (Duyệt bước 3 BM02-A, Ủy quyền BM02)', Email: 'lecturer02@university.edu.vn', Mật_khẩu: 'lecturer123', Ghi_chú: 'BM02A_FINAL_APPROVE + BM02_REVIEW + GVHD (sv032, sv050, sv064, sv080)' },
       { Kịch_bản: '1A.1. HK2 - Đã qua BM01, chờ SV nộp BM02 (sv001..sv008)', Email: 'sv001@university.edu.vn', Mật_khẩu: 'student123', Ghi_chú: 'BM01_PASSED, Task BM02 OPEN' },
       { Kịch_bản: '1A.2. HK2 - Đã nộp BM02 đổi tên, chờ Viện duyệt (sv009..sv014)', Email: 'sv009@university.edu.vn', Mật_khẩu: 'student123', Ghi_chú: 'BM02_SUBMITTED (có titleChangeReason)' },

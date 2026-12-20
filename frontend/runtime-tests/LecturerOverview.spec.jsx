@@ -24,8 +24,8 @@ const baseLecturer = {
 
 const directorUser = {
     id: 88,
-    fullName: 'PGS.TS Viện Trưởng',
-    email: 'vientruong@tdmu.edu.vn',
+    fullName: 'PGS.TS Giám đốc chương trình',
+    email: 'programdirector@tdmu.edu.vn',
     role: 'LECTURER',
     permissions: ['VIEW_MY_TOPICS', 'REPORT_VIEW', 'BM02_REVIEW', 'DEFENSE_COUNCIL_MANAGE'],
 };
@@ -126,7 +126,7 @@ test('GVHD sees only MENTOR items and supervised students with zero fake metrics
     expect(screen.queryByText(/75%/)).not.toBeInTheDocument();
     expect(screen.queryByText(/4\/7/)).not.toBeInTheDocument();
     expect(screen.queryByText(/2 Hội đồng/)).not.toBeInTheDocument();
-    expect(screen.queryByText(/Viện trưởng/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Giám đốc chương trình/)).not.toBeInTheDocument();
 });
 
 test('Institute Director sees MENTOR and INSTITUTE_DIRECTOR items in one unified queue without view toggle', async () => {
@@ -175,7 +175,7 @@ test('Institute Director sees MENTOR and INSTITUTE_DIRECTOR items in one unified
 
     expect(await screen.findByText('Thẩm định BM02: Lê Thị C')).toBeInTheDocument();
     expect(screen.getByText('Phản hồi bài nộp: Chương 1')).toBeInTheDocument();
-    expect(screen.getByText('Viện trưởng')).toBeInTheDocument();
+    expect(screen.getByText('Giám đốc chương trình')).toBeInTheDocument();
     expect(screen.getByText('GVHD')).toBeInTheDocument();
     expect(screen.getByText(/Chưa có sinh viên trong đợt/i)).toBeInTheDocument();
 });

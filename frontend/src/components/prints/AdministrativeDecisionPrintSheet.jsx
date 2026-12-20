@@ -19,13 +19,29 @@ function parseDateParts(value) {
     };
 }
 
+function normalizeCellText(value) {
+    const trimmed = String(value || '').trim();
+    return (!trimmed || trimmed === '—' || trimmed === '-') ? '' : trimmed;
+}
+
+function formatClassAndDepartment(className, department) {
+    const cls = normalizeCellText(className);
+    const dept = normalizeCellText(department);
+    if (cls && dept) return `${cls} — ${dept}`;
+    return cls || dept || '—';
+}
+
 export default function AdministrativeDecisionPrintSheet({ decision }) {
     if (!decision) return null;
     const { day, month, year } = parseDateParts(decision.signedDate);
     const snapshot = decision.bodySnapshot || {};
     const isCouncilDecision = decision.decisionType === 'COUNCIL_ESTABLISHMENT';
+    const isDefenseEligibility = decision.decisionType === 'DEFENSE_ELIGIBILITY'
+        || snapshot.kind === 'DEFENSE_ELIGIBILITY';
     const members = Array.isArray(snapshot.members) ? snapshot.members : [];
     const students = Array.isArray(snapshot.students) ? snapshot.students : [];
+    const rawSignerTitle = String(decision.signerTitle || 'HIỆU TRƯỞNG').trim().toUpperCase();
+    const isDeputySigner = rawSignerTitle.includes('KT. HIỆU TRƯỞNG') || rawSignerTitle.includes('PHÓ HIỆU TRƯỞNG');
 
     return (
         <A4PageContainer>
@@ -57,10 +73,10 @@ export default function AdministrativeDecisionPrintSheet({ decision }) {
                 </div>
 
                 <div className="space-y-1.5 text-[13px]">
-                    <div className="font-bold text-center uppercase text-[12px]">VIỆN TRƯỞNG VIỆN CÔNG NGHỆ SỐ</div>
+                    <div className="font-bold text-center uppercase text-[12px]">HIỆU TRƯỞNG TRƯỜNG ĐẠI HỌC THỦ DẦU MỘT</div>
                     <p className="italic m-0 whitespace-pre-line">
                         {decision.preambleText
-                            || 'Căn cứ Quy chế đào tạo đại học hiện hành của Trường Đại học Thủ Dầu Một;\nCăn cứ kế hoạch tổ chức Đồ án tốt nghiệp và đề nghị của Ban Đào tạo Viện.'}
+                            || 'Căn cứ Quy chế đào tạo đại học hiện hành của Trường Đại học Thủ Dầu Một;\nCăn cứ kế hoạch tổ chức Đồ án tốt nghiệp và đề nghị của Viện Công nghệ Số.'}
                     </p>
                 </div>
 
@@ -79,6 +95,17 @@ export default function AdministrativeDecisionPrintSheet({ decision }) {
                                 <strong>Điều 2.</strong> Hội đồng có trách nhiệm tổ chức đánh giá khách quan, đúng quy chế và hoàn thiện hồ sơ biên bản, bảng điểm nộp về Viện.
                             </p>
                         </>
+                    ) : isDefenseEligibility ? (
+                        <>
+                            <p className="m-0">
+                                <strong>Điều 1.</strong> Công nhận danh sách sinh viên đủ điều kiện bảo vệ Đồ án tốt nghiệp đợt{' '}
+                                <strong>{snapshot.semesterName || decision.semester?.name || ''}</strong> gồm{' '}
+                                <strong>{snapshot.totalStudents ?? snapshot.eligibleCount ?? snapshot.studentCount ?? students.length}</strong> sinh viên có tên trong danh sách kèm theo Quyết định này.
+                            </p>
+                            <p className="m-0">
+                                <strong>Điều 2.</strong> Các Hội đồng bảo vệ, giảng viên hướng dẫn và sinh viên có tên trong danh sách chịu trách nhiệm tổ chức và tham dự bảo vệ đúng lịch, đúng quy chế đào tạo hiện hành.
+                            </p>
+                        </>
                     ) : (
                         <>
                             <p className="m-0">
@@ -92,7 +119,7 @@ export default function AdministrativeDecisionPrintSheet({ decision }) {
                         </>
                     )}
                     <p className="m-0">
-                        <strong>Điều 3.</strong> Ban Đào tạo Viện, các giảng viên và sinh viên có tên chịu trách nhiệm thi hành Quyết định này.
+                        <strong>Điều 3.</strong> Viện Công nghệ Số, Phòng Đào tạo, các giảng viên và sinh viên có tên chịu trách nhiệm thi hành Quyết định này.
                     </p>
                 </div>
 
@@ -127,7 +154,11 @@ export default function AdministrativeDecisionPrintSheet({ decision }) {
                 {students.length > 0 && (
                     <div>
                         <div className="font-bold uppercase text-[12px] mb-1">
-                            {isCouncilDecision ? 'Danh sách sinh viên phân công về Hội đồng' : 'Danh sách sinh viên được công nhận kết quả'}
+                            {isCouncilDecision
+                                ? 'Danh sách sinh viên phân công về Hội đồng'
+                                : isDefenseEligibility
+                                    ? 'Danh sách sinh viên đủ điều kiện bảo vệ Đồ án tốt nghiệp'
+                                    : 'Danh sách sinh viên được công nhận kết quả'}
                         </div>
                         <table className="w-full border-collapse border border-black text-[12px]">
                             <thead>
@@ -135,8 +166,14 @@ export default function AdministrativeDecisionPrintSheet({ decision }) {
                                     <th className="border border-black px-2 py-1 text-center w-10">STT</th>
                                     <th className="border border-black px-2 py-1 text-left w-28">MSSV</th>
                                     <th className="border border-black px-2 py-1 text-left">Họ và tên</th>
+                                    {isDefenseEligibility && (
+                                        <th className="border border-black px-2 py-1 text-left w-24">Lớp / Ngành</th>
+                                    )}
                                     <th className="border border-black px-2 py-1 text-left">Tên đề tài</th>
-                                    {!isCouncilDecision && (
+                                    {isDefenseEligibility && (
+                                        <th className="border border-black px-2 py-1 text-left w-36">GVHD</th>
+                                    )}
+                                    {!isCouncilDecision && !isDefenseEligibility && (
                                         <th className="border border-black px-2 py-1 text-center w-16">Điểm</th>
                                     )}
                                 </tr>
@@ -146,9 +183,17 @@ export default function AdministrativeDecisionPrintSheet({ decision }) {
                                     <tr key={st.registrationId || idx}>
                                         <td className="border border-black px-2 py-1 text-center">{st.stt || idx + 1}</td>
                                         <td className="border border-black px-2 py-1">{st.studentCode}</td>
-                                        <td className="border border-black px-2 py-1">{st.studentName}</td>
-                                        <td className="border border-black px-2 py-1">{st.topicTitle}</td>
-                                        {!isCouncilDecision && (
+                                        <td className="border border-black px-2 py-1">{st.studentName || st.fullName}</td>
+                                        {isDefenseEligibility && (
+                                            <td className="border border-black px-2 py-1">
+                                                {formatClassAndDepartment(st.className, st.department)}
+                                            </td>
+                                        )}
+                                        <td className="border border-black px-2 py-1">{st.topicTitle || st.effectiveTitle}</td>
+                                        {isDefenseEligibility && (
+                                            <td className="border border-black px-2 py-1">{st.mentorName || '—'}</td>
+                                        )}
+                                        {!isCouncilDecision && !isDefenseEligibility && (
                                             <td className="border border-black px-2 py-1 text-center">
                                                 {st.finalScore != null ? Number(st.finalScore).toFixed(1) : '—'}
                                             </td>
@@ -162,9 +207,16 @@ export default function AdministrativeDecisionPrintSheet({ decision }) {
 
                 <div className="flex justify-end pt-6 text-center text-[12px]">
                     <div className="w-60">
-                        <div className="font-bold uppercase">{decision.signerTitle || 'VIỆN TRƯỞNG'}</div>
+                        {isDeputySigner ? (
+                            <>
+                                <div className="font-bold uppercase leading-snug">KT. HIỆU TRƯỞNG</div>
+                                <div className="font-bold uppercase leading-snug">PHÓ HIỆU TRƯỞNG</div>
+                            </>
+                        ) : (
+                            <div className="font-bold uppercase">{rawSignerTitle || 'HIỆU TRƯỞNG'}</div>
+                        )}
                         <div className="italic text-[11px]">(Ký tên và đóng dấu)</div>
-                        <div className="pt-14 font-bold">{decision.signerName}</div>
+                        <div className="pt-14 font-bold">{decision.signerName || ''}</div>
                     </div>
                 </div>
             </div>

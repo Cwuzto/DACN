@@ -36,9 +36,15 @@ import AdministrativeDecisionPrintSheet from '../prints/AdministrativeDecisionPr
 const { TextArea } = Input;
 
 const DECISION_TYPE_META = {
+    DEFENSE_ELIGIBILITY: { color: 'purple', label: 'QĐ danh sách SV đủ ĐK bảo vệ' },
     COUNCIL_ESTABLISHMENT: { color: 'blue', label: 'Thành lập Hội đồng' },
     GRADUATION_RESULT_RECOGNITION: { color: 'green', label: 'Công nhận kết quả ĐATN' },
 };
+
+const SIGNER_TITLE_OPTIONS = [
+    { value: 'HIỆU TRƯỞNG', label: 'Hiệu trưởng' },
+    { value: 'KT. HIỆU TRƯỞNG - PHÓ HIỆU TRƯỞNG', label: 'KT. Hiệu trưởng — Phó Hiệu trưởng' },
+];
 
 const STATUS_META = {
     ISSUED: { color: 'green', label: 'Đã ban hành' },
@@ -86,6 +92,7 @@ export default function AdministrativeDecisionsTab({
     const items = decisionsQuery.data?.data?.items || [];
     const summary = decisionsQuery.data?.data?.summary || {
         total: 0,
+        defenseEligibility: 0,
         councilEstablishment: 0,
         graduationRecognition: 0,
         revoked: 0,
@@ -179,7 +186,8 @@ export default function AdministrativeDecisionsTab({
                 decisionNumber: values.decisionNumber?.trim() || undefined,
                 title: values.title.trim(),
                 signedDate: values.signedDate?.toISOString(),
-                signerName: values.signerName?.trim() || user?.fullName,
+                signerTitle: values.signerTitle || 'HIỆU TRƯỞNG',
+                signerName: values.signerName?.trim(),
                 preambleText: values.preambleText?.trim() || undefined,
             });
             message.success('Đã ban hành Quyết định hành chính thành công.');
@@ -249,8 +257,8 @@ export default function AdministrativeDecisionsTab({
             render: (_, record) => (
                 <div className="text-xs">
                     <div className="font-medium text-slate-800">{record.signerName}</div>
-                    <div className="text-[11px] text-slate-500 tabular-nums">
-                        {record.signedDate ? dayjs(record.signedDate).format('DD/MM/YYYY') : '—'}
+                    <div className="text-[11px] text-slate-500">
+                        {record.signerTitle || 'HIỆU TRƯỞNG'} · {record.signedDate ? dayjs(record.signedDate).format('DD/MM/YYYY') : '—'}
                     </div>
                 </div>
             ),
@@ -332,10 +340,14 @@ export default function AdministrativeDecisionsTab({
 
     return (
         <div className="space-y-4">
-            <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+            <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3">
                 <div className="rounded-xl border border-slate-200 bg-slate-50 p-3.5">
                     <div className="text-xs font-medium text-slate-600">Tổng số Quyết định</div>
                     <div className="text-2xl font-bold text-slate-900 tabular-nums mt-1">{summary.total}</div>
+                </div>
+                <div className="rounded-xl border border-purple-200 bg-purple-50/70 p-3.5">
+                    <div className="text-xs font-medium text-purple-800">QĐ SV đủ ĐK bảo vệ</div>
+                    <div className="text-2xl font-bold text-purple-900 tabular-nums mt-1">{summary.defenseEligibility ?? 0}</div>
                 </div>
                 <div className="rounded-xl border border-sky-200 bg-sky-50/70 p-3.5">
                     <div className="text-xs font-medium text-sky-800">QĐ Thành lập Hội đồng</div>
@@ -360,6 +372,7 @@ export default function AdministrativeDecisionsTab({
                             className="w-[215px]"
                             options={[
                                 { label: 'Tất cả loại quyết định', value: 'ALL' },
+                                { label: 'QĐ danh sách SV đủ ĐK bảo vệ', value: 'DEFENSE_ELIGIBILITY' },
                                 { label: 'Thành lập Hội đồng', value: 'COUNCIL_ESTABLISHMENT' },
                                 { label: 'Công nhận kết quả ĐATN', value: 'GRADUATION_RESULT_RECOGNITION' },
                             ]}
@@ -396,7 +409,8 @@ export default function AdministrativeDecisionsTab({
                                     decisionType: 'COUNCIL_ESTABLISHMENT',
                                     semesterId: defaultSemester,
                                     signedDate: defaultDate,
-                                    signerName: user?.fullName || 'Viện trưởng',
+                                    signerTitle: 'HIỆU TRƯỞNG',
+                                    signerName: '',
                                 });
                                 setIssueModalOpen(true);
                                 handleSuggestNextNumber({
@@ -446,13 +460,20 @@ export default function AdministrativeDecisionsTab({
                         type="info"
                         showIcon
                         title="Đóng băng dữ liệu theo thời điểm ký"
-                        description="Hệ thống sẽ tự động chụp snapshot danh sách thành viên Hội đồng hoặc danh sách sinh viên đạt ĐATN tại thời điểm ban hành."
+                        description="Hệ thống sẽ tự động chụp snapshot danh sách SV đủ ĐK bảo vệ, thành viên Hội đồng hoặc danh sách sinh viên đạt ĐATN tại thời điểm ban hành."
                     />
                     <Form form={issueForm} layout="vertical" onFinish={handleIssueSubmit}>
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                             <Form.Item name="decisionType" label="Loại Quyết định" rules={[{ required: true }]}>
                                 <Select
+                                    onChange={(val) => {
+                                        if (val !== 'COUNCIL_ESTABLISHMENT') {
+                                            issueForm.setFieldValue('councilId', undefined);
+                                        }
+                                        handleSuggestNextNumber({ decisionType: val });
+                                    }}
                                     options={[
+                                        { value: 'DEFENSE_ELIGIBILITY', label: 'QĐ danh sách SV đủ ĐK bảo vệ' },
                                         { value: 'COUNCIL_ESTABLISHMENT', label: 'Thành lập Hội đồng' },
                                         { value: 'GRADUATION_RESULT_RECOGNITION', label: 'Công nhận kết quả ĐATN' },
                                     ]}
@@ -505,9 +526,31 @@ export default function AdministrativeDecisionsTab({
                         >
                             <Input placeholder="Ví dụ: Về việc thành lập Hội đồng bảo vệ ĐATN..." />
                         </Form.Item>
-                        <Form.Item name="signerName" label="Người ký (Viện trưởng)">
-                            <Input />
-                        </Form.Item>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            <Form.Item
+                                name="signerTitle"
+                                label="Chức danh người ký"
+                                rules={[{ required: true, message: 'Vui lòng chọn chức danh người ký' }]}
+                            >
+                                <Select options={SIGNER_TITLE_OPTIONS} />
+                            </Form.Item>
+                            <Form.Item
+                                name="signerName"
+                                label="Họ tên người ký (Hiệu trưởng / Phó Hiệu trưởng)"
+                                rules={[
+                                    { required: true, message: 'Vui lòng nhập họ tên người ký' },
+                                    {
+                                        validator: (_, val) => (
+                                            val && val.trim()
+                                                ? Promise.resolve()
+                                                : Promise.reject(new Error('Họ tên người ký không được để trống'))
+                                        ),
+                                    },
+                                ]}
+                            >
+                                <Input placeholder="Ví dụ: TS. Nguyễn Văn A" maxLength={120} />
+                            </Form.Item>
+                        </div>
                         <Form.Item name="preambleText" label="Căn cứ pháp lý (không bắt buộc)">
                             <TextArea rows={2} placeholder="Mặc định theo quy chế đào tạo của Trường..." />
                         </Form.Item>

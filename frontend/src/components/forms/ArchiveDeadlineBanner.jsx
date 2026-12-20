@@ -515,7 +515,7 @@ export default function ArchiveDeadlineBanner({
                         </div>
                         <div className="text-xs text-slate-700 mt-0.5">
                             {countdown.isClosed
-                                ? 'Cổng nộp hồ sơ lưu chiểu đã đóng. Vui lòng liên hệ Giáo vụ Viện nếu cần hỗ trợ mở bổ sung.'
+                                ? 'Cổng nộp hồ sơ lưu chiểu đã đóng. Vui lòng liên hệ Thư ký Viện nếu cần hỗ trợ mở bổ sung.'
                                 : isPreDefense
                                     ? 'Cần nộp tệp Báo cáo trước buổi bảo vệ; Slide, Video demo và Mã nguồn có thể bổ sung sau.'
                                     : 'Vui lòng hoàn tất đủ 4 tài liệu lưu chiểu bắt buộc đúng hạn để đủ điều kiện nghiệm thu và cấp Giấy xác nhận hoàn thành.'}

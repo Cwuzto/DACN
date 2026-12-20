@@ -88,8 +88,8 @@ const buildUser = ({ id, role, groupCode, permissions }) => ({
 const groupPerms = (code) => DEFAULT_GROUPS.find((g) => g.code === code)?.permissions || [];
 
 const ADMIN_USER = buildUser({ id: 1, role: 'ADMIN', groupCode: 'QUAN_TRI_VIEN', permissions: groupPerms('QUAN_TRI_VIEN') });
-const DEAN_USER = buildUser({ id: 2, role: 'LECTURER', groupCode: 'VIEN_TRUONG', permissions: groupPerms('VIEN_TRUONG') });
-const GIAO_VU_USER = buildUser({ id: 3, role: 'LECTURER', groupCode: 'GIAO_VU', permissions: groupPerms('GIAO_VU') });
+const DEAN_USER = buildUser({ id: 2, role: 'LECTURER', groupCode: 'GIAM_DOC_CHUONG_TRINH', permissions: groupPerms('GIAM_DOC_CHUONG_TRINH') });
+const THU_KY_USER = buildUser({ id: 3, role: 'LECTURER', groupCode: 'THU_KY', permissions: groupPerms('THU_KY') });
 const ADVISOR_USER = buildUser({ id: 4, role: 'LECTURER', groupCode: 'LECTURER_BASE', permissions: ['VIEW_MENTOR_STUDENTS'] });
 const STUDENT_USER = buildUser({ id: 5, role: 'STUDENT', groupCode: 'SYSTEM_STUDENT_BASE', permissions: groupPerms('SYSTEM_STUDENT_BASE') });
 const OTHER_STUDENT = buildUser({ id: 6, role: 'STUDENT', groupCode: 'SYSTEM_STUDENT_BASE', permissions: groupPerms('SYSTEM_STUDENT_BASE') });
@@ -97,7 +97,7 @@ const OTHER_STUDENT = buildUser({ id: 6, role: 'STUDENT', groupCode: 'SYSTEM_STU
 const USERS_BY_ID = {
     1: ADMIN_USER,
     2: DEAN_USER,
-    3: GIAO_VU_USER,
+    3: THU_KY_USER,
     4: ADVISOR_USER,
     5: STUDENT_USER,
     6: OTHER_STUDENT,
@@ -149,7 +149,7 @@ describe('Cluster 4 Batch 1: 4A Mentor Transfer History, 4B Deadline Extensions,
         expect(deniedRes.status).toBe(403);
     });
 
-    test('4B: Student requests BM01_REVISION extension -> GIAO_VU approves -> QUAN_TRI_VIEN gets 403 -> getEffectiveDeadline & sweep respect it -> GIAO_VU revokes', async () => {
+    test('4B: Student requests BM01_REVISION extension -> THU_KY approves -> QUAN_TRI_VIEN gets 403 -> getEffectiveDeadline & sweep respect it -> THU_KY revokes', async () => {
         const futureDate = new Date(Date.now() + 7 * 24 * 3600 * 1000);
         prisma.topicRegistration.findUnique.mockResolvedValue({
             id: 101,
@@ -191,7 +191,7 @@ describe('Cluster 4 Batch 1: 4A Mentor Transfer History, 4B Deadline Extensions,
             .send({ reviewNote: 'Admin duyệt thử' });
         expect(adminApproveRes.status).toBe(403);
 
-        // GIAO_VU approves
+        // THU_KY approves
         prisma.individualDeadlineExtension.findUnique.mockResolvedValue({
             id: 301,
             registrationId: 101,
@@ -213,7 +213,7 @@ describe('Cluster 4 Batch 1: 4A Mentor Transfer History, 4B Deadline Extensions,
 
         const gvApproveRes = await request(app)
             .post('/api/deadline-extensions/301/approve')
-            .set('Authorization', `Bearer ${makeToken(GIAO_VU_USER)}`)
+            .set('Authorization', `Bearer ${makeToken(THU_KY_USER)}`)
             .send({ reviewNote: 'Đồng ý gia hạn 7 ngày' });
         expect(gvApproveRes.status).toBe(200);
         expect(gvApproveRes.body.data.status).toBe('APPROVED');
@@ -249,7 +249,7 @@ describe('Cluster 4 Batch 1: 4A Mentor Transfer History, 4B Deadline Extensions,
         expect(sweepResult.terminatedCount).toBe(0);
         expect(prisma.topicRegistration.updateMany).not.toHaveBeenCalled();
 
-        // GIAO_VU revokes
+        // THU_KY revokes
         prisma.individualDeadlineExtension.findUnique.mockResolvedValue({
             id: 301,
             registrationId: 101,
@@ -265,13 +265,13 @@ describe('Cluster 4 Batch 1: 4A Mentor Transfer History, 4B Deadline Extensions,
         });
         const revokeRes = await request(app)
             .post('/api/deadline-extensions/301/revoke')
-            .set('Authorization', `Bearer ${makeToken(GIAO_VU_USER)}`)
+            .set('Authorization', `Bearer ${makeToken(THU_KY_USER)}`)
             .send({ reviewNote: 'Phát hiện minh chứng không hợp lệ' });
         expect(revokeRes.status).toBe(200);
         expect(revokeRes.body.data.status).toBe('REVOKED');
     });
 
-    test('4C: Post-decision withdrawal full workflow & RBAC (Student -> Advisor -> GIAO_VU note -> VIEN_TRUONG decision)', async () => {
+    test('4C: Post-decision withdrawal full workflow & RBAC (Student -> Advisor -> THU_KY note -> GIAM_DOC_CHUONG_TRINH decision)', async () => {
         // Pre-decision registration (APPROVED) returns 409
         prisma.topicRegistration.findUnique.mockResolvedValueOnce({
             id: 100,
@@ -352,7 +352,7 @@ describe('Cluster 4 Batch 1: 4A Mentor Transfer History, 4B Deadline Extensions,
         expect(advRes.status).toBe(200);
         expect(advRes.body.data.status).toBe('PENDING_INSTITUTE');
 
-        // GIAO_VU records procedural note (200), but gets 403 on /decision
+        // THU_KY records procedural note (200), but gets 403 on /decision
         prisma.postDecisionWithdrawalRequest.findUnique.mockResolvedValue({
             id: 501,
             registrationId: 101,
@@ -375,13 +375,13 @@ describe('Cluster 4 Batch 1: 4A Mentor Transfer History, 4B Deadline Extensions,
         });
         const gvNoteRes = await request(app)
             .post('/api/post-decision-withdrawals/501/academic-affairs-note')
-            .set('Authorization', `Bearer ${makeToken(GIAO_VU_USER)}`)
+            .set('Authorization', `Bearer ${makeToken(THU_KY_USER)}`)
             .send({ note: 'Đã kiểm tra bản sao giấy gọi nhập ngũ hợp lệ.' });
         expect(gvNoteRes.status).toBe(200);
 
         const gvDecideRes = await request(app)
             .post('/api/post-decision-withdrawals/501/decision')
-            .set('Authorization', `Bearer ${makeToken(GIAO_VU_USER)}`)
+            .set('Authorization', `Bearer ${makeToken(THU_KY_USER)}`)
             .send({ decision: 'APPROVE', decisionNumber: 'QĐ-01', reviewNote: 'Giáo vụ ký thử' });
         expect(gvDecideRes.status).toBe(403);
 
@@ -391,7 +391,7 @@ describe('Cluster 4 Batch 1: 4A Mentor Transfer History, 4B Deadline Extensions,
             .send({ decision: 'APPROVE', decisionNumber: 'QĐ-01', reviewNote: 'Admin ký thử' });
         expect(adminDecideRes.status).toBe(403);
 
-        // VIEN_TRUONG approves -> transitions registration to WITHDRAWN
+        // GIAM_DOC_CHUONG_TRINH approves -> transitions registration to WITHDRAWN
         prisma.$transaction.mockImplementation(async (fn) => fn(prisma));
         prisma.postDecisionWithdrawalRequest.update.mockResolvedValue({
             id: 501,

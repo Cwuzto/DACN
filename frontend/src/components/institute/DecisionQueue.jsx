@@ -107,6 +107,7 @@ export default function DecisionQueue({
     onPageChange,
     selectedKind,
     selectedResourceId,
+    isCrossDepartmentReadOnly = () => false,
 }) {
     const queryClient = useQueryClient();
     const { isMobile } = useMobileViewport();
@@ -799,6 +800,11 @@ export default function DecisionQueue({
                     )}
                     <div className="mt-1 flex flex-wrap gap-1">
                         {record.department && <Tag>{record.department}</Tag>}
+                        {isCrossDepartmentReadOnly(record.department) && (
+                            <Tag color="orange" icon={<EyeOutlined />}>
+                                Ngoài ngành · Chỉ xem
+                            </Tag>
+                        )}
                         {record.councilName && <Tag color="geekblue">{record.councilName}</Tag>}
                     </div>
                 </div>

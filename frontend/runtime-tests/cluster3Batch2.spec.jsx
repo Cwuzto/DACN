@@ -38,7 +38,7 @@ beforeEach(() => {
     client = createAppQueryClient();
     client.setDefaultOptions({ queries: { retry: false, staleTime: 0 }, mutations: { retry: false } });
     useAuthStore.setState({
-        user: { id: 2, role: 'LECTURER', fullName: 'Viện trưởng', permissions: ['ADMINISTRATIVE_DECISION_ISSUE'] },
+        user: { id: 2, role: 'LECTURER', fullName: 'Thư ký', permissions: ['ADMINISTRATIVE_DECISION_ISSUE'] },
         token: 'mock-jwt',
         isAuthenticated: true,
     });
@@ -52,7 +52,7 @@ afterEach(() => {
     vi.unstubAllGlobals();
 });
 
-test('AdministrativeDecisionsTab enforces VIEN_TRUONG RBAC and opens A4 print preview', async () => {
+test('AdministrativeDecisionsTab enforces GIAM_DOC_CHUONG_TRINH RBAC and opens A4 print preview', async () => {
     const userEv = userEvent.setup();
     vi.spyOn(administrativeDecisionService, 'getAll').mockResolvedValue({
         success: true,
@@ -66,7 +66,7 @@ test('AdministrativeDecisionsTab enforces VIEN_TRUONG RBAC and opens A4 print pr
                     title: 'Thành lập Hội đồng Bảo vệ CNTT-01',
                     signedDate: '2026-12-19T00:00:00Z',
                     signerName: 'PGS.TS Nguyễn Văn A',
-                    signerTitle: 'VIỆN TRƯỞNG',
+                    signerTitle: 'HIỆU TRƯỞNG',
                     status: 'ISSUED',
                     semester: { name: 'HK1 2026' },
                     council: { name: 'HĐ Bảo vệ CNTT-01' },
@@ -101,7 +101,7 @@ test('AdministrativeDecisionsTab enforces VIEN_TRUONG RBAC and opens A4 print pr
     expect(screen.getByRole('button', { name: /Thu hồi/i })).toBeTruthy();
 
     await userEv.click(screen.getByRole('button', { name: /In mẫu A4/i }));
-    await waitFor(() => expect(screen.getByText(/VIỆN TRƯỞNG VIỆN CÔNG NGHỆ SỐ/i)).toBeTruthy());
+    await waitFor(() => expect(screen.getAllByText(/HIỆU TRƯỞNG/i).length).toBeGreaterThan(0));
 });
 
 test('CouncilMinutesModal loads minutes, renders post-defense revisions, and opens A4 print sheet', async () => {

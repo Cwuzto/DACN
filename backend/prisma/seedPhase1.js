@@ -30,7 +30,7 @@ async function createAccounts(db, precomputedHashes) {
 
 async function assignPermissionGroups(db, accountsByEmail) {
   const groups = await db.permissionGroup.findMany({
-    where: { code: { in: ['GVHD', 'VIEN_TRUONG', 'QUAN_TRI_VIEN', 'SYSTEM_STUDENT_BASE'] } },
+    where: { code: { in: ['GVHD', 'GIAM_DOC_CHUONG_TRINH', 'QUAN_TRI_VIEN', 'SYSTEM_STUDENT_BASE'] } },
   });
   const groupByCode = new Map(groups.map((group) => [group.code, group.id]));
   const assignments = [];
@@ -44,7 +44,7 @@ async function assignPermissionGroups(db, accountsByEmail) {
   }
   assignments.push({
     userId: accountsByEmail.get('lecturer01@university.edu.vn').id,
-    permissionGroupId: groupByCode.get('VIEN_TRUONG'),
+    permissionGroupId: groupByCode.get('GIAM_DOC_CHUONG_TRINH'),
   });
   assignments.push({
     userId: accountsByEmail.get('admin@university.edu.vn').id,
@@ -81,7 +81,7 @@ async function runPhase1Seed() {
   console.log('\n[seed:phase1] === DANH SÁCH TÀI KHOẢN TEST GIAI ĐOẠN 1 ===');
   console.table([
     { Kịch_bản: 'Quản trị hệ thống (Phân công HĐ, Reopen)', Email: 'admin@university.edu.vn', Mật_khẩu: 'admin123', Ghi_chú: 'QUAN_TRI_VIEN' },
-    { Kịch_bản: 'Viện trưởng / Chủ tịch HĐ Đề cương 1', Email: 'lecturer01@university.edu.vn', Mật_khẩu: 'lecturer123', Ghi_chú: 'VIEN_TRUONG + CHAIRMAN HĐ1' },
+    { Kịch_bản: 'Viện trưởng / Chủ tịch HĐ Đề cương 1', Email: 'lecturer01@university.edu.vn', Mật_khẩu: 'lecturer123', Ghi_chú: 'GIAM_DOC_CHUONG_TRINH + CHAIRMAN HĐ1' },
     { Kịch_bản: 'Thư ký HĐ Đề cương 1 (Nhập nháp sv061-sv068)', Email: 'lecturer02@university.edu.vn', Mật_khẩu: 'lecturer123', Ghi_chú: 'SECRETARY HĐ1 (Batch DRAFT)' },
     { Kịch_bản: 'Chủ tịch HĐ Đề cương 2 (Công bố sv069-sv075)', Email: 'lecturer04@university.edu.vn', Mật_khẩu: 'lecturer123', Ghi_chú: 'CHAIRMAN HĐ2 (Batch PENDING_CHAIR)' },
     { Kịch_bản: 'Chủ tịch HĐ Đề cương 3 (Duyệt v2 sv091-sv105)', Email: 'lecturer07@university.edu.vn', Mật_khẩu: 'lecturer123', Ghi_chú: 'CHAIRMAN HĐ3 (Duyệt BM01 v2)' },

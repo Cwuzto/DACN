@@ -505,7 +505,7 @@ export default function StudentDashboardPage() {
         if (status === 'DEFENDED') return <span className="tag yellow">Đã bảo vệ</span>;
         if (status === 'DEFENSE_PASSED') return <span className="tag green">Bảo vệ đạt · Cần nộp lưu chiểu</span>;
         if (status === 'DEFENSE_FAILED') return <span className="tag red">Bảo vệ chưa đạt (Kết thúc hồ sơ)</span>;
-        if (status === 'PENDING_INSTITUTE_SIGNATURE') return <span className="tag purple">Chờ Viện trưởng ký Giấy chứng nhận</span>;
+        if (status === 'PENDING_INSTITUTE_SIGNATURE') return <span className="tag purple">Chờ Giám đốc chương trình ký Giấy chứng nhận</span>;
         if (status === 'ARCHIVE_INCOMPLETE') return <span className="tag red">Chưa hoàn tất lưu chiểu (Quá hạn)</span>;
         if (status === 'ARCHIVE_REJECTED') return <span className="tag red">Lưu chiểu bị từ chối</span>;
         if (status === 'COMPLETED') return <span className="tag green">Hoàn tất đồ án</span>;

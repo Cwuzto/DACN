@@ -89,7 +89,7 @@ describe('Integration - Manual Review Cases Routes', () => {
         expect(lecturerRes.status).toBe(403);
     });
 
-    test('ADMIN và GIAO_VU có MANUAL_REVIEW_VIEW lấy danh sách hồ sơ cần thẩm định thủ công thành công', async () => {
+    test('ADMIN và THU_KY có MANUAL_REVIEW_VIEW lấy danh sách hồ sơ cần thẩm định thủ công thành công', async () => {
         prisma.manualReviewCase.findMany.mockResolvedValue([
             { id: 1, status: 'OPEN', reasonCodes: ['LEGACY_BYPASS_EVIDENCE'], registration: { id: 101 } },
         ]);
@@ -127,7 +127,7 @@ describe('Integration - Manual Review Cases Routes', () => {
         expect(res.body.data.id).toBe(1);
     });
 
-    test('ADMIN và GIAO_VU bị từ chối (403) khi resolve ca thẩm định nếu thiếu MANUAL_REVIEW_RESOLVE', async () => {
+    test('ADMIN và THU_KY bị từ chối (403) khi resolve ca thẩm định nếu thiếu MANUAL_REVIEW_RESOLVE', async () => {
         const adminRes = await request(app)
             .post('/api/manual-review-cases/1/resolve')
             .set('Authorization', 'Bearer admin-token')
@@ -145,7 +145,7 @@ describe('Integration - Manual Review Cases Routes', () => {
         expect(gvRes.status).toBe(403);
     });
 
-    test('VIEN_TRUONG có MANUAL_REVIEW_RESOLVE giải quyết ca thẩm định thủ công thành công', async () => {
+    test('GIAM_DOC_CHUONG_TRINH có MANUAL_REVIEW_RESOLVE giải quyết ca thẩm định thủ công thành công', async () => {
         prisma.manualReviewCase.findUnique.mockResolvedValue({
             id: 1,
             status: 'OPEN',

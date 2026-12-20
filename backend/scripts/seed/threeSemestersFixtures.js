@@ -6,30 +6,30 @@ const RUBRIC_VERSION = DEFAULT_REFERENCE_RUBRIC_4_GROUPS_14_ITEMS.version;
 const DAY_MS = 24 * 60 * 60 * 1000;
 const addDays = (base, days) => new Date(base.getTime() + days * DAY_MS);
 
-// 20 Giảng viên với học vị và bộ môn thực tế (mã GV tăng dần GV001..GV020, email gvXXX@tdmu.edu.vn)
+// 20 Giảng viên với học vị và bộ môn thực tế (mã GV tăng dần GV001..GV020, email <tên><họ lót>@tdmu.edu.vn)
 const LECTURER_DEFINITIONS = Object.freeze([
   {
     code: 'GV001',
     fullName: 'Nguyễn Văn Thắng',
-    email: 'gv001@tdmu.edu.vn',
+    email: 'thangnv@tdmu.edu.vn',
     academicTitle: 'PHO_GIAO_SU',
     department: 'Viện Công nghệ số',
     phone: '0901000001',
-    groups: ['VIEN_TRUONG', 'GVHD'],
+    groups: ['GIAM_DOC_CHUONG_TRINH', 'GVHD'],
   },
   {
     code: 'GV002',
     fullName: 'Trần Thị Mai Phương',
-    email: 'gv002@tdmu.edu.vn',
+    email: 'phuongttm@tdmu.edu.vn',
     academicTitle: 'THAC_SI',
     department: 'Viện Công nghệ số',
     phone: '0901000002',
-    groups: ['GIAO_VU', 'GVHD'],
+    groups: ['THU_KY', 'GVHD'],
   },
   {
     code: 'GV003',
     fullName: 'Lê Hoàng Nam',
-    email: 'gv003@tdmu.edu.vn',
+    email: 'namlh@tdmu.edu.vn',
     academicTitle: 'PHO_GIAO_SU',
     department: 'Bộ môn Kỹ thuật phần mềm',
     phone: '0901000003',
@@ -38,7 +38,7 @@ const LECTURER_DEFINITIONS = Object.freeze([
   {
     code: 'GV004',
     fullName: 'Phạm Quốc Bảo',
-    email: 'gv004@tdmu.edu.vn',
+    email: 'baopq@tdmu.edu.vn',
     academicTitle: 'TIEN_SI',
     department: 'Bộ môn Hệ thống thông tin',
     phone: '0901000004',
@@ -47,7 +47,7 @@ const LECTURER_DEFINITIONS = Object.freeze([
   {
     code: 'GV005',
     fullName: 'Đỗ Thị Thu Hà',
-    email: 'gv005@tdmu.edu.vn',
+    email: 'hadtt@tdmu.edu.vn',
     academicTitle: 'TIEN_SI',
     department: 'Bộ môn Khoa học máy tính',
     phone: '0901000005',
@@ -56,7 +56,7 @@ const LECTURER_DEFINITIONS = Object.freeze([
   {
     code: 'GV006',
     fullName: 'Vũ Hải Đăng',
-    email: 'gv006@tdmu.edu.vn',
+    email: 'dangvh@tdmu.edu.vn',
     academicTitle: 'THAC_SI',
     department: 'Bộ môn Mạng và Truyền thông',
     phone: '0901000006',
@@ -65,7 +65,7 @@ const LECTURER_DEFINITIONS = Object.freeze([
   {
     code: 'GV007',
     fullName: 'Bùi Minh Trí',
-    email: 'gv007@tdmu.edu.vn',
+    email: 'tribm@tdmu.edu.vn',
     academicTitle: 'TIEN_SI',
     department: 'Bộ môn An toàn thông tin',
     phone: '0901000007',
@@ -74,7 +74,7 @@ const LECTURER_DEFINITIONS = Object.freeze([
   {
     code: 'GV008',
     fullName: 'Huỳnh Thanh Tùng',
-    email: 'gv008@tdmu.edu.vn',
+    email: 'tunght@tdmu.edu.vn',
     academicTitle: 'PHO_GIAO_SU',
     department: 'Bộ môn Khoa học máy tính',
     phone: '0901000008',
@@ -83,7 +83,7 @@ const LECTURER_DEFINITIONS = Object.freeze([
   {
     code: 'GV009',
     fullName: 'Nguyễn Ngọc Ánh',
-    email: 'gv009@tdmu.edu.vn',
+    email: 'anhnn@tdmu.edu.vn',
     academicTitle: 'THAC_SI',
     department: 'Bộ môn Kỹ thuật phần mềm',
     phone: '0901000009',
@@ -92,7 +92,7 @@ const LECTURER_DEFINITIONS = Object.freeze([
   {
     code: 'GV010',
     fullName: 'Trương Công Định',
-    email: 'gv010@tdmu.edu.vn',
+    email: 'dinhtc@tdmu.edu.vn',
     academicTitle: 'TIEN_SI',
     department: 'Bộ môn Hệ thống thông tin',
     phone: '0901000010',
@@ -101,7 +101,7 @@ const LECTURER_DEFINITIONS = Object.freeze([
   {
     code: 'GV011',
     fullName: 'Đặng Quốc Huy',
-    email: 'gv011@tdmu.edu.vn',
+    email: 'huydq@tdmu.edu.vn',
     academicTitle: 'TIEN_SI',
     department: 'Bộ môn An toàn thông tin',
     phone: '0901000011',
@@ -110,7 +110,7 @@ const LECTURER_DEFINITIONS = Object.freeze([
   {
     code: 'GV012',
     fullName: 'Hoàng Thị Kim Oanh',
-    email: 'gv012@tdmu.edu.vn',
+    email: 'oanhhtk@tdmu.edu.vn',
     academicTitle: 'THAC_SI',
     department: 'Bộ môn Khoa học máy tính',
     phone: '0901000012',
@@ -119,7 +119,7 @@ const LECTURER_DEFINITIONS = Object.freeze([
   {
     code: 'GV013',
     fullName: 'Trần Đình Long',
-    email: 'gv013@tdmu.edu.vn',
+    email: 'longtd@tdmu.edu.vn',
     academicTitle: 'TIEN_SI',
     department: 'Bộ môn Kỹ thuật phần mềm',
     phone: '0901000013',
@@ -128,7 +128,7 @@ const LECTURER_DEFINITIONS = Object.freeze([
   {
     code: 'GV014',
     fullName: 'Phan Thanh Sơn',
-    email: 'gv014@tdmu.edu.vn',
+    email: 'sonpt@tdmu.edu.vn',
     academicTitle: 'THAC_SI',
     department: 'Bộ môn Hệ thống thông tin',
     phone: '0901000014',
@@ -137,7 +137,7 @@ const LECTURER_DEFINITIONS = Object.freeze([
   {
     code: 'GV015',
     fullName: 'Võ Quang Vinh',
-    email: 'gv015@tdmu.edu.vn',
+    email: 'vinhvq@tdmu.edu.vn',
     academicTitle: 'TIEN_SI',
     department: 'Bộ môn Mạng và Truyền thông',
     phone: '0901000015',
@@ -146,7 +146,7 @@ const LECTURER_DEFINITIONS = Object.freeze([
   {
     code: 'GV016',
     fullName: 'Lê Thị Thanh Thảo',
-    email: 'gv016@tdmu.edu.vn',
+    email: 'thaoltt@tdmu.edu.vn',
     academicTitle: 'THAC_SI',
     department: 'Bộ môn An toàn thông tin',
     phone: '0901000016',
@@ -155,7 +155,7 @@ const LECTURER_DEFINITIONS = Object.freeze([
   {
     code: 'GV017',
     fullName: 'Nguyễn Hữu Phước',
-    email: 'gv017@tdmu.edu.vn',
+    email: 'phuocnh@tdmu.edu.vn',
     academicTitle: 'TIEN_SI',
     department: 'Bộ môn Khoa học máy tính',
     phone: '0901000017',
@@ -164,7 +164,7 @@ const LECTURER_DEFINITIONS = Object.freeze([
   {
     code: 'GV018',
     fullName: 'Dương Quốc Dũng',
-    email: 'gv018@tdmu.edu.vn',
+    email: 'dungdq@tdmu.edu.vn',
     academicTitle: 'THAC_SI',
     department: 'Bộ môn Kỹ thuật phần mềm',
     phone: '0901000018',
@@ -173,7 +173,7 @@ const LECTURER_DEFINITIONS = Object.freeze([
   {
     code: 'GV019',
     fullName: 'Mai Xuân Thành',
-    email: 'gv019@tdmu.edu.vn',
+    email: 'thanhmx@tdmu.edu.vn',
     academicTitle: 'TIEN_SI',
     department: 'Bộ môn Hệ thống thông tin',
     phone: '0901000019',
@@ -182,7 +182,7 @@ const LECTURER_DEFINITIONS = Object.freeze([
   {
     code: 'GV020',
     fullName: 'Vũ Hồng Quân',
-    email: 'gv020@tdmu.edu.vn',
+    email: 'quanvh@tdmu.edu.vn',
     academicTitle: 'THAC_SI',
     department: 'Bộ môn An toàn thông tin',
     phone: '0901000020',
@@ -219,7 +219,7 @@ function generateStudentFullName(index) {
 
 function buildThreeSemestersAccounts(precomputedHashes) {
   const admin = {
-    email: 'admin@university.edu.vn',
+    email: 'admin@tdmu.edu.vn',
     code: 'ADMIN001',
     fullName: 'Quản trị hệ thống',
     role: 'ADMIN',

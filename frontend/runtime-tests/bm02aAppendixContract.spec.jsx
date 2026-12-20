@@ -45,7 +45,7 @@ describe('BM02-A and BM02 Review UI Contracts (Task 3 Remediation)', () => {
                     'TITLE_ADJUSTMENT_APPENDIX_ISSUE',
                     'PROJECT_ASSIGNMENT_PUBLISH',
                 ],
-                permissionGroups: ['VIEN_TRUONG'],
+                permissionGroups: ['GIAM_DOC_CHUONG_TRINH'],
             },
         });
 

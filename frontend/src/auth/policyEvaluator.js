@@ -274,7 +274,7 @@ export function canPerformFeatureAction(user, featureKey, actionKey, context = {
 
 /**
  * Lấy danh sách menu điều hướng khả dụng dựa trên FEATURE_POLICIES.
- * Thay thế logic cũ trong navigationRegistry, loại bỏ inject quyền ảo cho GIAO_VU và bypass Admin.
+ * Thay thế logic cũ trong navigationRegistry, loại bỏ inject quyền ảo cho THU_KY và bypass Admin.
  *
  * @param {Array<string>|Set<string>|object} permissionsInput
  * @param {object} [context={}]

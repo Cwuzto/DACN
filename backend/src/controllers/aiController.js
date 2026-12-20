@@ -96,7 +96,7 @@ async function verifyAssetAccessBeforeCache({
 }
 
 /**
- * Check if the user has Admin or Academic Affairs (Giáo vụ) privileges via RBAC capabilities.
+ * Check if the user has Admin or Academic Affairs (Thư ký) privileges via RBAC capabilities.
  * @param {object} user
  * @returns {boolean}
  */
@@ -505,7 +505,7 @@ async function crossCheckArchive(req, res, next) {
       });
     }
 
-    // Authorization check: Admin, Giáo vụ, GVHD hướng dẫn, hoặc Sinh viên sở hữu hồ sơ
+    // Authorization check: Admin, Thư ký, GVHD hướng dẫn, hoặc Sinh viên sở hữu hồ sơ
     const userId = req.user?.id;
     const isOwner = userId === registration.studentId || userId === registration.student?.id;
     const isMentor =

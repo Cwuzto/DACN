@@ -62,7 +62,7 @@ const EXT_STATUS_META = {
 
 const WITHDRAWAL_STATUS_META = {
     PENDING_ADVISOR: { color: 'gold', label: 'Chờ GVHD xác nhận' },
-    PENDING_INSTITUTE: { color: 'processing', label: 'Chờ Viện trưởng duyệt' },
+    PENDING_INSTITUTE: { color: 'processing', label: 'Chờ Giám đốc chương trình duyệt' },
     APPROVED: { color: 'green', label: 'Đã phê duyệt' },
     REJECTED: { color: 'red', label: 'Đã từ chối' },
     CANCELLED: { color: 'default', label: 'Đã hủy' },

@@ -34,7 +34,7 @@ function dbFor(registration = baseRegistration, submission = baseSubmission) {
                 department: 'Viện Công nghệ Số',
                 permissionGroups: [{
                     permissionGroup: {
-                        code: 'VIEN_TRUONG',
+                        code: 'GIAM_DOC_CHUONG_TRINH',
                         permissions: [{ permission: { code: 'BM02_REVIEW' } }],
                     },
                 }],

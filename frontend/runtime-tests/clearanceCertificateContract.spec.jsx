@@ -47,7 +47,7 @@ describe('ClearanceCertificateModal Contract', () => {
         archive: {
             reviewerName: 'TS. Nguyễn Văn Hướng Dẫn',
         },
-        instituteDirectorName: 'PGS. TS. Trần Viện Trưởng',
+        instituteDirectorName: 'PGS. TS. Trần Giám Đốc',
         instituteSignedAt: '2026-11-19T10:00:00.000Z',
     };
 
@@ -81,9 +81,9 @@ describe('ClearanceCertificateModal Contract', () => {
             </ConfigProvider>
         );
 
-        expect(screen.getByText('VIỆN TRƯỞNG VIỆN CÔNG NGHỆ SỐ')).toBeInTheDocument();
+        expect(screen.getByText('GIÁM ĐỐC CHƯƠNG TRÌNH')).toBeInTheDocument();
         expect(screen.getByText('ĐÃ KÝ SỐ XÁC NHẬN')).toBeInTheDocument();
-        expect(screen.getByText('PGS. TS. Trần Viện Trưởng')).toBeInTheDocument();
+        expect(screen.getByText('PGS. TS. Trần Giám Đốc')).toBeInTheDocument();
         expect(screen.getByText(/9\.2 \/ 10/)).toBeInTheDocument();
     });
 

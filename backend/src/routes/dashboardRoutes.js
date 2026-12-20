@@ -29,6 +29,27 @@ router.get(
     dashboardController.getStudentDashboard,
 );
 
+// Hàng đợi vận hành tức thì dành cho Thư ký
+router.get(
+    '/secretary-queue',
+    authorizePermission(
+        PERMISSIONS.PROJECT_ASSIGNMENT_PUBLISH,
+        PERMISSIONS.ADMINISTRATIVE_DECISION_ISSUE,
+        PERMISSIONS.ARCHIVE_ACADEMIC_AFFAIRS_REVIEW,
+    ),
+    dashboardController.getSecretaryQueue,
+);
+
+// Handoff chốt danh sách từ Giám đốc chương trình -> Thư ký
+router.post(
+    '/department-handoff',
+    authorizePermission(
+        PERMISSIONS.PERMISSION_ASSIGN_ACADEMIC,
+        PERMISSIONS.BM02_DEPARTMENT_SIGN,
+    ),
+    dashboardController.postDepartmentHandoff,
+);
+
 router.use(authorizePermission(PERMISSIONS.REPORT_VIEW));
 
 router.get(['/stats', '/summary'], dashboardController.getGeneralStats);

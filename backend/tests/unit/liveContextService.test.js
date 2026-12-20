@@ -103,7 +103,7 @@ describe('Task 1: liveContextService Unit Tests', () => {
   });
 
   describe('2. Dean (Viện Trưởng) Identification', () => {
-    test('identifies dean through userPermissionGroup with code = VIEN_TRUONG', async () => {
+    test('identifies dean through userPermissionGroup with code = GIAM_DOC_CHUONG_TRINH', async () => {
       mockPrisma.semester.findFirst.mockResolvedValueOnce({
         id: 1,
         code: 'HK1_2026',

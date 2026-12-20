@@ -84,7 +84,7 @@ describe('Integration - Permission Matrix Routes', () => {
     test('GET /api/permissions/matrix trả về đúng cấu trúc roles x modules x role_permissions', async () => {
         mockPrisma.permissionGroup.findMany.mockResolvedValue([
             { id: 1, code: 'GVHD', name: 'Giảng viên hướng dẫn', description: 'GVHD', isSystem: true },
-            { id: 2, code: 'VIEN_TRUONG', name: 'Viện trưởng', description: 'Viện trưởng', isSystem: true },
+            { id: 2, code: 'GIAM_DOC_CHUONG_TRINH', name: 'Viện trưởng', description: 'Viện trưởng', isSystem: true },
         ]);
         mockPrisma.permission.findMany.mockResolvedValue([
             { id: 10, code: 'TOPIC_CREATE', label: 'Tạo đề tài', module: 'TOPIC' },

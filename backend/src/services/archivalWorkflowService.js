@@ -615,7 +615,7 @@ async function reviewArchiveByMentor(input, options = {}) {
                     expectedStateVersion: registration.stateVersion || 0,
                     targetStatus: 'PENDING_INSTITUTE_SIGNATURE',
                     actorId: mentorId,
-                    reason: 'Hồ sơ đủ 4 loại tài liệu và được cả GVHD lẫn Giáo vụ phê duyệt lưu chiểu',
+                    reason: 'Hồ sơ đủ 4 loại tài liệu và được cả GVHD lẫn Thư ký phê duyệt lưu chiểu',
                     idempotencyKey: idempotencyKey || `archive-pending-sig-${registration.id}-${registration.stateVersion || 0}`,
                 }, { tx, uploadService: options.uploadService });
                 nextArchiveStatus = 'PENDING_INSTITUTE_SIGNATURE';
@@ -673,8 +673,8 @@ async function reviewArchiveByMentor(input, options = {}) {
                 userId: studentId,
                 title: 'GVHD đã duyệt chuyên môn hồ sơ lưu chiểu',
                 content: updatedArchive.status === 'PENDING_INSTITUTE_SIGNATURE'
-                    ? 'Hồ sơ lưu chiểu của bạn đã được cả GVHD và Giáo vụ phê duyệt, đang chờ Viện trưởng ký Giấy xác nhận hoàn thành.'
-                    : 'GVHD đã phê duyệt chuyên môn hồ sơ lưu chiểu (tầng 1). Hồ sơ đang chờ Giáo vụ kiểm tra thủ tục.',
+                    ? 'Hồ sơ lưu chiểu của bạn đã được cả GVHD và Thư ký phê duyệt, đang chờ Giám đốc chương trình ký Giấy xác nhận hoàn thành.'
+                    : 'GVHD đã phê duyệt chuyên môn hồ sơ lưu chiểu (tầng 1). Hồ sơ đang chờ Thư ký kiểm tra thủ tục.',
                 type: 'APPROVAL',
                 referenceUrl: '/student/grades',
             }, 'reviewArchiveByMentor:APPROVED');
@@ -689,7 +689,7 @@ async function reviewArchiveByMentor(input, options = {}) {
                     await safeNotifyMany(
                         aaIds.map((userId) => ({
                             userId,
-                            title: 'Hồ sơ lưu chiểu chờ Giáo vụ duyệt thủ tục (Tầng 2)',
+                            title: 'Hồ sơ lưu chiểu chờ Thư ký duyệt thủ tục (Tầng 2)',
                             content: `GVHD đã duyệt chuyên môn hồ sơ lưu chiểu của ${studentLabel}${topicTitle ? ` ("${topicTitle}")` : ''}. Vui lòng kiểm tra thủ tục và thành phần hồ sơ.`,
                             type: 'APPROVAL',
                             referenceUrl: '/lecturer/institute',
@@ -708,8 +708,8 @@ async function reviewArchiveByMentor(input, options = {}) {
                     await safeNotifyMany(
                         signerIds.map((userId) => ({
                             userId,
-                            title: 'Hồ sơ lưu chiểu chờ Viện trưởng ký Giấy xác nhận',
-                            content: `Hồ sơ lưu chiểu của ${studentLabel}${topicTitle ? ` ("${topicTitle}")` : ''} đã đủ 4 thành phần và qua cả GVHD lẫn Giáo vụ, sẵn sàng ký Giấy xác nhận hoàn thành.`,
+                            title: 'Hồ sơ lưu chiểu chờ Giám đốc chương trình ký Giấy xác nhận',
+                            content: `Hồ sơ lưu chiểu của ${studentLabel}${topicTitle ? ` ("${topicTitle}")` : ''} đã đủ 4 thành phần và qua cả GVHD lẫn Thư ký, sẵn sàng ký Giấy xác nhận hoàn thành.`,
                             type: 'APPROVAL',
                             referenceUrl: '/lecturer/institute',
                             dedupeKey: `archive-cert-ready:${registrationId}:v${stateVersion}:u:${userId}`,
@@ -741,7 +741,7 @@ async function reviewArchiveByMentor(input, options = {}) {
 }
 
 /**
- * Đánh giá thủ tục/thành phần hồ sơ lưu chiểu số bởi Giáo vụ Viện (Tầng 2)
+ * Đánh giá thủ tục/thành phần hồ sơ lưu chiểu số bởi Thư ký Viện (Tầng 2)
  */
 async function reviewArchiveByAcademicAffairs(input, options = {}) {
     const db = options.db || options.tx || prisma;
@@ -826,7 +826,7 @@ async function reviewArchiveByAcademicAffairs(input, options = {}) {
                     expectedStateVersion: registration.stateVersion || 0,
                     targetStatus: 'ARCHIVE_REJECTED',
                     actorId: reviewerId,
-                    reason: notes || 'Giáo vụ từ chối thủ tục hồ sơ lưu chiểu',
+                    reason: notes || 'Thư ký từ chối thủ tục hồ sơ lưu chiểu',
                     idempotencyKey: idempotencyKey || `archive-aa-reject-${registration.id}-${registration.stateVersion || 0}`,
                 }, { tx, uploadService: options.uploadService });
             }
@@ -850,7 +850,7 @@ async function reviewArchiveByAcademicAffairs(input, options = {}) {
                     expectedStateVersion: registration.stateVersion || 0,
                     targetStatus: 'PENDING_INSTITUTE_SIGNATURE',
                     actorId: reviewerId,
-                    reason: 'Hồ sơ đủ 4 loại tài liệu và được cả GVHD lẫn Giáo vụ phê duyệt lưu chiểu',
+                    reason: 'Hồ sơ đủ 4 loại tài liệu và được cả GVHD lẫn Thư ký phê duyệt lưu chiểu',
                     idempotencyKey: idempotencyKey || `archive-pending-sig-${registration.id}-${registration.stateVersion || 0}`,
                 }, { tx, uploadService: options.uploadService });
                 nextArchiveStatus = 'PENDING_INSTITUTE_SIGNATURE';
@@ -906,10 +906,10 @@ async function reviewArchiveByAcademicAffairs(input, options = {}) {
         if (status === 'APPROVED') {
             await safeNotify({
                 userId: studentId,
-                title: 'Giáo vụ đã duyệt thủ tục hồ sơ lưu chiểu',
+                title: 'Thư ký đã duyệt thủ tục hồ sơ lưu chiểu',
                 content: updatedArchive.status === 'PENDING_INSTITUTE_SIGNATURE'
-                    ? 'Hồ sơ lưu chiểu của bạn đã được cả GVHD và Giáo vụ phê duyệt, đang chờ Viện trưởng ký Giấy xác nhận hoàn thành.'
-                    : 'Giáo vụ đã phê duyệt thủ tục hồ sơ lưu chiểu (tầng 2). Hồ sơ đang chờ GVHD xác nhận chuyên môn.',
+                    ? 'Hồ sơ lưu chiểu của bạn đã được cả GVHD và Thư ký phê duyệt, đang chờ Giám đốc chương trình ký Giấy xác nhận hoàn thành.'
+                    : 'Thư ký đã phê duyệt thủ tục hồ sơ lưu chiểu (tầng 2). Hồ sơ đang chờ GVHD xác nhận chuyên môn.',
                 type: 'APPROVAL',
                 referenceUrl: '/student/grades',
             }, 'reviewArchiveByAcademicAffairs:APPROVED');
@@ -924,8 +924,8 @@ async function reviewArchiveByAcademicAffairs(input, options = {}) {
                     await safeNotifyMany(
                         signerIds.map((userId) => ({
                             userId,
-                            title: 'Hồ sơ lưu chiểu chờ Viện trưởng ký Giấy xác nhận',
-                            content: `Hồ sơ lưu chiểu của ${studentLabel}${topicTitle ? ` ("${topicTitle}")` : ''} đã đủ 4 thành phần và qua cả GVHD lẫn Giáo vụ, sẵn sàng ký Giấy xác nhận hoàn thành.`,
+                            title: 'Hồ sơ lưu chiểu chờ Giám đốc chương trình ký Giấy xác nhận',
+                            content: `Hồ sơ lưu chiểu của ${studentLabel}${topicTitle ? ` ("${topicTitle}")` : ''} đã đủ 4 thành phần và qua cả GVHD lẫn Thư ký, sẵn sàng ký Giấy xác nhận hoàn thành.`,
                             type: 'APPROVAL',
                             referenceUrl: '/lecturer/institute',
                             dedupeKey: `archive-cert-ready:${registrationId}:v${stateVersion}:u:${userId}`,
@@ -937,16 +937,16 @@ async function reviewArchiveByAcademicAffairs(input, options = {}) {
         } else if (status === 'REVISION_REQUIRED') {
             await safeNotify({
                 userId: studentId,
-                title: 'Hồ sơ lưu chiểu cần bổ sung thủ tục (Giáo vụ)',
-                content: notes ? `Hồ sơ lưu chiểu cần bổ sung thủ tục (Giáo vụ). Ghi chú: ${notes}` : 'Hồ sơ lưu chiểu cần bổ sung thủ tục theo yêu cầu của Giáo vụ.',
+                title: 'Hồ sơ lưu chiểu cần bổ sung thủ tục (Thư ký)',
+                content: notes ? `Hồ sơ lưu chiểu cần bổ sung thủ tục (Thư ký). Ghi chú: ${notes}` : 'Hồ sơ lưu chiểu cần bổ sung thủ tục theo yêu cầu của Thư ký.',
                 type: 'SUBMISSION',
                 referenceUrl: '/student/grades',
             }, 'reviewArchiveByAcademicAffairs:REVISION_REQUIRED');
         } else if (status === 'REJECTED') {
             await safeNotify({
                 userId: studentId,
-                title: 'Hồ sơ lưu chiểu bị từ chối (Giáo vụ)',
-                content: notes ? `Hồ sơ lưu chiểu bị từ chối (Giáo vụ). Ghi chú: ${notes}` : 'Hồ sơ lưu chiểu bị từ chối bởi Giáo vụ.',
+                title: 'Hồ sơ lưu chiểu bị từ chối (Thư ký)',
+                content: notes ? `Hồ sơ lưu chiểu bị từ chối (Thư ký). Ghi chú: ${notes}` : 'Hồ sơ lưu chiểu bị từ chối bởi Thư ký.',
                 type: 'SUBMISSION',
                 referenceUrl: '/student/grades',
             }, 'reviewArchiveByAcademicAffairs:REJECTED');
@@ -957,7 +957,7 @@ async function reviewArchiveByAcademicAffairs(input, options = {}) {
 }
 
 /**
- * Viện trưởng ký Giấy xác nhận hoàn thành đồ án tốt nghiệp (Clearance Certificate)
+ * Giám đốc chương trình ký Giấy xác nhận hoàn thành đồ án tốt nghiệp (Clearance Certificate)
  */
 async function signClearanceCertificateByInstituteDirector(input, options = {}) {
     const db = options.db || options.tx || prisma;
@@ -983,7 +983,7 @@ async function signClearanceCertificateByInstituteDirector(input, options = {}) 
         throw new WorkflowTransitionError(
             'FORBIDDEN',
             403,
-            'Người ký bắt buộc phải sở hữu quyền học thuật CLEARANCE_CERTIFICATE_SIGN (chức danh Viện trưởng). Tài khoản Admin kỹ thuật không có quyền này.',
+            'Người ký bắt buộc phải sở hữu quyền học thuật CLEARANCE_CERTIFICATE_SIGN (chức danh Giám đốc chương trình). Tài khoản Admin kỹ thuật không có quyền này.',
         );
     }
 
@@ -1066,7 +1066,7 @@ async function signClearanceCertificateByInstituteDirector(input, options = {}) 
             throw new WorkflowTransitionError(
                 'ACADEMIC_AFFAIRS_REVIEW_NOT_APPROVED',
                 409,
-                'Giáo vụ Viện chưa duyệt thủ tục hồ sơ lưu chiểu.',
+                'Thư ký chưa duyệt thủ tục hồ sơ lưu chiểu.',
             );
         }
 
@@ -1111,7 +1111,7 @@ async function signClearanceCertificateByInstituteDirector(input, options = {}) 
             entityId: archive.id,
             versionNumber: 1,
             signerId: directorUser.id,
-            signerRole: 'VIEN_TRUONG',
+            signerRole: 'GIAM_DOC_CHUONG_TRINH',
             action: 'SIGN_CLEARANCE_CERTIFICATE',
             actualPayload: certPayload,
             expectedPayloadHash: payloadHash,
@@ -1139,14 +1139,14 @@ async function signClearanceCertificateByInstituteDirector(input, options = {}) 
                     heading: 'KẾT LUẬN LƯU CHIỂU',
                     lines: [
                         'Sinh viên đã hoàn tất đầy đủ 4 hạng mục lưu chiểu số theo đúng quy định.',
-                        'Hồ sơ đã được GVHD phê duyệt chuyên môn và Giáo vụ Viện nghiệm thu thủ tục.',
+                        'Hồ sơ đã được GVHD phê duyệt chuyên môn và Thư ký nghiệm thu thủ tục.',
                         'Đủ điều kiện công nhận hoàn thành khóa luận tốt nghiệp.',
                     ],
                 },
             ],
             signatures: [
                 {
-                    roleLabel: 'Viện trưởng',
+                    roleLabel: 'Giám đốc chương trình',
                     signerName: directorUser.fullName,
                     signedAt: now,
                     payloadHash,
@@ -1186,7 +1186,7 @@ async function signClearanceCertificateByInstituteDirector(input, options = {}) 
             expectedStateVersion: registration.stateVersion || 0,
             targetStatus: 'COMPLETED',
             actorId: directorUser.id,
-            reason: 'Viện trưởng ký số Giấy xác nhận hoàn thành đồ án tốt nghiệp',
+            reason: 'Giám đốc chương trình ký số Giấy xác nhận hoàn thành đồ án tốt nghiệp',
             idempotencyKey: idempotencyKey || `archive-cert-sign-${registration.id}-${registration.stateVersion || 0}`,
         }, { tx, uploadService: options.uploadService });
 
@@ -1208,7 +1208,7 @@ async function signClearanceCertificateByInstituteDirector(input, options = {}) 
         await safeNotify({
             userId: _notifyStudentId,
             title: 'Giấy xác nhận hoàn thành đồ án tốt nghiệp đã được cấp',
-            content: `Chúc mừng bạn đã hoàn thành xuất sắc đồ án tốt nghiệp! Viện trưởng đã ký Giấy xác nhận hoàn thành số ${_certNumber}. Bạn có thể tải giấy xác nhận PDF chính thức ngay bây giờ.`,
+            content: `Chúc mừng bạn đã hoàn thành xuất sắc đồ án tốt nghiệp! Giám đốc chương trình đã ký Giấy xác nhận hoàn thành số ${_certNumber}. Bạn có thể tải giấy xác nhận PDF chính thức ngay bây giờ.`,
             type: 'APPROVAL',
             referenceUrl: '/student/grades',
         }, 'signClearanceCertificateByInstituteDirector');
@@ -1517,7 +1517,7 @@ async function getReconciledArchives(filters = {}, options = {}) {
 }
 
 /**
- * Mở lại / gia hạn cửa sổ nộp lưu chiểu sau mốc 15 ngày (chỉ VIEN_TRUONG / GIAO_VU).
+ * Mở lại / gia hạn cửa sổ nộp lưu chiểu sau mốc 15 ngày (chỉ GIAM_DOC_CHUONG_TRINH / THU_KY).
  */
 async function reopenArchiveWindow(input, options = {}) {
     const db = options.db || options.tx || prisma;

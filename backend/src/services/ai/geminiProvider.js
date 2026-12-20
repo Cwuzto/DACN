@@ -245,7 +245,7 @@ Quy tắc đối soát:
   "discrepancies": [
     "Mô tả sai lệch nếu có"
   ],
-  "academicAffairsGuidance": "Hướng dẫn cụ thể cho Giáo vụ Viện (Đạt để duyệt hoặc Yêu cầu SV nộp lại kèm lý do)"
+  "academicAffairsGuidance": "Hướng dẫn cụ thể cho Thư ký Viện (Đạt để duyệt hoặc Yêu cầu SV nộp lại kèm lý do)"
 }`;
 }
 

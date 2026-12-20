@@ -4,8 +4,8 @@
  * Verifies end-to-end browser behavior for 5 personas:
  * 1. STUDENT
  * 2. GVHD (Lecturer / Mentor)
- * 3. GIAO_VU (Academic Affairs Administrator)
- * 4. VIEN_TRUONG (Institute Director)
+ * 3. THU_KY (Academic Affairs Administrator)
+ * 4. GIAM_DOC_CHUONG_TRINH (Program Director)
  * 5. QUAN_TRI_VIEN (Technical System Administrator)
  *
  * Checks:
@@ -69,11 +69,11 @@ const mockGvhd = {
   hasOutlineCouncilAssignment: false,
 };
 
-const mockGiaoVu = {
-  id: 'usr-giaovu-1',
+const mockSecretary = {
+  id: 'usr-secretary-1',
   code: 'GVU001',
-  fullName: 'ThS. Giáo Vụ Học Vụ',
-  email: 'giaovu@tdmu.edu.vn',
+  fullName: 'ThS. Thư Ký Học Vụ',
+  email: 'secretary@tdmu.edu.vn',
   role: 'ADMIN',
   status: 'ACTIVE',
   permissions: [
@@ -84,6 +84,7 @@ const mockGiaoVu = {
     'ENROLLMENT_MANAGE',
     'MENTOR_ASSIGN',
     'MENTOR_ASSIGNMENT_ADJUST',
+    'PROJECT_ASSIGNMENT_PUBLISH',
     'VIEW_ALL_TOPICS',
     'TOPIC_REVIEW',
     'VIEW_PROJECT_OVERSIGHT',
@@ -103,14 +104,14 @@ const mockGiaoVu = {
   ],
 };
 
-const mockVienTruong = {
-  id: 'usr-vientruong-1',
+const mockProgramDirector = {
+  id: 'usr-program-director-1',
   code: 'VT001',
-  fullName: 'PGS.TS. Viện Trưởng',
-  email: 'vientruong@tdmu.edu.vn',
+  fullName: 'PGS.TS. Giám Đốc Chương Trình',
+  email: 'programdirector@tdmu.edu.vn',
   role: 'ADMIN',
   status: 'ACTIVE',
-  permissionGroups: ['VIEN_TRUONG'],
+  permissionGroups: ['GIAM_DOC_CHUONG_TRINH'],
   permissions: [
     'REPORT_VIEW',
     'VIEW_PROJECT_OVERSIGHT',
@@ -118,7 +119,6 @@ const mockVienTruong = {
     'DEFENSE_RESULT_APPROVE',
     'VIEW_RESULT_PUBLICATIONS',
     'RESULT_PUBLICATION_PUBLISH',
-    'PROJECT_ASSIGNMENT_PUBLISH',
     'VIEW_ACADEMIC_DELEGATIONS',
     'ACADEMIC_DELEGATION_MANAGE',
     'VIEW_DEFENSE_LOCK_LEDGER',
@@ -345,8 +345,8 @@ test.describe('Five-Persona RBAC & UI Matrix Tests', () => {
     await expect(page).not.toHaveURL(/\/lecturer\/institute/);
   });
 
-  test('3. GIAO_VU Persona: accesses academic coordination menus, cannot see user management or institute hub', async ({ page }) => {
-    await setupPersonaSession(page, mockGiaoVu);
+  test('3. THU_KY Persona: accesses academic coordination menus, cannot see user management or institute hub', async ({ page }) => {
+    await setupPersonaSession(page, mockSecretary);
 
     await page.goto('/admin/dashboard');
     await expect(page.locator('aside.sidebar')).toBeVisible();
@@ -371,14 +371,14 @@ test.describe('Five-Persona RBAC & UI Matrix Tests', () => {
     await expect(page).not.toHaveURL(/\/admin\/users/);
   });
 
-  test('4. VIEN_TRUONG Persona: displays Viện trưởng role, sees Điều hành học vụ and independent report/oversight menus, blocked from technical admin', async ({ page }) => {
-    await setupPersonaSession(page, mockVienTruong);
+  test('4. GIAM_DOC_CHUONG_TRINH Persona: displays Giám đốc chương trình role, sees Điều hành học vụ and independent report/oversight menus, blocked from technical admin', async ({ page }) => {
+    await setupPersonaSession(page, mockProgramDirector);
 
     await page.goto('/admin/dashboard');
     await expect(page.locator('aside.sidebar')).toBeVisible();
 
-    // Role display in topbar must show "Viện trưởng"
-    await expect(page.locator('.topbar-left:has-text("Viện trưởng")')).toBeVisible();
+    // Role display in topbar must show "Giám đốc chương trình"
+    await expect(page.locator('.topbar-left:has-text("Giám đốc chương trình")')).toBeVisible();
 
     // Verify executive / institute hub & independent oversight/report menus
     await expect(page.locator('aside.sidebar button.nav-item:has-text("Điều hành học vụ")')).toBeVisible();

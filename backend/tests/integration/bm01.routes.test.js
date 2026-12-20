@@ -225,7 +225,7 @@ describe('Integration - BM01 workflow routes', () => {
         const instituteUser = user(21, 'LECTURER');
         instituteUser.permissionGroups = [{
             permissionGroup: {
-                code: 'VIEN_TRUONG',
+                code: 'GIAM_DOC_CHUONG_TRINH',
                 permissions: [{ permission: { code: 'BM02_REVIEW' } }],
             },
         }];

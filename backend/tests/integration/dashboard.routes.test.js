@@ -206,7 +206,7 @@ describe('Integration - dashboard routes', () => {
                     permissionGroups: [{
                         permissionGroup: {
                             id: 5,
-                            code: 'GIAO_VU',
+                            code: 'THU_KY',
                             permissions: [{ permission: { code: 'REPORT_VIEW' } }],
                         },
                     }],

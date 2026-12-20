@@ -2249,7 +2249,7 @@ async function seedPhase2DefenseEvidenceAndPublications({ prisma, context, fixtu
           entityId: archive.id,
           versionNumber: 1,
           signerId: director.id,
-          signerRole: 'VIEN_TRUONG',
+          signerRole: 'GIAM_DOC_CHUONG_TRINH',
           action: 'SIGN_CLEARANCE_CERTIFICATE',
           signedAt: addDays(baseDate, -1),
           payloadHash: checksum({ certificateNumber, registrationId: fixture.id }),

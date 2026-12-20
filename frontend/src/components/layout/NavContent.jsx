@@ -3,21 +3,21 @@ import { RightOutlined } from '@ant-design/icons';
 import NavIcon from './NavIcon';
 import QuotaMeter from '../common/QuotaMeter';
 
-function getRoleTheme({ currentRole, isVienTruong, roleLabel }) {
-    if (isVienTruong) {
+function getRoleTheme({ currentRole, isProgramDirector, roleLabel }) {
+    if (isProgramDirector) {
         return {
             card: 'bg-gradient-to-br from-purple-50 via-white to-amber-50/70 border-purple-200/80 hover:border-purple-300',
             avatar: 'bg-gradient-to-br from-purple-600 to-amber-500',
             badge: 'bg-purple-100/90 text-purple-800',
-            label: 'Viện trưởng',
+            label: 'Giám đốc chương trình',
         };
     }
-    if (roleLabel === 'Giáo vụ') {
+    if (roleLabel === 'Thư ký') {
         return {
             card: 'bg-gradient-to-br from-sky-50 via-white to-blue-50/70 border-sky-200/80 hover:border-sky-300',
             avatar: 'bg-gradient-to-br from-sky-600 to-blue-600',
             badge: 'bg-sky-100/90 text-sky-800',
-            label: 'Giáo vụ',
+            label: 'Thư ký',
         };
     }
     if (currentRole === 'ADMIN') {
@@ -78,7 +78,7 @@ function NavContent({
     currentRole,
     initials,
     roleLabel,
-    isVienTruong,
+    isProgramDirector,
     showQuotaMeter,
     lecturerStudentCount,
     lecturerMaxQuota = 10,
@@ -137,7 +137,7 @@ function NavContent({
         }
     }, [visibleGroups]);
 
-    const roleTheme = getRoleTheme({ currentRole, isVienTruong, roleLabel });
+    const roleTheme = getRoleTheme({ currentRole, isProgramDirector, roleLabel });
 
     return (
         <div className="flex flex-col h-full bg-gradient-to-b from-slate-50/90 via-white to-teal-50/25 select-none">

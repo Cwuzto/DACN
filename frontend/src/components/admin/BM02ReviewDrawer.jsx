@@ -101,7 +101,7 @@ export default function BM02ReviewDrawer({
     const isAdvisorSigned = Boolean(verification?.advisor?.valid || submission?.advisorSignatureEventId);
     const isDepartmentSigned = Boolean(verification?.department?.valid || submission?.departmentSignatureEventId);
 
-    // Cho phép Viện trưởng/Phụ trách bộ môn ký Bộ môn + Phê duyệt trong 1 lần bấm khi đã có xác nhận SV & GVHD
+    // Cho phép Giám đốc chương trình/Phụ trách bộ môn ký Bộ môn + Phê duyệt trong 1 lần bấm khi đã có xác nhận SV & GVHD
     const canAutoDeptSignOnApprove = Boolean(
         selectedAction === 'APPROVE'
         && canDepartmentSign

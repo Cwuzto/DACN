@@ -39,7 +39,7 @@ beforeEach(() => {
     client = createAppQueryClient();
     client.setDefaultOptions({ queries: { retry: false, staleTime: 0 }, mutations: { retry: false } });
     useAuthStore.setState({
-        user: { id: 2, role: 'LECTURER', fullName: 'Viện trưởng', permissions: ['DEADLINE_EXTENSION_MANAGE', 'POST_DECISION_WITHDRAWAL_APPROVE'] },
+        user: { id: 2, role: 'LECTURER', fullName: 'Giám đốc chương trình', permissions: ['DEADLINE_EXTENSION_MANAGE', 'POST_DECISION_WITHDRAWAL_APPROVE'] },
         token: 'mock-jwt',
         isAuthenticated: true,
     });
@@ -92,7 +92,7 @@ test('DeadlineExtensionsTab renders KPIs and hides action buttons when canManage
     expect(screen.getByRole('button', { name: /Duyệt/i })).toBeTruthy();
 });
 
-test('PostDecisionWithdrawalsTab enforces RBAC between GIAO_VU and VIEN_TRUONG', async () => {
+test('PostDecisionWithdrawalsTab enforces RBAC between THU_KY and GIAM_DOC_CHUONG_TRINH', async () => {
     vi.spyOn(postDecisionWithdrawalService, 'getAll').mockResolvedValue({
         success: true,
         data: {

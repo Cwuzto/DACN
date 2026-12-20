@@ -156,6 +156,7 @@ function exportEligibleDefenseExcel(data) {
         MSSV: item?.studentCode || '',
         'Họ và tên': item?.fullName || '',
         Lớp: item?.className || '',
+        'Chương trình / Ngành': item?.department || item?.studentDepartment || item?.topicDepartment || '',
         'Tên đề tài chính thức': item?.effectiveTitle || '',
         'Giảng viên hướng dẫn': formatMentorFromItem(item),
     }));
@@ -166,6 +167,7 @@ function exportEligibleDefenseExcel(data) {
         { wch: 15 },
         { wch: 26 },
         { wch: 14 },
+        { wch: 28 },
         { wch: 52 },
         { wch: 26 },
     ];
@@ -353,6 +355,14 @@ export default function EligibleDefenseListModal({
                     </div>
                 </dl>
             </div>
+
+            {/* Hướng dẫn quy trình trình Trường ký */}
+            <Alert
+                type="info"
+                showIcon
+                title="Quy trình trình Trường ký Quyết định"
+                description="1. Xuất Excel danh sách (có cột Chương trình / Ngành) để ghép vào mẫu Word của Trường. 2. Trình Hiệu trưởng / Phó Hiệu trưởng ký đóng dấu. 3. Thư ký nhập Số QĐ và tải bản scan PDF đã ký tại mục Quyết định hành chính (Loại: QĐ danh sách SV đủ ĐK bảo vệ)."
+            />
 
             {/* Cụm nút hành động */}
             <div className="rounded-xl border border-[#E4E5E7] bg-white p-4 space-y-2.5">

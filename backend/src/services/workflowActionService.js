@@ -3,7 +3,7 @@
  * 
  * Tính toán danh sách allowedActions[] dựa trên:
  * - Trạng thái TopicRegistration và stateVersion
- * - Vai trò người dùng (STUDENT, LECTURER, ADMIN, VIEN_TRUONG)
+ * - Vai trò người dùng (STUDENT, LECTURER, ADMIN, GIAM_DOC_CHUONG_TRINH)
  * - Ràng buộc quyền hạn và xung đột lợi ích (INV-11, INV-20, INV-26, etc.)
  */
 
@@ -182,7 +182,7 @@ function computeAllowedActions(registration, user, options = {}) {
     }
 
     if (hasAnyCapability(user, [PERMISSIONS.ARCHIVE_ACADEMIC_AFFAIRS_REVIEW, PERMISSIONS.FINAL_DOCUMENT_REVIEW])) {
-        // Nghiệm thu lưu chiểu cấp Viện / Giáo vụ
+        // Nghiệm thu lưu chiểu cấp Viện / Thư ký
         if (['DEFENDED', 'COMPLETED'].includes(status) && registration.archive) {
             actions.add('REVIEW_ARCHIVE');
         }

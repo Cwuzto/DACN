@@ -81,8 +81,8 @@ function isPrivilegedActor(actor) {
   }
   const groups = Array.isArray(actor.permissionGroups) ? actor.permissionGroups : [];
   return (
-    groups.includes('GIAO_VU') ||
-    groups.includes('VIEN_TRUONG') ||
+    groups.includes('THU_KY') ||
+    groups.includes('GIAM_DOC_CHUONG_TRINH') ||
     groups.includes('QUAN_TRI_VIEN') ||
     groups.includes('ADMIN_GROUP')
   );

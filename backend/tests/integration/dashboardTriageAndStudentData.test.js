@@ -104,7 +104,7 @@ describe('Integration - Dashboard Student Data Contract & Triage Metric Queries'
         permissionGroups: [
             {
                 permissionGroup: {
-                    code: 'GIAO_VU',
+                    code: 'THU_KY',
                     permissions: [
                         { permission: { code: 'REPORT_VIEW' } },
                         { permission: { code: 'DASHBOARD_STATS_VIEW' } },
@@ -439,7 +439,7 @@ describe('Integration - Dashboard Student Data Contract & Triage Metric Queries'
                         permissionGroups: [
                             {
                                 permissionGroup: {
-                                    code: 'GIAO_VU',
+                                    code: 'THU_KY',
                                     permissions: [
                                         { permission: { code: 'REPORT_VIEW' } },
                                         { permission: { code: 'OUTLINE_COUNCIL_MANAGE' } },

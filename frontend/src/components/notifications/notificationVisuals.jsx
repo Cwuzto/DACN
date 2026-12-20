@@ -395,7 +395,7 @@ export const resolveNotificationTarget = (notification, userOrRole, maybeUser = 
 
     if (userRole === 'LECTURER') {
         const groupCodes = readGroupCodes(userObj);
-        const isInstituteOfficer = groupCodes.includes('VIEN_TRUONG') || groupCodes.includes('GIAO_VU');
+        const isInstituteOfficer = groupCodes.includes('GIAM_DOC_CHUONG_TRINH') || groupCodes.includes('THU_KY');
         if (
             isInstituteOfficer &&
             (

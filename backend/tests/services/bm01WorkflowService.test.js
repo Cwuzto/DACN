@@ -25,7 +25,7 @@ function dbFor(registration = baseRegistration, overrides = {}) {
                 department: 'Viện Công nghệ Số',
                 permissionGroups: [{
                     permissionGroup: {
-                        code: 'VIEN_TRUONG',
+                        code: 'GIAM_DOC_CHUONG_TRINH',
                         permissions: [{ permission: { code: 'OUTLINE_REVIEW' } }],
                     },
                 }],

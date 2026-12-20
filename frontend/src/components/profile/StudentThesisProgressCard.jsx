@@ -219,7 +219,7 @@ function StudentThesisProgressCard({ user, scope }) {
                                     },
                                     {
                                         title: '2. Giao đề tài',
-                                        description: 'QĐ Viện trưởng',
+                                        description: 'QĐ giao đề tài',
                                     },
                                     {
                                         title: '3. Theo dõi tiến độ',

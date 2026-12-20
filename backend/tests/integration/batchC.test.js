@@ -56,13 +56,15 @@ const buildUser = ({ id, role, groupCode, permissions }) => ({
 
 const groupPerms = (code) => DEFAULT_GROUPS.find((g) => g.code === code)?.permissions || [];
 
-const DEAN_USER = buildUser({ id: 2, role: 'LECTURER', groupCode: 'VIEN_TRUONG', permissions: groupPerms('VIEN_TRUONG') });
+const DEAN_USER = buildUser({ id: 2, role: 'LECTURER', groupCode: 'GIAM_DOC_CHUONG_TRINH', permissions: groupPerms('GIAM_DOC_CHUONG_TRINH') });
+const SECRETARY_USER = buildUser({ id: 3, role: 'LECTURER', groupCode: 'THU_KY', permissions: groupPerms('THU_KY') });
 
 describe('Batch C — Auto decision number, Signed PDF, Room/Slot conflict, Score discrepancy & RBAC', () => {
     beforeEach(() => {
         jest.clearAllMocks();
         prisma.user.findUnique.mockImplementation(({ where }) => {
             if (where?.id === DEAN_USER.id) return Promise.resolve(DEAN_USER);
+            if (where?.id === SECRETARY_USER.id) return Promise.resolve(SECRETARY_USER);
             return Promise.resolve(null);
         });
     });
@@ -96,19 +98,21 @@ describe('Batch C — Auto decision number, Signed PDF, Room/Slot conflict, Scor
             ...data,
             semester: { id: 1, code: 'HK1-2627', name: 'HK1 2026-2027' },
             council: null,
-            issuedBy: { id: DEAN_USER.id, fullName: DEAN_USER.fullName, code: DEAN_USER.code },
+            issuedBy: { id: SECRETARY_USER.id, fullName: SECRETARY_USER.fullName, code: SECRETARY_USER.code },
             revokedBy: null,
             signedPdfAsset: null,
         }));
 
         const res = await request(app)
             .post('/api/administrative-decisions')
-            .set('Authorization', `Bearer ${makeToken(DEAN_USER)}`)
+            .set('Authorization', `Bearer ${makeToken(SECRETARY_USER)}`)
             .send({
                 semesterId: 1,
                 decisionType: 'GRADUATION_RESULT_RECOGNITION',
                 title: 'Về việc công nhận kết quả tốt nghiệp đợt HK1',
                 signedDate: '2026-12-19T00:00:00.000Z',
+                signerName: 'TS. Nguyễn Văn Hiệu Trưởng',
+                signerTitle: 'HIỆU TRƯỞNG',
             });
 
         expect(res.status).toBe(201);
@@ -125,8 +129,8 @@ describe('Batch C — Auto decision number, Signed PDF, Room/Slot conflict, Scor
             id: 'asset-pdf-1',
             status: 'ACTIVE',
             bucket: 'HOC_VU',
-            ownerUserId: DEAN_USER.id,
-            uploadedById: DEAN_USER.id,
+            ownerUserId: SECRETARY_USER.id,
+            uploadedById: SECRETARY_USER.id,
             documentType: 'ASSIGNMENT_DECISION',
         });
         prisma.administrativeDecision.update.mockResolvedValue({
@@ -144,7 +148,7 @@ describe('Batch C — Auto decision number, Signed PDF, Room/Slot conflict, Scor
 
         const res = await request(app)
             .post('/api/administrative-decisions/50/signed-pdf')
-            .set('Authorization', `Bearer ${makeToken(DEAN_USER)}`)
+            .set('Authorization', `Bearer ${makeToken(SECRETARY_USER)}`)
             .send({ assetId: 'asset-pdf-1' });
 
         expect(res.status).toBe(200);
@@ -207,7 +211,7 @@ describe('Batch C — Auto decision number, Signed PDF, Room/Slot conflict, Scor
 
         const res = await request(app)
             .post('/api/administrative-decisions/51/signed-pdf')
-            .set('Authorization', `Bearer ${makeToken(DEAN_USER)}`)
+            .set('Authorization', `Bearer ${makeToken(SECRETARY_USER)}`)
             .send({ assetId: 'asset-pdf-1' });
 
         expect(res.status).toBe(409);
@@ -227,19 +231,22 @@ describe('Batch C — Auto decision number, Signed PDF, Room/Slot conflict, Scor
         ).rejects.toMatchObject({ statusCode: 403, code: 'FORBIDDEN' });
     });
 
-    it('RBAC alignment: GIAO_VU has oversight/directory/defense view without final VIEN_TRUONG approvals', () => {
-        const giaoVuPerms = groupPerms('GIAO_VU');
-        const deanPerms = groupPerms('VIEN_TRUONG');
+    it('RBAC alignment: THU_KY has oversight/directory/defense view without final GIAM_DOC_CHUONG_TRINH approvals', () => {
+        const secretaryPerms = groupPerms('THU_KY');
+        const deanPerms = groupPerms('GIAM_DOC_CHUONG_TRINH');
 
-        expect(giaoVuPerms).toEqual(expect.arrayContaining([
+        expect(secretaryPerms).toEqual(expect.arrayContaining([
             'VIEW_PROJECT_OVERSIGHT',
             'LECTURER_DIRECTORY_VIEW',
             'DEFENSE_SCORE_VIEW',
+            'ADMINISTRATIVE_DECISION_ISSUE',
+            'PROJECT_ASSIGNMENT_PUBLISH',
         ]));
-        expect(giaoVuPerms).not.toContain('ADMINISTRATIVE_DECISION_ISSUE');
-        expect(giaoVuPerms).not.toContain('GRADE_APPEAL_DECIDE');
-        expect(giaoVuPerms).not.toContain('POST_DECISION_WITHDRAWAL_APPROVE');
+        expect(secretaryPerms).not.toContain('GRADE_APPEAL_DECIDE');
+        expect(secretaryPerms).not.toContain('POST_DECISION_WITHDRAWAL_APPROVE');
         expect(deanPerms).toContain('VIEW_PROJECT_OVERSIGHT');
+        expect(deanPerms).not.toContain('ADMINISTRATIVE_DECISION_ISSUE');
+        expect(deanPerms).not.toContain('PROJECT_ASSIGNMENT_PUBLISH');
     });
 });
 

@@ -11,6 +11,8 @@ const {
 } = require('../constants/permissions');
 const { clearAuthCache } = require('../middlewares/auth');
 const { normalizePermissionCode } = require('../auth/permissionCatalog');
+const { normalizeLecturerDepartment } = require('../constants/academicUnits');
+const { closeUserConnections } = require('./realtimeNotificationHub');
 const {
   assertPermissionMutationAuthority,
   invalidatePermissions,
@@ -27,15 +29,66 @@ const listPermissions = async () =>
     orderBy: [{ module: 'asc' }, { code: 'asc' }],
   });
 
-const ACADEMIC_GROUP_CODES = ['VIEN_TRUONG', 'GVHD', 'GIAO_VU'];
+const ACADEMIC_GROUP_CODES = ['GIAM_DOC_CHUONG_TRINH', 'GVHD', 'THU_KY'];
 
-const countActiveVienTruong = async (db = prisma) => {
+const normalizeDept = (v) => String(v || '').trim().replace(/\s+/g, ' ').toLowerCase();
+const canonicalizeDeptForComparison = (v) => {
+  const normalizedLecturerDept = normalizeLecturerDepartment(v);
+  return normalizeDept(normalizedLecturerDept || v);
+};
+
+const assertUniqueProgramDirectorPerDepartment = async (
+  tx,
+  { userId, department, willBeProgramDirector },
+) => {
+  if (!willBeProgramDirector) return;
+
+  const trimmedDept = String(department || '').trim();
+  if (!trimmedDept) {
+    const error = new Error(
+      'Tài khoản Giám đốc chương trình bắt buộc phải có Chương trình / Ngành phụ trách.',
+    );
+    error.statusCode = 400;
+    error.code = 'PROGRAM_DIRECTOR_DEPARTMENT_REQUIRED';
+    throw error;
+  }
+
+  const targetNorm = canonicalizeDeptForComparison(trimmedDept);
+  if (typeof tx?.user?.findMany !== 'function') return;
+
+  const existingDirectors = await tx.user.findMany({
+    where: {
+      isActive: true,
+      id: { not: userId },
+      permissionGroups: {
+        some: {
+          permissionGroup: { code: 'GIAM_DOC_CHUONG_TRINH' },
+        },
+      },
+    },
+    select: { id: true, fullName: true, code: true, department: true },
+  });
+
+  const conflict = (existingDirectors || []).find(
+    (director) => canonicalizeDeptForComparison(director.department) === targetNorm,
+  );
+  if (conflict) {
+    const error = new Error(
+      `Chương trình "${trimmedDept}" đã có Giám đốc chương trình là ${conflict.fullName}${conflict.code ? ` (${conflict.code})` : ''}. Mỗi chương trình chỉ được tối đa 1 Giám đốc chương trình.`,
+    );
+    error.statusCode = 409;
+    error.code = 'DUPLICATE_PROGRAM_DIRECTOR_FOR_DEPARTMENT';
+    throw error;
+  }
+};
+
+const countActiveProgramDirector = async (db = prisma) => {
   if (typeof db.user?.count === 'function') {
     return db.user.count({
       where: {
         permissionGroups: {
           some: {
-            permissionGroup: { code: 'VIEN_TRUONG' },
+            permissionGroup: { code: 'GIAM_DOC_CHUONG_TRINH' },
           },
         },
       },
@@ -44,23 +97,23 @@ const countActiveVienTruong = async (db = prisma) => {
   return 1;
 };
 
-const enrichGroupsWithActorCapabilities = (groups, actor, activeVienTruongCount) => {
+const enrichGroupsWithActorCapabilities = (groups, actor, activeProgramDirectorCount) => {
   const actorPermissions = actor?.permissions || [];
   const hasAcademicAuthority = actorPermissions.includes('PERMISSION_ASSIGN_ACADEMIC');
   const hasTechnicalAuthority = actorPermissions.includes('PERMISSION_GROUP_MANAGE');
-  const canBootstrapVienTruong = hasTechnicalAuthority && activeVienTruongCount === 0;
+  const canBootstrapProgramDirector = hasTechnicalAuthority && activeProgramDirectorCount === 0;
 
   const enriched = (groups || []).map((group) => {
     let canAssign = false;
     let canRemove = false;
 
-    if (group.code === 'VIEN_TRUONG') {
-      canAssign = hasAcademicAuthority || canBootstrapVienTruong;
+    if (group.code === 'GIAM_DOC_CHUONG_TRINH') {
+      canAssign = hasAcademicAuthority || canBootstrapProgramDirector;
       canRemove = hasAcademicAuthority;
     } else if (group.code === 'GVHD') {
       canAssign = hasAcademicAuthority;
       canRemove = hasAcademicAuthority || hasTechnicalAuthority;
-    } else if (group.code === 'GIAO_VU') {
+    } else if (group.code === 'THU_KY') {
       canAssign = hasAcademicAuthority;
       canRemove = hasAcademicAuthority;
     } else {
@@ -84,8 +137,8 @@ const enrichGroupsWithActorCapabilities = (groups, actor, activeVienTruongCount)
   return {
     groups: enriched,
     meta: {
-      canBootstrapVienTruong,
-      activeVienTruongCount,
+      canBootstrapProgramDirector,
+      activeProgramDirectorCount,
       hasAcademicAuthority,
       hasTechnicalAuthority,
     },
@@ -103,8 +156,8 @@ const listGroups = async (actor = null) => {
     return groups;
   }
 
-  const activeVienTruongCount = await countActiveVienTruong(prisma);
-  return enrichGroupsWithActorCapabilities(groups, actor, activeVienTruongCount);
+  const activeProgramDirectorCount = await countActiveProgramDirector(prisma);
+  return enrichGroupsWithActorCapabilities(groups, actor, activeProgramDirectorCount);
 };
 
 const getGroupById = async (id) =>
@@ -318,10 +371,17 @@ const setUserGroups = async (userId, groupIds, actor) => {
 
     const actorPermissions = actor?.permissions || [];
     const hasAcademicAuthority = actorPermissions.includes('PERMISSION_ASSIGN_ACADEMIC');
-    let allowVienTruongBootstrap = false;
-    if (addedGroupCodes.includes('VIEN_TRUONG') && !hasAcademicAuthority && targetUser.role === 'LECTURER') {
-      const activeVienTruongCount = await countActiveVienTruong(tx);
-      allowVienTruongBootstrap = activeVienTruongCount === 0;
+    const hasTechnicalAuthority = actorPermissions.includes('PERMISSION_GROUP_MANAGE');
+    const actorGroupCodes = Array.isArray(actor?.permissionGroupCodes)
+      ? actor.permissionGroupCodes
+      : (actor?.permissionGroups || [])
+        .map((g) => g?.permissionGroup?.code || g?.code)
+        .filter(Boolean);
+
+    let allowProgramDirectorBootstrap = false;
+    if (addedGroupCodes.includes('GIAM_DOC_CHUONG_TRINH') && !hasAcademicAuthority && targetUser.role === 'LECTURER') {
+      const activeProgramDirectorCount = await countActiveProgramDirector(tx);
+      allowProgramDirectorBootstrap = activeProgramDirectorCount === 0;
     }
 
     assertPermissionMutationAuthority({
@@ -331,9 +391,56 @@ const setUserGroups = async (userId, groupIds, actor) => {
       targetGroups: [...currentGroups, ...selectedGroups],
       addedGroupCodes,
       removedGroupCodes,
-      allowVienTruongBootstrap,
+      allowProgramDirectorBootstrap,
       isUserGroupAssignment: true,
     });
+
+    const assignsAcademicGroup = selectedGroupCodes.some((code) => ACADEMIC_GROUP_CODES.includes(code));
+    if (assignsAcademicGroup && targetUser.role !== 'LECTURER') {
+      const error = new Error(
+        'Chỉ tài khoản Giảng viên (LECTURER) mới được gán các nhóm quyền học thuật / học vụ (GVHD, Giám đốc chương trình, Thư ký).',
+      );
+      error.statusCode = 400;
+      error.code = 'ACADEMIC_GROUP_REQUIRES_LECTURER_ROLE';
+      throw error;
+    }
+
+    const actorIsProgramDirector = actorGroupCodes.includes('GIAM_DOC_CHUONG_TRINH')
+      || (hasAcademicAuthority && !hasTechnicalAuthority);
+    if (
+      currentGroupCodes.includes('GIAM_DOC_CHUONG_TRINH')
+      && actorIsProgramDirector
+      && !allowProgramDirectorBootstrap
+      && actor?.id
+      && userIdInt !== actor.id
+    ) {
+      const error = new Error(
+        'Giám đốc chương trình không được phép sửa hoặc gỡ nhóm quyền của một Giám đốc chương trình khác.',
+      );
+      error.statusCode = 403;
+      error.code = 'CANNOT_MODIFY_PEER_PROGRAM_DIRECTOR';
+      throw error;
+    }
+
+    if (
+      selectedGroupCodes.includes('THU_KY')
+      && (selectedGroupCodes.includes('GVHD') || selectedGroupCodes.includes('GIAM_DOC_CHUONG_TRINH'))
+    ) {
+      const error = new Error(
+        'Tài khoản Thư ký không được kiêm nhiệm Giảng viên hướng dẫn hoặc Giám đốc chương trình. Vui lòng tạo tài khoản riêng cho Thư ký.',
+      );
+      error.statusCode = 400;
+      error.code = 'SECRETARY_CANNOT_BE_MENTOR_OR_DIRECTOR';
+      throw error;
+    }
+
+    if (selectedGroupCodes.includes('GIAM_DOC_CHUONG_TRINH')) {
+      await assertUniqueProgramDirectorPerDepartment(tx, {
+        userId: userIdInt,
+        department: targetUser.department,
+        willBeProgramDirector: true,
+      });
+    }
 
     await tx.userPermissionGroup.deleteMany({ where: { userId: userIdInt } });
     if (groupIdsInt.length) {
@@ -343,9 +450,29 @@ const setUserGroups = async (userId, groupIds, actor) => {
     }
 
     await invalidatePermissions({ userIds: [userIdInt], actor, reason: 'SET_USER_PERMISSION_GROUPS', tx });
-  });
+    return {
+      addedGroupCodes,
+      removedGroupCodes,
+      department: targetUser.department || null,
+    };
+  }, { isolationLevel: 'Serializable' });
   clearAuthCache(userIdInt);
-  await auditLog(actor?.id, 'SET_USER_PERMISSION_GROUPS', 'User', userIdInt, { groupIds: groupIdsInt }, getRequestIp(actor));
+  if (typeof closeUserConnections === 'function') {
+    closeUserConnections(userIdInt, 4001, 'Permissions updated');
+  }
+  await auditLog(
+    actor?.id,
+    'SET_USER_PERMISSION_GROUPS',
+    'User',
+    userIdInt,
+    {
+      groupIds: groupIdsInt,
+      addedGroupCodes: result?.addedGroupCodes || [],
+      removedGroupCodes: result?.removedGroupCodes || [],
+      department: result?.department || null,
+    },
+    getRequestIp(actor),
+  );
   return result;
 };
 
@@ -672,4 +799,5 @@ module.exports = {
   seedPermissionCatalog,
   getPermissionMatrix,
   bulkUpdatePermissionMatrix,
+  assertUniqueProgramDirectorPerDepartment,
 };

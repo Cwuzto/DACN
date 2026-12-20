@@ -153,8 +153,8 @@ export default function SimulatedDocumentViewer({
                         </div>
 
                         <div className="text-center flex flex-col items-center">
-                            <div className="font-bold uppercase text-slate-900">{doc.signerRole || 'KT. VIỆN TRƯỞNG'}</div>
-                            <div className="text-slate-500 text-[11px] mb-2">{doc.signerDelegate || 'PHÓ VIỆN TRƯỞNG'}</div>
+                            <div className="font-bold uppercase text-slate-900">{doc.signerRole || 'KT. HIỆU TRƯỞNG'}</div>
+                            <div className="text-slate-500 text-[11px] mb-2">{doc.signerDelegate || 'PHÓ HIỆU TRƯỞNG'}</div>
 
                             {/* Digital Signature Seal */}
                             <div className="border border-rose-300 bg-rose-50/80 text-rose-800 px-3 py-1.5 rounded text-[10.5px] font-mono text-left my-2 shadow-xs">

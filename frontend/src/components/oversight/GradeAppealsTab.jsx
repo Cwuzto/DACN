@@ -29,7 +29,7 @@ const { TextArea } = Input;
 
 const STATUS_META = {
     PENDING: { color: 'gold', label: 'Chờ thẩm định' },
-    UNDER_REVIEW: { color: 'processing', label: 'Đã thẩm định / Chờ Viện trưởng' },
+    UNDER_REVIEW: { color: 'processing', label: 'Đã thẩm định / Chờ Giám đốc chương trình' },
     APPROVED_REGRADE: { color: 'purple', label: 'Đã mở khóa chấm lại' },
     RESOLVED: { color: 'green', label: 'Đã hoàn tất phúc khảo' },
     REJECTED: { color: 'red', label: 'Đã bác đơn' },
@@ -170,7 +170,7 @@ export default function GradeAppealsTab({
                     <div className="text-slate-700 line-clamp-2">{record.reason}</div>
                     {record.academicAffairsNote && (
                         <div className="text-sky-700 bg-sky-50 border border-sky-200 rounded px-2 py-0.5">
-                            Giáo vụ: {record.academicAffairsNote}
+                            Thư ký: {record.academicAffairsNote}
                         </div>
                     )}
                 </div>
@@ -235,7 +235,7 @@ export default function GradeAppealsTab({
                     <div className="text-2xl font-bold text-amber-900 tabular-nums mt-1">{summary.pending}</div>
                 </div>
                 <div className="rounded-xl border border-sky-200 bg-sky-50/70 p-3.5">
-                    <div className="text-xs font-medium text-sky-800">Chờ Viện trưởng quyết định</div>
+                    <div className="text-xs font-medium text-sky-800">Chờ Giám đốc chương trình quyết định</div>
                     <div className="text-2xl font-bold text-sky-900 tabular-nums mt-1">{summary.underReview}</div>
                 </div>
                 <div className="rounded-xl border border-purple-200 bg-purple-50/70 p-3.5">
@@ -295,7 +295,7 @@ export default function GradeAppealsTab({
                     modalState.mode === 'REVIEW'
                         ? 'Thẩm định hồ sơ phúc khảo điểm'
                         : modalState.mode === 'DECIDE'
-                            ? 'Viện trưởng quyết định phúc khảo điểm'
+                            ? 'Giám đốc chương trình quyết định phúc khảo điểm'
                             : 'Hoàn tất kết quả phúc khảo điểm'
                 }
                 onCancel={() => !submitting && setModalState({ open: false, mode: null, record: null })}
@@ -318,7 +318,7 @@ export default function GradeAppealsTab({
                         {modalState.mode === 'REVIEW' && (
                             <Form.Item
                                 name="note"
-                                label="Nội dung thẩm định của Giáo vụ"
+                                label="Nội dung thẩm định của Thư ký"
                                 rules={[{ required: true, min: 5, message: 'Tối thiểu 5 ký tự' }]}
                             >
                                 <TextArea rows={3} placeholder="Xác nhận điều kiện thời hạn, minh chứng..." maxLength={500} showCount />

@@ -45,7 +45,7 @@ const STATUS_LABELS = {
 const ROLE_LABEL_MAP = {
     STUDENT: 'Sinh viên',
     LECTURER: 'Giảng viên',
-    ADMIN: 'Giáo vụ',
+    ADMIN: 'Thư ký',
     DEPARTMENT_HEAD: 'Trưởng bộ môn',
 };
 

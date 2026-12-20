@@ -118,16 +118,16 @@ describe('ragService.js - Academic Knowledge RAG Engine', () => {
     it('should handle user object with role and permissionGroups', () => {
       const studentUser = { role: 'STUDENT' };
       const lecturerUser = { role: 'LECTURER' };
-      const giaoVuUser = { role: 'LECTURER', permissionGroups: ['GIAO_VU'] };
+      const secretaryUser = { role: 'LECTURER', permissionGroups: ['THU_KY'] };
       const oversightUser = { role: 'LECTURER', permissions: ['PROJECT_OVERSIGHT_MANAGE'] };
-      const vienTruongUser = { role: 'LECTURER', permissionGroups: ['VIEN_TRUONG'] };
+      const programDirectorUser = { role: 'LECTURER', permissionGroups: ['GIAM_DOC_CHUONG_TRINH'] };
       const adminWithoutPerms = { role: 'ADMIN', permissions: [], permissionGroups: [] };
 
       expect(ragService.filterChunksByRole(sampleChunks, studentUser).map((c) => c.id)).toEqual(['s1', 's2']);
       expect(ragService.filterChunksByRole(sampleChunks, lecturerUser).map((c) => c.id)).toEqual(['s1', 's2', 'l1', 'l2']);
-      expect(ragService.filterChunksByRole(sampleChunks, giaoVuUser).map((c) => c.id)).toEqual(['s1', 's2', 'l1', 'l2', 'a1', 'a2']);
+      expect(ragService.filterChunksByRole(sampleChunks, secretaryUser).map((c) => c.id)).toEqual(['s1', 's2', 'l1', 'l2', 'a1', 'a2']);
       expect(ragService.filterChunksByRole(sampleChunks, oversightUser).map((c) => c.id)).toEqual(['s1', 's2', 'l1', 'l2', 'a1', 'a2']);
-      expect(ragService.filterChunksByRole(sampleChunks, vienTruongUser).map((c) => c.id)).toEqual(['s1', 's2', 'l1', 'l2', 'a1', 'a2']);
+      expect(ragService.filterChunksByRole(sampleChunks, programDirectorUser).map((c) => c.id)).toEqual(['s1', 's2', 'l1', 'l2', 'a1', 'a2']);
       expect(ragService.filterChunksByRole(sampleChunks, adminWithoutPerms).map((c) => c.id)).toEqual(['s1', 's2']);
     });
 

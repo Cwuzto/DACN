@@ -3,8 +3,8 @@ const { normalizePermissionCode } = require('./permissionCatalog');
 
 const GLOBAL_REPORT_GROUP_CODES = new Set([
     'QUAN_TRI_VIEN',
-    'GIAO_VU',
-    'VIEN_TRUONG',
+    'THU_KY',
+    'GIAM_DOC_CHUONG_TRINH',
 ]);
 
 const normalizeDepartment = (dept) => {

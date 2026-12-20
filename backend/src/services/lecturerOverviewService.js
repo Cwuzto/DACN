@@ -623,7 +623,7 @@ async function buildMentorOverview({ actorId, semesterId, semester = null, now =
 }
 
 /**
- * Hợp nhất dữ liệu GVHD và hàng đợi Viện trưởng có kiểm tra quyền + scope.
+ * Hợp nhất dữ liệu GVHD và hàng đợi Giám đốc chương trình có kiểm tra quyền + scope.
  */
 async function buildUnifiedLecturerOverview({ actor, semesterId, semester = null, now = new Date(), db = prisma }) {
     const { buildInstituteAttention, sortAndDedupeAttentionItems } = require('./instituteAttentionSource');

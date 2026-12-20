@@ -17,7 +17,7 @@ router.put('/:id', authenticate, authorizePermission(PERMISSIONS.SEMESTER_MANAGE
 router.patch(
     '/:id/registration-toggle',
     authenticate,
-    authorizePermission(PERMISSIONS.SEMESTER_MANAGE, PERMISSIONS.PROJECT_ASSIGNMENT_PUBLISH),
+    authorizePermission(PERMISSIONS.SEMESTER_MANAGE),
     semesterController.toggleSemesterRegistration
 );
 router.post(
@@ -35,7 +35,7 @@ router.post(
 router.post(
     ['/decisions/:decisionId/amendments', '/:id/decisions/amendments'],
     authenticate,
-    authorizePermission(PERMISSIONS.PROJECT_ASSIGNMENT_PUBLISH, PERMISSIONS.DECISION_AMENDMENT_SIGN),
+    authorizePermission(PERMISSIONS.DECISION_AMENDMENT_SIGN),
     [
         (req, res, next) => {
             if (!req.params.decisionId && req.params.id) {

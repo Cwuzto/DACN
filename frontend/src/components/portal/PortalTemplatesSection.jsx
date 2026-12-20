@@ -88,7 +88,7 @@ export default function PortalTemplatesSection({
                             Chưa có biểu mẫu nào được công bố
                         </h3>
                         <p className="mt-1.5 text-[14px] text-slate-500 max-w-md mx-auto">
-                            Các biểu mẫu học vụ chính thức đang được rà soát và cập nhật cho học kỳ hiện tại. Vui lòng quay lại sau hoặc liên hệ Giáo vụ Viện.
+                            Các biểu mẫu học vụ chính thức đang được rà soát và cập nhật cho học kỳ hiện tại. Vui lòng quay lại sau hoặc liên hệ Thư ký Viện.
                         </p>
                     </div>
                 ) : (

@@ -80,7 +80,7 @@ describe('LecturerStudentsPage and TopicApprovalPage navigation', () => {
         });
 
         renderLecturerApp(['/lecturer/students'], {
-            permissionGroups: ['GVHD', 'VIEN_TRUONG'],
+            permissionGroups: ['GVHD', 'GIAM_DOC_CHUONG_TRINH'],
         });
 
         expect(await screen.findByText('Nguyễn Văn A')).toBeInTheDocument();

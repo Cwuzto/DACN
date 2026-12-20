@@ -68,7 +68,7 @@ function sortAndDedupeAttentionItems(items = []) {
 }
 
 /**
- * Tổng hợp các đầu việc cần xử lý thuộc thẩm quyền Viện trưởng (có kiểm tra capability + scope).
+ * Tổng hợp các đầu việc cần xử lý thuộc thẩm quyền Giám đốc chương trình (có kiểm tra capability + scope).
  */
 async function buildInstituteAttention({ actor, semesterId, now = new Date(), db = prisma }) {
     if (!actor || !actor.id) return [];

@@ -11,9 +11,9 @@ const DEFAULT_PAGE_SIZE = 20;
 const MAX_PAGE_SIZE = 50;
 
 const GLOBAL_INSTITUTE_GROUP_CODES = new Set([
-    'VIEN_TRUONG',
+    'GIAM_DOC_CHUONG_TRINH',
     'INSTITUTE_DIRECTOR',
-    'GIAO_VU',
+    'THU_KY',
     'QUAN_TRI_VIEN',
 ]);
 

@@ -120,6 +120,26 @@ export const useDeleteDraftTopicDecisionMutation = () => {
     });
 };
 
+export const useAttachTopicDecisionSignedPdfMutation = () => {
+    const client = useQueryClient();
+    return useMutation({
+        mutationFn: async ({ decisionId, id, assetId, fileUrl, fileName }) => {
+            const targetId = decisionId ?? id;
+            return requireSuccess(
+                await api.post(`/topic-decisions/${targetId}/signed-pdf`, {
+                    ...(assetId ? { assetId } : {}),
+                    ...(fileUrl ? { fileUrl } : {}),
+                    ...(fileName ? { fileName } : {}),
+                }),
+            ).data;
+        },
+        onSuccess: async (data, variables) => {
+            const targetId = data?.id ?? variables?.decisionId ?? variables?.id ?? null;
+            await invalidateDecisionRelatedQueries(client, targetId);
+        },
+    });
+};
+
 export const usePublishTopicDecisionMutation = () => {
     const client = useQueryClient();
     return useMutation({

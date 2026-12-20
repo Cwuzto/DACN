@@ -21,18 +21,18 @@ export function getRoleHomePath(userOrRole) {
 export function isInstituteDirector(user) {
     if (!user) return false;
     const groupCodes = readGroupCodes(user);
-    return groupCodes.includes('VIEN_TRUONG');
+    return groupCodes.includes('GIAM_DOC_CHUONG_TRINH');
 }
 
 export function getUserDisplayRole(userOrRole) {
     if (!userOrRole) return '';
     if (typeof userOrRole === 'object') {
         const groupCodes = readGroupCodes(userOrRole);
-        if (groupCodes.includes('VIEN_TRUONG')) {
-            return 'Viện trưởng';
+        if (groupCodes.includes('GIAM_DOC_CHUONG_TRINH')) {
+            return 'Giám đốc chương trình';
         }
-        if (groupCodes.includes('GIAO_VU')) {
-            return 'Giáo vụ';
+        if (groupCodes.includes('THU_KY')) {
+            return 'Thư ký';
         }
     }
     const role = readRole(userOrRole);

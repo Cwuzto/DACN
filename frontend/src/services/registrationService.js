@@ -204,6 +204,18 @@ const registrationService = {
         }
     },
 
+    attachTopicDecisionSignedPdf: async (decisionId, { assetId, fileUrl, fileName } = {}) => {
+        try {
+            return await api.post(`/topic-decisions/${decisionId}/signed-pdf`, {
+                ...(assetId ? { assetId } : {}),
+                ...(fileUrl ? { fileUrl } : {}),
+                ...(fileName ? { fileName } : {}),
+            });
+        } catch (error) {
+            throw wrapServiceError(error, 'Đã xảy ra lỗi khi đính kèm bản scan PDF Quyết định giao đề tài');
+        }
+    },
+
     reviewBM02: async (registrationId, data) => {
         try {
             return await api.post(`/registrations/bm02/${registrationId}/review`, data, idempotencyConfig());

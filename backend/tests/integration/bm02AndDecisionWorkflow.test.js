@@ -145,7 +145,7 @@ function buildUser({ id, role, permissions = [] }) {
         isActive: true,
         permissionGroups: permissions.length === 0 ? [] : [{
             permissionGroup: {
-                code: permissions.includes('BM02_REVIEW') ? 'VIEN_TRUONG' : `GROUP_${role}`,
+                code: permissions.includes('BM02_REVIEW') ? 'GIAM_DOC_CHUONG_TRINH' : `GROUP_${role}`,
                 permissions: permissions.map((code) => ({ permission: { code } })),
             },
         }],

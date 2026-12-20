@@ -44,14 +44,14 @@ const mockGvhd = {
   ],
 };
 
-const mockVienTruong = {
-  id: 'usr-vientruong-1',
+const mockProgramDirector = {
+  id: 'usr-program-director-1',
   code: 'VT001',
-  fullName: 'PGS.TS. Viện Trưởng',
-  email: 'vientruong@tdmu.edu.vn',
+  fullName: 'PGS.TS. Giám Đốc Chương Trình',
+  email: 'programdirector@tdmu.edu.vn',
   role: 'LECTURER',
   status: 'ACTIVE',
-  permissionGroups: ['VIEN_TRUONG'],
+  permissionGroups: ['GIAM_DOC_CHUONG_TRINH'],
   permissions: [
     'VIEW_BM02_REVIEWS',
     'BM02_REVIEW',
@@ -280,8 +280,8 @@ test.describe('Institute Operations Hub E2E', () => {
     await expect(page).not.toHaveURL(/\/lecturer\/institute/);
   });
 
-  test('VIEN_TRUONG navigates from sidebar, switches 3 tabs, uses legacy deep links, and switches semesters', async ({ page }) => {
-    await setupInstituteRoutes(page, mockVienTruong);
+  test('GIAM_DOC_CHUONG_TRINH navigates from sidebar, switches 3 tabs, uses legacy deep links, and switches semesters', async ({ page }) => {
+    await setupInstituteRoutes(page, mockProgramDirector);
 
     await page.goto('/lecturer/dashboard');
     const hubMenu = page.locator('aside.sidebar button.nav-item:has-text("Điều hành học vụ")');
@@ -316,7 +316,7 @@ test.describe('Institute Operations Hub E2E', () => {
 
   test('renders standardized error state on API failure and recovers on retry', async ({ page }) => {
     const control = { failOperations: true };
-    await setupInstituteRoutes(page, mockVienTruong, { control });
+    await setupInstituteRoutes(page, mockProgramDirector, { control });
 
     await page.goto('/lecturer/institute');
     const alertSection = page.locator('section[role="alert"]').first();

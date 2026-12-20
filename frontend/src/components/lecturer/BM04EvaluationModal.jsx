@@ -561,7 +561,7 @@ export default function BM04EvaluationModal({
                                             KHÔNG ĐỒNG Ý cho ra bảo vệ
                                         </div>
                                         <div className="text-[11px] text-rose-600 mt-0.5">
-                                            Hồ sơ sẽ được chuyển lên Viện trưởng xem xét và ra quyết định cuối cùng.
+                                            Hồ sơ sẽ được chuyển lên Giám đốc chương trình xem xét và ra quyết định cuối cùng.
                                         </div>
                                     </div>
                                 </label>

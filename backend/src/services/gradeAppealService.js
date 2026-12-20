@@ -287,7 +287,7 @@ async function decideGradeAppeal({ id, decision, finalDecisionNote, actor, req =
             {
                 userId: existing.studentId,
                 title: 'Đơn phúc khảo điểm bảo vệ bị bác',
-                content: `Viện trưởng đã bác đơn phúc khảo điểm bảo vệ. Lý do: ${trimmedNote}`,
+                content: `Giám đốc chương trình đã bác đơn phúc khảo điểm bảo vệ. Lý do: ${trimmedNote}`,
                 type: 'GRADE',
                 referenceUrl: '/student/grades',
                 dedupeKey: `grade-appeal-reject:${appealId}:stu:${existing.studentId}`,
@@ -342,7 +342,7 @@ async function decideGradeAppeal({ id, decision, finalDecisionNote, actor, req =
         {
             userId: existing.studentId,
             title: 'Đơn phúc khảo điểm bảo vệ đã được chấp thuận',
-            content: `Viện trưởng đã chấp thuận đơn phúc khảo và mở khóa bảng điểm để hội đồng chấm thẩm định lại.`,
+            content: `Giám đốc chương trình đã chấp thuận đơn phúc khảo và mở khóa bảng điểm để hội đồng chấm thẩm định lại.`,
             type: 'GRADE',
             referenceUrl: '/student/grades',
             dedupeKey: `grade-appeal-approve:${appealId}:stu:${existing.studentId}`,

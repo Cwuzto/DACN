@@ -37,7 +37,7 @@ const ABSENCE_STATUS_META = {
 
 const APPEAL_STATUS_META = {
     PENDING: { color: 'gold', label: 'Chờ thẩm định' },
-    UNDER_REVIEW: { color: 'processing', label: 'Chờ Viện trưởng quyết định' },
+    UNDER_REVIEW: { color: 'processing', label: 'Chờ Giám đốc chương trình quyết định' },
     APPROVED_REGRADE: { color: 'purple', label: 'Đang chấm thẩm định lại' },
     RESOLVED: { color: 'green', label: 'Đã hoàn tất phúc khảo' },
     REJECTED: { color: 'red', label: 'Đã bác đơn' },

@@ -90,7 +90,7 @@ function getStaticFallbackChunks() {
       title: 'Giai đoạn 3: Khiếu nại quá hạn ký xác nhận mốc tiến độ (BM03)',
       stage: 3,
       roleScope: 'STUDENT',
-      text: 'Khiếu nại quá hạn ký xác nhận mốc tiến độ: Trong trường hợp sinh viên không kịp ký xác nhận phiếu theo dõi tiến độ / mốc Checkpoint BM03 trong thời hạn 48 giờ quy định do sự cố khách quan, hệ thống chuyển hồ sơ sang trạng thái mở quyền khiếu nại quá hạn ký mốc tiến độ. Sinh viên có thể gửi đơn khiếu nại trực tiếp trên hệ thống kèm lý do và minh chứng cụ thể (như sự cố kỹ thuật, lý do sức khỏe có xác nhận) để GVHD và Giáo vụ / Ban Chủ nhiệm Viện xem xét thẩm định. Nếu khiếu nại được chấp thuận, hồ sơ được khôi phục luồng xử lý tiếp theo; nếu hết hạn hoặc bị từ chối, hệ thống chốt ghi nhận quá hạn xác nhận theo quy định hiện hành.',
+      text: 'Khiếu nại quá hạn ký xác nhận mốc tiến độ: Trong trường hợp sinh viên không kịp ký xác nhận phiếu theo dõi tiến độ / mốc Checkpoint BM03 trong thời hạn 48 giờ quy định do sự cố khách quan, hệ thống chuyển hồ sơ sang trạng thái mở quyền khiếu nại quá hạn ký mốc tiến độ. Sinh viên có thể gửi đơn khiếu nại trực tiếp trên hệ thống kèm lý do và minh chứng cụ thể (như sự cố kỹ thuật, lý do sức khỏe có xác nhận) để GVHD và Thư ký / Ban Chủ nhiệm Viện xem xét thẩm định. Nếu khiếu nại được chấp thuận, hồ sơ được khôi phục luồng xử lý tiếp theo; nếu hết hạn hoặc bị từ chối, hệ thống chốt ghi nhận quá hạn xác nhận theo quy định hiện hành.',
     },
     {
       id: 'student_stage_4_bm04_predefense',
@@ -132,7 +132,7 @@ function getStaticFallbackChunks() {
       title: 'Câu hỏi thường gặp: Liêm chính học thuật, chống đạo văn & Hoãn bảo vệ vì lý do sức khỏe',
       stage: 5,
       roleScope: 'STUDENT',
-      text: 'Hỏi: Quy định về đạo văn và liêm chính học thuật là gì? Đáp: Toàn bộ báo cáo tốt nghiệp sẽ được quét qua phần mềm kiểm tra trùng lặp. Tỷ lệ trùng lặp phải dưới ngưỡng quy định của Viện (thông thường dưới 20-25%, loại trừ trích dẫn hợp lệ). Mọi hành vi sao chép công trình của người khác, mua bán đồ án, ngụy tạo số liệu thực nghiệm sẽ bị hủy kết quả và chuyển Hội đồng kỷ luật xử lý đình chỉ học tập. Hỏi: Sinh viên bị ốm hoặc có việc đột xuất trong ngày bảo vệ thì phải làm gì? Đáp: Sinh viên phải thông báo ngay cho GVHD và gửi đơn xin hoãn bảo vệ kèm minh chứng hợp lệ (giấy xác nhận của bệnh viện) về Giáo vụ Viện trước giờ khai mạc Hội đồng để được xem xét chuyển sang đợt bảo vệ bổ sung.',
+      text: 'Hỏi: Quy định về đạo văn và liêm chính học thuật là gì? Đáp: Toàn bộ báo cáo tốt nghiệp sẽ được quét qua phần mềm kiểm tra trùng lặp. Tỷ lệ trùng lặp phải dưới ngưỡng quy định của Viện (thông thường dưới 20-25%, loại trừ trích dẫn hợp lệ). Mọi hành vi sao chép công trình của người khác, mua bán đồ án, ngụy tạo số liệu thực nghiệm sẽ bị hủy kết quả và chuyển Hội đồng kỷ luật xử lý đình chỉ học tập. Hỏi: Sinh viên bị ốm hoặc có việc đột xuất trong ngày bảo vệ thì phải làm gì? Đáp: Sinh viên phải thông báo ngay cho GVHD và gửi đơn xin hoãn bảo vệ kèm minh chứng hợp lệ (giấy xác nhận của bệnh viện) về Thư ký Viện trước giờ khai mạc Hội đồng để được xem xét chuyển sang đợt bảo vệ bổ sung.',
     },
 
     // ---------------- LECTURER CHUNKS (roleScope: LECTURER) ----------------
@@ -185,14 +185,14 @@ function getStaticFallbackChunks() {
       title: 'Nghiệp vụ Quản trị: Quyết định giao đề tài, Khóa sửa đề tài & Phụ lục điều chỉnh tên',
       stage: 2,
       roleScope: 'ADMIN',
-      text: 'Ban hành Quyết định giao đề tài: Sau khi các đề cương BM01 đã đạt và sinh viên cùng GVHD nộp đầy đủ BM02, Giáo vụ và Quản trị viên tổng hợp danh sách. Ban Chủ nhiệm Viện ban hành Quyết định giao đề tài tốt nghiệp kèm số quyết định và ngày ký ban hành. Khi Quyết định được ban hành: Tất cả đề tài hợp lệ chuyển sang trạng thái Đang thực hiện; hệ thống tạo 2 mốc Checkpoint tiến độ (Checkpoint 1 và Checkpoint 2) và kích hoạt đếm ngược Cửa sổ 168 giờ (7 ngày) cho phép nộp đơn xin đổi tên đề tài (BM02-A). Nguyên tắc khóa sửa trực tiếp đề tài: Khi đề tài đã có sinh viên đăng ký hoạt động hoặc đã ban hành Quyết định giao đề tài, hệ thống khóa việc sửa trực tiếp tên đề tài hoặc thay đổi GVHD trên đề tài gốc. Mọi thay đổi tên đề tài phải đi qua quy trình đơn BM02-A (trong cửa sổ 168 giờ) và được tổng hợp thành Phụ lục điều chỉnh tên đề tài theo đợt để Ban Chủ nhiệm Viện ký ban hành. Tên đề tài điều chỉnh trở thành tên pháp lý dùng xuyên suốt trên phiếu chấm BM03, BM04, biên bản Hội đồng bảo vệ, hồ sơ lưu chiểu và bằng tốt nghiệp, trong khi tên gốc ban đầu vẫn được lưu vết bất biến để phục vụ kiểm toán học vụ.',
+      text: 'Ban hành Quyết định giao đề tài: Sau khi các đề cương BM01 đã đạt và sinh viên cùng GVHD nộp đầy đủ BM02, Thư ký và Quản trị viên tổng hợp danh sách. Ban Chủ nhiệm Viện ban hành Quyết định giao đề tài tốt nghiệp kèm số quyết định và ngày ký ban hành. Khi Quyết định được ban hành: Tất cả đề tài hợp lệ chuyển sang trạng thái Đang thực hiện; hệ thống tạo 2 mốc Checkpoint tiến độ (Checkpoint 1 và Checkpoint 2) và kích hoạt đếm ngược Cửa sổ 168 giờ (7 ngày) cho phép nộp đơn xin đổi tên đề tài (BM02-A). Nguyên tắc khóa sửa trực tiếp đề tài: Khi đề tài đã có sinh viên đăng ký hoạt động hoặc đã ban hành Quyết định giao đề tài, hệ thống khóa việc sửa trực tiếp tên đề tài hoặc thay đổi GVHD trên đề tài gốc. Mọi thay đổi tên đề tài phải đi qua quy trình đơn BM02-A (trong cửa sổ 168 giờ) và được tổng hợp thành Phụ lục điều chỉnh tên đề tài theo đợt để Ban Chủ nhiệm Viện ký ban hành. Tên đề tài điều chỉnh trở thành tên pháp lý dùng xuyên suốt trên phiếu chấm BM03, BM04, biên bản Hội đồng bảo vệ, hồ sơ lưu chiểu và bằng tốt nghiệp, trong khi tên gốc ban đầu vẫn được lưu vết bất biến để phục vụ kiểm toán học vụ.',
     },
     {
       id: 'admin_sla_reviews_extension',
       title: 'Nghiệp vụ Quản trị: Quản lý SLA thẩm định dừng/không bảo vệ, khiếu nại ký mốc & Gia hạn 72 giờ',
       stage: 3,
       roleScope: 'ADMIN',
-      text: 'Thời hạn SLA xử lý tiêu chuẩn: Các quy trình Thẩm định Dừng đề tài BM03, Thẩm định Không cho bảo vệ BM04 và rà soát khiếu nại quá hạn ký mốc tiến độ đều được quản lý theo thời hạn SLA chuẩn là 168 giờ (7 ngày) kể từ khi phát sinh yêu cầu. Ban Chủ nhiệm Viện và Giáo vụ xem xét minh chứng, đối chất với GVHD và sinh viên trước khi ra quyết định cuối cùng. Cơ chế gia hạn duy nhất 01 lần thêm tối đa 72 giờ: Trong trường hợp phức tạp cần thu thập thêm chứng cứ xác thực, Ban Chủ nhiệm Viện có quyền gia hạn thời hạn thẩm định. Quy tắc ràng buộc: Mỗi hồ sơ chỉ được phép gia hạn duy nhất 01 lần với thời gian cộng thêm tối đa đúng 72 giờ (3 ngày); hệ thống từ chối mọi yêu cầu gia hạn lần thứ hai. Khi hết hạn (kể cả sau gia hạn), nếu chưa có quyết định thủ công thì tiến trình rà soát tự động của hệ thống sẽ chốt hồ sơ theo quy chế để tránh treo hồ sơ vô thời hạn.',
+      text: 'Thời hạn SLA xử lý tiêu chuẩn: Các quy trình Thẩm định Dừng đề tài BM03, Thẩm định Không cho bảo vệ BM04 và rà soát khiếu nại quá hạn ký mốc tiến độ đều được quản lý theo thời hạn SLA chuẩn là 168 giờ (7 ngày) kể từ khi phát sinh yêu cầu. Ban Chủ nhiệm Viện và Thư ký xem xét minh chứng, đối chất với GVHD và sinh viên trước khi ra quyết định cuối cùng. Cơ chế gia hạn duy nhất 01 lần thêm tối đa 72 giờ: Trong trường hợp phức tạp cần thu thập thêm chứng cứ xác thực, Ban Chủ nhiệm Viện có quyền gia hạn thời hạn thẩm định. Quy tắc ràng buộc: Mỗi hồ sơ chỉ được phép gia hạn duy nhất 01 lần với thời gian cộng thêm tối đa đúng 72 giờ (3 ngày); hệ thống từ chối mọi yêu cầu gia hạn lần thứ hai. Khi hết hạn (kể cả sau gia hạn), nếu chưa có quyết định thủ công thì tiến trình rà soát tự động của hệ thống sẽ chốt hồ sơ theo quy chế để tránh treo hồ sơ vô thời hạn.',
     },
     {
       id: 'admin_sweep_jobs_automation',
@@ -206,7 +206,7 @@ function getStaticFallbackChunks() {
       title: 'Nghiệp vụ Quản trị: Phê duyệt, Công bố kết quả bảo vệ & Kiểm soát lưu chiểu',
       stage: 6,
       roleScope: 'ADMIN',
-      text: 'Phê duyệt và Công bố kết quả bảo vệ chính thức: Sau khi các thành viên Hội đồng bảo vệ (đang hiệu lực và có quyền chấm điểm) hoàn tất khóa đủ phiếu điểm cá nhân, Giáo vụ / Quản trị viên thực hiện tổng hợp, phê duyệt kết quả từng hồ sơ và phát hành đợt Công bố kết quả bảo vệ chính thức. Trước thời điểm phát hành đợt công bố, mọi điểm số và xếp loại đều bị ẩn đối với sinh viên và trên Giấy xác nhận lưu chiểu. Việc điều chỉnh điểm sau phê duyệt chỉ thực hiện qua chức năng hiệu chỉnh có ghi nhận lý do và nhật ký kiểm toán. Thẩm định lưu chiểu và cấp Giấy xác nhận: Giáo vụ kiểm tra hồ sơ lưu chiểu 2 giai đoạn (trước bảo vệ và sau bảo vệ), đối soát tính hợp lệ của tệp tải lên và xác nhận hoàn tất lưu chiểu để đủ điều kiện xét tốt nghiệp.',
+      text: 'Phê duyệt và Công bố kết quả bảo vệ chính thức: Sau khi các thành viên Hội đồng bảo vệ (đang hiệu lực và có quyền chấm điểm) hoàn tất khóa đủ phiếu điểm cá nhân, Thư ký / Quản trị viên thực hiện tổng hợp, phê duyệt kết quả từng hồ sơ và phát hành đợt Công bố kết quả bảo vệ chính thức. Trước thời điểm phát hành đợt công bố, mọi điểm số và xếp loại đều bị ẩn đối với sinh viên và trên Giấy xác nhận lưu chiểu. Việc điều chỉnh điểm sau phê duyệt chỉ thực hiện qua chức năng hiệu chỉnh có ghi nhận lý do và nhật ký kiểm toán. Thẩm định lưu chiểu và cấp Giấy xác nhận: Thư ký kiểm tra hồ sơ lưu chiểu 2 giai đoạn (trước bảo vệ và sau bảo vệ), đối soát tính hợp lệ của tệp tải lên và xác nhận hoàn tất lưu chiểu để đủ điều kiện xét tốt nghiệp.',
     },
     {
       id: 'admin_appeals_regrade',
@@ -223,7 +223,7 @@ function getStaticFallbackChunks() {
  *
  * - STUDENT: Only gets chunks with roleScope === 'STUDENT'. Never gets LECTURER or ADMIN chunks.
  * - LECTURER: Gets chunks with roleScope === 'STUDENT' or 'LECTURER'. Never gets ADMIN chunks.
- * - ADMIN (including GIAO_VU, VIEN_TRUONG, PROJECT_OVERSIGHT_MANAGE): Gets all chunks.
+ * - ADMIN (including THU_KY, GIAM_DOC_CHUONG_TRINH, PROJECT_OVERSIGHT_MANAGE): Gets all chunks.
  *
  * @param {Array<object>} chunks
  * @param {string|object} userRole - Role string or User object
@@ -246,8 +246,8 @@ function filterChunksByRole(chunks, userRole) {
         PERMISSIONS.ARCHIVE_ACADEMIC_AFFAIRS_REVIEW,
         PERMISSIONS.SEMESTER_MANAGE,
       ]) ||
-      permissionGroups.includes('GIAO_VU') ||
-      permissionGroups.includes('VIEN_TRUONG') ||
+      permissionGroups.includes('THU_KY') ||
+      permissionGroups.includes('GIAM_DOC_CHUONG_TRINH') ||
       permissionGroups.includes('QUAN_TRI_VIEN');
 
     if (isAdminTier) {
@@ -259,7 +259,7 @@ function filterChunksByRole(chunks, userRole) {
     }
   } else if (typeof userRole === 'string') {
     const upper = userRole.trim().toUpperCase();
-    if (['ADMIN', 'GIAO_VU', 'VIEN_TRUONG', 'PROJECT_OVERSIGHT_MANAGE'].includes(upper)) {
+    if (['ADMIN', 'THU_KY', 'GIAM_DOC_CHUONG_TRINH', 'PROJECT_OVERSIGHT_MANAGE'].includes(upper)) {
       normalizedRole = 'ADMIN';
     } else if (['LECTURER', 'GIANG_VIEN', 'FACULTY', 'COUNCIL_MEMBER'].includes(upper)) {
       normalizedRole = 'LECTURER';

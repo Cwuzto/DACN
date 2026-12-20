@@ -663,7 +663,7 @@ function crossCheckArchivalDossier(registrationData = {}, dossierFiles = []) {
 
   const overallStatus = discrepancies.length === 0 ? 'MATCHED' : 'DISCREPANCY_FOUND';
   const academicAffairsGuidance = overallStatus === 'MATCHED'
-    ? 'Hồ sơ lưu chiểu hoàn toàn chuẩn xác về mặt định dạng bìa và tính pháp lý. Đủ điều kiện để Giáo vụ duyệt thủ tục.'
+    ? 'Hồ sơ lưu chiểu hoàn toàn chuẩn xác về mặt định dạng bìa và tính pháp lý. Đủ điều kiện để Thư ký duyệt thủ tục.'
     : 'Phát hiện thông tin không khớp trên hồ sơ lưu chiểu. Yêu cầu sinh viên chỉnh sửa và nộp lại trước khi trình ký.';
 
   return {

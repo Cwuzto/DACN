@@ -157,7 +157,7 @@ test('StudentProgressDetailPanel archive tab shows 4 documents, modern statuses,
 
     await userEvent.click(screen.getByRole('tab', { name: /Hồ Sơ Lưu Chiểu/i }));
 
-    expect(await screen.findByText('CHỜ VIỆN TRƯỞNG KÝ')).toBeInTheDocument();
+    expect(await screen.findByText('CHỜ GIÁM ĐỐC CHƯƠNG TRÌNH KÝ')).toBeInTheDocument();
     expect(screen.getByText('BaoCao.docx')).toBeInTheDocument();
     expect(screen.getByText('BaoCao.pdf')).toBeInTheDocument();
     expect(screen.getByText('Slide.pptx')).toBeInTheDocument();

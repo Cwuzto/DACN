@@ -485,8 +485,8 @@ const reviewArchive = async (req, res, next) => {
             });
 
             // TUYỆT ĐỐI KHÔNG gán trực tiếp status: 'COMPLETED'.
-            // Khi GVHD nghiệm thu đạt, chuyển tiếp hồ sơ sang bước thẩm định lưu chiểu Giáo vụ & ký Viện trưởng.
-            // Hồ sơ bảo vệ tiếp tục giữ nguyên DEFENSE_PASSED cho đến khi có chữ ký Viện trưởng.
+            // Khi GVHD nghiệm thu đạt, chuyển tiếp hồ sơ sang bước thẩm định lưu chiểu Thư ký & ký Giám đốc chương trình.
+            // Hồ sơ bảo vệ tiếp tục giữ nguyên DEFENSE_PASSED cho đến khi có chữ ký Giám đốc chương trình.
 
             return archive;
         });
@@ -497,7 +497,7 @@ const reviewArchive = async (req, res, next) => {
             type: 'APPROVAL',
             title: isApproved ? 'Hồ sơ lưu chiểu đã được GVHD nghiệm thu' : 'Yêu cầu chỉnh sửa hồ sơ lưu chiểu',
             content: isApproved
-                ? `Chúc mừng! Hồ sơ lưu chiểu đề tài "${registration.topic.title}" đã được GVHD nghiệm thu chuyên môn và chuyển tiếp sang bước thẩm định lưu chiểu Giáo vụ & ký Viện trưởng để hoàn tất (COMPLETED).`
+                ? `Chúc mừng! Hồ sơ lưu chiểu đề tài "${registration.topic.title}" đã được GVHD nghiệm thu chuyên môn và chuyển tiếp sang bước thẩm định lưu chiểu Thư ký & ký Giám đốc chương trình để hoàn tất (COMPLETED).`
                 : `Hồ sơ lưu chiểu đề tài "${registration.topic.title}" cần chỉnh sửa: ${reviewerNotes || 'Vui lòng cập nhật lại tài liệu theo dặn dò của GVHD.'}`,
             referenceUrl: '/student/grades',
         }, 'archive_mentor_review_student');
@@ -505,7 +505,7 @@ const reviewArchive = async (req, res, next) => {
         res.json({
             success: true,
             message: isApproved
-                ? 'Đã nghiệm thu hồ sơ lưu chiểu thành công! Chuyển tiếp thẩm định Giáo vụ & ký Viện trưởng để hoàn tất (COMPLETED).'
+                ? 'Đã nghiệm thu hồ sơ lưu chiểu thành công! Chuyển tiếp thẩm định Thư ký & ký Giám đốc chương trình để hoàn tất (COMPLETED).'
                 : 'Đã gửi yêu cầu chỉnh sửa hồ sơ lưu chiểu cho sinh viên.',
             data: updatedArchive,
         });
@@ -634,7 +634,7 @@ const getClearanceCertificate = async (req, res, next) => {
                 pdfUrl: archive?.certificatePdfUrl || null,
                 certificatePdfUrl: archive?.certificatePdfUrl || null,
                 certificatePdfAssetId: archive?.certificatePdfAssetId || null,
-                instituteDirectorName: archive?.certificateSignedBy?.fullName || 'Viện trưởng Viện Công nghệ số',
+                instituteDirectorName: archive?.certificateSignedBy?.fullName || 'Giám đốc chương trình',
                 instituteSignedAt: archive?.certificateSignedAt || null,
                 student: {
                     fullName: registration.student?.fullName,
@@ -1416,7 +1416,7 @@ const closeArchiveWindow = async (req, res, next) => {
     }
 };
 
-// 10.5. Mở lại / Gia hạn cửa sổ nộp lưu chiểu (VIEN_TRUONG / GIAO_VU)
+// 10.5. Mở lại / Gia hạn cửa sổ nộp lưu chiểu (GIAM_DOC_CHUONG_TRINH / THU_KY)
 const reopenArchiveWindow = async (req, res, next) => {
     try {
         const registrationId = parsePositiveInt(req.params.registrationId) || parsePositiveInt(req.body.registrationId);
@@ -1508,7 +1508,7 @@ const mentorReviewArchive = async (req, res, next) => {
     }
 };
 
-// 12. Giáo vụ duyệt thủ tục/thành phần hồ sơ lưu chiểu (Tầng 2)
+// 12. Thư ký duyệt thủ tục/thành phần hồ sơ lưu chiểu (Tầng 2)
 const academicAffairsReviewArchive = async (req, res, next) => {
     try {
         const archiveId = parsePositiveInt(req.params.id) || parsePositiveInt(req.params.archiveId) || parsePositiveInt(req.params.registrationId) || parsePositiveInt(req.body.archiveId) || parsePositiveInt(req.body.registrationId);
@@ -1552,7 +1552,7 @@ const academicAffairsReviewArchive = async (req, res, next) => {
     }
 };
 
-// 13. Viện trưởng ký Giấy xác nhận hoàn thành đồ án
+// 13. Giám đốc chương trình ký Giấy xác nhận hoàn thành đồ án
 const signClearanceCertificate = async (req, res, next) => {
     try {
         const archiveId = parsePositiveInt(req.params.id) || parsePositiveInt(req.params.archiveId) || parsePositiveInt(req.params.registrationId) || parsePositiveInt(req.body.archiveId) || parsePositiveInt(req.body.registrationId);
@@ -1583,7 +1583,7 @@ const signClearanceCertificate = async (req, res, next) => {
 
         res.json({
             success: true,
-            message: 'Viện trưởng ký số Giấy xác nhận hoàn thành đồ án thành công.',
+            message: 'Giám đốc chương trình ký số Giấy xác nhận hoàn thành đồ án thành công.',
             data: result,
         });
     } catch (error) {

@@ -798,7 +798,7 @@ const getAllRegistrations = async (req, res, next) => {
 
         if (role === 'LECTURER') {
             if (shouldViewInstituteScope) {
-                // Viện trưởng hoặc cấp quản trị xem toàn viện trong đợt đồ án (BM02 queue, ban hành QĐ)
+                // Giám đốc chương trình hoặc cấp quản trị xem toàn viện trong đợt đồ án (BM02 queue, ban hành QĐ)
             } else if (isCouncilQuery) {
                 where.outlineCouncil = {
                     members: {
@@ -2340,8 +2340,8 @@ const DETAIL_OVERSIGHT_CAPABILITIES = new Set([
 
 const GLOBAL_OVERSIGHT_GROUPS = new Set([
     'QUAN_TRI_VIEN',
-    'GIAO_VU',
-    'VIEN_TRUONG',
+    'THU_KY',
+    'GIAM_DOC_CHUONG_TRINH',
 ]);
 
 const UNPUBLISHED_DEFENSE_READ_CAPABILITIES = new Set([

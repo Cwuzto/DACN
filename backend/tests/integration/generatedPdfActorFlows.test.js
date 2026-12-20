@@ -376,7 +376,7 @@ describe('Task 2: Generated Academic PDF Actor Flows (P0.8, P0.11, P0.21, P1.7)'
             const directorUser = {
                 id: 66,
                 fullName: 'Vien Truong X',
-                role: 'VIEN_TRUONG',
+                role: 'GIAM_DOC_CHUONG_TRINH',
                 permissions: ['CLEARANCE_CERTIFICATE_SIGN'],
             };
 

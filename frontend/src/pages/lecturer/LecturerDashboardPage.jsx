@@ -35,6 +35,7 @@ import AcademicRoadmapStepper from '../../components/common/AcademicRoadmapStepp
 import OverviewKpis from '../../components/lecturer/OverviewKpis';
 import AttentionQueue from '../../components/lecturer/AttentionQueue';
 import SupervisedStudentList from '../../components/lecturer/SupervisedStudentList';
+import SecretaryDashboardView from './components/SecretaryDashboardView';
 import { formatSemesterLabel } from '../../utils/semesterDisplay';
 import {
     UNIFIED_ROADMAP_STAGES,
@@ -59,8 +60,13 @@ export default function LecturerDashboardPage() {
         return location.state?.semesterId ?? null;
     });
 
+    const isSecretary = useMemo(() => {
+        const groups = (user?.permissionGroups || []).map((g) => (typeof g === 'string' ? g : g?.code));
+        return groups.includes('THU_KY') && !groups.some((code) => ['GIAM_DOC_CHUONG_TRINH', 'GVHD'].includes(code));
+    }, [user]);
+
     const semestersQuery = useSemesters(scope);
-    const overviewQuery = useLecturerOverview(scope, selectedSemesterId);
+    const overviewQuery = useLecturerOverview(scope, selectedSemesterId, !isSecretary);
     const titleAdjustmentsQuery = useBm02aQueue(scope);
 
     // Modals
@@ -258,6 +264,29 @@ export default function LecturerDashboardPage() {
 
     const effectiveSemesterId = selectedSemesterId ?? activeSemester?.id ?? undefined;
     const canViewOutlineReviews = useMemo(() => canViewFeature(user, 'outline-reviews'), [user]);
+
+    const handleSemesterSelectChange = (val) => {
+        setSelectedSemesterId(val);
+        const nextParams = new URLSearchParams(searchParams);
+        if (val) {
+            nextParams.set('semesterId', String(val));
+        } else {
+            nextParams.delete('semesterId');
+        }
+        setSearchParams(nextParams, { replace: true });
+    };
+
+    if (isSecretary) {
+        return (
+            <SecretaryDashboardView
+                user={user}
+                scope={scope}
+                semesters={semesters}
+                selectedSemesterId={selectedSemesterId}
+                onSemesterChange={handleSemesterSelectChange}
+            />
+        );
+    }
 
     if (overviewQuery.isPending && !overview) {
         return <ContentSkeleton variant="dashboard" />;

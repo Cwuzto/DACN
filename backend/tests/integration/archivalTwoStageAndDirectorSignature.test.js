@@ -187,7 +187,7 @@ describe('Task 6: Two-Stage Archival Review, Institute Director Clearance Signat
         email: 'director@tdmu.edu.vn',
         role: 'LECTURER',
         isActive: true,
-        permissionGroups: makePermGroup('VIEN_TRUONG', [
+        permissionGroups: makePermGroup('GIAM_DOC_CHUONG_TRINH', [
             'CLEARANCE_CERTIFICATE_SIGN',
             'FINAL_DOCUMENT_REVIEW',
             'VIEW_CLEARANCE_CERTIFICATES',
@@ -510,7 +510,7 @@ describe('Task 6: Two-Stage Archival Review, Institute Director Clearance Signat
         expect(sampleArchive.status).toBe('PENDING_INSTITUTE_SIGNATURE');
     });
 
-    test('5. Technical ADMIN without CLEARANCE_CERTIFICATE_SIGN receives 403; Institute Director (VIEN_TRUONG) signs, generates immutable PDF, and atomically transitions to COMPLETED', async () => {
+    test('5. Technical ADMIN without CLEARANCE_CERTIFICATE_SIGN receives 403; Institute Director (GIAM_DOC_CHUONG_TRINH) signs, generates immutable PDF, and atomically transitions to COMPLETED', async () => {
         sampleRegistration.status = 'PENDING_INSTITUTE_SIGNATURE';
         sampleArchive.status = 'PENDING_INSTITUTE_SIGNATURE';
         sampleArchive.mentorReviewStatus = 'APPROVED';

@@ -75,14 +75,14 @@ const buildUser = ({ id, role, groupCode, permissions }) => ({
 const groupPerms = (code) => DEFAULT_GROUPS.find((g) => g.code === code)?.permissions || [];
 
 const ADMIN_USER = buildUser({ id: 1, role: 'ADMIN', groupCode: 'QUAN_TRI_VIEN', permissions: groupPerms('QUAN_TRI_VIEN') });
-const DEAN_USER = buildUser({ id: 2, role: 'LECTURER', groupCode: 'VIEN_TRUONG', permissions: groupPerms('VIEN_TRUONG') });
-const GIAO_VU_USER = buildUser({ id: 3, role: 'LECTURER', groupCode: 'GIAO_VU', permissions: groupPerms('GIAO_VU') });
+const DEAN_USER = buildUser({ id: 2, role: 'LECTURER', groupCode: 'GIAM_DOC_CHUONG_TRINH', permissions: groupPerms('GIAM_DOC_CHUONG_TRINH') });
+const THU_KY_USER = buildUser({ id: 3, role: 'LECTURER', groupCode: 'THU_KY', permissions: groupPerms('THU_KY') });
 const STUDENT_USER = buildUser({ id: 5, role: 'STUDENT', groupCode: 'SYSTEM_STUDENT_BASE', permissions: groupPerms('SYSTEM_STUDENT_BASE') });
 
 const USERS_BY_ID = {
     1: ADMIN_USER,
     2: DEAN_USER,
-    3: GIAO_VU_USER,
+    3: THU_KY_USER,
     5: STUDENT_USER,
 };
 
@@ -93,7 +93,7 @@ beforeEach(() => {
 });
 
 describe('Cluster 4 Batch 2: 4D Excused Absence, 4E Grade Appeals, 4F Overdue Reminders', () => {
-    test('4D: Excused defense absence -> GIAO_VU approves EXCUSED -> assigns supplementary defense council; QUAN_TRI_VIEN gets 403', async () => {
+    test('4D: Excused defense absence -> THU_KY approves EXCUSED -> assigns supplementary defense council; QUAN_TRI_VIEN gets 403', async () => {
         prisma.topicRegistration.findUnique.mockResolvedValue({
             id: 201,
             studentId: 5,
@@ -132,7 +132,7 @@ describe('Cluster 4 Batch 2: 4D Excused Absence, 4E Grade Appeals, 4F Overdue Re
             .send({ reviewNote: 'Admin duyệt thử' });
         expect(adminApprove.status).toBe(403);
 
-        // GIAO_VU approves EXCUSED
+        // THU_KY approves EXCUSED
         prisma.$transaction.mockImplementation(async (fn) => fn(prisma));
         prisma.defenseAbsenceRequest.findUnique.mockResolvedValue({
             id: 601,
@@ -156,7 +156,7 @@ describe('Cluster 4 Batch 2: 4D Excused Absence, 4E Grade Appeals, 4F Overdue Re
 
         const gvApprove = await request(app)
             .post('/api/defense-absences/601/approve-excused')
-            .set('Authorization', `Bearer ${makeToken(GIAO_VU_USER)}`)
+            .set('Authorization', `Bearer ${makeToken(THU_KY_USER)}`)
             .send({ reviewNote: 'Giấy ra viện hợp lệ' });
         expect(gvApprove.status).toBe(200);
         expect(gvApprove.body.data.status).toBe('APPROVED_EXCUSED');
@@ -166,7 +166,7 @@ describe('Cluster 4 Batch 2: 4D Excused Absence, 4E Grade Appeals, 4F Overdue Re
             }),
         );
 
-        // GIAO_VU assigns supplementary council
+        // THU_KY assigns supplementary council
         prisma.defenseAbsenceRequest.findUnique.mockResolvedValue({
             id: 601,
             registrationId: 201,
@@ -198,7 +198,7 @@ describe('Cluster 4 Batch 2: 4D Excused Absence, 4E Grade Appeals, 4F Overdue Re
 
         const assignRes = await request(app)
             .post('/api/defense-absences/601/assign-supplementary')
-            .set('Authorization', `Bearer ${makeToken(GIAO_VU_USER)}`)
+            .set('Authorization', `Bearer ${makeToken(THU_KY_USER)}`)
             .send({ supplementaryCouncilId: 19 });
         expect(assignRes.status).toBe(200);
         expect(assignRes.body.data.status).toBe('RESCHEDULED');
@@ -210,7 +210,7 @@ describe('Cluster 4 Batch 2: 4D Excused Absence, 4E Grade Appeals, 4F Overdue Re
         );
     });
 
-    test('4E: Grade appeal workflow & RBAC (Student -> GIAO_VU academic-review -> VIEN_TRUONG decision -> resolve)', async () => {
+    test('4E: Grade appeal workflow & RBAC (Student -> THU_KY academic-review -> GIAM_DOC_CHUONG_TRINH decision -> resolve)', async () => {
         prisma.topicRegistration.findUnique.mockResolvedValue({
             id: 201,
             studentId: 5,
@@ -240,7 +240,7 @@ describe('Cluster 4 Batch 2: 4D Excused Absence, 4E Grade Appeals, 4F Overdue Re
         expect(createRes.status).toBe(201);
         expect(createRes.body.data.publishedScoreSnapshot).toBe(7.5);
 
-        // GIAO_VU records academic review (200), but gets 403 on /decision
+        // THU_KY records academic review (200), but gets 403 on /decision
         prisma.defenseGradeAppeal.findUnique.mockResolvedValue({
             id: 701,
             registrationId: 201,
@@ -259,14 +259,14 @@ describe('Cluster 4 Batch 2: 4D Excused Absence, 4E Grade Appeals, 4F Overdue Re
 
         const gvReview = await request(app)
             .post('/api/grade-appeals/701/academic-review')
-            .set('Authorization', `Bearer ${makeToken(GIAO_VU_USER)}`)
+            .set('Authorization', `Bearer ${makeToken(THU_KY_USER)}`)
             .send({ note: 'Đơn nộp trong thời hạn 7 ngày.' });
         expect(gvReview.status).toBe(200);
         expect(gvReview.body.data.status).toBe('UNDER_REVIEW');
 
         const gvDecide = await request(app)
             .post('/api/grade-appeals/701/decision')
-            .set('Authorization', `Bearer ${makeToken(GIAO_VU_USER)}`)
+            .set('Authorization', `Bearer ${makeToken(THU_KY_USER)}`)
             .send({ decision: 'APPROVE_REGRADE', finalDecisionNote: 'Giáo vụ duyệt thử' });
         expect(gvDecide.status).toBe(403);
 
@@ -276,7 +276,7 @@ describe('Cluster 4 Batch 2: 4D Excused Absence, 4E Grade Appeals, 4F Overdue Re
             .send({ decision: 'APPROVE_REGRADE', finalDecisionNote: 'Admin duyệt thử' });
         expect(adminDecide.status).toBe(403);
 
-        // VIEN_TRUONG approves regrade -> unlocks DefenseResult
+        // GIAM_DOC_CHUONG_TRINH approves regrade -> unlocks DefenseResult
         prisma.$transaction.mockImplementation(async (fn) => fn(prisma));
         prisma.defenseGradeAppeal.findUnique.mockResolvedValue({
             id: 701,
@@ -305,7 +305,7 @@ describe('Cluster 4 Batch 2: 4D Excused Absence, 4E Grade Appeals, 4F Overdue Re
             }),
         );
 
-        // VIEN_TRUONG resolves appeal with updatedScoreSnapshot
+        // GIAM_DOC_CHUONG_TRINH resolves appeal with updatedScoreSnapshot
         prisma.defenseGradeAppeal.findUnique.mockResolvedValue({
             id: 701,
             registrationId: 201,
@@ -352,7 +352,7 @@ describe('Cluster 4 Batch 2: 4D Excused Absence, 4E Grade Appeals, 4F Overdue Re
 
         const res = await request(app)
             .post('/api/defense-absences/602/assign-supplementary')
-            .set('Authorization', `Bearer ${makeToken(GIAO_VU_USER)}`)
+            .set('Authorization', `Bearer ${makeToken(THU_KY_USER)}`)
             .send({ supplementaryCouncilId: 20 });
         expect(res.status).toBe(409);
     });
