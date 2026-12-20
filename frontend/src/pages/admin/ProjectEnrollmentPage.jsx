@@ -356,11 +356,14 @@ export function ProjectEnrollmentPage({ embeddedSemesterId = null } = {}) {
         const existingStudentIds = new Set(rows.map((r) => r.studentId));
         return availableStudents
             .filter((s) => !s.accountRestricted && (!filterCatalogId || !existingStudentIds.has(s.id)))
-            .map((s) => ({
-                value: s.id,
-                label: `${s.fullName} (${s.code || 'Chưa có mã'})${s.major ? ` - ${s.major}` : ''}`,
-                raw: s,
-            }));
+            .map((s) => {
+                const resolvedMajor = s.major || s.studentProfile?.major || s.department;
+                return {
+                    value: s.id,
+                    label: `${s.fullName} (${s.code || 'Chưa có mã'})${resolvedMajor ? ` - ${resolvedMajor}` : ''}`,
+                    raw: s,
+                };
+            });
     }, [availableStudents, rows, filterCatalogId]);
 
     const bulkStudentItems = useMemo(
@@ -869,7 +872,7 @@ export function ProjectEnrollmentPage({ embeddedSemesterId = null } = {}) {
                     {
                         title: 'Ngành',
                         key: 'major',
-                        render: (_, r) => <span className="text-xs text-slate-600">{r.studentProfile?.major || '—'}</span>,
+                        render: (_, r) => <span className="text-xs text-slate-600">{r.major || r.studentProfile?.major || r.department || '—'}</span>,
                     },
                     {
                         title: 'Email',
