@@ -125,8 +125,20 @@ function AdminSemesterChecklist({
                 </button>
 
                 <div
-                    onClick={() => handleToggle(itemKey, isDone)}
-                    className="min-w-0 flex-1 cursor-pointer space-y-1"
+                    role={item.target ? 'button' : undefined}
+                    tabIndex={item.target ? 0 : undefined}
+                    onClick={() => {
+                        if (item.target) {
+                            onNavigate?.(item.target);
+                        }
+                    }}
+                    onKeyDown={(e) => {
+                        if (item.target && (e.key === 'Enter' || e.key === ' ')) {
+                            e.preventDefault();
+                            onNavigate?.(item.target);
+                        }
+                    }}
+                    className={`min-w-0 flex-1 space-y-1 ${item.target ? 'cursor-pointer' : ''}`}
                 >
                     <div className="flex flex-wrap items-center gap-1.5">
                         {item.stageLabel && (
