@@ -261,7 +261,16 @@ export default function ProjectPeriodDetailPage() {
         { department: user?.department || undefined },
         canAssignAcademic
     );
-    const bm02aQueueQuery = useBm02aQueue(scope, isValidSemesterId);
+    const canViewBm02a = useMemo(
+        () =>
+            [
+                'BM02A_ADVISOR_SIGN',
+                'BM02A_FINAL_APPROVE',
+                'TITLE_ADJUSTMENT_APPENDIX_ISSUE',
+            ].some((perm) => userPermissions.includes(perm)),
+        [userPermissions]
+    );
+    const bm02aQueueQuery = useBm02aQueue(scope, isValidSemesterId && canViewBm02a);
     const topicDecisionsQuery = useTopicDecisionsQuery(
         { semesterId: numericSemesterId },
         { enabled: isValidSemesterId }

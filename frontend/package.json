@@ -11,6 +11,12 @@
     "test:runtime": "vitest run --config vitest.config.js",
     "test:auth": "node --test tests/authRedirect.test.js",
     "test:e2e": "playwright test",
+    "test:e2e:domain": "playwright test --config=playwright.domain.config.js",
+    "test:e2e:domain:headed": "playwright test --config=playwright.domain.config.js --headed",
+    "test:e2e:demo3": "playwright test --config=playwright.domain.config.js e2e-real/demo-3-lecturers-concurrent.domain.spec.js",
+    "test:e2e:demo3:headed": "playwright test --config=playwright.domain.config.js --headed e2e-real/demo-3-lecturers-concurrent.domain.spec.js",
+    "test:e2e:demo3:live": "playwright test --config=playwright.domain.config.js e2e-real/demo-3-lecturers-concurrent.domain.spec.js",
+    "test:e2e:bughunt3": "playwright test --config=playwright.domain.config.js --headed e2e-real/live-3tab-bug-hunt.domain.spec.js",
     "preview": "vite preview"
   },
   "dependencies": {

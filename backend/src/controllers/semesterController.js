@@ -600,6 +600,13 @@ const createSemester = async (req, res, next) => {
             data: mapSemesterForResponse(newSemester),
         });
     } catch (error) {
+        if (error?.code === 'P2002') {
+            return res.status(409).json({
+                success: false,
+                code: 'SEMESTER_CODE_DUPLICATE',
+                message: 'Mã đợt đồ án đã tồn tại trong hệ thống. Vui lòng chọn học kỳ hoặc năm học khác.',
+            });
+        }
         next(error);
     }
 };

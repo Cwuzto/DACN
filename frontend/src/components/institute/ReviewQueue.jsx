@@ -408,7 +408,7 @@ export default function ReviewQueue({
         const actions = Array.isArray(record.allowedActions) ? record.allowedActions : [];
         const canPreviewBm04 = record.kind === 'BM04_REJECTION_REVIEW' && Boolean(record.registrationId);
 
-        if (actions.length === 0 && !canPreviewBm04) {
+        if (isCrossDepartmentReadOnly(record.department) || (actions.length === 0 && !canPreviewBm04)) {
             return <Text type="secondary">Chỉ xem</Text>;
         }
 

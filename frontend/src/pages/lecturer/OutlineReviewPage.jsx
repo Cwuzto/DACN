@@ -474,7 +474,7 @@ export default function OutlineReviewPage() {
                     </Button>
                 </Tooltip>
 
-                {isChairmanOrSecretary && isReviewable ? (
+                {isChairman && isReviewable ? (
                     <Button
                         type="primary"
                         size="small"

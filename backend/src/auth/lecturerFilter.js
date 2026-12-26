@@ -29,3 +29,4 @@ module.exports = {
     EXCLUDE_SECRETARY_WHERE,
     buildAcademicLecturerWhere,
 };
+

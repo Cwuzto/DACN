@@ -62,8 +62,9 @@ graphify-out/
 test-results/
 playwright-report/
 
-# Load test generated manifests & summaries
+# Load test & E2E generated manifests & summaries
 backend/tests/load/.generated/
+backend/tests/e2e/.generated/
 
 # Superpowers scratch & brainstorm
 .superpowers/

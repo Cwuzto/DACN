@@ -831,6 +831,23 @@ const getAllRegistrations = async (req, res, next) => {
                 if (mentorActiveReg?.semesterId) {
                     targetSemesterId = mentorActiveReg.semesterId;
                 }
+            } else if (isCouncilQuery && typeof prisma.topicRegistration?.findFirst === 'function') {
+                const councilActiveReg = await prisma.topicRegistration.findFirst({
+                    where: {
+                        semester: { status: { in: ['REGISTRATION', 'ONGOING', 'DEFENSE'] } },
+                        status: { notIn: ['REGISTERED', 'PENDING', 'APPROVED', 'REJECTED'] },
+                        OR: [
+                            { council: { members: { some: { lecturerId: userId, isActive: true } } } },
+                            { outlineCouncil: { members: { some: { lecturerId: userId, isActive: true } } } },
+                            { defenseCouncil: { members: { some: { lecturerId: userId, isActive: true } } } },
+                        ],
+                    },
+                    select: { semesterId: true },
+                    orderBy: [{ semesterId: 'desc' }, { createdAt: 'desc' }],
+                });
+                if (councilActiveReg?.semesterId) {
+                    targetSemesterId = councilActiveReg.semesterId;
+                }
             }
 
             if (targetSemesterId) {

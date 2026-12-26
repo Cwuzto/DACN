@@ -603,49 +603,49 @@ export default function BM04EvaluationModal({
                     >
                         <Input placeholder="Nhập đầy đủ học hàm/học vị và họ tên GVHD..." size="large" />
                     </Form.Item>
-
-                    <div className="flex flex-wrap justify-end items-center gap-2 sm:gap-3 pt-3 border-t border-slate-100">
-                        <Button onClick={onClose}>
-                            Hủy bỏ
-                        </Button>
-                        <Button
-                            icon={<PrinterOutlined />}
-                            onClick={() => setPrintModalOpen(true)}
-                        >
-                            Xem &amp; In phiếu
-                        </Button>
-                        <Button
-                            icon={<SaveOutlined />}
-                            loading={savingDraft}
-                            disabled={isLocked}
-                            onClick={handleSaveDraft}
-                        >
-                            Lưu nháp
-                        </Button>
-                        <Popconfirm
-                            open={confirmSignOpen}
-                            title="Xác nhận nộp & Khóa vĩnh viễn phiếu nhận xét?"
-                            description="Sau khi ký nộp, biểu mẫu sẽ được khóa và xuất bản PDF chính thức. Bạn có chắc chắn muốn nộp?"
-                            onConfirm={handleSignAndSubmit}
-                            onCancel={() => setConfirmSignOpen(false)}
-                            okText="Đồng ý ký nộp"
-                            cancelText="Xem lại"
-                            okButtonProps={{ danger: false, type: 'primary', loading: submitting }}
-                            disabled={isLocked}
-                        >
-                            <Button
-                                type="primary"
-                                icon={<SafetyCertificateOutlined />}
-                                loading={submitting}
-                                disabled={isLocked}
-                                onClick={handleRequestSignAndSubmit}
-                                className="!bg-[#0F766E] hover:!bg-[#115E59]"
-                            >
-                                Ký và nộp
-                            </Button>
-                        </Popconfirm>
-                    </div>
                 </Form>
+
+                <div className="flex flex-wrap justify-end items-center gap-2 sm:gap-3 pt-3 border-t border-slate-100">
+                    <Button onClick={onClose}>
+                        Hủy bỏ
+                    </Button>
+                    <Button
+                        icon={<PrinterOutlined />}
+                        onClick={() => setPrintModalOpen(true)}
+                    >
+                        Xem &amp; In phiếu
+                    </Button>
+                    <Button
+                        icon={<SaveOutlined />}
+                        loading={savingDraft}
+                        disabled={isLocked}
+                        onClick={handleSaveDraft}
+                    >
+                        Lưu nháp
+                    </Button>
+                    <Popconfirm
+                        open={confirmSignOpen}
+                        title="Xác nhận nộp & Khóa vĩnh viễn phiếu nhận xét?"
+                        description="Sau khi ký nộp, biểu mẫu sẽ được khóa và xuất bản PDF chính thức. Bạn có chắc chắn muốn nộp?"
+                        onConfirm={handleSignAndSubmit}
+                        onCancel={() => setConfirmSignOpen(false)}
+                        okText="Đồng ý ký nộp"
+                        cancelText="Xem lại"
+                        okButtonProps={{ danger: false, type: 'primary', loading: submitting }}
+                        disabled={isLocked}
+                    >
+                        <Button
+                            type="primary"
+                            icon={<SafetyCertificateOutlined />}
+                            loading={submitting}
+                            disabled={isLocked}
+                            onClick={handleRequestSignAndSubmit}
+                            className="!bg-[#0F766E] hover:!bg-[#115E59]"
+                        >
+                            Ký và nộp
+                        </Button>
+                    </Popconfirm>
+                </div>
             </div>
 
             <AcademicFormPrintModal

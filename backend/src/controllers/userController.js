@@ -1446,7 +1446,7 @@ const importUsersExcel = async (req, res, next) => {
                             message: 'Mã số sinh viên và email thuộc hai tài khoản khác nhau trong hệ thống',
                         });
                     }
-                } else {
+                } else if (onDuplicate !== 'SKIP') {
                     if (userByCode) {
                         errorRows.push({
                             row: rowIdx,
@@ -1526,6 +1526,9 @@ const importUsersExcel = async (req, res, next) => {
                         });
 
                         updatedCount++;
+                    } else if (existing && onDuplicate === 'SKIP') {
+                        skippedCount++;
+                        continue;
                     } else {
                         const passwordHash = await bcrypt.hash(user.code, 10);
                         const newUser = await tx.user.create({

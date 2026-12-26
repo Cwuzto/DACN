@@ -1931,6 +1931,7 @@ function CouncilAssignmentPage({ forcedCouncilType }) {
                     value={selectedRegistrationsToAssign}
                     onChange={setSelectedRegistrationsToAssign}
                     optionLabelProp="label"
+                    optionFilterProp="label"
                     loading={loading}
                     listHeight={200}
                     placement="topLeft"

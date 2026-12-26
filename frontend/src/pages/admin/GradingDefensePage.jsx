@@ -268,11 +268,11 @@ export default function GradingDefensePage() {
             message.warning('Vui lòng chọn học kỳ trước khi công bố kết quả.');
             return;
         }
-        setIsPublicationModalOpen(true);
+        setPublishModalOpen(true);
     }, [selectedSemesterId]);
 
     const handleClosePublicationModal = useCallback(() => {
-        setIsPublicationModalOpen(false);
+        setPublishModalOpen(false);
         setSearchParams((prev) => {
             const next = new URLSearchParams(prev);
             if (next.get('tab') === 'publish') {
