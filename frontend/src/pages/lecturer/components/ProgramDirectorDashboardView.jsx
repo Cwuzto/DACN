@@ -127,7 +127,7 @@ export default function ProgramDirectorDashboardView({
         },
         {
             key: 'slow-eval',
-            title: 'GVHD chậm chấm BM03/BM04',
+            title: 'GVHD chậm chấm Tiến độ / Nhận xét',
             value: slowEvaluationCount,
             subtitle: 'Cần nhắc hoàn tất ký tiến độ & đánh giá',
             icon: <ClockCircleOutlined />,
@@ -395,7 +395,7 @@ export default function ProgramDirectorDashboardView({
                                                 </Tag>
                                                 {lecturer.slowEvaluation && (
                                                     <Tag color="gold" className="m-0 text-xs font-medium">
-                                                        Chậm chấm ({Number(lecturer.pendingBm03Count ?? 0)} BM03 / {Number(lecturer.pendingBm04Count ?? 0)} BM04)
+                                                        Chậm chấm ({Number(lecturer.pendingBm03Count ?? 0)} Tiến độ / {Number(lecturer.pendingBm04Count ?? 0)} Nhận xét)
                                                     </Tag>
                                                 )}
                                             </div>
