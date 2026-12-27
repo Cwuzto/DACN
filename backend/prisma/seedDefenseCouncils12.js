@@ -20,6 +20,28 @@ const { DEFAULT_REFERENCE_RUBRIC_4_GROUPS_14_ITEMS } = require('../src/services/
 const { computeCanonicalPayloadHash } = require('../src/services/electronicSignatureService');
 
 const EXCEL_PATH = path.resolve(__dirname, '../../filebaocao/[VCNS] THÀNH LẬP HĐC BCTN.xlsm');
+const LECTURER_DEPT_EXCEL_PATH = path.resolve(__dirname, '../../filebaocao/DanhSach_GiangVien_2HoiDong.xlsx');
+
+function loadLecturerMetaByName() {
+  const map = new Map();
+  try {
+    const wb = XLSX.readFile(LECTURER_DEPT_EXCEL_PATH);
+    const rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]]);
+    for (const row of rows) {
+      const name = stripAcademicPrefix(row['Họ và tên (*)'] || '').toLowerCase();
+      if (!name) continue;
+      const department = normalizeVietnamese(row['Bộ môn / Khoa'] || '') || 'Công Nghệ Thông Tin';
+      const expertiseAreas = String(row['Chuyên môn'] || '')
+        .split(',')
+        .map((s) => s.trim())
+        .filter(Boolean);
+      map.set(name, { department, expertiseAreas });
+    }
+  } catch (err) {
+    console.warn('[seed:defense12] Could not read DanhSach_GiangVien_2HoiDong.xlsx, using alternating 2-department fallback:', err.message);
+  }
+  return map;
+}
 
 // 2 SV khóa D21 trong Excel thuộc HĐ 02 nhưng có GVHD là ThS. Nguyễn Kim Duy (Ủy viên-PB HĐ 02),
 // vi phạm INV-11 (GVHD không được chấm hội đồng SV của mình) -> loại bỏ các ngoại lệ này, giữ nguyên HĐ 01 (24 SV) và phần hợp lệ của HĐ 02 (21 SV).
@@ -244,13 +266,14 @@ async function runSeedDefenseCouncils12() {
   await seedPermissionCatalog(prisma);
 
   // Hash mật khẩu mặc định
-  const [adminHash, lecturerHash, studentHash] = await Promise.all([
+  const [adminHash, secretaryHash, lecturerHash, studentHash] = await Promise.all([
     bcrypt.hash('admin123', 10),
+    bcrypt.hash('thuky123', 10),
     bcrypt.hash('lecturer123', 10),
     bcrypt.hash('student123', 10),
   ]);
 
-  // 1. Tạo tài khoản Admin, Giảng viên, Sinh viên
+  // 1. Tạo tài khoản Admin, Thư ký Viện (THU_KY thuần), Giảng viên (2 Bộ môn), Sinh viên
   console.log('[seed:defense12] Creating user accounts...');
   const adminUser = await prisma.user.create({
     data: {
@@ -265,8 +288,24 @@ async function runSeedDefenseCouncils12() {
     },
   });
 
+  const secretaryUser = await prisma.user.create({
+    data: {
+      email: 'thuky@tdmu.edu.vn',
+      passwordHash: secretaryHash,
+      fullName: 'Thư ký Viện',
+      code: 'TK001',
+      role: 'LECTURER',
+      department: 'Viện Công nghệ Số',
+      academicTitle: null,
+      phone: '0900000002',
+      isActive: true,
+    },
+  });
+
+  const lecturerMetaByName = loadLecturerMetaByName();
+
   // Đảm bảo email không trùng nếu có 2 GV trùng tên không dấu
-  const usedEmails = new Set([adminUser.email]);
+  const usedEmails = new Set([adminUser.email, secretaryUser.email]);
   const lecturerUsersByKey = new Map();
   let gvIdx = 1;
   for (const lect of lecturers) {
@@ -278,6 +317,16 @@ async function runSeedDefenseCouncils12() {
     }
     usedEmails.add(email);
 
+    const meta = lecturerMetaByName.get(lect.key);
+    const resolvedDepartment =
+      meta?.department || (gvIdx % 2 === 1 ? 'Công Nghệ Thông Tin' : 'Hệ thống Thông tin');
+    const resolvedExpertise =
+      meta?.expertiseAreas?.length
+        ? meta.expertiseAreas
+        : resolvedDepartment === 'Công Nghệ Thông Tin'
+          ? ['Công nghệ phần mềm', 'Trí tuệ nhân tạo']
+          : ['Hệ thống thông tin', 'Cơ sở dữ liệu'];
+
     const user = await prisma.user.create({
       data: {
         email,
@@ -285,8 +334,9 @@ async function runSeedDefenseCouncils12() {
         fullName: lect.fullName,
         code: `GV${String(gvIdx).padStart(3, '0')}`,
         role: 'LECTURER',
-        department: 'Viện Công nghệ Số',
+        department: resolvedDepartment,
         academicTitle: lect.academicTitle,
+        expertiseAreas: resolvedExpertise,
         phone: `0901${String(gvIdx).padStart(6, '0')}`,
         isActive: true,
       },
@@ -315,19 +365,27 @@ async function runSeedDefenseCouncils12() {
     svIdx += 1;
   }
 
-  // 2. Gán nhóm quyền RBAC
+  // 2. Gán nhóm quyền RBAC (chuẩn 2 Bộ môn - 2 GĐCT + 1 Thư ký THU_KY thuần)
   const groups = await prisma.permissionGroup.findMany({
-    where: { code: { in: ['QUAN_TRI_VIEN', 'GIAM_DOC_CHUONG_TRINH', 'GVHD', 'SYSTEM_STUDENT_BASE'] } },
+    where: { code: { in: ['QUAN_TRI_VIEN', 'GIAM_DOC_CHUONG_TRINH', 'THU_KY', 'GVHD', 'SYSTEM_STUDENT_BASE'] } },
   });
   const groupByCode = new Map(groups.map((g) => [g.code, g.id]));
 
-  const directorKey = stripAcademicPrefix('TS. Huỳnh Nguyễn Thành Luân').toLowerCase();
-  const directorUser = lecturerUsersByKey.get(directorKey) || [...lecturerUsersByKey.values()][0];
+  const directorHtttKey = stripAcademicPrefix('TS. Huỳnh Nguyễn Thành Luân').toLowerCase();
+  const directorCnttKey = stripAcademicPrefix('TS. Nguyễn Thị Hồng').toLowerCase();
+  const directorUser = lecturerUsersByKey.get(directorHtttKey) || [...lecturerUsersByKey.values()][0];
+  const directorCnttUser = lecturerUsersByKey.get(directorCnttKey) || null;
 
   const permAssignments = [
     { userId: adminUser.id, permissionGroupId: groupByCode.get('QUAN_TRI_VIEN') },
     { userId: directorUser.id, permissionGroupId: groupByCode.get('GIAM_DOC_CHUONG_TRINH') },
   ];
+  if (directorCnttUser) {
+    permAssignments.push({ userId: directorCnttUser.id, permissionGroupId: groupByCode.get('GIAM_DOC_CHUONG_TRINH') });
+  }
+  if (groupByCode.get('THU_KY')) {
+    permAssignments.push({ userId: secretaryUser.id, permissionGroupId: groupByCode.get('THU_KY') });
+  }
   for (const user of lecturerUsersByKey.values()) {
     permAssignments.push({ userId: user.id, permissionGroupId: groupByCode.get('GVHD') });
   }
