@@ -336,6 +336,13 @@ export const resolveNotificationTarget = (notification, userOrRole, maybeUser = 
         if (userRole === 'STUDENT' && normalizedRef === '/student/topics' && text.includes('đề tài') && text.includes('từ chối')) {
             return '/student/topics?tab=my-proposals&openLatestRejected=1';
         }
+        if (
+            userRole === 'LECTURER' &&
+            (normalizedRef === '/lecturer/approvals' || normalizedRef === '/lecturer/topics') &&
+            text.includes('đề xuất đề tài')
+        ) {
+            return '/lecturer/topics?tab=pending';
+        }
         return normalizedRef;
     }
 
@@ -413,7 +420,7 @@ export const resolveNotificationTarget = (notification, userOrRole, maybeUser = 
         if (text.includes('đổi tên') || text.includes('bm02-a') || text.includes('bm02a')) {
             return '/lecturer/title-adjustments';
         }
-        if (text.includes('đề xuất đề tài')) return '/lecturer/topics';
+        if (text.includes('đề xuất đề tài')) return '/lecturer/topics?tab=pending';
         if (text.includes('đề cương') || text.includes('bm01')) return '/lecturer/outline-evaluations';
         if (text.includes('tiến độ') || text.includes('bm03') || text.includes('bm04')) return '/lecturer/progress';
         switch (type) {

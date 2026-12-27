@@ -459,7 +459,7 @@ const createTopic = async (req, res, next) => {
                     title: 'Sinh viên đề xuất đề tài mới cần duyệt',
                     content: `${stuLabel} đã đề xuất đề tài "${topic.title}" và mời bạn làm Giảng viên hướng dẫn.`,
                     type: 'REGISTRATION',
-                    referenceUrl: '/lecturer/approvals',
+                    referenceUrl: '/lecturer/topics?tab=pending',
                     dedupeKey: `topic-proposed:${topic.id}:m:${finalMentorId}`,
                 }],
                 'createTopic:studentProposal',

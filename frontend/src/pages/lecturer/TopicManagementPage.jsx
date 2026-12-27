@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Button, Empty, message, Modal, Popconfirm, Select, Progress, Tag, Tooltip } from 'antd';
 import {
     CopyOutlined,
@@ -47,6 +47,8 @@ export default function TopicManagementPage() {
     const { isMobile } = useMobileViewport();
     const scope = queryKeys.scope(user);
     const navigate = useNavigate();
+    const [searchParams, setSearchParams] = useSearchParams();
+    const VALID_TABS = ['all', 'in_progress', 'open', 'rejected', 'warning', 'pending'];
 
     const semestersQuery = useSemesters(scope);
     const semesters = semestersQuery.data || [];
@@ -73,7 +75,28 @@ export default function TopicManagementPage() {
     }, [bm02aQueueQuery.data]);
 
     const [searchText, setSearchText] = useState('');
-    const [activeTab, setActiveTab] = useState('all'); // 'all' | 'approved' | 'open' | 'pending'
+    const initialTabParam = searchParams.get('tab');
+    const [activeTab, setActiveTabState] = useState(
+        VALID_TABS.includes(initialTabParam) ? initialTabParam : 'all',
+    );
+
+    useEffect(() => {
+        const tabParam = searchParams.get('tab');
+        if (tabParam && VALID_TABS.includes(tabParam) && tabParam !== activeTab) {
+            setActiveTabState(tabParam);
+        }
+    }, [searchParams]);
+
+    const setActiveTab = (nextTab) => {
+        setActiveTabState(nextTab);
+        const nextParams = new URLSearchParams(searchParams);
+        if (nextTab === 'all') {
+            nextParams.delete('tab');
+        } else {
+            nextParams.set('tab', nextTab);
+        }
+        setSearchParams(nextParams, { replace: true });
+    };
 
     // Modals
     const [newTopicModalOpen, setNewTopicModalOpen] = useState(false);
