@@ -31,6 +31,42 @@ Tài liệu này là điểm bắt đầu ngắn gọn cho AI Agent (giữ `< 24
 
 > Đối chiếu `schema.prisma` và mã nguồn khi tài liệu mô tả enum/API khác hiện trạng. Chỉ giữ **1–2 phiên gần nhất** trong file này; các phiên cũ lưu sang `docs/sessions/`.
 
+## Session Update — 21/12/2026 (Phiên 15 — Chuẩn Hóa 2 Bộ Môn 2 GĐCT, Tách Bạch Thư Ký, Tối Ưu UX Rubric & Import Excel)
+
+### 1. Những phần đã hoàn thành
+
+- **Tách bạch vai trò & phạm vi 2 Bộ môn — 2 GĐCT**:
+  - Gỡ fallback `'Viện Công nghệ Số'` cho GĐCT (`49c8afe`); chốt mô hình mỗi bộ môn (`Công Nghệ Thông Tin`, `Hệ thống Thông tin`) có 1 GĐCT độc lập, chế độ `ALL` chỉ xem.
+  - Chuẩn hóa ánh xạ **4 Ngành SV → 2 Bộ môn GĐCT** (`0acc026`): `Công Nghệ Thông Tin` + `Trí Tuệ Nhân Tạo` → `Công Nghệ Thông Tin`; `Hệ thống Thông tin` + `Kỹ thuật Phần mềm` → `Hệ thống Thông tin` tại [academicUnits.js](backend/src/constants/academicUnits.js), [programDirectorRadarService.js](backend/src/services/programDirectorRadarService.js), [secretaryDashboardService.js](backend/src/services/secretaryDashboardService.js), [useDepartmentScopeFilter.js](frontend/src/hooks/useDepartmentScopeFilter.js) (+ unit tests).
+  - Kiểm soát tập trung loại bỏ `THU_KY` khỏi mọi truy vấn giảng viên học thuật qua [lecturerFilter.js](backend/src/auth/lecturerFilter.js) (`EXCLUDE_SECRETARY_WHERE`, `buildAcademicLecturerWhere`) áp dụng đồng bộ cho 8 service/controller + `getAllUsers` (`ca15d4f`, loại Thư ký khỏi tab & bộ đếm Giảng viên).
+  - Bổ sung API nguyên tử `GET/PUT /api/users/program-directors` và UI **Giám đốc Chương trình theo Bộ môn** ([ProgramDirectorDepartmentCards.jsx](frontend/src/components/admin/ProgramDirectorDepartmentCards.jsx), TanStack Query + tự động invalidate sau mọi mutation/import tại `b451333`).
+  - Bổ sung tùy chọn tạo tài khoản **Thư ký (`SECRETARY`)** trong form Thêm Người Dùng và `createUser` (`663b7d3`, tinh gọn bỏ Alert chú ý tại `078bd2e`).
+  - Chuyển [PermissionGroupPage.jsx](frontend/src/pages/admin/PermissionGroupPage.jsx) sang chế độ chỉ xem (read-only audit) và sửa `SecretaryDashboardView.jsx` mapping `data.kpis` (`aadad40`).
+- **Tối ưu UX Rubric, Đợt đồ án, Dashboard & Import Excel**:
+  - **Rubric** ([RubricManagementPage.jsx](frontend/src/pages/admin/RubricManagementPage.jsx), [admin-opendesign.css](frontend/src/pages/admin/admin-opendesign.css), [rubricLevelPolicy.js](frontend/src/utils/rubricLevelPolicy.js), [RubricQuickScore.jsx](frontend/src/components/grading/RubricQuickScore.jsx), [ExpandableRubricInput.jsx](frontend/src/components/admin/ExpandableRubricInput.jsx)): ẩn mã thô `CAT_`/`CRI_` (`6abf5a8`), cảnh báo mất dữ liệu khi chưa lưu (`7f0a04a`), nới rộng ô điểm thập phân `96px` (`07e69dd`), lưu rubric 4 nhóm / 16 tiêu chí / 10.0đ làm mẫu gốc (`79a4645`), áp dụng bảng màu **Academic Navy & Soft Paper** (`c32c6aa`), tăng cỡ chữ (`a01fc30`), bỏ ô nhập thủ công `Điểm gợi ý (%)` chuyển sang **random làm tròn trong khoảng biên trên/dưới** (`cb19d86`), tự động mở rộng ô text khi focus (`8f29050`).
+  - **Đợt đồ án & Dashboard**: ẩn `Mã đợt đồ án` (`4669f05`), sửa hiển thị cột Ngành khi gán SV (`5db72c7`), tách hành vi checkbox vs click điều hướng trên checklist Dashboard (`7a36a34`).
+  - **Import Excel**: hỗ trợ thêm `Khóa` và `Năm sinh` cho SV + cập nhật 2 file Excel mẫu (`8ba2325`); cải thiện tiêu đề modal sửa nhanh & chuyển trường Bộ môn sang dropdown (`dda4d38`).
+- **Dọn dữ liệu DB phục vụ test import lại**: Đã xóa 69 tài khoản đã import (45 SV, 24 GV), giữ lại 3 tài khoản gốc (`admin@tdmu.edu.vn`, `hongnt@tdmu.edu.vn` — GĐCT CNTT, `thuky@tdmu.edu.vn` — Thư ký).
+
+### 2. Trạng thái cập nhật của từng phần
+
+- **Git & Deploy**: `develop`, `origin/develop`, `main`, `origin/main` đồng bộ ở commit mới nhất `dda4d38` (không commit các tệp demo/E2E local).
+- **Database**: Giữ nguyên 3 tài khoản gốc (`admin@tdmu.edu.vn`, `hongnt@tdmu.edu.vn`, `thuky@tdmu.edu.vn`), sẵn sàng import lại danh sách GV và SV từ file Excel mới.
+- **Backend**: Jest unit/integration tests cho `academicUnitsAndLecturerFilter`, `userController`, `programDirectorGroup3`, `secretaryDashboardAndHandoff`, `auditRun1Remediation` đều PASS 100%.
+- **Frontend**: `npm test` **95/95 PASS**; `npm run build` PASS.
+
+### 3. Bước tiếp theo cần làm (Next Session Plan)
+
+1. Import lại 2 file Excel danh sách Giảng viên & Sinh viên mới (có `Khóa` và `Năm sinh`) trên giao diện Quản trị người dùng.
+2. Dùng thẻ **Giám đốc Chương trình theo Bộ môn** để bổ nhiệm GĐCT cho bộ môn **Hệ thống Thông tin** (1 bước).
+3. Chạy kiểm thử E2E theo quy trình thực tế (Tạo đợt → Gán người dùng → Tạo đề tài → SV đăng ký → Gặp mặt/BM03 → Hội đồng đề cương & bảo vệ → Thư ký xuất Excel).
+
+### 4. Quyết định quan trọng (Decisions & Rationale)
+
+- **2 Bộ môn — 2 GĐCT (không có `department = 'Viện Công nghệ Số'` cho GV/GĐCT)** và ánh xạ cố định **4 Ngành SV → 2 Bộ môn** (`CNTT` + `TTNT` → `CNTT`; `HTTT` + `KTPM` → `HTTT`): Tránh SV chưa có đề tài bị lọt khỏi Radar của cả 2 GĐCT.
+- **Chọn phương án B1 (`buildAcademicLecturerWhere` / `EXCLUDE_SECRETARY_WHERE` tập trung thay vì đổi Prisma enum `UserRole`)**: An toàn, tránh rủi ro hồi quy trên ~20 file auth/routing trước giai đoạn test E2E, đồng thời khóa chặt bằng unit test.
+- **Bỏ cấu hình thủ công `Điểm gợi ý (%)` → random làm tròn theo biên trên/dưới**: Đơn giản hóa cấu hình Rubric, vẫn tự tính `suggestedPercent` trung tâm ở payload để tương thích 100% validation backend.
+
 ## Session Update — 20/12/2026 (Phiên 14 — Xác Thực Production, Tách Tài Khoản Thư Ký Riêng, Chuẩn Hóa Quy Trình Excel-Only & Security Audit)
 
 ### 1. Những phần đã hoàn thành
