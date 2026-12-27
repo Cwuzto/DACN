@@ -27,7 +27,7 @@ import { formatSemesterLabel } from '../../../utils/semesterDisplay';
 const { Title, Text } = Typography;
 
 const LOAD_STATUS_META = {
-    OVERLOADED: { label: 'Quá tải', color: 'red', strokeColor: '#dc2626' },
+    OVERLOADED: { label: 'Vượt định mức', color: 'red', strokeColor: '#dc2626' },
     NEAR_FULL: { label: 'Gần đầy', color: 'orange', strokeColor: '#d97706' },
     NORMAL: { label: 'Đang hướng dẫn', color: 'blue', strokeColor: '#0284c7' },
     AVAILABLE: { label: 'Còn trống', color: 'green', strokeColor: '#0d9488' },
@@ -111,9 +111,9 @@ export default function ProgramDirectorDashboardView({
     const kpiCards = [
         {
             key: 'overloaded',
-            title: 'GVHD quá tải / gần đầy',
+            title: 'GVHD vượt / gần chạm định mức',
             value: overloadedOrNearFullCount,
-            subtitle: `${overloadedCount} quá tải · ${nearFullCount} gần đầy`,
+            subtitle: `${overloadedCount} vượt định mức · ${nearFullCount} gần đầy`,
             icon: <TeamOutlined />,
             tone: overloadedOrNearFullCount > 0 ? 'rose' : 'slate',
         },
@@ -216,7 +216,7 @@ export default function ProgramDirectorDashboardView({
                                     </Tag>
                                 )}
                                 <span>
-                                    Tổng quan cân bằng tải GVHD và cảnh báo sớm sinh viên rủi ro theo ngành phụ trách
+                                    Tổng quan phân bổ hướng dẫn GVHD và cảnh báo sớm sinh viên rủi ro theo ngành phụ trách
                                 </span>
                             </div>
                         </div>
@@ -257,7 +257,7 @@ export default function ProgramDirectorDashboardView({
                             icon={<FundProjectionScreenOutlined />}
                             onClick={() => navigate(buildInstituteUrl('radar'))}
                         >
-                            Radar &amp; Tải GVHD
+                            Giám sát &amp; Phân bổ GVHD
                         </Button>
                         <Button
                             icon={<SafetyCertificateOutlined />}
@@ -291,7 +291,7 @@ export default function ProgramDirectorDashboardView({
                 <Alert
                     type="error"
                     showIcon
-                    title="Không thể tải dữ liệu Radar điều hành chương trình"
+                    title="Không thể tải dữ liệu giám sát điều hành chương trình"
                     description={radarQuery.error?.message || 'Vui lòng thử lại sau.'}
                     action={
                         <Button
@@ -348,7 +348,7 @@ export default function ProgramDirectorDashboardView({
                                 <TeamOutlined />
                             </span>
                             <span className="font-bold text-slate-900 truncate">
-                                Top GVHD tải cao / chậm đánh giá
+                                GVHD hướng dẫn nhiều / chậm đánh giá
                             </span>
                         </div>
                     }
@@ -367,7 +367,7 @@ export default function ProgramDirectorDashboardView({
                     {topLecturers.length === 0 ? (
                         <Empty
                             image={Empty.PRESENTED_IMAGE_SIMPLE}
-                            description="Chưa có dữ liệu tải hướng dẫn của GVHD trong phạm vi này"
+                            description="Chưa có dữ liệu phân bổ hướng dẫn của GVHD trong phạm vi này"
                         />
                     ) : (
                         <div className="space-y-3">

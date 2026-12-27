@@ -337,7 +337,7 @@ export default function InstituteOperationsPage() {
             label: (
                 <Space size={6}>
                     <RadarChartOutlined />
-                    <span>Radar &amp; Tải GVHD</span>
+                    <span>Giám sát &amp; Phân bổ GVHD</span>
                 </Space>
             ),
         },

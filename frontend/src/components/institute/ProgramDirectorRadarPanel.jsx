@@ -30,16 +30,30 @@ import QueryErrorState from '../common/QueryErrorState';
 
 const { Text } = Typography;
 
+const ACADEMIC_TITLE_LABELS = {
+    THAC_SI: 'ThS.',
+    TIEN_SI: 'TS.',
+    PHO_GIAO_SU: 'PGS.TS.',
+    GIAO_SU: 'GS.TS.',
+    CU_NHAN: 'CN.',
+    KY_SU: 'KS.',
+};
+
+const formatAcademicTitle = (title) => {
+    if (!title) return '';
+    return ACADEMIC_TITLE_LABELS[title] || title;
+};
+
 const LOAD_STATUS_META = {
-    OVERLOADED: { label: 'Quá tải', color: 'error' },
+    OVERLOADED: { label: 'Vượt định mức', color: 'error' },
     NEAR_FULL: { label: 'Gần đầy', color: 'warning' },
     NORMAL: { label: 'Ổn định', color: 'processing' },
     AVAILABLE: { label: 'Còn trống', color: 'success' },
 };
 
 const LOAD_FILTER_OPTIONS = [
-    { value: 'ALL', label: 'Tất cả trạng thái tải' },
-    { value: 'OVERLOADED', label: 'Quá tải' },
+    { value: 'ALL', label: 'Tất cả trạng thái định mức' },
+    { value: 'OVERLOADED', label: 'Vượt định mức' },
     { value: 'NEAR_FULL', label: 'Gần đầy (>= 80%)' },
     { value: 'NORMAL', label: 'Ổn định' },
     { value: 'AVAILABLE', label: 'Còn trống chỉ tiêu' },
@@ -88,7 +102,7 @@ export default function ProgramDirectorRadarPanel({ semesterId, scopeMode }) {
                 scope: scopeMode,
             });
             if (res?.success === false) {
-                throw new Error(res.message || 'Không thể tải dữ liệu radar rủi ro và tải giảng viên');
+                throw new Error(res.message || 'Không thể tải dữ liệu giám sát rủi ro và phân bổ giảng viên');
             }
             return res?.data ?? res;
         },
@@ -160,9 +174,9 @@ export default function ProgramDirectorRadarPanel({ semesterId, scopeMode }) {
     const kpiCards = [
         {
             key: 'overloaded',
-            title: 'GVHD quá tải / gần đầy',
+            title: 'GVHD vượt / gần chạm định mức',
             value: overloadedAndNearCount,
-            subtitle: `${overloadedCount} quá tải, ${nearFullCount} gần đầy`,
+            subtitle: `${overloadedCount} vượt định mức, ${nearFullCount} gần đầy`,
             icon: <WarningOutlined />,
             iconClasses: 'bg-rose-100 text-rose-700',
             valueClass: 'text-rose-700',
@@ -224,7 +238,7 @@ export default function ProgramDirectorRadarPanel({ semesterId, scopeMode }) {
             render: (_, record) => (
                 <div className="space-y-0.5">
                     <div className="font-semibold text-slate-900">
-                        {record.academicTitle ? `${record.academicTitle} ` : ''}
+                        {record.academicTitle ? `${formatAcademicTitle(record.academicTitle)} ` : ''}
                         {record.fullName || 'Chưa cập nhật'}
                     </div>
                     <div className="text-xs text-slate-500 font-mono">
@@ -241,7 +255,7 @@ export default function ProgramDirectorRadarPanel({ semesterId, scopeMode }) {
             render: (dept) => dept || <Text type="secondary">Chưa phân ngành</Text>,
         },
         {
-            title: 'Tải hướng dẫn',
+            title: 'Định mức hướng dẫn',
             key: 'load',
             width: 210,
             render: (_, record) => {
@@ -452,7 +466,7 @@ export default function ProgramDirectorRadarPanel({ semesterId, scopeMode }) {
                         label: (
                             <Space size={6}>
                                 <TeamOutlined />
-                                <span>Cân bằng tải GVHD</span>
+                                <span>Phân bổ hướng dẫn GVHD</span>
                                 <Badge count={mentorWorkload.length} showZero color="#0f766e" />
                             </Space>
                         ),
@@ -468,7 +482,7 @@ export default function ProgramDirectorRadarPanel({ semesterId, scopeMode }) {
                                         className="w-full sm:max-w-sm"
                                     />
                                     <Select
-                                        aria-label="Lọc trạng thái tải giảng viên"
+                                        aria-label="Lọc trạng thái định mức giảng viên"
                                         value={loadFilter}
                                         onChange={setLoadFilter}
                                         options={LOAD_FILTER_OPTIONS}
@@ -501,7 +515,7 @@ export default function ProgramDirectorRadarPanel({ semesterId, scopeMode }) {
                         label: (
                             <Space size={6}>
                                 <AlertOutlined />
-                                <span>Radar rủi ro sinh viên</span>
+                                <span>Cảnh báo rủi ro sinh viên</span>
                                 <Badge count={atRiskStudents.length} showZero color="#ea580c" />
                             </Space>
                         ),
