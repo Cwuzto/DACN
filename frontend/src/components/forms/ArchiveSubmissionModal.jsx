@@ -339,17 +339,8 @@ export default function ArchiveSubmissionModal({
             return;
         }
         const trimmedUrl = demoVideoUrlInput.trim();
-        let isValidHttps = false;
-        if (trimmedUrl.startsWith('https://')) {
-            try {
-                const parsed = new URL(trimmedUrl);
-                isValidHttps = parsed.protocol === 'https:';
-            } catch {
-                isValidHttps = false;
-            }
-        }
-        if (!isValidHttps) {
-            message.warning('Vui lòng nhập đường dẫn HTTPS hợp lệ (ví dụ: https://youtu.be/... hoặc https://drive.google.com/...).');
+        if (!trimmedUrl) {
+            message.warning('Vui lòng nhập đường dẫn Video Demo.');
             return;
         }
 

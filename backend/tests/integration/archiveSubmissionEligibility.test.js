@@ -215,12 +215,29 @@ describe('Integration - Archive Submission Eligibility & Video Demo HTTPS (Task 
             expect(res.body.code).toBe('DIRECT_VIDEO_UPLOAD_NOT_ALLOWED');
         });
 
-        it('rejects http: URL for demoVideoExternalUrl with HTTP 400 and code INVALID_DEMO_VIDEO_URL', async () => {
+        it('accepts http: URL for demoVideoExternalUrl with HTTP 200', async () => {
             prisma.topicRegistration.findUnique.mockResolvedValue({
                 id: 101,
                 studentId: 10,
                 status: 'DEFENSE_PASSED',
                 topic: { mentorId: 2 },
+                archive: null,
+            });
+
+            prisma.projectArchive.upsert.mockResolvedValue({
+                id: 1,
+                registrationId: 101,
+                status: 'SUBMITTED',
+            });
+
+            prisma.defenseDocumentVersion.findFirst.mockResolvedValue(null);
+            prisma.defenseDocumentVersion.create.mockResolvedValue({
+                id: 49,
+                registrationId: 101,
+                documentType: 'DEMO_VIDEO',
+                versionNumber: 1,
+                demoVideoExternalUrl: 'http://insecure-video.com/demo.mp4',
+                fileUrl: 'http://insecure-video.com/demo.mp4',
             });
 
             const res = await request(app)
@@ -231,12 +248,11 @@ describe('Integration - Archive Submission Eligibility & Video Demo HTTPS (Task 
                     demoVideoExternalUrl: 'http://insecure-video.com/demo.mp4',
                 });
 
-            expect(res.status).toBe(400);
-            expect(res.body.success).toBe(false);
-            expect(res.body.code).toBe('INVALID_DEMO_VIDEO_URL');
+            expect(res.status).toBe(200);
+            expect(res.body.success).toBe(true);
         });
 
-        it('rejects malformed non-URL string for demoVideoExternalUrl with HTTP 400 and code INVALID_DEMO_VIDEO_URL', async () => {
+        it('rejects unsafe javascript: scheme for demoVideoExternalUrl with HTTP 400 and code INVALID_DEMO_VIDEO_URL', async () => {
             prisma.topicRegistration.findUnique.mockResolvedValue({
                 id: 101,
                 studentId: 10,
@@ -249,7 +265,7 @@ describe('Integration - Archive Submission Eligibility & Video Demo HTTPS (Task 
                 .set('Authorization', 'Bearer student-owner-token')
                 .send({
                     documentType: 'DEMO_VIDEO',
-                    demoVideoExternalUrl: 'not-a-valid-url',
+                    demoVideoExternalUrl: 'javascript:alert(1)',
                 });
 
             expect(res.status).toBe(400);

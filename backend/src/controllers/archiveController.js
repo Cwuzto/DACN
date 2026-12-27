@@ -320,23 +320,12 @@ const submitArchive = async (req, res, next) => {
             }
         }
 
-        if (demoVideoUrl) {
-            let isValidHttps = false;
-            if (typeof demoVideoUrl === 'string' && demoVideoUrl.startsWith('https://')) {
-                try {
-                    const u = new URL(demoVideoUrl);
-                    isValidHttps = u.protocol === 'https:';
-                } catch (_) {
-                    isValidHttps = false;
-                }
-            }
-            if (!isValidHttps) {
-                return res.status(400).json({
-                    success: false,
-                    code: 'INVALID_DEMO_VIDEO_URL',
-                    message: 'Link video demo phải là URL HTTPS hợp lệ.',
-                });
-            }
+        if (demoVideoUrl && !isSafeAttachmentUrl(demoVideoUrl)) {
+            return res.status(400).json({
+                success: false,
+                code: 'INVALID_DEMO_VIDEO_URL',
+                message: 'Link video demo không hợp lệ.',
+            });
         }
 
         const archive = await prisma.projectArchive.upsert({
@@ -1148,20 +1137,11 @@ const uploadDocumentVersion = async (req, res, next) => {
                     message: 'Hệ thống không cho phép tải trực tiếp tệp video. Vui lòng cung cấp link video demo qua demoVideoExternalUrl dạng link HTTPS.',
                 });
             }
-            let isValidHttps = false;
-            if (demoVideoExternalUrl && typeof demoVideoExternalUrl === 'string' && demoVideoExternalUrl.startsWith('https://')) {
-                try {
-                    const parsedUrl = new URL(demoVideoExternalUrl);
-                    isValidHttps = parsedUrl.protocol === 'https:';
-                } catch (_) {
-                    isValidHttps = false;
-                }
-            }
-            if (!isValidHttps) {
+            if (!demoVideoExternalUrl || typeof demoVideoExternalUrl !== 'string' || !demoVideoExternalUrl.trim() || !isSafeAttachmentUrl(demoVideoExternalUrl)) {
                 return res.status(400).json({
                     success: false,
                     code: 'INVALID_DEMO_VIDEO_URL',
-                    message: 'Link video demo phải là URL HTTPS hợp lệ.',
+                    message: 'Link video demo không hợp lệ.',
                 });
             }
             finalFileUrl = demoVideoExternalUrl;
