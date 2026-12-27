@@ -184,8 +184,8 @@ export default function PortalAnnouncementsSection({
         () => [
             {
                 title: 'STT',
-                dataIndex: 'order',
-                key: 'order',
+                dataIndex: 'roomOrder',
+                key: 'roomOrder',
                 width: 60,
                 align: 'center',
                 render: (val, _, idx) => <span className="font-semibold text-slate-700">{val ?? idx + 1}</span>,
@@ -651,7 +651,11 @@ export default function PortalAnnouncementsSection({
                             onChange={setActiveCouncilKey}
                             items={defenseCouncils.map((council) => {
                                 const query = normalizeSearchText(rosterSearch);
-                                const filteredStudents = (council.students || []).filter((st) => {
+                                const orderedStudents = (council.students || []).map((st, idx) => ({
+                                    ...st,
+                                    roomOrder: idx + 1,
+                                }));
+                                const filteredStudents = orderedStudents.filter((st) => {
                                     if (shiftFilter !== 'ALL' && st.sessionShift !== shiftFilter) return false;
                                     if (!query) return true;
                                     const haystack = normalizeSearchText(
@@ -708,12 +712,8 @@ export default function PortalAnnouncementsSection({
                                                 size="small"
                                                 columns={rosterColumns}
                                                 dataSource={filteredStudents}
-                                                pagination={{
-                                                    pageSize: 12,
-                                                    showSizeChanger: false,
-                                                    hideOnSinglePage: true,
-                                                }}
-                                                scroll={{ x: 640, y: 380 }}
+                                                pagination={false}
+                                                scroll={{ x: 640, y: 460 }}
                                                 locale={{
                                                     emptyText: 'Không tìm thấy sinh viên phù hợp bộ lọc.',
                                                 }}
