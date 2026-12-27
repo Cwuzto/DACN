@@ -33,7 +33,6 @@ import meetingLogService from '../../services/meetingLogService';
 import archiveService from '../../services/archiveService';
 import BM04EvaluationModal from '../../components/lecturer/BM04EvaluationModal';
 import ArchiveDeadlineBanner from '../../components/forms/ArchiveDeadlineBanner';
-import ClearanceCertificateModal from '../../components/forms/ClearanceCertificateModal';
 import RegistrationTimelineDrawer from '../../components/common/RegistrationTimelineDrawer';
 import AcademicFormPrintModal from '../../components/prints/AcademicFormPrintModal';
 import BM03PrintSheet from '../../components/prints/BM03PrintSheet';
@@ -1354,12 +1353,6 @@ export default function ProgressTrackingPage() {
                                                 ) : (
                                                     <Tag color="default">CHƯA DUYỆT</Tag>
                                                 )}
-                                                <Button
-                                                    icon={<SafetyCertificateOutlined />}
-                                                    onClick={() => setCertModalOpen(true)}
-                                                >
-                                                    Xem Giấy Xác Nhận
-                                                </Button>
                                             </div>
                                         </div>
 
