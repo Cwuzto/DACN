@@ -226,7 +226,7 @@ const buildBM01Summary = (registration, ctx) => {
 
     return {
         code: 'BM01',
-        title: 'Đề cương chi tiết (BM01)',
+        title: 'Đề cương chi tiết',
         status,
         statusLabel,
         updatedAt,
@@ -302,7 +302,7 @@ const buildBM02Summary = (registration, ctx) => {
 
     return {
         code: 'BM02',
-        title: 'Đơn đăng ký nhận đề tài (BM02)',
+        title: 'Đơn đăng ký nhận đề tài',
         status,
         statusLabel,
         updatedAt,
@@ -389,7 +389,7 @@ const buildBM02ASummary = (registration, ctx) => {
 
     return {
         code: 'BM02-A',
-        title: 'Đơn điều chỉnh tên đề tài (BM02-A)',
+        title: 'Đơn điều chỉnh tên đề tài',
         status: mapped.status,
         statusLabel: mapped.statusLabel,
         updatedAt: pickLatestDate(latest.updatedAt, latest.createdAt),
@@ -530,7 +530,7 @@ const buildBM04Summary = (registration, ctx) => {
     if (canCreateOrEdit) {
         actions.push({
             code: 'REVIEW',
-            label: bm04 ? 'Tiếp tục lập BM04' : 'Lập phiếu BM04',
+            label: bm04 ? 'Tiếp tục lập phiếu nhận xét' : 'Lập phiếu nhận xét',
             params: { registrationId: ctx.registrationId },
         });
     }
@@ -545,7 +545,7 @@ const buildBM04Summary = (registration, ctx) => {
 
     return {
         code: 'BM04',
-        title: 'Phiếu nhận xét của GVHD (BM04)',
+        title: 'Phiếu nhận xét của GVHD',
         status,
         statusLabel,
         updatedAt,
