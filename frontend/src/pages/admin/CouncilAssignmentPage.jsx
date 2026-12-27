@@ -1002,140 +1002,135 @@ function CouncilAssignmentPage({ forcedCouncilType }) {
                 title={pageTitle}
                 subtitle={pageSubtitle}
                 actions={
-                    <div className="flex flex-col items-end gap-2">
-                        {/* Hàng trên: Phân công hội đồng (trái) + Lập Hội đồng (phải) */}
-                        <div className="flex items-center justify-end gap-2.5 flex-wrap">
-                            <Button
-                                icon={<FileExcelOutlined />}
-                                loading={exportingCouncils}
-                                disabled={!selectedSemester}
-                                onClick={handleExportCouncilsExcel}
-                            >
-                                Xuất Excel hội đồng
-                            </Button>
-                            {councilTypeFilter === 'OUTLINE_REVIEW' ? (
-                                canManageOutline && (
-                                    <Button
-                                        onClick={handleAutoAssignOutline}
-                                        loading={submitLoading}
-                                        disabled={!selectedSemester || isSemesterCompleted}
-                                        icon={<RobotOutlined />}
-                                        type="primary"
-                                        ghost
-                                    >
-                                        Tự động phân công HĐ Đề cương
-                                    </Button>
-                                )
-                            ) : (
-                                canManageDefense && (
-                                    <Button
-                                        onClick={handleOpenDefenseConfig}
-                                        loading={submitLoading}
-                                        disabled={!selectedSemester || isSemesterCompleted}
-                                        icon={<RobotOutlined />}
-                                        type="primary"
-                                        ghost
-                                    >
-                                        Phân công HĐ
-                                    </Button>
-                                )
-                            )}
-                            {canManageCouncil && (
-                                <AuthorizedAction
-                                    feature={effectiveCouncilType === 'OUTLINE_REVIEW' ? 'outline-councils' : 'defense-councils'}
-                                    action="manage"
+                    <div className="flex items-center justify-end gap-2.5 flex-wrap">
+                        <Button
+                            icon={<FileExcelOutlined />}
+                            loading={exportingCouncils}
+                            disabled={!selectedSemester}
+                            onClick={handleExportCouncilsExcel}
+                        >
+                            Xuất Excel hội đồng
+                        </Button>
+                        {councilTypeFilter === 'OUTLINE_REVIEW' ? (
+                            canManageOutline && (
+                                <Button
+                                    onClick={handleAutoAssignOutline}
+                                    loading={submitLoading}
+                                    disabled={!selectedSemester || isSemesterCompleted}
+                                    icon={<RobotOutlined />}
+                                    type="primary"
+                                    ghost
                                 >
-                                    <Button
-                                        type="primary"
-                                        icon={<PlusOutlined />}
-                                        onClick={showCreateModal}
-                                        disabled={!selectedSemester || isSemesterCompleted}
-                                    >
-                                        Lập Hội đồng
-                                    </Button>
-                                </AuthorizedAction>
-                            )}
-                        </div>
-
-                        {/* Hàng dưới: Xem & Công bố DS đủ ĐK bảo vệ (trái) + Quy mô mục tiêu (phải) */}
-                        {(councilTypeFilter !== 'ALL' || councilTypeFilter !== 'OUTLINE_REVIEW') && (
-                            <div className="flex items-center justify-end gap-2.5 flex-wrap">
-                                {councilTypeFilter !== 'OUTLINE_REVIEW' && (
-                                    <div className="flex items-center gap-2 flex-wrap justify-end">
-                                        <Button
-                                            icon={<EyeOutlined />}
-                                            disabled={!selectedSemester}
-                                            onClick={() => setEligibleListModalOpen(true)}
-                                        >
-                                            Xem &amp; In DS đủ ĐK
-                                        </Button>
-                                        {canManageDefense && (
-                                            isEligiblePublished ? (
-                                                <Tooltip title="Danh sách sinh viên đủ điều kiện bảo vệ đã được công bố chính thức">
-                                                    <Button
-                                                        icon={<CheckCircleOutlined />}
-                                                        disabled
-                                                    >
-                                                        Đã công bố DS đủ ĐK
-                                                    </Button>
-                                                </Tooltip>
-                                            ) : (
-                                                <Popconfirm
-                                                    title="Công bố danh sách sinh viên đủ điều kiện bảo vệ?"
-                                                    description="Hành động này sẽ chốt và công bố danh sách đủ điều kiện bảo vệ cho học kỳ đang chọn."
-                                                    onConfirm={handlePublishEligibleDefenseList}
-                                                    okText="Công bố"
-                                                    cancelText="Hủy"
-                                                    disabled={!selectedSemester || isSemesterCompleted}
-                                                >
-                                                    <Tooltip title="Công bố danh sách sinh viên đủ điều kiện bảo vệ">
-                                                        <Button
-                                                            icon={<CheckCircleOutlined />}
-                                                            loading={submitLoading}
-                                                            disabled={!selectedSemester || isSemesterCompleted}
-                                                        >
-                                                            Công bố DS bảo vệ
-                                                        </Button>
-                                                    </Tooltip>
-                                                </Popconfirm>
-                                            )
-                                        )}
-                                    </div>
-                                )}
-                                {councilTypeFilter !== 'ALL' && (
-                                    <div className="flex items-center gap-2 bg-slate-50 px-3 py-1.5 rounded-lg border border-slate-300" data-testid="target-size-control">
-                                        <span className="text-xs font-semibold text-slate-700 whitespace-nowrap">
-                                            Quy mô mục tiêu:
-                                        </span>
-                                        <InputNumber
-                                            min={1}
-                                            max={30}
-                                            value={currentTargetSize}
-                                            onChange={handleTargetSizeChange}
-                                            size="small"
-                                            className="w-16 font-bold"
-                                            disabled={!selectedSemester || isSemesterCompleted}
-                                        />
-                                        <span className="text-xs text-slate-500 font-medium whitespace-nowrap">SV/HĐ</span>
-                                        <Tooltip title={`Ước tính cần lập ~${estimatedCouncilsForPhase} hội đồng cho ${candidateStats.unassigned} sinh viên chưa xếp`}>
-                                            <Tag color="cyan" className="m-0 text-[11px] font-mono font-bold">
-                                                ~{estimatedCouncilsForPhase} HĐ
-                                            </Tag>
-                                        </Tooltip>
-                                    </div>
-                                )}
-                                {councilTypeFilter !== 'OUTLINE_REVIEW' && isEligiblePublished && (
-                                    <div className="w-full flex justify-end">
-                                        <Tag color="green" icon={<CheckCircleOutlined />} className="m-0 py-0.5">
-                                            Đã công bố {dayjs(currentSemesterObj.defenseEligibleListPublishedAt).format('DD/MM/YYYY HH:mm')}
-                                        </Tag>
-                                    </div>
-                                )}
-                            </div>
+                                    Tự động phân công HĐ Đề cương
+                                </Button>
+                            )
+                        ) : (
+                            canManageDefense && (
+                                <Button
+                                    onClick={handleOpenDefenseConfig}
+                                    loading={submitLoading}
+                                    disabled={!selectedSemester || isSemesterCompleted}
+                                    icon={<RobotOutlined />}
+                                    type="primary"
+                                    ghost
+                                >
+                                    Phân công HĐ
+                                </Button>
+                            )
+                        )}
+                        {canManageCouncil && (
+                            <AuthorizedAction
+                                feature={effectiveCouncilType === 'OUTLINE_REVIEW' ? 'outline-councils' : 'defense-councils'}
+                                action="manage"
+                            >
+                                <Button
+                                    type="primary"
+                                    icon={<PlusOutlined />}
+                                    onClick={showCreateModal}
+                                    disabled={!selectedSemester || isSemesterCompleted}
+                                >
+                                    Lập Hội đồng
+                                </Button>
+                            </AuthorizedAction>
                         )}
                     </div>
                 }
             />
+
+            {/* Thanh công cụ phụ full-width: Xem & Công bố DS đủ ĐK bảo vệ (trái) + Quy mô mục tiêu (phải) */}
+            {(councilTypeFilter !== 'ALL' || councilTypeFilter !== 'OUTLINE_REVIEW') && (
+                <div className="bg-white border border-slate-200/80 rounded-xl px-4 py-2.5 flex flex-wrap items-center justify-between gap-3">
+                    {councilTypeFilter !== 'OUTLINE_REVIEW' ? (
+                        <div className="flex items-center gap-2 flex-wrap">
+                            <Button
+                                icon={<EyeOutlined />}
+                                disabled={!selectedSemester}
+                                onClick={() => setEligibleListModalOpen(true)}
+                            >
+                                Xem &amp; In DS đủ ĐK
+                            </Button>
+                            {canManageDefense && (
+                                isEligiblePublished ? (
+                                    <Tooltip title="Danh sách sinh viên đủ điều kiện bảo vệ đã được công bố chính thức">
+                                        <Button
+                                            icon={<CheckCircleOutlined />}
+                                            disabled
+                                        >
+                                            Đã công bố DS đủ ĐK
+                                        </Button>
+                                    </Tooltip>
+                                ) : (
+                                    <Popconfirm
+                                        title="Công bố danh sách sinh viên đủ điều kiện bảo vệ?"
+                                        description="Hành động này sẽ chốt và công bố danh sách đủ điều kiện bảo vệ cho học kỳ đang chọn."
+                                        onConfirm={handlePublishEligibleDefenseList}
+                                        okText="Công bố"
+                                        cancelText="Hủy"
+                                        disabled={!selectedSemester || isSemesterCompleted}
+                                    >
+                                        <Tooltip title="Công bố danh sách sinh viên đủ điều kiện bảo vệ">
+                                            <Button
+                                                icon={<CheckCircleOutlined />}
+                                                loading={submitLoading}
+                                                disabled={!selectedSemester || isSemesterCompleted}
+                                            >
+                                                Công bố DS bảo vệ
+                                            </Button>
+                                        </Tooltip>
+                                    </Popconfirm>
+                                )
+                            )}
+                            {isEligiblePublished && (
+                                <Tag color="green" icon={<CheckCircleOutlined />} className="m-0 py-0.5">
+                                    Đã công bố {dayjs(currentSemesterObj.defenseEligibleListPublishedAt).format('DD/MM/YYYY HH:mm')}
+                                </Tag>
+                            )}
+                        </div>
+                    ) : <div />}
+                    {councilTypeFilter !== 'ALL' && (
+                        <div className="flex items-center gap-2 bg-slate-50 px-3 py-1.5 rounded-lg border border-slate-300" data-testid="target-size-control">
+                            <span className="text-xs font-semibold text-slate-700 whitespace-nowrap">
+                                Quy mô mục tiêu:
+                            </span>
+                            <InputNumber
+                                min={1}
+                                max={30}
+                                value={currentTargetSize}
+                                onChange={handleTargetSizeChange}
+                                size="small"
+                                className="w-16 font-bold"
+                                disabled={!selectedSemester || isSemesterCompleted}
+                            />
+                            <span className="text-xs text-slate-500 font-medium whitespace-nowrap">SV/HĐ</span>
+                            <Tooltip title={`Ước tính cần lập ~${estimatedCouncilsForPhase} hội đồng cho ${candidateStats.unassigned} sinh viên chưa xếp`}>
+                                <Tag color="cyan" className="m-0 text-[11px] font-mono font-bold">
+                                    ~{estimatedCouncilsForPhase} HĐ
+                                </Tag>
+                            </Tooltip>
+                        </div>
+                    )}
+                </div>
+            )}
 
             {/* Empty Semesters Alert */}
             {semesters.length === 0 && !semestersQuery.isPending && (
