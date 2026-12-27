@@ -209,7 +209,7 @@ export default function BMSubmissionViewer({
             if (assetId) {
                 setPdfLoading(true);
                 try {
-                    const data = await getAssetDownloadUrl(assetId);
+                    const data = await getAssetDownloadUrl(assetId, { inline: Boolean(isBM01 || isPdf) });
                     if (cancelled) return;
                     const candidateUrl = data?.downloadUrl || data?.url || directUrl || null;
                     const safeUrl = getSafeAttachmentUrl(candidateUrl, { allowBlob: true });
@@ -457,9 +457,21 @@ export default function BMSubmissionViewer({
                                         ghost
                                         size="small"
                                         icon={<DownloadOutlined />}
-                                        href={safeResolvedUrl}
-                                        target="_blank"
-                                        rel="noopener noreferrer"
+                                        onClick={async () => {
+                                            if (activeSubmission?.assetId) {
+                                                try {
+                                                    const dl = await getAssetDownloadUrl(activeSubmission.assetId, { inline: false });
+                                                    const dlUrl = getSafeAttachmentUrl(dl?.downloadUrl || dl?.url, { allowBlob: true });
+                                                    if (dlUrl) {
+                                                        window.open(dlUrl, '_blank', 'noopener,noreferrer');
+                                                        return;
+                                                    }
+                                                } catch {
+                                                    // Fallback to safeResolvedUrl below
+                                                }
+                                            }
+                                            window.open(safeResolvedUrl, '_blank', 'noopener,noreferrer');
+                                        }}
                                     >
                                         Tải xuống PDF
                                     </Button>
@@ -482,7 +494,7 @@ export default function BMSubmissionViewer({
                                             : undefined
                                     }
                                     onError={() => setIframeError(true)}
-                                    className="w-full h-[500px] rounded-lg border border-slate-200 bg-white"
+                                    className="w-full h-[68vh] min-h-[540px] rounded-lg border border-slate-200 bg-white"
                                 />
                             )}
                         </div>
