@@ -5,6 +5,7 @@ import manualReviewService from '../../services/manualReviewService';
 import { useQueryClient } from '@tanstack/react-query';
 import useAuthStore from '../../stores/authStore';
 import { queryKeys } from '../../query/queryKeys';
+import { getStatusTagConfig } from '../common/statusMap';
 
 const REASON_LABELS = {
     LEGACY_BYPASS_EVIDENCE: 'Hồ sơ có dấu hiệu bypass nhiệm vụ học vụ cũ',
@@ -82,7 +83,10 @@ const ManualReviewModal = ({ open, caseItem, canResolve = true, onClose, onSucce
                     <Descriptions.Item label="GVHD">{mentor.fullName || '—'}</Descriptions.Item>
                     <Descriptions.Item label="Học kỳ">{semester.name || semester.code || '—'}</Descriptions.Item>
                     <Descriptions.Item label="Trạng thái hiện tại">
-                        <Tag color="cyan">{registration.status}</Tag>
+                        {(() => {
+                            const statusCfg = getStatusTagConfig(registration.status);
+                            return <Tag color={statusCfg.color || 'cyan'}>{statusCfg.label}</Tag>;
+                        })()}
                     </Descriptions.Item>
                     <Descriptions.Item label="Số Quyết định">{registration.decisionNumber || 'Chưa có'}</Descriptions.Item>
                 </Descriptions>

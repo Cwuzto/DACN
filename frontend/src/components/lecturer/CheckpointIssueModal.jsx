@@ -6,6 +6,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import useAuthStore from '../../stores/authStore';
 import { queryKeys } from '../../query/queryKeys';
 import useMobileViewport from '../../hooks/useMobileViewport';
+import { getStatusTagConfig } from '../common/statusMap';
 
 const { TextArea } = Input;
 
@@ -93,7 +94,7 @@ export default function CheckpointIssueModal({
                     </div>
                     <div>
                         <span className="text-slate-500 font-medium">Trạng thái hiện tại:</span>{' '}
-                        <b className="text-[#0F766E] font-mono">{registration?.status}</b>
+                        <b className="text-[#0F766E]">{getStatusTagConfig(registration?.status).label}</b>
                     </div>
                     <div className="md:col-span-2">
                         <span className="text-slate-500 font-medium">Tên đề tài:</span>{' '}
