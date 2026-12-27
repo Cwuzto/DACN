@@ -406,7 +406,7 @@ async function signAndSubmitBM04(input, options = {}) {
 
             if (!hasValidPreDefenseArchive) {
                 throw new BM04WorkflowError(
-                    'Sinh viên chưa nộp tài liệu lưu chiểu sơ bộ trước bảo vệ (bắt buộc tệp báo cáo PDF hoặc Word). Không thể ký duyệt BM04 cho phép bảo vệ.',
+                    'Sinh viên chưa nộp tài liệu lưu chiểu sơ bộ trước bảo vệ (bắt buộc tệp báo cáo PDF hoặc Word). Không thể ký duyệt Phiếu nhận xét cho phép bảo vệ.',
                     'PRE_DEFENSE_ARCHIVE_REQUIRED',
                     400,
                 );
@@ -1192,7 +1192,7 @@ async function submitBM04(firstArg, secondArg, thirdArg, fourthArg) {
                 throw new WorkflowTransitionError(
                     'PRE_DEFENSE_ARCHIVE_REQUIRED',
                     400,
-                    'Sinh viên chưa nộp tài liệu lưu chiểu sơ bộ trước bảo vệ (bắt buộc tệp báo cáo PDF hoặc Word). Không thể ký duyệt BM04 cho phép bảo vệ.',
+                    'Sinh viên chưa nộp tài liệu lưu chiểu sơ bộ trước bảo vệ (bắt buộc tệp báo cáo PDF hoặc Word). Không thể ký duyệt Phiếu nhận xét cho phép bảo vệ.',
                 );
             }
         }
