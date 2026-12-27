@@ -4,6 +4,7 @@ const { normalizePermissionCode } = require('../auth/permissionCatalog');
 const { resolveResourceScope } = require('../auth/resourceScopeResolver');
 const { validateAcademicScope } = require('./academicScopeService');
 const { isApprovalEvidenceCurrent } = require('./defenseResultPublicationService');
+const { resolveDepartmentForMajor } = require('../constants/academicUnits');
 
 const VALID_TABS = Object.freeze(['review', 'decisions', 'publish']);
 const DEFAULT_PAGE = 1;
@@ -340,6 +341,7 @@ function getTopicTitle(registration) {
 
 function getDepartmentFromRegistration(registration) {
     return (
+        resolveDepartmentForMajor(registration?.student?.studentProfile?.major) ||
         normalizeDepartment(registration?.topic?.mentor?.department) ||
         normalizeDepartment(registration?.topic?.proposedBy?.department) ||
         null
@@ -398,7 +400,7 @@ async function collectBM02ReviewItems({ actor, semesterId, db, now }) {
         include: {
             registration: {
                 include: {
-                    student: { select: { id: true, fullName: true, code: true } },
+                    student: { select: { id: true, fullName: true, code: true, studentProfile: { select: { major: true } } } },
                     topic: {
                         include: {
                             mentor: { select: { id: true, fullName: true, department: true } },
@@ -480,7 +482,7 @@ async function collectBM03StopReviewItems({ actor, semesterId, db, now }) {
         include: {
             registration: {
                 include: {
-                    student: { select: { id: true, fullName: true, code: true } },
+                    student: { select: { id: true, fullName: true, code: true, studentProfile: { select: { major: true } } } },
                     topic: {
                         include: {
                             mentor: { select: { id: true, fullName: true, department: true } },
@@ -561,7 +563,7 @@ async function collectBM04DefenseReviewItems({ actor, semesterId, db, now }) {
         include: {
             registration: {
                 include: {
-                    student: { select: { id: true, fullName: true, code: true } },
+                    student: { select: { id: true, fullName: true, code: true, studentProfile: { select: { major: true } } } },
                     topic: {
                         include: {
                             mentor: { select: { id: true, fullName: true, department: true } },
@@ -637,7 +639,7 @@ async function collectSignatureAppealItems({ actor, semesterId, db, now }) {
         include: {
             registration: {
                 include: {
-                    student: { select: { id: true, fullName: true, code: true } },
+                    student: { select: { id: true, fullName: true, code: true, studentProfile: { select: { major: true } } } },
                     topic: {
                         include: {
                             mentor: { select: { id: true, fullName: true, department: true } },
@@ -803,7 +805,7 @@ async function collectAssignmentDecisionItems({ actor, semesterId, db, now }) {
                 status: 'BM02_APPROVED',
             },
             include: {
-                student: { select: { id: true, fullName: true, code: true } },
+                student: { select: { id: true, fullName: true, code: true, studentProfile: { select: { major: true } } } },
                 topic: {
                     include: {
                         mentor: { select: { id: true, fullName: true, department: true } },
@@ -954,7 +956,7 @@ async function collectAppendixItems({ actor, semesterId, db, now }) {
             include: {
                 registration: {
                     include: {
-                        student: { select: { id: true, fullName: true, code: true } },
+                        student: { select: { id: true, fullName: true, code: true, studentProfile: { select: { major: true } } } },
                         topic: {
                             include: {
                                 mentor: { select: { id: true, fullName: true, department: true } },
@@ -1044,7 +1046,7 @@ async function collectClearanceCertificateItems({ actor, semesterId, db, now }) 
         include: {
             registration: {
                 include: {
-                    student: { select: { id: true, fullName: true, code: true } },
+                    student: { select: { id: true, fullName: true, code: true, studentProfile: { select: { major: true } } } },
                     topic: {
                         include: {
                             mentor: { select: { id: true, fullName: true, department: true } },
@@ -1125,7 +1127,7 @@ async function collectDefenseResultApprovalItems({ actor, semesterId, db, now })
             status: 'AWAITING_FINAL_APPROVAL',
         },
         include: {
-            student: { select: { id: true, fullName: true, code: true } },
+            student: { select: { id: true, fullName: true, code: true, studentProfile: { select: { major: true } } } },
             topic: {
                 include: {
                     mentor: { select: { id: true, fullName: true, department: true } },
@@ -1317,7 +1319,7 @@ async function collectResultPublicationItems({ actor, semester, db, now }) {
             include: {
                 registration: {
                     include: {
-                        student: { select: { id: true, fullName: true, code: true } },
+                        student: { select: { id: true, fullName: true, code: true, studentProfile: { select: { major: true } } } },
                         topic: {
                             include: {
                                 mentor: { select: { id: true, department: true } },

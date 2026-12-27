@@ -4,6 +4,7 @@ const { WorkflowTransitionError } = require('./registrationTransitionService');
 const { computeCanonicalPayloadHash, recordSignatureEvent } = require('./electronicSignatureService');
 const { validateAcademicScope, isDepartmentUnderInstitute } = require('./academicScopeService');
 const { resolveUserCapabilities, getEffectivePermissions } = require('../auth/capabilityResolver');
+const { resolveDepartmentForMajor } = require('../constants/academicUnits');
 
 const ENTITY_TYPE = 'BM02_SUBMISSION';
 const SIGNER_ROLES = Object.freeze({
@@ -59,7 +60,11 @@ function computeBM02PayloadHash(submission) {
 
 function getRegistrationScope(registration) {
     const semesterId = registration?.semesterId || registration?.topic?.semesterId || null;
-    const department = registration?.topic?.mentor?.department || registration?.topic?.proposedBy?.department || null;
+    const department =
+        resolveDepartmentForMajor(registration?.student?.studentProfile?.major) ||
+        registration?.topic?.mentor?.department ||
+        registration?.topic?.proposedBy?.department ||
+        null;
     return { semesterId, department };
 }
 
@@ -212,6 +217,12 @@ async function loadSubmissionWithContext(tx, submissionId) {
         include: {
             registration: {
                 include: {
+                    student: {
+                        select: {
+                            id: true,
+                            studentProfile: { select: { major: true } },
+                        },
+                    },
                     topic: {
                         include: {
                             mentor: { select: { id: true, fullName: true, department: true } },

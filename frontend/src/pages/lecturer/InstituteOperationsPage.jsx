@@ -278,7 +278,16 @@ export default function InstituteOperationsPage() {
         () => rawItems.filter((item) => matchesScope(extractItemDepartment(item))),
         [rawItems, matchesScope]
     );
-    const counts = queueData?.counts || { review: 0, decisions: 0, publish: 0 };
+    const rawCounts = queueData?.counts || { review: 0, decisions: 0, publish: 0 };
+    const counts = useMemo(() => {
+        if (!queueData || !['review', 'decisions', 'publish'].includes(activeTab)) {
+            return rawCounts;
+        }
+        return {
+            ...rawCounts,
+            [activeTab]: items.length,
+        };
+    }, [queueData, rawCounts, activeTab, items.length]);
     const pagination = queueData?.pagination || null;
     const currentSemester = semesters.find((s) => s.id === (queueData?.semester?.id || selectedSemesterId));
 
