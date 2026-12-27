@@ -978,17 +978,17 @@ export default function DoneWorkItemsSection({
                         {/* Khung xem nội dung tệp */}
                         <div className="overflow-hidden rounded-xl border border-slate-200 bg-slate-50">
                             {resolvingKey === activeArchiveFile?.key && !activePreviewUrl ? (
-                                <div className="flex h-[55vh] sm:h-[460px] items-center justify-center">
+                                <div className="flex h-[72vh] sm:h-[75vh] min-h-[540px] items-center justify-center">
                                     <Spin description="Đang tải bản xem trước tệp..." />
                                 </div>
                             ) : isPdfFile(activeArchiveFile) && activePreviewUrl ? (
                                 <iframe
                                     title={activeArchiveFile.fileName}
                                     src={activePreviewUrl}
-                                    className="h-[60vh] sm:h-[480px] w-full border-0 bg-white"
+                                    className="h-[72vh] sm:h-[75vh] min-h-[540px] w-full border-0 bg-white"
                                 />
                             ) : isImageFile(activeArchiveFile) && activePreviewUrl ? (
-                                <div className="flex h-[55vh] sm:h-[460px] items-center justify-center p-4">
+                                <div className="flex h-[72vh] sm:h-[75vh] min-h-[540px] items-center justify-center p-4">
                                     <img
                                         src={activePreviewUrl}
                                         alt={activeArchiveFile.fileName}
