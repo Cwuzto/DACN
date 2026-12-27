@@ -16,7 +16,7 @@ const prisma = require('../src/config/database');
 const { seedPermissionCatalog } = require('../src/services/permissionService');
 const { resetApplicationData, describeDatabaseTarget, RESET_CONFIRMATION } = require('../scripts/seed/resetApplicationData');
 const { DEFAULT_POLICY } = require('../src/services/workflowPolicyService');
-const { DEFAULT_REFERENCE_RUBRIC_4_GROUPS_14_ITEMS } = require('../src/services/rubricService');
+const { DEFAULT_INSTITUTE_RUBRIC_4_GROUPS_16_ITEMS } = require('../src/services/rubricService');
 const { computeCanonicalPayloadHash } = require('../src/services/electronicSignatureService');
 
 const EXCEL_PATH = path.resolve(__dirname, '../../filebaocao/[VCNS] THÀNH LẬP HĐC BCTN.xlsm');
@@ -469,9 +469,9 @@ async function runSeedDefenseCouncils12() {
   const rubric = await prisma.rubricVersion.create({
     data: {
       semesterId: semester.id,
-      version: DEFAULT_REFERENCE_RUBRIC_4_GROUPS_14_ITEMS.version,
-      title: DEFAULT_REFERENCE_RUBRIC_4_GROUPS_14_ITEMS.title,
-      description: DEFAULT_REFERENCE_RUBRIC_4_GROUPS_14_ITEMS.description,
+      version: DEFAULT_INSTITUTE_RUBRIC_4_GROUPS_16_ITEMS.version,
+      title: DEFAULT_INSTITUTE_RUBRIC_4_GROUPS_16_ITEMS.title,
+      description: DEFAULT_INSTITUTE_RUBRIC_4_GROUPS_16_ITEMS.description,
       totalMaxScore: 10.0,
       status: 'ACTIVE',
       isActive: true,
@@ -480,7 +480,7 @@ async function runSeedDefenseCouncils12() {
       publishedAt: vnDate('2026-12-20T09:00:00'),
       createdById: adminUser.id,
       categories: {
-        create: DEFAULT_REFERENCE_RUBRIC_4_GROUPS_14_ITEMS.categories.map((cat, cIdx) => ({
+        create: DEFAULT_INSTITUTE_RUBRIC_4_GROUPS_16_ITEMS.categories.map((cat, cIdx) => ({
           code: cat.code,
           name: cat.name,
           description: cat.description,
