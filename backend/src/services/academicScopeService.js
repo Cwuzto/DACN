@@ -1,5 +1,6 @@
 const { WorkflowTransitionError } = require('./registrationTransitionService');
 const { normalizePermissionCode } = require('../auth/permissionCatalog');
+const { resolveDepartmentForMajor } = require('../constants/academicUnits');
 
 const CS_IT_DEPARTMENTS = [
   'KY THUAT PHAN MEM',
@@ -98,6 +99,11 @@ async function validateAcademicScope(tx, { actorId, registrationId, capabilityCo
         semesterId: true,
         outlineCouncilId: true,
         councilId: true,
+        student: {
+          select: {
+            studentProfile: { select: { major: true } },
+          },
+        },
         topic: {
           select: {
             mentor: { select: { department: true } },
@@ -112,7 +118,10 @@ async function validateAcademicScope(tx, { actorId, registrationId, capabilityCo
     return;
   }
 
-  const authoritativeDepartment = registration.topic?.mentor?.department || registration.topic?.proposedBy?.department;
+  const authoritativeDepartment =
+    resolveDepartmentForMajor(registration.student?.studentProfile?.major) ||
+    registration.topic?.mentor?.department ||
+    registration.topic?.proposedBy?.department;
 
   const canonicalCapability = normalizePermissionCode(capabilityCode) || capabilityCode;
   const hasPermissionGroupData = Array.isArray(actor?.permissionGroups) && (
