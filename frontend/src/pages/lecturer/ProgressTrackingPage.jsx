@@ -1416,7 +1416,6 @@ export default function ProgressTrackingPage() {
                                                                     <tr key={row.key}>
                                                                         <td>
                                                                             <strong>{row.label}</strong>
-                                                                            <div style={{ fontSize: 11, color: 'var(--muted)' }}>Loại chuẩn: <code>{row.key}</code></div>
                                                                         </td>
                                                                         <td>
                                                                             {row.hasContent ? (
