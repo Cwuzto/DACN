@@ -1061,15 +1061,7 @@ function CouncilAssignmentPage({ forcedCouncilType }) {
                         {(councilTypeFilter !== 'ALL' || councilTypeFilter !== 'OUTLINE_REVIEW') && (
                             <div className="flex items-center justify-end gap-2.5 flex-wrap">
                                 {councilTypeFilter !== 'OUTLINE_REVIEW' && (
-                                    <div className="flex flex-col items-end gap-2">
-                                        {isEligiblePublished && (
-                                            <div className="w-full flex justify-end">
-                                                <Tag color="green" icon={<CheckCircleOutlined />} className="m-0 py-0.5">
-                                                    Đã công bố {dayjs(currentSemesterObj.defenseEligibleListPublishedAt).format('DD/MM/YYYY HH:mm')}
-                                                </Tag>
-                                            </div>
-                                        )}
-                                        <div className="flex items-center gap-2 flex-wrap justify-end">
+                                    <div className="flex items-center gap-2 flex-wrap justify-end">
                                         <Button
                                             icon={<EyeOutlined />}
                                             disabled={!selectedSemester}
@@ -1108,7 +1100,6 @@ function CouncilAssignmentPage({ forcedCouncilType }) {
                                                 </Popconfirm>
                                             )
                                         )}
-                                        </div>
                                     </div>
                                 )}
                                 {councilTypeFilter !== 'ALL' && (
@@ -1131,6 +1122,13 @@ function CouncilAssignmentPage({ forcedCouncilType }) {
                                                 ~{estimatedCouncilsForPhase} HĐ
                                             </Tag>
                                         </Tooltip>
+                                    </div>
+                                )}
+                                {councilTypeFilter !== 'OUTLINE_REVIEW' && isEligiblePublished && (
+                                    <div className="w-full flex justify-end">
+                                        <Tag color="green" icon={<CheckCircleOutlined />} className="m-0 py-0.5">
+                                            Đã công bố {dayjs(currentSemesterObj.defenseEligibleListPublishedAt).format('DD/MM/YYYY HH:mm')}
+                                        </Tag>
                                     </div>
                                 )}
                             </div>
