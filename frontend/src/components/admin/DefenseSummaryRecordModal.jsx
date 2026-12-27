@@ -299,7 +299,7 @@ export default function DefenseSummaryRecordModal({
                             {!isAbsent && (advisorScoreRaw !== null || councilAverageRaw !== null) && (
                                 <>
                                     <div className="flex justify-between items-center border-b border-slate-200 pb-1.5">
-                                        <span className="font-semibold text-slate-700">Điểm Giảng viên hướng dẫn trên phiếu BM04 (Trọng số 20%):</span>
+                                        <span className="font-semibold text-slate-700">Điểm Giảng viên hướng dẫn trên Phiếu nhận xét (Trọng số 20%):</span>
                                         <span className="font-mono font-bold text-slate-900">{advisorScoreDisplay} / 10</span>
                                     </div>
                                     <div className="flex justify-between items-center border-b border-slate-200 pb-1.5">

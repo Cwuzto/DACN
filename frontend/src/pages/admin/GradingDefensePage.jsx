@@ -1503,14 +1503,14 @@ export default function GradingDefensePage() {
                                                     if (hasAdvScore) {
                                                         return (
                                                             <Tag color="cyan" className="m-0 text-[10.5px] font-mono tabular-nums">
-                                                                BM04 (20%): {Number(advScore).toFixed(2)}
+                                                                Điểm GVHD (20%): {Number(advScore).toFixed(2)}
                                                             </Tag>
                                                         );
                                                     }
                                                     if (!r.scoreLocked && r.attendanceStatus !== 'ABSENT') {
                                                         return (
                                                             <Tag color="error" icon={<ExclamationCircleOutlined />} className="m-0 text-[10.5px]">
-                                                                Thiếu điểm BM04
+                                                                Thiếu điểm GVHD
                                                             </Tag>
                                                         );
                                                     }
@@ -1878,7 +1878,7 @@ export default function GradingDefensePage() {
                                     </>
                                 ) : (
                                     <>
-                                        Trung bình cộng điểm Hội đồng (<span className="font-mono tabular-nums font-semibold text-slate-700">{drawerScorerSummary.totalScorers}</span> thành viên) · Chưa đủ dữ liệu điểm BM04 (20%)
+                                        Trung bình cộng điểm Hội đồng (<span className="font-mono tabular-nums font-semibold text-slate-700">{drawerScorerSummary.totalScorers}</span> thành viên) · Chưa đủ dữ liệu điểm GVHD (20%)
                                     </>
                                 )}
                             </p>

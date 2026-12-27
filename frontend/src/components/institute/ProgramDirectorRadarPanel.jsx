@@ -43,7 +43,7 @@ const LOAD_FILTER_OPTIONS = [
     { value: 'NEAR_FULL', label: 'Gần đầy (>= 80%)' },
     { value: 'NORMAL', label: 'Ổn định' },
     { value: 'AVAILABLE', label: 'Còn trống chỉ tiêu' },
-    { value: 'SLOW', label: 'Chậm chấm BM03/BM04' },
+    { value: 'SLOW', label: 'Chậm chấm Tiến độ / Nhận xét' },
 ];
 
 const RISK_LEVEL_META = {
@@ -59,10 +59,10 @@ const RISK_FILTER_OPTIONS = [
 
 const RISK_REASON_FALLBACK_LABELS = {
     NO_TOPIC: 'Chưa đăng ký đề tài',
-    BM01_RISK: 'Đề cương BM01 có vấn đề',
-    BM03_STOP_OR_WARNING: 'Cảnh báo tiến độ / Đề nghị dừng BM03',
-    BM04_NOT_RECOMMENDED: 'BM04 không đề nghị bảo vệ',
-    BM04_PENDING: 'Chưa hoàn tất / chưa khóa đánh giá BM04',
+    BM01_RISK: 'Đề cương có vấn đề',
+    BM03_STOP_OR_WARNING: 'Cảnh báo tiến độ / Đề nghị dừng đề tài',
+    BM04_NOT_RECOMMENDED: 'Phiếu nhận xét không đề nghị bảo vệ',
+    BM04_PENDING: 'Chưa hoàn tất / chưa khóa Phiếu nhận xét',
 };
 
 const normalizeText = (value) =>
@@ -188,7 +188,7 @@ export default function ProgramDirectorRadarPanel({ semesterId, scopeMode }) {
         },
         {
             key: 'slow',
-            title: 'GVHD chậm chấm BM03/BM04',
+            title: 'GVHD chậm chấm Tiến độ / Nhận xét',
             value: slowEvaluationCount,
             subtitle: 'Còn phiếu tiến độ hoặc nhận xét chưa khóa',
             icon: <ClockCircleOutlined />,
@@ -304,8 +304,8 @@ export default function ProgramDirectorRadarPanel({ semesterId, scopeMode }) {
                 }
                 return (
                     <Space size={[4, 4]} wrap>
-                        {bm03 > 0 && <Tag color="orange">BM03: {bm03}</Tag>}
-                        {bm04 > 0 && <Tag color="volcano">BM04: {bm04}</Tag>}
+                        {bm03 > 0 && <Tag color="orange">Tiến độ: {bm03}</Tag>}
+                        {bm04 > 0 && <Tag color="volcano">Nhận xét: {bm04}</Tag>}
                     </Space>
                 );
             },

@@ -199,16 +199,16 @@ export default function BM04EvaluationModal({
             setSavingSupplement(true);
             const res = await evaluationService.supplementBM04AdvisorScore(registration?.id, Number(supplementScore));
             if (res.success) {
-                message.success('Đã bổ sung điểm đánh giá GVHD trên phiếu BM04 thành công!');
+                message.success('Đã bổ sung điểm đánh giá GVHD trên Phiếu nhận xét thành công!');
                 setSupplementScore(null);
                 await queryClient.invalidateQueries({ queryKey: queryKeys.grading.all(scope) });
                 await queryClient.invalidateQueries({ queryKey: queryKeys.registrations.all(scope) });
                 onSuccess?.();
             } else {
-                message.error(res.message || 'Không thể bổ sung điểm BM04.');
+                message.error(res.message || 'Không thể bổ sung điểm đánh giá GVHD.');
             }
         } catch (error) {
-            message.error(error.message || 'Đã có lỗi xảy ra khi bổ sung điểm BM04.');
+            message.error(error.message || 'Đã có lỗi xảy ra khi bổ sung điểm đánh giá GVHD.');
         } finally {
             setSavingSupplement(false);
         }
@@ -316,10 +316,10 @@ export default function BM04EvaluationModal({
                     {needsSupplementAdvisorScore && (
                         <div className="p-3.5 mb-3 rounded-lg border border-amber-300 bg-amber-50/90 space-y-2.5">
                             <div className="text-xs font-bold text-amber-900">
-                                Phiếu BM04 này đã khóa nhưng chưa có điểm đánh giá của GVHD (trọng số 20%).
+                                Phiếu nhận xét này đã khóa nhưng chưa có điểm đánh giá của GVHD (trọng số 20%).
                             </div>
                             <div className="text-xs text-amber-800">
-                                Cần bổ sung điểm BM04 trước khi Hội đồng có thể khóa sổ điểm bảo vệ cho sinh viên.
+                                Cần bổ sung điểm đánh giá GVHD trước khi Hội đồng có thể khóa sổ điểm bảo vệ cho sinh viên.
                             </div>
                             <div className="flex flex-wrap items-center gap-2">
                                 <InputNumber
@@ -341,7 +341,7 @@ export default function BM04EvaluationModal({
                                     onClick={handleSaveSupplementScore}
                                     className="bg-amber-600 hover:!bg-amber-700 border-amber-600"
                                 >
-                                    Lưu điểm BM04 bổ sung
+                                    Lưu điểm GVHD bổ sung
                                 </Button>
                             </div>
                         </div>
@@ -441,7 +441,7 @@ export default function BM04EvaluationModal({
                             className="!mb-1"
                             label={
                                 <span className="font-semibold text-slate-700">
-                                    Điểm tổng đánh giá BM04 (thang 0.0 – 10.0){' '}
+                                    Điểm tổng đánh giá GVHD (thang 0.0 – 10.0){' '}
                                     {defenseRecommendation === 'APPROVE_FOR_DEFENSE' ? '(*)' : '(Tùy chọn khi không cho bảo vệ)'}
                                 </span>
                             }
@@ -476,7 +476,7 @@ export default function BM04EvaluationModal({
                             />
                         </Form.Item>
                         <div className="text-[11px] text-slate-600">
-                            Điểm tổng kết của sinh viên được tính theo công thức: <strong>20% × Điểm GVHD (BM04) + 80% × Điểm TB Hội đồng bảo vệ</strong> (làm tròn 1 chữ số thập phân).
+                            Điểm tổng kết của sinh viên được tính theo công thức: <strong>20% × Điểm GVHD + 80% × Điểm TB Hội đồng bảo vệ</strong> (làm tròn 1 chữ số thập phân).
                         </div>
                     </div>
 
