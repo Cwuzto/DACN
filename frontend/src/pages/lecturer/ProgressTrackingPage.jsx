@@ -1302,7 +1302,7 @@ export default function ProgressTrackingPage() {
                                                         disabled={!canOpenBM04}
                                                         onClick={() => setBm04ModalOpen(true)}
                                                     >
-                                                        Xem nhận xét
+                                                        {bm04Status || reg?.bm04Evaluation ? 'Xem nhận xét' : 'Lập phiếu nhận xét'}
                                                     </Button>
                                                 </Tooltip>
                                             </div>
@@ -1332,7 +1332,7 @@ export default function ProgressTrackingPage() {
                                                 <strong>Ý kiến nhận xét của GVHD:</strong>{' '}
                                                 {reg?.bm04Evaluation?.generalNotes ||
                                                  reg?.bm04Evaluation?.attitudeScore ||
-                                                 'Chưa có nhận xét tổng quát. Nhấp "Xem nhận xét" để nhập nội dung đánh giá và xuất Phiếu nhận xét.'}
+                                                 'Chưa có nhận xét tổng quát. Nhấp "Lập phiếu nhận xét" để nhập nội dung đánh giá và xuất Phiếu nhận xét.'}
                                             </div>
                                         </div>
                                     </div>
