@@ -431,7 +431,7 @@ export default function DecisionQueue({
             ),
         },
         {
-            title: 'Đề tài đã duyệt BM02',
+            title: 'Đề tài đã duyệt đơn đăng ký',
             key: 'topic',
             render: (_, record) => (
                 <div>
@@ -866,7 +866,7 @@ export default function DecisionQueue({
                                 </Tag>
                             </div>
                             <p className="text-xs text-[#334155] m-0 mt-0.5">
-                                Sinh viên đã được duyệt BM02 và chưa thuộc Quyết định giao đề tài nào. Chọn từng sinh viên hoặc chọn hàng loạt để lập đợt Quyết định.
+                                Sinh viên đã được duyệt đơn đăng ký và chưa thuộc Quyết định giao đề tài nào. Chọn từng sinh viên hoặc chọn hàng loạt để lập đợt Quyết định.
                             </p>
                         </div>
                     </div>

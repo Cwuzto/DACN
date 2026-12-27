@@ -33,13 +33,13 @@ const { RangePicker } = DatePicker;
 const { Text } = Typography;
 
 const DEFAULT_DELEGATABLE_CAPABILITIES = [
-    { value: 'OUTLINE_REVIEW', label: 'Thẩm định đề cương (BM01)' },
-    { value: 'OUTLINE_APPROVE', label: 'Phê duyệt đề cương (BM01)' },
-    { value: 'BM02_REVIEW', label: 'Thẩm định đơn đăng ký đề tài (BM02)' },
-    { value: 'BM02_DEPARTMENT_SIGN', label: 'Ký duyệt đơn đăng ký cấp ngành (BM02)' },
-    { value: 'BM02A_FINAL_APPROVE', label: 'Phê duyệt cuối điều chỉnh tên đề tài (BM02-A)' },
-    { value: 'BM03_STOP_REVIEW', label: 'Thẩm định đề nghị dừng đề tài (BM03)' },
-    { value: 'BM04_REJECTION_REVIEW', label: 'Thẩm định không đề nghị bảo vệ (BM04)' },
+    { value: 'OUTLINE_REVIEW', label: 'Thẩm định đề cương' },
+    { value: 'OUTLINE_APPROVE', label: 'Phê duyệt đề cương' },
+    { value: 'BM02_REVIEW', label: 'Thẩm định đơn đăng ký đề tài' },
+    { value: 'BM02_DEPARTMENT_SIGN', label: 'Ký duyệt đơn đăng ký cấp ngành' },
+    { value: 'BM02A_FINAL_APPROVE', label: 'Phê duyệt cuối điều chỉnh tên đề tài' },
+    { value: 'BM03_STOP_REVIEW', label: 'Thẩm định đề nghị dừng đề tài' },
+    { value: 'BM04_REJECTION_REVIEW', label: 'Thẩm định không đề nghị bảo vệ' },
     { value: 'SIGNATURE_APPEAL_REVIEW', label: 'Thẩm định khiếu nại chữ ký' },
     { value: 'DEFENSE_SCORE_SUBMIT', label: 'Nhập điểm bảo vệ hội đồng' },
     { value: 'DEFENSE_RESULT_APPROVE', label: 'Phê duyệt kết quả bảo vệ' },

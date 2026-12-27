@@ -108,7 +108,7 @@ export default function SecretaryDashboardView({
     const workQueueCards = [
         {
             key: 'bm02',
-            title: 'BM02 chờ lập QĐ giao đề tài',
+            title: 'Đơn đăng ký chờ lập QĐ giao đề tài',
             description: 'Hồ sơ đăng ký đề tài đã duyệt, sẵn sàng tổng hợp Quyết định giao đề tài.',
             count: bm02ReadyForDecisionCount,
             actionLabel: 'Mở đợt & lập QĐ',

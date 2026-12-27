@@ -29,10 +29,10 @@ import QueryPanel from '../common/QueryPanel';
 const { TextArea } = Input;
 
 const MILESTONE_OPTIONS = [
-    { value: 'BM01_OUTLINE', label: 'Nộp Đề cương (BM01)' },
-    { value: 'BM01_REVISION', label: 'Nộp lại Đề cương (BM01)' },
-    { value: 'BM02_SUBMISSION', label: 'Nộp Phiếu giao đề tài (BM02)' },
-    { value: 'BM04_SUBMISSION', label: 'Nộp Hồ sơ bảo vệ (BM04)' },
+    { value: 'BM01_OUTLINE', label: 'Nộp Đề cương đề tài ĐATN' },
+    { value: 'BM01_REVISION', label: 'Nộp lại Đề cương đề tài ĐATN' },
+    { value: 'BM02_SUBMISSION', label: 'Nộp Đơn đăng ký đề tài ĐATN' },
+    { value: 'BM04_SUBMISSION', label: 'Nộp Hồ sơ bảo vệ ĐATN' },
 ];
 
 const MILESTONE_LABEL_MAP = Object.fromEntries(MILESTONE_OPTIONS.map((m) => [m.value, m.label]));
