@@ -46,9 +46,10 @@ import ResponsiveTable from '../../components/common/ResponsiveTable';
 import CouncilAuditLogModal from '../../components/admin/CouncilAuditLogModal';
 import BM01CopilotDrawer from '../../components/student/BM01CopilotDrawer';
 import OutlineReviewModal from '../../components/lecturer/OutlineReviewModal';
+import PdfPreviewModal from '../../components/common/PdfPreviewModal';
 import aiService from '../../services/aiService';
 import councilService from '../../services/councilService';
-import { getAssetDownloadUrl } from '../../services/resumableUploadService';
+import { resolveGovernedAssetUrl } from '../../services/resumableUploadService';
 
 function extractBm01Submissions(record) {
     if (!record) return [];
@@ -195,6 +196,7 @@ export default function OutlineReviewPage() {
     const [selectedRecordForReview, setSelectedRecordForReview] = useState(null);
     const [reviewModalOpen, setReviewModalOpen] = useState(false);
     const [openingPdfId, setOpeningPdfId] = useState(null);
+    const [pdfPreview, setPdfPreview] = useState({ open: false, url: '', title: '' });
 
     const [copilotOpen, setCopilotOpen] = useState(false);
     const [copilotLoading, setCopilotLoading] = useState(false);
@@ -345,16 +347,21 @@ export default function OutlineReviewPage() {
 
         try {
             setOpeningPdfId(record.id);
-            let targetUrl = rawUrl;
-            if (assetId) {
-                const res = await getAssetDownloadUrl(assetId);
-                targetUrl = res?.url || res?.downloadUrl || res?.data?.url || res?.data?.downloadUrl || targetUrl;
-            }
+            const targetUrl = await resolveGovernedAssetUrl({
+                assetId,
+                fileUrl: rawUrl,
+                inline: true,
+            });
             if (!targetUrl) {
                 message.error('Không lấy được đường dẫn tệp PDF đề cương.');
                 return;
             }
-            window.open(targetUrl, '_blank', 'noopener,noreferrer');
+            const studentName = record?.student?.fullName || record?.student?.code || 'Sinh viên';
+            setPdfPreview({
+                open: true,
+                url: targetUrl,
+                title: `Xem trước đề cương — ${studentName}`,
+            });
         } catch (error) {
             message.error(error?.message || 'Không thể mở tệp PDF đề cương.');
         } finally {
@@ -1026,6 +1033,14 @@ export default function OutlineReviewPage() {
                 council={activeCouncil}
                 logs={councilLogsQuery.data || []}
                 loading={councilLogsQuery.isLoading}
+            />
+
+            {/* Modal Xem trước PDF đề cương */}
+            <PdfPreviewModal
+                open={pdfPreview.open}
+                url={pdfPreview.url}
+                title={pdfPreview.title}
+                onCancel={() => setPdfPreview({ open: false, url: '', title: '' })}
             />
         </section>
     );
