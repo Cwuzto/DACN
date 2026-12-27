@@ -166,7 +166,13 @@ export default function BM04EvaluationModal({
                 defenseRecommendation: values.defenseRecommendation,
                 mismatchReason: values.mismatchReason ? values.mismatchReason.trim() : null,
                 generalNotes: values.generalNotes ? values.generalNotes.trim() : null,
-                lecturerSignature: values.lecturerSignature.trim(),
+                lecturerSignature: String(
+                    bm04Query.data?.lecturerSignature ||
+                    currentLecturerName ||
+                    user?.fullName ||
+                    registration?.topic?.mentor?.fullName ||
+                    'GVHD'
+                ).trim(),
             });
 
             if (res.success) {
@@ -594,14 +600,6 @@ export default function BM04EvaluationModal({
                         label={<span className="font-semibold text-slate-700">Ghi chú bổ sung (nếu có)</span>}
                     >
                         <TextArea rows={2} placeholder="Các lưu ý thêm cho Hội đồng chấm bảo vệ..." />
-                    </Form.Item>
-
-                    <Form.Item
-                        name="lecturerSignature"
-                        label={<span className="font-semibold text-slate-700">Họ và tên GVHD xác nhận ký số (*)</span>}
-                        rules={[{ required: true, whitespace: true, message: 'Vui lòng xác nhận tên người ký.' }]}
-                    >
-                        <Input placeholder="Nhập đầy đủ học hàm/học vị và họ tên GVHD..." size="large" />
                     </Form.Item>
                 </Form>
 
