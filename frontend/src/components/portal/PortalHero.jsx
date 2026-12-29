@@ -267,7 +267,7 @@ export default function PortalHero({
 
         for (const lec of list) {
             const max = Number(lec.maxSlots) > 0 ? Number(lec.maxSlots) : 10;
-            const current = Math.min(max, lec._count?.mentoredTopics ?? (lec.mentoredTopics?.length ?? 0));
+            const current = Math.min(max, lec.activeMentoredCount ?? lec._count?.mentoredTopics ?? (lec.mentoredTopics?.length ?? 0));
             const remain = Math.max(0, max - current);
             totalMentored += current;
             totalRemaining += remain;
@@ -462,8 +462,10 @@ export default function PortalHero({
                                             ) : (
                                                 '10 SV/GV'
                                             )
-                                        ) : (
+                                        ) : lecturerStats.totalLecturers > 0 ? (
                                             <AnimatedCounter value={lecturerStats.totalMentored} delay={220} suffix=" SV" />
+                                        ) : (
+                                            '—'
                                         )}
                                     </div>
                                 </div>

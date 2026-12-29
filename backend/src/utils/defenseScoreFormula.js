@@ -1,7 +1,7 @@
 const { roundDefenseScoreOneDecimal } = require('./defenseTimeWindowUtils');
 
-const ADVISOR_SCORE_WEIGHT = 0.2;
-const COUNCIL_SCORE_WEIGHT = 0.8;
+const ADVISOR_SCORE_WEIGHT = 0.25;
+const COUNCIL_SCORE_WEIGHT = 0.75;
 
 /**
  * Parse and validate an advisor BM04 score (0.0 - 10.0).
@@ -40,9 +40,10 @@ function parseAndValidateAdvisorScore(rawValue, options = {}) {
 }
 
 /**
- * Compute weighted final defense score:
+ * Compute equal-average final defense score (council members + advisor):
  *   councilAverageScore = sum(memberScores) / memberScores.length
- *   rawAverageScore = 0.2 * advisorScore + 0.8 * councilAverageScore
+ *   rawAverageScore = (sum(memberScores) + advisorScore) / (memberScores.length + 1)
+ *   (or weighted by explicit advisorWeight / councilWeight if provided)
  *   roundedFinalScore = roundDefenseScoreOneDecimal(rawAverageScore)
  *
  * @param {{ advisorScore: number, memberScores: number[], advisorWeight?: number, councilWeight?: number }} params
@@ -50,8 +51,8 @@ function parseAndValidateAdvisorScore(rawValue, options = {}) {
 function computeWeightedDefenseScore({
     advisorScore,
     memberScores,
-    advisorWeight = ADVISOR_SCORE_WEIGHT,
-    councilWeight = COUNCIL_SCORE_WEIGHT,
+    advisorWeight,
+    councilWeight,
 }) {
     if (!Array.isArray(memberScores) || memberScores.length === 0) {
         throw new Error('memberScores must be a non-empty array');
@@ -63,14 +64,24 @@ function computeWeightedDefenseScore({
 
     const sum = memberScores.reduce((acc, s) => acc + Number(s), 0);
     const councilAverageScore = sum / memberScores.length;
-    const rawAverageScore = (advisorWeight * advisorNum) + (councilWeight * councilAverageScore);
+    const totalScorers = memberScores.length + 1;
+    const hasCustomWeights = advisorWeight !== undefined || councilWeight !== undefined;
+    const effectiveAdvisorWeight = hasCustomWeights
+        ? (advisorWeight ?? ADVISOR_SCORE_WEIGHT)
+        : (1 / totalScorers);
+    const effectiveCouncilWeight = hasCustomWeights
+        ? (councilWeight ?? COUNCIL_SCORE_WEIGHT)
+        : (memberScores.length / totalScorers);
+    const rawAverageScore = hasCustomWeights
+        ? ((effectiveAdvisorWeight * advisorNum) + (effectiveCouncilWeight * councilAverageScore))
+        : ((sum + advisorNum) / totalScorers);
     const roundedFinalScore = roundDefenseScoreOneDecimal(rawAverageScore);
 
     return {
         councilAverageScore,
         advisorScoreSnapshot: Math.round(advisorNum * 100) / 100,
-        advisorWeight,
-        councilWeight,
+        advisorWeight: effectiveAdvisorWeight,
+        councilWeight: effectiveCouncilWeight,
         rawAverageScore,
         roundedFinalScore,
     };

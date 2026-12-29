@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { getSafeAttachmentUrl } from '../../utils/portalSafety';
 import {
     Button,
     Form,
@@ -144,8 +145,8 @@ export default function DefenseAbsencesTab({
             render: (_, record) => (
                 <div className="text-xs space-y-1">
                     <div className="text-slate-700 line-clamp-2">{record.reason}</div>
-                    {record.evidenceUrl && (
-                        <a href={record.evidenceUrl} target="_blank" rel="noreferrer" className="text-teal-700 underline">
+                    {getSafeAttachmentUrl(record.evidenceUrl) && (
+                        <a href={getSafeAttachmentUrl(record.evidenceUrl)} target="_blank" rel="noopener noreferrer" className="text-teal-700 underline">
                             Xem minh chứng
                         </a>
                     )}

@@ -179,6 +179,62 @@ export default function TopicManagementPage() {
         );
     }, [semesters]);
 
+    const targetSemester = useMemo(() => {
+        if (filterSemesterId !== 'ALL') {
+            return semesters.find((s) => s.id === Number(filterSemesterId)) || ongoingSemester;
+        }
+        return ongoingSemester;
+    }, [filterSemesterId, semesters, ongoingSemester]);
+
+    const { isRegistrationPhase, registrationPhaseBlockReason } = useMemo(() => {
+        if (!targetSemester) {
+            return {
+                isRegistrationPhase: false,
+                registrationPhaseBlockReason: 'Chưa có đợt đồ án khả dụng để đề xuất đề tài mới.',
+            };
+        }
+
+        const statusMap = {
+            UPCOMING: 'Sắp diễn ra',
+            ONGOING: 'Đang thực hiện',
+            DEFENSE: 'Bảo vệ đồ án',
+            COMPLETED: 'Đã kết thúc',
+        };
+
+        if (targetSemester.status === 'COMPLETED') {
+            return {
+                isRegistrationPhase: false,
+                registrationPhaseBlockReason: 'Đợt đồ án đã kết thúc, không thể đề xuất đề tài mới.',
+            };
+        }
+
+        const hasWindow = targetSemester.startDate && targetSemester.registrationDeadline;
+        if (hasWindow) {
+            const now = Date.now();
+            const start = new Date(targetSemester.startDate).getTime();
+            const deadline = new Date(targetSemester.registrationDeadline).getTime();
+            const inWindow = !Number.isNaN(start) && !Number.isNaN(deadline) && now >= start && now < deadline;
+            if (!inWindow) {
+                const phaseLabel = statusMap[targetSemester.status] || 'Ngoài giai đoạn đăng ký';
+                return {
+                    isRegistrationPhase: false,
+                    registrationPhaseBlockReason: `Chỉ được đề xuất đề tài mới trong giai đoạn đăng ký (Hiện tại: ${phaseLabel}).`,
+                };
+            }
+            return { isRegistrationPhase: true, registrationPhaseBlockReason: '' };
+        }
+
+        if (targetSemester.status && targetSemester.status !== 'REGISTRATION') {
+            const phaseLabel = statusMap[targetSemester.status] || targetSemester.status;
+            return {
+                isRegistrationPhase: false,
+                registrationPhaseBlockReason: `Chỉ được đề xuất đề tài mới trong giai đoạn đăng ký (Hiện tại: ${phaseLabel}).`,
+            };
+        }
+
+        return { isRegistrationPhase: true, registrationPhaseBlockReason: '' };
+    }, [targetSemester]);
+
     useEffect(() => {
         if (ongoingSemester) {
             if (!selectedSemesterId) {
@@ -339,11 +395,15 @@ export default function TopicManagementPage() {
     }, [periodBaseTopics, activeTab, searchText, sortBy]);
 
     const openNewTopicModal = () => {
+        if (!isRegistrationPhase) {
+            message.warning(registrationPhaseBlockReason || 'Chỉ được đề xuất đề tài mới trong giai đoạn đăng ký.');
+            return;
+        }
         setEditingTopic(null);
         setTitle('');
         setDescription('');
         setRequirements('');
-        setSelectedSemesterId(ongoingSemester?.id || semesters[0]?.id || null);
+        setSelectedSemesterId(targetSemester?.id || ongoingSemester?.id || semesters[0]?.id || null);
         setSelectedProjectCatalogId(catalogs[0]?.id || null);
         setNewTopicModalOpen(true);
     };
@@ -540,13 +600,18 @@ export default function TopicManagementPage() {
                 </div>
                 <div style={{ display: 'flex', gap: 8 }} className="flex-wrap">
                     <AuthorizedAction feature="my-topics" action="create">
-                        <Button
-                            type="primary"
-                            icon={<PlusOutlined />}
-                            onClick={openNewTopicModal}
-                        >
-                            Đề xuất Đề tài mới
-                        </Button>
+                        <Tooltip title={isRegistrationPhase ? '' : registrationPhaseBlockReason}>
+                            <span>
+                                <Button
+                                    type="primary"
+                                    icon={<PlusOutlined />}
+                                    onClick={openNewTopicModal}
+                                    disabled={!isRegistrationPhase}
+                                >
+                                    Đề xuất Đề tài mới
+                                </Button>
+                            </span>
+                        </Tooltip>
                     </AuthorizedAction>
                 </div>
             </div>
@@ -1288,7 +1353,7 @@ export default function TopicManagementPage() {
                                     className="input-field"
                                     rows={3}
                                     placeholder="Nêu rõ lý do hoặc định hướng thêm cho sinh viên nếu từ chối..."
-                                    style={{ width: '100%', resize: 'vertical' }}
+                                    style={{ width: '100%', resize: 'none' }}
                                     value={reviewRejectReason}
                                     onChange={(e) => setReviewRejectReason(e.target.value)}
                                 />

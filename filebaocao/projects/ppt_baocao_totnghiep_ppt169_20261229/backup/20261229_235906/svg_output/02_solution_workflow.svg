@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 720" lang="vi" data-pptx-page-role="content" font-family="Segoe UI, sans-serif">
+  <rect id="bg" data-pptx-role="background" x="0" y="0" width="1280" height="720" fill="#FFFFFF"/>
+  <rect id="top-accent" data-pptx-role="decoration" x="0" y="0" width="1280" height="5" fill="#0F294A"/>
+
+  <g id="header" data-pptx-bounds="64 36 1152 84">
+    <text x="64" y="54" font-size="14" font-weight="bold" fill="#1D4ED8" letter-spacing="1.2">02 / GIẢI PHÁP ĐỀ XUẤT</text>
+    <text x="64" y="94" font-size="32" font-weight="bold" fill="#0F294A">Mô hình TopicRegistration &amp; Quy trình 6 giai đoạn</text>
+    <line x1="64" y1="112" x2="1216" y2="112" stroke="#E2E8F0" stroke-width="1.5"/>
+  </g>
+
+  <g id="workflow-diagram" data-pptx-bounds="64 128 1152 406">
+    <rect x="64" y="128" width="1152" height="406" rx="8" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1"/>
+    <image href="../images/SoDo_QuyTrinh_ThucHien_DATN.png" x="76" y="136" width="1128" height="390" preserveAspectRatio="xMidYMid meet"/>
+  </g>
+
+  <g id="key-rules" data-pptx-bounds="64 550 1152 108">
+    <rect x="64" y="550" width="368" height="108" rx="8" fill="#F8FAFC" stroke="#CBD5E1" stroke-width="1"/>
+    <rect x="64" y="550" width="368" height="4" rx="2" fill="#0F294A"/>
+    <text x="84" y="582" font-size="17" font-weight="bold" fill="#0F294A">1. Trung tâm TopicRegistration</text>
+    <text x="84" y="612" font-size="16" fill="#334155">1 SV / 1 Đề tài theo học kỳ;<tspan x="84" dy="23">mỗi GVHD tối đa 10 sinh viên.</tspan></text>
+
+    <rect x="456" y="550" width="368" height="108" rx="8" fill="#F8FAFC" stroke="#CBD5E1" stroke-width="1"/>
+    <rect x="456" y="550" width="368" height="4" rx="2" fill="#1D4ED8"/>
+    <text x="476" y="582" font-size="17" font-weight="bold" fill="#0F294A">2. Triệt tiêu hoàn toàn Bypass</text>
+    <text x="476" y="612" font-size="16" fill="#334155">Qua đủ mắt xích BM01 → BM02<tspan x="476" dy="23">→ BM03 → BM04 → HĐ → Lưu chiểu.</tspan></text>
+
+    <rect x="848" y="550" width="368" height="108" rx="8" fill="#F8FAFC" stroke="#CBD5E1" stroke-width="1"/>
+    <rect x="848" y="550" width="368" height="4" rx="2" fill="#0F766E"/>
+    <text x="868" y="582" font-size="17" font-weight="bold" fill="#0F294A">3. Kiểm soát hạn &amp; SLA</text>
+    <text x="868" y="612" font-size="16" fill="#334155">168h đổi tên · 48h ký BM03 ·<tspan x="868" dy="23">168h xét dừng · 14 ngày lưu chiểu.</tspan></text>
+  </g>
+
+  <text id="footer-left" data-pptx-role="footer" x="64" y="692" font-size="13" fill="#64748B">Viện Công nghệ Số — Trường Đại học Thủ Dầu Một</text>
+  <text id="footer-right" data-pptx-role="page-number" x="1216" y="692" font-size="13" font-weight="bold" fill="#0F294A" text-anchor="end">03 / 09</text>
+</svg>

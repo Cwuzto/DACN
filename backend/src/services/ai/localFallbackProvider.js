@@ -9,6 +9,7 @@ const {
   computeDeterministicCrossCheckFlags,
   documentTextContainsExpected,
   valuesMatchDeterministically,
+  enforceDeterministicCrossCheckResult,
 } = require('./archivalCrossCheckVerifier');
 
 const VIETNAMESE_STOP_WORDS = new Set([
@@ -666,14 +667,18 @@ function crossCheckArchivalDossier(registrationData = {}, dossierFiles = []) {
     ? 'Hồ sơ lưu chiểu hoàn toàn chuẩn xác về mặt định dạng bìa và tính pháp lý. Đủ điều kiện để Thư ký duyệt thủ tục.'
     : 'Phát hiện thông tin không khớp trên hồ sơ lưu chiểu. Yêu cầu sinh viên chỉnh sửa và nộp lại trước khi trình ký.';
 
-  return {
-    overallStatus,
-    effectiveOfficialTitle,
-    checklist,
-    discrepancies,
-    academicAffairsGuidance,
-    provider: 'local_fallback',
-  };
+  return enforceDeterministicCrossCheckResult(
+    {
+      overallStatus,
+      effectiveOfficialTitle,
+      checklist,
+      discrepancies,
+      academicAffairsGuidance,
+      provider: 'local_fallback',
+    },
+    registrationData,
+    files,
+  );
 }
 
 /**
@@ -688,14 +693,38 @@ function generateAcademicFeedback(payload = {}) {
   const scores = payload.scores && typeof payload.scores === 'object' ? payload.scores : {};
   const notes = (payload.notes || '').trim();
 
-  // Extract score values
-  const scoreValues = Object.values(scores)
-    .map((v) => Number(v))
-    .filter((v) => !Number.isNaN(v) && v >= 0);
+  // Extract score values (supports plain numbers and "got/max" ratio strings normalized to 10-point scale)
+  const parseNormalizedScore = (val) => {
+    if (typeof val === 'number') {
+      return Number.isFinite(val) && val >= 0 ? val : null;
+    }
+    const str = String(val ?? '').trim();
+    if (!str) return null;
+    const ratioMatch = str.match(/^(\d+(?:\.\d+)?)\s*\/\s*(\d+(?:\.\d+)?)$/);
+    if (ratioMatch) {
+      const got = Number(ratioMatch[1]);
+      const max = Number(ratioMatch[2]);
+      if (Number.isFinite(got) && Number.isFinite(max) && max > 0 && got >= 0) {
+        return (got / max) * 10;
+      }
+      return null;
+    }
+    const num = Number(str);
+    return Number.isFinite(num) && num >= 0 ? num : null;
+  };
 
-  const avgScore = scoreValues.length > 0
-    ? scoreValues.reduce((a, b) => a + b, 0) / scoreValues.length
-    : 8.0; // default benchmark if no scores provided
+  const totalScoreParsed = parseNormalizedScore(scores['Tổng điểm']);
+  const scoreValues = Object.entries(scores)
+    .filter(([key]) => key !== 'Tổng điểm' && key !== 'Xếp loại' && key !== 'decision')
+    .map(([, val]) => parseNormalizedScore(val))
+    .filter((v) => v !== null);
+
+  const avgScore =
+    totalScoreParsed !== null
+      ? totalScoreParsed
+      : scoreValues.length > 0
+      ? scoreValues.reduce((a, b) => a + b, 0) / scoreValues.length
+      : 8.0; // default benchmark if no scores provided
 
   const isExcellent = avgScore >= 8.5;
   const isGood = avgScore >= 7.0 && avgScore < 8.5;
@@ -767,21 +796,25 @@ function generateAcademicFeedback(payload = {}) {
       strengths.push('Phong thái trình bày tự tin, trả lời phản biện thuyết phục');
       improvements.push('Hoàn thiện các góp ý nhỏ của Hội đồng trong thời hạn lưu chiểu 14 ngày');
     } else if (isGood) {
-      feedback = `Sinh viên ${studentName} hoàn thành tốt buổi bảo vệ đồ án tốt nghiệp. Trình bày rõ ràng các kết quả đạt được, trả lời thỏa đáng phần lớn câu hỏi của Hội đồng.`;
+      feedback = `Sinh viên ${studentName} hoàn thành tốt buổi bảo vệ đề tài "${topicTitle}". Trình bày rõ ràng các kết quả đạt được, trả lời thỏa đáng phần lớn câu hỏi của Hội đồng.`;
       strengths.push('Trình bày rõ ràng cấu trúc và kết quả thực nghiệm');
       strengths.push('Có tinh thần cầu thị và ghi nhận các nhận xét phản biện');
       improvements.push('Bổ sung giải trình chi tiết theo góp ý của Hội đồng vào bản nộp lưu chiểu');
       improvements.push('Hoàn thiện chỉnh sửa báo cáo trước hạn 14 ngày làm việc');
     } else {
-      feedback = `Sinh viên đạt kết quả bảo vệ mức trung bình. Cần nắm vững hơn kiến thức nền tảng và giải thích rõ hơn về mặt kỹ thuật khi được Hội đồng chất vấn.`;
+      feedback = `Sinh viên ${studentName} bảo vệ đề tài "${topicTitle}" đạt kết quả mức trung bình. Cần nắm vững hơn kiến thức nền tảng và giải thích rõ hơn về mặt kỹ thuật khi được Hội đồng chất vấn.`;
       strengths.push('Hoàn thành phiên bảo vệ theo đúng quy định');
       improvements.push('Nghiêm túc chỉnh sửa toàn diện báo cáo theo biên bản bảo vệ');
       improvements.push('Kiểm tra kỹ lưỡng hồ sơ lưu chiểu trước khi nộp');
     }
   }
 
-  // Integrate custom notes if available
-  if (notes) {
+  // Integrate custom notes if available (avoid duplicating previously generated feedback)
+  const isAlreadyGeneratedFeedback =
+    notes.includes('Ghi chú bổ sung:') ||
+    notes.startsWith(`Sinh viên ${studentName}`) ||
+    notes.startsWith(`${studentName} `);
+  if (notes && notes.length <= 250 && !isAlreadyGeneratedFeedback) {
     feedback += ` Ghi chú bổ sung: ${notes}.`;
     if (notes.toLowerCase().includes('tốt') || notes.toLowerCase().includes('khá')) {
       strengths.push(notes);

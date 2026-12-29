@@ -1,12 +1,28 @@
 import { UNIFIED_ROADMAP_STAGES } from './academicRoadmap.js';
 
+const PORTAL_FORM_LABELS = {
+    BM01: 'Đề cương chi tiết',
+    BM02: 'Đơn đăng ký đề tài',
+    'BM02-A': 'Đơn điều chỉnh tên đề tài',
+    BM02A: 'Đơn điều chỉnh tên đề tài',
+    BM03: 'Phiếu theo dõi tiến độ',
+    BM04: 'Phiếu nhận xét GVHD',
+    BM05: 'Biên bản chấm bảo vệ',
+};
+
+export function formatPortalFormLabel(code) {
+    const raw = typeof code === 'string' ? code.trim() : '';
+    if (!raw) return '';
+    return PORTAL_FORM_LABELS[raw.toUpperCase()] || raw;
+}
+
 const STAGE_FORM_CODES = {
     REGISTRATION: '',
-    OUTLINE: 'BM01',
-    BM02_DECISION: 'BM02',
-    PROGRESS: 'BM03',
-    PRE_DEFENSE: 'BM04',
-    DEFENSE_ARCHIVE: 'BM05',
+    OUTLINE: 'Đề cương chi tiết',
+    BM02_DECISION: 'Đơn đăng ký đề tài',
+    PROGRESS: 'Phiếu theo dõi tiến độ',
+    PRE_DEFENSE: 'Phiếu nhận xét GVHD',
+    DEFENSE_ARCHIVE: 'Biên bản chấm bảo vệ',
 };
 
 export const DEFAULT_ROADMAP_STAGES = UNIFIED_ROADMAP_STAGES.map((stage, index) => ({
@@ -39,7 +55,7 @@ export const DEFAULT_SECTIONS = {
         eyebrow: 'Tài nguyên & Hướng dẫn',
         title: 'Tài liệu & Hướng dẫn Đồ án',
         description:
-            'Tải về mẫu Đề cương BM01, mẫu quyển báo cáo Word, slide thuyết trình và quy chế áp dụng chung. Các biểu mẫu trực tuyến (BM02, BM02-A, BM03, BM04, BM05) được thực hiện trực tiếp trong hệ thống sau khi đăng nhập.',
+            'Tải về mẫu Đề cương chi tiết, mẫu quyển báo cáo Word, slide thuyết trình và quy chế áp dụng chung. Các biểu mẫu trực tuyến (Đơn đăng ký đề tài, Đơn điều chỉnh tên đề tài, Phiếu theo dõi tiến độ, Phiếu nhận xét của GVHD, Biên bản chấm bảo vệ) được thực hiện trực tiếp trong hệ thống sau khi đăng nhập.',
     },
     announcements: {
         eyebrow: 'Thông báo học vụ',

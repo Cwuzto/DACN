@@ -1294,6 +1294,137 @@ const amendAssignmentDecision = async (req, res, next) => {
     }
 };
 
+const TERMINAL_REGISTRATION_STATUSES = new Set([
+    'COMPLETED',
+    'REJECTED',
+    'DROPPED',
+    'WITHDRAWN',
+    'TERMINATED_FAILED_PROGRESS',
+    'TERMINATED_BM01',
+    'TERMINATED_BM02',
+    'TERMINATED_BM04',
+    'AUTO_TERMINATED',
+    'DEFENSE_FAILED',
+]);
+
+const ARCHIVAL_PENDING_STATUSES = new Set([
+    'DEFENSE_PASSED',
+    'ARCHIVAL_SUBMITTED',
+    'ARCHIVAL_ADVISOR_APPROVED',
+    'ARCHIVE_INCOMPLETE',
+    'APPROVED_FOR_GRADUATION',
+]);
+
+const DEFENSE_PENDING_STATUSES = new Set([
+    'DEFENSE_READY',
+    'READY_FOR_DEFENSE',
+    'DEFENDED',
+    'AWAITING_SCORES',
+    'AWAITING_FINAL_APPROVAL',
+]);
+
+const buildSemesterCompletionChecklist = async (semesterId) => {
+    const [registrations, pendingGradeAppealsCount, pendingAbsenceRequestsCount] = await Promise.all([
+        prisma.topicRegistration.findMany({
+            where: { semesterId },
+            select: {
+                id: true,
+                status: true,
+                defenseResult: {
+                    select: {
+                        attendanceStatus: true,
+                        scoreLocked: true,
+                        defenseMinutes: true,
+                    },
+                },
+            },
+        }),
+        prisma.defenseGradeAppeal.count({
+            where: {
+                semesterId,
+                status: { in: ['PENDING', 'UNDER_REVIEW'] },
+            },
+        }),
+        prisma.defenseAbsenceRequest.count({
+            where: {
+                semesterId,
+                status: 'PENDING',
+            },
+        }),
+    ]);
+
+    let unfinishedCount = 0;
+    let pendingArchivalOrClearanceCount = 0;
+    let pendingDefenseOrApprovalCount = 0;
+    let earlyInProgressCount = 0;
+    let unapprovedDefenseMinutesCount = 0;
+
+    for (const reg of registrations) {
+        if (!TERMINAL_REGISTRATION_STATUSES.has(reg.status)) {
+            unfinishedCount += 1;
+            if (ARCHIVAL_PENDING_STATUSES.has(reg.status)) {
+                pendingArchivalOrClearanceCount += 1;
+            } else if (DEFENSE_PENDING_STATUSES.has(reg.status)) {
+                pendingDefenseOrApprovalCount += 1;
+            } else {
+                earlyInProgressCount += 1;
+            }
+        }
+
+        if (
+            reg.defenseResult?.scoreLocked
+            && reg.defenseResult?.attendanceStatus !== 'ABSENT'
+            && !reg.defenseResult?.defenseMinutes?.chairApprovedAt
+        ) {
+            unapprovedDefenseMinutesCount += 1;
+        }
+    }
+
+    const canCompleteCleanly =
+        unfinishedCount === 0
+        && pendingGradeAppealsCount === 0
+        && pendingAbsenceRequestsCount === 0
+        && unapprovedDefenseMinutesCount === 0;
+
+    return {
+        totalRegistrations: registrations.length,
+        unfinishedCount,
+        pendingArchivalOrClearanceCount,
+        pendingDefenseOrApprovalCount,
+        earlyInProgressCount,
+        unapprovedDefenseMinutesCount,
+        pendingGradeAppealsCount,
+        pendingAbsenceRequestsCount,
+        canCompleteCleanly,
+    };
+};
+
+const getSemesterCompletionChecklist = async (req, res, next) => {
+    try {
+        const id = Number.parseInt(req.params.id, 10);
+        if (!Number.isInteger(id) || id <= 0) {
+            return res.status(400).json({ success: false, message: 'ID học kỳ không hợp lệ.' });
+        }
+
+        const semester = await prisma.semester.findUnique({ where: { id } });
+        if (!semester) {
+            return res.status(404).json({ success: false, message: 'Không tìm thấy đợt đồ án.' });
+        }
+
+        const checklist = await buildSemesterCompletionChecklist(id);
+        return res.json({
+            success: true,
+            data: {
+                semesterId: id,
+                semesterStatus: semester.status,
+                ...checklist,
+            },
+        });
+    } catch (error) {
+        next(error);
+    }
+};
+
 const completeSemester = async (req, res, next) => {
     try {
         const id = Number.parseInt(req.params.id, 10);
@@ -1314,33 +1445,33 @@ const completeSemester = async (req, res, next) => {
             });
         }
 
-        const unfinishedCount = await prisma.topicRegistration.count({
-            where: {
-                semesterId: id,
-                status: {
-                    notIn: [
-                        'COMPLETED',
-                        'REJECTED',
-                        'DROPPED',
-                        'WITHDRAWN',
-                        'TERMINATED_FAILED_PROGRESS',
-                        'TERMINATED_BM01',
-                        'TERMINATED_BM02',
-                        'TERMINATED_BM04',
-                        'AUTO_TERMINATED',
-                        'DEFENSE_FAILED',
-                    ],
-                },
-            },
-        });
+        const checklist = await buildSemesterCompletionChecklist(id);
+        const force = Boolean(req.body?.force);
+        const forceReason = String(req.body?.forceReason || '').trim();
 
-        if (unfinishedCount > 0 && !req.body?.force) {
-            return res.status(409).json({
-                success: false,
-                code: 'UNFINISHED_REGISTRATIONS',
-                message: `Còn ${unfinishedCount} hồ sơ sinh viên chưa hoàn tất quy trình. Vui lòng hoàn tất hoặc xác nhận kết thúc đợt.`,
-                unfinishedCount,
-            });
+        if (!checklist.canCompleteCleanly) {
+            if (!force) {
+                const reasons = [];
+                if (checklist.unfinishedCount > 0) reasons.push(`${checklist.unfinishedCount} hồ sơ chưa hoàn tất`);
+                if (checklist.unapprovedDefenseMinutesCount > 0) reasons.push(`${checklist.unapprovedDefenseMinutesCount} biên bản chưa ký duyệt`);
+                if (checklist.pendingGradeAppealsCount > 0) reasons.push(`${checklist.pendingGradeAppealsCount} đơn phúc khảo chờ xử lý`);
+                if (checklist.pendingAbsenceRequestsCount > 0) reasons.push(`${checklist.pendingAbsenceRequestsCount} đơn xin vắng mặt chờ xử lý`);
+                return res.status(409).json({
+                    success: false,
+                    code: 'UNFINISHED_REGISTRATIONS',
+                    message: `Chưa đủ điều kiện kết thúc đợt: ${reasons.join(', ')}.`,
+                    unfinishedCount: checklist.unfinishedCount,
+                    data: checklist,
+                });
+            }
+
+            if (forceReason.length < 5) {
+                return res.status(400).json({
+                    success: false,
+                    code: 'FORCE_REASON_REQUIRED',
+                    message: 'Vui lòng nhập lý do đóng đợt ngoại lệ (tối thiểu 5 ký tự).',
+                });
+            }
         }
 
         const updated = await prisma.semester.update({
@@ -1358,7 +1489,9 @@ const completeSemester = async (req, res, next) => {
             id,
             {
                 summary: `Kết thúc đợt đồ án ${semester.name} (${semester.code})`,
-                unfinishedCount,
+                force,
+                ...(forceReason ? { forceReason } : {}),
+                checklist,
             },
             req.ip || null,
         );
@@ -1380,6 +1513,7 @@ module.exports = {
     createSemester,
     updateSemester,
     toggleSemesterRegistration,
+    getSemesterCompletionChecklist,
     completeSemester,
     deleteSemester,
     issuePeriodDecision,

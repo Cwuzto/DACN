@@ -2,11 +2,43 @@ const prisma = require('../config/database');
 const { auditLog } = require('./auditLogService');
 const { safeNotifyMany } = require('./notificationService');
 const { resolveSecretarySemester } = require('./secretaryDashboardService');
+const { normalizeLecturerDepartment, resolveDepartmentForMajor } = require('../constants/academicUnits');
 
 const COOLDOWN_MINUTES = 10;
 const COOLDOWN_MS = COOLDOWN_MINUTES * 60 * 1000;
 const MAX_CUSTOM_MESSAGE_LENGTH = 500;
 const SAMPLE_RECIPIENTS_LIMIT = 5;
+const inFlightReminderLocks = new Map();
+
+const filterRecipientsByActorDepartment = async (recipients, { actorUser, db }) => {
+    if (!actorUser || !Array.isArray(recipients) || recipients.length === 0) return recipients;
+    const groupCodes = Array.isArray(actorUser.permissionGroupCodes)
+        ? actorUser.permissionGroupCodes
+        : (actorUser.permissionGroups || []).map((g) => g?.permissionGroup?.code || g?.code).filter(Boolean);
+    const isGlobalRole = groupCodes.includes('THU_KY') || groupCodes.includes('QUAN_TRI_VIEN') || actorUser.role === 'ADMIN';
+    if (isGlobalRole) return recipients;
+    const actorDept = normalizeLecturerDepartment(actorUser.department);
+    if (!actorDept || typeof db?.user?.findMany !== 'function') return recipients;
+
+    const ids = recipients.map((r) => r.id).filter(Boolean);
+    if (ids.length === 0) return [];
+    const users = await db.user.findMany({
+        where: { id: { in: ids } },
+        select: { id: true, department: true, studentProfile: { select: { major: true } } },
+    });
+    if (!Array.isArray(users) || users.length === 0) {
+        return recipients;
+    }
+    const allowedIds = new Set(
+        users
+            .filter((u) => {
+                const uDept = resolveDepartmentForMajor(u.studentProfile?.major) || normalizeLecturerDepartment(u.department);
+                return uDept === actorDept;
+            })
+            .map((u) => u.id)
+    );
+    return recipients.filter((r) => allowedIds.has(r.id));
+};
 
 const INACTIVE_REGISTRATION_STATUSES = [
     'REJECTED',
@@ -380,7 +412,7 @@ const collectRecipientsByMilestone = async (semesterId, milestoneType, db) => {
     }
 };
 
-const getMilestoneReminderPreview = async ({ semesterId, db = prisma } = {}) => {
+const getMilestoneReminderPreview = async ({ semesterId, actorUser = null, db = prisma } = {}) => {
     const semester = await resolveSecretarySemester(semesterId, db);
     if (!semester) {
         return {
@@ -435,11 +467,11 @@ const getMilestoneReminderPreview = async ({ semesterId, db = prisma } = {}) => 
     }
 
     const recipientsByType = {
-        NO_TOPIC_SELECTED: noTopicRecipients,
-        BM01_MISSING: bm01Recipients,
-        BM02_UNSUBMITTED: bm02Recipients,
-        MENTOR_PENDING_BM02_BM04: mentorRecipients,
-        COUNCIL_SCORE_UNLOCKED: councilRecipients,
+        NO_TOPIC_SELECTED: await filterRecipientsByActorDepartment(noTopicRecipients, { actorUser, db }),
+        BM01_MISSING: await filterRecipientsByActorDepartment(bm01Recipients, { actorUser, db }),
+        BM02_UNSUBMITTED: await filterRecipientsByActorDepartment(bm02Recipients, { actorUser, db }),
+        MENTOR_PENDING_BM02_BM04: await filterRecipientsByActorDepartment(mentorRecipients, { actorUser, db }),
+        COUNCIL_SCORE_UNLOCKED: await filterRecipientsByActorDepartment(councilRecipients, { actorUser, db }),
     };
 
     return {
@@ -471,6 +503,7 @@ const sendMilestoneBulkReminder = async ({
     milestoneType,
     customMessage,
     actorId,
+    actorUser = null,
     ipAddress = null,
     db = prisma,
 } = {}) => {
@@ -501,83 +534,98 @@ const sendMilestoneBulkReminder = async ({
         throw createHttpError(404, 'SEMESTER_NOT_FOUND', 'Không tìm thấy học kỳ để gửi nhắc nộp.');
     }
 
-    const cooldownCutoff = new Date(Date.now() - COOLDOWN_MS);
-    const recentLog = await db.auditLog.findFirst({
-        where: {
-            action: 'MILESTONE_BULK_REMIND',
-            entityType: 'Semester',
-            entityId: String(semester.id),
-            createdAt: { gte: cooldownCutoff },
-            details: {
-                path: ['milestoneType'],
-                equals: normalizedType,
-            },
-        },
-        orderBy: { createdAt: 'desc' },
-        select: { id: true, createdAt: true },
-    });
-
-    if (recentLog) {
-        const elapsedMs = Date.now() - new Date(recentLog.createdAt).getTime();
-        const remainingMinutes = Math.max(1, Math.ceil((COOLDOWN_MS - elapsedMs) / 60000));
+    const lockKey = `${semester.id}:${normalizedType}`;
+    if (inFlightReminderLocks.has(lockKey)) {
         throw createHttpError(
             429,
             'MILESTONE_REMINDER_COOLDOWN',
-            `Mốc "${meta.label}" vừa được gửi nhắc gần đây. Vui lòng thử lại sau khoảng ${remainingMinutes} phút.`,
+            `Mốc "${meta.label}" đang được xử lý gửi nhắc. Vui lòng thử lại sau ít phút.`,
         );
     }
 
-    const recipients = await collectRecipientsByMilestone(semester.id, normalizedType, db);
-    const dedupedRecipients = [];
-    const seenIds = new Set();
-    for (const r of recipients) {
-        if (!r?.id || seenIds.has(r.id)) continue;
-        seenIds.add(r.id);
-        dedupedRecipients.push(r);
-    }
+    inFlightReminderLocks.set(lockKey, Date.now());
+    try {
+        const cooldownCutoff = new Date(Date.now() - COOLDOWN_MS);
+        const recentLog = await db.auditLog.findFirst({
+            where: {
+                action: 'MILESTONE_BULK_REMIND',
+                entityType: 'Semester',
+                entityId: String(semester.id),
+                createdAt: { gte: cooldownCutoff },
+                details: {
+                    path: ['milestoneType'],
+                    equals: normalizedType,
+                },
+            },
+            orderBy: { createdAt: 'desc' },
+            select: { id: true, createdAt: true },
+        });
 
-    if (dedupedRecipients.length === 0) {
+        if (recentLog) {
+            const elapsedMs = Date.now() - new Date(recentLog.createdAt).getTime();
+            const remainingMinutes = Math.max(1, Math.ceil((COOLDOWN_MS - elapsedMs) / 60000));
+            throw createHttpError(
+                429,
+                'MILESTONE_REMINDER_COOLDOWN',
+                `Mốc "${meta.label}" vừa được gửi nhắc gần đây. Vui lòng thử lại sau khoảng ${remainingMinutes} phút.`,
+            );
+        }
+
+        const rawRecipients = await collectRecipientsByMilestone(semester.id, normalizedType, db);
+        const recipients = await filterRecipientsByActorDepartment(rawRecipients, { actorUser, db });
+        const dedupedRecipients = [];
+        const seenIds = new Set();
+        for (const r of recipients) {
+            if (!r?.id || seenIds.has(r.id)) continue;
+            seenIds.add(r.id);
+            dedupedRecipients.push(r);
+        }
+
+        if (dedupedRecipients.length === 0) {
+            return {
+                semesterId: semester.id,
+                milestoneType: normalizedType,
+                remindedCount: 0,
+                message: 'Không có đối tượng nào cần nhắc cho mốc này.',
+            };
+        }
+
+        const content = trimmedCustom || meta.defaultContent(semester);
+        const notifications = dedupedRecipients.map((recipient) => ({
+            userId: recipient.id,
+            title: meta.notificationTitle,
+            content,
+            type: 'TASK_REMINDER',
+            referenceUrl: meta.referenceUrl,
+        }));
+
+        await safeNotifyMany(notifications, `milestoneBulkRemind:${normalizedType}`);
+
+        const targetUserIds = dedupedRecipients.map((r) => r.id);
+        await auditLog(
+            actorId,
+            'MILESTONE_BULK_REMIND',
+            'Semester',
+            semester.id,
+            {
+                semesterId: semester.id,
+                milestoneType: normalizedType,
+                remindedCount: dedupedRecipients.length,
+                targetUserIds,
+            },
+            ipAddress || null,
+        );
+
         return {
-            semesterId: semester.id,
-            milestoneType: normalizedType,
-            remindedCount: 0,
-            message: 'Không có đối tượng nào cần nhắc cho mốc này.',
-        };
-    }
-
-    const content = trimmedCustom || meta.defaultContent(semester);
-    const notifications = dedupedRecipients.map((recipient) => ({
-        userId: recipient.id,
-        title: meta.notificationTitle,
-        content,
-        type: 'TASK_REMINDER',
-        referenceUrl: meta.referenceUrl,
-    }));
-
-    await safeNotifyMany(notifications, `milestoneBulkRemind:${normalizedType}`);
-
-    const targetUserIds = dedupedRecipients.map((r) => r.id);
-    await auditLog(
-        actorId,
-        'MILESTONE_BULK_REMIND',
-        'Semester',
-        semester.id,
-        {
             semesterId: semester.id,
             milestoneType: normalizedType,
             remindedCount: dedupedRecipients.length,
             targetUserIds,
-        },
-        ipAddress || null,
-    );
-
-    return {
-        semesterId: semester.id,
-        milestoneType: normalizedType,
-        remindedCount: dedupedRecipients.length,
-        targetUserIds,
-        message: `Đã gửi thông báo nhắc mốc "${meta.label}" tới ${dedupedRecipients.length} người nhận.`,
-    };
+            message: `Đã gửi thông báo nhắc mốc "${meta.label}" tới ${dedupedRecipients.length} người nhận.`,
+        };
+    } finally {
+        inFlightReminderLocks.delete(lockKey);
+    }
 };
 
 module.exports = {

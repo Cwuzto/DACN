@@ -53,6 +53,91 @@ const ROLE_BADGE_COLORS = {
     STUDENT: 'green',
 };
 
+const ROLE_LABELS = {
+    ADMIN: 'Quản trị viên',
+    LECTURER: 'Giảng viên',
+    STUDENT: 'Sinh viên',
+};
+
+const ACTION_LABELS = {
+    UPDATE_PERMISSION_GROUP: 'Cập nhật nhóm quyền',
+    CREATE_PERMISSION_GROUP: 'Tạo nhóm quyền',
+    DELETE_PERMISSION_GROUP: 'Xóa nhóm quyền',
+    BULK_UPDATE_PERMISSION_MATRIX: 'Cập nhật ma trận phân quyền',
+    UPDATE_USER: 'Cập nhật người dùng',
+    UPDATE_USER_ROLE: 'Cập nhật vai trò người dùng',
+    PORTAL_CONTENT_DRAFT_CREATED: 'Tạo bản nháp Cổng thông tin',
+    PORTAL_CONTENT_PUBLISHED: 'Xuất bản Cổng thông tin',
+    PORTAL_CONTENT_ROLLED_BACK: 'Khôi phục phiên bản Cổng thông tin',
+    COMPLETE_SEMESTER: 'Kết thúc đợt đồ án',
+    SEMESTER_COMPLETED: 'Kết thúc đợt đồ án',
+    APPROVE_DEFENSE_RESULT: 'Phê duyệt kết quả bảo vệ',
+    RESULT_PUBLICATION_CREATED: 'Công bố kết quả học kỳ',
+    SIGN_CLEARANCE_CERTIFICATE: 'Ký Giấy xác nhận lưu chiểu',
+    TOPIC_CLONE: 'Sao chép đề tài',
+    RESOLVE_MANUAL_REVIEW_CASE: 'Xử lý hồ sơ rà soát thủ công',
+    PUBLISH_COUNCIL_SCHEDULE: 'Công bố lịch hội đồng',
+    AUTO_ASSIGN_COUNCIL: 'Tự động phân công hội đồng',
+    AUTO_ASSIGN_OUTLINE_COUNCILS: 'Tự động phân công hội đồng đề cương',
+    DEPARTMENT_HANDOFF_TO_SECRETARY: 'Bàn giao sang Thư ký Viện',
+    SUBMIT_BM04_EVALUATION: 'Nộp Phiếu nhận xét GVHD',
+    BM04_ADVISOR_SCORE_SUPPLEMENTED: 'Bổ sung điểm quá trình GVHD',
+    DEFENSE_MINUTES_SAVED: 'Lưu biên bản bảo vệ',
+    DEFENSE_MINUTES_SUBMITTED: 'Gửi duyệt biên bản bảo vệ',
+    DEFENSE_MINUTES_APPROVED: 'Chủ tịch duyệt biên bản bảo vệ',
+    DEFENSE_MINUTES_RETURNED: 'Trả lại biên bản bảo vệ',
+    LOCK_SCOREBOOK: 'Khóa sổ điểm hội đồng',
+    RETURN_SCOREBOOK: 'Trả lại sổ điểm hội đồng',
+};
+
+const ACTION_PREFIX_LABELS = [
+    ['CREATE_', 'Tạo mới'],
+    ['UPDATE_', 'Cập nhật'],
+    ['DELETE_', 'Xóa'],
+    ['APPROVE_', 'Phê duyệt'],
+    ['REJECT_', 'Từ chối'],
+    ['LOCK_', 'Khóa'],
+    ['UNLOCK_', 'Mở khóa'],
+    ['PUBLISH_', 'Công bố'],
+    ['SIGN_', 'Ký duyệt'],
+    ['ASSIGN_', 'Phân công'],
+    ['REVOKE_', 'Thu hồi'],
+    ['RETURN_', 'Trả lại'],
+];
+
+const getActionLabel = (action = '') => {
+    const key = String(action || '').trim().toUpperCase();
+    if (!key) return '—';
+    if (ACTION_LABELS[key]) return ACTION_LABELS[key];
+    for (const [prefix, label] of ACTION_PREFIX_LABELS) {
+        if (key.startsWith(prefix)) {
+            const rest = key.slice(prefix.length).replace(/_/g, ' ').toLowerCase();
+            return rest ? `${label} (${rest})` : label;
+        }
+    }
+    return key.replace(/_/g, ' ');
+};
+
+const ENTITY_TYPE_LABELS = {
+    PermissionGroup: 'Nhóm phân quyền',
+    PortalContentRevision: 'Nội dung Cổng thông tin',
+    Semester: 'Đợt đồ án',
+    User: 'Người dùng',
+    Topic: 'Đề tài',
+    TopicRegistration: 'Hồ sơ đăng ký',
+    Council: 'Hội đồng',
+    DefenseResult: 'Kết quả bảo vệ',
+    DefenseResultApproval: 'Phê duyệt kết quả',
+    ResultPublication: 'Công bố kết quả',
+    AdministrativeDecision: 'Quyết định hành chính',
+    TopicAssignmentDecision: 'Quyết định giao đề tài',
+    ProjectArchive: 'Hồ sơ lưu chiểu',
+    BM04Evaluation: 'Phiếu nhận xét GVHD',
+    BM03ProgressRecord: 'Phiếu theo dõi tiến độ',
+};
+
+const getEntityTypeLabel = (entityType = '') => ENTITY_TYPE_LABELS[entityType] || entityType || '—';
+const getRoleLabel = (role = '') => ROLE_LABELS[role] || role || '—';
 const getRoleBadgeColor = (role = '') => ROLE_BADGE_COLORS[role] || 'default';
 
 export default function AuditLogPage() {
@@ -104,12 +189,12 @@ export default function AuditLogPage() {
 
     const entityTypeOptions = useMemo(() => [
         { value: 'ALL', label: 'Tất cả loại đối tượng' },
-        ...(facets.entityTypes || []).map((t) => ({ value: t, label: t })),
+        ...(facets.entityTypes || []).map((t) => ({ value: t, label: getEntityTypeLabel(t) })),
     ], [facets.entityTypes]);
 
     const actionOptions = useMemo(() => [
         { value: 'ALL', label: 'Tất cả hành động' },
-        ...(facets.actions || []).map((a) => ({ value: a, label: a })),
+        ...(facets.actions || []).map((a) => ({ value: a, label: getActionLabel(a) })),
     ], [facets.actions]);
 
     const handleExportExcel = async () => {
@@ -169,7 +254,7 @@ export default function AuditLogPage() {
                         )}
                         {record.user?.role && (
                             <Tag color={getRoleBadgeColor(record.user.role)} className="m-0 text-[10px]">
-                                {record.user.role}
+                                {getRoleLabel(record.user.role)}
                             </Tag>
                         )}
                     </div>
@@ -182,8 +267,8 @@ export default function AuditLogPage() {
             key: 'action',
             width: 230,
             render: (action) => (
-                <Tag color={getActionTagColor(action)} className="m-0 font-mono text-[11px] font-semibold">
-                    {action}
+                <Tag color={getActionTagColor(action)} className="m-0 text-[11px] font-semibold">
+                    {getActionLabel(action)}
                 </Tag>
             ),
         },
@@ -193,7 +278,7 @@ export default function AuditLogPage() {
             width: 210,
             render: (_, record) => (
                 <div className="flex items-center gap-1.5 flex-wrap">
-                    <span className="text-xs font-medium text-slate-800">{record.entityType}</span>
+                    <span className="text-xs font-medium text-slate-800">{getEntityTypeLabel(record.entityType)}</span>
                     {record.entityId && (
                         <span className="font-mono text-[11px] text-blue-700 bg-blue-50 border border-blue-200 px-1.5 py-0.5 rounded">
                             #{record.entityId}
@@ -385,7 +470,7 @@ export default function AuditLogPage() {
                 onClose={() => setSelectedLog(null)}
                 size={560}
                 styles={{ wrapper: { maxWidth: '100vw' } }}
-                title="Chi tiết bản ghi kiểm toán"
+                title="Chi tiết nhật ký hệ thống"
                 destroyOnHidden
             >
                 {selectedLog && (
@@ -404,12 +489,12 @@ export default function AuditLogPage() {
                                 {selectedLog.user?.code ? `(${selectedLog.user.code})` : ''}
                             </Descriptions.Item>
                             <Descriptions.Item label="Hành động">
-                                <Tag color={getActionTagColor(selectedLog.action)} className="font-mono">
-                                    {selectedLog.action}
+                                <Tag color={getActionTagColor(selectedLog.action)}>
+                                    {getActionLabel(selectedLog.action)}
                                 </Tag>
                             </Descriptions.Item>
                             <Descriptions.Item label="Đối tượng">
-                                {selectedLog.entityType} {selectedLog.entityId ? `#${selectedLog.entityId}` : ''}
+                                {getEntityTypeLabel(selectedLog.entityType)} {selectedLog.entityId ? `#${selectedLog.entityId}` : ''}
                             </Descriptions.Item>
                             <Descriptions.Item label="Địa chỉ IP">
                                 <span className="font-mono">{selectedLog.ipAddress || '—'}</span>

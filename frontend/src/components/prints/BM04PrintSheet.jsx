@@ -136,7 +136,7 @@ export default function BM04PrintSheet({
                 <div className="pl-3 space-y-1.5">
                     {evaluation?.advisorScore !== null && evaluation?.advisorScore !== undefined && (
                         <p>
-                            - Điểm đánh giá của Giảng viên hướng dẫn (thang 10 — trọng số 20% điểm tổng kết):&nbsp;&nbsp;
+                            - Điểm đánh giá của Giảng viên hướng dẫn (thang 10 — tính trung bình cộng cùng Hội đồng bảo vệ):&nbsp;&nbsp;
                             <strong>{Number(evaluation.advisorScore).toFixed(2)} / 10</strong>
                         </p>
                     )}

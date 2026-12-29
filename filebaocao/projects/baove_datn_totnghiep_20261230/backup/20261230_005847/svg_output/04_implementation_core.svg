@@ -1,0 +1,69 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 720" lang="vi" data-pptx-page-role="content" font-family="Segoe UI">
+  <rect id="bg" data-pptx-role="background" x="0" y="0" width="1280" height="720" fill="#FFFFFF"/>
+  <rect id="top-bar" data-pptx-role="decoration" x="0" y="0" width="1280" height="5" fill="#0F5132"/>
+  <line id="header-rule" data-pptx-role="decoration" x1="64" y1="106" x2="1216" y2="106" stroke="#E2E8F0" stroke-width="1"/>
+  <line id="footer-rule" data-pptx-role="decoration" x1="64" y1="680" x2="1216" y2="680" stroke="#E2E8F0" stroke-width="1"/>
+  <text id="footer-text" data-pptx-role="footer" x="64" y="703" font-size="13" fill="#64748B">Viện Công nghệ Số — ĐH Thủ Dầu Một  |  Báo cáo ĐATN 2026</text>
+  <text id="page-num" data-pptx-role="page-number" x="1216" y="703" text-anchor="end" font-size="13" font-weight="700" fill="#0F5132">04 / 08</text>
+
+  <g id="slide-header" data-pptx-bounds="64 24 1152 72" font-weight="700">
+    <text x="64" y="44" font-size="13" fill="#0F5132">04 · QUÁ TRÌNH TRIỂN KHAI</text>
+    <text x="64" y="82" font-size="28" fill="#0F172A">Bốn cơ chế kỹ thuật trọng tâm bảo vệ toàn vẹn học vụ</text>
+  </g>
+
+  <g id="mech-1" data-pptx-bounds="64 132 548 118">
+    <rect x="64" y="132" width="548" height="118" rx="10" fill="#F8FAFC" stroke="#E2E8F0" stroke-width="1.2"/>
+    <rect x="64" y="132" width="5" height="118" rx="2" fill="#0F5132"/>
+    <rect x="84" y="148" width="36" height="36" rx="8" fill="#DCFCE7"/>
+    <use data-icon="tabler-outline/shield" x="91" y="155" width="22" height="22" fill="#0F5132"/>
+    <text x="134" y="172" font-size="17" font-weight="700" fill="#0F172A">1. Phân quyền RBAC 3 lớp &amp; Ủy quyền</text>
+    <text x="134" y="202" font-size="16" fill="#475569">106 mã quyền / 14 mô-đun; JWT gắn
+      <tspan x="134" dy="22">permissionVersion thu hồi quyền tức thời.</tspan>
+    </text>
+  </g>
+
+  <g id="mech-2" data-pptx-bounds="64 264 548 118">
+    <rect x="64" y="264" width="548" height="118" rx="10" fill="#F8FAFC" stroke="#E2E8F0" stroke-width="1.2"/>
+    <rect x="64" y="264" width="5" height="118" rx="2" fill="#0F5132"/>
+    <rect x="84" y="280" width="36" height="36" rx="8" fill="#DCFCE7"/>
+    <use data-icon="tabler-outline/layers-linked" x="91" y="287" width="22" height="22" fill="#0F5132"/>
+    <text x="134" y="304" font-size="17" font-weight="700" fill="#0F172A">2. Máy trạng thái FSM &amp; Khóa lạc quan</text>
+    <text x="134" y="334" font-size="16" fill="#475569">stateVersion + Idempotency-Key chống
+      <tspan x="134" dy="22">ghi đè đồng thời, lưu vết bất biến.</tspan>
+    </text>
+  </g>
+
+  <g id="mech-3" data-pptx-bounds="64 396 548 118">
+    <rect x="64" y="396" width="548" height="118" rx="10" fill="#F8FAFC" stroke="#E2E8F0" stroke-width="1.2"/>
+    <rect x="64" y="396" width="5" height="118" rx="2" fill="#B45309"/>
+    <rect x="84" y="412" width="36" height="36" rx="8" fill="#FEF3C7"/>
+    <use data-icon="tabler-outline/check" x="91" y="419" width="22" height="22" fill="#B45309"/>
+    <text x="134" y="436" font-size="17" font-weight="700" fill="#0F172A">3. Chặn xung đột HĐ &amp; Ký băm SHA-256</text>
+    <text x="134" y="466" font-size="16" fill="#475569">Chặn GVHD chấm SV mình; khóa Rubric
+      <tspan x="134" dy="22">10,0 và ký số xác thực biểu mẫu.</tspan>
+    </text>
+  </g>
+
+  <g id="mech-4" data-pptx-bounds="64 528 548 124">
+    <rect x="64" y="528" width="548" height="124" rx="10" fill="#F8FAFC" stroke="#E2E8F0" stroke-width="1.2"/>
+    <rect x="64" y="528" width="5" height="124" rx="2" fill="#0F5132"/>
+    <rect x="84" y="544" width="36" height="36" rx="8" fill="#DCFCE7"/>
+    <use data-icon="tabler-outline/file-ai" x="91" y="551" width="22" height="22" fill="#0F5132"/>
+    <text x="134" y="568" font-size="17" font-weight="700" fill="#0F172A">4. Lưu trữ 4 vùng &amp; Magic Bytes</text>
+    <text x="134" y="598" font-size="16" fill="#475569">Kiểm tra chữ ký nhị phân mọi tệp tải lên
+      <tspan x="134" dy="22">trên 4 bucket Supabase Storage.</tspan>
+    </text>
+  </g>
+
+  <g id="rbac-screenshot" data-pptx-bounds="636 132 580 520">
+    <rect x="636" y="132" width="580" height="520" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.4"/>
+    <rect x="636" y="132" width="580" height="40" rx="10" fill="#F1F5F9"/>
+    <rect x="636" y="160" width="580" height="12" fill="#F1F5F9"/>
+    <text x="656" y="158" font-size="16" font-weight="700" fill="#0F172A">Thực tế: Ma trận 106 mã quyền (5 nhóm chức vụ)</text>
+    <image href="../images/4_14b_admin_permissions.png" x="648" y="186" width="556" height="348" preserveAspectRatio="xMidYMid meet" data-pptx-alt="Màn hình Quản trị Nhóm quyền hệ thống với 106 mã quyền"/>
+    <line x1="648" y1="556" x2="1204" y2="556" stroke="#E2E8F0" stroke-width="1"/>
+    <text x="656" y="586" font-size="16" fill="#475569">Cấu hình chi tiết theo mô-đun; đồng bộ tức thời
+      <tspan x="656" dy="22">giữa Backend API và giao diện React đang mở.</tspan>
+    </text>
+  </g>
+</svg>

@@ -1,4 +1,5 @@
 import { useState, useEffect, useMemo } from 'react';
+import { getSafeAttachmentUrl } from '../../utils/portalSafety';
 import {
     Modal,
     Button,
@@ -252,10 +253,10 @@ export default function BM02ReviewDrawer({
                             <span className="italic text-amber-900">{submission.titleChangeReason}</span>
                         </div>
                     )}
-                    {fileUrl && (
+                    {getSafeAttachmentUrl(fileUrl) && (
                         <div className="pt-1">
                             <a
-                                href={fileUrl}
+                                href={getSafeAttachmentUrl(fileUrl)}
                                 target="_blank"
                                 rel="noopener noreferrer"
                                 className="inline-flex items-center gap-1.5 text-blue-600 hover:text-blue-800 font-medium bg-blue-50 px-2.5 py-1.5 rounded border border-blue-200"

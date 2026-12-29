@@ -6,6 +6,7 @@ import {
     Form,
     Input,
     Modal,
+    Popconfirm,
     Select,
     Space,
     Table,
@@ -30,7 +31,7 @@ import CouncilMeetingMinutesPrintSheet from '../prints/CouncilMeetingMinutesPrin
 
 const { TextArea } = Input;
 
-export default function CouncilMinutesModal({ open, onClose, councilId }) {
+export default function CouncilMinutesModal({ open, onClose, councilId, onChanged }) {
     const user = useAuthStore((state) => state.user);
     const scope = queryKeys.scope(user);
     const queryClient = useQueryClient();
@@ -50,7 +51,14 @@ export default function CouncilMinutesModal({ open, onClose, councilId }) {
 
     const councilData = minutesQuery.data?.data?.council || null;
     const minutesData = minutesQuery.data?.data?.minutes || null;
+    const permissions = minutesQuery.data?.data?.permissions || null;
     const registrations = councilData?.registrations || [];
+
+    const isApproved = Boolean(minutesData?.chairApprovedAt);
+    const isSemesterCompleted = Boolean(permissions?.isSemesterCompleted);
+    const canEditForm = Boolean(permissions?.canEdit) && !isApproved && !isSemesterCompleted;
+    const canApproveNow = Boolean(permissions?.canApprove) && Boolean(minutesData) && !isApproved && !isSemesterCompleted;
+    const canConfirmRevision = Boolean(permissions?.canConfirmRevision ?? permissions?.canEdit) && !isSemesterCompleted;
 
     useEffect(() => {
         if (!open) return;
@@ -106,6 +114,7 @@ export default function CouncilMinutesModal({ open, onClose, councilId }) {
             });
             message.success('Đã lưu biên bản họp Hội đồng.');
             await queryClient.invalidateQueries({ queryKey: ['council-minutes', scope, councilId] });
+            await onChanged?.();
         } catch (error) {
             message.error(error?.message || 'Không thể lưu biên bản.');
         } finally {
@@ -119,6 +128,7 @@ export default function CouncilMinutesModal({ open, onClose, councilId }) {
             await councilMinutesService.approve(councilId);
             message.success('Đã ký duyệt biên bản họp Hội đồng.');
             await queryClient.invalidateQueries({ queryKey: ['council-minutes', scope, councilId] });
+            await onChanged?.();
         } catch (error) {
             message.error(error?.message || 'Không thể ký duyệt biên bản.');
         } finally {
@@ -134,6 +144,7 @@ export default function CouncilMinutesModal({ open, onClose, councilId }) {
             });
             message.success('Đã xác nhận hoàn tất chỉnh sửa.');
             await queryClient.invalidateQueries({ queryKey: ['council-minutes', scope, councilId] });
+            await onChanged?.();
         } catch (error) {
             message.error(error?.message || 'Không thể xác nhận chỉnh sửa.');
         } finally {
@@ -175,7 +186,7 @@ export default function CouncilMinutesModal({ open, onClose, councilId }) {
             width: 160,
             align: 'right',
             render: (_, r) => (
-                !r.confirmed && minutesData ? (
+                canConfirmRevision && !r.confirmed && minutesData ? (
                     <Button
                         size="small"
                         type="primary"
@@ -212,26 +223,36 @@ export default function CouncilMinutesModal({ open, onClose, councilId }) {
                             >
                                 In Biên bản A4
                             </Button>
-                            {minutesData && !minutesData.chairApprovedAt && (
-                                <Button
-                                    icon={<SafetyCertificateOutlined />}
-                                    loading={submitting}
-                                    onClick={handleApproveMinutes}
+                            {canApproveNow && (
+                                <Popconfirm
+                                    title="Xác nhận ký duyệt biên bản?"
+                                    description="Sau khi Chủ tịch ký duyệt, biên bản sẽ bị khóa và không thể chỉnh sửa."
+                                    okText="Ký duyệt"
+                                    cancelText="Hủy"
+                                    onConfirm={handleApproveMinutes}
+                                    disabled={submitting}
                                 >
-                                    Chủ tịch ký duyệt
-                                </Button>
+                                    <Button
+                                        icon={<SafetyCertificateOutlined />}
+                                        loading={submitting}
+                                    >
+                                        Chủ tịch ký duyệt
+                                    </Button>
+                                </Popconfirm>
                             )}
                         </Space>
                         <Space>
                             <Button onClick={onClose} disabled={submitting}>Đóng</Button>
-                            <Button
-                                type="primary"
-                                icon={<SaveOutlined />}
-                                loading={submitting}
-                                onClick={() => form.submit()}
-                            >
-                                Lưu biên bản
-                            </Button>
+                            {canEditForm && (
+                                <Button
+                                    type="primary"
+                                    icon={<SaveOutlined />}
+                                    loading={submitting}
+                                    onClick={() => form.submit()}
+                                >
+                                    Lưu biên bản
+                                </Button>
+                            )}
                         </Space>
                     </div>
                 }
@@ -246,8 +267,32 @@ export default function CouncilMinutesModal({ open, onClose, councilId }) {
                             description={`Thời gian ký duyệt: ${dayjs(minutesData.chairApprovedAt).format('DD/MM/YYYY HH:mm')}`}
                         />
                     )}
+                    {isSemesterCompleted && !isApproved && (
+                        <Alert
+                            type="warning"
+                            showIcon
+                            title="Học kỳ đã đóng (COMPLETED)"
+                            description="Biên bản họp Hội đồng đang ở chế độ chỉ đọc và không thể chỉnh sửa hoặc ký duyệt."
+                        />
+                    )}
+                    {minutesData?.secretaryConfirmedAt && !isApproved && (
+                        <Alert
+                            type="info"
+                            showIcon
+                            title={`Biên bản đã được ghi nhận bởi ${minutesData.secretaryConfirmedBy?.fullName || 'Thư ký Hội đồng'}`}
+                            description={`Cập nhật gần nhất: ${dayjs(minutesData.secretaryConfirmedAt).format('DD/MM/YYYY HH:mm')} — Đang chờ Chủ tịch Hội đồng ký duyệt.`}
+                        />
+                    )}
+                    {!minutesQuery.isLoading && permissions && !permissions.canEdit && !isApproved && !isSemesterCompleted && (
+                        <Alert
+                            type="info"
+                            showIcon
+                            title="Chế độ chỉ xem"
+                            description="Chỉ Thư ký, Chủ tịch Hội đồng hoặc Ban Đào tạo mới có quyền ghi nhận và cập nhật biên bản họp Hội đồng."
+                        />
+                    )}
 
-                    <Form form={form} layout="vertical" onFinish={handleSaveMinutes}>
+                    <Form form={form} layout="vertical" onFinish={handleSaveMinutes} disabled={!canEditForm}>
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                             <Form.Item name="meetingDate" label="Thời gian họp">
                                 <DatePicker showTime format="DD/MM/YYYY HH:mm" className="w-full" />
@@ -272,27 +317,29 @@ export default function CouncilMinutesModal({ open, onClose, councilId }) {
                         <div className="text-xs font-bold text-slate-800 uppercase">
                             Danh sách yêu cầu chỉnh sửa sau bảo vệ ({revisions.length})
                         </div>
-                        <div className="flex flex-wrap gap-2">
-                            <Select
-                                value={newRevRegId}
-                                onChange={setNewRevRegId}
-                                placeholder="Chọn sinh viên..."
-                                className="w-full sm:w-[260px]"
-                                options={registrations.map((r) => ({
-                                    value: r.id,
-                                    label: `${r.student?.code || ''} - ${r.student?.fullName || 'SV'}`,
-                                }))}
-                            />
-                            <Input
-                                value={newRevText}
-                                onChange={(e) => setNewRevText(e.target.value)}
-                                placeholder="Nội dung yêu cầu chỉnh sửa..."
-                                className="flex-1 min-w-[200px]"
-                            />
-                            <Button icon={<PlusOutlined />} onClick={handleAddRevision}>
-                                Thêm yêu cầu
-                            </Button>
-                        </div>
+                        {canEditForm && (
+                            <div className="flex flex-wrap gap-2">
+                                <Select
+                                    value={newRevRegId}
+                                    onChange={setNewRevRegId}
+                                    placeholder="Chọn sinh viên..."
+                                    className="w-full sm:w-[260px]"
+                                    options={registrations.map((r) => ({
+                                        value: r.id,
+                                        label: `${r.student?.code || ''} - ${r.student?.fullName || 'SV'}`,
+                                    }))}
+                                />
+                                <Input
+                                    value={newRevText}
+                                    onChange={(e) => setNewRevText(e.target.value)}
+                                    placeholder="Nội dung yêu cầu chỉnh sửa..."
+                                    className="flex-1 min-w-[200px]"
+                                />
+                                <Button icon={<PlusOutlined />} onClick={handleAddRevision}>
+                                    Thêm yêu cầu
+                                </Button>
+                            </div>
+                        )}
                         <Table
                             dataSource={revisions}
                             rowKey="registrationId"

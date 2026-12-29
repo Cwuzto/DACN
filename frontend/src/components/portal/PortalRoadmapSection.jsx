@@ -14,6 +14,7 @@ import {
     CompassOutlined,
 } from '@ant-design/icons';
 import useMobileViewport from '../../hooks/useMobileViewport';
+import { formatPortalFormLabel } from '../../utils/portalContent';
 
 const STAGE_ICONS = [
     FileSearchOutlined,
@@ -183,8 +184,8 @@ export default function PortalRoadmapSection({
 
                                         <div className="flex flex-wrap items-center justify-end gap-1.5">
                                             {stage.formCode && (
-                                                <span className="px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 text-[11.5px] font-semibold portal-nums">
-                                                    {stage.formCode}
+                                                <span className="px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 text-[11.5px] font-semibold">
+                                                    {formatPortalFormLabel(stage.formCode)}
                                                 </span>
                                             )}
                                             {isCurrent && (
@@ -259,7 +260,7 @@ export default function PortalRoadmapSection({
                                 )}
                                 {selectedStage.formCode && (
                                     <span className="px-2 py-0.5 rounded bg-slate-100 text-slate-700 text-[11.5px] font-semibold">
-                                        Biểu mẫu {selectedStage.formCode}
+                                        {formatPortalFormLabel(selectedStage.formCode)}
                                     </span>
                                 )}
                             </div>

@@ -1,0 +1,244 @@
+{
+  "schema": "ppt-master.pptx-postflight-report.v1",
+  "status": "passed-with-warnings",
+  "output": {
+    "path": "D:\\DACN\\filebaocao\\projects\\ppt_baocao_totnghiep_ppt169_20261229\\validation\\preview\\draft.pptx",
+    "bytes": 5114059
+  },
+  "source": {
+    "svg_slide_count": 8,
+    "layout_definition_count": 0,
+    "fingerprint": {
+      "algorithm": "sha256",
+      "digest": "13909b0f82597d25e5b83a494b21e217e0a7e4e0e501e9d23298861824d970ac",
+      "file_count": 8,
+      "files": [
+        {
+          "file": "01_problem.svg",
+          "sha256": "3deaece283497b9b2bd91873ea06c3f6589ef5a93cf3fb20ddd186dc61650b5f"
+        },
+        {
+          "file": "02_solution_workflow.svg",
+          "sha256": "71271e38c282c44da97e5c25bf4abaf9c94ff99cd9dbdf9e1b96e192dfc667af"
+        },
+        {
+          "file": "03_architecture_tech.svg",
+          "sha256": "39e147124423d0be057595cde3acb0d6757c34cead2f3fb75643dcdd50405136"
+        },
+        {
+          "file": "04_security_rbac.svg",
+          "sha256": "30662a4f3c9acad45fffff8ebb254879a88597f28dc8aea41cbff8bee3d49acf"
+        },
+        {
+          "file": "05_implementation_roles.svg",
+          "sha256": "ba25b3c3b3c93d4cfde0cf58419163f2d372ea9fa7d3f7ecd560c81122fa4571"
+        },
+        {
+          "file": "06_ai_and_grading.svg",
+          "sha256": "2ecd793a997bb52b3df66def64ca6f6d720e82eb8f501e5539e5728c484538f2"
+        },
+        {
+          "file": "07_results_limitations.svg",
+          "sha256": "47c0f7a90ec09f31d0f4444c188f60b18e4de502001fc8e0a8c80c5f45bf0680"
+        },
+        {
+          "file": "08_demo_transition.svg",
+          "sha256": "59c147d840e822fcbfddc851f6010cc84119782276328c828cf3f48ef7205d8f"
+        }
+      ]
+    },
+    "authoring_roundtrip": null
+  },
+  "package": {
+    "zip_integrity": "passed",
+    "corrupt_member": null,
+    "slides": 8,
+    "notes": 8,
+    "masters": 1,
+    "layouts": 1,
+    "charts": 0,
+    "tables": 0,
+    "workbooks": 0
+  },
+  "native_expectations": [],
+  "checks": {
+    "zip_integrity": "passed",
+    "slide_count": "passed",
+    "internal_relationships": "enforced-at-build",
+    "structured_package": "not-applicable",
+    "transitions": "enforced-at-build",
+    "animations": "enforced-at-build",
+    "project_svg_contract": "enforced-at-build",
+    "compatibility_normalization": "not-applicable",
+    "authoring_roundtrip": "not-applicable",
+    "quality_gate": "passed",
+    "quality_warnings": "warning",
+    "template_tokens": "passed",
+    "external_images": "passed",
+    "font_portability": "passed"
+  },
+  "quality": {
+    "status": "loaded",
+    "path": "D:\\DACN\\filebaocao\\projects\\ppt_baocao_totnghiep_ppt169_20261229\\validation\\svg_quality_report.json",
+    "schema": "ppt-master.svg-quality-report.v1",
+    "stage": "final",
+    "canonical_authoring": true,
+    "source_match": "passed",
+    "source_fingerprint": {
+      "algorithm": "sha256",
+      "digest": "13909b0f82597d25e5b83a494b21e217e0a7e4e0e501e9d23298861824d970ac",
+      "file_count": 8,
+      "files": [
+        {
+          "file": "01_problem.svg",
+          "sha256": "3deaece283497b9b2bd91873ea06c3f6589ef5a93cf3fb20ddd186dc61650b5f"
+        },
+        {
+          "file": "02_solution_workflow.svg",
+          "sha256": "71271e38c282c44da97e5c25bf4abaf9c94ff99cd9dbdf9e1b96e192dfc667af"
+        },
+        {
+          "file": "03_architecture_tech.svg",
+          "sha256": "39e147124423d0be057595cde3acb0d6757c34cead2f3fb75643dcdd50405136"
+        },
+        {
+          "file": "04_security_rbac.svg",
+          "sha256": "30662a4f3c9acad45fffff8ebb254879a88597f28dc8aea41cbff8bee3d49acf"
+        },
+        {
+          "file": "05_implementation_roles.svg",
+          "sha256": "ba25b3c3b3c93d4cfde0cf58419163f2d372ea9fa7d3f7ecd560c81122fa4571"
+        },
+        {
+          "file": "06_ai_and_grading.svg",
+          "sha256": "2ecd793a997bb52b3df66def64ca6f6d720e82eb8f501e5539e5728c484538f2"
+        },
+        {
+          "file": "07_results_limitations.svg",
+          "sha256": "47c0f7a90ec09f31d0f4444c188f60b18e4de502001fc8e0a8c80c5f45bf0680"
+        },
+        {
+          "file": "08_demo_transition.svg",
+          "sha256": "59c147d840e822fcbfddc851f6010cc84119782276328c828cf3f48ef7205d8f"
+        }
+      ]
+    },
+    "summary": {
+      "total": 8,
+      "passed": 0,
+      "warnings": 8,
+      "errors": 0,
+      "file_errors": 0,
+      "file_warnings": 8,
+      "project_errors": 0,
+      "project_warnings": 0
+    },
+    "categories": {
+      "blocking": {
+        "count": 0,
+        "issues": []
+      },
+      "introduced": {
+        "count": 8,
+        "issues": [
+          {
+            "file": "01_problem.svg",
+            "message": "Body font median 12.75 pt (balanced, target 13.5 pt), 32.95% of 777 body characters below 12.75 pt (30% limit)."
+          },
+          {
+            "file": "02_solution_workflow.svg",
+            "message": "Body font median 12 pt (balanced, target 13.5 pt), 84.15% of 776 body characters below 12.75 pt (30% limit)."
+          },
+          {
+            "file": "03_architecture_tech.svg",
+            "message": "Body font median 12 pt (balanced, target 13.5 pt), 72.84% of 394 body characters below 12.75 pt (30% limit)."
+          },
+          {
+            "file": "04_security_rbac.svg",
+            "message": "Body font median 12 pt (balanced, target 13.5 pt), 79.58% of 524 body characters below 12.75 pt (30% limit)."
+          },
+          {
+            "file": "05_implementation_roles.svg",
+            "message": "Body font median 12 pt (balanced, target 13.5 pt), 65.17% of 402 body characters below 12.75 pt (30% limit)."
+          },
+          {
+            "file": "06_ai_and_grading.svg",
+            "message": "Body font median 12.75 pt (balanced, target 13.5 pt), 5.36% of 336 body characters below 12.75 pt (30% limit)."
+          },
+          {
+            "file": "07_results_limitations.svg",
+            "message": "Body font median 12 pt (balanced, target 13.5 pt), 57.16% of 691 body characters below 12.75 pt (30% limit)."
+          },
+          {
+            "file": "08_demo_transition.svg",
+            "message": "Body font median 12 pt (balanced, target 13.5 pt), 65.8% of 383 body characters below 12.75 pt (30% limit)."
+          }
+        ]
+      },
+      "inherited": {
+        "count": 0,
+        "issues": []
+      },
+      "source-import": {
+        "count": 0,
+        "summary": {
+          "warning_count": 0,
+          "by_code": {}
+        }
+      }
+    }
+  },
+  "resources": {
+    "unresolved_template_tokens": [],
+    "fonts": {
+      "stacks": [
+        "Segoe UI, sans-serif"
+      ],
+      "generic_only_stacks": [],
+      "unsafe_exported_faces": []
+    },
+    "images": {
+      "data_uri": 0,
+      "local": 8,
+      "external": 0,
+      "external_references": []
+    }
+  },
+  "export_policy": {
+    "project_svg_contract": "strict",
+    "dangerous_normalization_count": 0
+  },
+  "deck_motion": {
+    "kiosk": false,
+    "transition": {
+      "effect": "fade",
+      "effect_options": {},
+      "duration": 0.4,
+      "auto_advance": null,
+      "sound": null
+    },
+    "animation": {
+      "effect": "none",
+      "effect_request": null,
+      "duration": 0.4,
+      "stagger": 0.2,
+      "trigger": "after-previous"
+    },
+    "cli_overrides": {
+      "transition": false,
+      "transition_duration": false,
+      "auto_advance": false,
+      "transition_sound": false,
+      "animation": false,
+      "animation_duration": false,
+      "animation_stagger": false,
+      "animation_trigger": false
+    },
+    "narration_timings": false
+  },
+  "backup_path": null,
+  "conversion_trace_path": null,
+  "warning_summaries": [
+    "quality_introduced_warnings=8"
+  ]
+}

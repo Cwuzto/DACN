@@ -2,6 +2,8 @@ const prisma = require('../config/database');
 const { ensurePolicy } = require('../../scripts/workflow-integrity/backfillWorkflowFoundation');
 const { transitionRegistration } = require('../services/registrationTransitionService');
 const { auditLog } = require('../services/auditLogService');
+const { validateAcademicScope } = require('../services/academicScopeService');
+const { PERMISSIONS } = require('../constants/permissions');
 
 const listManualReviewCases = async (req, res, next) => {
     try {
@@ -131,6 +133,12 @@ const resolveManualReviewCase = async (req, res, next) => {
         if (reviewCase.status === 'RESOLVED') {
             return res.status(400).json({ success: false, message: 'Hồ sơ này đã được giải quyết trước đó.' });
         }
+
+        await validateAcademicScope(prisma, {
+            actorId: req.user.id,
+            registrationId: reviewCase.registrationId,
+            capabilityCode: PERMISSIONS.MANUAL_REVIEW_RESOLVE,
+        });
 
         await prisma.$transaction(async (tx) => {
             // Đảm bảo policy cho semester

@@ -10,6 +10,8 @@ const { safeNotify, safeNotifyMany } = require('./notificationService');
 const { isSafeAttachmentUrl } = require('../utils/urlValidator');
 const { hasAnyCapability } = require('../auth/capabilityResolver');
 const { PERMISSIONS } = require('../constants/permissions');
+const { validateAcademicScope } = require('./academicScopeService');
+const { isResultPublished } = require('./defenseResultPublicationService');
 
 const ELIGIBLE_ABSENCE_STATUSES = Object.freeze([
     'DEFENSE_READY',
@@ -216,6 +218,19 @@ async function approveExcusedAbsence({ id, reviewNote, actor, req = null }, opti
 
     const trimmedNote = String(reviewNote || '').trim() || 'Chấp nhận vắng bảo vệ có phép, chờ xếp hội đồng bổ sung.';
 
+    if (actor?.id) {
+        await validateAcademicScope(db, {
+            actorId: actor.id,
+            registrationId: existing.registrationId,
+            capabilityCode: PERMISSIONS.DEFENSE_ABSENCE_MANAGE,
+            now,
+        });
+    }
+
+    if (await isResultPublished(db, existing.registrationId)) {
+        throw new ConflictError('Không thể duyệt vắng mặt có phép cho hồ sơ đã công bố kết quả bảo vệ chính thức.');
+    }
+
     const updated = await db.$transaction(async (tx) => {
         if (existing.registration.defenseResult) {
             await tx.defenseResult.update({
@@ -304,6 +319,14 @@ async function rejectAbsenceRequest({ id, reviewNote, actor, req = null }, optio
     if (existing.status !== 'PENDING') {
         throw new ConflictError('Chỉ có thể từ chối đơn đang chờ xử lý.');
     }
+    if (actor?.id) {
+        await validateAcademicScope(db, {
+            actorId: actor.id,
+            registrationId: existing.registrationId,
+            capabilityCode: PERMISSIONS.DEFENSE_ABSENCE_MANAGE,
+            now,
+        });
+    }
 
     const updated = await db.defenseAbsenceRequest.update({
         where: { id: absId },
@@ -365,6 +388,14 @@ async function assignSupplementaryCouncil({ id, supplementaryCouncilId, reviewNo
     if (!existing) throw new NotFoundError('Không tìm thấy đơn xin vắng bảo vệ.');
     if (existing.status !== 'APPROVED_EXCUSED') {
         throw new ConflictError('Chỉ có thể xếp hội đồng bổ sung cho sinh viên đã được duyệt vắng có phép.');
+    }
+    if (actor?.id) {
+        await validateAcademicScope(db, {
+            actorId: actor.id,
+            registrationId: existing.registrationId,
+            capabilityCode: PERMISSIONS.DEFENSE_ABSENCE_MANAGE,
+            now,
+        });
     }
 
     const council = await db.council.findUnique({

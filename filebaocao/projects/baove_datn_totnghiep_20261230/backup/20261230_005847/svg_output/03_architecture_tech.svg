@@ -1,0 +1,59 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 720" lang="vi" data-pptx-page-role="content" font-family="Segoe UI">
+  <rect id="bg" data-pptx-role="background" x="0" y="0" width="1280" height="720" fill="#FFFFFF"/>
+  <rect id="top-bar" data-pptx-role="decoration" x="0" y="0" width="1280" height="5" fill="#0F5132"/>
+  <line id="header-rule" data-pptx-role="decoration" x1="64" y1="106" x2="1216" y2="106" stroke="#E2E8F0" stroke-width="1"/>
+  <line id="footer-rule" data-pptx-role="decoration" x1="64" y1="680" x2="1216" y2="680" stroke="#E2E8F0" stroke-width="1"/>
+  <text id="footer-text" data-pptx-role="footer" x="64" y="703" font-size="13" fill="#64748B">Viện Công nghệ Số — ĐH Thủ Dầu Một  |  Báo cáo ĐATN 2026</text>
+  <text id="page-num" data-pptx-role="page-number" x="1216" y="703" text-anchor="end" font-size="13" font-weight="700" fill="#0F5132">03 / 08</text>
+
+  <g id="slide-header" data-pptx-bounds="64 24 1152 72" font-weight="700">
+    <text x="64" y="44" font-size="13" fill="#0F5132">03 · KIẾN TRÚC &amp; CÔNG NGHỆ ÁP DỤNG</text>
+    <text x="64" y="82" font-size="28" fill="#0F172A">Kiến trúc phân lớp 3 tầng &amp; Hệ sinh thái công nghệ thực tế</text>
+  </g>
+
+  <g id="arch-diagram" data-pptx-bounds="64 132 700 520">
+    <rect x="64" y="132" width="700" height="520" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.4"/>
+    <rect x="64" y="132" width="700" height="40" rx="10" fill="#F1F5F9"/>
+    <rect x="64" y="160" width="700" height="12" fill="#F1F5F9"/>
+    <text x="84" y="158" font-size="16" font-weight="700" fill="#0F172A">Sơ đồ kiến trúc tổng thể hệ thống (Hình 3.1)</text>
+    <image href="../images/Hinh_3_01_KienTrucTongThe.png" x="76" y="186" width="676" height="372" preserveAspectRatio="xMidYMid meet" data-pptx-alt="Sơ đồ kiến trúc tổng thể ReactJS, Node.js, PostgreSQL, Supabase và Ollama"/>
+    <line x1="76" y1="582" x2="752" y2="582" stroke="#E2E8F0" stroke-width="1"/>
+    <text x="84" y="616" font-size="16" fill="#475569">Phân tách SPA Frontend, API Server phân lớp, CSDL và Ollama cục bộ.</text>
+  </g>
+
+  <g id="tech-fe" data-pptx-bounds="788 132 428 118">
+    <rect x="788" y="132" width="428" height="118" rx="10" fill="#F8FAFC" stroke="#E2E8F0" stroke-width="1.2"/>
+    <rect x="806" y="148" width="36" height="36" rx="8" fill="#0F5132"/>
+    <use data-icon="tabler-outline/layers-linked" x="813" y="155" width="22" height="22" fill="#FFFFFF"/>
+    <text x="854" y="172" font-size="17" font-weight="700" fill="#0F172A">Frontend SPA</text>
+    <text x="806" y="206" font-size="16" font-weight="600" fill="#0F5132">React 19 + Vite 7 + Ant Design 6</text>
+    <text x="806" y="232" font-size="16" fill="#475569">TanStack Query &amp; Zustand đa thẻ.</text>
+  </g>
+
+  <g id="tech-be" data-pptx-bounds="788 264 428 118">
+    <rect x="788" y="264" width="428" height="118" rx="10" fill="#F8FAFC" stroke="#E2E8F0" stroke-width="1.2"/>
+    <rect x="806" y="280" width="36" height="36" rx="8" fill="#0F5132"/>
+    <use data-icon="tabler-outline/cpu" x="813" y="287" width="22" height="22" fill="#FFFFFF"/>
+    <text x="854" y="304" font-size="17" font-weight="700" fill="#0F172A">Backend &amp; Thời gian thực</text>
+    <text x="806" y="338" font-size="16" font-weight="600" fill="#0F5132">Node.js 24 + Express 5 + WebSocket</text>
+    <text x="806" y="364" font-size="16" fill="#475569">33 nhóm API, 61 dịch vụ nghiệp vụ.</text>
+  </g>
+
+  <g id="tech-db" data-pptx-bounds="788 396 428 118">
+    <rect x="788" y="396" width="428" height="118" rx="10" fill="#F8FAFC" stroke="#E2E8F0" stroke-width="1.2"/>
+    <rect x="806" y="412" width="36" height="36" rx="8" fill="#0F5132"/>
+    <use data-icon="tabler-outline/database" x="813" y="419" width="22" height="22" fill="#FFFFFF"/>
+    <text x="854" y="436" font-size="17" font-weight="700" fill="#0F172A">CSDL &amp; Lưu trữ phân tầng</text>
+    <text x="806" y="470" font-size="16" font-weight="600" fill="#0F5132">PostgreSQL (Prisma 7) + Supabase</text>
+    <text x="806" y="496" font-size="16" fill="#475569">46 bảng chuẩn ACID + 4 bucket tệp.</text>
+  </g>
+
+  <g id="tech-ai" data-pptx-bounds="788 528 428 124">
+    <rect x="788" y="528" width="428" height="124" rx="10" fill="#F0FDF4" stroke="#BBF7D0" stroke-width="1.2"/>
+    <rect x="806" y="544" width="36" height="36" rx="8" fill="#B45309"/>
+    <use data-icon="tabler-outline/sparkles" x="813" y="551" width="22" height="22" fill="#FFFFFF"/>
+    <text x="854" y="568" font-size="17" font-weight="700" fill="#0F172A">Trí tuệ nhân tạo cục bộ</text>
+    <text x="806" y="602" font-size="16" font-weight="600" fill="#B45309">Ollama Runtime — qwen2.5:3b</text>
+    <text x="806" y="628" font-size="16" fill="#475569">100% nội bộ, an toàn dữ liệu, 0 phí.</text>
+  </g>
+</svg>

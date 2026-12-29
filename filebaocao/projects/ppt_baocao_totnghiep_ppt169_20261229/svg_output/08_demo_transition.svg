@@ -1,0 +1,55 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 720" lang="vi" data-pptx-page-role="ending" font-family="Segoe UI, sans-serif">
+  <rect id="bg" data-pptx-role="background" x="0" y="0" width="1280" height="720" fill="#FFFFFF"/>
+  <rect id="top-accent" data-pptx-role="decoration" x="0" y="0" width="1280" height="5" fill="#0F294A"/>
+
+  <g id="header" data-pptx-bounds="64 36 1152 84">
+    <text x="64" y="54" font-size="14" font-weight="bold" fill="#1D4ED8" letter-spacing="1.2">08 / DEMO HỆ THỐNG TRỰC TIẾP</text>
+    <text x="64" y="94" font-size="32" font-weight="bold" fill="#0F294A">Kịch bản Demo sản phẩm (5 phút)</text>
+    <line x1="64" y1="112" x2="1216" y2="112" stroke="#E2E8F0" stroke-width="1.5"/>
+  </g>
+
+  <g id="live-preview" data-pptx-bounds="64 140 640 490">
+    <rect x="64" y="140" width="640" height="490" rx="10" fill="#F8FAFC" stroke="#CBD5E1" stroke-width="1"/>
+    <rect x="64" y="140" width="640" height="34" rx="10" fill="#E2E8F0"/>
+    <circle cx="86" cy="157" r="5" fill="#94A3B8"/>
+    <circle cx="104" cy="157" r="5" fill="#94A3B8"/>
+    <circle cx="122" cy="157" r="5" fill="#94A3B8"/>
+    <text x="384" y="162" font-size="14" font-weight="bold" fill="#0F294A" text-anchor="middle">https://doanvcns-tdmu.tech</text>
+    <image href="../images/4_01_homepage.png" x="78" y="188" width="612" height="390" preserveAspectRatio="xMidYMid meet"/>
+    <text x="384" y="610" font-size="15" fill="#475569" text-anchor="middle">Cổng thông tin công khai &amp; Bàn làm việc theo vai trò</text>
+  </g>
+
+  <g id="demo-steps" data-pptx-bounds="736 140 480 490">
+    <rect x="736" y="140" width="480" height="84" rx="8" fill="#F8FAFC" stroke="#CBD5E1" stroke-width="1"/>
+    <circle cx="776" cy="182" r="20" fill="#0F294A"/>
+    <text x="776" y="188" font-size="16" font-weight="bold" fill="#FFFFFF" text-anchor="middle">01</text>
+    <text x="812" y="176" font-size="18" font-weight="bold" fill="#0F294A">Đăng ký &amp; Duyệt đề tài</text>
+    <text x="812" y="204" font-size="16" fill="#475569">Chọn đề tài → Duyệt đề cương &amp; Phiếu ĐK.</text>
+
+    <rect x="736" y="242" width="480" height="84" rx="8" fill="#F8FAFC" stroke="#CBD5E1" stroke-width="1"/>
+    <circle cx="776" cy="284" r="20" fill="#1D4ED8"/>
+    <text x="776" y="290" font-size="16" font-weight="bold" fill="#FFFFFF" text-anchor="middle">02</text>
+    <text x="812" y="278" font-size="18" font-weight="bold" fill="#0F294A">Tiến độ &amp; Đánh giá trước bảo vệ</text>
+    <text x="812" y="306" font-size="16" fill="#475569">Nhật ký 48 giờ, 2 đợt &amp; Khóa nhận xét.</text>
+
+    <rect x="736" y="344" width="480" height="84" rx="8" fill="#F8FAFC" stroke="#CBD5E1" stroke-width="1"/>
+    <circle cx="776" cy="386" r="20" fill="#0F766E"/>
+    <text x="776" y="392" font-size="16" font-weight="bold" fill="#FFFFFF" text-anchor="middle">03</text>
+    <text x="812" y="380" font-size="18" font-weight="bold" fill="#0F294A">Hội đồng &amp; Chấm điểm Rubric</text>
+    <text x="812" y="408" font-size="16" fill="#475569">Lập Hội đồng chặn trùng GVHD &amp; chấm điểm.</text>
+
+    <rect x="736" y="446" width="480" height="84" rx="8" fill="#F8FAFC" stroke="#CBD5E1" stroke-width="1"/>
+    <circle cx="776" cy="488" r="20" fill="#0F294A"/>
+    <text x="776" y="494" font-size="16" font-weight="bold" fill="#FFFFFF" text-anchor="middle">04</text>
+    <text x="812" y="482" font-size="18" font-weight="bold" fill="#0F294A">AI Đối soát &amp; Lưu chiểu</text>
+    <text x="812" y="510" font-size="16" fill="#475569">AI đối chiếu 6 mục &amp; cấp Giấy xác nhận.</text>
+
+    <rect x="736" y="550" width="480" height="80" rx="8" fill="#0F294A"/>
+    <use data-icon="tabler-outline/player-play" x="764" y="576" width="28" height="28" fill="#38BDF8"/>
+    <text x="808" y="584" font-size="18" font-weight="bold" fill="#FFFFFF">Xin phép bắt đầu Demo trực tiếp</text>
+    <text x="808" y="610" font-size="15" fill="#CBD5E1">Trân trọng cảm ơn Quý Thầy/Cô Hội đồng!</text>
+  </g>
+
+  <text id="footer-left" data-pptx-role="footer" x="64" y="692" font-size="13" fill="#64748B">Viện Công nghệ Số — Trường Đại học Thủ Dầu Một</text>
+  <text id="footer-right" data-pptx-role="page-number" x="1216" y="692" font-size="13" font-weight="bold" fill="#0F294A" text-anchor="end">09 / 09</text>
+</svg>

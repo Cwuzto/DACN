@@ -737,6 +737,14 @@ export default function CouncilDetailPage({ forcedCouncilType }) {
     const reviewer = activeMembers.find((m) => m.roleInCouncil === 'REVIEWER');
 
     const isOutlineCouncil = effectiveCouncilType === 'OUTLINE_REVIEW';
+    const isOutlineFinalized = Boolean(
+        isOutlineCouncil
+        && (council?.isOutlineFinalized || (council?.resultBatches || []).some((b) => b.status === 'PUBLISHED'))
+    );
+    const isCouncilReadOnly = isSemesterCompleted || isOutlineFinalized;
+    const councilLockReason = isSemesterCompleted
+        ? 'Đợt đồ án đã kết thúc (Chỉ đọc)'
+        : 'Hội đồng đề cương đã duyệt & công bố kết quả (Đã khóa)';
 
     const columns = [
         {
@@ -872,9 +880,9 @@ export default function CouncilDetailPage({ forcedCouncilType }) {
                 const isGradedOrEvaluated = effectiveCouncilType === 'DEFENSE_COUNCIL'
                     ? (hasDefenseScore || isDefended)
                     : hasOutlineEval;
-                const isRemoveDisabled = isSemesterCompleted || isGradedOrEvaluated || isSchedulePublished;
-                const tooltipMsg = isSemesterCompleted
-                    ? 'Đợt đồ án đã kết thúc (Chỉ đọc)'
+                const isRemoveDisabled = isCouncilReadOnly || isGradedOrEvaluated || isSchedulePublished;
+                const tooltipMsg = isCouncilReadOnly
+                    ? councilLockReason
                     : isSchedulePublished
                         ? 'Lịch bảo vệ chính thức đã công bố (Không thể gỡ sinh viên)'
                         : isGradedOrEvaluated
@@ -1095,12 +1103,14 @@ export default function CouncilDetailPage({ forcedCouncilType }) {
                                 Tải ZIP lưu chiểu hội đồng
                             </Button>
                         )}
-                        <Button
-                            icon={<FileTextOutlined />}
-                            onClick={() => setMinutesModalOpen(true)}
-                        >
-                            Biên bản họp HĐ
-                        </Button>
+                        {effectiveCouncilType !== 'DEFENSE_COUNCIL' && (
+                            <Button
+                                icon={<FileTextOutlined />}
+                                onClick={() => setMinutesModalOpen(true)}
+                            >
+                                Biên bản họp HĐ
+                            </Button>
+                        )}
                         <Button
                             icon={<FileExcelOutlined />}
                             loading={exportingCouncilExcel}
@@ -1119,17 +1129,21 @@ export default function CouncilDetailPage({ forcedCouncilType }) {
                         )}
                         {canManageCouncil && !isSchedulePublished && (
                             <>
-                                <Button icon={<TeamOutlined />} onClick={openMemberModal} disabled={isSemesterCompleted}>
-                                    Đổi thành viên HĐ
-                                </Button>
-                                <Button
-                                    type="primary"
-                                    icon={<UserAddOutlined />}
-                                    onClick={openAssignModal}
-                                    disabled={isSemesterCompleted}
-                                >
-                                    Gán thêm Sinh viên
-                                </Button>
+                                <Tooltip title={isCouncilReadOnly ? councilLockReason : ''}>
+                                    <Button icon={<TeamOutlined />} onClick={openMemberModal} disabled={isCouncilReadOnly}>
+                                        Đổi thành viên HĐ
+                                    </Button>
+                                </Tooltip>
+                                <Tooltip title={isCouncilReadOnly ? councilLockReason : ''}>
+                                    <Button
+                                        type="primary"
+                                        icon={<UserAddOutlined />}
+                                        onClick={openAssignModal}
+                                        disabled={isCouncilReadOnly}
+                                    >
+                                        Gán thêm Sinh viên
+                                    </Button>
+                                </Tooltip>
                             </>
                         )}
                         {isOutlineCouncil && canManageCouncil && (
@@ -1164,13 +1178,13 @@ export default function CouncilDetailPage({ forcedCouncilType }) {
                                 />
                             </Tooltip>
                             {canManageCouncil && !isSchedulePublished && (
-                                <Tooltip title="Sửa thông tin lịch họp">
+                                <Tooltip title={isCouncilReadOnly ? councilLockReason : 'Sửa thông tin lịch họp'}>
                                     <Button
                                         type="text"
                                         size="small"
                                         icon={<EditOutlined />}
                                         onClick={openEditModal}
-                                        disabled={isSemesterCompleted}
+                                        disabled={isCouncilReadOnly}
                                         aria-label="Sửa thông tin lịch họp"
                                         className="text-slate-500 hover:text-teal-700"
                                     />
@@ -1812,11 +1826,13 @@ export default function CouncilDetailPage({ forcedCouncilType }) {
                 certificateData={certificateData}
             />
 
-            <CouncilMinutesModal
-                open={minutesModalOpen}
-                onClose={() => setMinutesModalOpen(false)}
-                councilId={council?.id}
-            />
+            {effectiveCouncilType !== 'DEFENSE_COUNCIL' && (
+                <CouncilMinutesModal
+                    open={minutesModalOpen}
+                    onClose={() => setMinutesModalOpen(false)}
+                    councilId={council?.id}
+                />
+            )}
         </div>
         </QueryPanel>
     );

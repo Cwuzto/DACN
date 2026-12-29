@@ -1,0 +1,101 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 720" lang="vi" data-pptx-page-role="content" font-family="Segoe UI, sans-serif">
+  <rect id="bg" data-pptx-role="background" x="0" y="0" width="1280" height="720" fill="#FFFFFF"/>
+  <rect id="top-accent" data-pptx-role="decoration" x="0" y="0" width="1280" height="5" fill="#0F294A"/>
+
+  <g id="header" data-pptx-bounds="64 36 1152 84">
+    <text x="64" y="54" font-size="14" font-weight="bold" fill="#1D4ED8" letter-spacing="1.2">02 / GIẢI PHÁP ĐỀ XUẤT</text>
+    <text x="64" y="94" font-size="32" font-weight="bold" fill="#0F294A">Mô hình Hồ sơ đăng ký đề tài &amp; Quy trình 6 giai đoạn</text>
+    <line x1="64" y1="112" x2="1216" y2="112" stroke="#E2E8F0" stroke-width="1.5"/>
+  </g>
+
+  <g id="stage-01" data-pptx-bounds="64 146 348 216">
+    <rect x="64" y="146" width="348" height="216" rx="8" fill="#F8FAFC" stroke="#CBD5E1" stroke-width="1.2"/>
+    <rect x="64" y="146" width="348" height="6" rx="2" fill="#0F294A"/>
+    <rect x="84" y="170" width="52" height="26" rx="4" fill="#0F294A"/>
+    <text x="110" y="188" font-size="14" font-weight="bold" fill="#FFFFFF" text-anchor="middle">GĐ 01</text>
+    <rect x="266" y="170" width="126" height="26" rx="13" fill="#EFF6FF"/>
+    <text x="329" y="188" font-size="13" font-weight="bold" fill="#1D4ED8" text-anchor="middle">1 SV / 1 Đề tài</text>
+    <text x="84" y="228" font-size="20" font-weight="bold" fill="#0F294A">Đăng ký đề tài</text>
+    <text x="84" y="262" font-size="16" fill="#334155">• Công bố danh sách &amp; hướng dẫn.<tspan x="84" dy="28">• Sinh viên chọn đề tài, tối đa 10 SV/GV.</tspan><tspan x="84" dy="28">• Giảng viên duyệt hoặc từ chối.</tspan></text>
+  </g>
+
+  <g id="arrow-1-2" data-pptx-authoring="preset" data-pptx-object="shape" data-pptx-prst="rightArrow" data-pptx-frame="425 243 28 22" fill="#94A3B8" stroke="none">
+  <path d="M 425 248.5 L 442 248.5 L 442 243 L 453 254 L 442 265 L 442 259.5 L 425 259.5 Z"/>
+  </g>
+
+  <g id="stage-02" data-pptx-bounds="466 146 348 216">
+    <rect x="466" y="146" width="348" height="216" rx="8" fill="#F8FAFC" stroke="#CBD5E1" stroke-width="1.2"/>
+    <rect x="466" y="146" width="348" height="6" rx="2" fill="#0F294A"/>
+    <rect x="486" y="170" width="52" height="26" rx="4" fill="#0F294A"/>
+    <text x="512" y="188" font-size="14" font-weight="bold" fill="#FFFFFF" text-anchor="middle">GĐ 02</text>
+    <rect x="652" y="170" width="142" height="26" rx="13" fill="#EFF6FF"/>
+    <text x="723" y="188" font-size="13" font-weight="bold" fill="#1D4ED8" text-anchor="middle">7 ngày đổi tên</text>
+    <text x="486" y="228" font-size="20" font-weight="bold" fill="#0F294A">Xét duyệt Đề cương</text>
+    <text x="486" y="262" font-size="16" fill="#334155">• Hội đồng duyệt đề cương (sửa 1 lần).<tspan x="486" dy="28">• Ký 3 cấp Phiếu đăng ký &amp; ra Quyết định.</tspan><tspan x="486" dy="28">• Mở cửa sổ 7 ngày xin điều chỉnh tên.</tspan></text>
+  </g>
+
+  <g id="arrow-2-3" data-pptx-authoring="preset" data-pptx-object="shape" data-pptx-prst="rightArrow" data-pptx-frame="827 243 28 22" fill="#94A3B8" stroke="none">
+  <path d="M 827 248.5 L 844 248.5 L 844 243 L 855 254 L 844 265 L 844 259.5 L 827 259.5 Z"/>
+  </g>
+
+  <g id="stage-03" data-pptx-bounds="868 146 348 216">
+    <rect x="868" y="146" width="348" height="216" rx="8" fill="#F8FAFC" stroke="#CBD5E1" stroke-width="1.2"/>
+    <rect x="868" y="146" width="348" height="6" rx="2" fill="#0F294A"/>
+    <rect x="888" y="170" width="52" height="26" rx="4" fill="#0F294A"/>
+    <text x="914" y="188" font-size="14" font-weight="bold" fill="#FFFFFF" text-anchor="middle">GĐ 03</text>
+    <rect x="1064" y="170" width="132" height="26" rx="13" fill="#EFF6FF"/>
+    <text x="1130" y="188" font-size="13" font-weight="bold" fill="#1D4ED8" text-anchor="middle">48h ký · 2 đợt</text>
+    <text x="888" y="228" font-size="20" font-weight="bold" fill="#0F294A">Theo dõi tiến độ</text>
+    <text x="888" y="262" font-size="16" fill="#334155">• Nhật ký gặp mặt SV ký trong 48 giờ.<tspan x="888" dy="28">• Đánh giá 2 mốc Giữa kỳ &amp; Cuối kỳ.</tspan><tspan x="888" dy="28">• Viện thẩm định đề xuất dừng (7 ngày).</tspan></text>
+  </g>
+
+  <g id="row-bridge" data-pptx-bounds="64 370 1152 38">
+    <path d="M 1042 362 L 1042 389 L 238 389 L 238 410" fill="none" stroke="#94A3B8" stroke-width="2" stroke-dasharray="6 4"/>
+    <rect x="445" y="375" width="390" height="28" rx="14" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/>
+    <text x="640" y="394" font-size="14" font-weight="bold" fill="#0F294A" text-anchor="middle">Hoàn tất đúng quy trình — Không bỏ qua bước</text>
+  </g>
+
+  <g id="stage-04" data-pptx-bounds="64 416 348 216">
+    <rect x="64" y="416" width="348" height="216" rx="8" fill="#F8FAFC" stroke="#CBD5E1" stroke-width="1.2"/>
+    <rect x="64" y="416" width="348" height="6" rx="2" fill="#1D4ED8"/>
+    <rect x="84" y="440" width="52" height="26" rx="4" fill="#1D4ED8"/>
+    <text x="110" y="458" font-size="14" font-weight="bold" fill="#FFFFFF" text-anchor="middle">GĐ 04</text>
+    <rect x="268" y="440" width="124" height="26" rx="13" fill="#EFF6FF"/>
+    <text x="330" y="458" font-size="13" font-weight="bold" fill="#1D4ED8" text-anchor="middle">Khóa vĩnh viễn</text>
+    <text x="84" y="498" font-size="20" font-weight="bold" fill="#0F294A">Đánh giá trước bảo vệ</text>
+    <text x="84" y="532" font-size="16" fill="#334155">• Xét 4 tiêu chuẩn sau báo cáo nháp.<tspan x="84" dy="28">• GVHD ký khóa bất biến phiếu nhận xét.</tspan><tspan x="84" dy="28">• Đạt mới đủ điều kiện lập Hội đồng.</tspan></text>
+  </g>
+
+  <g id="arrow-4-5" data-pptx-authoring="preset" data-pptx-object="shape" data-pptx-prst="rightArrow" data-pptx-frame="425 513 28 22" fill="#94A3B8" stroke="none">
+  <path d="M 425 518.5 L 442 518.5 L 442 513 L 453 524 L 442 535 L 442 529.5 L 425 529.5 Z"/>
+  </g>
+
+  <g id="stage-05" data-pptx-bounds="466 416 348 216">
+    <rect x="466" y="416" width="348" height="216" rx="8" fill="#F8FAFC" stroke="#CBD5E1" stroke-width="1.2"/>
+    <rect x="466" y="416" width="348" height="6" rx="2" fill="#1D4ED8"/>
+    <rect x="486" y="440" width="52" height="26" rx="4" fill="#1D4ED8"/>
+    <text x="512" y="458" font-size="14" font-weight="bold" fill="#FFFFFF" text-anchor="middle">GĐ 05</text>
+    <rect x="652" y="440" width="142" height="26" rx="13" fill="#EFF6FF"/>
+    <text x="723" y="458" font-size="13" font-weight="bold" fill="#1D4ED8" text-anchor="middle">Chặn trùng GVHD</text>
+    <text x="486" y="498" font-size="20" font-weight="bold" fill="#0F294A">Hội đồng Bảo vệ</text>
+    <text x="486" y="532" font-size="16" fill="#334155">• Hội đồng 3–4 thành viên độc lập GVHD.<tspan x="486" dy="28">• Chấm Rubric 10.0đ trên phiếu riêng.</tspan><tspan x="486" dy="28">• Viện phê duyệt &amp; công bố điểm.</tspan></text>
+  </g>
+
+  <g id="arrow-5-6" data-pptx-authoring="preset" data-pptx-object="shape" data-pptx-prst="rightArrow" data-pptx-frame="827 513 28 22" fill="#94A3B8" stroke="none">
+  <path d="M 827 518.5 L 844 518.5 L 844 513 L 855 524 L 844 535 L 844 529.5 L 827 529.5 Z"/>
+  </g>
+
+  <g id="stage-06" data-pptx-bounds="868 416 348 216">
+    <rect x="868" y="416" width="348" height="216" rx="8" fill="#F8FAFC" stroke="#CBD5E1" stroke-width="1.2"/>
+    <rect x="868" y="416" width="348" height="6" rx="2" fill="#0F766E"/>
+    <rect x="888" y="440" width="52" height="26" rx="4" fill="#0F766E"/>
+    <text x="914" y="458" font-size="14" font-weight="bold" fill="#FFFFFF" text-anchor="middle">GĐ 06</text>
+    <rect x="1084" y="440" width="112" height="26" rx="13" fill="#ECFDF5"/>
+    <text x="1140" y="458" font-size="13" font-weight="bold" fill="#0F766E" text-anchor="middle">14 ngày · AI</text>
+    <text x="888" y="498" font-size="20" font-weight="bold" fill="#0F294A">Lưu chiểu &amp; Xác nhận</text>
+    <text x="888" y="532" font-size="16" fill="#334155">• Nộp 4 tệp tài liệu trong 14 ngày.<tspan x="888" dy="28">• AI cục bộ đối soát 6 hạng mục bìa.</tspan><tspan x="888" dy="28">• Duyệt 2 vòng → Cấp Giấy xác nhận.</tspan></text>
+  </g>
+
+  <text id="footer-left" data-pptx-role="footer" x="64" y="692" font-size="13" fill="#64748B">Viện Công nghệ Số — Trường Đại học Thủ Dầu Một</text>
+  <text id="footer-right" data-pptx-role="page-number" x="1216" y="692" font-size="13" font-weight="bold" fill="#0F294A" text-anchor="end">03 / 09</text>
+</svg>

@@ -52,7 +52,7 @@ const authenticate = async (req, res, next) => {
         }
 
         const token = authHeader.split(' ')[1];
-        const decoded = jwt.verify(token, process.env.JWT_SECRET);
+        const decoded = jwt.verify(token, process.env.JWT_SECRET, { algorithms: ['HS256'] });
         const userId = decoded.userId;
         req.authTokenPayload = decoded;
 
@@ -90,11 +90,25 @@ const authenticate = async (req, res, next) => {
                         message: 'Phiên bản quyền đã được cập nhật.',
                     });
                 }
+                const activeDelegations = (cachedEntry.user.activeDelegations || []).filter((d) => {
+                    const fromMs = d?.effectiveFrom ? new Date(d.effectiveFrom).getTime() : null;
+                    const toMs = d?.effectiveTo ? new Date(d.effectiveTo).getTime() : null;
+                    if (fromMs !== null && Number.isFinite(fromMs) && fromMs > nowMs) return false;
+                    if (toMs !== null && Number.isFinite(toMs) && toMs < nowMs) return false;
+                    return true;
+                });
+                const basePerms = Array.isArray(cachedEntry.user.basePermissions)
+                    ? cachedEntry.user.basePermissions
+                    : (cachedEntry.user.permissions || []);
+                const effectiveSet = new Set(basePerms);
+                for (const d of activeDelegations) {
+                    if (d?.capabilityCode) effectiveSet.add(d.capabilityCode);
+                }
                 req.user = {
                     ...cachedEntry.user,
-                    permissions: [...(cachedEntry.user.permissions || [])],
+                    permissions: [...effectiveSet],
                     permissionGroups: [...(cachedEntry.user.permissionGroups || [])],
-                    activeDelegations: [...(cachedEntry.user.activeDelegations || [])],
+                    activeDelegations,
                 };
                 return next();
             }
@@ -255,7 +269,7 @@ const optionalAuthenticate = async (req, res, next) => {
             return next();
         }
         const token = authHeader.split(' ')[1];
-        const decoded = jwt.verify(token, process.env.JWT_SECRET);
+        const decoded = jwt.verify(token, process.env.JWT_SECRET, { algorithms: ['HS256'] });
         const userId = decoded.userId;
         const tokenVersion = decoded.permissionVersion;
 

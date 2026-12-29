@@ -1,6 +1,6 @@
 const { WorkflowTransitionError } = require('./registrationTransitionService');
 const { normalizePermissionCode } = require('../auth/permissionCatalog');
-const { resolveDepartmentForMajor } = require('../constants/academicUnits');
+const { resolveDepartmentForMajor, normalizeLecturerDepartment } = require('../constants/academicUnits');
 
 const CS_IT_DEPARTMENTS = [
   'KY THUAT PHAN MEM',
@@ -27,7 +27,6 @@ const INSTITUTE_DEPARTMENTS_MAP = {
   'VIEN CONG NGHE THONG TIN': CS_IT_DEPARTMENTS,
   'VIEN CONG NGHE THONG TIN VA TRUYEN THONG': CS_IT_DEPARTMENTS,
   'KHOA CONG NGHE THONG TIN': CS_IT_DEPARTMENTS,
-  'CNTT': CS_IT_DEPARTMENTS,
 };
 
 const normalizeText = (str) =>
@@ -44,7 +43,7 @@ function isDepartmentUnderInstitute(instituteName, departmentName) {
   if (normInst === normDept) return true;
 
   for (const [instKey, deptList] of Object.entries(INSTITUTE_DEPARTMENTS_MAP)) {
-    if (normInst === instKey || normInst.includes(instKey) || normInst === 'CNTT') {
+    if (normInst === instKey || normInst.includes(instKey)) {
       if (deptList.some((d) => normDept.includes(d) || d.includes(normDept))) {
         return true;
       }
@@ -146,13 +145,15 @@ async function validateAcademicScope(tx, { actorId, registrationId, capabilityCo
         .map((g) => g.permissionGroup?.code || (typeof g === 'string' ? g : null))
         .filter(Boolean);
       const isInstituteScopeGroup =
-        groupCodes.includes('GIAM_DOC_CHUONG_TRINH') ||
         groupCodes.includes('INSTITUTE_DIRECTOR') ||
         groupCodes.includes('THU_KY') ||
         groupCodes.includes('QUAN_TRI_VIEN') ||
         (!hasPermissionGroupData && actor?.role === 'INSTITUTE_DIRECTOR');
       if (isInstituteScopeGroup) {
         return { authoritativeDepartment: null, grantedVia: 'INSTITUTE_SCOPE' };
+      }
+      if (canonicalCapability === 'DEFENSE_RESULT_APPROVE' && groupCodes.includes('GIAM_DOC_CHUONG_TRINH')) {
+        return { authoritativeDepartment: null, grantedVia: 'INSTITUTE_DEFENSE_APPROVAL' };
       }
     }
     if (capabilityCode === 'OUTLINE_REVIEW' && typeof tx?.councilMember?.findFirst === 'function') {
@@ -182,7 +183,15 @@ async function validateAcademicScope(tx, { actorId, registrationId, capabilityCo
 
   if (authoritativeDepartment) {
     if (hasBaseCapability) {
-      const isDirectDepartmentMatch = Boolean(actor?.department && actor.department === authoritativeDepartment);
+      const normalizedActorDept = normalizeLecturerDepartment(actor?.department);
+      const normalizedAuthDept = normalizeLecturerDepartment(authoritativeDepartment);
+      const isDirectDepartmentMatch = Boolean(
+        actor?.department && (
+          actor.department === authoritativeDepartment
+          || (normalizedActorDept && normalizedAuthDept && normalizedActorDept === normalizedAuthDept)
+          || normalizeText(actor.department) === normalizeText(authoritativeDepartment)
+        )
+      );
       if (isDirectDepartmentMatch) {
         return { authoritativeDepartment, grantedVia: 'DIRECT_DEPARTMENT' };
       }
@@ -190,8 +199,10 @@ async function validateAcademicScope(tx, { actorId, registrationId, capabilityCo
       const groupCodes = (actor?.permissionGroups || [])
         .map((g) => g.permissionGroup?.code || (typeof g === 'string' ? g : null))
         .filter(Boolean);
+      if (canonicalCapability === 'DEFENSE_RESULT_APPROVE' && groupCodes.includes('GIAM_DOC_CHUONG_TRINH')) {
+        return { authoritativeDepartment, grantedVia: 'INSTITUTE_DEFENSE_APPROVAL' };
+      }
       const isInstituteScopeGroup =
-        groupCodes.includes('GIAM_DOC_CHUONG_TRINH') ||
         groupCodes.includes('INSTITUTE_DIRECTOR') ||
         groupCodes.includes('THU_KY') ||
         groupCodes.includes('QUAN_TRI_VIEN') ||

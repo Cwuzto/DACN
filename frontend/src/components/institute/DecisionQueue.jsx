@@ -800,7 +800,7 @@ export default function DecisionQueue({
                     )}
                     <div className="mt-1 flex flex-wrap gap-1">
                         {record.department && <Tag>{record.department}</Tag>}
-                        {isCrossDepartmentReadOnly(record.department) && (
+                        {record.kind !== 'DEFENSE_RESULT_APPROVAL' && isCrossDepartmentReadOnly(record.department) && (
                             <Tag color="orange" icon={<EyeOutlined />}>
                                 Ngoài ngành · Chỉ xem
                             </Tag>

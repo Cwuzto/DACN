@@ -343,15 +343,40 @@ async function getDefenseDossier(registrationId, options = {}) {
         const finalArchiveSnapshot = snapshots.find((s) => s.snapshotType === 'ARCHIVE_FINAL_SNAPSHOT') || null;
 
         let postDefenseRevisions = [];
+        const defenseResultRow = registration.defenseResult
+            || (tx.defenseResult?.findUnique
+                ? await tx.defenseResult.findUnique({
+                    where: { registrationId: parsedRegId },
+                    select: { defenseMinutes: true },
+                })
+                : null);
+        const defenseMinutes = defenseResultRow?.defenseMinutes && typeof defenseResultRow.defenseMinutes === 'object'
+            ? defenseResultRow.defenseMinutes
+            : null;
+        if (String(defenseMinutes?.revisionRequirements || '').trim()) {
+            const isAdvisorConfirmed = Boolean(
+                registration.archive?.advisorApprovedAt
+                || ['ARCHIVAL_ADVISOR_APPROVED', 'COMPLETED'].includes(registration.status),
+            );
+            postDefenseRevisions.push({
+                registrationId: parsedRegId,
+                requirement: String(defenseMinutes.revisionRequirements).trim(),
+                revisionWindowStart: defenseMinutes.revisionWindowStart || null,
+                revisionWindowEnd: defenseMinutes.revisionWindowEnd || null,
+                confirmed: isAdvisorConfirmed,
+                source: 'STUDENT_DEFENSE_MINUTES',
+            });
+        }
         if (registration.defenseCouncilId && tx.councilMeetingMinutes?.findUnique) {
             const councilMinutes = await tx.councilMeetingMinutes.findUnique({
                 where: { councilId: registration.defenseCouncilId },
                 select: { id: true, postDefenseRevisions: true },
             });
             if (Array.isArray(councilMinutes?.postDefenseRevisions)) {
-                postDefenseRevisions = councilMinutes.postDefenseRevisions.filter(
+                const legacyRevisions = councilMinutes.postDefenseRevisions.filter(
                     (item) => Number(item?.registrationId) === parsedRegId,
                 );
+                postDefenseRevisions = [...postDefenseRevisions, ...legacyRevisions];
             }
         }
         const hasUnconfirmedRevisions = postDefenseRevisions.some((item) => !item.confirmed);

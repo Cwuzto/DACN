@@ -107,8 +107,8 @@ describe('Defense Day UX: GradingPage & LecturerGradingSheetPage', () => {
         expect(screen.getByText('Ca Chiều')).toBeInTheDocument();
         expect(screen.getByText('Nguyễn Văn Bảo')).toBeInTheDocument();
         expect(screen.getByText('Phạm Thị Dung')).toBeInTheDocument();
-        expect(screen.getByText('Điểm GVHD (20%): 8.80')).toBeInTheDocument();
-        expect(screen.getByText('Điểm GVHD (20%): 8.20')).toBeInTheDocument();
+        expect(screen.getByText('Điểm GVHD: 8.80')).toBeInTheDocument();
+        expect(screen.getByText('Điểm GVHD: 8.20')).toBeInTheDocument();
 
         // Filter to Ca Sáng only
         fireEvent.click(screen.getByText('Ca Sáng (1)'));
@@ -215,7 +215,7 @@ describe('Defense Day UX: GradingPage & LecturerGradingSheetPage', () => {
 
         // Prioritized advisor review card & guidance progress summary
         expect(screen.getByText('Phiếu nhận xét của Giảng viên hướng dẫn')).toBeInTheDocument();
-        expect(screen.getByText('Điểm GVHD (20%): 8.75 / 10')).toBeInTheDocument();
+        expect(screen.getByText('Điểm GVHD: 8.75 / 10')).toBeInTheDocument();
         expect(screen.getByText('Trình bày đúng quy định, bảng biểu rõ ràng.')).toBeInTheDocument();
         expect(screen.getByText('Tóm tắt quá trình hướng dẫn')).toBeInTheDocument();
         expect(screen.getByText('5 buổi')).toBeInTheDocument();
@@ -224,10 +224,10 @@ describe('Defense Day UX: GradingPage & LecturerGradingSheetPage', () => {
         expect(screen.getByText('Tài liệu số bổ trợ')).toBeInTheDocument();
         expect(document.querySelector('iframe')).toBeNull();
 
-        // Entering a score shows live 20/80 weighted final projection (0.2*8.75 + 0.8*9 = 8.95)
+        // Entering a score shows live equal-average projection ((8.75 + 3*9) / 4 = 8.9375 -> 8.94)
         fireEvent.change(screen.getByRole('spinbutton', { name: 'Điểm Nội dung chính' }), { target: { value: '9' } });
-        expect(screen.getByText(/Dự kiến tổng kết \(20\/80\)/)).toBeInTheDocument();
-        expect(screen.getByText('8.95 / 10')).toBeInTheDocument();
+        expect(screen.getByText(/Dự kiến tổng kết \(TBC\)/)).toBeInTheDocument();
+        expect(screen.getByText('8.94 / 10')).toBeInTheDocument();
     });
 
     test('Mobile LecturerGradingSheetPage hides inline left column, renders sticky bottom bar, and opens 3-tab dossier drawer', async () => {

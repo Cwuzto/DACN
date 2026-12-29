@@ -153,6 +153,10 @@ async function issueCheckpoint(input, options = {}) {
         const attemptNo = existing ? existing.attemptNo + 1 : 1;
         const supersedesEvaluationId = existing ? existing.id : null;
 
+        if (input.evidenceUrl && !isSafeAttachmentUrl(input.evidenceUrl)) {
+            throw new WorkflowTransitionError('INVALID_EVIDENCE_URL', 400, 'Đường dẫn minh chứng không hợp lệ.');
+        }
+
         const evaluation = await tx.checkpointEvaluation.create({
             data: {
                 registrationId: registration.id,

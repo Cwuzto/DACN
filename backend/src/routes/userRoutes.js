@@ -21,7 +21,7 @@ router.get(
 );
 router.put(
     '/program-directors',
-    authorizePermission(PERMISSIONS.USER_MANAGE, PERMISSIONS.PERMISSION_GROUP_MANAGE, PERMISSIONS.PERMISSION_ASSIGN_ACADEMIC),
+    authorizePermission(PERMISSIONS.PERMISSION_GROUP_MANAGE, PERMISSIONS.PERMISSION_ASSIGN_ACADEMIC),
     userController.assignDepartmentProgramDirector
 );
 

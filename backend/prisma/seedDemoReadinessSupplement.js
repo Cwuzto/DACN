@@ -5,7 +5,7 @@
  * 1. BM01 (Outline Review): 2 Outline Councils (0 INV-11 conflicts), 2 PUBLISHED CouncilResultBatches,
  *    45 BM01 Submissions, 45 PASSED BM01Evaluations.
  * 2. Defense Scoring Demo State:
- *    - Pre-scores & locks 3/3 DefenseMemberScore + DefenseResult (20% GVHD + 80% Council)
+ *    - Pre-scores & locks 3/3 DefenseMemberScore + DefenseResult (TBC 3 thành viên Hội đồng + 1 GVHD)
  *      for ALL 44 students BEFORE `Tạ Gia Bảo` (2224802010927):
  *        * Hội đồng bảo vệ 01: 24/24 SV locked + Council scoreBookLocked = true (ready for Director approval).
  *        * Hội đồng bảo vệ 02: 20/21 SV locked, ONLY `Tạ Gia Bảo` (STT 21, AFTERNOON) remains at
@@ -21,7 +21,13 @@
 
 require('dotenv').config({ path: require('path').join(__dirname, '..', '.env') });
 
+const fs = require('fs');
+const path = require('path');
+const crypto = require('crypto');
 const prisma = require('../src/config/database');
+const { getSupabaseClient } = require('../src/config/supabase');
+const { storageAdapter } = require('../src/storage/supabaseStorageAdapter');
+const { STORAGE_BUCKETS } = require('../src/config/storageConfig');
 const { computeWeightedDefenseScore } = require('../src/utils/defenseScoreFormula');
 const portalContentService = require('../src/services/portalContentService');
 
@@ -294,17 +300,22 @@ async function seedDefenseScoresBeforeLiveDemo(semester, defenseCouncils, regist
   const councilMap = new Map(defenseCouncils.map((c) => [c.id, c]));
   const scoringBaseTime = vnDate('2026-12-30T08:30:00').getTime();
 
+  const council1 = defenseCouncils[0] || null;
+  const council1Regs = council1 ? registrations.filter((r) => r.defenseCouncilId === council1.id) : [];
+  const lastCouncil1Reg = council1Regs.length > 0 ? council1Regs[council1Regs.length - 1] : null;
+
   let scoredCount = 0;
   let liveDemoReg = null;
+  let council1PendingReg = null;
 
   for (let i = 0; i < registrations.length; i += 1) {
     const reg = registrations[i];
     const council = councilMap.get(reg.defenseCouncilId);
     if (!council) continue;
 
-    // Leave Tạ Gia Bảo completely unscored for live council grading demo
-    if (reg.student.code === LIVE_DEMO_STUDENT_MSSV) {
-      liveDemoReg = reg;
+    // Last student of Hội đồng 1: all 3 members unscored, no defenseResult / no defenseMinutes
+    if (lastCouncil1Reg && reg.id === lastCouncil1Reg.id) {
+      council1PendingReg = reg;
       await prisma.defenseMemberScore.deleteMany({ where: { registrationId: reg.id } });
       await prisma.defenseResult.deleteMany({ where: { registrationId: reg.id } });
       await prisma.topicRegistration.update({
@@ -314,8 +325,62 @@ async function seedDefenseScoresBeforeLiveDemo(semester, defenseCouncils, regist
       continue;
     }
 
-    // Fast idempotent skip if already pre-scored & locked with 3 locked member scores
-    if (reg.defenseResult?.scoreLocked && reg.status === 'AWAITING_FINAL_APPROVAL') {
+    // Tạ Gia Bảo (last student of Hội đồng 2): Chairman & Reviewer scored & locked; Secretary NOT scored; NO defenseMinutes
+    if (reg.student.code === LIVE_DEMO_STUDENT_MSSV) {
+      liveDemoReg = reg;
+      await prisma.defenseMemberScore.deleteMany({ where: { registrationId: reg.id } });
+      await prisma.defenseResult.deleteMany({ where: { registrationId: reg.id } });
+
+      const activeScorers = council.members.filter((m) => m.isActive && m.isScoringMember);
+      const scoredAt = new Date(scoringBaseTime + i * 12 * 60 * 1000);
+
+      for (let mIdx = 0; mIdx < activeScorers.length; mIdx += 1) {
+        const scorer = activeScorers[mIdx];
+        if (scorer.roleInCouncil === 'SECRETARY') {
+          continue; // Leave Secretary unscored for live demo
+        }
+        const { items, finalScore } = buildMemberCriterionScores(flatCriteria, i, mIdx);
+        const createdMs = await prisma.defenseMemberScore.create({
+          data: {
+            registrationId: reg.id,
+            evaluatorId: scorer.lecturerId,
+            roleInCouncilSnapshot: scorer.roleInCouncil,
+            rubricSnapshot,
+            isEffective: true,
+            versionNumber: 1,
+            finalScore,
+            comments: buildMemberComment(scorer.roleInCouncil, reg.topic.title),
+            scoreRubricVersion: rubric.version,
+            scoreLocked: true,
+            lockedAt: scoredAt,
+            lockedBy: scorer.lecturerId,
+          },
+        });
+        await prisma.defenseMemberCriterionScore.createMany({
+          data: items.map((item) => ({
+            defenseMemberScoreId: createdMs.id,
+            criterionCode: item.criterionCode,
+            criterionLabel: item.criterionLabel,
+            maxScore: item.maxScore,
+            score: item.score,
+            comment: null,
+          })),
+        });
+      }
+
+      await prisma.topicRegistration.update({
+        where: { id: reg.id },
+        data: { status: 'AWAITING_SCORES' },
+      });
+      continue;
+    }
+
+    // Fast idempotent skip if already pre-scored & locked with 3 locked member scores AND approved defenseMinutes
+    if (
+      reg.defenseResult?.scoreLocked
+      && reg.status === 'AWAITING_FINAL_APPROVAL'
+      && reg.defenseResult?.defenseMinutes?.chairApprovedAt
+    ) {
       const lockedCount = await prisma.defenseMemberScore.count({
         where: { registrationId: reg.id, isEffective: true, scoreLocked: true },
       });
@@ -327,6 +392,7 @@ async function seedDefenseScoresBeforeLiveDemo(semester, defenseCouncils, regist
 
     const activeScorers = council.members.filter((m) => m.isActive && m.isScoringMember);
     const chairman = activeScorers.find((m) => m.roleInCouncil === 'CHAIRMAN') || activeScorers[0];
+    const secretary = activeScorers.find((m) => m.roleInCouncil === 'SECRETARY') || activeScorers[1] || chairman;
 
     const memberTotals = [];
     const criterionAgg = new Map();
@@ -410,6 +476,42 @@ async function seedDefenseScoresBeforeLiveDemo(semester, defenseCouncils, regist
     });
 
     const lockTime = new Date(scoredAt.getTime() + 5 * 60 * 1000);
+    const minutesConfirmedAt = new Date(scoredAt.getTime() + 2 * 60 * 1000).toISOString();
+    const minutesApprovedAt = new Date(scoredAt.getTime() + 4 * 60 * 1000).toISOString();
+    const hasRevision = i % 3 === 0;
+    const defenseMinutes = {
+      qaItems: [
+        {
+          asker: 'Phản biện viên',
+          question: `Làm rõ kiến trúc xử lý và giải pháp đảm bảo tính toàn vẹn dữ liệu cho đề tài "${reg.topic.title}"?`,
+          answerSummary: 'Sinh viên trình bày đúng mô hình phân lớp, giải thích cơ chế kiểm soát giao dịch và phân quyền truy cập.',
+        },
+        {
+          asker: 'Chủ tịch Hội đồng',
+          question: 'Đánh giá kết quả kiểm thử thực nghiệm và hướng mở rộng của hệ thống trong thực tế?',
+          answerSummary: 'Sinh viên đã nêu rõ kịch bản kiểm thử đã chạy, các chỉ số đạt được và đề xuất hướng phát triển tiếp theo.',
+        },
+      ],
+      councilComments: `Sinh viên ${reg.student.fullName} trình bày mạch lạc, nắm vững nội dung chuyên môn và trả lời tốt các câu hỏi phản biện của Hội đồng.`,
+      revisionRequirements: hasRevision
+        ? 'Rà soát lại định dạng hình vẽ, bảng biểu và chuẩn hóa danh mục tài liệu tham khảo trước khi nộp lưu chiểu.'
+        : '',
+      ...(hasRevision
+        ? {
+            revisionWindowStart: '2026-12-30T17:00:00.000Z',
+            revisionWindowEnd: '2027-01-06T16:59:59.999Z',
+            revisionNotifiedAt: minutesConfirmedAt,
+          }
+        : {}),
+      secretaryConfirmedAt: minutesConfirmedAt,
+      secretaryConfirmedById: secretary.lecturerId,
+      secretaryConfirmedByName: secretary.lecturer?.fullName || 'Thư ký Hội đồng',
+      chairApprovedAt: minutesApprovedAt,
+      chairApprovedById: chairman.lecturerId,
+      chairApprovedByName: chairman.lecturer?.fullName || 'Chủ tịch Hội đồng',
+      updatedAt: minutesApprovedAt,
+    };
+
     const defenseResult = await prisma.defenseResult.upsert({
       where: { registrationId: reg.id },
       create: {
@@ -417,15 +519,16 @@ async function seedDefenseScoresBeforeLiveDemo(semester, defenseCouncils, regist
         finalScore: weighted.roundedFinalScore,
         councilAverageScore: weighted.councilAverageScore,
         advisorScoreSnapshot: weighted.advisorScoreSnapshot,
-        advisorWeight: 0.2,
-        councilWeight: 0.8,
+        advisorWeight: weighted.advisorWeight,
+        councilWeight: weighted.councilWeight,
         rawAverageScore: weighted.rawAverageScore,
         roundedFinalScore: weighted.roundedFinalScore,
         attendanceStatus: 'PRESENT',
+        defenseMinutes,
         rubricSnapshot,
         activeScorerCount: activeScorers.length,
         ledgerVersion: 1,
-        comments: `Hội đồng thống nhất kết quả bảo vệ (GVHD 20%: ${weighted.advisorScoreSnapshot.toFixed(1)}, TB HĐ 80%: ${weighted.councilAverageScore.toFixed(2)}, Tổng kết: ${weighted.roundedFinalScore.toFixed(1)}).`,
+        comments: `Hội đồng thống nhất kết quả bảo vệ (GVHD: ${weighted.advisorScoreSnapshot.toFixed(1)}, TB HĐ: ${weighted.councilAverageScore.toFixed(2)}, Tổng kết TBC: ${weighted.roundedFinalScore.toFixed(1)}).`,
         scoreRubricVersion: rubric.version,
         scoreLocked: true,
         lockedAt: lockTime,
@@ -436,14 +539,15 @@ async function seedDefenseScoresBeforeLiveDemo(semester, defenseCouncils, regist
         finalScore: weighted.roundedFinalScore,
         councilAverageScore: weighted.councilAverageScore,
         advisorScoreSnapshot: weighted.advisorScoreSnapshot,
-        advisorWeight: 0.2,
-        councilWeight: 0.8,
+        advisorWeight: weighted.advisorWeight,
+        councilWeight: weighted.councilWeight,
         rawAverageScore: weighted.rawAverageScore,
         roundedFinalScore: weighted.roundedFinalScore,
         attendanceStatus: 'PRESENT',
+        defenseMinutes,
         rubricSnapshot,
         activeScorerCount: activeScorers.length,
-        comments: `Hội đồng thống nhất kết quả bảo vệ (GVHD 20%: ${weighted.advisorScoreSnapshot.toFixed(1)}, TB HĐ 80%: ${weighted.councilAverageScore.toFixed(2)}, Tổng kết: ${weighted.roundedFinalScore.toFixed(1)}).`,
+        comments: `Hội đồng thống nhất kết quả bảo vệ (GVHD: ${weighted.advisorScoreSnapshot.toFixed(1)}, TB HĐ: ${weighted.councilAverageScore.toFixed(2)}, Tổng kết TBC: ${weighted.roundedFinalScore.toFixed(1)}).`,
         scoreRubricVersion: rubric.version,
         scoreLocked: true,
         lockedAt: lockTime,
@@ -475,13 +579,15 @@ async function seedDefenseScoresBeforeLiveDemo(semester, defenseCouncils, regist
     scoredCount += 1;
   }
 
-  // Lock Hội đồng bảo vệ 01 scorebook (24/24 done), keep Hội đồng bảo vệ 02 unlocked (20/21 done, Tạ Gia Bảo pending live demo)
+  // Both Hội đồng 01 & Hội đồng 02 remain unlocked so the 2 last demo students can be graded & locked live
   for (const council of defenseCouncils) {
-    const hasLiveDemo = liveDemoReg && liveDemoReg.defenseCouncilId === council.id;
+    const hasPendingDemo =
+      (liveDemoReg && liveDemoReg.defenseCouncilId === council.id)
+      || (council1PendingReg && council1PendingReg.defenseCouncilId === council.id);
     const chairman = council.members.find((m) => m.roleInCouncil === 'CHAIRMAN');
     await prisma.council.update({
       where: { id: council.id },
-      data: hasLiveDemo
+      data: hasPendingDemo
         ? {
             scoreBookLocked: false,
             scoreBookLockedAt: null,
@@ -496,8 +602,10 @@ async function seedDefenseScoresBeforeLiveDemo(semester, defenseCouncils, regist
   }
 
   console.log(
-    `[supplement] Defense scores done: ${scoredCount} students pre-scored & locked; live demo student: ${
+    `[supplement] Defense scores & minutes done: ${scoredCount} students pre-scored & minutes approved; Tạ Gia Bảo (2/3 scored, Secretary pending): ${
       liveDemoReg ? `${liveDemoReg.student.code} - ${liveDemoReg.student.fullName}` : 'NOT FOUND'
+    }; Council 1 last student (0/3 scored): ${
+      council1PendingReg ? `${council1PendingReg.student.code} - ${council1PendingReg.student.fullName}` : 'NOT FOUND'
     }.`,
   );
 }
@@ -527,10 +635,10 @@ async function seedPublicPortal(adminUser) {
         address: 'Số 06 Trần Văn Ơn, Phú Hòa, Thủ Dầu Một, Bình Dương',
         roadmapStages: [
           { title: 'Đăng ký đề tài & GVHD', timeline: '08/07 – 15/07/2026', description: 'Sinh viên đăng ký đề tài tốt nghiệp trên hệ thống.' },
-          { title: 'Nộp & duyệt đề cương BM01', timeline: '20/07 – 18/08/2026', description: 'Bảo vệ đề cương trước Hội đồng duyệt đề cương.' },
-          { title: 'Nộp BM02 & Quyết định giao đề tài', timeline: '25/08 – 10/09/2026', description: 'Ban hành Quyết định QĐ-2026/DATN-HK1 ngày 10/09/2026.' },
-          { title: 'Thực hiện & theo dõi tiến độ BM03', timeline: '10/09 – 12/12/2026', description: 'Ghi nhận nhật ký hướng dẫn, đánh giá giữa kỳ và cuối kỳ.' },
-          { title: 'Đánh giá GVHD (BM04) & Chốt danh sách', timeline: '12/12 – 22/12/2026', description: 'GVHD nhận xét, chấm điểm quá trình (20%) và công bố danh sách đủ điều kiện bảo vệ.' },
+          { title: 'Nộp & duyệt đề cương chi tiết', timeline: '20/07 – 18/08/2026', description: 'Bảo vệ đề cương trước Hội đồng duyệt đề cương.' },
+          { title: 'Đăng ký chính thức & Quyết định giao đề tài', timeline: '25/08 – 10/09/2026', description: 'Ban hành Quyết định QĐ-2026/DATN-HK1 ngày 10/09/2026.' },
+          { title: 'Thực hiện & theo dõi tiến độ', timeline: '10/09 – 12/12/2026', description: 'Ghi nhận nhật ký hướng dẫn, đánh giá giữa kỳ và cuối kỳ.' },
+          { title: 'Đánh giá của GVHD & Chốt danh sách bảo vệ', timeline: '12/12 – 22/12/2026', description: 'GVHD nhận xét, chấm điểm đánh giá (tính TBC cùng Hội đồng) và công bố danh sách đủ điều kiện bảo vệ.' },
           { title: 'Bảo vệ trước Hội đồng', timeline: '30/12/2026', description: 'Hội đồng bảo vệ 01 (Phòng K.101) và Hội đồng bảo vệ 02 (Phòng K.102) chấm trực tiếp.' },
         ],
       },
@@ -563,7 +671,7 @@ async function seedPublicPortal(adminUser) {
         isPinned: false,
         type: 'RICH_TEXT',
         richContentHtml:
-          '<p>Căn cứ kết quả xác nhận tiến độ BM03 và phiếu nhận xét của Giảng viên hướng dẫn (BM04), Viện Công nghệ Số công bố danh sách <strong>45 sinh viên</strong> đủ điều kiện bảo vệ trước Hội đồng ngày 30/12/2026.</p>',
+          '<p>Căn cứ kết quả xác nhận Phiếu theo dõi tiến độ và Phiếu nhận xét của Giảng viên hướng dẫn, Viện Công nghệ Số công bố danh sách <strong>45 sinh viên</strong> đủ điều kiện bảo vệ trước Hội đồng ngày 30/12/2026.</p>',
       },
       {
         title: 'Ban hành Quyết định giao đề tài tốt nghiệp QĐ-2026/DATN-HK1 (10/09/2026)',
@@ -606,10 +714,10 @@ async function seedPublicPortal(adminUser) {
   const existingTemplates = await prisma.portalTemplate.count();
   if (existingTemplates === 0) {
     const templates = [
-      { code: 'BM01', title: 'Đề cương chi tiết Đồ án Tốt nghiệp (BM01)', description: 'Mẫu đề cương chi tiết trình Hội đồng duyệt đề cương.' },
-      { code: 'BM02', title: 'Đơn đăng ký đề tài chính thức (BM02)', description: 'Mẫu đăng ký tên đề tài chính thức làm căn cứ ban hành Quyết định giao đề tài.' },
-      { code: 'BM03', title: 'Phiếu theo dõi quá trình thực hiện (BM03)', description: 'Nhật ký gặp mặt hướng dẫn, đánh giá giữa kỳ và cuối kỳ của GVHD.' },
-      { code: 'BM04', title: 'Phiếu nhận xét & đánh giá của GVHD (BM04)', description: 'Phiếu nhận xét, chấm điểm quá trình (20%) và đề nghị bảo vệ trước Hội đồng.' },
+      { code: 'BM01', title: 'Đề cương chi tiết Đồ án Tốt nghiệp', description: 'Mẫu đề cương chi tiết trình Hội đồng duyệt đề cương.' },
+      { code: 'BM02', title: 'Đơn đăng ký đề tài chính thức', description: 'Mẫu đăng ký tên đề tài chính thức làm căn cứ ban hành Quyết định giao đề tài.' },
+      { code: 'BM03', title: 'Phiếu theo dõi quá trình thực hiện', description: 'Nhật ký gặp mặt hướng dẫn, đánh giá giữa kỳ và cuối kỳ của GVHD.' },
+      { code: 'BM04', title: 'Phiếu nhận xét & đánh giá của GVHD', description: 'Phiếu nhận xét, chấm điểm đánh giá của GVHD (tính TBC cùng Hội đồng) và đề nghị bảo vệ trước Hội đồng.' },
     ];
     for (const tpl of templates) {
       const created = await portalContentService.createPortalResource({
@@ -735,6 +843,729 @@ async function seedNotifications(defenseCouncils, registrations, directorUser) {
   console.log(`[supplement] Notifications done: inserted ${inserted} new notifications.`);
 }
 
+const ARCHIVE_FIXTURE_DIR = path.resolve(__dirname, '../../filebaocao/mẫu nộp báo cáo/dữ liệu nộp db');
+const UPLOAD_FIXTURE_DIR = path.resolve(__dirname, '../../filebaocao/upload');
+const E2E_PACK_DIR = path.resolve(__dirname, '../../filebaocao/e2e_pack');
+
+function computeSha256(buffer) {
+  return crypto.createHash('sha256').update(buffer).digest('hex');
+}
+
+async function ensureBucketExists(supabase, bucketName, isPublic) {
+  const { data: buckets, error } = await supabase.storage.listBuckets();
+  if (error) throw error;
+  const found = (buckets || []).find((b) => b.name === bucketName);
+  if (!found) {
+    const { error: createErr } = await supabase.storage.createBucket(bucketName, { public: isPublic });
+    if (createErr && !String(createErr.message || '').toLowerCase().includes('already')) {
+      throw createErr;
+    }
+  } else if (Boolean(found.public) !== Boolean(isPublic)) {
+    const { error: updateErr } = await supabase.storage.updateBucket(bucketName, { public: isPublic });
+    if (updateErr) throw updateErr;
+  }
+}
+
+async function ensureSharedObject(supabase, spec) {
+  if (!fs.existsSync(spec.localPath)) {
+    throw new Error(`Thiếu tệp mẫu tại: ${spec.localPath}`);
+  }
+  const buffer = fs.readFileSync(spec.localPath);
+  const sha256 = computeSha256(buffer);
+  const sizeBytes = BigInt(buffer.length);
+
+  await ensureBucketExists(supabase, spec.bucket, spec.visibility === 'PUBLIC');
+  const exists = await storageAdapter.exists({ bucket: spec.bucket, objectKey: spec.objectKey });
+  if (!exists) {
+    await storageAdapter.upload({
+      bucket: spec.bucket,
+      objectKey: spec.objectKey,
+      data: buffer,
+      contentType: spec.mime,
+    });
+  }
+
+  const publicUrl = spec.visibility === 'PUBLIC'
+    ? storageAdapter.getPublicUrl({ bucket: spec.bucket, objectKey: spec.objectKey })
+    : null;
+
+  return {
+    ...spec,
+    sha256,
+    sizeBytes: sizeBytes.toString(),
+    publicUrl,
+  };
+}
+
+async function ensureCopiedObject(supabase, bucket, fromKey, toKey) {
+  const exists = await storageAdapter.exists({ bucket, objectKey: toKey });
+  if (exists) return;
+  const { error } = await supabase.storage.from(bucket).copy(fromKey, toKey);
+  if (error && !String(error.message || '').toLowerCase().includes('already exists')) {
+    throw new Error(`Copy ${fromKey} -> ${toKey} failed: ${error.message}`);
+  }
+}
+
+async function upsertStoredAssetForSeed({
+  supabase,
+  bucket,
+  bucketEnum,
+  sharedObjectKey,
+  targetObjectKey,
+  originalName,
+  extension,
+  mime,
+  sizeBytes,
+  sha256,
+  documentType,
+  ownerUserId,
+  uploadedById,
+  registrationId = null,
+  semesterId = null,
+  projectCatalogId = null,
+  visibility = 'PRIVATE',
+}) {
+  const existing = await prisma.storedAsset.findFirst({
+    where: { bucket: bucketEnum, objectKey: targetObjectKey },
+  });
+  if (existing) {
+    return prisma.storedAsset.update({
+      where: { id: existing.id },
+      data: {
+        originalName,
+        status: 'ACTIVE',
+        registrationId,
+        semesterId,
+        ownerUserId,
+        documentType,
+        scanStatus: 'PASSED',
+      },
+    });
+  }
+
+  if (sharedObjectKey && sharedObjectKey !== targetObjectKey) {
+    await ensureCopiedObject(supabase, bucket, sharedObjectKey, targetObjectKey);
+  }
+
+  return prisma.storedAsset.create({
+    data: {
+      bucket: bucketEnum,
+      objectKey: targetObjectKey,
+      originalName,
+      normalizedName: path.basename(targetObjectKey),
+      extension,
+      declaredMime: mime,
+      detectedMime: mime,
+      sizeBytes: BigInt(sizeBytes),
+      sha256,
+      ownerUserId,
+      uploadedById,
+      registrationId,
+      semesterId,
+      projectCatalogId,
+      documentType,
+      version: 1,
+      visibility,
+      scanStatus: 'PASSED',
+      verifiedAt: new Date(),
+      status: 'ACTIVE',
+    },
+  });
+}
+
+async function syncRegistrationArchive(supabase, reg, meta, adminId) {
+  const isTgb = reg.student?.code === LIVE_DEMO_STUDENT_MSSV;
+  const studentCode = reg.student?.code || String(reg.id);
+  const uploaderId = reg.topic?.mentorId || adminId || reg.studentId;
+  const regPrefix = `shared-demo/regs/${reg.id}`;
+
+  const bm03Asset = reg.bm03Record
+    ? await upsertStoredAssetForSeed({
+        supabase,
+        bucket: meta.bm03_pdf.bucket,
+        bucketEnum: meta.bm03_pdf.bucketEnum,
+        sharedObjectKey: meta.bm03_pdf.objectKey,
+        targetObjectKey: `${regPrefix}/bm03.pdf`,
+        originalName: `BM03_${studentCode}.pdf`,
+        extension: 'pdf',
+        mime: meta.bm03_pdf.mime,
+        sizeBytes: meta.bm03_pdf.sizeBytes,
+        sha256: meta.bm03_pdf.sha256,
+        documentType: 'BM03',
+        ownerUserId: reg.studentId,
+        uploadedById: uploaderId,
+        registrationId: reg.id,
+        semesterId: reg.semesterId,
+        projectCatalogId: reg.topic?.projectCatalogId || null,
+      })
+    : null;
+
+  const bm04Asset = reg.bm04Evaluation
+    ? await upsertStoredAssetForSeed({
+        supabase,
+        bucket: meta.bm03_pdf.bucket,
+        bucketEnum: meta.bm03_pdf.bucketEnum,
+        sharedObjectKey: meta.bm03_pdf.objectKey,
+        targetObjectKey: `${regPrefix}/bm04.pdf`,
+        originalName: `BM04_${studentCode}.pdf`,
+        extension: 'pdf',
+        mime: meta.bm03_pdf.mime,
+        sizeBytes: meta.bm03_pdf.sizeBytes,
+        sha256: meta.bm03_pdf.sha256,
+        documentType: 'BM04',
+        ownerUserId: reg.studentId,
+        uploadedById: uploaderId,
+        registrationId: reg.id,
+        semesterId: reg.semesterId,
+        projectCatalogId: reg.topic?.projectCatalogId || null,
+      })
+    : null;
+
+  const bm03Url = bm03Asset ? `/api/assets/${bm03Asset.id}/download` : reg.bm03Record?.finalPdfFileUrl || null;
+  const bm04Url = bm04Asset ? `/api/assets/${bm04Asset.id}/download` : reg.bm04Evaluation?.finalPdfFileUrl || null;
+
+  if (bm03Asset) {
+    await prisma.bM03ProgressRecord.update({
+      where: { id: reg.bm03Record.id },
+      data: { finalPdfAssetId: bm03Asset.id, finalPdfFileUrl: bm03Url },
+    });
+  }
+  if (bm04Asset) {
+    await prisma.bM04Evaluation.update({
+      where: { id: reg.bm04Evaluation.id },
+      data: { finalPdfAssetId: bm04Asset.id, finalPdfFileUrl: bm04Url },
+    });
+  }
+
+  const wordOriginalName = isTgb ? '23_Tạ Gia Bảo_D22CNTT04_Báo cáo.docx' : `BaoCao_${studentCode}.docx`;
+  const pdfOriginalName = isTgb ? '23_Tạ Gia Bảo_D22CNTT04_Báo cáo.pdf' : `BaoCao_${studentCode}.pdf`;
+  const slideOriginalName = isTgb ? '23_Tạ Gia Bảo_D22CNTT04_Slide_BaoVe_v2.pptx' : `Slide_${studentCode}.pptx`;
+
+  const [wordAsset, pdfAsset, slideAsset] = await Promise.all([
+    upsertStoredAssetForSeed({
+      supabase,
+      bucket: meta.report_docx.bucket,
+      bucketEnum: meta.report_docx.bucketEnum,
+      sharedObjectKey: meta.report_docx.objectKey,
+      targetObjectKey: `${regPrefix}/baocao.docx`,
+      originalName: wordOriginalName,
+      extension: 'docx',
+      mime: meta.report_docx.mime,
+      sizeBytes: meta.report_docx.sizeBytes,
+      sha256: meta.report_docx.sha256,
+      documentType: 'REPORT_WORD',
+      ownerUserId: reg.studentId,
+      uploadedById: reg.studentId,
+      registrationId: reg.id,
+      semesterId: reg.semesterId,
+      projectCatalogId: reg.topic?.projectCatalogId || null,
+    }),
+    upsertStoredAssetForSeed({
+      supabase,
+      bucket: meta.report_pdf.bucket,
+      bucketEnum: meta.report_pdf.bucketEnum,
+      sharedObjectKey: meta.report_pdf.objectKey,
+      targetObjectKey: `${regPrefix}/baocao.pdf`,
+      originalName: pdfOriginalName,
+      extension: 'pdf',
+      mime: meta.report_pdf.mime,
+      sizeBytes: meta.report_pdf.sizeBytes,
+      sha256: meta.report_pdf.sha256,
+      documentType: 'REPORT_PDF',
+      ownerUserId: reg.studentId,
+      uploadedById: reg.studentId,
+      registrationId: reg.id,
+      semesterId: reg.semesterId,
+      projectCatalogId: reg.topic?.projectCatalogId || null,
+    }),
+    upsertStoredAssetForSeed({
+      supabase,
+      bucket: meta.slide_pptx.bucket,
+      bucketEnum: meta.slide_pptx.bucketEnum,
+      sharedObjectKey: meta.slide_pptx.objectKey,
+      targetObjectKey: `${regPrefix}/slide.pptx`,
+      originalName: slideOriginalName,
+      extension: 'pptx',
+      mime: meta.slide_pptx.mime,
+      sizeBytes: meta.slide_pptx.sizeBytes,
+      sha256: meta.slide_pptx.sha256,
+      documentType: 'SLIDE_PPTX',
+      ownerUserId: reg.studentId,
+      uploadedById: reg.studentId,
+      registrationId: reg.id,
+      semesterId: reg.semesterId,
+      projectCatalogId: reg.topic?.projectCatalogId || null,
+    }),
+  ]);
+
+  const wordUrl = `/api/assets/${wordAsset.id}/download`;
+  const pdfUrl = `/api/assets/${pdfAsset.id}/download`;
+  const slideUrl = `/api/assets/${slideAsset.id}/download`;
+  const videoUrl = meta.video_mp4.publicUrl;
+  const submittedAt = vnDate('2026-12-23T08:00:00');
+  const snapshotAt = vnDate('2026-12-30T00:00:00');
+
+  const archive = await prisma.projectArchive.upsert({
+    where: { registrationId: reg.id },
+    update: {
+      phase: 'PRE_DEFENSE',
+      status: 'SUBMITTED',
+      reportFileUrl: pdfUrl,
+      reportFileName: pdfAsset.originalName,
+      reportPdfFileUrl: pdfUrl,
+      reportPdfFileName: pdfAsset.originalName,
+      reportWordFileUrl: wordUrl,
+      reportWordFileName: wordAsset.originalName,
+      slideFileUrl: slideUrl,
+      slideFileName: slideAsset.originalName,
+      demoVideoUrl: videoUrl,
+      bm03FileUrl: bm03Url,
+      bm04FileUrl: bm04Url,
+      sourceCodeUrl: `https://github.com/tdmu-vcns/datn-${studentCode}`,
+      softPreparationDeadlineAt: vnDate('2026-12-23T23:59:59'),
+      defenseSnapshotAt: snapshotAt,
+      windowClosesAt: vnDate('2027-01-13T23:59:59'),
+      submittedAt,
+    },
+    create: {
+      registrationId: reg.id,
+      phase: 'PRE_DEFENSE',
+      status: 'SUBMITTED',
+      reportFileUrl: pdfUrl,
+      reportFileName: pdfAsset.originalName,
+      reportPdfFileUrl: pdfUrl,
+      reportPdfFileName: pdfAsset.originalName,
+      reportWordFileUrl: wordUrl,
+      reportWordFileName: wordAsset.originalName,
+      slideFileUrl: slideUrl,
+      slideFileName: slideAsset.originalName,
+      demoVideoUrl: videoUrl,
+      bm03FileUrl: bm03Url,
+      bm04FileUrl: bm04Url,
+      sourceCodeUrl: `https://github.com/tdmu-vcns/datn-${studentCode}`,
+      softPreparationDeadlineAt: vnDate('2026-12-23T23:59:59'),
+      defenseSnapshotAt: snapshotAt,
+      windowClosesAt: vnDate('2027-01-13T23:59:59'),
+      submittedAt,
+    },
+  });
+
+  const docSpecs = [
+    {
+      documentType: 'REPORT_WORD',
+      fileUrl: wordUrl,
+      fileName: wordAsset.originalName,
+      fileSizeBytes: Number(meta.report_docx.sizeBytes),
+      checksum: meta.report_docx.sha256,
+      assetId: wordAsset.id,
+      demoVideoExternalUrl: null,
+    },
+    {
+      documentType: 'REPORT_PDF',
+      fileUrl: pdfUrl,
+      fileName: pdfAsset.originalName,
+      fileSizeBytes: Number(meta.report_pdf.sizeBytes),
+      checksum: meta.report_pdf.sha256,
+      assetId: pdfAsset.id,
+      demoVideoExternalUrl: null,
+    },
+    {
+      documentType: 'SLIDE_PPTX',
+      fileUrl: slideUrl,
+      fileName: slideAsset.originalName,
+      fileSizeBytes: Number(meta.slide_pptx.sizeBytes),
+      checksum: meta.slide_pptx.sha256,
+      assetId: slideAsset.id,
+      demoVideoExternalUrl: null,
+    },
+    {
+      documentType: 'DEMO_VIDEO',
+      fileUrl: videoUrl,
+      fileName: `VideoDemo_${studentCode}.mp4`,
+      fileSizeBytes: Number(meta.video_mp4.sizeBytes),
+      checksum: meta.video_mp4.sha256,
+      assetId: null,
+      demoVideoExternalUrl: videoUrl,
+    },
+  ];
+
+  const versionIds = {};
+  for (const d of docSpecs) {
+    const version = await prisma.defenseDocumentVersion.upsert({
+      where: {
+        registrationId_documentType_versionNumber: {
+          registrationId: reg.id,
+          documentType: d.documentType,
+          versionNumber: 1,
+        },
+      },
+      update: {
+        archiveId: archive.id,
+        phase: 'PRE_DEFENSE',
+        fileUrl: d.fileUrl,
+        fileName: d.fileName,
+        fileSizeBytes: d.fileSizeBytes,
+        checksum: d.checksum,
+        assetId: d.assetId,
+        demoVideoExternalUrl: d.demoVideoExternalUrl,
+        uploadedById: reg.studentId,
+        uploadedAt: submittedAt,
+      },
+      create: {
+        registrationId: reg.id,
+        archiveId: archive.id,
+        documentType: d.documentType,
+        versionNumber: 1,
+        phase: 'PRE_DEFENSE',
+        fileUrl: d.fileUrl,
+        fileName: d.fileName,
+        fileSizeBytes: d.fileSizeBytes,
+        checksum: d.checksum,
+        assetId: d.assetId,
+        demoVideoExternalUrl: d.demoVideoExternalUrl,
+        uploadedById: reg.studentId,
+        uploadedAt: submittedAt,
+      },
+    });
+    versionIds[d.documentType] = version.id;
+  }
+
+  await prisma.defenseDocumentSnapshot.upsert({
+    where: {
+      registrationId_snapshotType: {
+        registrationId: reg.id,
+        snapshotType: 'DEFENSE_SNAPSHOT',
+      },
+    },
+    update: {
+      capturedAt: snapshotAt,
+      reportWordVersionId: versionIds.REPORT_WORD,
+      reportPdfVersionId: versionIds.REPORT_PDF,
+      demoVideoVersionId: versionIds.DEMO_VIDEO,
+      slidePptxVersionId: versionIds.SLIDE_PPTX,
+      bm03RecordId: reg.bm03Record?.id || null,
+      bm03PdfUrl: bm03Url,
+      bm04EvaluationId: reg.bm04Evaluation?.id || null,
+      bm04PdfUrl: bm04Url,
+      missingDocumentTypes: [],
+    },
+    create: {
+      registrationId: reg.id,
+      snapshotType: 'DEFENSE_SNAPSHOT',
+      capturedAt: snapshotAt,
+      reportWordVersionId: versionIds.REPORT_WORD,
+      reportPdfVersionId: versionIds.REPORT_PDF,
+      demoVideoVersionId: versionIds.DEMO_VIDEO,
+      slidePptxVersionId: versionIds.SLIDE_PPTX,
+      bm03RecordId: reg.bm03Record?.id || null,
+      bm03PdfUrl: bm03Url,
+      bm04EvaluationId: reg.bm04Evaluation?.id || null,
+      bm04PdfUrl: bm04Url,
+      missingDocumentTypes: [],
+    },
+  });
+}
+
+async function seedSharedStorageAndArchives(semester, registrations, adminUser) {
+  console.log('[supplement] Uploading archive files from mẫu nộp báo cáo & syncing 45 student dossiers...');
+  const supabase = getSupabaseClient();
+
+  const sourceSpecs = [
+    {
+      key: 'report_docx',
+      localPath: path.join(ARCHIVE_FIXTURE_DIR, '23_Tạ Gia Bảo_D22CNTT04_Báo cáo.docx'),
+      bucket: STORAGE_BUCKETS.ACADEMIC,
+      bucketEnum: 'HOC_VU',
+      objectKey: 'shared-demo/luuchieu/BaoCao.docx',
+      mime: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+      visibility: 'PRIVATE',
+    },
+    {
+      key: 'report_pdf',
+      localPath: path.join(ARCHIVE_FIXTURE_DIR, '23_Tạ Gia Bảo_D22CNTT04_Báo cáo.pdf'),
+      bucket: STORAGE_BUCKETS.ACADEMIC,
+      bucketEnum: 'HOC_VU',
+      objectKey: 'shared-demo/luuchieu/BaoCao.pdf',
+      mime: 'application/pdf',
+      visibility: 'PRIVATE',
+    },
+    {
+      key: 'slide_pptx',
+      localPath: path.join(ARCHIVE_FIXTURE_DIR, '23_Tạ Gia Bảo_D22CNTT04_Slide_BaoVe_v2.pptx'),
+      bucket: STORAGE_BUCKETS.ACADEMIC,
+      bucketEnum: 'HOC_VU',
+      objectKey: 'shared-demo/luuchieu/Slide_BaoVe_v2.pptx',
+      mime: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+      visibility: 'PRIVATE',
+    },
+    {
+      key: 'bm03_pdf',
+      localPath: path.join(UPLOAD_FIXTURE_DIR, 'bm03.pdf'),
+      bucket: STORAGE_BUCKETS.ACADEMIC,
+      bucketEnum: 'HOC_VU',
+      objectKey: 'shared-demo/luuchieu/bm03.pdf',
+      mime: 'application/pdf',
+      visibility: 'PRIVATE',
+    },
+    {
+      key: 'video_mp4',
+      localPath: path.join(UPLOAD_FIXTURE_DIR, 'video.mp4'),
+      bucket: STORAGE_BUCKETS.PUBLIC,
+      bucketEnum: 'CONG_KHAI',
+      objectKey: 'shared-demo/luuchieu/video.mp4',
+      mime: 'video/mp4',
+      visibility: 'PUBLIC',
+    },
+    {
+      key: 'qd_giao',
+      localPath: path.join(E2E_PACK_DIR, 'QD_GiaoDeTai_Signed_RedStamp.pdf'),
+      bucket: STORAGE_BUCKETS.ACADEMIC,
+      bucketEnum: 'HOC_VU',
+      objectKey: 'shared-demo/decisions/QD_GiaoDeTai_Signed_RedStamp.pdf',
+      mime: 'application/pdf',
+      visibility: 'PRIVATE',
+    },
+    {
+      key: 'qd_du_dieu_kien',
+      localPath: path.join(E2E_PACK_DIR, 'QD_DuDieuKienBaoVe_Signed.pdf'),
+      bucket: STORAGE_BUCKETS.ACADEMIC,
+      bucketEnum: 'HOC_VU',
+      objectKey: 'shared-demo/decisions/QD_DuDieuKienBaoVe_Signed.pdf',
+      mime: 'application/pdf',
+      visibility: 'PRIVATE',
+    },
+    {
+      key: 'qd_thanh_lap',
+      localPath: path.join(E2E_PACK_DIR, 'QD_ThanhLapHoiDong_Signed.pdf'),
+      bucket: STORAGE_BUCKETS.ACADEMIC,
+      bucketEnum: 'HOC_VU',
+      objectKey: 'shared-demo/decisions/QD_ThanhLapHoiDong_Signed.pdf',
+      mime: 'application/pdf',
+      visibility: 'PRIVATE',
+    },
+  ];
+
+  const meta = {};
+  for (const spec of sourceSpecs) {
+    meta[spec.key] = await ensureSharedObject(supabase, spec);
+  }
+
+  const BATCH_SIZE = 5;
+  for (let i = 0; i < registrations.length; i += BATCH_SIZE) {
+    const chunk = registrations.slice(i, i + BATCH_SIZE);
+    await Promise.all(chunk.map((reg) => syncRegistrationArchive(supabase, reg, meta, adminUser.id)));
+  }
+
+  console.log(`[supplement] Archives, BM03/BM04 PDFs & DefenseDocumentSnapshots synced for ${registrations.length} students.`);
+  return { supabase, meta };
+}
+
+async function seedDecisions(semester, allCouncils, registrations, directorUser, storageCtx) {
+  console.log('[supplement] Seeding TopicAssignmentDecision PDF & AdministrativeDecisions (QĐ ĐK bảo vệ, QĐ Hội đồng)...');
+  const { supabase, meta } = storageCtx;
+
+  const qdGiaoAsset = await upsertStoredAssetForSeed({
+    supabase,
+    bucket: meta.qd_giao.bucket,
+    bucketEnum: meta.qd_giao.bucketEnum,
+    sharedObjectKey: meta.qd_giao.objectKey,
+    targetObjectKey: meta.qd_giao.objectKey,
+    originalName: 'QD_GiaoDeTai_Signed_RedStamp.pdf',
+    extension: 'pdf',
+    mime: meta.qd_giao.mime,
+    sizeBytes: meta.qd_giao.sizeBytes,
+    sha256: meta.qd_giao.sha256,
+    documentType: 'ASSIGNMENT_DECISION',
+    ownerUserId: directorUser.id,
+    uploadedById: directorUser.id,
+    semesterId: semester.id,
+  });
+
+  await prisma.topicAssignmentDecision.updateMany({
+    where: { semesterId: semester.id, decisionNumber: 'QĐ-2026/DATN-HK1' },
+    data: {
+      signerName: 'TS. Đoàn Ngọc Xuân',
+      signerTitle: 'HIỆU TRƯỞNG',
+      assetId: qdGiaoAsset.id,
+      fileUrl: `/api/assets/${qdGiaoAsset.id}/download`,
+      fileName: 'QD_GiaoDeTai_Signed_RedStamp.pdf',
+    },
+  });
+
+  const qdEligibilityAsset = await upsertStoredAssetForSeed({
+    supabase,
+    bucket: meta.qd_du_dieu_kien.bucket,
+    bucketEnum: meta.qd_du_dieu_kien.bucketEnum,
+    sharedObjectKey: meta.qd_du_dieu_kien.objectKey,
+    targetObjectKey: meta.qd_du_dieu_kien.objectKey,
+    originalName: 'QD_DuDieuKienBaoVe_Signed.pdf',
+    extension: 'pdf',
+    mime: meta.qd_du_dieu_kien.mime,
+    sizeBytes: meta.qd_du_dieu_kien.sizeBytes,
+    sha256: meta.qd_du_dieu_kien.sha256,
+    documentType: 'COUNCIL_DOCUMENT',
+    ownerUserId: directorUser.id,
+    uploadedById: directorUser.id,
+    semesterId: semester.id,
+  });
+
+  const qdCouncilAsset = await upsertStoredAssetForSeed({
+    supabase,
+    bucket: meta.qd_thanh_lap.bucket,
+    bucketEnum: meta.qd_thanh_lap.bucketEnum,
+    sharedObjectKey: meta.qd_thanh_lap.objectKey,
+    targetObjectKey: meta.qd_thanh_lap.objectKey,
+    originalName: 'QD_ThanhLapHoiDong_Signed.pdf',
+    extension: 'pdf',
+    mime: meta.qd_thanh_lap.mime,
+    sizeBytes: meta.qd_thanh_lap.sizeBytes,
+    sha256: meta.qd_thanh_lap.sha256,
+    documentType: 'COUNCIL_DOCUMENT',
+    ownerUserId: directorUser.id,
+    uploadedById: directorUser.id,
+    semesterId: semester.id,
+  });
+
+  const eligibilitySnapshot = {
+    kind: 'DEFENSE_ELIGIBILITY',
+    semesterCode: semester.code,
+    semesterName: semester.name,
+    totalStudents: registrations.length,
+    students: registrations.map((r, idx) => ({
+      stt: idx + 1,
+      registrationId: r.id,
+      studentCode: r.student?.code || '—',
+      fullName: r.student?.fullName || '—',
+      className: r.student?.studentProfile?.className || '—',
+      department: r.topic?.mentor?.department || r.student?.studentProfile?.major || '—',
+      topicTitle: r.adjustedTitle || r.topic?.title || '—',
+      mentorName: r.topic?.mentor?.fullName || '—',
+      bm04Decision: r.bm04Evaluation?.conclusion || 'AGREED_FOR_DEFENSE',
+    })),
+  };
+
+  const eligibilitySignedAt = vnDate('2026-12-23T09:00:00');
+  await prisma.administrativeDecision.upsert({
+    where: { decisionNumber: '001/QĐ-ĐKBV-2026' },
+    update: {
+      semesterId: semester.id,
+      decisionType: 'DEFENSE_ELIGIBILITY',
+      title: 'Quyết định về việc công nhận danh sách sinh viên đủ điều kiện bảo vệ Đồ án tốt nghiệp HK1 (2026-2027)',
+      signedDate: eligibilitySignedAt,
+      signerName: 'TS. Đoàn Ngọc Xuân',
+      signerTitle: 'HIỆU TRƯỞNG',
+      bodySnapshot: eligibilitySnapshot,
+      status: 'ISSUED',
+      issuedById: directorUser.id,
+      signedPdfAssetId: qdEligibilityAsset.id,
+      signedPdfUploadedAt: eligibilitySignedAt,
+    },
+    create: {
+      semesterId: semester.id,
+      councilId: null,
+      decisionType: 'DEFENSE_ELIGIBILITY',
+      decisionNumber: '001/QĐ-ĐKBV-2026',
+      title: 'Quyết định về việc công nhận danh sách sinh viên đủ điều kiện bảo vệ Đồ án tốt nghiệp HK1 (2026-2027)',
+      signedDate: eligibilitySignedAt,
+      signerName: 'TS. Đoàn Ngọc Xuân',
+      signerTitle: 'HIỆU TRƯỞNG',
+      preambleText: 'Căn cứ Quy chế đào tạo đại học và Phiếu nhận xét của Giảng viên hướng dẫn đợt ĐATN HK1 (2026-2027);',
+      bodySnapshot: eligibilitySnapshot,
+      status: 'ISSUED',
+      issuedById: directorUser.id,
+      signedPdfAssetId: qdEligibilityAsset.id,
+      signedPdfUploadedAt: eligibilitySignedAt,
+    },
+  });
+
+  const sortedCouncils = [...allCouncils].sort((a, b) => {
+    const aOrder = a.councilType === 'DEFENSE_COUNCIL' ? 0 : 1;
+    const bOrder = b.councilType === 'DEFENSE_COUNCIL' ? 0 : 1;
+    if (aOrder !== bOrder) return aOrder - bOrder;
+    return a.name.localeCompare(b.name, 'vi');
+  });
+
+  for (let idx = 0; idx < sortedCouncils.length; idx += 1) {
+    const council = sortedCouncils[idx];
+    const seqNum = String(idx + 2).padStart(3, '0');
+    const decisionNumber = `${seqNum}/QĐ-VCN-2026`;
+    const isDefense = council.councilType === 'DEFENSE_COUNCIL';
+    const signedAt = isDefense ? vnDate('2026-12-24T09:00:00') : vnDate('2026-08-18T09:00:00');
+    const assignedRegs = isDefense
+      ? registrations.filter((r) => r.defenseCouncilId === council.id)
+      : registrations.filter((r) => r.outlineCouncilId === council.id);
+
+    const councilSnapshot = {
+      kind: 'COUNCIL_ESTABLISHMENT',
+      semesterCode: semester.code,
+      semesterName: semester.name,
+      councilName: council.name,
+      councilType: council.councilType,
+      room: council.location || null,
+      location: council.location || null,
+      defenseDate: council.defenseDate || null,
+      members: (council.members || []).map((m, mIdx) => ({
+        stt: mIdx + 1,
+        lecturerId: m.lecturerId,
+        fullName: m.lecturer?.fullName || '—',
+        code: m.lecturer?.code || '—',
+        academicTitle: m.lecturer?.academicTitle || null,
+        department: m.lecturer?.department || null,
+        roleInCouncil: m.roleInCouncil,
+      })),
+      studentCount: assignedRegs.length,
+      students: assignedRegs.map((r, sIdx) => ({
+        stt: sIdx + 1,
+        registrationId: r.id,
+        studentCode: r.student?.code || '—',
+        studentName: r.student?.fullName || '—',
+        topicTitle: r.adjustedTitle || r.topic?.title || '—',
+        mentorName: r.topic?.mentor?.fullName || '—',
+      })),
+    };
+
+    const title = isDefense
+      ? `Quyết định thành lập ${council.name} chấm bảo vệ Đồ án tốt nghiệp HK1 (2026-2027)`
+      : `Quyết định thành lập ${council.name} xét duyệt đề cương Đồ án tốt nghiệp HK1 (2026-2027)`;
+
+    await prisma.administrativeDecision.upsert({
+      where: { decisionNumber },
+      update: {
+        semesterId: semester.id,
+        councilId: council.id,
+        decisionType: 'COUNCIL_ESTABLISHMENT',
+        title,
+        signedDate: signedAt,
+        signerName: 'TS. Đoàn Ngọc Xuân',
+        signerTitle: 'HIỆU TRƯỞNG',
+        bodySnapshot: councilSnapshot,
+        status: 'ISSUED',
+        issuedById: directorUser.id,
+        signedPdfAssetId: qdCouncilAsset.id,
+        signedPdfUploadedAt: signedAt,
+      },
+      create: {
+        semesterId: semester.id,
+        councilId: council.id,
+        decisionType: 'COUNCIL_ESTABLISHMENT',
+        decisionNumber,
+        title,
+        signedDate: signedAt,
+        signerName: 'TS. Đoàn Ngọc Xuân',
+        signerTitle: 'HIỆU TRƯỞNG',
+        preambleText: 'Căn cứ Quy chế đào tạo đại học và kế hoạch tổ chức Đồ án tốt nghiệp Viện Công nghệ Số;',
+        bodySnapshot: councilSnapshot,
+        status: 'ISSUED',
+        issuedById: directorUser.id,
+        signedPdfAssetId: qdCouncilAsset.id,
+        signedPdfUploadedAt: signedAt,
+      },
+    });
+  }
+
+  console.log(`[supplement] Seeded 1 TopicAssignmentDecision PDF & ${1 + sortedCouncils.length} AdministrativeDecisions.`);
+}
+
 async function runDemoReadinessSupplement() {
   const semester = await prisma.semester.findUnique({ where: { code: 'DATN-HK1-2026-27' } });
   if (!semester) {
@@ -753,25 +1584,91 @@ async function runDemoReadinessSupplement() {
 
   const defenseCouncils = await prisma.council.findMany({
     where: { semesterId: semester.id, councilType: 'DEFENSE_COUNCIL' },
-    include: { members: true },
+    include: {
+      members: {
+        include: {
+          lecturer: { select: { id: true, fullName: true } },
+        },
+      },
+    },
     orderBy: { name: 'asc' },
   });
 
   const registrations = await prisma.topicRegistration.findMany({
     where: { semesterId: semester.id },
     include: {
-      student: { select: { id: true, code: true, fullName: true } },
-      topic: { select: { id: true, title: true, mentorId: true } },
-      bm04Evaluation: { select: { id: true, advisorScore: true } },
-      defenseResult: { select: { id: true, scoreLocked: true } },
+      student: {
+        select: {
+          id: true,
+          code: true,
+          fullName: true,
+          studentProfile: { select: { className: true, major: true } },
+        },
+      },
+      topic: {
+        select: {
+          id: true,
+          title: true,
+          mentorId: true,
+          projectCatalogId: true,
+          mentor: { select: { id: true, fullName: true, department: true } },
+        },
+      },
+      bm03Record: { select: { id: true, finalPdfFileUrl: true } },
+      bm04Evaluation: { select: { id: true, advisorScore: true, conclusion: true, isLocked: true, finalPdfFileUrl: true } },
+      defenseResult: { select: { id: true, scoreLocked: true, defenseMinutes: true } },
     },
     orderBy: [{ defenseCouncilId: 'asc' }, { defenseSequenceNo: 'asc' }],
   });
 
   await seedBM01Phase(semester, policy, defenseCouncils, registrations);
   await seedDefenseScoresBeforeLiveDemo(semester, defenseCouncils, registrations);
+
+  const allCouncils = await prisma.council.findMany({
+    where: { semesterId: semester.id },
+    include: {
+      members: {
+        where: { isActive: true },
+        include: {
+          lecturer: { select: { id: true, fullName: true, code: true, academicTitle: true, department: true } },
+        },
+        orderBy: { id: 'asc' },
+      },
+    },
+    orderBy: { id: 'asc' },
+  });
+
+  const refreshedRegistrations = await prisma.topicRegistration.findMany({
+    where: { semesterId: semester.id },
+    include: {
+      student: {
+        select: {
+          id: true,
+          code: true,
+          fullName: true,
+          studentProfile: { select: { className: true, major: true } },
+        },
+      },
+      topic: {
+        select: {
+          id: true,
+          title: true,
+          mentorId: true,
+          projectCatalogId: true,
+          mentor: { select: { id: true, fullName: true, department: true } },
+        },
+      },
+      bm03Record: { select: { id: true, finalPdfFileUrl: true } },
+      bm04Evaluation: { select: { id: true, advisorScore: true, conclusion: true, isLocked: true, finalPdfFileUrl: true } },
+    },
+    orderBy: { id: 'asc' },
+  });
+
+  const storageCtx = await seedSharedStorageAndArchives(semester, refreshedRegistrations, adminUser);
+  await seedDecisions(semester, allCouncils, refreshedRegistrations, directorUser, storageCtx);
+
   await seedPublicPortal(adminUser);
-  await seedNotifications(defenseCouncils, registrations, directorUser);
+  await seedNotifications(defenseCouncils, refreshedRegistrations, directorUser);
 }
 
 if (require.main === module) {

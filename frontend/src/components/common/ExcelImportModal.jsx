@@ -20,6 +20,7 @@ import {
     validateStudentRow,
 } from '../../utils/studentImportHelper';
 import { LECTURER_DEPARTMENT_OPTIONS } from '../../constants/academicUnits';
+import { sanitizeExcelRow } from '../../utils/excelSanitizer';
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -612,7 +613,7 @@ export default function ExcelImportModal({
                 'Chi tiết lỗi': r.errors.join('; '),
             }));
 
-            const ws = XLSX.utils.json_to_sheet(exportData);
+            const ws = XLSX.utils.json_to_sheet(exportData.map((r) => sanitizeExcelRow(r)));
             ws['!cols'] = [
                 { wch: 16 },
                 { wch: 16 },
@@ -638,7 +639,7 @@ export default function ExcelImportModal({
                 'Chi tiết lỗi': r.errors.join('; '),
             }));
 
-            const ws = XLSX.utils.json_to_sheet(exportData);
+            const ws = XLSX.utils.json_to_sheet(exportData.map((r) => sanitizeExcelRow(r)));
             XLSX.utils.book_append_sheet(wb, ws, 'Dong_Bi_Loi');
         }
 

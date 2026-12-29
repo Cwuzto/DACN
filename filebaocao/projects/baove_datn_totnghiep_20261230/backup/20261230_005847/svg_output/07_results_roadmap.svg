@@ -1,0 +1,83 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 720" lang="vi" data-pptx-page-role="content" font-family="Segoe UI">
+  <rect id="bg" data-pptx-role="background" x="0" y="0" width="1280" height="720" fill="#FFFFFF"/>
+  <rect id="top-bar" data-pptx-role="decoration" x="0" y="0" width="1280" height="5" fill="#0F5132"/>
+  <line id="header-rule" data-pptx-role="decoration" x1="64" y1="106" x2="1216" y2="106" stroke="#E2E8F0" stroke-width="1"/>
+  <line id="footer-rule" data-pptx-role="decoration" x1="64" y1="680" x2="1216" y2="680" stroke="#E2E8F0" stroke-width="1"/>
+  <text id="footer-text" data-pptx-role="footer" x="64" y="703" font-size="13" fill="#64748B">Viện Công nghệ Số — ĐH Thủ Dầu Một  |  Báo cáo ĐATN 2026</text>
+  <text id="page-num" data-pptx-role="page-number" x="1216" y="703" text-anchor="end" font-size="13" font-weight="700" fill="#0F5132">07 / 08</text>
+
+  <g id="slide-header" data-pptx-bounds="64 24 1152 72" font-weight="700">
+    <text x="64" y="44" font-size="13" fill="#0F5132">07 · KẾT QUẢ &amp; HƯỚNG PHÁT TRIỂN</text>
+    <text x="64" y="82" font-size="28" fill="#0F172A">Kết quả đạt được, Hạn chế &amp; Định hướng mở rộng</text>
+  </g>
+
+  <g id="kpi-1" data-pptx-bounds="64 128 270 112">
+    <rect x="64" y="128" width="270" height="112" rx="10" fill="#F0FDF4" stroke="#BBF7D0" stroke-width="1.2"/>
+    <text x="86" y="176" font-size="32" font-weight="700" fill="#0F5132">46</text>
+    <text x="86" y="212" font-size="16" font-weight="600" fill="#0F172A">Bảng PostgreSQL chuẩn hóa</text>
+  </g>
+
+  <g id="kpi-2" data-pptx-bounds="358 128 270 112">
+    <rect x="358" y="128" width="270" height="112" rx="10" fill="#F8FAFC" stroke="#CBD5E1" stroke-width="1.2"/>
+    <text x="380" y="176" font-size="32" font-weight="700" fill="#0F5132">33 / 61</text>
+    <text x="380" y="212" font-size="16" font-weight="600" fill="#0F172A">Nhóm API &amp; Dịch vụ</text>
+  </g>
+
+  <g id="kpi-3" data-pptx-bounds="652 128 270 112">
+    <rect x="652" y="128" width="270" height="112" rx="10" fill="#F8FAFC" stroke="#CBD5E1" stroke-width="1.2"/>
+    <text x="674" y="176" font-size="32" font-weight="700" fill="#0F5132">106</text>
+    <text x="674" y="212" font-size="16" font-weight="600" fill="#0F172A">Mã quyền RBAC (14 mô-đun)</text>
+  </g>
+
+  <g id="kpi-4" data-pptx-bounds="946 128 270 112">
+    <rect x="946" y="128" width="270" height="112" rx="10" fill="#FFFBEB" stroke="#FDE68A" stroke-width="1.2"/>
+    <text x="968" y="176" font-size="32" font-weight="700" fill="#B45309">30 / 15</text>
+    <text x="968" y="212" font-size="16" font-weight="600" fill="#0F172A">SV &amp; GV kiểm chứng</text>
+  </g>
+
+  <g id="results-card" data-pptx-bounds="64 268 560 384">
+    <rect x="64" y="268" width="560" height="384" rx="10" fill="#F8FAFC" stroke="#CBD5E1" stroke-width="1.2"/>
+    <rect x="64" y="268" width="560" height="44" rx="10" fill="#0F5132"/>
+    <rect x="64" y="300" width="560" height="12" fill="#0F5132"/>
+    <use data-icon="tabler-outline/check" x="84" y="279" width="22" height="22" fill="#FFFFFF"/>
+    <text x="116" y="296" font-size="17.5" font-weight="700" fill="#FFFFFF">Kết quả nổi bật đã hoàn thành</text>
+
+    <text x="88" y="352" font-size="18" font-weight="700" fill="#0F172A">1. Quy trình 6 giai đoạn khép kín</text>
+    <text x="88" y="380" font-size="17" fill="#475569">Đầy đủ BM01–BM04, đổi tên 7 ngày,
+      <tspan x="88" dy="24">HĐ 3 thành viên và lưu chiểu 2 vòng.</tspan>
+    </text>
+
+    <text x="88" y="444" font-size="18" font-weight="700" fill="#0F172A">2. Kiểm thử đa tầng toàn diện</text>
+    <text x="88" y="472" font-size="17" fill="#475569">Kết hợp Jest/Vitest API và Playwright E2E
+      <tspan x="88" dy="24">xác minh toàn bộ luồng theo vai trò thật.</tspan>
+    </text>
+
+    <text x="88" y="536" font-size="18" font-weight="700" fill="#0F172A">3. Vận hành WebSocket &amp; AI nội bộ</text>
+    <text x="88" y="564" font-size="17" fill="#475569">Nhắc hạn 48h thời gian thực và đối soát
+      <tspan x="88" dy="24">bìa báo cáo qua Ollama cục bộ.</tspan>
+    </text>
+  </g>
+
+  <g id="roadmap-card" data-pptx-bounds="656 268 560 384">
+    <rect x="656" y="268" width="560" height="384" rx="10" fill="#F8FAFC" stroke="#CBD5E1" stroke-width="1.2"/>
+    <rect x="656" y="268" width="560" height="44" rx="10" fill="#B45309"/>
+    <rect x="656" y="300" width="560" height="12" fill="#B45309"/>
+    <use data-icon="tabler-outline/sparkles" x="676" y="279" width="22" height="22" fill="#FFFFFF"/>
+    <text x="708" y="296" font-size="17.5" font-weight="700" fill="#FFFFFF">Hạn chế &amp; Hướng phát triển</text>
+
+    <text x="680" y="352" font-size="18" font-weight="700" fill="#0F172A">1. Thí điểm thực tế &amp; Kiểm thử tải</text>
+    <text x="680" y="380" font-size="17" fill="#475569">Chạy thực nghiệm 1 học kỳ tại Viện và
+      <tspan x="680" dy="24">đo tải đồng thời cao điểm bằng k6.</tspan>
+    </text>
+
+    <text x="680" y="444" font-size="18" font-weight="700" fill="#0F172A">2. Nâng cấp AI &amp; OCR tài liệu</text>
+    <text x="680" y="472" font-size="17" fill="#475569">Bổ sung OCR cho PDF scan ảnh và kho
+      <tspan x="680" dy="24">vector phát hiện trùng lặp tên đề tài.</tspan>
+    </text>
+
+    <text x="680" y="536" font-size="18" font-weight="700" fill="#0F172A">3. Tích hợp hạ tầng Nhà trường</text>
+    <text x="680" y="564" font-size="17" fill="#475569">Kết nối đăng nhập một lần (SSO) và
+      <tspan x="680" dy="24">chứng thư số pháp lý chính thức.</tspan>
+    </text>
+  </g>
+</svg>

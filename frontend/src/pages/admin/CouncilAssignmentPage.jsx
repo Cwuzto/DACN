@@ -929,27 +929,36 @@ function CouncilAssignmentPage({ forcedCouncilType }) {
                     );
                 }
                 const hasEnoughMembers = (record.members?.length || 0) === 3;
+                const isOutlineFinalized = Boolean(
+                    record.councilType === 'OUTLINE_REVIEW'
+                    && (record.isOutlineFinalized || (record.resultBatches || []).some((b) => b.status === 'PUBLISHED'))
+                );
+                const isRecordLocked = isSemesterCompleted || isOutlineFinalized;
+                const lockReason = isSemesterCompleted
+                    ? 'Đợt đồ án đã kết thúc (Chỉ đọc)'
+                    : 'Hội đồng đề cương đã duyệt & công bố kết quả (Đã khóa)';
+
                 return (
                     <div className="flex items-center justify-center gap-1.5 flex-wrap">
-                        <Tooltip title={isSemesterCompleted ? 'Đợt đồ án đã kết thúc (Chỉ đọc)' : 'Phân công 3 giảng viên vào hội đồng'}>
-                            <Button size="small" icon={<TeamOutlined />} onClick={() => showMemberModal(record)} disabled={isSemesterCompleted}>
+                        <Tooltip title={isRecordLocked ? lockReason : 'Phân công 3 giảng viên vào hội đồng'}>
+                            <Button size="small" icon={<TeamOutlined />} onClick={() => showMemberModal(record)} disabled={isRecordLocked}>
                                 Đổi thành viên HĐ
                             </Button>
                         </Tooltip>
-                        <Tooltip title={isSemesterCompleted ? 'Đợt đồ án đã kết thúc (Chỉ đọc)' : hasEnoughMembers ? 'Gán sinh viên vào hội đồng' : 'Cần đủ 3 giảng viên trước'}>
+                        <Tooltip title={isRecordLocked ? lockReason : hasEnoughMembers ? 'Gán sinh viên vào hội đồng' : 'Cần đủ 3 giảng viên trước'}>
                             <Button
                                 size="small"
                                 type="primary"
                                 icon={<LinkOutlined />}
                                 onClick={() => showAssignModal(record)}
-                                disabled={!hasEnoughMembers || isSemesterCompleted}
+                                disabled={!hasEnoughMembers || isRecordLocked}
                             >
                                 Gán SV
                             </Button>
                         </Tooltip>
                         <Button size="small" icon={<HistoryOutlined />} aria-label="Xem nhật ký hội đồng" onClick={() => showLogModal(record)} />
-                        <Tooltip title={isSemesterCompleted ? 'Đợt đồ án đã kết thúc (Chỉ đọc)' : 'Sửa thông tin hội đồng'}>
-                            <Button size="small" icon={<EditOutlined />} aria-label="Sửa thông tin hội đồng" onClick={() => showEditModal(record)} disabled={isSemesterCompleted} />
+                        <Tooltip title={isRecordLocked ? lockReason : 'Sửa thông tin hội đồng'}>
+                            <Button size="small" icon={<EditOutlined />} aria-label="Sửa thông tin hội đồng" onClick={() => showEditModal(record)} disabled={isRecordLocked} />
                         </Tooltip>
                         {record.councilType === 'OUTLINE_REVIEW' && (
                             <Tooltip title={isSemesterCompleted ? 'Đợt đồ án đã kết thúc' : 'Mở khóa kết quả (Reopen)'}>
@@ -972,8 +981,9 @@ function CouncilAssignmentPage({ forcedCouncilType }) {
                                 okText="Xóa"
                                 cancelText="Hủy"
                                 okButtonProps={{ danger: true }}
+                                disabled={record._count?.registrations > 0 || isRecordLocked}
                             >
-                                <Button size="small" danger icon={<DeleteOutlined />} aria-label="Xóa hội đồng" disabled={record._count?.registrations > 0} />
+                                <Button size="small" danger icon={<DeleteOutlined />} aria-label="Xóa hội đồng" disabled={record._count?.registrations > 0 || isRecordLocked} />
                             </Popconfirm>
                         )}
                     </div>

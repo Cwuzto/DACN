@@ -102,7 +102,7 @@ const login = async (req, res, next) => {
         const token = jwt.sign(
             tokenPayload,
             process.env.JWT_SECRET,
-            { expiresIn }
+            { algorithm: 'HS256', expiresIn }
         );
 
         // 7. Trả kết quả (không trả passwordHash)
@@ -166,7 +166,7 @@ const getMe = async (req, res, next) => {
         const token = jwt.sign(
             tokenPayload,
             process.env.JWT_SECRET,
-            { expiresIn }
+            { algorithm: 'HS256', expiresIn }
         );
 
         res.json({

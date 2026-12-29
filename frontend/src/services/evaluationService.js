@@ -423,6 +423,38 @@ const evaluationService = {
             throw wrapServiceError(error, 'Đã xảy ra lỗi khi tải nhật ký hoàn trả sổ điểm');
         }
     },
+
+    getDefenseMinutes: async (registrationId) => {
+        try {
+            return await api.get(`/evaluations/${registrationId}/defense-minutes`);
+        } catch (error) {
+            throw wrapServiceError(error, 'Không thể tải biên bản bảo vệ của sinh viên');
+        }
+    },
+
+    saveDefenseMinutes: async (registrationId, data = {}) => {
+        try {
+            return await api.put(`/evaluations/${registrationId}/defense-minutes`, data);
+        } catch (error) {
+            throw wrapServiceError(error, 'Không thể lưu biên bản bảo vệ');
+        }
+    },
+
+    approveDefenseMinutes: async (registrationId) => {
+        try {
+            return await api.post(`/evaluations/${registrationId}/defense-minutes/approve`);
+        } catch (error) {
+            throw wrapServiceError(error, 'Không thể ký duyệt biên bản bảo vệ');
+        }
+    },
+
+    returnDefenseMinutes: async (registrationId, data = {}) => {
+        try {
+            return await api.post(`/evaluations/${registrationId}/defense-minutes/return`, data);
+        } catch (error) {
+            throw wrapServiceError(error, 'Không thể trả lại biên bản bảo vệ');
+        }
+    },
 };
 
 export default evaluationService;

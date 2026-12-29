@@ -5,10 +5,10 @@ const {
     computeWeightedDefenseScore,
 } = require('../../src/utils/defenseScoreFormula');
 
-describe('defenseScoreFormula (20% GVHD BM04 + 80% Hội đồng)', () => {
-    test('uses fixed 20% advisor and 80% council weights', () => {
-        expect(ADVISOR_SCORE_WEIGHT).toBe(0.2);
-        expect(COUNCIL_SCORE_WEIGHT).toBe(0.8);
+describe('defenseScoreFormula (Trung bình cộng đều Hội đồng + GVHD)', () => {
+    test('uses default 1/4 advisor and 3/4 council weights for 3-member council', () => {
+        expect(ADVISOR_SCORE_WEIGHT).toBe(0.25);
+        expect(COUNCIL_SCORE_WEIGHT).toBe(0.75);
     });
 
     test('parseAndValidateAdvisorScore enforces required when APPROVE_FOR_DEFENSE', () => {
@@ -44,29 +44,34 @@ describe('defenseScoreFormula (20% GVHD BM04 + 80% Hội đồng)', () => {
         expect(parseAndValidateAdvisorScore('8.567', { required: true })).toEqual({ valid: true, value: 8.57 });
     });
 
-    test('computeWeightedDefenseScore computes 20% GVHD + 80% council average and rounds 1 decimal', () => {
+    test('computeWeightedDefenseScore computes equal average (sum(members) + advisor) / (N + 1) and rounds 1 decimal', () => {
+        // 3-member council + 1 advisor: (9.0 + 7.5 + 7.5 + 7.5) / 4 = 7.875 -> 7.9
         const res1 = computeWeightedDefenseScore({
             advisorScore: 9.0,
             memberScores: [7.5, 7.5, 7.5],
         });
         expect(res1.councilAverageScore).toBeCloseTo(7.5, 5);
         expect(res1.advisorScoreSnapshot).toBe(9.0);
-        expect(res1.rawAverageScore).toBeCloseTo(7.8, 5);
-        expect(res1.roundedFinalScore).toBe(7.8);
+        expect(res1.advisorWeight).toBeCloseTo(0.25, 5);
+        expect(res1.councilWeight).toBeCloseTo(0.75, 5);
+        expect(res1.rawAverageScore).toBeCloseTo(7.875, 5);
+        expect(res1.roundedFinalScore).toBe(7.9);
 
-        // 4-member council: advisor=8.0 (20% = 1.6), councilAvg=8.625 (80% = 6.9) -> raw=8.5, rounded=8.5
+        // 4-member council + 1 advisor: (8.0 + 8.5 + 9.0 + 8.5 + 8.5) / 5 = 42.5 / 5 = 8.5
         const res2 = computeWeightedDefenseScore({
             advisorScore: 8.0,
             memberScores: [8.5, 9.0, 8.5, 8.5],
         });
         expect(res2.councilAverageScore).toBeCloseTo(8.625, 5);
+        expect(res2.advisorWeight).toBeCloseTo(0.2, 5);
+        expect(res2.councilWeight).toBeCloseTo(0.8, 5);
         expect(res2.rawAverageScore).toBeCloseTo(8.5, 5);
         expect(res2.roundedFinalScore).toBe(8.5);
 
-        // Half-up rounding check: advisor=8.0 (1.6) + councilAvg=8.3125 (6.65) = 8.25 -> 8.3
+        // Half-up rounding check: (8.0 + 8.0 + 8.5 + 8.5) / 4 = 33.0 / 4 = 8.25 -> 8.3
         const res3 = computeWeightedDefenseScore({
             advisorScore: 8.0,
-            memberScores: [8.25, 8.375],
+            memberScores: [8.0, 8.5, 8.5],
         });
         expect(res3.rawAverageScore).toBeCloseTo(8.25, 5);
         expect(res3.roundedFinalScore).toBe(8.3);

@@ -31,7 +31,12 @@ const { createMockReq, createMockRes, createNext } = require('../helpers/http');
 describe('topicController.createTopic', () => {
     beforeEach(() => {
         jest.clearAllMocks();
-        prisma.semester.findUnique.mockResolvedValue({ id: 9 });
+        prisma.semester.findUnique.mockResolvedValue({
+            id: 9,
+            status: 'REGISTRATION',
+            startDate: new Date(Date.now() - 86400000),
+            registrationDeadline: new Date(Date.now() + 86400000),
+        });
         prisma.projectCatalog.findFirst.mockResolvedValue({ id: 1 });
         prisma.projectCatalog.findUnique.mockResolvedValue({ id: 1, isActive: true });
         prisma.topicRegistration.findFirst.mockResolvedValue(null);
@@ -72,6 +77,39 @@ describe('topicController.createTopic', () => {
             })
         );
         expect(res.status).toHaveBeenCalledWith(201);
+        expect(next).not.toHaveBeenCalled();
+    });
+
+    test('rejects lecturer create when semester is not in registration phase', async () => {
+        prisma.semester.findUnique.mockResolvedValue({
+            id: 9,
+            status: 'ONGOING',
+            startDate: new Date(Date.now() - 10 * 86400000),
+            registrationDeadline: new Date(Date.now() - 86400000),
+        });
+
+        const req = createMockReq({
+            user: { id: 77, role: 'LECTURER' },
+            body: {
+                title: 'Do an ngoai giai doan dang ky',
+                semesterId: 9,
+                status: 'APPROVED',
+                projectCatalogId: 1,
+            },
+        });
+        const res = createMockRes();
+        const next = createNext();
+
+        await topicController.createTopic(req, res, next);
+
+        expect(res.status).toHaveBeenCalledWith(400);
+        expect(res.json).toHaveBeenCalledWith(
+            expect.objectContaining({
+                success: false,
+                code: 'NOT_IN_REGISTRATION_PHASE',
+            })
+        );
+        expect(prisma.topic.create).not.toHaveBeenCalled();
         expect(next).not.toHaveBeenCalled();
     });
 

@@ -605,7 +605,7 @@ export default function RubricQuickScore({
                                                         <div style={{ flex: '1 1 200px', minWidth: 0 }}>
                                                             <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
                                                                 <div className="rubric-name" style={{ color: '#0F172A', fontWeight: 700 }}>{criterionLabel}</div>
-                                                                {isCompact && (
+                                                                {isCompact && (c.cloCode || c.description) && (
                                                                     <Button
                                                                         type="text"
                                                                         size="small"
@@ -692,10 +692,8 @@ export default function RubricQuickScore({
                                                     >
                                                         {RUBRIC_LEVELS.map((lvl) => {
                                                             const isSelected = activeLevel === lvl.code;
-                                                            const band = resolvedPolicy[lvl.code];
                                                             const range = max > 0 ? getLevelScoreRange(max, lvl.code, resolvedPolicy) : { minScore: 0, maxScore: 0 };
                                                             const rangeText = `${range.minScore.toFixed(2)}–${range.maxScore.toFixed(2)}đ`;
-                                                            const levelDesc = c[lvl.descKey] || c[lvl.legacyDescKey] || '';
                                                             const shortCompactLabel = lvl.code === 'average' ? 'TB' : lvl.label;
 
                                                             return (
@@ -778,9 +776,6 @@ export default function RubricQuickScore({
                                                                                     {rangeText}
                                                                                 </span>
                                                                             </div>
-                                                                            <div style={{ fontSize: 11, color: '#334155', lineHeight: 1.38, wordBreak: 'break-word' }}>
-                                                                                {levelDesc || `${band.minPercent}%–${band.maxPercent}%`}
-                                                                            </div>
                                                                         </>
                                                                     )}
                                                                 </label>
@@ -788,8 +783,8 @@ export default function RubricQuickScore({
                                                         })}
                                                     </div>
 
-                                                    {/* Expandable level descriptions in compact mode */}
-                                                    {isCompact && isInfoExpanded && (
+                                                    {/* Expandable criterion info in compact mode */}
+                                                    {isCompact && isInfoExpanded && (c.cloCode || c.description) && (
                                                         <div
                                                             data-testid={`criterion-info-${c.code}`}
                                                             style={{
@@ -809,25 +804,10 @@ export default function RubricQuickScore({
                                                                 </Tag>
                                                             )}
                                                             {c.description && (
-                                                                <div style={{ fontWeight: 600, color: '#0F172A', marginBottom: 4 }}>
+                                                                <div style={{ fontWeight: 600, color: '#0F172A' }}>
                                                                     {c.description}
                                                                 </div>
                                                             )}
-                                                            <div style={{ display: 'grid', gap: 3 }}>
-                                                                {RUBRIC_LEVELS.map((lvl) => {
-                                                                    const band = resolvedPolicy[lvl.code];
-                                                                    const range = max > 0 ? getLevelScoreRange(max, lvl.code, resolvedPolicy) : { minScore: 0, maxScore: 0 };
-                                                                    const levelDesc = c[lvl.descKey] || c[lvl.legacyDescKey] || `${band.minPercent}%–${band.maxPercent}%`;
-                                                                    return (
-                                                                        <div key={lvl.code}>
-                                                                            <strong style={{ color: lvl.accentColor }}>
-                                                                                {lvl.label} ({range.minScore.toFixed(2)}–{range.maxScore.toFixed(2)}đ):
-                                                                            </strong>{' '}
-                                                                            <span>{levelDesc}</span>
-                                                                        </div>
-                                                                    );
-                                                                })}
-                                                            </div>
                                                         </div>
                                                     )}
 

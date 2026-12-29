@@ -1,3 +1,5 @@
+const crypto = require('crypto');
+
 /**
  * Security Headers and In-Memory Rate Limiters for internet-exposed Backend.
  * Designed to work cleanly behind Cloudflare Named Tunnel (`trust proxy`).
@@ -30,6 +32,7 @@ function createRateLimiter({
     message = 'Quá nhiều yêu cầu từ thiết bị của bạn. Vui lòng thử lại sau.',
     errorCode = 'RATE_LIMIT_EXCEEDED',
     skip = () => process.env.NODE_ENV === 'test',
+    skipSuccessfulRequests = false,
 } = {}) {
     const buckets = new Map();
 
@@ -118,6 +121,14 @@ function createRateLimiter({
             });
         }
 
+        if (skipSuccessfulRequests && typeof res.on === 'function') {
+            res.on('finish', () => {
+                if (res.statusCode < 400 && entry.count > 0) {
+                    entry.count -= 1;
+                }
+            });
+        }
+
         return next();
     };
 
@@ -128,6 +139,13 @@ function createRateLimiter({
 const apiRateLimiter = createRateLimiter({
     windowMs: 60 * 1000,
     max: parseInt(process.env.API_RATE_LIMIT_MAX, 10) || 300,
+    keyGenerator: (req) => {
+        const auth = typeof req.headers?.authorization === 'string' ? req.headers.authorization.trim() : '';
+        if (auth.startsWith('Bearer ') && auth.length > 16) {
+            return `auth:${crypto.createHash('sha256').update(auth).digest('hex').slice(0, 16)}`;
+        }
+        return `ip:${getClientIp(req)}`;
+    },
     message: 'Bạn đang gửi quá nhiều yêu cầu. Vui lòng chậm lại trong giây lát.',
 });
 
@@ -145,8 +163,9 @@ const loginRateLimiter = createRateLimiter({
 
 const loginIpRateLimiter = createRateLimiter({
     windowMs: 15 * 60 * 1000,
-    max: parseInt(process.env.LOGIN_IP_RATE_LIMIT_MAX, 10) || 30,
+    max: parseInt(process.env.LOGIN_IP_RATE_LIMIT_MAX, 10) || 60,
     keyGenerator: (req) => `ip:${getClientIp(req)}`,
+    skipSuccessfulRequests: true,
     message: 'Quá nhiều lần thử đăng nhập từ địa chỉ IP của bạn. Vui lòng thử lại sau 15 phút.',
     errorCode: 'LOGIN_IP_RATE_LIMITED',
 });

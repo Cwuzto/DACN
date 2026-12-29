@@ -59,7 +59,9 @@ export default function BM05PrintSheet({ registration = {}, summaryRecord = null
             : defenseResult.rawAverageScore != null
                 ? Number(defenseResult.rawAverageScore)
                 : (advisorScoreRaw != null && councilAverageNum != null
-                    ? (0.2 * Number(advisorScoreRaw) + 0.8 * Number(councilAverageNum))
+                    ? (scoresList.length > 0
+                        ? ((scoresList.reduce((acc, v) => acc + v, 0) + Number(advisorScoreRaw)) / (scoresList.length + 1))
+                        : ((Number(advisorScoreRaw) + 3 * Number(councilAverageNum)) / 4))
                     : councilAverageNum)
     );
 
@@ -101,10 +103,13 @@ export default function BM05PrintSheet({ registration = {}, summaryRecord = null
     const studentMajor = student.studentProfile?.major || student.department || topic.major || '—';
     const topicTitle = sr.topicTitle || registration.adjustedTitle || topic.title || '—';
     const mentorName = sr.mentorName || mentor.fullName || '—';
-    const commentsText = sr.comments || registration.comments || defenseResult.comments || 'Chưa có nhận xét tổng hợp.';
+    const minutes = sr.defenseMinutes || defenseResult.defenseMinutes || null;
+    const qaItems = Array.isArray(minutes?.qaItems) ? minutes.qaItems : [];
+    const commentsText = minutes?.councilComments || sr.comments || registration.comments || defenseResult.comments || 'Chưa có nhận xét tổng hợp.';
+    const revisionRequirements = minutes?.revisionRequirements || '';
 
-    const secretarySigned = Boolean(sr.secretarySignedAt);
-    const chairmanSigned = Boolean(sr.chairmanSignedAt);
+    const secretarySigned = Boolean(sr.secretarySignedAt || minutes?.secretaryConfirmedAt);
+    const chairmanSigned = Boolean(sr.chairmanSignedAt || minutes?.chairApprovedAt);
 
     const currentDate = new Date();
     const day = String(currentDate.getDate()).padStart(2, '0');
@@ -135,7 +140,7 @@ export default function BM05PrintSheet({ registration = {}, summaryRecord = null
                 <h1 className="font-bold text-[13.5pt] uppercase tracking-normal mb-1">
                     BIÊN BẢN TỔNG HỢP KẾT QUẢ ĐÁNH GIÁ ĐỒ ÁN / KHÓA LUẬN TỐT NGHIỆP
                 </h1>
-                <p className="text-[10pt] italic text-slate-700">(Mẫu BM05 - Tổng hợp điểm &amp; kết luận hội đồng)</p>
+                <p className="text-[10pt] italic text-slate-700">(Tổng hợp điểm &amp; kết luận Hội đồng bảo vệ)</p>
             </div>
 
             {/* Section I: Thông tin hội đồng */}
@@ -220,17 +225,17 @@ export default function BM05PrintSheet({ registration = {}, summaryRecord = null
                     {!isAbsent && (advisorScoreRaw !== null || councilAverageNum !== null) && (
                         <>
                             <div className="flex justify-between items-center border-b border-slate-200 pb-1">
-                                <span>Điểm Giảng viên hướng dẫn trên phiếu BM04 (Trọng số 20%):</span>
+                                <span>Điểm Giảng viên hướng dẫn trên phiếu BM04:</span>
                                 <span className="font-bold">{advisorScoreDisplay} / 10</span>
                             </div>
                             <div className="flex justify-between items-center border-b border-slate-200 pb-1">
-                                <span>Điểm trung bình Hội đồng bảo vệ (Trọng số 80%):</span>
+                                <span>Điểm trung bình Hội đồng bảo vệ:</span>
                                 <span className="font-bold">{councilAverageDisplay} / 10</span>
                             </div>
                         </>
                     )}
                     <div className="flex justify-between items-center border-b border-slate-200 pb-1">
-                        <span>Điểm tổng hợp chưa làm tròn (20% GVHD + 80% Hội đồng):</span>
+                        <span>Điểm tổng hợp chưa làm tròn (Trung bình cộng Hội đồng & GVHD):</span>
                         <span className="font-bold">{isAbsent ? '—' : `${rawAverage} / 10`}</span>
                     </div>
                     <div className="flex justify-between items-center border-b border-slate-200 pb-1">
@@ -250,14 +255,50 @@ export default function BM05PrintSheet({ registration = {}, summaryRecord = null
                 </div>
             </div>
 
-            {/* Section IV: Ý kiến nhận xét */}
+            {/* Section IV: Diễn biến hỏi - đáp */}
+            {qaItems.length > 0 && (
+                <div className="mb-3 text-[10.5pt] leading-relaxed pl-1 page-break-avoid">
+                    <p className="font-bold text-[11.5pt] uppercase border-b border-slate-300 pb-0.5 mb-1.5">
+                        IV. DIỄN BIẾN HỎI - ĐÁP CỦA HỘI ĐỒNG &amp; SINH VIÊN
+                    </p>
+                    <div className="space-y-2 pl-2">
+                        {qaItems.map((item, idx) => (
+                            <div key={idx} className="border-l-2 border-slate-300 pl-2.5">
+                                <p>
+                                    <strong>Câu hỏi {idx + 1}{item.asker ? ` (${item.asker})` : ''}:</strong>{' '}
+                                    {item.question || '—'}
+                                </p>
+                                <p className="text-slate-700">
+                                    <strong>Trả lời của sinh viên:</strong>{' '}
+                                    {item.answerSummary || '—'}
+                                </p>
+                            </div>
+                        ))}
+                    </div>
+                </div>
+            )}
+
+            {/* Section V: Ý kiến nhận xét */}
             <div className="mb-4 text-[10.5pt] leading-relaxed pl-1 page-break-avoid">
                 <p className="font-bold text-[11.5pt] uppercase border-b border-slate-300 pb-0.5 mb-1">
-                    IV. Ý KIẾN NHẬN XÉT &amp; NỘI DUNG CẦN CHỈNH SỬA
+                    {qaItems.length > 0 ? 'V.' : 'IV.'} Ý KIẾN NHẬN XÉT &amp; NỘI DUNG CẦN CHỈNH SỬA
                 </p>
-                <p className="italic text-slate-700 pl-2">
+                <p className="italic text-slate-700 pl-2 whitespace-pre-line">
                     {commentsText}
                 </p>
+                {revisionRequirements && (
+                    <div className="mt-2 pl-2">
+                        <p className="font-semibold text-slate-800">Yêu cầu chỉnh sửa sau bảo vệ:</p>
+                        <p className="text-slate-700 whitespace-pre-line">{revisionRequirements}</p>
+                        {minutes?.revisionWindowStart && minutes?.revisionWindowEnd && (
+                            <p className="text-[10pt] text-slate-600 mt-1">
+                                <strong>Thời hạn thực hiện (7 ngày):</strong> từ 00:00 ngày{' '}
+                                {new Date(minutes.revisionWindowStart).toLocaleDateString('vi-VN')} đến 23:59 ngày{' '}
+                                {new Date(minutes.revisionWindowEnd).toLocaleDateString('vi-VN')}.
+                            </p>
+                        )}
+                    </div>
+                )}
             </div>
 
             {/* Section V: Khối chữ ký Thư ký & Chủ tịch */}

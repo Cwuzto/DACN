@@ -442,6 +442,31 @@ const setUserGroups = async (userId, groupIds, actor) => {
       });
     }
 
+    if (actorIsProgramDirector && !hasTechnicalAuthority) {
+      const isAppointingNewDepartmentDirector =
+        addedGroupCodes.includes('GIAM_DOC_CHUONG_TRINH')
+        && !currentGroupCodes.includes('GIAM_DOC_CHUONG_TRINH')
+        && removedGroupCodes.every((c) => c === 'GVHD');
+      const actorDept = normalizeLecturerDepartment(actor?.department);
+      const targetDept = normalizeLecturerDepartment(targetUser.department);
+      if (!isAppointingNewDepartmentDirector && (!actorDept || !targetDept || actorDept !== targetDept)) {
+        const error = new Error(
+          'Giám đốc chương trình chỉ được phép quản lý nhóm quyền học thuật cho giảng viên thuộc cùng bộ môn.',
+        );
+        error.statusCode = 403;
+        error.code = 'DEPARTMENT_SCOPE_FORBIDDEN';
+        throw error;
+      }
+      if (addedGroupCodes.includes('THU_KY') || removedGroupCodes.includes('THU_KY')) {
+        const error = new Error(
+          'Giám đốc chương trình bộ môn không có thẩm quyền gán hoặc gỡ nhóm Thư ký (phạm vi toàn Viện).',
+        );
+        error.statusCode = 403;
+        error.code = 'INSTITUTE_SECRETARY_SCOPE_FORBIDDEN';
+        throw error;
+      }
+    }
+
     await tx.userPermissionGroup.deleteMany({ where: { userId: userIdInt } });
     if (groupIdsInt.length) {
       await tx.userPermissionGroup.createMany({

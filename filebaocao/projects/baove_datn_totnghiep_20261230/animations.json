@@ -1,0 +1,78 @@
+{
+  "version": 1,
+  "defaults": {
+    "transition": {
+      "effect": "fade",
+      "duration": 0.4
+    }
+  },
+  "slides": {
+    "01_problem_statement": {
+      "groups": {
+        "slide-header": { "effect": "entrance_fade", "order": 1, "duration": 0.25 },
+        "pain-card-1": { "effect": "entrance_fade", "order": 2, "duration": 0.25 },
+        "pain-card-2": { "effect": "entrance_fade", "order": 3, "duration": 0.25 },
+        "pain-card-3": { "effect": "entrance_fade", "order": 4, "duration": 0.25 },
+        "pain-card-4": { "effect": "entrance_fade", "order": 5, "duration": 0.25 },
+        "comparison-table": { "effect": "entrance_fade", "order": 6, "duration": 0.3 }
+      }
+    },
+    "02_solution_workflow": {
+      "groups": {
+        "slide-header": { "effect": "entrance_fade", "order": 1, "duration": 0.25 },
+        "stage-1": { "effect": "entrance_fade", "order": 2, "duration": 0.2 },
+        "stage-2": { "effect": "entrance_fade", "order": 3, "duration": 0.2 },
+        "stage-3": { "effect": "entrance_fade", "order": 4, "duration": 0.2 },
+        "stage-connector": { "effect": "entrance_fade", "order": 5, "duration": 0.2 },
+        "stage-4": { "effect": "entrance_fade", "order": 6, "duration": 0.2 },
+        "stage-5": { "effect": "entrance_fade", "order": 7, "duration": 0.2 },
+        "stage-6": { "effect": "entrance_fade", "order": 8, "duration": 0.2 },
+        "pillar-1": { "effect": "entrance_fade", "order": 9, "duration": 0.2 },
+        "pillar-2": { "effect": "entrance_fade", "order": 10, "duration": 0.2 },
+        "pillar-3": { "effect": "entrance_fade", "order": 11, "duration": 0.2 }
+      }
+    },
+    "03_architecture_tech": {
+      "groups": {
+        "slide-header": { "effect": "entrance_fade", "order": 1, "duration": 0.25 },
+        "arch-diagram": { "effect": "entrance_fade", "order": 2, "duration": 0.3 },
+        "tech-fe": { "effect": "entrance_fade", "order": 3, "duration": 0.2 },
+        "tech-be": { "effect": "entrance_fade", "order": 4, "duration": 0.2 },
+        "tech-db": { "effect": "entrance_fade", "order": 5, "duration": 0.2 },
+        "tech-ai": { "effect": "entrance_fade", "order": 6, "duration": 0.2 }
+      }
+    },
+    "04_product_student_lecturer": {
+      "groups": {
+        "slide-header": { "effect": "entrance_fade", "order": 1, "duration": 0.25 },
+        "col-student": { "effect": "entrance_fade", "order": 2, "duration": 0.3 },
+        "col-lecturer": { "effect": "entrance_fade", "order": 3, "duration": 0.3 }
+      }
+    },
+    "05_product_admin_ai": {
+      "groups": {
+        "slide-header": { "effect": "entrance_fade", "order": 1, "duration": 0.25 },
+        "col-admin": { "effect": "entrance_fade", "order": 2, "duration": 0.3 },
+        "col-ai": { "effect": "entrance_fade", "order": 3, "duration": 0.3 }
+      }
+    },
+    "06_results_roadmap": {
+      "groups": {
+        "slide-header": { "effect": "entrance_fade", "order": 1, "duration": 0.25 },
+        "results-card": { "effect": "entrance_fade", "order": 2, "duration": 0.3 },
+        "roadmap-card": { "effect": "entrance_fade", "order": 3, "duration": 0.3 }
+      }
+    },
+    "07_live_demo": {
+      "groups": {
+        "slide-header": { "effect": "entrance_fade", "order": 1, "duration": 0.25 },
+        "demo-step-1": { "effect": "entrance_fade", "order": 2, "duration": 0.2 },
+        "demo-step-2": { "effect": "entrance_fade", "order": 3, "duration": 0.2 },
+        "demo-step-3": { "effect": "entrance_fade", "order": 4, "duration": 0.2 },
+        "demo-step-4": { "effect": "entrance_fade", "order": 5, "duration": 0.2 },
+        "closing-banner": { "effect": "entrance_fade", "order": 6, "duration": 0.25 },
+        "homepage-preview": { "effect": "entrance_fade", "order": 7, "duration": 0.3 }
+      }
+    }
+  }
+}

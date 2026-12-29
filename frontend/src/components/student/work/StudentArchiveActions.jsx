@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { getSafeAttachmentUrl } from '../../../utils/portalSafety';
 import {
     Button,
     Modal,
@@ -668,8 +669,8 @@ export default function StudentArchiveActions({
                                 )}
                             </Descriptions.Item>
                             <Descriptions.Item label="Mã nguồn đề tài">
-                                {resolvedArchive.sourceCodeUrl ? (
-                                    <a href={resolvedArchive.sourceCodeUrl} target="_blank" rel="noopener noreferrer">
+                                {getSafeAttachmentUrl(resolvedArchive.sourceCodeUrl) ? (
+                                    <a href={getSafeAttachmentUrl(resolvedArchive.sourceCodeUrl)} target="_blank" rel="noopener noreferrer">
                                         {resolvedArchive.sourceCodeUrl}
                                     </a>
                                 ) : (
@@ -677,8 +678,8 @@ export default function StudentArchiveActions({
                                 )}
                             </Descriptions.Item>
                             <Descriptions.Item label="Video demo">
-                                {resolvedArchive.demoVideoUrl ? (
-                                    <a href={resolvedArchive.demoVideoUrl} target="_blank" rel="noopener noreferrer">
+                                {getSafeAttachmentUrl(resolvedArchive.demoVideoUrl) ? (
+                                    <a href={getSafeAttachmentUrl(resolvedArchive.demoVideoUrl)} target="_blank" rel="noopener noreferrer">
                                         {resolvedArchive.demoVideoUrl}
                                     </a>
                                 ) : (

@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import { getSafeAttachmentUrl } from '../../../utils/portalSafety';
 import {
     Table,
     Select,
@@ -39,6 +40,7 @@ import useAuthStore from '../../../stores/authStore';
 import { queryKeys } from '../../../query/queryKeys';
 import { useCouncilDetail, useCouncilMutation } from '../../../queries/councilQueries';
 import QueryPanel from '../../../components/common/QueryPanel';
+import CouncilMinutesModal from '../../../components/council/CouncilMinutesModal';
 import useMobileViewport from '../../../hooks/useMobileViewport';
 
 const INITIAL_OUTCOME_OPTIONS = [
@@ -103,6 +105,7 @@ export default function OutlineCouncilGradingCard({ council, onRefreshParent }) 
     const [reviewTarget, setReviewTarget] = useState(null);
     const [reviewDecision, setReviewDecision] = useState('APPROVE');
     const [reviewFeedback, setReviewFeedback] = useState('');
+    const [minutesModalOpen, setMinutesModalOpen] = useState(false);
 
     const fetchDetail = useCallback(() => {
         if (!council?.id) return;
@@ -459,6 +462,13 @@ export default function OutlineCouncilGradingCard({ council, onRefreshParent }) 
                     >
                         Tải lại
                     </Button>
+                    <Button
+                        size="small"
+                        icon={<FileTextOutlined />}
+                        onClick={() => setMinutesModalOpen(true)}
+                    >
+                        Biên bản họp HĐ
+                    </Button>
 
                     {/* Chairman Actions */}
                     {isChairman && (
@@ -559,11 +569,11 @@ export default function OutlineCouncilGradingCard({ council, onRefreshParent }) 
                             <strong>{dayjs(effectiveCouncil.defenseDate).format('DD/MM/YYYY HH:mm')}</strong> · Hình
                             thức: <strong>{effectiveCouncil.meetingMode === 'MICROSOFT_TEAMS' ? 'Trực tuyến (MS Teams)' : 'Trực tiếp'}</strong>
                             {effectiveCouncil.location && ` · Phòng: ${effectiveCouncil.location}`}
-                            {effectiveCouncil.meetingUrl && (
+                            {getSafeAttachmentUrl(effectiveCouncil?.meetingUrl) && (
                                 <a
-                                    href={effectiveCouncil.meetingUrl}
+                                    href={getSafeAttachmentUrl(effectiveCouncil.meetingUrl)}
                                     target="_blank"
-                                    rel="noreferrer"
+                                    rel="noopener noreferrer"
                                     className="ml-2 inline-flex items-center gap-1 text-teal-600 underline font-semibold"
                                 >
                                     <LinkOutlined aria-hidden="true" />
@@ -1145,6 +1155,13 @@ export default function OutlineCouncilGradingCard({ council, onRefreshParent }) 
                     </div>
                 )}
             </Drawer>
+
+            <CouncilMinutesModal
+                open={minutesModalOpen}
+                onClose={() => setMinutesModalOpen(false)}
+                councilId={council?.id}
+                onChanged={fetchDetail}
+            />
         </div>
     );
 }

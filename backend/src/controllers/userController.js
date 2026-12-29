@@ -16,6 +16,7 @@ const { buildAcademicLecturerWhere, EXCLUDE_SECRETARY_WHERE } = require('../auth
 const { hasAnyCapability } = require('../auth/capabilityResolver');
 const { PERMISSIONS } = require('../constants/permissions');
 const { assertUniqueProgramDirectorPerDepartment } = require('../services/permissionService');
+const { auditLog } = require('../services/auditLogService');
 
 const hasAcademicAdminAuthority = (actor) => {
     if (hasAnyCapability(actor, PERMISSIONS.PERMISSION_ASSIGN_ACADEMIC)) {
@@ -40,6 +41,13 @@ const hasAcademicAdminAuthority = (actor) => {
 const targetBelongsToProgramDirector = (user) =>
     Array.isArray(user?.permissionGroups) &&
     user.permissionGroups.some((pg) => (pg?.permissionGroup?.code || pg?.code) === 'GIAM_DOC_CHUONG_TRINH');
+
+const targetBelongsToProtectedAcademicGroup = (user) =>
+    Array.isArray(user?.permissionGroups) &&
+    user.permissionGroups.some((pg) => {
+        const code = pg?.permissionGroup?.code || pg?.code;
+        return code === 'GIAM_DOC_CHUONG_TRINH' || code === 'THU_KY';
+    });
 
 const generateUserCode = async (role) => {
     let prefix = 'US';
@@ -463,6 +471,26 @@ const createUser = async (req, res, next) => {
         }
 
         const isSecretaryCreation = role === 'SECRETARY';
+        if (isSecretaryCreation && !hasAcademicAdminAuthority(req.user)) {
+            const activeSecretaryCount = await prisma.user.count({
+                where: {
+                    isActive: true,
+                    permissionGroups: {
+                        some: {
+                            permissionGroup: { code: 'THU_KY' },
+                        },
+                    },
+                },
+            });
+            if (activeSecretaryCount > 0) {
+                return res.status(403).json({
+                    success: false,
+                    code: 'ACADEMIC_AUTHORITY_REQUIRED',
+                    error: 'ACADEMIC_AUTHORITY_REQUIRED',
+                    message: 'Quản trị viên kỹ thuật không có thẩm quyền tạo tài khoản Thư ký khi hệ thống đã có Thư ký hoạt động.',
+                });
+            }
+        }
         const dbRole = isSecretaryCreation ? 'LECTURER' : role;
 
         let normalizedExpertise = [];
@@ -550,7 +578,7 @@ const createUser = async (req, res, next) => {
             const defaultGroupCode = isSecretaryCreation
                 ? 'THU_KY'
                 : role === 'LECTURER'
-                    ? 'GVHD'
+                    ? (hasAcademicAdminAuthority(req.user) ? 'GVHD' : null)
                     : role === 'ADMIN'
                         ? 'QUAN_TRI_VIEN'
                         : null;
@@ -602,12 +630,39 @@ const updateUser = async (req, res, next) => {
             return res.status(404).json({ success: false, message: 'Không tìm thấy người dùng.' });
         }
 
-        if (targetBelongsToProgramDirector(existing) && !hasAnyCapability(req.user, PERMISSIONS.PERMISSION_ASSIGN_ACADEMIC)) {
+        if (targetBelongsToProtectedAcademicGroup(existing) && !hasAcademicAdminAuthority(req.user)) {
             return res.status(403).json({
                 success: false,
                 code: 'FORBIDDEN_ACADEMIC_PROTECTED',
                 error: 'FORBIDDEN_ACADEMIC_PROTECTED',
-                message: 'Không có thẩm quyền chỉnh sửa tài khoản Giám đốc chương trình.',
+                message: 'Không có thẩm quyền chỉnh sửa tài khoản thuộc nhóm học vụ được bảo vệ (Giám đốc chương trình / Thư ký).',
+            });
+        }
+
+        if (
+            existing.role === 'ADMIN' &&
+            existing.id !== req.user?.id &&
+            !hasAnyCapability(req.user, PERMISSIONS.PERMISSION_GROUP_MANAGE) &&
+            !hasAcademicAdminAuthority(req.user)
+        ) {
+            return res.status(403).json({
+                success: false,
+                code: 'FORBIDDEN',
+                error: 'FORBIDDEN',
+                message: 'Không có thẩm quyền chỉnh sửa tài khoản Quản trị viên khác.',
+            });
+        }
+
+        if (
+            existing.role === 'STUDENT' &&
+            role === 'LECTURER' &&
+            !hasAcademicAdminAuthority(req.user)
+        ) {
+            return res.status(403).json({
+                success: false,
+                code: 'ACADEMIC_AUTHORITY_REQUIRED',
+                error: 'ACADEMIC_AUTHORITY_REQUIRED',
+                message: 'Quản trị viên kỹ thuật không có thẩm quyền chuyển sinh viên thành giảng viên học thuật.',
             });
         }
 
@@ -1062,11 +1117,19 @@ const toggleActive = async (req, res, next) => {
             return res.status(400).json({ success: false, message: 'Bạn không thể khóa chính tài khoản của mình.' });
         }
 
-        if (targetBelongsToProgramDirector(existing) && !hasAnyCapability(req.user, PERMISSIONS.PERMISSION_ASSIGN_ACADEMIC)) {
+        if (targetBelongsToProtectedAcademicGroup(existing) && !hasAcademicAdminAuthority(req.user)) {
             return res.status(403).json({
                 success: false,
                 code: 'FORBIDDEN_ACADEMIC_PROTECTED',
-                message: 'Không có thẩm quyền khóa hoặc mở khóa tài khoản Giám đốc chương trình.',
+                message: 'Không có thẩm quyền khóa hoặc mở khóa tài khoản thuộc nhóm học vụ được bảo vệ.',
+            });
+        }
+
+        if (existing.role === 'ADMIN' && existing.id !== req.user?.id && !hasAnyCapability(req.user, PERMISSIONS.PERMISSION_GROUP_MANAGE)) {
+            return res.status(403).json({
+                success: false,
+                code: 'FORBIDDEN',
+                message: 'Không có thẩm quyền khóa hoặc mở khóa tài khoản Quản trị viên khác.',
             });
         }
 
@@ -1137,11 +1200,19 @@ const deleteUser = async (req, res, next) => {
             return res.status(400).json({ success: false, message: 'Bạn không thể xóa chính tài khoản của mình.' });
         }
 
-        if (targetBelongsToProgramDirector(existing) && !hasAnyCapability(req.user, PERMISSIONS.PERMISSION_ASSIGN_ACADEMIC)) {
+        if (targetBelongsToProtectedAcademicGroup(existing) && !hasAcademicAdminAuthority(req.user)) {
             return res.status(403).json({
                 success: false,
                 code: 'FORBIDDEN_ACADEMIC_PROTECTED',
-                message: 'Không có thẩm quyền xóa tài khoản Giám đốc chương trình.',
+                message: 'Không có thẩm quyền xóa tài khoản thuộc nhóm học vụ được bảo vệ.',
+            });
+        }
+
+        if (existing.role === 'ADMIN' && existing.id !== req.user?.id && !hasAnyCapability(req.user, PERMISSIONS.PERMISSION_GROUP_MANAGE)) {
+            return res.status(403).json({
+                success: false,
+                code: 'FORBIDDEN',
+                message: 'Không có thẩm quyền xóa tài khoản Quản trị viên khác.',
             });
         }
 
@@ -1182,11 +1253,19 @@ const resetPassword = async (req, res, next) => {
             return res.status(404).json({ success: false, message: 'Không tìm thấy người dùng.' });
         }
 
-        if (targetBelongsToProgramDirector(existing) && !hasAnyCapability(req.user, PERMISSIONS.PERMISSION_ASSIGN_ACADEMIC)) {
+        if (targetBelongsToProtectedAcademicGroup(existing) && !hasAcademicAdminAuthority(req.user)) {
             return res.status(403).json({
                 success: false,
                 code: 'FORBIDDEN_ACADEMIC_PROTECTED',
-                message: 'Không có thẩm quyền đặt lại mật khẩu tài khoản Giám đốc chương trình.',
+                message: 'Không có thẩm quyền đặt lại mật khẩu tài khoản thuộc nhóm học vụ được bảo vệ.',
+            });
+        }
+
+        if (existing.role === 'ADMIN' && existing.id !== req.user?.id && !hasAnyCapability(req.user, PERMISSIONS.PERMISSION_GROUP_MANAGE)) {
+            return res.status(403).json({
+                success: false,
+                code: 'FORBIDDEN',
+                message: 'Không có thẩm quyền đặt lại mật khẩu tài khoản Quản trị viên khác.',
             });
         }
 
@@ -1881,37 +1960,73 @@ const getPublicLecturers = async (req, res, next) => {
             ];
         }
 
-        const lecturers = await prisma.user.findMany({
-            where,
-            select: {
-                id: true,
-                fullName: true,
-                code: true,
-                academicTitle: true,
-                expertiseAreas: true,
-                department: true,
-                avatarUrl: true,
-                email: true,
-                mentoredTopics: {
-                    where: { status: 'APPROVED' },
-                    select: {
-                        id: true,
-                        title: true,
-                        description: true,
+        const [lecturers, currentSemester] = await Promise.all([
+            prisma.user.findMany({
+                where,
+                select: {
+                    id: true,
+                    fullName: true,
+                    code: true,
+                    academicTitle: true,
+                    expertiseAreas: true,
+                    department: true,
+                    avatarUrl: true,
+                    email: true,
+                    mentoredTopics: {
+                        where: { status: 'APPROVED' },
+                        select: {
+                            id: true,
+                            title: true,
+                            description: true,
+                        },
+                        take: 6,
                     },
-                    take: 6,
-                },
-                _count: {
-                    select: {
-                        mentoredTopics: true,
+                    _count: {
+                        select: {
+                            mentoredTopics: true,
+                        },
                     },
                 },
-            },
-            orderBy: [{ academicTitle: 'desc' }, { fullName: 'asc' }],
-        });
+                orderBy: [{ academicTitle: 'desc' }, { fullName: 'asc' }],
+            }),
+            prisma.semester.findFirst({
+                where: { status: { in: ['ONGOING', 'REGISTRATION', 'DEFENSE'] } },
+                orderBy: { startDate: 'desc' },
+                select: { id: true },
+            }).then((found) => found || prisma.semester.findFirst({
+                orderBy: { startDate: 'desc' },
+                select: { id: true },
+            })),
+        ]);
+
+        const mentoredCountByLecturerId = new Map();
+        if (currentSemester?.id) {
+            const activeRegistrations = await prisma.topicRegistration.findMany({
+                where: {
+                    semesterId: currentSemester.id,
+                    status: { notIn: ['REJECTED', 'WITHDRAWN', 'DROPPED'] },
+                },
+                select: {
+                    topic: {
+                        select: {
+                            mentorId: true,
+                        },
+                    },
+                },
+            });
+            for (const reg of activeRegistrations) {
+                const mId = reg.topic?.mentorId;
+                if (mId) {
+                    mentoredCountByLecturerId.set(mId, (mentoredCountByLecturerId.get(mId) || 0) + 1);
+                }
+            }
+        }
 
         const data = lecturers.map((lec) => ({
             ...lec,
+            activeMentoredCount: currentSemester?.id
+                ? (mentoredCountByLecturerId.get(lec.id) || 0)
+                : (lec._count?.mentoredTopics ?? 0),
             maxSlots: getMentorMaxSlots(lec.academicTitle),
         }));
 
@@ -2055,6 +2170,39 @@ const assignDepartmentProgramDirector = async (req, res, next) => {
                 (dir) => normalizeLecturerDepartment(dir.department) === canonicalDepartment
             );
 
+            const actorPerms = Array.isArray(req.user?.permissions) ? req.user.permissions : [];
+            const hasAcademicAuthority = actorPerms.includes(PERMISSIONS.PERMISSION_ASSIGN_ACADEMIC);
+            const hasGroupManage = actorPerms.includes(PERMISSIONS.PERMISSION_GROUP_MANAGE);
+            const actorGroupCodes = Array.isArray(req.user?.permissionGroupCodes)
+                ? req.user.permissionGroupCodes
+                : (req.user?.permissionGroups || [])
+                    .map((g) => g?.permissionGroup?.code || g?.code)
+                    .filter(Boolean);
+
+            if (!hasAcademicAuthority) {
+                if (!(hasGroupManage && previousDirectors.length === 0)) {
+                    const err = new Error('Chỉ người có thẩm quyền học thuật (PERMISSION_ASSIGN_ACADEMIC) mới được thay thế Giám đốc chương trình đang hoạt động.');
+                    err.statusCode = 403;
+                    err.code = 'FORBIDDEN_PROGRAM_DIRECTOR_REPLACEMENT';
+                    throw err;
+                }
+            }
+
+            if (actorGroupCodes.includes('GIAM_DOC_CHUONG_TRINH') && !hasGroupManage) {
+                if (normalizeLecturerDepartment(req.user?.department) !== canonicalDepartment) {
+                    const err = new Error(`Bạn không có quyền bổ nhiệm Giám đốc chương trình cho bộ môn ${canonicalDepartment}.`);
+                    err.statusCode = 403;
+                    err.code = 'DEPARTMENT_SCOPE_FORBIDDEN';
+                    throw err;
+                }
+                if (previousDirectors.some((d) => d.id !== req.user?.id)) {
+                    const err = new Error('Giám đốc chương trình không được phép bãi nhiệm Giám đốc chương trình khác.');
+                    err.statusCode = 403;
+                    err.code = 'CANNOT_MODIFY_PEER_PROGRAM_DIRECTOR';
+                    throw err;
+                }
+            }
+
             for (const prev of previousDirectors) {
                 await tx.userPermissionGroup.deleteMany({
                     where: {
@@ -2103,6 +2251,7 @@ const assignDepartmentProgramDirector = async (req, res, next) => {
             return {
                 department: canonicalDepartment,
                 previousDirector: previousDirectors[0] || null,
+                previousDirectorIds: previousDirectors.map((d) => d.id),
                 newDirector: {
                     id: targetLecturer.id,
                     code: targetLecturer.code,
@@ -2112,6 +2261,26 @@ const assignDepartmentProgramDirector = async (req, res, next) => {
                 },
             };
         });
+
+        for (const prevId of result.previousDirectorIds || []) {
+            try {
+                closeUserConnections(prevId, 4001, 'Program director role reassigned');
+            } catch (_) {
+                // ignore connection close errors
+            }
+        }
+        try {
+            await auditLog(
+                req.user.id,
+                'PROGRAM_DIRECTOR_ASSIGN',
+                'User',
+                lecturerId,
+                { department: canonicalDepartment, previousDirectorIds: result.previousDirectorIds || [] },
+                req.ip || null,
+            );
+        } catch (_) {
+            // ignore audit errors
+        }
 
         res.json({
             success: true,

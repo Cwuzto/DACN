@@ -174,6 +174,44 @@ function formatRole(role) {
   }
 }
 
+function formatCouncilRole(role) {
+  switch (role) {
+    case 'CHAIRMAN':
+      return 'Chủ tịch Hội đồng';
+    case 'SECRETARY':
+      return 'Thư ký Hội đồng';
+    case 'REVIEWER':
+      return 'Phản biện viên';
+    case 'MEMBER':
+      return 'Thành viên Hội đồng';
+    default:
+      return role || 'Thành viên Hội đồng';
+  }
+}
+
+function formatCouncilType(type) {
+  switch (type) {
+    case 'DEFENSE_COUNCIL':
+      return 'Hội đồng bảo vệ';
+    case 'OUTLINE_COUNCIL':
+    case 'OUTLINE_REVIEW':
+      return 'Hội đồng xét duyệt đề cương';
+    default:
+      return type || 'Hội đồng';
+  }
+}
+
+function formatDefenseShift(shift) {
+  switch (shift) {
+    case 'MORNING':
+      return 'Ca Sáng';
+    case 'AFTERNOON':
+      return 'Ca Chiều';
+    default:
+      return shift || null;
+  }
+}
+
 /**
  * Clear the in-memory institutional cache
  */
@@ -431,6 +469,36 @@ async function fetchPersonalContext(user, activeSemester) {
   }
 
   if (user.role === 'STUDENT') {
+    const studentInclude = {
+      topic: {
+        include: {
+          mentor: {
+            select: {
+              id: true,
+              fullName: true,
+              academicTitle: true,
+              email: true,
+              department: true,
+            },
+          },
+        },
+      },
+      defenseCouncil: {
+        select: { id: true, name: true, location: true, defenseDate: true },
+      },
+      council: {
+        select: { id: true, name: true, location: true, defenseDate: true },
+      },
+      defenseResult: {
+        select: {
+          finalScore: true,
+          roundedFinalScore: true,
+          scoreLocked: true,
+          defenseMinutes: true,
+        },
+      },
+    };
+
     let registration = null;
 
     if (activeSemester?.id) {
@@ -440,21 +508,7 @@ async function fetchPersonalContext(user, activeSemester) {
           semesterId: activeSemester.id,
         },
         orderBy: { createdAt: 'desc' },
-        include: {
-          topic: {
-            include: {
-              mentor: {
-                select: {
-                  id: true,
-                  fullName: true,
-                  academicTitle: true,
-                  email: true,
-                  department: true,
-                },
-              },
-            },
-          },
-        },
+        include: studentInclude,
       });
     }
 
@@ -464,21 +518,7 @@ async function fetchPersonalContext(user, activeSemester) {
           studentId: numericUserId,
         },
         orderBy: { createdAt: 'desc' },
-        include: {
-          topic: {
-            include: {
-              mentor: {
-                select: {
-                  id: true,
-                  fullName: true,
-                  academicTitle: true,
-                  email: true,
-                  department: true,
-                },
-              },
-            },
-          },
-        },
+        include: studentInclude,
       });
     }
 
@@ -488,6 +528,11 @@ async function fetchPersonalContext(user, activeSemester) {
         registration.bm01ApprovedTitleSnapshot ||
         registration.topic?.title ||
         null;
+      const effectiveDefenseCouncil = registration.defenseCouncil || registration.council || null;
+      const defenseMinutes = registration.defenseResult?.defenseMinutes && typeof registration.defenseResult.defenseMinutes === 'object'
+        ? registration.defenseResult.defenseMinutes
+        : null;
+      const revisionText = String(defenseMinutes?.revisionRequirements || '').trim();
 
       return {
         role: 'STUDENT',
@@ -506,6 +551,23 @@ async function fetchPersonalContext(user, activeSemester) {
               department: registration.topic.mentor.department,
             }
           : null,
+        defenseCouncil: effectiveDefenseCouncil
+          ? {
+              id: effectiveDefenseCouncil.id,
+              name: effectiveDefenseCouncil.name,
+              location: effectiveDefenseCouncil.location || null,
+              defenseDate: effectiveDefenseCouncil.defenseDate || null,
+              shift: registration.defenseSessionShift || null,
+              orderInShift: registration.defenseOrderInShift || null,
+            }
+          : null,
+        postDefenseRevision: revisionText
+          ? {
+              requirement: revisionText,
+              start: defenseMinutes?.revisionWindowStart || null,
+              end: defenseMinutes?.revisionWindowEnd || null,
+            }
+          : null,
       };
     }
 
@@ -514,6 +576,8 @@ async function fetchPersonalContext(user, activeSemester) {
       hasTopic: false,
       topicTitle: null,
       mentor: null,
+      defenseCouncil: null,
+      postDefenseRevision: null,
       status: null,
       message: 'Sinh viên chưa đăng ký hoặc chưa có đề tài trong hệ thống.',
     };
@@ -575,6 +639,128 @@ async function fetchPersonalContext(user, activeSemester) {
       });
     }
 
+    let councilMemberships = [];
+    if (prisma.councilMember?.findMany) {
+      try {
+        if (activeSemester?.id) {
+          councilMemberships = await prisma.councilMember.findMany({
+            where: {
+              lecturerId: numericUserId,
+              isActive: true,
+              council: { semesterId: activeSemester.id },
+            },
+            include: {
+              council: {
+                select: {
+                  id: true,
+                  name: true,
+                  councilType: true,
+                  location: true,
+                  defenseDate: true,
+                  scoreBookLocked: true,
+                },
+              },
+            },
+            orderBy: { id: 'asc' },
+          });
+        }
+        if (!councilMemberships || councilMemberships.length === 0) {
+          councilMemberships = await prisma.councilMember.findMany({
+            where: {
+              lecturerId: numericUserId,
+              isActive: true,
+            },
+            include: {
+              council: {
+                select: {
+                  id: true,
+                  name: true,
+                  councilType: true,
+                  location: true,
+                  defenseDate: true,
+                  scoreBookLocked: true,
+                },
+              },
+            },
+            orderBy: { id: 'asc' },
+          });
+        }
+      } catch (err) {
+        console.warn('[liveContextService] Error fetching lecturer council memberships:', err.message);
+        councilMemberships = [];
+      }
+    }
+
+    const councils = [];
+    for (const cm of councilMemberships || []) {
+      const c = cm?.council;
+      if (!c) continue;
+      let totalStudents = null;
+      let lockedByMe = null;
+      let students = [];
+      let pendingStudents = [];
+
+      if (c.councilType === 'DEFENSE_COUNCIL' && prisma.topicRegistration?.findMany) {
+        try {
+          const councilRegs = await prisma.topicRegistration.findMany({
+            where: {
+              OR: [{ defenseCouncilId: c.id }, { councilId: c.id }],
+            },
+            select: {
+              id: true,
+              defenseSessionShift: true,
+              defenseOrderInShift: true,
+              defenseSequenceNo: true,
+              student: { select: { code: true, fullName: true } },
+              memberScores: {
+                where: { evaluatorId: numericUserId, isEffective: true },
+                select: { scoreLocked: true, finalScore: true },
+              },
+            },
+            orderBy: [
+              { defenseSessionShift: 'asc' },
+              { defenseOrderInShift: 'asc' },
+              { defenseSequenceNo: 'asc' },
+              { id: 'asc' },
+            ],
+            take: 40,
+          });
+
+          if (Array.isArray(councilRegs)) {
+            totalStudents = councilRegs.length;
+            students = councilRegs.map((reg, idx) => {
+              const ms = Array.isArray(reg.memberScores) ? reg.memberScores[0] : null;
+              const locked = Boolean(ms?.scoreLocked);
+              return {
+                code: reg.student?.code || '',
+                fullName: reg.student?.fullName || `SV #${reg.id}`,
+                shift: reg.defenseSessionShift || null,
+                orderInShift: reg.defenseOrderInShift || (idx + 1),
+                locked,
+              };
+            });
+            pendingStudents = students.filter((s) => !s.locked);
+            lockedByMe = students.length - pendingStudents.length;
+          }
+        } catch (_) {
+          // Non-fatal
+        }
+      }
+      councils.push({
+        councilId: c.id,
+        name: c.name,
+        councilType: c.councilType,
+        roleInCouncil: cm.roleInCouncil,
+        location: c.location || null,
+        defenseDate: c.defenseDate || null,
+        scoreBookLocked: Boolean(c.scoreBookLocked),
+        totalStudents,
+        lockedByMe,
+        pendingStudents,
+        students,
+      });
+    }
+
     const advisedStudents = (registrations || []).map((r) => ({
       studentId: r.student?.id,
       studentCode: r.student?.code,
@@ -585,6 +771,7 @@ async function fetchPersonalContext(user, activeSemester) {
 
     return {
       role: 'LECTURER',
+      councils,
       advisedCount: advisedStudents.length,
       advisedStudents,
     };
@@ -661,12 +848,71 @@ function formatLiveContextString({ activeSemester, dean, lecturers, personalCont
         parts.push(`- Giảng viên hướng dẫn: ${mentorText}`);
         const statusDesc = formatAcademicStatus(personalContext.status);
         parts.push(`- Trạng thái đồ án hiện tại: ${statusDesc}`);
+        if (personalContext.defenseCouncil) {
+          const dc = personalContext.defenseCouncil;
+          const shiftText = formatDefenseShift(dc.shift);
+          const orderText = dc.orderInShift ? `STT #${dc.orderInShift}` : null;
+          const detailBits = [
+            dc.location ? `Phòng: ${dc.location}` : null,
+            dc.defenseDate ? `Ngày bảo vệ: ${formatDate(dc.defenseDate)}` : null,
+            shiftText,
+            orderText,
+          ].filter(Boolean).join(', ');
+          parts.push(`- Hội đồng bảo vệ của bạn: ${dc.name}${detailBits ? ` (${detailBits})` : ''}`);
+        }
+        if (personalContext.postDefenseRevision?.requirement) {
+          const rev = personalContext.postDefenseRevision;
+          const windowText = rev.start && rev.end
+            ? ` (Thời hạn 7 ngày: từ ${formatDate(rev.start)} đến ${formatDate(rev.end)})`
+            : '';
+          parts.push(`- Yêu cầu chỉnh sửa sau bảo vệ${windowText}: ${rev.requirement}`);
+        }
       } else {
         parts.push('- Tình trạng đồ án: Chưa đăng ký đề tài hoặc chưa có đề tài được ghi nhận trong đợt này.');
       }
     } else if (user.role === 'LECTURER') {
+      const councils = Array.isArray(personalContext?.councils) ? personalContext.councils : [];
+      parts.push('- Hội đồng bạn tham gia chấm đợt này:');
+      if (councils.length > 0) {
+        councils.forEach((c) => {
+          const progressText = c.totalStudents !== null && c.lockedByMe !== null
+            ? ` - Tiến độ chấm của bạn: ${c.lockedByMe}/${c.totalStudents} sinh viên đã khóa phiếu`
+            : '';
+          parts.push(
+            `  - ${c.name} (${formatCouncilType(c.councilType)}) - Vai trò của bạn: ${formatCouncilRole(c.roleInCouncil)} - Phòng: ${c.location || 'Chưa cập nhật'} - Ngày báo cáo: ${formatDate(c.defenseDate)}${progressText}`,
+          );
+          if (c.councilType === 'DEFENSE_COUNCIL' && Array.isArray(c.students) && c.students.length > 0) {
+            if (Array.isArray(c.pendingStudents) && c.pendingStudents.length > 0) {
+              const pendingText = c.pendingStudents
+                .map((s) => `${s.fullName} [${s.code}] (${formatDefenseShift(s.shift) || 'Chưa xếp ca'}, STT #${s.orderInShift})`)
+                .join('; ');
+              parts.push(`    * Sinh viên bạn CHƯA chấm/khóa phiếu (${c.pendingStudents.length}): ${pendingText}`);
+            } else {
+              parts.push(`    * Bạn đã chấm và khóa đủ ${c.totalStudents}/${c.totalStudents} phiếu.`);
+            }
+
+            const morningList = c.students.filter((s) => s.shift === 'MORNING');
+            const afternoonList = c.students.filter((s) => s.shift === 'AFTERNOON');
+            const otherList = c.students.filter((s) => s.shift !== 'MORNING' && s.shift !== 'AFTERNOON');
+            const formatCompactRow = (s) => `#${s.orderInShift} ${s.fullName} [${s.code}] (${s.locked ? 'Đã khóa' : 'Chưa chấm'})`;
+
+            if (morningList.length > 0) {
+              parts.push(`    * Danh sách SV Ca Sáng (${morningList.length}): ${morningList.map(formatCompactRow).join(', ')}`);
+            }
+            if (afternoonList.length > 0) {
+              parts.push(`    * Danh sách SV Ca Chiều (${afternoonList.length}): ${afternoonList.map(formatCompactRow).join(', ')}`);
+            }
+            if (otherList.length > 0) {
+              parts.push(`    * Danh sách SV khác (${otherList.length}): ${otherList.map(formatCompactRow).join(', ')}`);
+            }
+          }
+        });
+      } else {
+        parts.push('  - Bạn chưa được phân công tham gia hội đồng chấm nào trong đợt này.');
+      }
+
       const count = personalContext?.advisedCount || 0;
-      parts.push(`- Số sinh viên đang hướng dẫn: ${count}`);
+      parts.push(`- Số sinh viên bạn đang HƯỚNG DẪN (GVHD — KHÔNG phải hội đồng bạn chấm): ${count}`);
       if (personalContext?.advisedStudents && personalContext.advisedStudents.length > 0) {
         personalContext.advisedStudents.forEach((s) => {
           const code = s.studentCode ? `[${s.studentCode}] ` : '';

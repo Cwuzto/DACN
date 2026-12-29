@@ -187,7 +187,8 @@ describe('RubricQuickScore component', () => {
 
         expect(screen.getByTestId('rubric-progress-text')).toHaveTextContent('0/3 mục đã chấm');
         expect(screen.getByText('CLO1')).toBeInTheDocument();
-        expect(screen.getByText('Đặt vấn đề xuất sắc')).toBeInTheDocument();
+        expect(screen.getByText('Xác định mục tiêu và tổng quan')).toBeInTheDocument();
+        expect(screen.queryByText('Đặt vấn đề xuất sắc')).not.toBeInTheDocument();
 
         // Click Tốt on 1-point criterion C1 => 0.90
         const c1GoodRadio = screen.getByRole('radio', { name: 'Đặt vấn đề - Tốt' });
@@ -266,10 +267,11 @@ describe('RubricQuickScore component', () => {
         await userEv.click(screen.getByRole('radio', { name: 'Đặt vấn đề - Tốt' }));
         expect(screen.getByRole('spinbutton', { name: 'Điểm Đặt vấn đề' })).toHaveValue(0.9);
 
-        // Info toggle reveals description box
+        // Info toggle reveals criterion description box without per-level descriptions
         const infoBtn = screen.getByRole('button', { name: 'Xem mô tả tiêu chí Đặt vấn đề' });
         await userEv.click(infoBtn);
-        expect(screen.getByTestId('criterion-info-C1')).toHaveTextContent('Đặt vấn đề xuất sắc');
+        expect(screen.getByTestId('criterion-info-C1')).toHaveTextContent('Xác định mục tiêu và tổng quan');
+        expect(screen.getByTestId('criterion-info-C1')).not.toHaveTextContent('Đặt vấn đề xuất sắc');
 
         // Group header collapses & expands criteria
         const groupToggle = screen.getByRole('button', { name: /Nội dung nghiên cứu — Tối đa/i });
@@ -335,9 +337,9 @@ describe('LecturerGradingSheetPage quick-scoring integration', () => {
         expect(c2Input).toHaveValue(null);
         expect(c3Input).toHaveValue(null);
 
-        // Rule 2.6 back button & level descriptions
+        // Rule 2.6 back button & no per-level descriptions
         expect(screen.getByRole('button', { name: /Quay lại/i })).toBeInTheDocument();
-        expect(screen.getByText('Đặt vấn đề xuất sắc')).toBeInTheDocument();
+        expect(screen.queryByText('Đặt vấn đề xuất sắc')).not.toBeInTheDocument();
 
         const lockBtn = screen.getByRole('button', { name: /Nộp & Khóa phiếu/i });
         const saveBtn = screen.getByRole('button', { name: /Lưu nháp/i });

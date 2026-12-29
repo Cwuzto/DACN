@@ -10,6 +10,7 @@ const { safeNotify, safeNotifyMany } = require('./notificationService');
 const { isSafeAttachmentUrl } = require('../utils/urlValidator');
 const { hasAnyCapability } = require('../auth/capabilityResolver');
 const { PERMISSIONS } = require('../constants/permissions');
+const { validateAcademicScope } = require('./academicScopeService');
 
 const MILESTONE_TYPES = Object.freeze([
     'BM01_OUTLINE',
@@ -189,6 +190,14 @@ async function createDeadlineExtension({
 
     if (isDirectApprove && !canManage) {
         throw new ForbiddenError('Bạn không có quyền cấp gia hạn trực tiếp.');
+    }
+    if (isDirectApprove && actor?.id) {
+        await validateAcademicScope(db, {
+            actorId: actor.id,
+            registrationId: regId,
+            capabilityCode: PERMISSIONS.DEADLINE_EXTENSION_MANAGE,
+            now,
+        });
     }
     if (!isDirectApprove && registration.studentId !== actor.id) {
         throw new ForbiddenError('Bạn chỉ có thể gửi đơn gia hạn cho hồ sơ của chính mình.');
@@ -402,6 +411,14 @@ async function approveDeadlineExtension({ id, approvedDeadline, reviewNote, acto
     if (existing.status !== 'PENDING') {
         throw new ConflictError('Chỉ có thể duyệt đơn gia hạn đang ở trạng thái chờ duyệt.');
     }
+    if (actor?.id) {
+        await validateAcademicScope(db, {
+            actorId: actor.id,
+            registrationId: existing.registrationId,
+            capabilityCode: PERMISSIONS.DEADLINE_EXTENSION_MANAGE,
+            now,
+        });
+    }
 
     const finalDeadline = approvedDeadline ? new Date(approvedDeadline) : new Date(existing.requestedDeadline);
     if (Number.isNaN(finalDeadline.getTime()) || finalDeadline.getTime() <= now.getTime()) {
@@ -484,6 +501,14 @@ async function rejectDeadlineExtension({ id, reviewNote, actor, req = null }, op
     if (existing.status !== 'PENDING') {
         throw new ConflictError('Chỉ có thể từ chối đơn gia hạn đang ở trạng thái chờ duyệt.');
     }
+    if (actor?.id) {
+        await validateAcademicScope(db, {
+            actorId: actor.id,
+            registrationId: existing.registrationId,
+            capabilityCode: PERMISSIONS.DEADLINE_EXTENSION_MANAGE,
+            now,
+        });
+    }
 
     const updated = await db.individualDeadlineExtension.update({
         where: { id: extId },
@@ -545,6 +570,14 @@ async function revokeDeadlineExtension({ id, reviewNote, actor, req = null }, op
     if (!existing) throw new NotFoundError('Không tìm thấy đơn gia hạn.');
     if (existing.status !== 'APPROVED') {
         throw new ConflictError('Chỉ có thể thu hồi gia hạn đã được phê duyệt.');
+    }
+    if (actor?.id) {
+        await validateAcademicScope(db, {
+            actorId: actor.id,
+            registrationId: existing.registrationId,
+            capabilityCode: PERMISSIONS.DEADLINE_EXTENSION_MANAGE,
+            now,
+        });
     }
 
     const updated = await db.individualDeadlineExtension.update({

@@ -1,0 +1,72 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 720" lang="vi" data-pptx-page-role="content" font-family="Segoe UI, sans-serif">
+  <rect id="bg" data-pptx-role="background" x="0" y="0" width="1280" height="720" fill="#FFFFFF"/>
+  <rect id="top-accent" data-pptx-role="decoration" x="0" y="0" width="1280" height="5" fill="#0F294A"/>
+
+  <g id="header" data-pptx-bounds="64 36 1152 84">
+    <text x="64" y="54" font-size="14" font-weight="bold" fill="#1D4ED8" letter-spacing="1.2">07 / KẾT QUẢ &amp; ĐỊNH HƯỚNG</text>
+    <text x="64" y="94" font-size="32" font-weight="bold" fill="#0F294A">Kết quả đạt được, Hạn chế &amp; Hướng phát triển</text>
+    <line x1="64" y1="112" x2="1216" y2="112" stroke="#E2E8F0" stroke-width="1.5"/>
+  </g>
+
+  <g id="kpi-row" data-pptx-bounds="64 138 1152 152">
+    <rect x="64" y="138" width="270" height="152" rx="8" fill="#F8FAFC" stroke="#CBD5E1" stroke-width="1"/>
+    <rect x="64" y="138" width="270" height="5" rx="2" fill="#0F294A"/>
+    <text x="90" y="204" font-size="44" font-weight="bold" fill="#0F294A">6</text>
+    <text x="90" y="238" font-size="17" font-weight="bold" fill="#1E293B">Giai đoạn khép kín</text>
+    <text x="90" y="264" font-size="15" fill="#64748B">Triệt tiêu hoàn toàn Bypass</text>
+
+    <rect x="358" y="138" width="270" height="152" rx="8" fill="#F8FAFC" stroke="#CBD5E1" stroke-width="1"/>
+    <rect x="358" y="138" width="270" height="5" rx="2" fill="#1D4ED8"/>
+    <text x="384" y="204" font-size="44" font-weight="bold" fill="#1D4ED8">106</text>
+    <text x="384" y="238" font-size="17" font-weight="bold" fill="#1E293B">Mã quyền RBAC 3 lớp</text>
+    <text x="384" y="264" font-size="15" fill="#64748B">Tách bạch 5 nhóm chức vụ</text>
+
+    <rect x="652" y="138" width="270" height="152" rx="8" fill="#F8FAFC" stroke="#CBD5E1" stroke-width="1"/>
+    <rect x="652" y="138" width="270" height="5" rx="2" fill="#0F766E"/>
+    <text x="678" y="204" font-size="44" font-weight="bold" fill="#0F766E">59</text>
+    <text x="678" y="238" font-size="17" font-weight="bold" fill="#1E293B">Prisma Migrations</text>
+    <text x="678" y="264" font-size="15" fill="#64748B">Deploy: doanvcns-tdmu.tech</text>
+
+    <rect x="946" y="138" width="270" height="152" rx="8" fill="#F8FAFC" stroke="#CBD5E1" stroke-width="1"/>
+    <rect x="946" y="138" width="270" height="5" rx="2" fill="#0F294A"/>
+    <text x="972" y="204" font-size="44" font-weight="bold" fill="#0F294A">100%</text>
+    <text x="972" y="238" font-size="17" font-weight="bold" fill="#1E293B">Kiểm thử đạt chuẩn</text>
+    <text x="972" y="264" font-size="15" fill="#64748B">Jest BE · 95/95 FE · E2E</text>
+  </g>
+
+  <g id="limitations-box" data-pptx-bounds="64 320 556 324">
+    <rect x="64" y="320" width="556" height="324" rx="8" fill="#FFFBEB" stroke="#FDE68A" stroke-width="1"/>
+    <use data-icon="tabler-outline/alert-triangle" x="92" y="348" width="26" height="26" fill="#D97706"/>
+    <text x="128" y="368" font-size="20" font-weight="bold" fill="#92400E">Hạn chế hiện tại</text>
+    <line x1="92" y1="392" x2="592" y2="392" stroke="#FDE68A" stroke-width="1.5"/>
+
+    <text x="92" y="432" font-size="18" font-weight="bold" fill="#78350F">1. Dữ liệu kiểm chứng ở quy mô mô phỏng</text>
+    <text x="92" y="458" font-size="16" fill="#451A03">Chưa triển khai thí điểm dài ngày và khảo sát thực tế toàn Viện.</text>
+
+    <text x="92" y="506" font-size="18" font-weight="bold" fill="#78350F">2. Chưa kiểm thử chịu tải đồng thời (Load Test)</text>
+    <text x="92" y="532" font-size="16" fill="#451A03">Chưa đo thông lượng API &amp; WebSocket lúc cao điểm nộp bài.</text>
+
+    <text x="92" y="580" font-size="18" font-weight="bold" fill="#78350F">3. Giới hạn mô hình AI cục bộ 3B</text>
+    <text x="92" y="606" font-size="16" fill="#451A03">Chưa hỗ trợ OCR với tệp PDF dạng ảnh scan chưa có lớp chữ.</text>
+  </g>
+
+  <g id="future-box" data-pptx-bounds="660 320 556 324">
+    <rect x="660" y="320" width="556" height="324" rx="8" fill="#F0FDF4" stroke="#BBF7D0" stroke-width="1"/>
+    <use data-icon="tabler-outline/arrow-right" x="688" y="348" width="26" height="26" fill="#15803D"/>
+    <text x="724" y="368" font-size="20" font-weight="bold" fill="#166534">Hướng phát triển tiếp theo</text>
+    <line x1="688" y1="392" x2="1188" y2="392" stroke="#BBF7D0" stroke-width="1.5"/>
+
+    <text x="688" y="432" font-size="18" font-weight="bold" fill="#14532D">1. Thí điểm 1 học kỳ &amp; Load Test k6</text>
+    <text x="688" y="458" font-size="16" fill="#052E16">Thu thập phản hồi thực tế và tối ưu hiệu năng khi nộp đồng loạt.</text>
+
+    <text x="688" y="506" font-size="18" font-weight="bold" fill="#14532D">2. Tích hợp SSO &amp; Chữ ký số Nhà trường</text>
+    <text x="688" y="532" font-size="16" fill="#052E16">Đồng bộ tài khoản TDMU và nâng giá trị pháp lý cho biểu mẫu.</text>
+
+    <text x="688" y="580" font-size="18" font-weight="bold" fill="#14532D">3. Bổ sung OCR &amp; Kiểm tra trùng lặp đề tài</text>
+    <text x="688" y="606" font-size="16" fill="#052E16">Xử lý PDF scan và tìm kiếm ngữ nghĩa tránh trùng lặp qua các khóa.</text>
+  </g>
+
+  <text id="footer-left" data-pptx-role="footer" x="64" y="692" font-size="13" fill="#64748B">Viện Công nghệ Số — Trường Đại học Thủ Dầu Một</text>
+  <text id="footer-right" data-pptx-role="page-number" x="1216" y="692" font-size="13" font-weight="bold" fill="#0F294A" text-anchor="end">08 / 09</text>
+</svg>
+

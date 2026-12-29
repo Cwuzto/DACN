@@ -221,7 +221,17 @@ const createDelegation = async (req, res, next) => {
         // Kiểm tra delegatee tồn tại và cùng đơn vị
         const delegatee = await prisma.user.findUnique({
             where: { id: targetDelegateeId },
-            select: { id: true, department: true, isActive: true, fullName: true, code: true },
+            select: {
+                id: true,
+                role: true,
+                department: true,
+                isActive: true,
+                fullName: true,
+                code: true,
+                permissionGroups: {
+                    select: { permissionGroup: { select: { code: true } } },
+                },
+            },
         });
 
         if (!delegatee || !delegatee.isActive) {
@@ -229,6 +239,17 @@ const createDelegation = async (req, res, next) => {
                 success: false,
                 error: 'DELEGATEE_NOT_FOUND',
                 message: 'Không tìm thấy người được ủy quyền hoặc tài khoản đã bị vô hiệu hóa.',
+            });
+        }
+
+        const delegateeGroupCodes = (delegatee.permissionGroups || [])
+            .map((pg) => pg?.permissionGroup?.code)
+            .filter(Boolean);
+        if (delegatee.role !== 'LECTURER' || delegateeGroupCodes.includes('THU_KY')) {
+            return res.status(400).json({
+                success: false,
+                error: 'INVALID_DELEGATEE_ROLE',
+                message: 'Chỉ có thể ủy quyền chuyên môn học thuật cho tài khoản Giảng viên học thuật (không phải Thư ký hoặc Sinh viên).',
             });
         }
 
@@ -321,6 +342,16 @@ const createDelegation = async (req, res, next) => {
                     },
                 });
                 if (existing) {
+                    const isAdminActor = Array.isArray(req.user?.permissions) && req.user.permissions.includes('PERMISSION_GROUP_MANAGE');
+                    const deptMismatch = !isAdminActor && existing.department && req.user.department
+                        && !isSameDepartment(existing.department, req.user.department);
+                    if (deptMismatch || existing.delegatorId !== req.user.id) {
+                        return res.status(409).json({
+                            success: false,
+                            error: 'IDEMPOTENCY_KEY_CONFLICT',
+                            message: 'Idempotency-Key đã được sử dụng cho một yêu cầu ủy quyền khác.',
+                        });
+                    }
                     return res.status(200).json({
                         success: true,
                         data: existing,

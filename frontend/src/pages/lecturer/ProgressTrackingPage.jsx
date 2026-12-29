@@ -25,6 +25,8 @@ import {
     EditOutlined,
     ReloadOutlined,
     ArrowLeftOutlined,
+    EyeOutlined,
+    LockOutlined,
 } from '@ant-design/icons';
 import dayjs from 'dayjs';
 
@@ -544,6 +546,16 @@ export default function ProgressTrackingPage() {
 
     const reg = selectedStudent;
     const bm04Status = ['COMPLETED', 'DEFENDED', 'DEFENSE_READY', 'DEFENSE_ELIGIBLE', 'ELIGIBLE_BY_INSTITUTE', 'DEFENSE_PASSED'].includes(reg?.status);
+    const bm04Eval = reg?.bm04Evaluation || null;
+    const isBM04Locked = Boolean(
+        bm04Eval?.isLocked
+        || ['SIGNED_APPROVED', 'PENDING_INSTITUTE_REVIEW', 'OFFICIAL', 'INSTITUTE_APPROVED', 'INSTITUTE_REJECTED'].includes(bm04Eval?.status)
+        || bm04Status
+    );
+    const isBM04Draft = Boolean(bm04Eval && !isBM04Locked);
+    const isBM04NotApproved = bm04Eval?.defenseRecommendation === 'NOT_APPROVE_FOR_DEFENSE' || bm04Eval?.conclusion === 'NOT_AGREED_FOR_DEFENSE';
+    const bm04ActionLabel = isBM04Locked ? 'Xem phiếu nhận xét' : isBM04Draft ? 'Tiếp tục lập phiếu' : 'Lập phiếu nhận xét';
+    const bm04ActionIcon = isBM04Locked ? <EyeOutlined /> : isBM04Draft ? <EditOutlined /> : <FileDoneOutlined />;
 
     const stageEvals = bm03Record?.stageEvaluations || [];
     const midtermEval = bm03Record?.midtermStageEvaluation || stageEvals.find((e) => e.stage === 'MIDTERM') || null;
@@ -560,10 +572,10 @@ export default function ProgressTrackingPage() {
     const isBM03Finalized = (isAdvisorSigned && isStudentAckProcessed) || isLegacyPassed;
     const isMeetingReadOnly = isStopReviewPending || isClosedEarly || isAdvisorSigned;
 
-    const regWaitingBM04 = !bm04Status && (reg?.status === 'BM03_PASSED' || reg?.status === 'BM04_REVIEW' || isBM03Finalized);
-    const canOpenBM04 = bm04Status || regWaitingBM04 || Boolean(reg?.bm04Evaluation);
+    const regWaitingBM04 = !isBM04Locked && (reg?.status === 'BM03_PASSED' || reg?.status === 'BM04_REVIEW' || isBM03Finalized);
+    const canOpenBM04 = bm04Status || isBM04Locked || regWaitingBM04 || Boolean(bm04Eval);
     const progress = reg?.progressPercent ?? reg?.progress ?? (bm04Status ? 100 : 0);
-    const isAtRisk = !bm04Status && !regWaitingBM04 && (Boolean(reg?.isMeetingWarning) || progress < 50);
+    const isAtRisk = !bm04Status && !isBM04Locked && !regWaitingBM04 && (Boolean(reg?.isMeetingWarning) || progress < 50);
 
     const { midtermOpenAt, finalOpenAt } = resolveBM03StageWindows(reg, semesters, bm03Record);
     const nowMs = Date.now();
@@ -756,12 +768,16 @@ export default function ProgressTrackingPage() {
                                 <span className="mono" style={{ fontSize: '12.5px', color: 'var(--muted)' }}>
                                     MSSV: {reg?.student?.code || '-'}
                                 </span>
-                                <span className={`tag ${bm04Status ? 'green' : regWaitingBM04 ? 'blue' : 'yellow'}`}>
+                                <span className={`tag ${bm04Status ? 'green' : isBM04Locked ? (isBM04NotApproved ? 'yellow' : 'green') : (isBM04Draft || regWaitingBM04) ? 'blue' : 'yellow'}`}>
                                     {bm04Status
                                         ? 'Đã duyệt phiếu nhận xét — Đủ điều kiện bảo vệ'
-                                        : regWaitingBM04
-                                            ? 'Đã hoàn thành Phiếu theo dõi tiến độ — Chờ lập Phiếu nhận xét'
-                                            : 'Đang thực hiện'}
+                                        : isBM04Locked
+                                            ? (isBM04NotApproved ? 'Đã khóa Phiếu nhận xét — Chờ thẩm định' : 'Đã khóa Phiếu nhận xét')
+                                            : isBM04Draft
+                                                ? 'Đang lưu nháp Phiếu nhận xét'
+                                                : regWaitingBM04
+                                                    ? 'Đã hoàn thành Phiếu theo dõi tiến độ — Chờ lập Phiếu nhận xét'
+                                                    : 'Đang thực hiện'}
                                 </span>
                             </div>
                             <div style={{ fontSize: '12.5px', color: 'var(--fg)', marginTop: 3 }} className="break-words">
@@ -800,12 +816,12 @@ export default function ProgressTrackingPage() {
                             )}
                             <Tooltip title={!canOpenBM04 ? 'Cần hoàn tất chốt cuối kỳ Phiếu theo dõi tiến độ và xác nhận của sinh viên trước khi lập Phiếu nhận xét.' : ''}>
                                 <Button
-                                    type="primary"
-                                    icon={<FileDoneOutlined />}
+                                    type={isBM04Locked ? 'default' : 'primary'}
+                                    icon={bm04ActionIcon}
                                     disabled={!canOpenBM04}
                                     onClick={() => setBm04ModalOpen(true)}
                                 >
-                                    Lập nhận xét
+                                    {bm04ActionLabel}
                                 </Button>
                             </Tooltip>
                         </div>
@@ -1281,7 +1297,19 @@ export default function ProgressTrackingPage() {
                                     <div className="card" style={{ marginBottom: 0, borderLeft: '4px solid var(--success)' }}>
                                         <div className="card-head flex-wrap gap-2">
                                             <div>
-                                                <div className="card-title">Phiếu Nhận Xét Của Giảng Viên Hướng Dẫn</div>
+                                                <div className="card-title flex items-center gap-2 flex-wrap">
+                                                    <span>Phiếu Nhận Xét Của Giảng Viên Hướng Dẫn</span>
+                                                    {isBM04Locked && (
+                                                        <Tag color={isBM04NotApproved ? 'orange' : 'green'} icon={<LockOutlined />} className="!m-0">
+                                                            Đã ký &amp; khóa
+                                                        </Tag>
+                                                    )}
+                                                    {isBM04Draft && (
+                                                        <Tag color="blue" icon={<EditOutlined />} className="!m-0">
+                                                            Bản nháp
+                                                        </Tag>
+                                                    )}
+                                                </div>
                                                 <div className="card-subtitle">
                                                     Văn bản pháp lý quyết định sinh viên có được phép ra bảo vệ trước Hội đồng
                                                 </div>
@@ -1290,18 +1318,18 @@ export default function ProgressTrackingPage() {
                                                 <Button
                                                     icon={<PrinterOutlined />}
                                                     onClick={() => setBm04PrintOpen(true)}
-                                                    disabled={!bm04Status && !reg?.bm04Evaluation}
+                                                    disabled={!bm04Status && !bm04Eval}
                                                 >
                                                     In Phiếu nhận xét
                                                 </Button>
                                                 <Tooltip title={!canOpenBM04 ? 'Cần hoàn tất chốt cuối kỳ Phiếu theo dõi tiến độ và xác nhận của sinh viên trước khi lập Phiếu nhận xét.' : ''}>
                                                     <Button
-                                                        type="primary"
-                                                        icon={<FileDoneOutlined />}
+                                                        type={isBM04Locked ? 'default' : 'primary'}
+                                                        icon={bm04ActionIcon}
                                                         disabled={!canOpenBM04}
                                                         onClick={() => setBm04ModalOpen(true)}
                                                     >
-                                                        {bm04Status || reg?.bm04Evaluation ? 'Xem nhận xét' : 'Lập phiếu nhận xét'}
+                                                        {bm04ActionLabel}
                                                     </Button>
                                                 </Tooltip>
                                             </div>
@@ -1316,22 +1344,52 @@ export default function ProgressTrackingPage() {
                                                 </div>
                                                 <div>
                                                     <span style={{ color: 'var(--muted)', fontSize: 12 }}>Chuẩn đầu ra (CĐR):</span>
-                                                    <div style={{ fontWeight: 700, fontSize: 15, color: 'var(--success)' }}>
-                                                        {reg?.bm04Evaluation?.programOutcome === 'MEETS_PROGRAM_OUTCOMES' || bm04Status ? 'Đạt chuẩn đầu ra' : 'Đang thẩm định'}
+                                                    <div
+                                                        style={{
+                                                            fontWeight: 700,
+                                                            fontSize: 15,
+                                                            color: bm04Eval?.programOutcome === 'DOES_NOT_MEET_PROGRAM_OUTCOMES'
+                                                                ? 'var(--danger, #dc2626)'
+                                                                : (bm04Eval?.programOutcome === 'MEETS_PROGRAM_OUTCOMES' || bm04Status)
+                                                                    ? 'var(--success)'
+                                                                    : 'var(--muted)',
+                                                        }}
+                                                    >
+                                                        {bm04Eval?.programOutcome === 'DOES_NOT_MEET_PROGRAM_OUTCOMES'
+                                                            ? 'Không đạt chuẩn đầu ra'
+                                                            : (bm04Eval?.programOutcome === 'MEETS_PROGRAM_OUTCOMES' || bm04Status)
+                                                                ? 'Đạt chuẩn đầu ra'
+                                                                : 'Đang thẩm định'}
                                                     </div>
                                                 </div>
                                                 <div>
                                                     <span style={{ color: 'var(--muted)', fontSize: 12 }}>Kết luận của GVHD:</span>
-                                                    <div style={{ fontWeight: 700, fontSize: 15, color: 'var(--success)' }}>
-                                                        {bm04Status || reg?.bm04Evaluation?.conclusion === 'AGREED_FOR_DEFENSE' ? 'Đồng ý cho bảo vệ' : 'Chưa thẩm định'}
+                                                    <div
+                                                        style={{
+                                                            fontWeight: 700,
+                                                            fontSize: 15,
+                                                            color: isBM04NotApproved
+                                                                ? 'var(--danger, #dc2626)'
+                                                                : (bm04Status || bm04Eval?.defenseRecommendation === 'APPROVE_FOR_DEFENSE' || bm04Eval?.conclusion === 'AGREED_FOR_DEFENSE')
+                                                                    ? 'var(--success)'
+                                                                    : 'var(--muted)',
+                                                        }}
+                                                    >
+                                                        {isBM04NotApproved
+                                                            ? 'Không đồng ý cho bảo vệ'
+                                                            : (bm04Status || bm04Eval?.defenseRecommendation === 'APPROVE_FOR_DEFENSE' || bm04Eval?.conclusion === 'AGREED_FOR_DEFENSE')
+                                                                ? 'Đồng ý cho bảo vệ'
+                                                                : 'Chưa thẩm định'}
                                                     </div>
                                                 </div>
                                             </div>
                                             <div style={{ background: '#F8FAFC', padding: 12, borderRadius: 'var(--radius-sm)', border: '1px solid var(--border)' }}>
                                                 <strong>Ý kiến nhận xét của GVHD:</strong>{' '}
-                                                {reg?.bm04Evaluation?.generalNotes ||
-                                                 reg?.bm04Evaluation?.attitudeScore ||
-                                                 'Chưa có nhận xét tổng quát. Nhấp "Lập phiếu nhận xét" để nhập nội dung đánh giá và xuất Phiếu nhận xét.'}
+                                                {bm04Eval?.generalNotes ||
+                                                 bm04Eval?.attitudeScore ||
+                                                 (isBM04Locked
+                                                     ? 'Không có ghi chú bổ sung.'
+                                                     : 'Chưa có nhận xét tổng quát. Nhấp "Lập phiếu nhận xét" để nhập nội dung đánh giá và xuất Phiếu nhận xét.')}
                                             </div>
                                         </div>
                                     </div>

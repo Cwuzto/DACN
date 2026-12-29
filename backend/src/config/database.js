@@ -33,7 +33,10 @@ const dbQueryTimeout = readPositiveInt(process.env.DB_QUERY_TIMEOUT_MS, DEFAULT_
 const dbTxMaxWait = readPositiveInt(process.env.DB_TX_MAX_WAIT_MS, DEFAULT_DB_TX_MAX_WAIT);
 const dbTxTimeout = readPositiveInt(process.env.DB_TX_TIMEOUT_MS, DEFAULT_DB_TX_TIMEOUT);
 const dbUseSsl = readBoolean(process.env.DB_USE_SSL, true);
-const dbSslRejectUnauthorized = readBoolean(process.env.DB_SSL_REJECT_UNAUTHORIZED, false);
+const dbSslRejectUnauthorized = readBoolean(
+    process.env.DB_SSL_REJECT_UNAUTHORIZED,
+    process.env.NODE_ENV === 'production'
+);
 const rawConnectionString = process.env.DATABASE_URL || '';
 
 function sanitizeConnectionString(connectionString) {
@@ -131,7 +134,10 @@ const pool = new Pool({
     statement_timeout: dbStatementTimeout,
     query_timeout: dbQueryTimeout,
     ssl: dbUseSsl
-        ? { rejectUnauthorized: dbSslRejectUnauthorized }
+        ? {
+            rejectUnauthorized: dbSslRejectUnauthorized,
+            ...(process.env.DB_SSL_CA ? { ca: process.env.DB_SSL_CA } : {}),
+        }
         : false,
     keepAlive: true,
     keepAliveInitialDelayMillis: 3000,

@@ -11,6 +11,7 @@ const { isSafeAttachmentUrl } = require('../utils/urlValidator');
 const { hasAnyCapability } = require('../auth/capabilityResolver');
 const { PERMISSIONS } = require('../constants/permissions');
 const { transitionRegistration } = require('./registrationTransitionService');
+const { validateAcademicScope } = require('./academicScopeService');
 
 const REQUEST_TYPES = Object.freeze(['WITHDRAW', 'DEFER']);
 
@@ -367,6 +368,14 @@ async function recordAcademicAffairsNote({ id, note, escalateToInstitute = false
     if (!['PENDING_ADVISOR', 'PENDING_INSTITUTE'].includes(existing.status)) {
         throw new ConflictError('Không thể ghi nhận thẩm định cho đơn đã kết thúc.');
     }
+    if (actor?.id) {
+        await validateAcademicScope(db, {
+            actorId: actor.id,
+            registrationId: existing.registrationId,
+            capabilityCode: PERMISSIONS.POST_DECISION_WITHDRAWAL_REVIEW,
+            now,
+        });
+    }
 
     const nextStatus = existing.status === 'PENDING_ADVISOR' && escalateToInstitute
         ? 'PENDING_INSTITUTE'
@@ -438,6 +447,14 @@ async function decideWithdrawalRequest({
     if (!existing) throw new NotFoundError('Không tìm thấy đơn xin rút / bảo lưu.');
     if (existing.status !== 'PENDING_INSTITUTE') {
         throw new ConflictError('Chỉ có thể ra quyết định cho đơn đang ở trạng thái chờ Giám đốc chương trình phê duyệt.');
+    }
+    if (actor?.id) {
+        await validateAcademicScope(db, {
+            actorId: actor.id,
+            registrationId: existing.registrationId,
+            capabilityCode: PERMISSIONS.POST_DECISION_WITHDRAWAL_APPROVE,
+            now,
+        });
     }
 
     if (normalizedDecision === 'REJECT') {

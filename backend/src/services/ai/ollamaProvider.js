@@ -993,7 +993,7 @@ function formatAcademicFeedbackPrompt(payload = {}) {
 
   const contextSpecificRule =
     contextType === 'DEFENSE'
-      ? `3. BẮT BUỘC nhắc trực tiếp bài toán/chức năng cốt lõi trong tên đề tài "${sanitizeInlineText(topicTitle, 200)}" (không viết câu sáo rỗng áp dụng cho đề tài nào cũng được). Dựa vào các tiêu chí điểm cao để ghi nhận ưu điểm cụ thể, nêu hạn chế ở các tiêu chí bị trừ điểm (nếu có), và đề xuất 1 hướng hoàn thiện thực tế gắn với chính hệ thống/sản phẩm này.`
+      ? `3. BẮT BUỘC gắn trực tiếp với bài toán/chức năng cốt lõi trong tên đề tài "${sanitizeInlineText(topicTitle, 200)}" (không viết câu sáo rỗng). Tổng hợp tự nhiên các ưu điểm từ nhóm tiêu chí đạt cao, chỉ ra hạn chế cụ thể ở các tiêu chí bị trừ điểm (nếu có), và đề xuất 1 hướng chỉnh sửa thiết thực trước khi nộp lưu chiểu (ví dụ: rà soát định dạng/tài liệu tham khảo, bổ sung kịch bản kiểm thử hoặc hoàn thiện báo cáo; KHÔNG khuyên chung chung kiểu "tham gia khóa học" hay "workshop").`
       : `3. Nếu kết luận là ĐẠT: ghi nhận điểm mạnh nổi bật và dặn dò hướng triển khai tiếp theo. Nếu CẦN CHỈNH SỬA: nêu rõ điểm cần bổ sung/hoàn thiện một cách cụ thể. Nếu KHÔNG ĐẠT: nêu rõ lý do cốt lõi chưa đạt yêu cầu học thuật một cách lịch sự, khách quan.`;
 
   return `Bạn là Giảng viên / Thành viên Hội đồng Khoa học tại Viện Công nghệ Số.
@@ -1003,10 +1003,10 @@ ${ANTI_INJECTION_DATA_RULE}
 THÔNG TIN HỒ SƠ:
 ${wrapUntrustedData('untrusted_feedback_input', profileSummary)}${notesSection}${pdfSection}
 YÊU CẦU BẮT BUỘC:
-1. Viết 1 đoạn văn tiếng Việt học thuật ngắn gọn (khoảng 3 đến 5 câu), giọng văn khách quan, chuyên nghiệp, mang tính xây dựng.
+1. Viết 1 đoạn văn tiếng Việt học thuật ngắn gọn (khoảng 3 đến 4 câu), giọng văn khách quan, chuyên nghiệp, chuẩn mực hội đồng chấm đồ án.
 2. Bám sát tên đề tài, điểm số thành phần, ghi chú của giảng viên và nội dung thực tế trong PDF đề cương (nếu có).
 ${contextSpecificRule}
-4. CHỈ trả về văn bản thuần túy tiếng Việt. KHÔNG dùng ký tự markdown (*, #, \`), KHÔNG dùng thẻ <think>, KHÔNG dùng mã tiếng Anh thô (PASSED/FAILED/REVISION_REQUIRED) hoặc mã biểu mẫu (BM01/BM02/BM03/BM04), KHÔNG thêm tiêu đề hay lời dẫn thừa.`;
+4. CHỈ trả về văn bản thuần túy tiếng Việt. KHÔNG liệt kê máy móc các phân số điểm (như 3.6/4, 1.2/2) hay lặp lại mã hệ thống tiếng Anh (COMPLEXITY, FORMAT_CITATIONS, CAT_...), KHÔNG dùng ký tự markdown (*, #, \`), KHÔNG dùng thẻ <think>, KHÔNG dùng mã trạng thái (PASSED/FAILED/REVISION_REQUIRED) hoặc mã biểu mẫu (BM01/BM02/BM03/BM04), KHÔNG thêm tiêu đề hay lời dẫn thừa.`;
 }
 
 /**

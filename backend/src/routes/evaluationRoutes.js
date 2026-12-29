@@ -124,6 +124,47 @@ router.post(
     evaluationController.exportScoreSheetPdf,
 );
 
+// Per-student Defense Minutes (Biên bản bảo vệ ĐATN - BM05)
+router.get(
+    '/:registrationId/defense-minutes',
+    authorizePermission(PERMISSIONS.DEFENSE_SCORE_VIEW, PERMISSIONS.VIEW_DEFENSE_GRADING),
+    [
+        param('registrationId').isInt({ min: 1 }).withMessage('registrationId phải là số nguyên dương.'),
+        validateRequest,
+    ],
+    evaluationController.getStudentDefenseMinutes,
+);
+
+router.put(
+    '/:registrationId/defense-minutes',
+    authorizePermission(PERMISSIONS.DEFENSE_SCORE_SUBMIT),
+    [
+        param('registrationId').isInt({ min: 1 }).withMessage('registrationId phải là số nguyên dương.'),
+        validateRequest,
+    ],
+    evaluationController.saveStudentDefenseMinutes,
+);
+
+router.post(
+    '/:registrationId/defense-minutes/approve',
+    authorizePermission(PERMISSIONS.DEFENSE_SCORE_SUBMIT),
+    [
+        param('registrationId').isInt({ min: 1 }).withMessage('registrationId phải là số nguyên dương.'),
+        validateRequest,
+    ],
+    evaluationController.approveStudentDefenseMinutes,
+);
+
+router.post(
+    '/:registrationId/defense-minutes/return',
+    authorizePermission(PERMISSIONS.DEFENSE_SCORE_SUBMIT),
+    [
+        param('registrationId').isInt({ min: 1 }).withMessage('registrationId phải là số nguyên dương.'),
+        validateRequest,
+    ],
+    evaluationController.returnStudentDefenseMinutes,
+);
+
 // Admin defense center
 router.get(
     '/admin-defense-center',

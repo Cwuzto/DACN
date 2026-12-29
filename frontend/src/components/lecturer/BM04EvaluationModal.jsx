@@ -10,6 +10,7 @@ import {
     PrinterOutlined,
     RobotOutlined,
     EditOutlined,
+    LockOutlined,
 } from '@ant-design/icons';
 import { useQueryClient } from '@tanstack/react-query';
 import evaluationService from '../../services/evaluationService';
@@ -49,7 +50,12 @@ export default function BM04EvaluationModal({
 
     const bm04Query = useBM04Record(scope, registration?.id, Boolean(open && registration?.id));
     const loadingRecord = bm04Query.isPending && bm04Query.fetchStatus !== 'idle';
-    const isLocked = Boolean(bm04Query.data?.isLocked || registration?.bm04Evaluation?.isLocked || bm04Query.data?.status === 'OFFICIAL');
+    const bm04Status = bm04Query.data?.status || registration?.bm04Evaluation?.status || null;
+    const isLocked = Boolean(
+        bm04Query.data?.isLocked
+        || registration?.bm04Evaluation?.isLocked
+        || ['SIGNED_APPROVED', 'PENDING_INSTITUTE_REVIEW', 'OFFICIAL', 'INSTITUTE_APPROVED', 'INSTITUTE_REJECTED'].includes(bm04Status)
+    );
     const savedAdvisorScore = bm04Query.data?.advisorScore ?? registration?.bm04Evaluation?.advisorScore ?? null;
     const isScoreBookLocked = Boolean(registration?.defenseResult?.scoreLocked || registration?.isScoreBookLocked);
     const needsSupplementAdvisorScore = isLocked && (savedAdvisorScore === null || savedAdvisorScore === undefined) && !isScoreBookLocked;
@@ -266,9 +272,22 @@ export default function BM04EvaluationModal({
     return (
         <Modal
             title={
-                <div className="flex items-center gap-2 text-base font-semibold text-slate-800">
-                    <SafetyCertificateOutlined className="text-emerald-600 text-lg" />
-                    <span>Lập Phiếu Nhận Xét & Đánh Giá Của Người Hướng Dẫn</span>
+                <div className="flex items-center gap-2 text-base font-semibold text-slate-800 flex-wrap">
+                    {isLocked ? (
+                        <LockOutlined className="text-slate-600 text-lg" />
+                    ) : (
+                        <SafetyCertificateOutlined className="text-emerald-600 text-lg" />
+                    )}
+                    <span>
+                        {isLocked
+                            ? 'Chi Tiết Phiếu Nhận Xét & Đánh Giá Của Người Hướng Dẫn'
+                            : 'Lập Phiếu Nhận Xét & Đánh Giá Của Người Hướng Dẫn'}
+                    </span>
+                    {isLocked && (
+                        <Tag color="green" icon={<LockOutlined />} className="!m-0 text-xs font-medium">
+                            Đã khóa vĩnh viễn
+                        </Tag>
+                    )}
                 </div>
             }
             open={open}
@@ -322,7 +341,7 @@ export default function BM04EvaluationModal({
                     {needsSupplementAdvisorScore && (
                         <div className="p-3.5 mb-3 rounded-lg border border-amber-300 bg-amber-50/90 space-y-2.5">
                             <div className="text-xs font-bold text-amber-900">
-                                Phiếu nhận xét này đã khóa nhưng chưa có điểm đánh giá của GVHD (trọng số 20%).
+                                Phiếu nhận xét này đã khóa nhưng chưa có điểm đánh giá của GVHD.
                             </div>
                             <div className="text-xs text-amber-800">
                                 Cần bổ sung điểm đánh giá GVHD trước khi Hội đồng có thể khóa sổ điểm bảo vệ cho sinh viên.
@@ -361,29 +380,30 @@ export default function BM04EvaluationModal({
                     disabled={loadingRecord || isLocked}
                 >
                     {/* AI Assistant Banner */}
-                    <div className="mb-3 p-3 bg-gradient-to-r from-teal-50 to-emerald-50 rounded-lg border border-teal-200 flex flex-wrap items-center justify-between gap-2.5">
-                        <div className="flex items-center gap-2">
-                            <RobotOutlined className="text-teal-700 text-lg" />
-                            <div>
-                                <div className="text-xs font-semibold text-teal-900">
-                                    Trợ Lý AI: Sinh Gợi Ý Nhận Xét Từ Minh Chứng Phiếu Theo Dõi Tiến Độ
-                                </div>
-                                <div className="text-[11px] text-teal-700">
-                                    Tự động rà soát nhật ký các buổi gặp định kỳ và 2 mốc Checkpoint để gợi ý nhận xét 4 tiêu chí CĐR.
+                    {!isLocked && (
+                        <div className="mb-3 p-3 bg-gradient-to-r from-teal-50 to-emerald-50 rounded-lg border border-teal-200 flex flex-wrap items-center justify-between gap-2.5">
+                            <div className="flex items-center gap-2">
+                                <RobotOutlined className="text-teal-700 text-lg" />
+                                <div>
+                                    <div className="text-xs font-semibold text-teal-900">
+                                        Trợ Lý AI: Sinh Gợi Ý Nhận Xét Từ Minh Chứng Phiếu Theo Dõi Tiến Độ
+                                    </div>
+                                    <div className="text-[11px] text-teal-700">
+                                        Tự động rà soát nhật ký các buổi gặp định kỳ và 2 mốc Checkpoint để gợi ý nhận xét 4 tiêu chí CĐR.
+                                    </div>
                                 </div>
                             </div>
+                            <Button
+                                type="primary"
+                                icon={<RobotOutlined />}
+                                onClick={handleOpenAiSuggestions}
+                                loading={loadingAi}
+                                className="bg-teal-700 hover:bg-teal-800 text-white border-teal-700 text-xs font-medium shadow-sm hover:!text-white hover:!bg-teal-800"
+                            >
+                                AI gợi ý nhận xét
+                            </Button>
                         </div>
-                        <Button
-                            type="primary"
-                            icon={<RobotOutlined />}
-                            onClick={handleOpenAiSuggestions}
-                            loading={loadingAi}
-                            disabled={isLocked}
-                            className="bg-teal-700 hover:bg-teal-800 text-white border-teal-700 text-xs font-medium shadow-sm hover:!text-white hover:!bg-teal-800"
-                        >
-                            AI gợi ý nhận xét
-                        </Button>
-                    </div>
+                    )}
 
                     <Divider titlePlacement="left" className="text-xs text-slate-600 font-bold uppercase tracking-wider !my-2">
                         4 Tiêu Chí Đánh Giá Bắt Buộc
@@ -439,7 +459,7 @@ export default function BM04EvaluationModal({
                                 Điểm đánh giá của Giảng viên hướng dẫn
                             </span>
                             <Tag color="cyan" className="!m-0 font-semibold">
-                                Trọng số 20% điểm tổng kết
+                                Tính trung bình cộng cùng 3 thành viên Hội đồng (chia 4)
                             </Tag>
                         </div>
                         <Form.Item
@@ -482,7 +502,7 @@ export default function BM04EvaluationModal({
                             />
                         </Form.Item>
                         <div className="text-[11px] text-slate-600">
-                            Điểm tổng kết của sinh viên được tính theo công thức: <strong>20% × Điểm GVHD + 80% × Điểm TB Hội đồng bảo vệ</strong> (làm tròn 1 chữ số thập phân).
+                            Điểm tổng kết của sinh viên được tính theo công thức: <strong>(Tổng điểm 3 thành viên Hội đồng bảo vệ + Điểm GVHD) / 4</strong> (làm tròn 1 chữ số thập phân).
                         </div>
                     </div>
 
@@ -605,44 +625,46 @@ export default function BM04EvaluationModal({
 
                 <div className="flex flex-wrap justify-end items-center gap-2 sm:gap-3 pt-3 border-t border-slate-100">
                     <Button onClick={onClose}>
-                        Hủy bỏ
+                        {isLocked ? 'Đóng' : 'Hủy bỏ'}
                     </Button>
                     <Button
+                        type={isLocked ? 'primary' : 'default'}
                         icon={<PrinterOutlined />}
                         onClick={() => setPrintModalOpen(true)}
                     >
                         Xem &amp; In phiếu
                     </Button>
-                    <Button
-                        icon={<SaveOutlined />}
-                        loading={savingDraft}
-                        disabled={isLocked}
-                        onClick={handleSaveDraft}
-                    >
-                        Lưu nháp
-                    </Button>
-                    <Popconfirm
-                        open={confirmSignOpen}
-                        title="Xác nhận nộp & Khóa vĩnh viễn phiếu nhận xét?"
-                        description="Sau khi ký nộp, biểu mẫu sẽ được khóa và xuất bản PDF chính thức. Bạn có chắc chắn muốn nộp?"
-                        onConfirm={handleSignAndSubmit}
-                        onCancel={() => setConfirmSignOpen(false)}
-                        okText="Đồng ý ký nộp"
-                        cancelText="Xem lại"
-                        okButtonProps={{ danger: false, type: 'primary', loading: submitting }}
-                        disabled={isLocked}
-                    >
-                        <Button
-                            type="primary"
-                            icon={<SafetyCertificateOutlined />}
-                            loading={submitting}
-                            disabled={isLocked}
-                            onClick={handleRequestSignAndSubmit}
-                            className="!bg-[#0F766E] hover:!bg-[#115E59]"
-                        >
-                            Ký và nộp
-                        </Button>
-                    </Popconfirm>
+                    {!isLocked && (
+                        <>
+                            <Button
+                                icon={<SaveOutlined />}
+                                loading={savingDraft}
+                                onClick={handleSaveDraft}
+                            >
+                                Lưu nháp
+                            </Button>
+                            <Popconfirm
+                                open={confirmSignOpen}
+                                title="Xác nhận nộp & Khóa vĩnh viễn phiếu nhận xét?"
+                                description="Sau khi ký nộp, biểu mẫu sẽ được khóa và xuất bản PDF chính thức. Bạn có chắc chắn muốn nộp?"
+                                onConfirm={handleSignAndSubmit}
+                                onCancel={() => setConfirmSignOpen(false)}
+                                okText="Đồng ý ký nộp"
+                                cancelText="Xem lại"
+                                okButtonProps={{ danger: false, type: 'primary', loading: submitting }}
+                            >
+                                <Button
+                                    type="primary"
+                                    icon={<SafetyCertificateOutlined />}
+                                    loading={submitting}
+                                    onClick={handleRequestSignAndSubmit}
+                                    className="!bg-[#0F766E] hover:!bg-[#115E59]"
+                                >
+                                    Ký và nộp
+                                </Button>
+                            </Popconfirm>
+                        </>
+                    )}
                 </div>
             </div>
 

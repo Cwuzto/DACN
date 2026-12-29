@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { openSafeExternalUrl } from '../../utils/portalSafety';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import {
     Alert,
@@ -8,6 +9,7 @@ import {
     Input,
     message,
     Modal,
+    Pagination,
     Popconfirm,
     Select,
     Spin,
@@ -173,6 +175,8 @@ export default function GradingDefensePage() {
     const [selectedCouncilId, setSelectedCouncilId] = useState(undefined);
     const [selectedGradeFilter, setSelectedGradeFilter] = useState(undefined);
     const [onlyDiscrepancy, setOnlyDiscrepancy] = useState(false);
+    const [page, setPage] = useState(1);
+    const [pageSize, setPageSize] = useState(10);
 
     const [selectedRowKeys, setSelectedRowKeys] = useState([]);
     const [lockingId, setLockingId] = useState(null);
@@ -223,25 +227,81 @@ export default function GradingDefensePage() {
     const semesters = semesterQuery.data?.data || [];
     const projectCatalogsQuery = useProjectCatalogs(scope);
     const projectCatalogs = projectCatalogsQuery.data || [];
+    const isApprovalsTab = searchParams.get('tab') === 'approvals';
+    const effectiveBackendTab = isApprovalsTab
+        ? 'approvals'
+        : (activeTab && activeTab !== 'all' ? activeTab : undefined);
+
     const filters = useMemo(() => ({
-        ...(activeTab === 'COMPLETED' || activeTab === 'AWAITING_GRADING' ? { tab: activeTab } : {}),
+        ...(effectiveBackendTab ? { tab: effectiveBackendTab } : {}),
         ...(selectedSemesterId ? { semesterId: selectedSemesterId } : {}),
         ...(selectedProjectCatalogId ? { projectCatalogId: selectedProjectCatalogId } : {}),
         ...(selectedCouncilId ? { councilId: selectedCouncilId } : {}),
+        ...(selectedGradeFilter ? { grade: selectedGradeFilter } : {}),
+        ...(onlyDiscrepancy ? { onlyDiscrepancy: 'true' } : {}),
         ...(debouncedSearchText.trim() ? { search: debouncedSearchText.trim() } : {}),
-    }), [activeTab, selectedSemesterId, selectedProjectCatalogId, selectedCouncilId, debouncedSearchText]);
+        page,
+        pageSize,
+    }), [
+        effectiveBackendTab,
+        selectedSemesterId,
+        selectedProjectCatalogId,
+        selectedCouncilId,
+        selectedGradeFilter,
+        onlyDiscrepancy,
+        debouncedSearchText,
+        page,
+        pageSize,
+    ]);
     const ledgerEnabled = canReadLedger && Boolean(semesterQuery.data) && Boolean(selectedSemesterId);
-    const resultsQuery = useDefenseResults(scope, filters, { enabled: ledgerEnabled });
-    const approvalsQuery = useResultApprovals(scope, filters, { enabled: ledgerEnabled && searchParams.get('tab') === 'approvals' });
+    const resultsQuery = useDefenseResults(scope, filters, {
+        enabled: ledgerEnabled,
+        placeholderData: (prev) => prev,
+    });
+    const approvalsQuery = useResultApprovals(scope, filters, { enabled: false });
     const approveMutation = useApproveDefenseResult(scope, selectedSemesterId);
     const data = resultsQuery.data?.data || [];
-    const meta = resultsQuery.data?.meta || { counts: {}, targetSemester: null, total: 0 };
+    const meta = resultsQuery.data?.meta || { counts: {}, summary: null, councils: [], targetSemester: null, total: 0, pagination: null };
     const loading = canReadLedger && !semesterQuery.isError && !resultsQuery.data && (semesterQuery.isPending || (ledgerEnabled && resultsQuery.isPending));
     const fetchData = resultsQuery.refetch;
     // The ledger already supplies council identities; result viewers must never
     // request the council-management endpoint just to populate an optional filter.
-    const councils = useMemo(() => Array.from(new Map(data.filter((row) => row.council?.id)
-        .map((row) => [row.council.id, row.council])).values()), [data]);
+    // Preserve all known councils for the selected semester so filtering by one council
+    // or switching to tab=approvals does not shrink the dropdown options.
+    const [knownCouncilsMap, setKnownCouncilsMap] = useState({});
+    useEffect(() => {
+        setKnownCouncilsMap({});
+        setPage(1);
+    }, [selectedSemesterId]);
+
+    useEffect(() => {
+        setPage(1);
+    }, [effectiveBackendTab, selectedProjectCatalogId, selectedCouncilId, selectedGradeFilter, onlyDiscrepancy, debouncedSearchText]);
+
+    useEffect(() => {
+        const metaCouncils = Array.isArray(meta.councils) ? meta.councils : [];
+        const allRows = [...data];
+        if (!metaCouncils.length && !allRows.length) return;
+        setKnownCouncilsMap((prev) => {
+            let changed = false;
+            const next = { ...prev };
+            metaCouncils.forEach((c) => {
+                if (c?.id && !next[c.id]) {
+                    next[c.id] = c;
+                    changed = true;
+                }
+            });
+            allRows.forEach((row) => {
+                if (row?.council?.id && !next[row.council.id]) {
+                    next[row.council.id] = row.council;
+                    changed = true;
+                }
+            });
+            return changed ? next : prev;
+        });
+    }, [data, meta.councils]);
+
+    const councils = useMemo(() => Object.values(knownCouncilsMap), [knownCouncilsMap]);
 
     const selectedSemesterObj = useMemo(
         () => semesters.find((s) => s.id === selectedSemesterId) || null,
@@ -422,8 +482,11 @@ export default function GradingDefensePage() {
         },
     ];
 
-    // KPI Metrics
+    // KPI Metrics (prefer server-computed summary across all pages)
     const metrics = useMemo(() => {
+        if (meta.summary) {
+            return meta.summary;
+        }
         let total = data.length;
         let gradedCount = 0;
         let lockedCount = 0;
@@ -482,33 +545,15 @@ export default function GradingDefensePage() {
             discrepancyCount,
             awaitingApprovalCount,
             approvedOrPublishedCount,
+            missingMinutesCount: data.filter((item) => item.attendanceStatus !== 'ABSENT' && !item.defenseMinutesStatus?.chairApprovedAt).length,
         };
-    }, [data]);
+    }, [data, meta.summary]);
 
-    // Filtered Rows
-    const filteredData = useMemo(() => {
-        const rows = searchParams.get('tab') === 'approvals' ? (approvalsQuery.data?.data || []) : data;
-        return rows.filter((r) => {
-            // Tab or checkbox filter for discrepancy
-            if (activeTab === 'discrepancy' || onlyDiscrepancy) {
-                const memberScores = r.memberScores || [];
-                const scores = memberScores.map((m) => Number(m.finalScore)).filter((n) => Number.isFinite(n));
-                const delta = scores.length >= 2 ? Math.max(...scores) - Math.min(...scores) : 0;
-                if (delta < 1.5) return false;
-            }
-
-            // Grade filter
-            if (selectedGradeFilter) {
-                const score = Number(r.finalScore);
-                if (isNaN(score)) return false;
-                if (selectedGradeFilter === 'A' && score < 8.5) return false;
-                if (selectedGradeFilter === 'B' && (score < 7.0 || score >= 8.5)) return false;
-                if (selectedGradeFilter === 'C' && score >= 7.0) return false;
-            }
-
-            return true;
-        });
-    }, [data, approvalsQuery.data, activeTab, onlyDiscrepancy, selectedGradeFilter, searchParams]);
+    // Current page rows (server-paginated)
+    const filteredData = data;
+    const totalCount = meta.pagination?.total ?? meta.total ?? filteredData.length;
+    const startIdx = totalCount === 0 ? 0 : ((page - 1) * pageSize) + 1;
+    const endIdx = Math.min(totalCount, page * pageSize);
 
     // Batch Remind
     const handleRemindGrading = async () => {
@@ -547,7 +592,7 @@ export default function GradingDefensePage() {
         if (!canApproveResult) return;
         Modal.confirm({
             title: outcome === 'PASSED' ? 'Phê duyệt kết quả đạt' : 'Phê duyệt kết quả không đạt',
-            content: 'Quyết định này tạo bản ghi audit bất biến cho hồ sơ. Kết quả chỉ hiển thị cho sinh viên sau khi được công bố theo học kỳ.',
+            content: 'Xác nhận phê duyệt kết quả bảo vệ cho hồ sơ này. Kết quả sẽ hiển thị với sinh viên sau khi được công bố theo học kỳ.',
             okText: 'Xác nhận phê duyệt',
             cancelText: 'Hủy',
             onOk: async () => {
@@ -822,10 +867,18 @@ export default function GradingDefensePage() {
             : null;
     }, [drawerScorerSummary.effectiveMemberScores, activeScoredCount, activeEvaluatorScore, scoreSheetRegistration]);
 
-    // Calculated Final Composite Score: 20% GVHD (BM04) + 80% TB Hội đồng
+    // Calculated Final Composite Score: equal average of council members + advisor
     const finalCompositeScore = useMemo(() => {
+        const scores = drawerScorerSummary.effectiveMemberScores
+            .map((m) => Number(m.finalScore))
+            .filter((n) => Number.isFinite(n));
+        if (drawerAdvisorScore !== null && scores.length > 0) {
+            const total = scores.reduce((sum, s) => sum + s, 0) + drawerAdvisorScore;
+            return round2(total / (scores.length + 1));
+        }
         if (drawerAdvisorScore !== null && drawerCouncilAverage !== null) {
-            return round2((0.2 * drawerAdvisorScore) + (0.8 * drawerCouncilAverage));
+            const councilCount = drawerScorerSummary.totalScorers > 0 ? drawerScorerSummary.totalScorers : 3;
+            return round2((drawerAdvisorScore + (councilCount * drawerCouncilAverage)) / (councilCount + 1));
         }
         if (drawerCouncilAverage !== null) {
             return drawerCouncilAverage;
@@ -833,7 +886,7 @@ export default function GradingDefensePage() {
         return scoreSheetRegistration?.finalScore !== null && scoreSheetRegistration?.finalScore !== undefined
             ? Number(scoreSheetRegistration.finalScore)
             : 0;
-    }, [drawerAdvisorScore, drawerCouncilAverage, scoreSheetRegistration]);
+    }, [drawerAdvisorScore, drawerCouncilAverage, drawerScorerSummary.effectiveMemberScores, drawerScorerSummary.totalScorers, scoreSheetRegistration]);
 
     // Save score sheet (supports empty/partial draft without fabricating zeroes)
     const handleSaveScoreSheet = async () => {
@@ -929,7 +982,7 @@ export default function GradingDefensePage() {
             });
             const fileUrl = res?.data?.pdfUrl || res?.data?.fileUrl || res?.pdfUrl || res?.fileUrl;
             if (fileUrl) {
-                window.open(fileUrl, '_blank');
+                openSafeExternalUrl(fileUrl);
                 message.success('Đã xuất Biên bản Hội đồng bảo vệ (PDF) thành công!');
             } else {
                 message.error(res?.message || 'Không tìm thấy đường dẫn file PDF xuất ra');
@@ -976,8 +1029,6 @@ export default function GradingDefensePage() {
             setSelectedRowKeys(filteredData.map((r) => r.registrationId || r.id));
         }
     };
-
-    const isApprovalsTab = searchParams.get('tab') === 'approvals';
 
     const handleResetFilters = () => {
         setSearchText('');
@@ -1179,9 +1230,11 @@ export default function GradingDefensePage() {
                             aria-label="Lọc theo hội đồng"
                             className="w-full"
                             allowClear
+                            showSearch={false}
                             value={selectedCouncilId}
                             onChange={(val) => setSelectedCouncilId(val || undefined)}
                             placeholder="Tất cả hội đồng"
+                            notFoundContent="Chưa có hội đồng nào trong đợt"
                             options={councils.map((c) => ({
                                 value: c.id,
                                 label: c.location ? `${c.name} · ${c.location}` : c.name,
@@ -1194,6 +1247,7 @@ export default function GradingDefensePage() {
                             aria-label="Lọc theo xếp loại"
                             className="w-full"
                             allowClear
+                            showSearch={false}
                             value={selectedGradeFilter}
                             onChange={(val) => setSelectedGradeFilter(val || undefined)}
                             placeholder="Tất cả xếp loại"
@@ -1260,6 +1314,13 @@ export default function GradingDefensePage() {
                                 countClass: 'text-rose-700',
                             },
                             {
+                                key: 'missing_minutes',
+                                label: 'Chưa duyệt biên bản',
+                                count: metrics.missingMinutesCount ?? data.filter((item) => item.attendanceStatus !== 'ABSENT' && !item.defenseMinutesStatus?.chairApprovedAt).length,
+                                active: activeTab === 'missing_minutes' && !isApprovalsTab,
+                                countClass: 'text-amber-700',
+                            },
+                            {
                                 key: 'approvals',
                                 label: 'Chờ phê duyệt',
                                 count: metrics.awaitingApprovalCount,
@@ -1298,7 +1359,7 @@ export default function GradingDefensePage() {
                             Chỉ hiện lệch điểm
                         </Checkbox>
                         <span className="text-xs text-slate-500 font-mono tabular-nums">
-                            Hiển thị <strong className="text-slate-800">{filteredData.length}</strong> / {metrics.total} hồ sơ
+                            Tổng <strong className="text-slate-800">{totalCount}</strong> hồ sơ khớp bộ lọc
                         </span>
                     </div>
                 </div>
@@ -1335,7 +1396,7 @@ export default function GradingDefensePage() {
                 <table className="w-full border-collapse text-left" id="grading-table">
                     <thead>
                         <tr className="bg-slate-50/90 border-b border-slate-200/80 text-[11px] font-bold uppercase tracking-wider text-slate-600">
-                            <th className="py-3 px-3 w-10 text-center">
+                            <th className="py-3.5 px-3.5 w-11 text-center">
                                 <input
                                     type="checkbox"
                                     checked={filteredData.length > 0 && selectedRowKeys.length === filteredData.length}
@@ -1343,20 +1404,19 @@ export default function GradingDefensePage() {
                                     aria-label="Chọn tất cả hồ sơ"
                                 />
                             </th>
-                            <th className="py-3 px-3.5">Mã &amp; Tên đề tài</th>
-                            <th className="py-3 px-3.5">Sinh viên</th>
-                            <th className="py-3 px-3.5">Hội đồng</th>
-                            <th className="py-3 px-3.5 text-center">Điểm thành viên hội đồng</th>
-                            <th className="py-3 px-3 text-center whitespace-nowrap">Điểm trung bình</th>
-                            <th className="py-3 px-3 text-center whitespace-nowrap">Điểm tổng kết</th>
-                            <th className="py-3 px-3 text-center whitespace-nowrap">Xếp loại</th>
-                            <th className="py-3 px-3 whitespace-nowrap">Trạng thái</th>
+                            <th className="py-3.5 px-4 min-w-[260px]">Mã &amp; Tên đề tài</th>
+                            <th className="py-3.5 px-4 min-w-[180px]">Sinh viên</th>
+                            <th className="py-3.5 px-4 min-w-[220px] text-center">Điểm thành viên hội đồng</th>
+                            <th className="py-3.5 px-3.5 text-center whitespace-nowrap">Điểm trung bình</th>
+                            <th className="py-3.5 px-3.5 text-center whitespace-nowrap">Điểm tổng kết</th>
+                            <th className="py-3.5 px-3.5 text-center whitespace-nowrap">Xếp loại</th>
+                            <th className="py-3.5 px-4 whitespace-nowrap">Trạng thái &amp; Biên bản</th>
                         </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-100">
                         {filteredData.length === 0 ? (
                             <tr>
-                                <td colSpan="9" className="text-center py-12 text-sm text-slate-500">
+                                <td colSpan="8" className="text-center py-12 text-sm text-slate-500">
                                     {semesters.length === 0
                                         ? 'Chưa có đợt đồ án nào trong hệ thống.'
                                         : 'Không có hồ sơ nào phù hợp với bộ lọc hiện tại.'}
@@ -1382,7 +1442,7 @@ export default function GradingDefensePage() {
                                         key={id}
                                         className={`transition-colors ${isSelected ? 'bg-teal-50/50' : 'hover:bg-slate-50/70'}`}
                                     >
-                                        <td className="py-3 px-3 text-center align-top">
+                                        <td className="py-4 px-3.5 text-center align-top">
                                             <input
                                                 type="checkbox"
                                                 checked={isSelected}
@@ -1390,25 +1450,25 @@ export default function GradingDefensePage() {
                                                 aria-label={`Chọn hồ sơ ${r.student?.fullName || id}`}
                                             />
                                         </td>
-                                        <td className="py-3 px-3.5 max-w-[290px] align-top">
-                                            <div className="flex items-center gap-1.5 flex-wrap">
+                                        <td className="py-4 px-4 min-w-[260px] max-w-[360px] align-top">
+                                            <div className="flex items-center gap-2 flex-wrap">
                                                 <span className="font-mono tabular-nums font-bold text-[#0F766E] text-[11.5px]">
                                                     {r.topic?.code || `DT-${String(r.topic?.id || r.topicId || r.id || '2026').padStart(3, '0')}`}
                                                 </span>
                                                 {r.topic?.projectCatalog?.name && (
-                                                    <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[10.5px] font-medium bg-slate-100 text-slate-600 border border-slate-200/80">
+                                                    <span className="inline-flex items-center px-2 py-0.5 rounded text-[10.5px] font-medium bg-slate-100 text-slate-600 border border-slate-200/80">
                                                         {r.topic.projectCatalog.name}
                                                     </span>
                                                 )}
                                             </div>
-                                            <div className="font-semibold text-slate-900 text-[13px] leading-snug mt-1">
+                                            <div className="font-semibold text-slate-900 text-[13.5px] leading-relaxed mt-1.5">
                                                 {r.topic?.title || '—'}
                                             </div>
-                                            <div className="text-[11.5px] text-slate-500 mt-1">
+                                            <div className="text-xs text-slate-500 mt-1.5">
                                                 GVHD: <strong className="text-slate-700">{r.mentor?.fullName || 'Chưa phân công'}</strong>
                                             </div>
                                         </td>
-                                        <td className="py-3 px-3.5 align-top whitespace-nowrap">
+                                        <td className="py-4 px-4 min-w-[180px] align-top whitespace-nowrap">
                                             <button
                                                 type="button"
                                                 onClick={() =>
@@ -1417,13 +1477,13 @@ export default function GradingDefensePage() {
                                                     })
                                                 }
                                                 title="Xem chi tiết quá trình sinh viên"
-                                                className="group flex items-center gap-2.5 text-left cursor-pointer bg-transparent border-0 p-0 rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-500/60"
+                                                className="group flex items-center gap-3 text-left cursor-pointer bg-transparent border-0 p-0 rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-500/60"
                                             >
                                                 <div className="w-8 h-8 rounded-full bg-teal-50 border border-teal-200/80 text-[#0F766E] font-display font-bold text-xs grid place-items-center shrink-0 group-hover:bg-teal-100 transition-colors">
                                                     {r.student?.fullName ? r.student.fullName.trim().split(' ').slice(-1)[0][0]?.toUpperCase() : 'S'}
                                                 </div>
-                                                <div className="space-y-0.5">
-                                                    <div className="font-semibold text-slate-900 group-hover:text-teal-700 group-hover:underline text-[13px] leading-tight transition-colors">
+                                                <div className="space-y-1">
+                                                    <div className="font-semibold text-slate-900 group-hover:text-teal-700 group-hover:underline text-[13.5px] leading-tight transition-colors">
                                                         {r.student?.fullName || '—'}
                                                     </div>
                                                     <div>
@@ -1434,24 +1494,8 @@ export default function GradingDefensePage() {
                                                 </div>
                                             </button>
                                         </td>
-                                        <td className="py-3 px-3.5 align-top whitespace-nowrap">
-                                            {r.council ? (
-                                                <div>
-                                                    <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-teal-50 text-[#0F766E] border border-teal-200/80 text-xs font-semibold">
-                                                        {r.council.name}
-                                                    </span>
-                                                    <div className="text-[11.5px] text-slate-500 font-mono tabular-nums mt-1">
-                                                        {fmtDate(r.council.defenseDate)} {r.council.location && `· ${r.council.location}`}
-                                                    </div>
-                                                </div>
-                                            ) : (
-                                                <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-slate-100 text-slate-500 text-xs font-medium">
-                                                    Chưa gán hội đồng
-                                                </span>
-                                            )}
-                                        </td>
-                                        <td className="py-3 px-3.5 text-center align-top">
-                                            <div className="flex gap-1 justify-center flex-wrap items-center">
+                                        <td className="py-4 px-4 min-w-[220px] text-center align-top">
+                                            <div className="flex gap-1.5 justify-center flex-wrap items-center">
                                                 {effectiveMemberScores.length > 0 ? (
                                                     effectiveMemberScores.map((m, idx) => (
                                                         <span
@@ -1503,7 +1547,7 @@ export default function GradingDefensePage() {
                                                     if (hasAdvScore) {
                                                         return (
                                                             <Tag color="cyan" className="m-0 text-[10.5px] font-mono tabular-nums">
-                                                                Điểm GVHD (20%): {Number(advScore).toFixed(2)}
+                                                                Điểm GVHD: {Number(advScore).toFixed(2)}
                                                             </Tag>
                                                         );
                                                     }
@@ -1518,7 +1562,7 @@ export default function GradingDefensePage() {
                                                 })()}
                                             </div>
                                         </td>
-                                        <td className="py-3 px-3 text-center align-top whitespace-nowrap">
+                                        <td className="py-4 px-3.5 text-center align-top whitespace-nowrap">
                                             {r.attendanceStatus === 'ABSENT' ? (
                                                 <Tag color="error" className="m-0 font-semibold">Vắng mặt</Tag>
                                             ) : (
@@ -1531,14 +1575,14 @@ export default function GradingDefensePage() {
                                                             : '—'}
                                                     </div>
                                                     {(r.councilAverageScore != null || r.defenseResult?.councilAverageScore != null) && (
-                                                        <div className="text-[10px] font-mono text-slate-500 mt-0.5">
-                                                            HĐ 80%: {Number(r.councilAverageScore ?? r.defenseResult?.councilAverageScore).toFixed(2)}
+                                                        <div className="text-[10px] font-mono text-slate-500 mt-1">
+                                                            TB HĐ: {Number(r.councilAverageScore ?? r.defenseResult?.councilAverageScore).toFixed(2)}
                                                         </div>
                                                     )}
                                                 </div>
                                             )}
                                         </td>
-                                        <td className="py-3 px-3 text-center align-top whitespace-nowrap">
+                                        <td className="py-4 px-3.5 text-center align-top whitespace-nowrap">
                                             {r.attendanceStatus === 'ABSENT' ? (
                                                 <Tag color="error" className="m-0 font-semibold">Vắng mặt</Tag>
                                             ) : (
@@ -1551,65 +1595,129 @@ export default function GradingDefensePage() {
                                                 </div>
                                             )}
                                         </td>
-                                        <td className="py-3 px-3 text-center align-top whitespace-nowrap">
-                                            <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold border ${grade.badgeClass}`}>
+                                        <td className="py-4 px-3.5 text-center align-top whitespace-nowrap">
+                                            <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold border ${grade.badgeClass}`}>
                                                 {grade.label}
                                             </span>
                                         </td>
-                                        <td className="py-3 px-3 align-top whitespace-nowrap">
-                                            {(() => {
-                                                const isPublished = Boolean(
-                                                    r.isPublished
-                                                    || r.resultPublishedAt
-                                                    || r.defenseResult?.isPublished
-                                                    || r.defenseResult?.publishedAt
-                                                    || r.status === 'COMPLETED'
-                                                    || r.status === 'ARCHIVED'
-                                                );
-                                                const isApprovedPass = Boolean(
-                                                    r.status === 'DEFENSE_PASSED'
-                                                    || r.status === 'APPROVED_FOR_GRADUATION'
-                                                    || r.defenseResult?.approvalStatus === 'APPROVED'
-                                                );
-                                                const isFailed = Boolean(
-                                                    r.status === 'DEFENSE_FAILED'
-                                                    || r.status === 'FAILED'
-                                                    || r.attendanceStatus === 'ABSENT'
-                                                );
-                                                if (isPublished) {
+                                        <td className="py-4 px-4 align-top whitespace-nowrap">
+                                            <div className="flex flex-col items-start gap-2">
+                                                {(() => {
+                                                    const isPublished = Boolean(
+                                                        r.isPublished
+                                                        || r.resultPublishedAt
+                                                        || r.defenseResult?.isPublished
+                                                        || r.defenseResult?.publishedAt
+                                                        || r.status === 'COMPLETED'
+                                                        || r.status === 'ARCHIVED'
+                                                    );
+                                                    const isApprovedPass = Boolean(
+                                                        r.status === 'DEFENSE_PASSED'
+                                                        || r.status === 'APPROVED_FOR_GRADUATION'
+                                                        || r.defenseResult?.approvalStatus === 'APPROVED'
+                                                    );
+                                                    const isFailed = Boolean(
+                                                        r.status === 'DEFENSE_FAILED'
+                                                        || r.status === 'FAILED'
+                                                        || r.attendanceStatus === 'ABSENT'
+                                                    );
+                                                    if (isPublished) {
+                                                        return (
+                                                            <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                                                                Đã công bố
+                                                            </span>
+                                                        );
+                                                    }
+                                                    if (isApprovedPass) {
+                                                        return (
+                                                            <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-teal-50 text-[#0F766E] border border-teal-200">
+                                                                Đã duyệt đạt
+                                                            </span>
+                                                        );
+                                                    }
+                                                    if (isFailed) {
+                                                        return (
+                                                            <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-rose-50 text-rose-700 border border-rose-200">
+                                                                Không đạt
+                                                            </span>
+                                                        );
+                                                    }
+                                                    if (r.scoreLocked) {
+                                                        return (
+                                                            <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-sky-50 text-sky-700 border border-sky-200">
+                                                                Đã khóa sổ
+                                                            </span>
+                                                        );
+                                                    }
                                                     return (
-                                                        <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
-                                                            Đã công bố
+                                                        <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-amber-50 text-amber-700 border border-amber-200">
+                                                            Đang chấm
                                                         </span>
                                                     );
-                                                }
-                                                if (isApprovedPass) {
+                                                })()}
+
+                                                {r.attendanceStatus !== 'ABSENT' && (() => {
+                                                    const mStatus = r.defenseMinutesStatus;
+                                                    if (mStatus?.chairApprovedAt) {
+                                                        return (
+                                                            <Tag color="green" className="m-0 text-[10.5px]">
+                                                                BB: Đã ký duyệt
+                                                            </Tag>
+                                                        );
+                                                    }
+                                                    if (mStatus?.secretaryConfirmedAt) {
+                                                        return (
+                                                            <Tag color="processing" className="m-0 text-[10.5px]">
+                                                                BB: Chờ Chủ tịch duyệt
+                                                            </Tag>
+                                                        );
+                                                    }
                                                     return (
-                                                        <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-teal-50 text-[#0F766E] border border-teal-200">
-                                                            Đã duyệt đạt
-                                                        </span>
+                                                        <Tag className="m-0 text-[10.5px] text-slate-500">
+                                                            Chưa lập biên bản
+                                                        </Tag>
                                                     );
-                                                }
-                                                if (isFailed) {
-                                                    return (
-                                                        <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-rose-50 text-rose-700 border border-rose-200">
-                                                            Không đạt
-                                                        </span>
-                                                    );
-                                                }
-                                                if (r.scoreLocked) {
-                                                    return (
-                                                        <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-sky-50 text-sky-700 border border-sky-200">
-                                                            Đã khóa sổ
-                                                        </span>
-                                                    );
-                                                }
-                                                return (
-                                                    <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-amber-50 text-amber-700 border border-amber-200">
-                                                        Đang chấm
-                                                    </span>
-                                                );
-                                            })()}
+                                                })()}
+
+                                                {r.defenseMinutesStatus?.hasRevisionRequirements && (
+                                                    <Tag color="warning" className="m-0 text-[10.5px]">
+                                                        Chỉnh sửa 7 ngày
+                                                    </Tag>
+                                                )}
+
+                                                <Button
+                                                    size="small"
+                                                    icon={<FileTextOutlined />}
+                                                    onClick={() => {
+                                                        setSelectedRegForSummary(r);
+                                                        setSummaryModalOpen(true);
+                                                    }}
+                                                    className="text-xs"
+                                                >
+                                                    Xem biên bản
+                                                </Button>
+
+                                                {canApproveResult
+                                                    && r.status === 'AWAITING_FINAL_APPROVAL'
+                                                    && r.scoreLocked
+                                                    && !r.publishedAt
+                                                    && !r.defenseResult?.publishedAt
+                                                    && r.defenseResult?.approvalStatus !== 'APPROVED' && (
+                                                    <Button
+                                                        size="small"
+                                                        type="primary"
+                                                        icon={<CheckCircleOutlined />}
+                                                        loading={approvingId === (r.registrationId || r.id)}
+                                                        onClick={() => {
+                                                            const isFail = r.attendanceStatus === 'ABSENT' || (r.finalScore != null && Number(r.finalScore) < 5);
+                                                            handleApproveResult(r.registrationId || r.id, isFail ? 'FAILED' : 'PASSED');
+                                                        }}
+                                                        className="text-xs !bg-[#0F766E] hover:!bg-[#115E59]"
+                                                    >
+                                                        Phê duyệt
+                                                    </Button>
+                                                )}
+                                            </div>
                                         </td>
                                     </tr>
                                 );
@@ -1618,6 +1726,29 @@ export default function GradingDefensePage() {
                     </tbody>
                 </table>
                 </div>
+                {totalCount > 0 && (
+                    <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3.5 border-t border-slate-200/80 bg-slate-50/50">
+                        <span className="text-xs text-slate-600 font-mono tabular-nums">
+                            Hiển thị <strong className="text-slate-900">{startIdx}–{endIdx}</strong> trên tổng{' '}
+                            <strong className="text-slate-900">{totalCount}</strong> hồ sơ
+                        </span>
+                        <Pagination
+                            current={page}
+                            pageSize={pageSize}
+                            total={totalCount}
+                            showSizeChanger
+                            pageSizeOptions={['10', '20', '50']}
+                            onChange={(nextPage, nextSize) => {
+                                if (nextSize !== pageSize) {
+                                    setPageSize(nextSize);
+                                    setPage(1);
+                                } else {
+                                    setPage(nextPage);
+                                }
+                            }}
+                        />
+                    </div>
+                )}
             </section>
             )}
 
@@ -1874,11 +2005,11 @@ export default function GradingDefensePage() {
                             <p className="text-xs text-slate-500 mt-1 mb-0">
                                 {drawerAdvisorScore !== null && drawerCouncilAverage !== null ? (
                                     <>
-                                        Công thức: 20% GVHD (<span className="font-mono font-semibold text-slate-700">{drawerAdvisorScore.toFixed(2)}</span>) + 80% TB Hội đồng (<span className="font-mono font-semibold text-slate-700">{drawerCouncilAverage.toFixed(2)}</span>) · <span className="font-mono tabular-nums font-semibold text-slate-700">{drawerScorerSummary.totalScorers}</span> thành viên
+                                        Công thức: Trung bình cộng (<span className="font-mono tabular-nums font-semibold text-slate-700">{drawerScorerSummary.totalScorers}</span> thành viên HĐ + 1 GVHD) / <span className="font-mono tabular-nums font-semibold text-slate-700">{drawerScorerSummary.totalScorers + 1}</span> (GVHD: <span className="font-mono font-semibold text-slate-700">{drawerAdvisorScore.toFixed(2)}</span>, TB HĐ: <span className="font-mono font-semibold text-slate-700">{drawerCouncilAverage.toFixed(2)}</span>)
                                     </>
                                 ) : (
                                     <>
-                                        Trung bình cộng điểm Hội đồng (<span className="font-mono tabular-nums font-semibold text-slate-700">{drawerScorerSummary.totalScorers}</span> thành viên) · Chưa đủ dữ liệu điểm GVHD (20%)
+                                        Trung bình cộng điểm Hội đồng (<span className="font-mono tabular-nums font-semibold text-slate-700">{drawerScorerSummary.totalScorers}</span> thành viên) · Chưa đủ dữ liệu điểm GVHD
                                     </>
                                 )}
                             </p>

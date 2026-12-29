@@ -15,6 +15,7 @@ import { queryKeys } from '../../query/queryKeys';
 import { useRegistrationHistory } from '../../queries/registrationQueries';
 import QueryPanel from './QueryPanel';
 import useMobileViewport from '../../hooks/useMobileViewport';
+import { STATUS_MAP, STATUS_ANTD_CONFIG } from './statusMap';
 
 const STATUS_LABELS = {
     PROPOSED: 'Đã đề xuất',
@@ -24,18 +25,31 @@ const STATUS_LABELS = {
     BM01_PASSED: 'Đề cương đạt yêu cầu',
     IN_PROGRESS_BM02: 'Nộp Đơn đăng ký đề tài ĐATN',
     BM02_SUBMITTED: 'Đã nộp Đơn đăng ký đề tài ĐATN',
+    BM02_APPROVED: 'Đã duyệt đơn đăng ký đề tài',
+    READY_FOR_DECISION: 'Chờ ban hành Quyết định giao đề tài',
     OFFICIALLY_REGISTERED: 'Đã có QĐ giao đề tài',
     IN_PROGRESS_BM03: 'Thực hiện & Đánh giá tiến độ',
     BM03_PASSED: 'Tiến độ đạt yêu cầu',
     IN_PROGRESS_BM04: 'Đánh giá điều kiện bảo vệ (Phiếu nhận xét)',
     BM04_PASSED: 'Đủ điều kiện ra bảo vệ',
+    DEFENSE_ELIGIBLE: 'Đủ điều kiện bảo vệ',
+    ELIGIBLE_BY_INSTITUTE: 'Đủ điều kiện bảo vệ',
+    NOT_ELIGIBLE_FOR_DEFENSE: 'Không đủ điều kiện bảo vệ',
+    AUTO_NOT_ELIGIBLE: 'Không đủ điều kiện bảo vệ',
     COUNCIL_ASSIGNED: 'Đã phân công hội đồng',
     DEFENSE_READY: 'Sẵn sàng bảo vệ',
+    AWAITING_SCORES: 'Chờ chấm điểm bảo vệ',
+    AWAITING_FINAL_APPROVAL: 'Chờ phê duyệt kết quả',
     DEFENSE_IN_PROGRESS: 'Đang bảo vệ',
     DEFENDED: 'Đã bảo vệ',
     DEFENSE_PASSED: 'Bảo vệ đạt yêu cầu',
     DEFENSE_FAILED: 'Bảo vệ không đạt',
+    DEFENSE_ABSENT: 'Vắng mặt bảo vệ',
     POST_DEFENSE_REVISION: 'Chỉnh sửa sau bảo vệ',
+    PENDING_INSTITUTE_SIGNATURE: 'Chờ ký xác nhận hoàn thành',
+    ARCHIVAL_ADVISOR_APPROVED: 'GVHD đã duyệt lưu chiểu',
+    ARCHIVE_INCOMPLETE: 'Hồ sơ lưu chiểu chưa hoàn tất',
+    ARCHIVE_REJECTED: 'Lưu chiểu không đạt',
     COMPLETED: 'Đã hoàn thành khóa luận',
     ARCHIVED: 'Đã lưu chiểu thư viện',
     CANCELLED: 'Đề tài đã bị hủy',
@@ -49,24 +63,42 @@ const ROLE_LABEL_MAP = {
     DEPARTMENT_HEAD: 'Trưởng bộ môn',
 };
 
-const getStatusLabel = (status) => STATUS_LABELS[status] || status || 'Chưa xác định';
+const getStatusLabel = (status) =>
+    STATUS_LABELS[status]
+    || STATUS_MAP[status]?.label
+    || STATUS_ANTD_CONFIG[status]?.label
+    || 'Trạng thái cập nhật';
 
 const getDotColor = (status) => {
     if (!status) return 'gray';
-    if (status.includes('PASSED') || status === 'COMPLETED' || status === 'ARCHIVED' || status === 'OFFICIALLY_REGISTERED') {
+    if (
+        status.includes('PASSED') ||
+        status === 'COMPLETED' ||
+        status === 'ARCHIVED' ||
+        status === 'OFFICIALLY_REGISTERED' ||
+        status === 'DEFENSE_ELIGIBLE' ||
+        status === 'ELIGIBLE_BY_INSTITUTE' ||
+        status === 'ARCHIVAL_ADVISOR_APPROVED'
+    ) {
         return 'green';
     }
     if (
         status.includes('REJECTED') ||
         status === 'DEFENSE_FAILED' ||
+        status === 'DEFENSE_ABSENT' ||
+        status === 'NOT_ELIGIBLE_FOR_DEFENSE' ||
+        status === 'AUTO_NOT_ELIGIBLE' ||
         status.includes('TERMINATED') ||
         status === 'DROPPED' ||
         status === 'WITHDRAWN'
     ) {
         return 'red';
     }
-    if (status.includes('IN_PROGRESS') || status.includes('SUBMITTED') || status === 'DEFENSE_READY') {
+    if (status.includes('IN_PROGRESS') || status.includes('SUBMITTED') || status === 'DEFENSE_READY' || status === 'AWAITING_FINAL_APPROVAL') {
         return 'blue';
+    }
+    if (status === 'AWAITING_SCORES') {
+        return 'orange';
     }
     return 'orange';
 };

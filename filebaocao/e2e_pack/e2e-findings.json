@@ -1,0 +1,3066 @@
+[
+  {
+    "timestamp": "2026-12-21T20:08:28.557Z",
+    "role": "Role-Admin",
+    "phase": "Phase 0",
+    "summary": {
+      "login": false,
+      "lecturerImport": null,
+      "studentImport": null,
+      "totalLecturers": null,
+      "totalStudents": null,
+      "taGiaBaoFound": false,
+      "gdctAppointed": false,
+      "activeRubricVerified": false,
+      "semesterCreated": null,
+      "enrolledStudentsCount": null,
+      "assignedLecturersCount": null,
+      "notes": []
+    },
+    "consoleErrors": [],
+    "pageErrors": [],
+    "httpErrors": [],
+    "uiFindings": []
+  },
+  {
+    "timestamp": "2026-12-21T20:09:45.600Z",
+    "role": "Role-Admin",
+    "phase": "Phase 0",
+    "summary": {
+      "login": false,
+      "lecturerImport": null,
+      "studentImport": null,
+      "totalLecturers": null,
+      "totalStudents": null,
+      "taGiaBaoFound": false,
+      "gdctAppointed": false,
+      "activeRubricVerified": false,
+      "semesterCreated": null,
+      "enrolledStudentsCount": null,
+      "assignedLecturersCount": null,
+      "notes": []
+    },
+    "consoleErrors": [],
+    "pageErrors": [],
+    "httpErrors": [],
+    "uiFindings": []
+  },
+  {
+    "timestamp": "2026-12-21T20:10:55.276Z",
+    "role": "Role-Admin",
+    "phase": "Phase 0",
+    "summary": {
+      "login": false,
+      "lecturerImport": null,
+      "studentImport": null,
+      "totalLecturers": null,
+      "totalStudents": null,
+      "taGiaBaoFound": false,
+      "gdctAppointed": false,
+      "activeRubricVerified": false,
+      "semesterCreated": null,
+      "enrolledStudentsCount": null,
+      "assignedLecturersCount": null,
+      "notes": []
+    },
+    "consoleErrors": [],
+    "pageErrors": [],
+    "httpErrors": [],
+    "uiFindings": []
+  },
+  {
+    "timestamp": "2026-12-21T20:11:54.770Z",
+    "role": "Role-Admin",
+    "phase": "Phase 0",
+    "summary": {
+      "login": true,
+      "lecturerImport": null,
+      "studentImport": null,
+      "totalLecturers": null,
+      "totalStudents": null,
+      "taGiaBaoFound": false,
+      "gdctAppointed": false,
+      "activeRubricVerified": false,
+      "semesterCreated": null,
+      "enrolledStudentsCount": null,
+      "assignedLecturersCount": null,
+      "notes": []
+    },
+    "consoleErrors": [
+      {
+        "url": "http://localhost:5173/admin/users",
+        "text": "Warning: [antd: Modal] `destroyOnClose` is deprecated. Please use `destroyOnHidden` instead."
+      },
+      {
+        "url": "http://localhost:5173/admin/users",
+        "text": "Warning: `value` in Select options should not be `null`."
+      }
+    ],
+    "pageErrors": [],
+    "httpErrors": [],
+    "uiFindings": []
+  },
+  {
+    "timestamp": "2026-12-21T20:13:40.481Z",
+    "role": "Role-Admin",
+    "phase": "Phase 0",
+    "summary": {
+      "login": true,
+      "lecturerImport": "Xác nhận Import (25 dòng hợp lệ)",
+      "studentImport": "Xác nhận Import (45 dòng hợp lệ)",
+      "totalLecturers": null,
+      "totalStudents": null,
+      "taGiaBaoFound": false,
+      "gdctAppointed": false,
+      "activeRubricVerified": false,
+      "semesterCreated": null,
+      "enrolledStudentsCount": null,
+      "assignedLecturersCount": null,
+      "notes": []
+    },
+    "consoleErrors": [
+      {
+        "url": "http://localhost:5173/admin/users",
+        "text": "Warning: [antd: Modal] `destroyOnClose` is deprecated. Please use `destroyOnHidden` instead."
+      },
+      {
+        "url": "http://localhost:5173/admin/users",
+        "text": "Warning: `value` in Select options should not be `null`."
+      },
+      {
+        "url": "http://localhost:5173/admin/users",
+        "text": "Warning: [antd: message] Static function can not consume context like dynamic theme. Please use 'App' component instead."
+      }
+    ],
+    "pageErrors": [],
+    "httpErrors": [],
+    "uiFindings": []
+  },
+  {
+    "timestamp": "2026-12-21T20:15:51.365Z",
+    "role": "Role-Admin",
+    "phase": "Phase 0",
+    "summary": {
+      "login": true,
+      "lecturerImport": "Xác nhận Import (25 dòng hợp lệ)",
+      "studentImport": "Xác nhận Import (45 dòng hợp lệ)",
+      "totalLecturers": "1-10 / 25 tài khoản",
+      "totalStudents": "1-10 / 45 tài khoản",
+      "taGiaBaoFound": true,
+      "gdctAppointed": true,
+      "activeRubricVerified": false,
+      "semesterCreated": null,
+      "enrolledStudentsCount": null,
+      "assignedLecturersCount": null,
+      "notes": [
+        "PeriodFormModal does not expose editable Name/Code text inputs; it auto-generates code & label from Loại đồ án (Đồ án Tốt nghiệp) + Học kỳ + Năm học bắt đầu."
+      ]
+    },
+    "consoleErrors": [
+      {
+        "url": "http://localhost:5173/admin/users",
+        "text": "Warning: [antd: Modal] `destroyOnClose` is deprecated. Please use `destroyOnHidden` instead."
+      },
+      {
+        "url": "http://localhost:5173/admin/users",
+        "text": "Warning: `value` in Select options should not be `null`."
+      },
+      {
+        "url": "http://localhost:5173/admin/users",
+        "text": "Warning: [antd: message] Static function can not consume context like dynamic theme. Please use 'App' component instead."
+      },
+      {
+        "url": "http://localhost:5173/admin/users",
+        "text": "Failed to load resource: the server responded with a status of 400 (Bad Request)"
+      },
+      {
+        "url": "http://localhost:5173/admin/users",
+        "text": "Warning: [antd: Alert] `message` is deprecated. Please use `title` instead."
+      },
+      {
+        "url": "http://localhost:5173/admin/project-periods",
+        "text": "Failed to load resource: the server responded with a status of 500 (Internal Server Error)"
+      },
+      {
+        "url": "http://localhost:5173/admin/project-periods",
+        "text": "Warning: [antd: message] Static function can not consume context like dynamic theme. Please use 'App' component instead."
+      }
+    ],
+    "pageErrors": [],
+    "httpErrors": [
+      {
+        "pageUrl": "http://localhost:5173/admin/users",
+        "apiUrl": "http://localhost:5173/api/users/import-excel",
+        "status": 400,
+        "bodySnippet": "{\"success\":false,\"message\":\"Dữ liệu import không hợp lệ. Vui lòng kiểm tra lại các dòng lỗi.\",\"errors\":[{\"row\":1,\"code\":\"2124802010710\",\"mssv\":\"2124802010710\",\"message\":\"Mã số sinh viên đã tồn tại trong hệ thống\"},{\"row\":1,\"code\":\"2124802010710\",\"mssv\":\"2124802010710\",\"message\":\"Email đã tồn tại tro"
+      },
+      {
+        "pageUrl": "http://localhost:5173/admin/project-periods",
+        "apiUrl": "http://localhost:5173/api/semesters",
+        "status": 500,
+        "bodySnippet": "{\"success\":false,\"message\":\"Đã xảy ra lỗi từ máy chủ.\"}"
+      }
+    ],
+    "uiFindings": []
+  },
+  {
+    "timestamp": "2026-12-21T20:17:51.482Z",
+    "role": "Role-Admin",
+    "phase": "Phase 0",
+    "summary": {
+      "login": true,
+      "lecturerImport": "Xác nhận Import (25 dòng hợp lệ)",
+      "studentImport": "Xác nhận Import (45 dòng hợp lệ)",
+      "totalLecturers": "1-10 / 25 tài khoản",
+      "totalStudents": "1-10 / 45 tài khoản",
+      "taGiaBaoFound": true,
+      "gdctAppointed": false,
+      "activeRubricVerified": false,
+      "semesterCreated": null,
+      "enrolledStudentsCount": null,
+      "assignedLecturersCount": null,
+      "notes": []
+    },
+    "consoleErrors": [
+      {
+        "url": "http://localhost:5173/admin/users",
+        "text": "Warning: [antd: Modal] `destroyOnClose` is deprecated. Please use `destroyOnHidden` instead."
+      },
+      {
+        "url": "http://localhost:5173/admin/users",
+        "text": "Warning: `value` in Select options should not be `null`."
+      },
+      {
+        "url": "http://localhost:5173/admin/users",
+        "text": "Warning: [antd: message] Static function can not consume context like dynamic theme. Please use 'App' component instead."
+      },
+      {
+        "url": "http://localhost:5173/admin/users",
+        "text": "Failed to load resource: the server responded with a status of 400 (Bad Request)"
+      }
+    ],
+    "pageErrors": [],
+    "httpErrors": [
+      {
+        "pageUrl": "http://localhost:5173/admin/users",
+        "apiUrl": "http://localhost:5173/api/users/import-excel",
+        "status": 400,
+        "bodySnippet": "{\"success\":false,\"message\":\"Dữ liệu import không hợp lệ. Vui lòng kiểm tra lại các dòng lỗi.\",\"errors\":[{\"row\":1,\"code\":\"2124802010710\",\"mssv\":\"2124802010710\",\"message\":\"Mã số sinh viên đã tồn tại trong hệ thống\"},{\"row\":1,\"code\":\"2124802010710\",\"mssv\":\"2124802010710\",\"message\":\"Email đã tồn tại tro"
+      }
+    ],
+    "uiFindings": []
+  },
+  {
+    "timestamp": "2026-12-21T20:18:52.892Z",
+    "role": "Role-Admin",
+    "phase": "Phase 0",
+    "summary": {
+      "login": true,
+      "lecturerImport": "Xác nhận Import (25 dòng hợp lệ)",
+      "studentImport": null,
+      "totalLecturers": null,
+      "totalStudents": null,
+      "taGiaBaoFound": false,
+      "gdctAppointed": false,
+      "activeRubricVerified": false,
+      "semesterCreated": null,
+      "enrolledStudentsCount": null,
+      "assignedLecturersCount": null,
+      "notes": []
+    },
+    "consoleErrors": [
+      {
+        "url": "http://localhost:5173/admin/users",
+        "text": "Warning: [antd: Modal] `destroyOnClose` is deprecated. Please use `destroyOnHidden` instead."
+      },
+      {
+        "url": "http://localhost:5173/admin/users",
+        "text": "Warning: `value` in Select options should not be `null`."
+      },
+      {
+        "url": "http://localhost:5173/admin/users",
+        "text": "Warning: [antd: message] Static function can not consume context like dynamic theme. Please use 'App' component instead."
+      }
+    ],
+    "pageErrors": [],
+    "httpErrors": [],
+    "uiFindings": []
+  },
+  {
+    "timestamp": "2026-12-21T20:19:54.591Z",
+    "role": "Role-Admin",
+    "phase": "Phase 0",
+    "summary": {
+      "login": true,
+      "lecturerImport": "Xác nhận Import (25 dòng hợp lệ)",
+      "studentImport": null,
+      "totalLecturers": null,
+      "totalStudents": null,
+      "taGiaBaoFound": false,
+      "gdctAppointed": false,
+      "activeRubricVerified": false,
+      "semesterCreated": null,
+      "enrolledStudentsCount": null,
+      "assignedLecturersCount": null,
+      "notes": []
+    },
+    "consoleErrors": [
+      {
+        "url": "http://localhost:5173/admin/users",
+        "text": "Warning: [antd: Modal] `destroyOnClose` is deprecated. Please use `destroyOnHidden` instead."
+      },
+      {
+        "url": "http://localhost:5173/admin/users",
+        "text": "Warning: `value` in Select options should not be `null`."
+      },
+      {
+        "url": "http://localhost:5173/admin/users",
+        "text": "Warning: [antd: message] Static function can not consume context like dynamic theme. Please use 'App' component instead."
+      }
+    ],
+    "pageErrors": [],
+    "httpErrors": [],
+    "uiFindings": []
+  },
+  {
+    "timestamp": "2026-12-21T20:21:47.188Z",
+    "role": "Role-Admin",
+    "phase": "Phase 0",
+    "summary": {
+      "login": true,
+      "lecturerImport": "Xác nhận Import (25 dòng hợp lệ)",
+      "studentImport": "Xác nhận Import (45 dòng hợp lệ)",
+      "totalLecturers": "1-10 / 25 tài khoản",
+      "totalStudents": "1-10 / 45 tài khoản",
+      "taGiaBaoFound": true,
+      "gdctAppointed": true,
+      "activeRubricVerified": true,
+      "semesterCreated": null,
+      "enrolledStudentsCount": null,
+      "assignedLecturersCount": null,
+      "notes": [
+        "PeriodFormModal does not expose editable Name/Code text inputs; it auto-generates code & label from Loại đồ án (Đồ án Tốt nghiệp) + Học kỳ + Năm học bắt đầu."
+      ]
+    },
+    "consoleErrors": [
+      {
+        "url": "http://localhost:5173/admin/users",
+        "text": "Warning: [antd: Modal] `destroyOnClose` is deprecated. Please use `destroyOnHidden` instead."
+      },
+      {
+        "url": "http://localhost:5173/admin/users",
+        "text": "Warning: `value` in Select options should not be `null`."
+      },
+      {
+        "url": "http://localhost:5173/admin/users",
+        "text": "Warning: [antd: message] Static function can not consume context like dynamic theme. Please use 'App' component instead."
+      },
+      {
+        "url": "http://localhost:5173/admin/users",
+        "text": "Failed to load resource: the server responded with a status of 400 (Bad Request)"
+      },
+      {
+        "url": "http://localhost:5173/admin/project-periods",
+        "text": "Warning: [antd: message] Static function can not consume context like dynamic theme. Please use 'App' component instead."
+      },
+      {
+        "url": "http://localhost:5173/admin/project-periods",
+        "text": "Warning: [antd: Modal] Static function can not consume context like dynamic theme. Please use 'App' component instead."
+      }
+    ],
+    "pageErrors": [],
+    "httpErrors": [
+      {
+        "pageUrl": "http://localhost:5173/admin/users",
+        "apiUrl": "http://localhost:5173/api/users/import-excel",
+        "status": 400,
+        "bodySnippet": "{\"success\":false,\"message\":\"Dữ liệu import không hợp lệ. Vui lòng kiểm tra lại các dòng lỗi.\",\"errors\":[{\"row\":1,\"code\":\"2124802010710\",\"mssv\":\"2124802010710\",\"message\":\"Mã số sinh viên đã tồn tại trong hệ thống\"},{\"row\":1,\"code\":\"2124802010710\",\"mssv\":\"2124802010710\",\"message\":\"Email đã tồn tại tro"
+      }
+    ],
+    "uiFindings": []
+  },
+  {
+    "timestamp": "2026-12-21T20:24:41.552Z",
+    "role": "Role-Admin",
+    "phase": "Phase 0",
+    "summary": {
+      "login": true,
+      "lecturerImport": "Xác nhận Import (25 dòng hợp lệ)",
+      "studentImport": "Xác nhận Import (45 dòng hợp lệ)",
+      "totalLecturers": "1-10 / 25 tài khoản",
+      "totalStudents": "1-10 / 45 tài khoản",
+      "taGiaBaoFound": true,
+      "gdctAppointed": true,
+      "activeRubricVerified": true,
+      "semesterCreated": "http://localhost:5173/admin/project-periods/3",
+      "enrolledStudentsCount": "",
+      "assignedLecturersCount": null,
+      "notes": []
+    },
+    "consoleErrors": [
+      {
+        "url": "http://localhost:5173/admin/users",
+        "text": "Warning: [antd: Modal] `destroyOnClose` is deprecated. Please use `destroyOnHidden` instead."
+      },
+      {
+        "url": "http://localhost:5173/admin/users",
+        "text": "Warning: `value` in Select options should not be `null`."
+      },
+      {
+        "url": "http://localhost:5173/admin/users",
+        "text": "Warning: [antd: message] Static function can not consume context like dynamic theme. Please use 'App' component instead."
+      },
+      {
+        "url": "http://localhost:5173/admin/users",
+        "text": "Failed to load resource: the server responded with a status of 400 (Bad Request)"
+      },
+      {
+        "url": "http://localhost:5173/admin/project-periods/3",
+        "text": "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+      },
+      {
+        "url": "http://localhost:5173/admin/project-periods/3?tab=coordination",
+        "text": "Warning: Instance created by `useForm` is not connected to any Form element. Forget to pass `form` prop?"
+      }
+    ],
+    "pageErrors": [],
+    "httpErrors": [
+      {
+        "pageUrl": "http://localhost:5173/admin/users",
+        "apiUrl": "http://localhost:5173/api/users/import-excel",
+        "status": 400,
+        "bodySnippet": "{\"success\":false,\"message\":\"Dữ liệu import không hợp lệ. Vui lòng kiểm tra lại các dòng lỗi.\",\"errors\":[{\"row\":1,\"code\":\"2124802010710\",\"mssv\":\"2124802010710\",\"message\":\"Mã số sinh viên đã tồn tại trong hệ thống\"},{\"row\":1,\"code\":\"2124802010710\",\"mssv\":\"2124802010710\",\"message\":\"Email đã tồn tại tro"
+      },
+      {
+        "pageUrl": "http://localhost:5173/admin/project-periods/3",
+        "apiUrl": "http://localhost:5173/api/bm02a/pending",
+        "status": 403,
+        "bodySnippet": "{\"success\":false,\"message\":\"Bạn không có quyền thực hiện thao tác này.\"}"
+      }
+    ],
+    "uiFindings": []
+  },
+  {
+    "timestamp": "2026-12-21T20:26:37.684Z",
+    "role": "Role-Admin",
+    "phase": "Phase 0",
+    "summary": {
+      "login": true,
+      "lecturerImport": "Xác nhận Import (25 dòng hợp lệ)",
+      "studentImport": "Xác nhận Import (45 dòng hợp lệ)",
+      "totalLecturers": "1-10 / 25 tài khoản",
+      "totalStudents": "1-10 / 45 tài khoản",
+      "taGiaBaoFound": true,
+      "gdctAppointed": true,
+      "activeRubricVerified": true,
+      "semesterCreated": "http://localhost:5173/admin/project-periods/3",
+      "enrolledStudentsCount": null,
+      "assignedLecturersCount": null,
+      "notes": []
+    },
+    "consoleErrors": [
+      {
+        "url": "http://localhost:5173/admin/users",
+        "text": "Warning: [antd: Modal] `destroyOnClose` is deprecated. Please use `destroyOnHidden` instead."
+      },
+      {
+        "url": "http://localhost:5173/admin/users",
+        "text": "Warning: `value` in Select options should not be `null`."
+      },
+      {
+        "url": "http://localhost:5173/admin/users",
+        "text": "Warning: [antd: message] Static function can not consume context like dynamic theme. Please use 'App' component instead."
+      },
+      {
+        "url": "http://localhost:5173/admin/users",
+        "text": "Failed to load resource: the server responded with a status of 400 (Bad Request)"
+      },
+      {
+        "url": "http://localhost:5173/admin/project-periods/3",
+        "text": "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+      },
+      {
+        "url": "http://localhost:5173/admin/project-periods/3?tab=coordination",
+        "text": "Warning: Instance created by `useForm` is not connected to any Form element. Forget to pass `form` prop?"
+      }
+    ],
+    "pageErrors": [],
+    "httpErrors": [
+      {
+        "pageUrl": "http://localhost:5173/admin/users",
+        "apiUrl": "http://localhost:5173/api/users/import-excel",
+        "status": 400,
+        "bodySnippet": "{\"success\":false,\"message\":\"Dữ liệu import không hợp lệ. Vui lòng kiểm tra lại các dòng lỗi.\",\"errors\":[{\"row\":1,\"code\":\"2124802010710\",\"mssv\":\"2124802010710\",\"message\":\"Mã số sinh viên đã tồn tại trong hệ thống\"},{\"row\":1,\"code\":\"2124802010710\",\"mssv\":\"2124802010710\",\"message\":\"Email đã tồn tại tro"
+      },
+      {
+        "pageUrl": "http://localhost:5173/admin/project-periods/3",
+        "apiUrl": "http://localhost:5173/api/bm02a/pending",
+        "status": 403,
+        "bodySnippet": "{\"success\":false,\"message\":\"Bạn không có quyền thực hiện thao tác này.\"}"
+      }
+    ],
+    "uiFindings": []
+  },
+  {
+    "timestamp": "2026-12-21T20:29:01.338Z",
+    "role": "Role-Admin",
+    "phase": "Phase 0",
+    "summary": {
+      "login": true,
+      "lecturerImport": "Xác nhận Import (25 dòng hợp lệ)",
+      "studentImport": "Xác nhận Import (45 dòng hợp lệ)",
+      "totalLecturers": "1-10 / 25 tài khoản",
+      "totalStudents": "1-10 / 45 tài khoản",
+      "taGiaBaoFound": true,
+      "gdctAppointed": true,
+      "activeRubricVerified": true,
+      "semesterCreated": "http://localhost:5173/admin/project-periods/3",
+      "enrolledStudentsCount": "Sinh viên (0)",
+      "assignedLecturersCount": "Giảng viên hướng dẫn (0)",
+      "notes": []
+    },
+    "consoleErrors": [
+      {
+        "url": "http://localhost:5173/admin/users",
+        "text": "Warning: [antd: Modal] `destroyOnClose` is deprecated. Please use `destroyOnHidden` instead."
+      },
+      {
+        "url": "http://localhost:5173/admin/users",
+        "text": "Warning: `value` in Select options should not be `null`."
+      },
+      {
+        "url": "http://localhost:5173/admin/users",
+        "text": "Warning: [antd: message] Static function can not consume context like dynamic theme. Please use 'App' component instead."
+      },
+      {
+        "url": "http://localhost:5173/admin/users",
+        "text": "Failed to load resource: the server responded with a status of 400 (Bad Request)"
+      },
+      {
+        "url": "http://localhost:5173/admin/project-periods/3",
+        "text": "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+      },
+      {
+        "url": "http://localhost:5173/admin/project-periods/3?tab=coordination",
+        "text": "Warning: Instance created by `useForm` is not connected to any Form element. Forget to pass `form` prop?"
+      },
+      {
+        "url": "http://localhost:5173/admin/project-periods/3?tab=coordination",
+        "text": "Warning: [antd: message] Static function can not consume context like dynamic theme. Please use 'App' component instead."
+      }
+    ],
+    "pageErrors": [],
+    "httpErrors": [
+      {
+        "pageUrl": "http://localhost:5173/admin/users",
+        "apiUrl": "http://localhost:5173/api/users/import-excel",
+        "status": 400,
+        "bodySnippet": "{\"success\":false,\"message\":\"Dữ liệu import không hợp lệ. Vui lòng kiểm tra lại các dòng lỗi.\",\"errors\":[{\"row\":1,\"code\":\"2124802010710\",\"mssv\":\"2124802010710\",\"message\":\"Mã số sinh viên đã tồn tại trong hệ thống\"},{\"row\":1,\"code\":\"2124802010710\",\"mssv\":\"2124802010710\",\"message\":\"Email đã tồn tại tro"
+      },
+      {
+        "pageUrl": "http://localhost:5173/admin/project-periods/3",
+        "apiUrl": "http://localhost:5173/api/bm02a/pending",
+        "status": 403,
+        "bodySnippet": "{\"success\":false,\"message\":\"Bạn không có quyền thực hiện thao tác này.\"}"
+      }
+    ],
+    "uiFindings": []
+  },
+  {
+    "timestamp": "2026-12-21T20:30:14.475Z",
+    "roleName": "Role-Advisor (GV024 - Võ Quốc Lương)",
+    "phase": "Phase 1 - Step 1: Advisor Propose Topic",
+    "summary": {
+      "topicCreated": false,
+      "topicStatus": null,
+      "selectedSemesterText": null,
+      "notes": []
+    },
+    "consoleErrors": [],
+    "pageErrors": [],
+    "httpErrors": [],
+    "uiFindings": [
+      "[BLOCKER/API] Unhandled error: page.waitForURL: Timeout 15000ms exceeded.\n=========================== logs ===========================\nwaiting for navigation until \"load\"\n============================================================"
+    ]
+  },
+  {
+    "timestamp": "2026-12-21T20:30:53.634Z",
+    "roleName": "Role-Advisor (GV024 - Võ Quốc Lương)",
+    "phase": "Phase 1 - Step 1: Advisor Propose Topic",
+    "summary": {
+      "topicCreated": false,
+      "topicStatus": null,
+      "selectedSemesterText": null,
+      "notes": []
+    },
+    "consoleErrors": [],
+    "pageErrors": [],
+    "httpErrors": [],
+    "uiFindings": [
+      "[BLOCKER/API] Unhandled error: Login stayed on /: Hệ thống Quản lý Đồ án\nViện Công nghệ Số\nLộ trình\nGiảng viên\nBiểu mẫu\nBản tin\nĐăng nhập\nĐồ án Tốt nghiệp - HK2 2026-2027\nKhởi đầu Đồ án Tốt nghiệp với Quy chuẩn Học thuật Số\n\nCổng thông tin chính thức dành cho sinh viên thực hiện Đồ án tốt nghiệp.\n\nĐăng nhập hệ thống\nXem lộ trình 6 chặng\nHọc kỳ hiện tại\nHọc kỳ 2 - 2026-2027\nGiảng viên HD\n25\nChỉ tiêu tiếp nhận\n250\nChặng quy trình\n6\nĐồ án Tốt nghiệp"
+    ]
+  },
+  {
+    "timestamp": "2026-12-21T20:31:58.516Z",
+    "roleName": "Role-Advisor (GV024 - Võ Quốc Lương)",
+    "phase": "Phase 1 - Step 1: Advisor Propose Topic",
+    "summary": {
+      "topicCreated": false,
+      "topicStatus": null,
+      "selectedSemesterText": null,
+      "notes": []
+    },
+    "consoleErrors": [],
+    "pageErrors": [],
+    "httpErrors": [],
+    "uiFindings": [
+      "[BLOCKER/API] Unhandled error: Login stayed on /: Hệ thống Quản lý Đồ án\nViện Công nghệ Số\nLộ trình\nGiảng viên\nBiểu mẫu\nBản tin\nĐăng nhập\nĐồ án Tốt nghiệp - HK2 2026-2027\nKhởi đầu Đồ án Tốt nghiệp với Quy chuẩn Học thuật Số\n\nCổng thông tin chính thức dành cho sinh viên thực hiện Đồ án tốt nghiệp.\n\nĐăng nhập hệ thống\nXem lộ trình 6 chặng\nHọc kỳ hiện tại\nHọc kỳ 2 - 2026-2027\nGiảng viên HD\n25\nChỉ tiêu tiếp nhận\n250\nChặng quy trình\n6\nĐồ án Tốt nghiệp"
+    ]
+  },
+  {
+    "timestamp": "2026-12-21T20:32:36.699Z",
+    "roleName": "Role-Advisor (GV024 - Võ Quốc Lương)",
+    "phase": "Phase 1 - Step 1: Advisor Propose Topic",
+    "summary": {
+      "topicCreated": true,
+      "topicStatus": "DT-1 Xây dựng Hệ thống Quản lý Đồ án và Khóa luận Tốt nghiệp tích hợp AI cho Viện Công nghệ Số DATN · Đồ án tốt nghiệp Đồ án Tốt nghiệp - HK2 2027-2028 Chưa có sinh viên 0 / 1 sinh viên Sẵn sàng Xem đơn đăng ký",
+      "selectedSemesterText": "Đồ án Tốt nghiệp - HK2 2027-2028 ()",
+      "notes": [
+        "loginViaUI helper matched a non-modal form submit; clicking modal submit button directly.",
+        "Row text: DT-1 Xây dựng Hệ thống Quản lý Đồ án và Khóa luận Tốt nghiệp tích hợp AI cho Viện Công nghệ Số DATN · Đồ án tốt nghiệp Đồ án Tốt nghiệp - HK2 2027-2028 Chưa có sinh viên 0 / 1 sinh viên Sẵn sàng Xem đơn đăng ký"
+      ]
+    },
+    "consoleErrors": [
+      {
+        "url": "http://localhost:5173/lecturer/topics",
+        "text": "Warning: [antd: message] Static function can not consume context like dynamic theme. Please use 'App' component instead."
+      }
+    ],
+    "pageErrors": [],
+    "httpErrors": [],
+    "uiFindings": []
+  },
+  {
+    "timestamp": "2026-12-21T20:33:31.228Z",
+    "roleName": "Role-Student (2224802010927 - Tạ Gia Bảo)",
+    "phase": "Phase 1 - Step 2: Student Register Topic",
+    "summary": {
+      "registrationSubmitted": true,
+      "resultingStatus": "Chờ duyệt (PENDING)",
+      "selectedSemesterText": "Học kỳ 2 - 2027-2028 (Hiện tại)",
+      "topicFound": true,
+      "notes": []
+    },
+    "consoleErrors": [
+      {
+        "url": "http://localhost:5173/student/topics",
+        "text": "Warning: [antd: message] Static function can not consume context like dynamic theme. Please use 'App' component instead."
+      }
+    ],
+    "pageErrors": [],
+    "httpErrors": [],
+    "uiFindings": []
+  },
+  {
+    "timestamp": "2026-12-21T20:34:26.787Z",
+    "roleName": "Role-Advisor (GV024 - Võ Quốc Lương)",
+    "phase": "Phase 1 - Step 3: Advisor Approve Registration",
+    "summary": {
+      "registrationApproved": false,
+      "topicStatusAfterApprove": null,
+      "notes": []
+    },
+    "consoleErrors": [],
+    "pageErrors": [],
+    "httpErrors": [],
+    "uiFindings": [
+      "[BLOCKER/API] Unhandled error: locator.waitFor: Timeout 10000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('#view-topics tr, #view-topics .ant-table-row').filter({ hasText: 'Xây dựng Hệ thống Quản lý Đồ án và Khóa luận Tốt nghiệp tích hợp AI cho Viện Công nghệ Số' }).first().getByRole('button', { name: /Xem đơn đăng ký/i }).first() to be visible\u001b[22m\n"
+    ]
+  },
+  {
+    "timestamp": "2026-12-21T20:34:51.878Z",
+    "roleName": "Role-Advisor (GV024 - Võ Quốc Lương)",
+    "phase": "Phase 1 - Step 3: Advisor Approve Registration",
+    "summary": {
+      "registrationApproved": true,
+      "topicStatusAfterApprove": "DT-1 Xây dựng Hệ thống Quản lý Đồ án và Khóa luận Tốt nghiệp tích hợp AI cho Viện Công nghệ Số DATN · Đồ án tốt nghiệp Đồ án Tốt nghiệp - HK2 2027-2028 Tạ Gia Bảo 2224802010927 1 / 1 sinh viên Đã tiếp nhận Sổ nhật ký",
+      "notes": [
+        "Row before approve: DT-1 Xây dựng Hệ thống Quản lý Đồ án và Khóa luận Tốt nghiệp tích hợp AI cho Viện Công nghệ Số DATN · Đồ án tốt nghiệp Đồ án Tốt nghiệp - HK2 2027-2028 Tạ Gia Bảo 2224802010927 1 / 1 sinh viên Đã tiếp nhận Sổ nhật ký",
+        "Updated row text: DT-1 Xây dựng Hệ thống Quản lý Đồ án và Khóa luận Tốt nghiệp tích hợp AI cho Viện Công nghệ Số DATN · Đồ án tốt nghiệp Đồ án Tốt nghiệp - HK2 2027-2028 Tạ Gia Bảo 2224802010927 1 / 1 sinh viên Đã tiếp nhận Sổ nhật ký"
+      ]
+    },
+    "consoleErrors": [
+      {
+        "url": "http://localhost:5173/lecturer/approvals",
+        "text": "Warning: [antd: message] Static function can not consume context like dynamic theme. Please use 'App' component instead."
+      }
+    ],
+    "pageErrors": [],
+    "httpErrors": [],
+    "uiFindings": [
+      "[UX/COPY] Button 'Xem đơn đăng ký' not visible on topic row before approval; row text: DT-1 Xây dựng Hệ thống Quản lý Đồ án và Khóa luận Tốt nghiệp tích hợp AI cho Viện Công nghệ Số DATN · Đồ án tốt nghiệp Đồ án Tốt nghiệp - HK2 2027-2028 Tạ Gia Bảo 2224802010927 1 / 1 sinh viên Đã tiếp nhận Sổ nhật ký",
+      "[BLOCKER/API] Expected topic row to show 'Đã nhận SV' and '1 / 1 sinh viên', got: DT-1 Xây dựng Hệ thống Quản lý Đồ án và Khóa luận Tốt nghiệp tích hợp AI cho Viện Công nghệ Số DATN · Đồ án tốt nghiệp Đồ án Tốt nghiệp - HK2 2027-2028 Tạ Gia Bảo 2224802010927 1 / 1 sinh viên Đã tiếp nhận Sổ nhật ký"
+    ]
+  },
+  {
+    "timestamp": "2026-12-21T20:36:09.394Z",
+    "roleName": "Role-Student (2224802010927 - Tạ Gia Bảo)",
+    "phase": "Phase 2 - Step 1: Student Submit BM01 Outline",
+    "summary": {
+      "bm01Submitted": true,
+      "resultingStatus": "Chờ duyệt đề cương",
+      "uploadedFileName": "BM01_DeCuong_2224802010927_TaGiaBao.pdf",
+      "notes": []
+    },
+    "consoleErrors": [
+      {
+        "url": "http://localhost:5173/student/submissions",
+        "text": "Warning: [antd: message] Static function can not consume context like dynamic theme. Please use 'App' component instead."
+      }
+    ],
+    "pageErrors": [],
+    "httpErrors": [],
+    "uiFindings": []
+  },
+  {
+    "timestamp": "2026-12-21T20:37:26.945Z",
+    "roleName": "QUAN_TRI_VIEN",
+    "phase": "Phase 2 - Step 2: Admin Create Outline Councils",
+    "summary": {
+      "login": true,
+      "semesterSelected": "Học kỳ 2 - 2027-2028",
+      "council1Created": false,
+      "council1MembersAssigned": false,
+      "taGiaBaoAssigned": false,
+      "council2Created": false,
+      "council2MembersAssigned": false,
+      "notes": [
+        "ERROR: locator.waitFor: Timeout 10000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('.ant-card').filter({ hasText: 'Hội đồng Đề cương 1 - CNTT' }).first() to be visible\u001b[22m\n"
+      ]
+    },
+    "consoleErrors": [
+      {
+        "url": "http://localhost:5173/admin/outline-councils",
+        "text": "Warning: [antd: message] Static function can not consume context like dynamic theme. Please use 'App' component instead."
+      }
+    ],
+    "pageErrors": [],
+    "httpErrors": [],
+    "uiFindings": []
+  },
+  {
+    "timestamp": "2026-12-21T20:38:00.892Z",
+    "roleName": "QUAN_TRI_VIEN",
+    "phase": "Phase 2 - Step 2: Admin Create Outline Councils",
+    "summary": {
+      "login": true,
+      "semesterSelected": "Học kỳ 2 - 2027-2028",
+      "council1Created": true,
+      "council1MembersAssigned": true,
+      "taGiaBaoAssigned": false,
+      "council2Created": false,
+      "council2MembersAssigned": false,
+      "notes": [
+        "Hội đồng Đề cương 1 - CNTT already existed before run",
+        "ERROR: locator.waitFor: Timeout 5000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('[role=\"dialog\"]:visible').last().locator('.ant-select-dropdown:visible').last().locator('.ant-select-item-option').filter({ hasText: /Tạ Gia Bảo|2224802010927/i }).first() to be visible\u001b[22m\n"
+      ]
+    },
+    "consoleErrors": [
+      {
+        "url": "http://localhost:5173/admin/outline-councils",
+        "text": "Warning: [antd: message] Static function can not consume context like dynamic theme. Please use 'App' component instead."
+      }
+    ],
+    "pageErrors": [],
+    "httpErrors": [],
+    "uiFindings": []
+  },
+  {
+    "timestamp": "2026-12-21T20:38:47.643Z",
+    "roleName": "QUAN_TRI_VIEN",
+    "phase": "Phase 2 - Step 2: Admin Create Outline Councils",
+    "summary": {
+      "login": true,
+      "semesterSelected": "Học kỳ 2 - 2027-2028",
+      "council1Created": true,
+      "council1MembersAssigned": true,
+      "taGiaBaoAssigned": true,
+      "council2Created": true,
+      "council2MembersAssigned": true,
+      "notes": [
+        "Hội đồng Đề cương 1 - CNTT already existed before run"
+      ]
+    },
+    "consoleErrors": [
+      {
+        "url": "http://localhost:5173/admin/outline-councils",
+        "text": "Warning: [antd: message] Static function can not consume context like dynamic theme. Please use 'App' component instead."
+      },
+      {
+        "url": "http://localhost:5173/admin/outline-councils",
+        "text": "Warning: Instance created by `useForm` is not connected to any Form element. Forget to pass `form` prop?"
+      }
+    ],
+    "pageErrors": [],
+    "httpErrors": [],
+    "uiFindings": []
+  },
+  {
+    "timestamp": "2026-12-21T20:40:23.521Z",
+    "phase": "Phase 2 - Step 3: Outline Council Evaluation",
+    "roleName": "OUTLINE_COUNCIL_SECRETARY_AND_CHAIR",
+    "summary": {
+      "secretaryLogin": true,
+      "outlineEvaluationsVisited": true,
+      "secretaryGradedPass": false,
+      "secretarySubmittedToChair": false,
+      "secretaryLoggedOut": false,
+      "chairLogin": false,
+      "chairPublishedResults": false,
+      "finalUiStatus": null,
+      "notes": [
+        "ERROR: locator.waitFor: Timeout 10000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('[role=\"tab\"]').filter({ hasText: /Hội đồng Thẩm định Đề cương/i }).first() to be visible\u001b[22m\n"
+      ]
+    },
+    "consoleErrors": [
+      {
+        "url": "http://localhost:5173/lecturer/dashboard",
+        "text": "Warning: [antd: message] Static function can not consume context like dynamic theme. Please use 'App' component instead."
+      }
+    ],
+    "pageErrors": [],
+    "httpErrors": [],
+    "uiFindings": []
+  },
+  {
+    "timestamp": "2026-12-21T20:40:56.214Z",
+    "phase": "Phase 2 - Step 3: Outline Council Evaluation",
+    "roleName": "OUTLINE_COUNCIL_SECRETARY_AND_CHAIR",
+    "summary": {
+      "secretaryLogin": true,
+      "outlineEvaluationsVisited": true,
+      "secretaryGradedPass": false,
+      "secretarySubmittedToChair": false,
+      "secretaryLoggedOut": false,
+      "chairLogin": false,
+      "chairPublishedResults": false,
+      "finalUiStatus": null,
+      "notes": [
+        "ERROR: locator.waitFor: Timeout 10000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('[role=\"tab\"]').filter({ hasText: /Hội đồng Thẩm định Đề cương/i }).first() to be visible\u001b[22m\n"
+      ]
+    },
+    "consoleErrors": [
+      {
+        "url": "http://localhost:5173/lecturer/dashboard",
+        "text": "Warning: [antd: message] Static function can not consume context like dynamic theme. Please use 'App' component instead."
+      }
+    ],
+    "pageErrors": [],
+    "httpErrors": [],
+    "uiFindings": []
+  },
+  {
+    "timestamp": "2026-12-21T20:41:33.333Z",
+    "phase": "Phase 2 - Step 3: Outline Council Evaluation",
+    "roleName": "OUTLINE_COUNCIL_SECRETARY_AND_CHAIR",
+    "summary": {
+      "secretaryLogin": true,
+      "outlineEvaluationsVisited": true,
+      "secretaryGradedPass": false,
+      "secretarySubmittedToChair": false,
+      "secretaryLoggedOut": false,
+      "chairLogin": false,
+      "chairPublishedResults": false,
+      "finalUiStatus": null,
+      "notes": [
+        "ERROR: locator.waitFor: Timeout 10000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('#view-outline-evaluations tbody tr').filter({ hasText: '2224802010927' }).first() to be visible\u001b[22m\n"
+      ]
+    },
+    "consoleErrors": [],
+    "pageErrors": [],
+    "httpErrors": [],
+    "uiFindings": []
+  },
+  {
+    "timestamp": "2026-12-21T20:42:03.409Z",
+    "phase": "Phase 2 - Step 3: Outline Council Evaluation",
+    "roleName": "OUTLINE_COUNCIL_SECRETARY_AND_CHAIR",
+    "summary": {
+      "secretaryLogin": true,
+      "outlineEvaluationsVisited": true,
+      "secretaryGradedPass": false,
+      "secretarySubmittedToChair": false,
+      "secretaryLoggedOut": false,
+      "chairLogin": false,
+      "chairPublishedResults": false,
+      "finalUiStatus": null,
+      "notes": [
+        "ERROR: locator.waitFor: Timeout 10000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('#view-outline-evaluations tbody tr').filter({ hasText: '2224802010927' }).first() to be visible\u001b[22m\n"
+      ]
+    },
+    "consoleErrors": [],
+    "pageErrors": [],
+    "httpErrors": [],
+    "uiFindings": []
+  },
+  {
+    "timestamp": "2026-12-21T20:44:00.631Z",
+    "phase": "Phase 2 - Step 3: Outline Council Evaluation",
+    "roleName": "OUTLINE_COUNCIL_SECRETARY_AND_CHAIR",
+    "summary": {
+      "secretaryLogin": true,
+      "outlineEvaluationsVisited": true,
+      "secretaryControls": [
+        "Làm mới",
+        "Lịch sử thay đổi lịch họp",
+        "Cập nhật lịch họp",
+        "Xem đề cương",
+        "Đánh giá AI",
+        "Thẩm định đề cương"
+      ],
+      "secretaryRowControls": [
+        "Xem đề cương",
+        "Đánh giá AI",
+        "Thẩm định đề cương"
+      ],
+      "secretaryGradedPass": false,
+      "secretarySubmittedToChair": false,
+      "secretaryLoggedOut": false,
+      "chairLogin": false,
+      "chairControls": [],
+      "chairRowControls": [],
+      "chairGradedPass": false,
+      "chairPublishedResults": false,
+      "finalUiStatus": null,
+      "notes": [
+        "ERROR: locator.waitFor: Timeout 15000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('[role=\"dialog\"]:visible').last() to be hidden\u001b[22m\n\u001b[2m    33 × locator resolved to visible <div role=\"dialog\" tabindex=\"-1\" aria-modal=\"true\" aria-labelledby=\"_r_k_\" class=\"ant-modal css-dev-only-do-not-override-1enej14\">…</div>\u001b[22m\n"
+      ]
+    },
+    "consoleErrors": [
+      {
+        "url": "http://localhost:5173/lecturer/outline-evaluations",
+        "text": "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+      },
+      {
+        "url": "http://localhost:5173/lecturer/outline-evaluations",
+        "text": "Warning: [antd: message] Static function can not consume context like dynamic theme. Please use 'App' component instead."
+      }
+    ],
+    "pageErrors": [],
+    "httpErrors": [
+      {
+        "pageUrl": "http://localhost:5173/lecturer/outline-evaluations",
+        "apiUrl": "http://localhost:5173/api/registrations/1/outline-review",
+        "status": 403,
+        "bodySnippet": "{\"success\":false,\"code\":\"ONLY_CHAIRMAN_CAN_APPROVE_OUTLINE\",\"message\":\"Chỉ Chủ tịch Hội đồng thẩm định đề cương mới có quyền kết luận duyệt hoặc yêu cầu chỉnh sửa đề cương.\"}"
+      }
+    ],
+    "uiFindings": []
+  },
+  {
+    "timestamp": "2026-12-21T20:44:41.760Z",
+    "phase": "Phase 2 - Step 3: Outline Council Evaluation",
+    "roleName": "OUTLINE_COUNCIL_SECRETARY_AND_CHAIR",
+    "summary": {
+      "secretaryLogin": true,
+      "outlineEvaluationsVisited": true,
+      "secretaryControls": [
+        "Làm mới",
+        "Lịch sử thay đổi lịch họp",
+        "Cập nhật lịch họp",
+        "Xem đề cương",
+        "Đánh giá AI",
+        "Thẩm định đề cương"
+      ],
+      "secretaryRowControls": [
+        "Xem đề cương",
+        "Đánh giá AI",
+        "Thẩm định đề cương"
+      ],
+      "secretaryGradedPass": false,
+      "secretarySubmittedToChair": false,
+      "secretaryLoggedOut": true,
+      "chairLogin": true,
+      "chairControls": [
+        "Làm mới",
+        "Lịch sử thay đổi lịch họp",
+        "Cập nhật lịch họp",
+        "Xem đề cương",
+        "Đánh giá AI",
+        "Thẩm định đề cương"
+      ],
+      "chairRowControls": [
+        "Xem đề cương",
+        "Đánh giá AI",
+        "Thẩm định đề cương"
+      ],
+      "chairGradedPass": true,
+      "chairPublishedResults": false,
+      "finalUiStatus": "Đã đạt",
+      "notes": [
+        "[UX/PERMISSION] Thư ký sees \"Thẩm định đề cương\" button and can submit OutlineReviewModal, but backend rejects with 403 ONLY_CHAIRMAN_CAN_APPROVE_OUTLINE (modal remained open).",
+        "Note: /lecturer/outline-evaluations (OutlineReviewPage + OutlineReviewModal) directly transitions BM01_SUBMITTED -> BM01_PASSED on Thư ký/Chủ tịch approval; there is no PENDING_CHAIR / Công bố kết quả batch step on this route (that batch workflow is on /lecturer/grading which redirects outline-only lecturers to /lecturer/dashboard)."
+      ]
+    },
+    "consoleErrors": [
+      {
+        "url": "http://localhost:5173/lecturer/outline-evaluations",
+        "text": "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+      },
+      {
+        "url": "http://localhost:5173/lecturer/outline-evaluations",
+        "text": "Warning: [antd: message] Static function can not consume context like dynamic theme. Please use 'App' component instead."
+      },
+      {
+        "url": "http://localhost:5173/lecturer/outline-evaluations",
+        "text": "Warning: [antd: message] Static function can not consume context like dynamic theme. Please use 'App' component instead."
+      }
+    ],
+    "pageErrors": [],
+    "httpErrors": [
+      {
+        "pageUrl": "http://localhost:5173/lecturer/outline-evaluations",
+        "apiUrl": "http://localhost:5173/api/registrations/1/outline-review",
+        "status": 403,
+        "bodySnippet": "{\"success\":false,\"code\":\"ONLY_CHAIRMAN_CAN_APPROVE_OUTLINE\",\"message\":\"Chỉ Chủ tịch Hội đồng thẩm định đề cương mới có quyền kết luận duyệt hoặc yêu cầu chỉnh sửa đề cương.\"}"
+      }
+    ],
+    "uiFindings": []
+  },
+  {
+    "timestamp": "2026-12-21T20:45:23.344Z",
+    "roleName": "Role-Student (2224802010927 - Tạ Gia Bảo)",
+    "phase": "Phase 2 - Step 4: Student Fills & Signs BM02",
+    "summary": {
+      "bm02Submitted": false,
+      "resultingStatus": " DT-001 | Đề cương đạt | Đang mở | Nhiệm vụ 1 / 1 | 1 mục | Đã hoàn thành",
+      "proposedTitle": null,
+      "notes": [
+        "Post-submit buttons: Xem đơn=false, In đơn=false"
+      ]
+    },
+    "consoleErrors": [],
+    "pageErrors": [],
+    "httpErrors": [],
+    "uiFindings": [
+      "[BLOCKER/API] \"Nộp đơn\" button not visible on /student/work-hub: T\nTạ Gia Bảo\nSinh viên\nTỔNG QUAN\nTổng quan\nĐĂNG KÝ & ĐỀ CƯƠNG\nTìm & đăng ký đề tài\nTHỰC HIỆN ĐỒ ÁN\nViệc của tôi\nBẢO VỆ & HOÀN TẤT\nKết quả & điểm đồ án\nCài đặt tài khoản\nĐăng xuất\nĐồ án Tốt nghiệp - HK2 2027-2028 · Mở đăng ký\n|\nSinh viên\nThông báo\n3\nViệc của tôi\n DT-001\nĐề cương đạt\nXây dựng Hệ thống Quản lý Đồ án và Khóa luận Tốt nghiệp tích hợp AI cho Viện Công nghệ Số\nGVHD: Võ Quốc Lương\nĐợt: Đồ án Tốt nghiệp - HK2 2027-2028\nMã sinh viên: 2224802010927\nLàm mới\nĐang mở\nNhiệm vụ 1 / 1\nNộp Đơn đăng ký đề tài ĐATN\n\nĐề cương đề tài ĐATN đã đạt. Hãy hoàn thiện và nộp Đơn đăng ký đề tài ĐATN để làm thủ tục giao đề tài.\n\nNộp đơn\nSắp tới (trong 7 ngày)\nKhông có mốc nào sắp mở trong 7 ngày tới.\nĐã hoàn thành\n1 mục\nĐề cương đề tài ĐATN\nĐã hoàn thành\n\nĐề cương đề tài ĐATN đã được duyệt đạt\n\nThời điểm: 22/12/2026 03:44\nXem\nĐơn từ & Ngoại lệ học vụ\n\nGia hạn hạn nộp cá nhân, theo dõi điều chuyển GVHD và đơn xin rút / bảo lưu sau Quyết định giao.\n\nXin gia hạn hạn nộp",
+      "[BLOCKER/API] Could not verify BM02_SUBMITTED / waiting for Advisor status on /student/work-hub. Tags: [\" DT-001\",\"Đề cương đạt\",\"Đang mở\",\"Nhiệm vụ 1 / 1\",\"1 mục\",\"Đã hoàn thành\"]"
+    ]
+  },
+  {
+    "timestamp": "2026-12-21T20:45:51.417Z",
+    "roleName": "Role-Student (2224802010927 - Tạ Gia Bảo)",
+    "phase": "Phase 2 - Step 4: Student Fills & Signs BM02",
+    "summary": {
+      "bm02Submitted": true,
+      "resultingStatus": "Chờ duyệt nhiệm vụ",
+      "proposedTitle": "Xây dựng Hệ thống Quản lý Đồ án và Khóa luận Tốt nghiệp tích hợp AI cho Viện Công nghệ Số",
+      "notes": [
+        "Post-submit buttons: Xem đơn=false, In đơn=false"
+      ]
+    },
+    "consoleErrors": [
+      {
+        "url": "http://localhost:5173/student/submissions",
+        "text": "Warning: [antd: message] Static function can not consume context like dynamic theme. Please use 'App' component instead."
+      }
+    ],
+    "pageErrors": [],
+    "httpErrors": [],
+    "uiFindings": []
+  },
+  {
+    "timestamp": "2026-12-21T20:46:59.766Z",
+    "roleName": "Role-Advisor (GV024 - Võ Quốc Lương)",
+    "phase": "Phase 2 - Step 5: Advisor Sign BM02",
+    "consoleErrors": [],
+    "pageErrors": [],
+    "httpErrors": [],
+    "uiFindings": [
+      "[BLOCKER/API] Unhandled exception in phase2-advisor-bm02: page.waitForURL: Timeout 15000ms exceeded.\n=========================== logs ===========================\nwaiting for navigation to \"**/lecturer/students/*\" until \"load\"\n============================================================"
+    ],
+    "summary": {
+      "bm02SignedByAdvisor": false,
+      "bm02CardBefore": null,
+      "bm02CardAfter": null,
+      "pageStatusAfter": null,
+      "notes": [
+        "Student row before: Sinh viên đang hướng dẫn 1 sinh viên Danh sách sinh viên thực hiện đồ án tốt nghiệp thuộc sự quản lý chuyên môn của bạn Dạng thẻ Dạng bảng Tất cả (1) Đang thiếu hồ sơ Đề cương Tiến độ Đánh giá Hoàn thành TB Tạ Gia Bảo 2224802010927 Chờ duyệt nhiệm vụ Xây dựng Hệ thống Quản lý Đồ án và Khóa luận Tốt nghiệp tích hợp AI cho Viện Công nghệ Số Tiến độ học vụ (2/5) Đơn đăng ký đề tài ĐATN Đề Đơn Phiếu Phiếu Bảo Mốc kế tiếp: BM02 - Hoàn thiện đơn giao đề tài",
+        "Error stack: page.waitForURL: Timeout 15000ms exceeded.\n=========================== logs ===========================\nwaiting for navigation to \"**/lecturer/students/*\" until \"load\"\n============================================================\n    at main (D:\\DACN\\scripts\\e2e-steps\\phase2-advisor-bm02.js:106:20)"
+      ]
+    }
+  },
+  {
+    "timestamp": "2026-12-21T20:47:25.171Z",
+    "roleName": "Role-Advisor (GV024 - Võ Quốc Lương)",
+    "phase": "Phase 2 - Step 5: Advisor Sign BM02",
+    "consoleErrors": [
+      {
+        "url": "http://localhost:5173/lecturer/students/1",
+        "text": "Warning: [antd: message] Static function can not consume context like dynamic theme. Please use 'App' component instead."
+      }
+    ],
+    "pageErrors": [],
+    "httpErrors": [],
+    "uiFindings": [],
+    "summary": {
+      "bm02SignedByAdvisor": true,
+      "bm02CardBefore": "Đơn đăng ký Chờ thẩm định Đơn đăng ký đề tài ĐATN Cập nhật: 22/12/2026 03:45 Bước kế tiếp: Khoa / Bộ môn Xem đơn & Xác nhận",
+      "bm02CardAfter": "Đơn đăng ký Chờ thẩm định Đơn đăng ký đề tài ĐATN Cập nhật: 22/12/2026 03:45 Bước kế tiếp: Khoa / Bộ môn Xem đơn",
+      "pageStatusAfter": "Chờ duyệt",
+      "notes": [
+        "Student card before: TB Tạ Gia Bảo 2224802010927 Chờ duyệt nhiệm vụ Xây dựng Hệ thống Quản lý Đồ án và Khóa luận Tốt nghiệp tích hợp AI cho Viện Công nghệ Số Tiến độ học vụ (2/5) Đơn đăng ký đề tài ĐATN Đề Đơn Phiếu Phiếu Bảo Mốc kế tiếp: BM02 - Hoàn thiện đơn giao đề tài"
+      ]
+    }
+  },
+  {
+    "timestamp": "2026-12-21T20:48:31.880Z",
+    "roleName": "Role-Director (GIAM_DOC_CHUONG_TRINH)",
+    "phase": "Phase 2 - Step 6: Department/Institute BM02 Signature",
+    "summary": {
+      "hongntSawStudent": false,
+      "hongntSigned": false,
+      "luanhntSawStudent": false,
+      "luanhntSigned": false,
+      "signedBy": null,
+      "resultingStatus": null,
+      "modeSwitcherFound": [
+        "hongnt_CNTT: Điều hành chương trình GVHD cá nhân",
+        "luanhnt_HTTT: Điều hành chương trình GVHD cá nhân"
+      ],
+      "notes": [
+        "[hongnt_CNTT] Scope info: ngành.",
+        "[hongnt_CNTT] Student not in default scope; trying scope button \"Xem toàn Viện (Chỉ xem)\"",
+        "[hongnt_CNTT] Tạ Gia Bảo (2224802010927) is NOT visible in Thẩm định queue.",
+        "[UX/WORKFLOW] hongnt@tdmu.edu.vn (GĐCT CNTT) could not see/sign Tạ Gia Bảo (major: CNTT, advisor: Võ Quốc Lương in HTTT). Testing GĐCT HTTT (luanhnt@tdmu.edu.vn).",
+        "[luanhnt_HTTT] Scope info: ngành.",
+        "[luanhnt_HTTT] Student not in default scope; trying scope button \"Xem toàn Viện (Chỉ xem)\"",
+        "[luanhnt_HTTT] Tạ Gia Bảo (2224802010927) is NOT visible in Thẩm định queue."
+      ]
+    },
+    "consoleErrors": [
+      {
+        "url": "http://localhost:5173/lecturer/dashboard",
+        "text": "Warning: [antd: Button] `iconPosition` is deprecated. Please use `iconPlacement` instead."
+      }
+    ],
+    "pageErrors": [],
+    "httpErrors": [],
+    "uiFindings": []
+  },
+  {
+    "timestamp": "2026-12-21T20:50:07.091Z",
+    "roleName": "Role-Director (GIAM_DOC_CHUONG_TRINH)",
+    "phase": "Phase 2 - Step 6: Department/Institute BM02 Signature",
+    "summary": {
+      "hongntSawStudent": false,
+      "hongntSigned": false,
+      "luanhntSawStudent": false,
+      "luanhntSigned": false,
+      "signedBy": null,
+      "resultingStatus": null,
+      "modeSwitcherFound": [
+        "hongnt_CNTT: Điều hành chương trình GVHD cá nhân",
+        "luanhnt_HTTT: Điều hành chương trình GVHD cá nhân"
+      ],
+      "notes": [
+        "[hongnt_CNTT] Current semester selector text: \"Học kỳ 2 - 2027-2028\"",
+        "[hongnt_CNTT] Scope info: ngành.",
+        "[hongnt_CNTT] Student not in default scope; trying scope button \"Xem toàn Viện (Chỉ xem)\"",
+        "[hongnt_CNTT] Tạ Gia Bảo (2224802010927) is NOT visible in Thẩm định queue.",
+        "[UX/WORKFLOW] hongnt@tdmu.edu.vn (GĐCT CNTT) could not see/sign Tạ Gia Bảo (major: CNTT, advisor: Võ Quốc Lương in HTTT). Testing GĐCT HTTT (luanhnt@tdmu.edu.vn).",
+        "[luanhnt_HTTT] Current semester selector text: \"Học kỳ 2 - 2027-2028\"",
+        "[luanhnt_HTTT] Scope info: ngành.",
+        "[luanhnt_HTTT] Student not in default scope; trying scope button \"Xem toàn Viện (Chỉ xem)\"",
+        "[luanhnt_HTTT] Tạ Gia Bảo (2224802010927) is NOT visible in Thẩm định queue."
+      ]
+    },
+    "consoleErrors": [
+      {
+        "url": "http://localhost:5173/lecturer/dashboard",
+        "text": "Warning: [antd: Button] `iconPosition` is deprecated. Please use `iconPlacement` instead."
+      }
+    ],
+    "pageErrors": [],
+    "httpErrors": [],
+    "uiFindings": []
+  },
+  {
+    "timestamp": "2026-12-21T20:51:52.699Z",
+    "roleName": "Role-Director (GIAM_DOC_CHUONG_TRINH)",
+    "phase": "Phase 2 - Step 6: Department/Institute BM02 Signature",
+    "summary": {
+      "hongntSawStudent": false,
+      "hongntSigned": false,
+      "luanhntSawStudent": false,
+      "luanhntSigned": false,
+      "signedBy": null,
+      "resultingStatus": null,
+      "modeSwitcherFound": [
+        "hongnt_CNTT: Điều hành chương trình GVHD cá nhân",
+        "luanhnt_HTTT: Điều hành chương trình GVHD cá nhân"
+      ],
+      "notes": [
+        "[hongnt_CNTT] Current URL: http://localhost:5173/lecturer/dashboard",
+        "[hongnt_CNTT] Visible tabs: ",
+        "[hongnt_CNTT] Scope info: ngành.",
+        "[hongnt_CNTT] Student not in default scope; trying scope button \"Xem toàn Viện (Chỉ xem)\"",
+        "[hongnt_CNTT] Tạ Gia Bảo (2224802010927) is NOT visible in Thẩm định queue.",
+        "[UX/WORKFLOW] hongnt@tdmu.edu.vn (GĐCT CNTT) could not see/sign Tạ Gia Bảo (major: CNTT, advisor: Võ Quốc Lương in HTTT). Testing GĐCT HTTT (luanhnt@tdmu.edu.vn).",
+        "[luanhnt_HTTT] Current URL: http://localhost:5173/lecturer/dashboard",
+        "[luanhnt_HTTT] Visible tabs: ",
+        "[luanhnt_HTTT] Scope info: ngành.",
+        "[luanhnt_HTTT] Student not in default scope; trying scope button \"Xem toàn Viện (Chỉ xem)\"",
+        "[luanhnt_HTTT] Tạ Gia Bảo (2224802010927) is NOT visible in Thẩm định queue."
+      ]
+    },
+    "consoleErrors": [
+      {
+        "url": "http://localhost:5173/lecturer/dashboard",
+        "text": "Warning: [antd: Button] `iconPosition` is deprecated. Please use `iconPlacement` instead."
+      }
+    ],
+    "pageErrors": [],
+    "httpErrors": [],
+    "uiFindings": []
+  },
+  {
+    "timestamp": "2026-12-21T20:52:47.521Z",
+    "roleName": "Role-Director (GIAM_DOC_CHUONG_TRINH)",
+    "phase": "Phase 2 - Step 6: Department/Institute BM02 Signature",
+    "summary": {
+      "hongntSawStudent": false,
+      "hongntSigned": false,
+      "luanhntSawStudent": false,
+      "luanhntSigned": false,
+      "signedBy": null,
+      "resultingStatus": null,
+      "modeSwitcherFound": [
+        "hongnt_CNTT: Điều hành chương trình GVHD cá nhân"
+      ],
+      "notes": [
+        "[hongnt_CNTT] Current URL: http://localhost:5173/lecturer/institute",
+        "[hongnt_CNTT] Current semester selector text: \"Học kỳ 2 - 2027-2028\"",
+        "[hongnt_CNTT] Header tag: Đợt: Đồ án Tốt nghiệp - HK2 2027-2028",
+        "[hongnt_CNTT] Visible tabs: Thẩm định 0 | Quyết định 0 | Công bố 0 | Radar & Tải GVHD",
+        "[hongnt_CNTT] Scope info: Phạm vi điều hành:",
+        "[hongnt_CNTT] Student not in default scope; trying scope button \"Xem toàn Viện (Chỉ xem)\"",
+        "[hongnt_CNTT] Found Tạ Gia Bảo row: Thẩm định 1 Quyết định 0 Công bố 0 Radar & Tải GVHD Tất cả trạng thái 1 Đơn đăng ký đề tài ĐATN đã có xác nhận của GVHD, sẵn sàng ký Bộ môn & Chấp thuận. Chọn tất cả Duyệt hàng loạt (0) LOẠI HỒ SƠ HỒ SƠ / ĐỀ TÀI HẠN XỬ LÝ TRẠNG THÁI THAO TÁC Loại hồ sơ Hồ sơ / Đề tài Hạn xử lý Trạng thái Thao tác Thẩm định Đơn đăng ký đề tài ĐATN Thẩm định Đơn đăng ký đề tài ĐATN (Lần 1): Tạ Gia Bảo Xây dựng Hệ thống Quản lý Đồ án và Khóa luận Tốt nghiệp tích hợp AI cho Viện Công nghệ Số Hệ thống Thông tin Ngoài ngành · Chỉ xem Không giới hạn Chờ thẩm định Thẩm định đơn 1",
+        "Error stack: locator.click: Timeout 30000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('tr.ant-table-row, .ant-list-item, .ant-card').filter({ hasText: 'Tạ Gia Bảo' }).first().locator('button, a').filter({ hasText: /Thẩm định|Xem|Duyệt|Ký|Chi tiết/i }).first()\u001b[22m\n\u001b[2m    - locator resolved to <button disabled type=\"button\" class=\"ant-btn css-dev-only-do-not-override-1enej14 css-var-_r_0_ ant-btn-primary ant-btn-color-primary ant-btn-variant-solid ant-btn-sm min-h-[40px] sm:min-h-0 bg-teal-600 hover:bg-teal-700 border-teal-600 font-medium shadow-xs\">…</button>\u001b[22m\n\u001b[2m  - attempting click action\u001b[22m\n\u001b[2m    2 × waiting for element to be visible, enabled and stable\u001b[22m\n\u001b[2m      - element is not enabled\u001b[22m\n\u001b[2m    - retrying click action\u001b[22m\n\u001b[2m    - waiting 20ms\u001b[22m\n\u001b[2m    2 × waiting for element to be visible, enabled and stable\u001b[22m\n\u001b[2m      - element is not enabled\u001b[22m\n\u001b[2m    - retrying click action\u001b[22m\n\u001b[2m      - waiting 100ms\u001b[22m\n\u001b[2m    58 × waiting for element to be visible, enabled and stable\u001b[22m\n\u001b[2m       - element is not enabled\u001b[22m\n\u001b[2m     - retrying click action\u001b[22m\n\u001b[2m       - waiting 500ms\u001b[22m\n\n    at trySignBM02AsDirector (D:\\DACN\\scripts\\e2e-steps\\phase2-director-bm02.js:237:25)\n    at async main (D:\\DACN\\scripts\\e2e-steps\\phase2-director-bm02.js:369:27)"
+      ]
+    },
+    "consoleErrors": [],
+    "pageErrors": [],
+    "httpErrors": [],
+    "uiFindings": [
+      "[BLOCKER/API] Unhandled exception in phase2-director-bm02: locator.click: Timeout 30000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('tr.ant-table-row, .ant-list-item, .ant-card').filter({ hasText: 'Tạ Gia Bảo' }).first().locator('button, a').filter({ hasText: /Thẩm định|Xem|Duyệt|Ký|Chi tiết/i }).first()\u001b[22m\n\u001b[2m    - locator resolved to <button disabled type=\"button\" class=\"ant-btn css-dev-only-do-not-override-1enej14 css-var-_r_0_ ant-btn-primary ant-btn-color-primary ant-btn-variant-solid ant-btn-sm min-h-[40px] sm:min-h-0 bg-teal-600 hover:bg-teal-700 border-teal-600 font-medium shadow-xs\">…</button>\u001b[22m\n\u001b[2m  - attempting click action\u001b[22m\n\u001b[2m    2 × waiting for element to be visible, enabled and stable\u001b[22m\n\u001b[2m      - element is not enabled\u001b[22m\n\u001b[2m    - retrying click action\u001b[22m\n\u001b[2m    - waiting 20ms\u001b[22m\n\u001b[2m    2 × waiting for element to be visible, enabled and stable\u001b[22m\n\u001b[2m      - element is not enabled\u001b[22m\n\u001b[2m    - retrying click action\u001b[22m\n\u001b[2m      - waiting 100ms\u001b[22m\n\u001b[2m    58 × waiting for element to be visible, enabled and stable\u001b[22m\n\u001b[2m       - element is not enabled\u001b[22m\n\u001b[2m     - retrying click action\u001b[22m\n\u001b[2m       - waiting 500ms\u001b[22m\n"
+    ]
+  },
+  {
+    "timestamp": "2026-12-21T20:53:29.771Z",
+    "roleName": "Role-Director (GIAM_DOC_CHUONG_TRINH)",
+    "phase": "Phase 2 - Step 6: Department/Institute BM02 Signature",
+    "summary": {
+      "hongntSawStudent": true,
+      "hongntSigned": false,
+      "luanhntSawStudent": true,
+      "luanhntSigned": false,
+      "signedBy": null,
+      "resultingStatus": null,
+      "modeSwitcherFound": [
+        "hongnt_CNTT: Điều hành chương trình GVHD cá nhân",
+        "luanhnt_HTTT: Điều hành chương trình GVHD cá nhân"
+      ],
+      "notes": [
+        "[hongnt_CNTT] Current URL: http://localhost:5173/lecturer/institute",
+        "[hongnt_CNTT] Current semester selector text: \"Học kỳ 2 - 2027-2028\"",
+        "[hongnt_CNTT] Header tag: Đợt: Đồ án Tốt nghiệp - HK2 2027-2028",
+        "[hongnt_CNTT] Visible tabs: Thẩm định 0 | Quyết định 0 | Công bố 0 | Radar & Tải GVHD",
+        "[hongnt_CNTT] Scope info: Phạm vi điều hành:",
+        "[hongnt_CNTT] Student not in default scope; trying scope button \"Xem toàn Viện (Chỉ xem)\"",
+        "[hongnt_CNTT] Found Tạ Gia Bảo row: Thẩm định Đơn đăng ký đề tài ĐATN Thẩm định Đơn đăng ký đề tài ĐATN (Lần 1): Tạ Gia Bảo Xây dựng Hệ thống Quản lý Đồ án và Khóa luận Tốt nghiệp tích hợp AI cho Viện Công nghệ Số Hệ thống Thông tin Ngoài ngành · Chỉ xem Không giới hạn Chờ thẩm định Thẩm định đơn",
+        "[hongnt_CNTT] Clicked row/action but BM02ReviewDrawer did not open.",
+        "[UX/WORKFLOW] hongnt@tdmu.edu.vn (GĐCT CNTT) could not see/sign Tạ Gia Bảo (major: CNTT, advisor: Võ Quốc Lương in HTTT). Testing GĐCT HTTT (luanhnt@tdmu.edu.vn).",
+        "[luanhnt_HTTT] Current URL: http://localhost:5173/lecturer/institute",
+        "[luanhnt_HTTT] Current semester selector text: \"Học kỳ 2 - 2027-2028\"",
+        "[luanhnt_HTTT] Header tag: Đợt: Đồ án Tốt nghiệp - HK2 2027-2028",
+        "[luanhnt_HTTT] Visible tabs: Thẩm định 0 | Quyết định 0 | Công bố 0 | Radar & Tải GVHD",
+        "[luanhnt_HTTT] Scope info: Phạm vi điều hành:",
+        "[luanhnt_HTTT] Student not in default scope; trying scope button \"Xem toàn Viện (Chỉ xem)\"",
+        "[luanhnt_HTTT] Found Tạ Gia Bảo row: Thẩm định Đơn đăng ký đề tài ĐATN Thẩm định Đơn đăng ký đề tài ĐATN (Lần 1): Tạ Gia Bảo Xây dựng Hệ thống Quản lý Đồ án và Khóa luận Tốt nghiệp tích hợp AI cho Viện Công nghệ Số Hệ thống Thông tin Không giới hạn Chờ thẩm định Thẩm định đơn",
+        "[luanhnt_HTTT] Clicked row/action but BM02ReviewDrawer did not open."
+      ]
+    },
+    "consoleErrors": [],
+    "pageErrors": [],
+    "httpErrors": [],
+    "uiFindings": []
+  },
+  {
+    "timestamp": "2026-12-21T20:54:32.984Z",
+    "roleName": "Role-Director (GIAM_DOC_CHUONG_TRINH)",
+    "phase": "Phase 2 - Step 6: Department/Institute BM02 Signature",
+    "summary": {
+      "hongntSawStudent": true,
+      "hongntSigned": false,
+      "luanhntSawStudent": true,
+      "luanhntSigned": false,
+      "signedBy": null,
+      "resultingStatus": null,
+      "modeSwitcherFound": [
+        "hongnt_CNTT: Điều hành chương trình GVHD cá nhân",
+        "luanhnt_HTTT: Điều hành chương trình GVHD cá nhân"
+      ],
+      "notes": [
+        "[hongnt_CNTT] Current URL: http://localhost:5173/lecturer/institute",
+        "[hongnt_CNTT] Current semester selector text: \"Học kỳ 2 - 2027-2028\"",
+        "[hongnt_CNTT] Header tag: Đợt: Đồ án Tốt nghiệp - HK2 2027-2028",
+        "[hongnt_CNTT] Visible tabs after load: Thẩm định 1 | Quyết định 0 | Công bố 0 | Radar & Tải GVHD",
+        "[hongnt_CNTT] Scope info: Phạm vi điều hành:",
+        "[hongnt_CNTT] Student not in default scope; trying scope button \"Xem toàn Viện (Chỉ xem)\"",
+        "[hongnt_CNTT] Found Tạ Gia Bảo row: Thẩm định Đơn đăng ký đề tài ĐATN Thẩm định Đơn đăng ký đề tài ĐATN (Lần 1): Tạ Gia Bảo Xây dựng Hệ thống Quản lý Đồ án và Khóa luận Tốt nghiệp tích hợp AI cho Viện Công nghệ Số Hệ thống Thông tin Ngoài ngành · Chỉ xem Không giới hạn Chờ thẩm định Thẩm định đơn",
+        "[hongnt_CNTT] Clicked row/action but BM02ReviewDrawer did not open.",
+        "[UX/WORKFLOW] hongnt@tdmu.edu.vn (GĐCT CNTT) could not see/sign Tạ Gia Bảo (major: CNTT, advisor: Võ Quốc Lương in HTTT). Testing GĐCT HTTT (luanhnt@tdmu.edu.vn).",
+        "[luanhnt_HTTT] Current URL: http://localhost:5173/lecturer/institute",
+        "[luanhnt_HTTT] Current semester selector text: \"Học kỳ 2 - 2027-2028\"",
+        "[luanhnt_HTTT] Header tag: Đợt: Đồ án Tốt nghiệp - HK2 2027-2028",
+        "[luanhnt_HTTT] Visible tabs after load: Thẩm định 1 | Quyết định 0 | Công bố 0 | Radar & Tải GVHD",
+        "[luanhnt_HTTT] Scope info: Phạm vi điều hành:",
+        "[luanhnt_HTTT] Found Tạ Gia Bảo row: Thẩm định Đơn đăng ký đề tài ĐATN Thẩm định Đơn đăng ký đề tài ĐATN (Lần 1): Tạ Gia Bảo Xây dựng Hệ thống Quản lý Đồ án và Khóa luận Tốt nghiệp tích hợp AI cho Viện Công nghệ Số Hệ thống Thông tin Không giới hạn Chờ thẩm định Thẩm định đơn",
+        "[luanhnt_HTTT] Clicked row/action but BM02ReviewDrawer did not open."
+      ]
+    },
+    "consoleErrors": [],
+    "pageErrors": [],
+    "httpErrors": [],
+    "uiFindings": []
+  },
+  {
+    "timestamp": "2026-12-21T20:55:16.139Z",
+    "roleName": "Role-Director (GIAM_DOC_CHUONG_TRINH)",
+    "phase": "Phase 2 - Step 6: Department/Institute BM02 Signature",
+    "summary": {
+      "hongntSawStudent": true,
+      "hongntSigned": false,
+      "luanhntSawStudent": true,
+      "luanhntSigned": false,
+      "signedBy": null,
+      "resultingStatus": null,
+      "modeSwitcherFound": [
+        "hongnt_CNTT: Điều hành chương trình GVHD cá nhân",
+        "luanhnt_HTTT: Điều hành chương trình GVHD cá nhân"
+      ],
+      "notes": [
+        "[hongnt_CNTT] Current URL: http://localhost:5173/lecturer/institute",
+        "[hongnt_CNTT] Current semester selector text: \"Học kỳ 2 - 2027-2028\"",
+        "[hongnt_CNTT] Header tag: Đợt: Đồ án Tốt nghiệp - HK2 2027-2028",
+        "[hongnt_CNTT] Visible tabs after load: Thẩm định 1 | Quyết định 0 | Công bố 0 | Radar & Tải GVHD",
+        "[hongnt_CNTT] Scope info: Phạm vi điều hành:",
+        "[hongnt_CNTT] Student not in default scope; trying scope button \"Xem toàn Viện (Chỉ xem)\"",
+        "[hongnt_CNTT] Found Tạ Gia Bảo row: Thẩm định Đơn đăng ký đề tài ĐATN Thẩm định Đơn đăng ký đề tài ĐATN (Lần 1): Tạ Gia Bảo Xây dựng Hệ thống Quản lý Đồ án và Khóa luận Tốt nghiệp tích hợp AI cho Viện Công nghệ Số Hệ thống Thông tin Ngoài ngành · Chỉ xem Không giới hạn Chờ thẩm định Thẩm định đơn",
+        "[hongnt_CNTT] Row actionBtn visible=true, disabled=false",
+        "[hongnt_CNTT] Drawer opened. Snippet: Thẩm định Đơn đăng ký đề tài ĐATN Tạ Gia Bảo (2224802010927) Lần nộp 1 Tỷ lệ A4: 73% Vừa khung VIỆN CÔNG NGHỆ SỐ BỘ MÔN CÔNG NGHỆ THÔNG TIN CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM Độc lập - Tự do - Hạnh phúc TP. Hồ Chí Minh, ngày 22 tháng 12 năm 2026 PHIẾU ĐĂNG KÝ ĐỀ TÀI Họ tên sinh viên: Tạ Gia Bảo MSSV: 2224802010927 Ngày tháng năm sinh: 17/09/2004 Nơ",
+        "[hongnt_CNTT] Sign/Approve button is disabled.",
+        "[UX/WORKFLOW] hongnt@tdmu.edu.vn (GĐCT CNTT) could not see/sign Tạ Gia Bảo (major: CNTT, advisor: Võ Quốc Lương in HTTT). Testing GĐCT HTTT (luanhnt@tdmu.edu.vn).",
+        "[luanhnt_HTTT] Current URL: http://localhost:5173/lecturer/institute",
+        "[luanhnt_HTTT] Current semester selector text: \"Học kỳ 2 - 2027-2028\"",
+        "[luanhnt_HTTT] Header tag: Đợt: Đồ án Tốt nghiệp - HK2 2027-2028",
+        "[luanhnt_HTTT] Visible tabs after load: Thẩm định 1 | Quyết định 0 | Công bố 0 | Radar & Tải GVHD",
+        "[luanhnt_HTTT] Scope info: Phạm vi điều hành:",
+        "[luanhnt_HTTT] Found Tạ Gia Bảo row: Thẩm định Đơn đăng ký đề tài ĐATN Thẩm định Đơn đăng ký đề tài ĐATN (Lần 1): Tạ Gia Bảo Xây dựng Hệ thống Quản lý Đồ án và Khóa luận Tốt nghiệp tích hợp AI cho Viện Công nghệ Số Hệ thống Thông tin Không giới hạn Chờ thẩm định Thẩm định đơn",
+        "[luanhnt_HTTT] Row actionBtn visible=true, disabled=false",
+        "[luanhnt_HTTT] Drawer opened. Snippet: Thẩm định Đơn đăng ký đề tài ĐATN Tạ Gia Bảo (2224802010927) Lần nộp 1 Tỷ lệ A4: 73% Vừa khung VIỆN CÔNG NGHỆ SỐ BỘ MÔN CÔNG NGHỆ THÔNG TIN CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM Độc lập - Tự do - Hạnh phúc TP. Hồ Chí Minh, ngày 22 tháng 12 năm 2026 PHIẾU ĐĂNG KÝ ĐỀ TÀI Họ tên sinh viên: Tạ Gia Bảo MSSV: 2224802010927 Ngày tháng năm sinh: 17/09/2004 Nơ",
+        "[luanhnt_HTTT] Sign/Approve button is disabled."
+      ]
+    },
+    "consoleErrors": [
+      {
+        "url": "http://localhost:5173/lecturer/institute",
+        "text": "Warning: [antd: Button] `iconPosition` is deprecated. Please use `iconPlacement` instead."
+      }
+    ],
+    "pageErrors": [],
+    "httpErrors": [],
+    "uiFindings": []
+  },
+  {
+    "timestamp": "2026-12-21T20:56:06.708Z",
+    "roleName": "Role-Director (GIAM_DOC_CHUONG_TRINH)",
+    "phase": "Phase 2 - Step 6: Department/Institute BM02 Signature",
+    "summary": {
+      "hongntSawStudent": true,
+      "hongntSigned": true,
+      "luanhntSawStudent": false,
+      "luanhntSigned": false,
+      "signedBy": "hongnt@tdmu.edu.vn (GĐCT CNTT)",
+      "resultingStatus": null,
+      "modeSwitcherFound": [
+        "hongnt_CNTT: Điều hành chương trình GVHD cá nhân"
+      ],
+      "notes": [
+        "[hongnt_CNTT] Current URL: http://localhost:5173/lecturer/institute",
+        "[hongnt_CNTT] Current semester selector text: \"Học kỳ 2 - 2027-2028\"",
+        "[hongnt_CNTT] Header tag: Đợt: Đồ án Tốt nghiệp - HK2 2027-2028",
+        "[hongnt_CNTT] Visible tabs after load: Thẩm định 1 | Quyết định 0 | Công bố 0 | Radar & Tải GVHD",
+        "[hongnt_CNTT] Scope info: Phạm vi điều hành:",
+        "[hongnt_CNTT] Student not in default scope; trying scope button \"Xem toàn Viện (Chỉ xem)\"",
+        "[hongnt_CNTT] Found Tạ Gia Bảo row: Thẩm định Đơn đăng ký đề tài ĐATN Thẩm định Đơn đăng ký đề tài ĐATN (Lần 1): Tạ Gia Bảo Xây dựng Hệ thống Quản lý Đồ án và Khóa luận Tốt nghiệp tích hợp AI cho Viện Công nghệ Số Hệ thống Thông tin Ngoài ngành · Chỉ xem Không giới hạn Chờ thẩm định Thẩm định đơn",
+        "[hongnt_CNTT] Row actionBtn visible=true, disabled=false",
+        "[hongnt_CNTT] Drawer right-pane snippet: sinh viên: Tạ Gia Bảo MSSV: 2224802010927 Ngày tháng năm sinh: 17/09/2004 Nơi sinh: .................... Lớp: D22CNTT04 Khóa: 2022 - 2026 Chuyên ngành: Công Nghệ Thông Tin Tên đề tài đăng ký: XÂY DỰNG HỆ THỐNG QUẢN LÝ ĐỒ ÁN VÀ KHÓA LUẬN TỐT NGHIỆP TÍCH HỢP AI CHO VIỆN CÔNG NGHỆ SỐ Đề nghị cán bộ hướng dẫn (nếu đã liên hệ trước): ThS. Võ Quốc Lương GIẢNG VIÊN HƯỚNG DẪN (Họ tên và xác nhận) ĐÃ XÁC NHẬN ĐIỆN TỬ Võ Quốc Lương 03:47:19 22/12/2026 SINH VIÊN ĐĂNG KÝ (Họ tên và xác nhận) ĐÃ XÁC NHẬN ĐIỆ"
+      ]
+    },
+    "consoleErrors": [
+      {
+        "url": "http://localhost:5173/lecturer/institute",
+        "text": "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+      },
+      {
+        "url": "http://localhost:5173/lecturer/institute",
+        "text": "Warning: [antd: message] Static function can not consume context like dynamic theme. Please use 'App' component instead."
+      }
+    ],
+    "pageErrors": [],
+    "httpErrors": [
+      {
+        "pageUrl": "http://localhost:5173/lecturer/institute",
+        "apiUrl": "http://localhost:5173/api/bm02/applications/1/department-sign",
+        "status": 403,
+        "bodySnippet": "{\"success\":false,\"message\":\"Người thực hiện không có thẩm quyền đối với khoa/bộ môn (Hệ thống Thông tin) của hồ sơ này.\",\"code\":\"DELEGATION_SCOPE_MISMATCH\"}"
+      }
+    ],
+    "uiFindings": []
+  },
+  {
+    "timestamp": "2026-12-21T20:56:56.899Z",
+    "roleName": "Role-Director (GIAM_DOC_CHUONG_TRINH)",
+    "phase": "Phase 2 - Step 6: Department/Institute BM02 Signature",
+    "summary": {
+      "hongntSawStudent": true,
+      "hongntSigned": false,
+      "luanhntSawStudent": true,
+      "luanhntSigned": true,
+      "signedBy": "luanhnt@tdmu.edu.vn (GĐCT HTTT)",
+      "resultingStatus": "Tạ Gia Bảo Hệ thống Thông tin Xây dựng Hệ thống Quản lý Đồ án và Khóa luận Tốt nghiệp tích hợp AI cho Viện Công nghệ Số Chờ lập QĐ Chỉ xem",
+      "modeSwitcherFound": [
+        "hongnt_CNTT: Điều hành chương trình GVHD cá nhân",
+        "luanhnt_HTTT: Điều hành chương trình GVHD cá nhân"
+      ],
+      "notes": [
+        "[hongnt_CNTT] Current URL: http://localhost:5173/lecturer/institute",
+        "[hongnt_CNTT] Current semester selector text: \"Học kỳ 2 - 2027-2028\"",
+        "[hongnt_CNTT] Header tag: Đợt: Đồ án Tốt nghiệp - HK2 2027-2028",
+        "[hongnt_CNTT] Visible tabs after load: Thẩm định 1 | Quyết định 0 | Công bố 0 | Radar & Tải GVHD",
+        "[hongnt_CNTT] Scope info: Phạm vi điều hành:",
+        "[hongnt_CNTT] Student not in default scope; trying scope button \"Xem toàn Viện (Chỉ xem)\"",
+        "[hongnt_CNTT] Found Tạ Gia Bảo row: Thẩm định Đơn đăng ký đề tài ĐATN Thẩm định Đơn đăng ký đề tài ĐATN (Lần 1): Tạ Gia Bảo Xây dựng Hệ thống Quản lý Đồ án và Khóa luận Tốt nghiệp tích hợp AI cho Viện Công nghệ Số Hệ thống Thông tin Ngoài ngành · Chỉ xem Không giới hạn Chờ thẩm định Thẩm định đơn",
+        "[hongnt_CNTT] Row actionBtn visible=true, disabled=false",
+        "[hongnt_CNTT] Drawer right-pane snippet: sinh viên: Tạ Gia Bảo MSSV: 2224802010927 Ngày tháng năm sinh: 17/09/2004 Nơi sinh: .................... Lớp: D22CNTT04 Khóa: 2022 - 2026 Chuyên ngành: Công Nghệ Thông Tin Tên đề tài đăng ký: XÂY DỰNG HỆ THỐNG QUẢN LÝ ĐỒ ÁN VÀ KHÓA LUẬN TỐT NGHIỆP TÍCH HỢP AI CHO VIỆN CÔNG NGHỆ SỐ Đề nghị cán bộ hướng dẫn (nếu đã liên hệ trước): ThS. Võ Quốc Lương GIẢNG VIÊN HƯỚNG DẪN (Họ tên và xác nhận) ĐÃ XÁC NHẬN ĐIỆN TỬ Võ Quốc Lương 03:47:19 22/12/2026 SINH VIÊN ĐĂNG KÝ (Họ tên và xác nhận) ĐÃ XÁC NHẬN ĐIỆ",
+        "[hongnt_CNTT] Error toast after clicking approve: Người thực hiện không có thẩm quyền đối với khoa/bộ môn (Hệ thống Thông tin) của hồ sơ này.",
+        "[UX/WORKFLOW] hongnt@tdmu.edu.vn (GĐCT CNTT) could not see/sign Tạ Gia Bảo (major: CNTT, advisor: Võ Quốc Lương in HTTT). Testing GĐCT HTTT (luanhnt@tdmu.edu.vn).",
+        "[luanhnt_HTTT] Current URL: http://localhost:5173/lecturer/institute",
+        "[luanhnt_HTTT] Current semester selector text: \"Học kỳ 2 - 2027-2028\"",
+        "[luanhnt_HTTT] Header tag: Đợt: Đồ án Tốt nghiệp - HK2 2027-2028",
+        "[luanhnt_HTTT] Visible tabs after load: Thẩm định 1 | Quyết định 0 | Công bố 0 | Radar & Tải GVHD",
+        "[luanhnt_HTTT] Scope info: Phạm vi điều hành:",
+        "[luanhnt_HTTT] Found Tạ Gia Bảo row: Thẩm định Đơn đăng ký đề tài ĐATN Thẩm định Đơn đăng ký đề tài ĐATN (Lần 1): Tạ Gia Bảo Xây dựng Hệ thống Quản lý Đồ án và Khóa luận Tốt nghiệp tích hợp AI cho Viện Công nghệ Số Hệ thống Thông tin Không giới hạn Chờ thẩm định Thẩm định đơn",
+        "[luanhnt_HTTT] Row actionBtn visible=true, disabled=false",
+        "[luanhnt_HTTT] Drawer right-pane snippet: sinh viên: Tạ Gia Bảo MSSV: 2224802010927 Ngày tháng năm sinh: 17/09/2004 Nơi sinh: .................... Lớp: D22CNTT04 Khóa: 2022 - 2026 Chuyên ngành: Công Nghệ Thông Tin Tên đề tài đăng ký: XÂY DỰNG HỆ THỐNG QUẢN LÝ ĐỒ ÁN VÀ KHÓA LUẬN TỐT NGHIỆP TÍCH HỢP AI CHO VIỆN CÔNG NGHỆ SỐ Đề nghị cán bộ hướng dẫn (nếu đã liên hệ trước): ThS. Võ Quốc Lương GIẢNG VIÊN HƯỚNG DẪN (Họ tên và xác nhận) ĐÃ XÁC NHẬN ĐIỆN TỬ Võ Quốc Lương 03:47:19 22/12/2026 SINH VIÊN ĐĂNG KÝ (Họ tên và xác nhận) ĐÃ XÁC NHẬN ĐIỆ",
+        "[luanhnt_HTTT] Success toast: Đã ký xác nhận và phê duyệt Đơn đăng ký đề tài ĐATN thành công!"
+      ]
+    },
+    "consoleErrors": [
+      {
+        "url": "http://localhost:5173/lecturer/institute",
+        "text": "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+      },
+      {
+        "url": "http://localhost:5173/lecturer/institute",
+        "text": "Warning: [antd: message] Static function can not consume context like dynamic theme. Please use 'App' component instead."
+      },
+      {
+        "url": "http://localhost:5173/lecturer/institute",
+        "text": "Warning: [antd: Button] `iconPosition` is deprecated. Please use `iconPlacement` instead."
+      },
+      {
+        "url": "http://localhost:5173/lecturer/institute",
+        "text": "Warning: [antd: message] Static function can not consume context like dynamic theme. Please use 'App' component instead."
+      }
+    ],
+    "pageErrors": [],
+    "httpErrors": [
+      {
+        "pageUrl": "http://localhost:5173/lecturer/institute",
+        "apiUrl": "http://localhost:5173/api/bm02/applications/1/department-sign",
+        "status": 403,
+        "bodySnippet": "{\"success\":false,\"message\":\"Người thực hiện không có thẩm quyền đối với khoa/bộ môn (Hệ thống Thông tin) của hồ sơ này.\",\"code\":\"DELEGATION_SCOPE_MISMATCH\"}"
+      }
+    ],
+    "uiFindings": []
+  },
+  {
+    "timestamp": "2026-12-21T20:58:14.623Z",
+    "role": "Role-Secretary",
+    "phase": "Phase 2 - Step 7: Topic Assignment Decision",
+    "status": "PARTIAL",
+    "summary": {
+      "dashboardChecked": true,
+      "dashboardKpis": [
+        "Xin chào, Thư ký Viện Thư ký Đợt: Đồ án Tốt nghiệp - HK2 2027-2028 Tổng đầu việc chờ xử lý: 1 Học kỳ 2 - 2027-2028 Nhắc nộp hàng loạt Làm mới"
+      ],
+      "decisionQueueReached": true,
+      "decisionCreated": true,
+      "decisionNumber": "101/QĐ-VCNS",
+      "excelExported": true,
+      "excelFilename": "DanhSachGiaoDeTai_101_Q_-VCNS.xlsx",
+      "legacyExportButtonsFound": [],
+      "pdfUploaded": true,
+      "decisionIssued": false,
+      "issueButtonSeen": "visible-disabled",
+      "resultingDecisionStatus": "101/QĐ-VCNS Bản nháp 1 SV 22/12/2026 Chưa công bố Thư ký Viện Xem & In A4 Chỉnh sửa Ban hành Xóa",
+      "resultingStudentStatus": null,
+      "notes": [
+        "Current semester selector text: \"Học kỳ 2 - 2027-2028\"",
+        "Decision date input value: \"22/12/2026\"",
+        "Downloaded Excel from EditorModal: DanhSachGiaoDeTai_101_Q_-VCNS.xlsx",
+        "Saved draft decision 101/QĐ-VCNS.",
+        "Signed PDF upload result: Success (scan button visible)",
+        "Secretary issue button state: visible-disabled"
+      ]
+    },
+    "consoleErrors": [
+      {
+        "url": "http://localhost:5173/lecturer/institute?tab=decisions",
+        "text": "Warning: [antd: message] Static function can not consume context like dynamic theme. Please use 'App' component instead."
+      }
+    ],
+    "pageErrors": [],
+    "httpErrors": [],
+    "uiFindings": []
+  },
+  {
+    "timestamp": "2026-12-21T20:59:08.611Z",
+    "role": "Role-Director",
+    "phase": "Phase 2 - Step 8: Issue Topic Assignment Decision",
+    "status": "FAIL",
+    "summary": {
+      "decisionNumber": "101/QĐ-VCNS",
+      "decisionsTabReached": true,
+      "decisionFound": true,
+      "initialDecisionStatus": "101/QĐ-VCNS Bản nháp 1 SV 22/12/2026 Chưa công bố Thư ký Viện Xem & In A4",
+      "signedPdfPresent": true,
+      "issueButtonSeen": "not-visible",
+      "decisionIssued": false,
+      "resultingDecisionStatus": "101/QĐ-VCNS Bản nháp 1 SV 22/12/2026 Chưa công bố Thư ký Viện Xem & In A4",
+      "studentStatusTabChecked": null,
+      "resultingStudentStatus": null,
+      "notes": [
+        "Current semester selector text: \"Học kỳ 2 - 2027-2028\"",
+        "Issue button not clickable: not-visible"
+      ]
+    },
+    "consoleErrors": [],
+    "pageErrors": [],
+    "httpErrors": [],
+    "uiFindings": []
+  },
+  {
+    "timestamp": "2026-12-21T21:00:28.661Z",
+    "role": "Role-Secretary",
+    "phase": "Phase 2 - Step 8b: Issue Topic Assignment Decision",
+    "status": "PARTIAL",
+    "summary": {
+      "decisionNumber": "101/QĐ-VCNS",
+      "decisionsTabReached": true,
+      "decisionFound": true,
+      "initialDecisionStatus": "101/QĐ-VCNS Bản nháp 1 SV 22/12/2026 Chưa công bố Thư ký Viện Xem & In A4 Chỉnh sửa Ban hành Xóa",
+      "issueButtonSeen": "row-visible-enabled",
+      "decisionIssued": true,
+      "resultingDecisionStatus": "101/QĐ-VCNS Đã ban hành 1 SV 22/12/2026 22/12/2026 04:00 Thư ký Viện Xem & In A4",
+      "studentStatusTabChecked": null,
+      "resultingStudentStatus": null,
+      "notes": [
+        "Current semester selector text: \"Học kỳ 2 - 2027-2028\"",
+        "Issued via row Ban hành button + confirmation."
+      ]
+    },
+    "consoleErrors": [
+      {
+        "url": "http://localhost:5173/lecturer/institute?tab=decisions",
+        "text": "Warning: [antd: message] Static function can not consume context like dynamic theme. Please use 'App' component instead."
+      }
+    ],
+    "pageErrors": [],
+    "httpErrors": [],
+    "uiFindings": []
+  },
+  {
+    "timestamp": "2026-12-21T21:01:16.937Z",
+    "role": "Role-Secretary",
+    "phase": "Phase 2 - Step 8b: Issue Topic Assignment Decision",
+    "status": "PARTIAL",
+    "summary": {
+      "decisionNumber": "101/QĐ-VCNS",
+      "decisionsTabReached": true,
+      "decisionFound": true,
+      "initialDecisionStatus": "101/QĐ-VCNS Đã ban hành 1 SV 22/12/2026 22/12/2026 04:00 Thư ký Viện Xem & In A4",
+      "issueButtonSeen": "already-issued",
+      "decisionIssued": true,
+      "resultingDecisionStatus": "101/QĐ-VCNS Đã ban hành 1 SV 22/12/2026 22/12/2026 04:00 Thư ký Viện Xem & In A4",
+      "studentStatusTabChecked": null,
+      "resultingStudentStatus": null,
+      "notes": [
+        "Current semester selector text: \"Học kỳ 2 - 2027-2028\"",
+        "Decision 101/QĐ-VCNS is already Đã ban hành.",
+        "Decision modal student row: 1 2224802010927 Tạ Gia Bảo D22CNTT04 Xây dựng Hệ thống Quản lý Đồ án và Khóa luận Tốt nghiệp tích hợp AI cho Viện Công nghệ Số Võ Quốc Lương",
+        "Semester selector [aria-label=\"Chọn học kỳ\"] not visible.",
+        "Student row not found on /admin/oversight."
+      ]
+    },
+    "consoleErrors": [],
+    "pageErrors": [],
+    "httpErrors": [],
+    "uiFindings": []
+  },
+  {
+    "timestamp": "2026-12-21T21:02:46.608Z",
+    "roleName": "Role-Advisor (GV024 - Võ Quốc Lương)",
+    "phase": "Phase 3 - Step 1: Create & Lock BM03 Meeting Logs",
+    "url": "http://localhost:5173/lecturer/progress",
+    "summary": {
+      "meetingLogsCountBefore": 0,
+      "meetingLogsCountAfter": 2,
+      "createdLogs": [
+        "Buổi 1",
+        "Buổi 2"
+      ],
+      "lockedLogsCount": 2,
+      "allLogsLocked": true,
+      "timelineAfter": [
+        "Buổi 1: Trực tiếp Phòng làm việc Khoa CNTT - ĐH Thủ Dầu Một Đúng tiến độ Đã ký khóa 22/12/2026 Nội dung trao đổi: Thống nhất kiến trúc hệ thống, thiết kế CSDL Prisma & phân quyền RBAC cho nền tảng quản lý đồ án. Kết quả sinh viên đã hoàn thành: Đã hoàn thành sơ đồ ERD, schema Prisma với các model TopicRegistration, MeetingLog và phân quyền RBAC. Vấn đề tồn đọng: Cần rà soát thêm ràng buộc dữ liệu khi chuyển trạng thái đề tài. Nhiệm vụ kỳ tới: Triển khai các API backend cốt lõi và giao diện Work Hub cho sinh viên. Đã ký bởi GVHD 22/12/2026 04:02 Sửa nội dung",
+        "Buổi 2: Trực tiếp Phòng Lab C204 - Khoa CNTT Đúng tiến độ Đã ký khóa 22/12/2026 Nội dung trao đổi: Hoàn thiện API backend, giao diện Work Hub và kiểm thử luồng BM01-BM02. Kết quả sinh viên đã hoàn thành: Đã hoàn thiện REST API cho đăng ký đề tài, duyệt đề cương, BM01-BM02 và giao diện Work Hub sinh viên. Vấn đề tồn đọng: Tiếp tục tối ưu hiệu năng truy vấn danh sách sinh viên và xuất biểu mẫu. Nhiệm vụ kỳ tới: Hoàn thiện sổ nhật ký BM03, báo cáo giữa kỳ và chuẩn bị tài liệu bảo vệ. Đã ký bởi GVHD 22/12/2026 04:02 Sửa nội dung"
+      ],
+      "notes": [
+        "Initial meeting log count: 0"
+      ]
+    },
+    "consoleErrors": [
+      {
+        "url": "http://localhost:5173/lecturer/progress",
+        "text": "Warning: [antd: message] Static function can not consume context like dynamic theme. Please use 'App' component instead."
+      }
+    ],
+    "pageErrors": [],
+    "httpErrors": [],
+    "uiFindings": []
+  },
+  {
+    "timestamp": "2026-12-21T21:03:41.780Z",
+    "role": "Role-Student (2224802010927 - Tạ Gia Bảo)",
+    "phase": "Phase 3 - Step 2: Sign/Acknowledge BM03 Meeting Logs",
+    "summary": {
+      "finalUrl": "http://localhost:5173/student/submissions",
+      "bm03Visible": true,
+      "meetingLogsFound": 2,
+      "meetingLogHeaders": [
+        "Buổi 1 22/12/2026 Trực tiếp: Phòng làm việc Khoa CNTT - ĐH Thủ Dầu Một Đúng tiến độ Đã ký khóa",
+        "Buổi 2 22/12/2026 Trực tiếp: Phòng Lab C204 - Khoa CNTT Đúng tiến độ Đã ký khóa"
+      ],
+      "signButtonsFound": [
+        "Thu gọn tất cả buổi",
+        "In phiếu"
+      ],
+      "signedCount": 0,
+      "bm03AckAvailable": false,
+      "bm03AckCompleted": false,
+      "notes": [
+        "No \"Ký xác nhận\" button is rendered for Student on individual meeting logs or whole BM03 yet. Per codebase (StudentProgressActions.jsx & bm03Routes.js), individual meeting logs are only signed/locked by Advisor (POST /bm03/meetings/:id/sign -> \"Đã ký khóa\"); Student only signs/acknowledges the whole BM03 form (POST /bm03/:id/student-acknowledge) AFTER Advisor completes whole-BM03 signature (POST /bm03/:id/advisor-sign)."
+      ]
+    },
+    "consoleErrors": [],
+    "pageErrors": [],
+    "httpErrors": [],
+    "uiFindings": []
+  },
+  {
+    "timestamp": "2026-12-21T21:04:27.404Z",
+    "roleName": "Role-Advisor (GV024 - Võ Quốc Lương)",
+    "phase": "Phase 3 - Step 3: Submit BM03 Midterm Checkpoint (CONTINUE)",
+    "summary": {
+      "midtermSubmitted": true,
+      "alreadySubmitted": false,
+      "resultingState": "Cho làm tiếp",
+      "commentsSaved": "Sinh viên hoàn thành tốt giai đoạn giữa kỳ, kiến trúc và CSDL rõ ràng. Tiếp tục triển khai.",
+      "notes": []
+    },
+    "consoleErrors": [
+      {
+        "url": "http://localhost:5173/lecturer/progress",
+        "text": "Warning: [antd: message] Static function can not consume context like dynamic theme. Please use 'App' component instead."
+      }
+    ],
+    "pageErrors": [],
+    "httpErrors": [],
+    "uiFindings": []
+  },
+  {
+    "timestamp": "2026-12-21T21:05:36.355Z",
+    "roleName": "Role-Advisor (GV024 - Võ Quốc Lương)",
+    "phase": "Phase 3 - Step 4: Submit BM03 Final Checkpoint (CONTINUE_TO_BM04) & Sign BM03",
+    "summary": {
+      "finalSubmitted": true,
+      "alreadySubmitted": false,
+      "advisorSignedWholeBm03": true,
+      "alreadySignedWholeBm03": false,
+      "finalTagText": "Đạt - Chuyển sang Phiếu nhận xét",
+      "studentStatusBadge": null,
+      "wholeBm03SignText": "GVHD đã ký xác nhận toàn bộ Phiếu theo dõi tiến độ lúc 22/12/2026 04:05",
+      "commentsSaved": "Sinh viên hoàn thành đầy đủ các mốc tiến độ, sản phẩm và báo cáo đạt yêu cầu chuyển sang đánh giá BM04.",
+      "notes": []
+    },
+    "consoleErrors": [
+      {
+        "url": "http://localhost:5173/lecturer/progress",
+        "text": "Warning: [antd: message] Static function can not consume context like dynamic theme. Please use 'App' component instead."
+      }
+    ],
+    "pageErrors": [],
+    "httpErrors": [],
+    "uiFindings": []
+  },
+  {
+    "timestamp": "2026-12-21T21:07:13.541Z",
+    "roleName": "Role-Student (2224802010927 - Tạ Gia Bảo)",
+    "phase": "Phase 4 - Step 1: BM03 Ack + Upload Pre-Defense Reports",
+    "summary": {
+      "finalUrl": "http://localhost:5173/student/submissions",
+      "bm03AckFound": true,
+      "bm03AckCompleted": true,
+      "bm03PassedVisible": true,
+      "preDefenseSectionVisible": true,
+      "pdfUploaded": true,
+      "docxUploaded": true,
+      "finalizeClicked": false,
+      "finalizeSuccessVisible": false,
+      "uploadedFilesVisible": [],
+      "notes": [],
+      "error": "locator.click: Timeout 30000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('.ant-modal').filter({ hasText: /Nộp & Cập Nhật Hồ Sơ Lưu Chiểu/i }).first().getByRole('button', { name: /Hoàn tất nộp hồ sơ/i }).first()\u001b[22m\n\u001b[2m    - locator resolved to <button disabled type=\"button\" class=\"ant-btn css-dev-only-do-not-override-1enej14 css-var-_r_0_ ant-btn-primary ant-btn-color-primary ant-btn-variant-solid bg-teal-700 hover:bg-teal-800 min-h-[40px] sm:min-h-0\">…</button>\u001b[22m\n\u001b[2m  - attempting click action\u001b[22m\n\u001b[2m    2 × waiting for element to be visible, enabled and stable\u001b[22m\n\u001b[2m      - element is not enabled\u001b[22m\n\u001b[2m    - retrying click action\u001b[22m\n\u001b[2m    - waiting 20ms\u001b[22m\n\u001b[2m    2 × waiting for element to be visible, enabled and stable\u001b[22m\n\u001b[2m      - element is not enabled\u001b[22m\n\u001b[2m    - retrying click action\u001b[22m\n\u001b[2m      - waiting 100ms\u001b[22m\n\u001b[2m    4 × waiting for element to be visible, enabled and stable\u001b[22m\n\u001b[2m      - element is not enabled\u001b[22m\n\u001b[2m    - retrying click action\u001b[22m\n\u001b[2m      - waiting 500ms\u001b[22m\n\u001b[2m    - waiting for element to be visible, enabled and stable\u001b[22m\n\u001b[2m  - element was detached from the DOM, retrying\u001b[22m\n"
+    },
+    "consoleErrors": [
+      {
+        "url": "http://localhost:5173/student/submissions",
+        "text": "Warning: [antd: message] Static function can not consume context like dynamic theme. Please use 'App' component instead."
+      },
+      {
+        "url": "http://localhost:5173/student/submissions?work=PRE_DEFENSE",
+        "text": "Warning: [antd: message] Static function can not consume context like dynamic theme. Please use 'App' component instead."
+      }
+    ],
+    "pageErrors": [],
+    "httpErrors": [],
+    "uiFindings": [
+      "[BLOCKER/SCRIPT] locator.click: Timeout 30000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('.ant-modal').filter({ hasText: /Nộp & Cập Nhật Hồ Sơ Lưu Chiểu/i }).first().getByRole('button', { name: /Hoàn tất nộp hồ sơ/i }).first()\u001b[22m\n\u001b[2m    - locator resolved to <button disabled type=\"button\" class=\"ant-btn css-dev-only-do-not-override-1enej14 css-var-_r_0_ ant-btn-primary ant-btn-color-primary ant-btn-variant-solid bg-teal-700 hover:bg-teal-800 min-h-[40px] sm:min-h-0\">…</button>\u001b[22m\n\u001b[2m  - attempting click action\u001b[22m\n\u001b[2m    2 × waiting for element to be visible, enabled and stable\u001b[22m\n\u001b[2m      - element is not enabled\u001b[22m\n\u001b[2m    - retrying click action\u001b[22m\n\u001b[2m    - waiting 20ms\u001b[22m\n\u001b[2m    2 × waiting for element to be visible, enabled and stable\u001b[22m\n\u001b[2m      - element is not enabled\u001b[22m\n\u001b[2m    - retrying click action\u001b[22m\n\u001b[2m      - waiting 100ms\u001b[22m\n\u001b[2m    4 × waiting for element to be visible, enabled and stable\u001b[22m\n\u001b[2m      - element is not enabled\u001b[22m\n\u001b[2m    - retrying click action\u001b[22m\n\u001b[2m      - waiting 500ms\u001b[22m\n\u001b[2m    - waiting for element to be visible, enabled and stable\u001b[22m\n\u001b[2m  - element was detached from the DOM, retrying\u001b[22m\n"
+    ]
+  },
+  {
+    "timestamp": "2026-12-21T21:07:43.465Z",
+    "roleName": "Role-Student (2224802010927 - Tạ Gia Bảo)",
+    "phase": "Phase 4 - Step 1: BM03 Ack + Upload Pre-Defense Reports",
+    "summary": {
+      "finalUrl": "http://localhost:5173/student/submissions?work=PRE_DEFENSE",
+      "bm03AckFound": false,
+      "bm03AckCompleted": false,
+      "bm03PassedVisible": false,
+      "preDefenseSectionVisible": false,
+      "pdfUploaded": false,
+      "docxUploaded": false,
+      "finalizeClicked": false,
+      "finalizeSuccessVisible": false,
+      "uploadedFilesVisible": [],
+      "notes": [
+        "StudentProgressActions not visible on /student/submissions?work=BM03.",
+        "StudentArchiveActions not visible on /student/submissions?work=PRE_DEFENSE."
+      ]
+    },
+    "consoleErrors": [],
+    "pageErrors": [],
+    "httpErrors": [],
+    "uiFindings": []
+  },
+  {
+    "timestamp": "2026-12-21T21:08:18.605Z",
+    "roleName": "Role-Student (2224802010927 - Tạ Gia Bảo)",
+    "phase": "Phase 4 - Step 1: BM03 Ack + Upload Pre-Defense Reports",
+    "summary": {
+      "finalUrl": "http://localhost:5173/student/submissions?work=PRE_DEFENSE",
+      "bm03AckFound": false,
+      "bm03AckCompleted": false,
+      "bm03PassedVisible": false,
+      "preDefenseSectionVisible": false,
+      "pdfUploaded": false,
+      "docxUploaded": false,
+      "finalizeClicked": false,
+      "finalizeSuccessVisible": false,
+      "uploadedFilesVisible": [],
+      "notes": [
+        "StudentProgressActions not visible; checking if BM03 already passed.",
+        "StudentArchiveActions not visible on /student/submissions?work=PRE_DEFENSE."
+      ],
+      "pageTextSnippet": "T\nTạ Gia Bảo\nSinh viên\nTỔNG QUAN\nTổng quan\nĐĂNG KÝ & ĐỀ CƯƠNG\nTìm & đăng ký đề tài\nTHỰC HIỆN ĐỒ ÁN\nViệc của tôi\nBẢO VỆ & HOÀN TẤT\nKết quả & điểm đồ án\nCài đặt tài khoản\nĐăng xuất\nĐồ án Tốt nghiệp - HK2 2027-2028 · Mở đăng ký\n|\nSinh viên\nThông báo\n9\nViệc của tôi\n DT-001\nĐạt đánh giá tiến độ\nXây dựng Hệ thống Quản lý Đồ án và Khóa luận Tốt nghiệp tích hợp AI cho Viện Công nghệ Số\nGVHD: Võ Quốc Lương\nĐợt: Đồ án Tốt nghiệp - HK2 2027-2028\nMã sinh viên: 2224802010927\nLàm mới\nYêu cầu công việc trong liên kết không còn hiệu lực hoặc đã thay đổi theo tiến độ hiện tại.\nChờ lập Phiếu nhận xét và đánh giá điều kiện bảo vệ\n\nBạn đã hoàn thành các mốc trên Phiếu theo dõi tiến độ. Hồ sơ đang chờ giảng viên hướng dẫn lập Phiếu nhận xét và đánh giá điều kiện bảo vệ.\n\nNhật ký buổi gặp hướng dẫn\n2 buổi\nBuổi 1\n22/12/2026\nĐã ký khóa\n\nThống nhất kiến trúc hệ thống, thiết kế CSDL Prisma & phân quyền RBAC cho nền tảng quản lý đồ án.\n\nNhiệm vụ tiếp theo: Triển khai các API backend cốt lõi và giao diện Work Hub"
+    },
+    "consoleErrors": [],
+    "pageErrors": [],
+    "httpErrors": [],
+    "uiFindings": []
+  },
+  {
+    "timestamp": "2026-12-21T21:09:11.438Z",
+    "roleName": "Role-Student (2224802010927 - Tạ Gia Bảo)",
+    "phase": "Phase 4 - Step 1: BM03 Ack + Upload Pre-Defense Reports",
+    "summary": {
+      "finalUrl": "http://localhost:5173/student/dashboard",
+      "bm03AckFound": false,
+      "bm03AckCompleted": true,
+      "bm03PassedVisible": true,
+      "preDefenseSectionVisible": false,
+      "pdfUploaded": false,
+      "docxUploaded": false,
+      "finalizeClicked": false,
+      "finalizeSuccessVisible": false,
+      "uploadedFilesVisible": [],
+      "notes": [
+        "StudentProgressActions not visible; checking if BM03 already passed.",
+        "StudentArchiveActions not visible on /student/submissions?work=PRE_DEFENSE."
+      ],
+      "pageTextSnippet": "T\nTạ Gia Bảo\nSinh viên\nTỔNG QUAN\nTổng quan\nĐĂNG KÝ & ĐỀ CƯƠNG\nTìm & đăng ký đề tài\nTHỰC HIỆN ĐỒ ÁN\nViệc của tôi\nBẢO VỆ & HOÀN TẤT\nKết quả & điểm đồ án\nCài đặt tài khoản\nĐăng xuất\nĐồ án Tốt nghiệp - HK2 2027-2028 · Mở đăng ký\n|\nSinh viên\nThông báo\n9\nViệc của tôi\n DT-001\nĐạt đánh giá tiến độ\nXây dựng Hệ thống Quản lý Đồ án và Khóa luận Tốt nghiệp tích hợp AI cho Viện Công nghệ Số\nGVHD: Võ Quốc Lương\nĐợt: Đồ án Tốt nghiệp - HK2 2027-2028\nMã sinh viên: 2224802010927\nLàm mới\nYêu cầu công việc trong liên kết không còn hiệu lực hoặc đã thay đổi theo tiến độ hiện tại.\nChờ lập Phiếu nhận xét và đánh giá điều kiện bảo vệ\n\nBạn đã hoàn thành các mốc trên Phiếu theo dõi tiến độ. Hồ sơ đang chờ giảng viên hướng dẫn lập Phiếu nhận xét và đánh giá điều kiện bảo vệ.\n\nNhật ký buổi gặp hướng dẫn\n2 buổi\nBuổi 1\n22/12/2026\nĐã ký khóa\n\nThống nhất kiến trúc hệ thống, thiết kế CSDL Prisma & phân quyền RBAC cho nền tảng quản lý đồ án.\n\nNhiệm vụ tiếp theo: Triển khai các API backend cốt lõi và giao diện Work Hub",
+      "dashboardTextSnippet": "T\nTạ Gia Bảo\nSinh viên\nTỔNG QUAN\nTổng quan\nĐĂNG KÝ & ĐỀ CƯƠNG\nTìm & đăng ký đề tài\nTHỰC HIỆN ĐỒ ÁN\nViệc của tôi\nBẢO VỆ & HOÀN TẤT\nKết quả & điểm đồ án\nCài đặt tài khoản\nĐăng xuất\nĐồ án Tốt nghiệp - HK2 2027-2028 · Mở đăng ký\n|\nSinh viên\nThông báo\n9\nBƯỚC TIẾP THEO\nĐang chờ xử lý\nChờ lập Phiếu nhận xét và đánh giá điều kiện bảo vệ\n\nBạn đã hoàn thành các mốc trên Phiếu theo dõi tiến độ. Hồ sơ đang chờ giảng viên hướng dẫn lập Phiếu nhận xét và đánh giá điều kiện bảo vệ.\n\nMÃ ĐỀ TÀI: DT-001\nĐạt đánh giá tiến độ (Hoàn thành tiến độ)\nXây dựng Hệ thống Quản lý Đồ án và Khóa luận Tốt nghiệp tích hợp AI cho Viện Công nghệ Số\nChuyên ngành: Đồ án tốt nghiệp\n·\nHọc kỳ: Đồ án Tốt nghiệp - HK2 2027-2028\nLịch sử tiến trình\nTải PDF tiến độ\nTrao đổi GVHD\nXem Quyết định\nGIẢNG VIÊN HƯỚNG DẪN\nThS. Võ Quốc Lương\nSINH VIÊN THỰC HIỆN\nTạ Gia Bảo (1 SV / 1 đề tài)\nHẠN CHÓT TIẾP THEO\nĐang đúng lộ trình\nDỰ KIẾN BẢO VỆ\n07/03/2027\nPhiên Bảo Vệ & Xét Duyệt Đề Cương: Hội đồng Đề cương 1 - CNTT\nThời gian bảo vệ: 20/05/2028 00:00\nHình thức: Trực tiếp — Địa điểm: P.301, Tòa C\nChi tiết đề cương\nĐã nộp đủ 2/2 tệp Báo cáo trước bảo vệ\nĐã hoàn tất tệp Báo cáo bắt buộc trước buổi bảo vệ; Slide, Video demo và Mã nguồn có t"
+    },
+    "consoleErrors": [],
+    "pageErrors": [],
+    "httpErrors": [],
+    "uiFindings": []
+  },
+  {
+    "timestamp": "2026-12-21T21:10:45.149Z",
+    "roleName": "Role-Advisor (GV024 - Võ Quốc Lương)",
+    "phase": "Phase 4 - Step 2: Fill & Lock BM04 Pre-Defense Evaluation",
+    "summary": {
+      "bm04ModalOpened": true,
+      "alreadyLocked": false,
+      "bm04SubmittedAndLocked": true,
+      "isLockedConfirmed": true,
+      "defenseReadyVerified": true,
+      "progressStatusTag": "Đã duyệt phiếu nhận xét — Đủ điều kiện bảo vệ",
+      "studentDetailStatusTag": null,
+      "notes": []
+    },
+    "consoleErrors": [
+      {
+        "url": "http://localhost:5173/lecturer/progress",
+        "text": "Warning: [antd: InputNumber] `addonAfter` is deprecated. Please use `Space.Compact` instead."
+      },
+      {
+        "url": "http://localhost:5173/lecturer/progress",
+        "text": "Warning: [antd: message] Static function can not consume context like dynamic theme. Please use 'App' component instead."
+      },
+      {
+        "url": "http://localhost:5173/lecturer/progress",
+        "text": "Warning: [antd: InputNumber] `addonAfter` is deprecated. Please use `Space.Compact` instead."
+      }
+    ],
+    "pageErrors": [],
+    "httpErrors": [],
+    "uiFindings": [
+      "[BLOCKER/API] Exception in Phase 4 Step 2: locator.click: Timeout 30000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('.ant-modal').filter({ hasText: /4 Tiêu Chí Đánh Giá Bắt Buộc|Phiếu nhận xét/i }).first().getByRole('button', { name: /Hủy bỏ|Đóng/i }).first()\u001b[22m\n\u001b[2m    - locator resolved to <button disabled type=\"button\" class=\"ant-btn css-dev-only-do-not-override-1enej14 css-var-_r_0_ ant-btn-default ant-btn-color-default ant-btn-variant-outlined\">…</button>\u001b[22m\n\u001b[2m  - attempting click action\u001b[22m\n\u001b[2m    2 × waiting for element to be visible, enabled and stable\u001b[22m\n\u001b[2m      - element is not enabled\u001b[22m\n\u001b[2m    - retrying click action\u001b[22m\n\u001b[2m    - waiting 20ms\u001b[22m\n\u001b[2m    2 × waiting for element to be visible, enabled and stable\u001b[22m\n\u001b[2m      - element is not enabled\u001b[22m\n\u001b[2m    - retrying click action\u001b[22m\n\u001b[2m      - waiting 100ms\u001b[22m\n\u001b[2m    56 × waiting for element to be visible, enabled and stable\u001b[22m\n\u001b[2m       - element is not enabled\u001b[22m\n\u001b[2m     - retrying click action\u001b[22m\n\u001b[2m       - waiting 500ms\u001b[22m\n"
+    ]
+  },
+  {
+    "timestamp": "2026-12-21T21:11:08.694Z",
+    "roleName": "Role-Advisor (GV024 - Võ Quốc Lương)",
+    "phase": "Phase 4 - Step 2: Fill & Lock BM04 Pre-Defense Evaluation",
+    "summary": {
+      "bm04ModalOpened": true,
+      "alreadyLocked": true,
+      "bm04SubmittedAndLocked": true,
+      "isLockedConfirmed": true,
+      "defenseReadyVerified": true,
+      "progressStatusTag": "Đã duyệt phiếu nhận xét — Đủ điều kiện bảo vệ",
+      "studentDetailStatusTag": "TB Tạ Gia Bảo 2224802010927 Sẵn sàng bảo vệ 101/QĐ-VCNS Xây dựng Hệ thống Quản lý Đồ án và Khóa luận Tốt nghiệp tích hợp AI cho Viện Công nghệ Số Tiến độ học vụ (4/5) Phiếu nhận xé",
+      "notes": [
+        "BM04 was already signed and locked."
+      ]
+    },
+    "consoleErrors": [
+      {
+        "url": "http://localhost:5173/lecturer/progress",
+        "text": "Warning: [antd: InputNumber] `addonAfter` is deprecated. Please use `Space.Compact` instead."
+      },
+      {
+        "url": "http://localhost:5173/lecturer/progress",
+        "text": "Warning: [antd: InputNumber] `addonAfter` is deprecated. Please use `Space.Compact` instead."
+      }
+    ],
+    "pageErrors": [],
+    "httpErrors": [],
+    "uiFindings": [
+      "[UI/LAYOUT] (BM04ModalLockedVerify) \"Hủy bỏ\" and \"Xem & In phiếu\" buttons inside BM04EvaluationModal are disabled when isLocked=true because <Form disabled={isLocked}> wraps the footer buttons."
+    ]
+  },
+  {
+    "timestamp": "2026-12-21T21:12:53.190Z",
+    "role": "Role-Secretary",
+    "phase": "Phase 5 - Step 1: Create & Issue DEFENSE_ELIGIBILITY Decision",
+    "status": "FAIL",
+    "error": "locator.waitFor: Timeout 10000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('button').filter({ hasText: /Ban hành Quyết định/i }).first() to be visible\u001b[22m\n",
+    "summary": {
+      "adminDecisionsTabReached": false,
+      "decisionCreated": false,
+      "decisionNumber": "201/QĐ-VCNS",
+      "decisionDate": "22/12/2026",
+      "studentIncludedInDecision": false,
+      "excelExported": false,
+      "excelFilename": null,
+      "legacyExportButtonsFound": [],
+      "pdfUploaded": false,
+      "decisionIssued": false,
+      "resultingDecisionStatus": null,
+      "notes": [
+        "Current semester selector text: \"Học kỳ 2 - 2027-2028\"",
+        "Tab \"Quyết định hành chính\" not found on /lecturer/institute."
+      ]
+    },
+    "consoleErrors": [],
+    "pageErrors": [],
+    "httpErrors": [],
+    "uiFindings": []
+  },
+  {
+    "timestamp": "2026-12-21T21:13:39.789Z",
+    "role": "Role-Secretary",
+    "phase": "Phase 5 - Step 1: Create & Issue DEFENSE_ELIGIBILITY Decision",
+    "status": "FAIL",
+    "summary": {
+      "adminDecisionsTabReached": true,
+      "decisionCreated": true,
+      "decisionNumber": "201/QĐ-VCNS",
+      "decisionDate": "22/12/2026",
+      "studentIncludedInDecision": true,
+      "excelExported": true,
+      "excelFilename": "QuyetDinh_DEFENSE_ELIGIBILITY_201_QD-VCNS.xlsx",
+      "legacyExportButtonsFound": [],
+      "pdfUploaded": false,
+      "decisionIssued": true,
+      "resultingDecisionStatus": "201/QĐ-VCNS QĐ danh sách SV đủ ĐK bảo vệ Về việc công nhận danh sách sinh viên đủ điều kiện bảo vệ ĐATN HK2 2027-2028 Đồ án Tốt nghiệp - HK2 2027-2028 PGS.TS. Đoàn Ngọc Xuân HIỆU TRƯỞNG · 22/12/2026 Đã ban hành Chưa có scan In mẫu A4 Xuất Excel Tải bản scan Thu hồi",
+      "notes": [
+        "Semester selector [aria-label=\"Chọn học kỳ\"] not visible.",
+        "Initial signedDate in modal: \"22/12/2026\"",
+        "Created & issued DEFENSE_ELIGIBILITY decision 201/QĐ-VCNS.",
+        "Verified Tạ Gia Bảo (2224802010927) is included in 201/QĐ-VCNS print sheet.",
+        "Downloaded Excel: QuyetDinh_DEFENSE_ELIGIBILITY_201_QD-VCNS.xlsx"
+      ]
+    },
+    "consoleErrors": [
+      {
+        "url": "http://localhost:5173/admin/oversight?tab=decisions",
+        "text": "Warning: [antd: message] Static function can not consume context like dynamic theme. Please use 'App' component instead."
+      },
+      {
+        "url": "http://localhost:5173/admin/oversight?tab=decisions",
+        "text": "Warning: [antd: Space] `direction` is deprecated. Please use `orientation` instead."
+      }
+    ],
+    "pageErrors": [],
+    "httpErrors": [],
+    "uiFindings": []
+  },
+  {
+    "timestamp": "2026-12-21T21:14:04.738Z",
+    "role": "Role-Secretary",
+    "phase": "Phase 5 - Step 1: Create & Issue DEFENSE_ELIGIBILITY Decision",
+    "status": "PASS",
+    "summary": {
+      "adminDecisionsTabReached": true,
+      "decisionCreated": true,
+      "decisionNumber": "201/QĐ-VCNS",
+      "decisionDate": "22/12/2026",
+      "studentIncludedInDecision": true,
+      "excelExported": true,
+      "excelFilename": "QuyetDinh_DEFENSE_ELIGIBILITY_201_QD-VCNS.xlsx",
+      "legacyExportButtonsFound": [],
+      "pdfUploaded": true,
+      "decisionIssued": true,
+      "resultingDecisionStatus": "201/QĐ-VCNS QĐ danh sách SV đủ ĐK bảo vệ Về việc công nhận danh sách sinh viên đủ điều kiện bảo vệ ĐATN HK2 2027-2028 Đồ án Tốt nghiệp - HK2 2027-2028 PGS.TS. Đoàn Ngọc Xuân HIỆU TRƯỞNG · 22/12/2026 Đã ban hành Đã có bản scan In mẫu A4 Xuất Excel Xem bản scan Cập nhật scan Thu hồi",
+      "notes": [
+        "Semester selector [aria-label=\"Chọn học kỳ\"] not visible.",
+        "Decision 201/QĐ-VCNS already exists in table.",
+        "Verified Tạ Gia Bảo (2224802010927) is included in 201/QĐ-VCNS print sheet.",
+        "Downloaded Excel: QuyetDinh_DEFENSE_ELIGIBILITY_201_QD-VCNS.xlsx"
+      ]
+    },
+    "consoleErrors": [
+      {
+        "url": "http://localhost:5173/admin/oversight?tab=decisions",
+        "text": "Warning: [antd: Space] `direction` is deprecated. Please use `orientation` instead."
+      },
+      {
+        "url": "http://localhost:5173/admin/oversight?tab=decisions",
+        "text": "Warning: [antd: message] Static function can not consume context like dynamic theme. Please use 'App' component instead."
+      }
+    ],
+    "pageErrors": [],
+    "httpErrors": [],
+    "uiFindings": []
+  },
+  {
+    "timestamp": "2026-12-21T21:15:30.461Z",
+    "roleName": "QUAN_TRI_VIEN",
+    "phase": "Phase 5 - Step 2: Admin Create Defense Councils & Confirm Assignments",
+    "summary": {
+      "login": true,
+      "semesterSelected": "Học kỳ 2 - 2027-2028",
+      "eligibleListPublished": false,
+      "council1Created": true,
+      "council1MembersAssigned": true,
+      "taGiaBaoAssigned": false,
+      "council2Created": false,
+      "council2MembersAssigned": false,
+      "council1AssignmentConfirmed": false,
+      "council1SchedulePublished": false,
+      "notes": [
+        "ERROR: locator.waitFor: Timeout 5000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('.ant-select-dropdown:visible').last().locator('.ant-select-item-option').filter({ hasText: /Tạ Gia Bảo|2224802010927/i }).first() to be visible\u001b[22m\n"
+      ]
+    },
+    "consoleErrors": [
+      {
+        "url": "http://localhost:5173/admin/defense-councils",
+        "text": "Failed to load resource: the server responded with a status of 409 (Conflict)"
+      },
+      {
+        "url": "http://localhost:5173/admin/defense-councils",
+        "text": "Warning: [antd: message] Static function can not consume context like dynamic theme. Please use 'App' component instead."
+      },
+      {
+        "url": "http://localhost:5173/admin/defense-councils",
+        "text": "Warning: Instance created by `useForm` is not connected to any Form element. Forget to pass `form` prop?"
+      }
+    ],
+    "pageErrors": [],
+    "httpErrors": [
+      {
+        "pageUrl": "http://localhost:5173/admin/defense-councils",
+        "apiUrl": "http://localhost:5173/api/councils/semesters/3/publish-eligible-defense-list",
+        "status": 409,
+        "bodySnippet": "{\"success\":false,\"code\":\"RUBRIC_NOT_LOCKED\",\"message\":\"Không thể công bố danh sách bảo vệ khi học kỳ chưa có barem chấm (Rubric) được khóa với tổng điểm 10.0.\"}"
+      }
+    ],
+    "uiFindings": []
+  },
+  {
+    "timestamp": "2026-12-21T21:17:32.662Z",
+    "roleName": "QUAN_TRI_VIEN",
+    "phase": "Phase 5 - Step 2: Admin Create Defense Councils & Confirm Assignments",
+    "summary": {
+      "login": true,
+      "semesterSelected": "Học kỳ 2 - 2027-2028",
+      "eligibleListPublished": false,
+      "council1Created": true,
+      "council1MembersAssigned": true,
+      "taGiaBaoAssigned": true,
+      "council2Created": true,
+      "council2MembersAssigned": true,
+      "council1AssignmentConfirmed": false,
+      "council1SchedulePublished": false,
+      "notes": [
+        "Hội đồng Bảo vệ 1 - CNTT already existed before run",
+        "ERROR: locator.click: Timeout 30000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('.council-card').filter({ hasText: 'Hội đồng Bảo vệ 1 - CNTT' }).first().getByRole('button', { name: /Xem chi tiết hội đồng/i })\u001b[22m\n"
+      ]
+    },
+    "consoleErrors": [
+      {
+        "url": "http://localhost:5173/admin/defense-councils",
+        "text": "Failed to load resource: the server responded with a status of 409 (Conflict)"
+      },
+      {
+        "url": "http://localhost:5173/admin/defense-councils",
+        "text": "Warning: [antd: message] Static function can not consume context like dynamic theme. Please use 'App' component instead."
+      },
+      {
+        "url": "http://localhost:5173/admin/defense-councils",
+        "text": "Warning: Instance created by `useForm` is not connected to any Form element. Forget to pass `form` prop?"
+      }
+    ],
+    "pageErrors": [],
+    "httpErrors": [
+      {
+        "pageUrl": "http://localhost:5173/admin/defense-councils",
+        "apiUrl": "http://localhost:5173/api/councils/semesters/3/publish-eligible-defense-list",
+        "status": 409,
+        "bodySnippet": "{\"success\":false,\"code\":\"RUBRIC_NOT_LOCKED\",\"message\":\"Không thể công bố danh sách bảo vệ khi học kỳ chưa có barem chấm (Rubric) được khóa với tổng điểm 10.0.\"}"
+      }
+    ],
+    "uiFindings": []
+  },
+  {
+    "timestamp": "2026-12-21T21:18:28.366Z",
+    "roleName": "QUAN_TRI_VIEN",
+    "phase": "Phase 5 - Step 2: Admin Create Defense Councils & Confirm Assignments",
+    "summary": {
+      "login": true,
+      "semesterSelected": "Học kỳ 2 - 2027-2028",
+      "eligibleListPublished": false,
+      "council1Created": true,
+      "council1MembersAssigned": true,
+      "taGiaBaoAssigned": true,
+      "council2Created": true,
+      "council2MembersAssigned": false,
+      "council1AssignmentConfirmed": false,
+      "council1SchedulePublished": false,
+      "notes": [
+        "Hội đồng Bảo vệ 1 - CNTT already existed before run",
+        "Tạ Gia Bảo already assigned to Council 1",
+        "Hội đồng Bảo vệ 2 - HTTT already existed before run",
+        "ERROR: locator.waitFor: Timeout 10000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('[role=\"dialog\"]:visible').last() to be hidden\u001b[22m\n\u001b[2m    23 × locator resolved to visible <div role=\"dialog\" tabindex=\"-1\" aria-modal=\"true\" aria-labelledby=\"_r_1i_\" class=\"ant-modal css-dev-only-do-not-override-1enej14\">…</div>\u001b[22m\n"
+      ]
+    },
+    "consoleErrors": [
+      {
+        "url": "http://localhost:5173/admin/defense-councils",
+        "text": "Failed to load resource: the server responded with a status of 409 (Conflict)"
+      },
+      {
+        "url": "http://localhost:5173/admin/defense-councils",
+        "text": "Warning: [antd: message] Static function can not consume context like dynamic theme. Please use 'App' component instead."
+      },
+      {
+        "url": "http://localhost:5173/admin/defense-councils",
+        "text": "Warning: Instance created by `useForm` is not connected to any Form element. Forget to pass `form` prop?"
+      },
+      {
+        "url": "http://localhost:5173/admin/defense-councils",
+        "text": "Failed to load resource: the server responded with a status of 401 (Unauthorized)"
+      }
+    ],
+    "pageErrors": [],
+    "httpErrors": [
+      {
+        "pageUrl": "http://localhost:5173/admin/defense-councils",
+        "apiUrl": "http://localhost:5173/api/councils/semesters/3/publish-eligible-defense-list",
+        "status": 409,
+        "bodySnippet": "{\"success\":false,\"code\":\"RUBRIC_NOT_LOCKED\",\"message\":\"Không thể công bố danh sách bảo vệ khi học kỳ chưa có barem chấm (Rubric) được khóa với tổng điểm 10.0.\"}"
+      },
+      {
+        "pageUrl": "http://localhost:5173/",
+        "apiUrl": "http://localhost:5173/api/councils/4",
+        "status": 401,
+        "bodySnippet": ""
+      }
+    ],
+    "uiFindings": []
+  },
+  {
+    "timestamp": "2026-12-21T21:19:04.297Z",
+    "roleName": "QUAN_TRI_VIEN",
+    "phase": "Phase 5 - Step 2: Admin Create Defense Councils & Confirm Assignments",
+    "summary": {
+      "login": true,
+      "semesterSelected": "Học kỳ 2 - 2027-2028",
+      "eligibleListPublished": false,
+      "council1Created": true,
+      "council1MembersAssigned": true,
+      "taGiaBaoAssigned": true,
+      "council2Created": true,
+      "council2MembersAssigned": true,
+      "council1AssignmentConfirmed": true,
+      "council1SchedulePublished": false,
+      "notes": [
+        "Hội đồng Bảo vệ 1 - CNTT already existed before run",
+        "Hội đồng Bảo vệ 1 - CNTT already had 3 members",
+        "Tạ Gia Bảo already assigned to Council 1",
+        "Hội đồng Bảo vệ 2 - HTTT already existed before run",
+        "Hội đồng Bảo vệ 2 - HTTT already had 3 members"
+      ]
+    },
+    "consoleErrors": [
+      {
+        "url": "http://localhost:5173/admin/defense-councils",
+        "text": "Failed to load resource: the server responded with a status of 409 (Conflict)"
+      },
+      {
+        "url": "http://localhost:5173/admin/defense-councils",
+        "text": "Warning: [antd: message] Static function can not consume context like dynamic theme. Please use 'App' component instead."
+      },
+      {
+        "url": "http://localhost:5173/admin/defense-councils/3",
+        "text": "Failed to load resource: the server responded with a status of 409 (Conflict)"
+      }
+    ],
+    "pageErrors": [],
+    "httpErrors": [
+      {
+        "pageUrl": "http://localhost:5173/admin/defense-councils",
+        "apiUrl": "http://localhost:5173/api/councils/semesters/3/publish-eligible-defense-list",
+        "status": 409,
+        "bodySnippet": "{\"success\":false,\"code\":\"RUBRIC_NOT_LOCKED\",\"message\":\"Không thể công bố danh sách bảo vệ khi học kỳ chưa có barem chấm (Rubric) được khóa với tổng điểm 10.0.\"}"
+      },
+      {
+        "pageUrl": "http://localhost:5173/admin/defense-councils/3",
+        "apiUrl": "http://localhost:5173/api/councils/3/confirm-and-publish-schedule",
+        "status": 409,
+        "bodySnippet": "{\"success\":false,\"code\":\"RUBRIC_NOT_LOCKED\",\"message\":\"Barem chấm bảo vệ (Rubric) của học kỳ chưa được khóa. Không thể công bố lịch bảo vệ.\"}"
+      }
+    ],
+    "uiFindings": []
+  },
+  {
+    "timestamp": "2026-12-21T21:20:14.723Z",
+    "roleName": "Role-Director",
+    "phase": "Phase 5 - Step 2b (Lock Rubric for Semester #3)",
+    "summary": {
+      "rubricLockedForSemester3": true,
+      "lockedByUser": "luanhnt@tdmu.edu.vn",
+      "selectedRubricText": null,
+      "selectedSemesterText": "Học kỳ 2 - 2027-2028",
+      "verificationText": "toast=\"Đã kích hoạt & khóa phiên bản Rubric cho học kỳ thành công!\", hasLockedBadge=true",
+      "notes": [
+        "Trying login as luanhnt@tdmu.edu.vn",
+        "Switched to Điều hành chương trình mode.",
+        "Navigated to http://localhost:5173/admin/rubric-management",
+        "Found lock button as luanhnt@tdmu.edu.vn: \"Kích hoạt & Khóa\""
+      ],
+      "uiIssues": []
+    },
+    "consoleErrors": [
+      {
+        "url": "http://localhost:5173/admin/rubric-management",
+        "text": "Warning: [antd: message] Static function can not consume context like dynamic theme. Please use 'App' component instead."
+      }
+    ],
+    "pageErrors": [],
+    "httpErrors": [],
+    "uiIssues": []
+  },
+  {
+    "timestamp": "2026-12-21T21:21:07.497Z",
+    "roleName": "QUAN_TRI_VIEN",
+    "phase": "Phase 5 - Step 2c: Admin Publish Defense Eligible List & Council Schedule",
+    "summary": {
+      "login": true,
+      "semesterSelected": "Học kỳ 2 - 2027-2028",
+      "publishEligibleStatus": 200,
+      "eligibleListPublished": true,
+      "council1Url": "http://localhost:5173/admin/defense-councils/3",
+      "publishScheduleStatus": 200,
+      "council1SchedulePublished": true,
+      "readyForRubricGrading": true,
+      "notes": []
+    },
+    "consoleErrors": [
+      {
+        "url": "http://localhost:5173/admin/defense-councils",
+        "text": "Warning: [antd: message] Static function can not consume context like dynamic theme. Please use 'App' component instead."
+      },
+      {
+        "url": "http://localhost:5173/admin/defense-councils/3",
+        "text": "Warning: [antd: message] Static function can not consume context like dynamic theme. Please use 'App' component instead."
+      }
+    ],
+    "pageErrors": [],
+    "httpErrors": [],
+    "uiFindings": []
+  },
+  {
+    "timestamp": "2026-12-21T21:22:28.783Z",
+    "role": "Role-Secretary",
+    "phase": "Phase 5 - Step 3: Create & Issue COUNCIL_ESTABLISHMENT Decision",
+    "status": "PASS",
+    "summary": {
+      "adminDecisionsTabReached": true,
+      "decisionCreated": true,
+      "decisionNumber": "202/QĐ-VCNS",
+      "decisionDate": "22/12/2026",
+      "councilsAvailableInSelector": [
+        "Hội đồng Bảo vệ 2 - HTTT (Bảo vệ)",
+        "Hội đồng Bảo vệ 1 - CNTT (Bảo vệ)",
+        "Hội đồng Đề cương 2 - HTTT (Đề cương)",
+        "Hội đồng Đề cương 1 - CNTT (Đề cương)"
+      ],
+      "bothCouncilsSelectable": true,
+      "council1IncludedInDecision": true,
+      "council2IncludedInDecision": false,
+      "singleCouncilLimitationObserved": true,
+      "excelExported": true,
+      "excelFilename": "QuyetDinh_COUNCIL_ESTABLISHMENT_202_QD-VCNS.xlsx",
+      "legacyExportButtonsFound": [],
+      "pdfUploaded": true,
+      "decisionIssued": true,
+      "resultingDecisionStatus": "202/QĐ-VCNS Thành lập Hội đồng Về việc thành lập Hội đồng bảo vệ ĐATN HK2 2027-2028 Đồ án Tốt nghiệp - HK2 2027-2028 · Hội đồng Bảo vệ 1 - CNTT PGS.TS. Đoàn Ngọc Xuân HIỆU TRƯỞNG · 22/12/2026 Đã ban hành Đã có bản scan In mẫu A4 Xuất Excel Xem bản scan Cập nhật scan Thu hồi",
+      "notes": [
+        "Semester selector [aria-label=\"Chọn học kỳ\"] not visible.",
+        "Council selector options: Hội đồng Bảo vệ 2 - HTTT (Bảo vệ) | Hội đồng Bảo vệ 1 - CNTT (Bảo vệ) | Hội đồng Đề cương 2 - HTTT (Đề cương) | Hội đồng Đề cương 1 - CNTT (Đề cương)",
+        "Initial signedDate in modal: \"22/12/2026\"",
+        "Created & issued COUNCIL_ESTABLISHMENT decision 202/QĐ-VCNS for Hội đồng Bảo vệ 1 - CNTT.",
+        "Print sheet check: Hội đồng Bảo vệ 1 - CNTT=true, Hội đồng Bảo vệ 2 - HTTT=false",
+        "Downloaded Excel: QuyetDinh_COUNCIL_ESTABLISHMENT_202_QD-VCNS.xlsx"
+      ]
+    },
+    "consoleErrors": [
+      {
+        "url": "http://localhost:5173/admin/oversight?tab=decisions",
+        "text": "Warning: [antd: Space] `direction` is deprecated. Please use `orientation` instead."
+      },
+      {
+        "url": "http://localhost:5173/admin/oversight?tab=decisions",
+        "text": "Warning: [antd: message] Static function can not consume context like dynamic theme. Please use 'App' component instead."
+      }
+    ],
+    "pageErrors": [],
+    "httpErrors": [],
+    "uiFindings": [
+      "[UX/COPY] (Secretary_CouncilDecisionModal) COUNCIL_ESTABLISHMENT form uses a single-select councilId field (1 council per decision), so both \"Hội đồng Bảo vệ 1 - CNTT\" and \"Hội đồng Bảo vệ 2 - HTTT\" cannot be bundled into a single 202/QĐ-VCNS decision."
+    ]
+  },
+  {
+    "timestamp": "2026-12-21T21:24:03.094Z",
+    "roleName": "DEFENSE_COUNCIL_MEMBERS",
+    "phase": "Phase 5 - Step 4: Defense Council Rubric Grading & Scorebook Lock",
+    "summary": {
+      "reviewerLocked": false,
+      "reviewerScore": null,
+      "secretaryLocked": false,
+      "secretaryScore": null,
+      "chairLocked": false,
+      "chairScore": null,
+      "councilScorebookLocked": false,
+      "finalRoundedAverage": null,
+      "notes": []
+    },
+    "consoleErrors": [],
+    "pageErrors": [
+      {
+        "url": "http://localhost:5173/lecturer/grading/sheet/1",
+        "message": "locator.scrollIntoViewIfNeeded: Timeout 30000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('[role=\"group\"][aria-label^=\"Chọn mức cho các mục chưa chấm\"]').first().getByRole('button', { name: 'Xuất sắc', exact: true }).first()\u001b[22m\n\n    at gradeAndLockMember (D:\\DACN\\scripts\\e2e-steps\\phase5-council-grading.js:71:27)\n    at async runPhase5CouncilGrading (D:\\DACN\\scripts\\e2e-steps\\phase5-council-grading.js:151:29)"
+      }
+    ],
+    "httpErrors": [],
+    "uiFindings": []
+  },
+  {
+    "timestamp": "2026-12-21T21:24:48.542Z",
+    "roleName": "DEFENSE_COUNCIL_MEMBERS",
+    "phase": "Phase 5 - Step 4: Defense Council Rubric Grading & Scorebook Lock",
+    "summary": {
+      "reviewerLocked": false,
+      "reviewerScore": null,
+      "secretaryLocked": false,
+      "secretaryScore": null,
+      "chairLocked": false,
+      "chairScore": null,
+      "councilScorebookLocked": false,
+      "finalRoundedAverage": null,
+      "notes": []
+    },
+    "consoleErrors": [],
+    "pageErrors": [
+      {
+        "url": "http://localhost:5173/lecturer/grading/sheet/1",
+        "message": "locator.scrollIntoViewIfNeeded: Timeout 30000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('[role=\"group\"][aria-label^=\"Chọn mức cho các mục chưa chấm\"]').first().locator('button').filter({ hasText: 'Xuất sắc' }).first()\u001b[22m\n\n    at gradeAndLockMember (D:\\DACN\\scripts\\e2e-steps\\phase5-council-grading.js:71:27)\n    at async runPhase5CouncilGrading (D:\\DACN\\scripts\\e2e-steps\\phase5-council-grading.js:151:29)"
+      }
+    ],
+    "httpErrors": [],
+    "uiFindings": []
+  },
+  {
+    "timestamp": "2026-12-21T21:26:25.106Z",
+    "roleName": "DEFENSE_COUNCIL_MEMBERS",
+    "phase": "Phase 5 - Step 4: Defense Council Rubric Grading & Scorebook Lock",
+    "summary": {
+      "reviewerLocked": true,
+      "reviewerScore": "8.28",
+      "secretaryLocked": true,
+      "secretaryScore": "8.87",
+      "chairLocked": true,
+      "chairScore": "8.58",
+      "councilScorebookLocked": false,
+      "finalRoundedAverage": null,
+      "notes": []
+    },
+    "consoleErrors": [
+      {
+        "url": "http://localhost:5173/lecturer/grading/sheet/1",
+        "text": "Warning: [antd: message] Static function can not consume context like dynamic theme. Please use 'App' component instead."
+      },
+      {
+        "url": "http://localhost:5173/lecturer/grading/sheet/1",
+        "text": "Warning: [antd: message] Static function can not consume context like dynamic theme. Please use 'App' component instead."
+      },
+      {
+        "url": "http://localhost:5173/lecturer/grading/sheet/1",
+        "text": "Warning: [antd: message] Static function can not consume context like dynamic theme. Please use 'App' component instead."
+      },
+      {
+        "url": "http://localhost:5173/lecturer/grading",
+        "text": "Warning: [antd: message] Static function can not consume context like dynamic theme. Please use 'App' component instead."
+      }
+    ],
+    "pageErrors": [
+      {
+        "url": "http://localhost:5173/lecturer/grading",
+        "message": "locator.innerText: Timeout 30000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('div').filter({ hasText: 'Hội đồng Bảo vệ 1 - CNTT' }).filter({ has: locator('tbody tr').filter({ hasText: '2224802010927' }) }).last().locator('tbody tr').filter({ hasText: '2224802010927' }).first()\u001b[22m\n\n    at runPhase5CouncilGrading (D:\\DACN\\scripts\\e2e-steps\\phase5-council-grading.js:204:64)"
+      }
+    ],
+    "httpErrors": [],
+    "uiFindings": []
+  },
+  {
+    "timestamp": "2026-12-21T21:27:45.353Z",
+    "roleName": "DEFENSE_COUNCIL_MEMBERS",
+    "phase": "Phase 5 - Step 4: Defense Council Rubric Grading & Scorebook Lock",
+    "summary": {
+      "reviewerLocked": true,
+      "reviewerScore": "8.28",
+      "secretaryLocked": true,
+      "secretaryScore": "8.87",
+      "chairLocked": true,
+      "chairScore": "8.58",
+      "councilScorebookLocked": true,
+      "finalRoundedAverage": null,
+      "notes": [
+        "[UX/COPY] Once the last candidate scorebook is locked, the council immediately disappears from /lecturer/grading (isUpcomingOrActiveDefenseCouncil filters it out) without a \"Đã hoàn thành\" history tab."
+      ]
+    },
+    "consoleErrors": [],
+    "pageErrors": [],
+    "httpErrors": [],
+    "uiFindings": []
+  },
+  {
+    "timestamp": "2026-12-21T21:29:09.824Z",
+    "roleName": "Role-Director (GIAM_DOC_CHUONG_TRINH)",
+    "phase": "Phase 5 - Step 5: Approve PASSED & Publish Defense Results",
+    "summary": {
+      "directorUsed": "luanhnt@tdmu.edu.vn",
+      "studentFound": true,
+      "finalRoundedScore": "8.58",
+      "rowDetailsBeforeApprove": {
+        "rowText": "DT-001 Đồ án tốt nghiệp Xây dựng Hệ thống Quản lý Đồ án và Khóa luận Tốt nghiệp tích hợp AI cho Viện Công nghệ Số GVHD: Võ Quốc Lương B Tạ Gia Bảo 2224802010927 Hội đồng Bảo vệ 1 - CNTT 22/12/2026 · Phòng E201 Hà: 8.58 Đã khóa Tiến: 8.87 Đã khóa Trí: 8.28 Đã khóa 3/3 phiếu đã khóa BM04 (20%): 8.50 8.56 HĐ 80%: 8.58 8.6 Loại A · Giỏi Đã khóa sổ",
+        "cells": [
+          "",
+          "DT-001 Đồ án tốt nghiệp Xây dựng Hệ thống Quản lý Đồ án và Khóa luận Tốt nghiệp tích hợp AI cho Viện Công nghệ Số GVHD: Võ Quốc Lương",
+          "B Tạ Gia Bảo 2224802010927",
+          "Hội đồng Bảo vệ 1 - CNTT 22/12/2026 · Phòng E201",
+          "Hà: 8.58 Đã khóa Tiến: 8.87 Đã khóa Trí: 8.28 Đã khóa 3/3 phiếu đã khóa BM04 (20%): 8.50",
+          "8.56 HĐ 80%: 8.58",
+          "8.6",
+          "Loại A · Giỏi",
+          "Đã khóa sổ"
+        ]
+      },
+      "approvedPassed": true,
+      "publishedResults": false,
+      "rowDetailsAfterPublish": null,
+      "verifiedPublishedStatus": false,
+      "notes": [
+        "Trying login as luanhnt@tdmu.edu.vn",
+        "Switched to Điều hành chương trình mode.",
+        "Semester [Chọn đợt học kỳ] already \"Học kỳ 2 - 2027-2028\"",
+        "Found Tạ Gia Bảo on /admin/grading as luanhnt@tdmu.edu.vn: DT-001 Đồ án tốt nghiệp Xây dựng Hệ thống Quản lý Đồ án và Khóa luận Tốt nghiệp tích hợp AI cho Viện Công nghệ Số GVHD: Võ Quốc Lương B Tạ Gia Bảo 2224802010927 Hội đồng Bảo vệ 1 - CNTT 22/12/2026 · Phòng E201 Hà: 8.58 Đã khóa Tiến: 8.87 Đã khóa Trí: 8.28 Đã khóa 3/3 phiếu đã khóa BM04 (20%): 8.50 8.56 HĐ 80%: 8.58 8.6 Loại A · Giỏi Đã khóa sổ",
+        "Semester [Chọn học kỳ] already \"Học kỳ 2 - 2027-2028\"",
+        "Approved PASSED for Tạ Gia Bảo via /lecturer/institute?tab=decisions as luanhnt@tdmu.edu.vn.",
+        "Semester [Chọn đợt học kỳ] already \"Học kỳ 2 - 2027-2028\"",
+        "ERROR: locator.waitFor: Timeout 10000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('.ant-modal').filter({ hasText: /Công bố kết quả bảo vệ học kỳ/i }).last() to be visible\u001b[22m\n\u001b[2m    23 × locator resolved to hidden <div role=\"dialog\" tabindex=\"-1\" aria-modal=\"true\" aria-labelledby=\"_r_g_\" class=\"ant-modal css-dev-only-do-not-override-1enej14\">…</div>\u001b[22m\n"
+      ],
+      "uiIssues": []
+    },
+    "consoleErrors": [
+      {
+        "url": "http://localhost:5173/lecturer/institute?tab=decisions",
+        "text": "Warning: [antd: Space] `direction` is deprecated. Please use `orientation` instead."
+      },
+      {
+        "url": "http://localhost:5173/lecturer/institute?tab=decisions",
+        "text": "Warning: [antd: message] Static function can not consume context like dynamic theme. Please use 'App' component instead."
+      }
+    ],
+    "pageErrors": [
+      {
+        "url": "http://localhost:5173/admin/grading?tab=publish",
+        "message": "locator.waitFor: Timeout 10000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('.ant-modal').filter({ hasText: /Công bố kết quả bảo vệ học kỳ/i }).last() to be visible\u001b[22m\n\u001b[2m    23 × locator resolved to hidden <div role=\"dialog\" tabindex=\"-1\" aria-modal=\"true\" aria-labelledby=\"_r_g_\" class=\"ant-modal css-dev-only-do-not-override-1enej14\">…</div>\u001b[22m\n"
+      }
+    ],
+    "httpErrors": [],
+    "uiFindings": []
+  },
+  {
+    "timestamp": "2026-12-21T21:30:10.017Z",
+    "roleName": "Role-Director (GIAM_DOC_CHUONG_TRINH)",
+    "phase": "Phase 5 - Step 5: Approve PASSED & Publish Defense Results",
+    "summary": {
+      "directorUsed": "luanhnt@tdmu.edu.vn",
+      "studentFound": true,
+      "finalRoundedScore": "8.58",
+      "rowDetailsBeforeApprove": {
+        "rowText": "DT-001 Đồ án tốt nghiệp Xây dựng Hệ thống Quản lý Đồ án và Khóa luận Tốt nghiệp tích hợp AI cho Viện Công nghệ Số GVHD: Võ Quốc Lương B Tạ Gia Bảo 2224802010927 Hội đồng Bảo vệ 1 - CNTT 22/12/2026 · Phòng E201 Hà: 8.58 Đã khóa Tiến: 8.87 Đã khóa Trí: 8.28 Đã khóa 3/3 phiếu đã khóa BM04 (20%): 8.50 8.56 HĐ 80%: 8.58 8.6 Loại A · Giỏi Đã duyệt đạt",
+        "cells": [
+          "",
+          "DT-001 Đồ án tốt nghiệp Xây dựng Hệ thống Quản lý Đồ án và Khóa luận Tốt nghiệp tích hợp AI cho Viện Công nghệ Số GVHD: Võ Quốc Lương",
+          "B Tạ Gia Bảo 2224802010927",
+          "Hội đồng Bảo vệ 1 - CNTT 22/12/2026 · Phòng E201",
+          "Hà: 8.58 Đã khóa Tiến: 8.87 Đã khóa Trí: 8.28 Đã khóa 3/3 phiếu đã khóa BM04 (20%): 8.50",
+          "8.56 HĐ 80%: 8.58",
+          "8.6",
+          "Loại A · Giỏi",
+          "Đã duyệt đạt"
+        ]
+      },
+      "approvedPassed": true,
+      "publishedResults": false,
+      "rowDetailsAfterPublish": null,
+      "verifiedPublishedStatus": false,
+      "notes": [
+        "Trying login as luanhnt@tdmu.edu.vn",
+        "Switched to Điều hành chương trình mode.",
+        "Semester [Chọn đợt học kỳ] already \"Học kỳ 2 - 2027-2028\"",
+        "Found Tạ Gia Bảo on /admin/grading as luanhnt@tdmu.edu.vn: DT-001 Đồ án tốt nghiệp Xây dựng Hệ thống Quản lý Đồ án và Khóa luận Tốt nghiệp tích hợp AI cho Viện Công nghệ Số GVHD: Võ Quốc Lương B Tạ Gia Bảo 2224802010927 Hội đồng Bảo vệ 1 - CNTT 22/12/2026 · Phòng E201 Hà: 8.58 Đã khóa Tiến: 8.87 Đã khóa Trí: 8.28 Đã khóa 3/3 phiếu đã khóa BM04 (20%): 8.50 8.56 HĐ 80%: 8.58 8.6 Loại A · Giỏi Đã duyệt đạt",
+        "Tạ Gia Bảo was already approved/published before this run.",
+        "Semester [Chọn đợt học kỳ] already \"Học kỳ 2 - 2027-2028\"",
+        "Found publish button: \"Công bố kết quả học kỳ\"",
+        "Modal not visible after 1st click. Modal wraps: [{\"style\":\"display: none;\",\"className\":\"ant-modal-wrap ant-modal-centered\",\"text\":\"Công bố kết quả bảo vệ học kỳĐợt học kỳ: Học kỳ 2 - 2027-2028Đang tải nội dung\"}]",
+        "ERROR: locator.waitFor: Timeout 10000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('.ant-modal-wrap:visible .ant-modal, .ant-modal:visible').filter({ hasText: /Công bố kết quả bảo vệ học kỳ/i }).first() to be visible\u001b[22m\n"
+      ],
+      "uiIssues": []
+    },
+    "consoleErrors": [],
+    "pageErrors": [
+      {
+        "url": "http://localhost:5173/admin/grading?tab=publish",
+        "message": "locator.waitFor: Timeout 10000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('.ant-modal-wrap:visible .ant-modal, .ant-modal:visible').filter({ hasText: /Công bố kết quả bảo vệ học kỳ/i }).first() to be visible\u001b[22m\n"
+      }
+    ],
+    "httpErrors": [],
+    "uiFindings": []
+  },
+  {
+    "timestamp": "2026-12-21T21:31:02.104Z",
+    "roleName": "Role-Director (GIAM_DOC_CHUONG_TRINH)",
+    "phase": "Phase 5 - Step 5: Approve PASSED & Publish Defense Results",
+    "summary": {
+      "directorUsed": "luanhnt@tdmu.edu.vn",
+      "studentFound": true,
+      "finalRoundedScore": "8.58",
+      "rowDetailsBeforeApprove": {
+        "rowText": "DT-001 Đồ án tốt nghiệp Xây dựng Hệ thống Quản lý Đồ án và Khóa luận Tốt nghiệp tích hợp AI cho Viện Công nghệ Số GVHD: Võ Quốc Lương B Tạ Gia Bảo 2224802010927 Hội đồng Bảo vệ 1 - CNTT 22/12/2026 · Phòng E201 Hà: 8.58 Đã khóa Tiến: 8.87 Đã khóa Trí: 8.28 Đã khóa 3/3 phiếu đã khóa BM04 (20%): 8.50 8.56 HĐ 80%: 8.58 8.6 Loại A · Giỏi Đã duyệt đạt",
+        "cells": [
+          "",
+          "DT-001 Đồ án tốt nghiệp Xây dựng Hệ thống Quản lý Đồ án và Khóa luận Tốt nghiệp tích hợp AI cho Viện Công nghệ Số GVHD: Võ Quốc Lương",
+          "B Tạ Gia Bảo 2224802010927",
+          "Hội đồng Bảo vệ 1 - CNTT 22/12/2026 · Phòng E201",
+          "Hà: 8.58 Đã khóa Tiến: 8.87 Đã khóa Trí: 8.28 Đã khóa 3/3 phiếu đã khóa BM04 (20%): 8.50",
+          "8.56 HĐ 80%: 8.58",
+          "8.6",
+          "Loại A · Giỏi",
+          "Đã duyệt đạt"
+        ]
+      },
+      "approvedPassed": true,
+      "publishedResults": false,
+      "rowDetailsAfterPublish": null,
+      "verifiedPublishedStatus": false,
+      "notes": [
+        "Trying login as luanhnt@tdmu.edu.vn",
+        "Switched to Điều hành chương trình mode.",
+        "Semester [Chọn đợt học kỳ] already \"Học kỳ 2 - 2027-2028\"",
+        "Found Tạ Gia Bảo on /admin/grading as luanhnt@tdmu.edu.vn: DT-001 Đồ án tốt nghiệp Xây dựng Hệ thống Quản lý Đồ án và Khóa luận Tốt nghiệp tích hợp AI cho Viện Công nghệ Số GVHD: Võ Quốc Lương B Tạ Gia Bảo 2224802010927 Hội đồng Bảo vệ 1 - CNTT 22/12/2026 · Phòng E201 Hà: 8.58 Đã khóa Tiến: 8.87 Đã khóa Trí: 8.28 Đã khóa 3/3 phiếu đã khóa BM04 (20%): 8.50 8.56 HĐ 80%: 8.58 8.6 Loại A · Giỏi Đã duyệt đạt",
+        "Tạ Gia Bảo was already approved/published before this run.",
+        "Semester [Chọn đợt học kỳ] already \"Học kỳ 2 - 2027-2028\"",
+        "Found publish button: \"Công bố kết quả học kỳ\"",
+        "Pub requests after 1st click: []",
+        "Modal not visible after 1st click. Modal wraps: [{\"style\":\"display: none;\",\"className\":\"ant-modal-wrap ant-modal-centered\",\"text\":\"Công bố kết quả bảo vệ học kỳĐợt học kỳ: Học kỳ 2 - 2027-2028Đang tải nội dung\"}]",
+        "ERROR: locator.waitFor: Timeout 10000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('.ant-modal-wrap:visible .ant-modal, .ant-modal:visible').filter({ hasText: /Công bố kết quả bảo vệ học kỳ/i }).first() to be visible\u001b[22m\n"
+      ],
+      "uiIssues": []
+    },
+    "consoleErrors": [],
+    "pageErrors": [
+      {
+        "url": "http://localhost:5173/admin/grading?tab=publish",
+        "message": "locator.waitFor: Timeout 10000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('.ant-modal-wrap:visible .ant-modal, .ant-modal:visible').filter({ hasText: /Công bố kết quả bảo vệ học kỳ/i }).first() to be visible\u001b[22m\n"
+      }
+    ],
+    "httpErrors": [],
+    "uiFindings": []
+  },
+  {
+    "timestamp": "2026-12-21T21:31:45.870Z",
+    "roleName": "Role-Director (GIAM_DOC_CHUONG_TRINH)",
+    "phase": "Phase 5 - Step 5: Approve PASSED & Publish Defense Results",
+    "summary": {
+      "directorUsed": "luanhnt@tdmu.edu.vn",
+      "studentFound": true,
+      "finalRoundedScore": "8.58",
+      "rowDetailsBeforeApprove": {
+        "rowText": "DT-001 Đồ án tốt nghiệp Xây dựng Hệ thống Quản lý Đồ án và Khóa luận Tốt nghiệp tích hợp AI cho Viện Công nghệ Số GVHD: Võ Quốc Lương B Tạ Gia Bảo 2224802010927 Hội đồng Bảo vệ 1 - CNTT 22/12/2026 · Phòng E201 Hà: 8.58 Đã khóa Tiến: 8.87 Đã khóa Trí: 8.28 Đã khóa 3/3 phiếu đã khóa BM04 (20%): 8.50 8.56 HĐ 80%: 8.58 8.6 Loại A · Giỏi Đã duyệt đạt",
+        "cells": [
+          "",
+          "DT-001 Đồ án tốt nghiệp Xây dựng Hệ thống Quản lý Đồ án và Khóa luận Tốt nghiệp tích hợp AI cho Viện Công nghệ Số GVHD: Võ Quốc Lương",
+          "B Tạ Gia Bảo 2224802010927",
+          "Hội đồng Bảo vệ 1 - CNTT 22/12/2026 · Phòng E201",
+          "Hà: 8.58 Đã khóa Tiến: 8.87 Đã khóa Trí: 8.28 Đã khóa 3/3 phiếu đã khóa BM04 (20%): 8.50",
+          "8.56 HĐ 80%: 8.58",
+          "8.6",
+          "Loại A · Giỏi",
+          "Đã duyệt đạt"
+        ]
+      },
+      "approvedPassed": true,
+      "publishedResults": false,
+      "rowDetailsAfterPublish": null,
+      "verifiedPublishedStatus": false,
+      "notes": [
+        "Trying login as luanhnt@tdmu.edu.vn",
+        "Switched to Điều hành chương trình mode.",
+        "Semester [Chọn đợt học kỳ] already \"Học kỳ 2 - 2027-2028\"",
+        "Found Tạ Gia Bảo on /admin/grading as luanhnt@tdmu.edu.vn: DT-001 Đồ án tốt nghiệp Xây dựng Hệ thống Quản lý Đồ án và Khóa luận Tốt nghiệp tích hợp AI cho Viện Công nghệ Số GVHD: Võ Quốc Lương B Tạ Gia Bảo 2224802010927 Hội đồng Bảo vệ 1 - CNTT 22/12/2026 · Phòng E201 Hà: 8.58 Đã khóa Tiến: 8.87 Đã khóa Trí: 8.28 Đã khóa 3/3 phiếu đã khóa BM04 (20%): 8.50 8.56 HĐ 80%: 8.58 8.6 Loại A · Giỏi Đã duyệt đạt",
+        "Tạ Gia Bảo was already approved/published before this run.",
+        "Semester [Chọn đợt học kỳ] already \"Học kỳ 2 - 2027-2028\"",
+        "Found publish button: \"Công bố kết quả học kỳ\"",
+        "URL after 1st click: http://localhost:5173/admin/grading?tab=publish",
+        "API requests after 1st click: []",
+        "Modal not visible after 1st click. Modal wraps: [{\"style\":\"display: none;\",\"className\":\"ant-modal-wrap ant-modal-centered\",\"text\":\"Công bố kết quả bảo vệ học kỳĐợt học kỳ: Học kỳ 2 - 2027-2028Đang tải nội dung\"}]",
+        "ERROR: locator.waitFor: Timeout 10000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('.ant-modal-wrap:visible .ant-modal, .ant-modal:visible').filter({ hasText: /Công bố kết quả bảo vệ học kỳ/i }).first() to be visible\u001b[22m\n"
+      ],
+      "uiIssues": []
+    },
+    "consoleErrors": [],
+    "pageErrors": [
+      {
+        "url": "http://localhost:5173/admin/grading?tab=publish",
+        "message": "locator.waitFor: Timeout 10000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('.ant-modal-wrap:visible .ant-modal, .ant-modal:visible').filter({ hasText: /Công bố kết quả bảo vệ học kỳ/i }).first() to be visible\u001b[22m\n"
+      }
+    ],
+    "httpErrors": [],
+    "uiFindings": []
+  },
+  {
+    "timestamp": "2026-12-21T21:32:50.943Z",
+    "roleName": "Role-Director (GIAM_DOC_CHUONG_TRINH)",
+    "phase": "Phase 5 - Step 5: Approve PASSED & Publish Defense Results",
+    "summary": {
+      "directorUsed": "luanhnt@tdmu.edu.vn",
+      "studentFound": true,
+      "finalRoundedScore": "8.58",
+      "rowDetailsBeforeApprove": {
+        "rowText": "DT-001 Đồ án tốt nghiệp Xây dựng Hệ thống Quản lý Đồ án và Khóa luận Tốt nghiệp tích hợp AI cho Viện Công nghệ Số GVHD: Võ Quốc Lương B Tạ Gia Bảo 2224802010927 Hội đồng Bảo vệ 1 - CNTT 22/12/2026 · Phòng E201 Hà: 8.58 Đã khóa Tiến: 8.87 Đã khóa Trí: 8.28 Đã khóa 3/3 phiếu đã khóa BM04 (20%): 8.50 8.56 HĐ 80%: 8.58 8.6 Loại A · Giỏi Đã duyệt đạt",
+        "cells": [
+          "",
+          "DT-001 Đồ án tốt nghiệp Xây dựng Hệ thống Quản lý Đồ án và Khóa luận Tốt nghiệp tích hợp AI cho Viện Công nghệ Số GVHD: Võ Quốc Lương",
+          "B Tạ Gia Bảo 2224802010927",
+          "Hội đồng Bảo vệ 1 - CNTT 22/12/2026 · Phòng E201",
+          "Hà: 8.58 Đã khóa Tiến: 8.87 Đã khóa Trí: 8.28 Đã khóa 3/3 phiếu đã khóa BM04 (20%): 8.50",
+          "8.56 HĐ 80%: 8.58",
+          "8.6",
+          "Loại A · Giỏi",
+          "Đã duyệt đạt"
+        ]
+      },
+      "approvedPassed": true,
+      "publishedResults": false,
+      "rowDetailsAfterPublish": null,
+      "verifiedPublishedStatus": false,
+      "notes": [
+        "Trying login as luanhnt@tdmu.edu.vn",
+        "Switched to Điều hành chương trình mode.",
+        "Semester [Chọn đợt học kỳ] already \"Học kỳ 2 - 2027-2028\"",
+        "Found Tạ Gia Bảo on /admin/grading as luanhnt@tdmu.edu.vn: DT-001 Đồ án tốt nghiệp Xây dựng Hệ thống Quản lý Đồ án và Khóa luận Tốt nghiệp tích hợp AI cho Viện Công nghệ Số GVHD: Võ Quốc Lương B Tạ Gia Bảo 2224802010927 Hội đồng Bảo vệ 1 - CNTT 22/12/2026 · Phòng E201 Hà: 8.58 Đã khóa Tiến: 8.87 Đã khóa Trí: 8.28 Đã khóa 3/3 phiếu đã khóa BM04 (20%): 8.50 8.56 HĐ 80%: 8.58 8.6 Loại A · Giỏi Đã duyệt đạt",
+        "Tạ Gia Bảo was already approved/published before this run.",
+        "Semester [Chọn đợt học kỳ] already \"Học kỳ 2 - 2027-2028\"",
+        "Found publish button: \"Công bố kết quả học kỳ\"",
+        "URL after 1st click: http://localhost:5173/admin/grading?tab=publish",
+        "API requests after 1st click: []",
+        "Modal not visible after 1st click. Modal wraps: [{\"style\":\"display: none;\",\"className\":\"ant-modal-wrap ant-modal-centered\",\"text\":\"Công bố kết quả bảo vệ học kỳĐợt học kỳ: Học kỳ 2 - 2027-2028Đang tải nội dung\"}]",
+        "Diagnostic: Lịch sử công bố modal visible = true",
+        "ERROR: locator.waitFor: Timeout 10000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('.ant-modal-wrap:visible .ant-modal, .ant-modal:visible').filter({ hasText: /Công bố kết quả bảo vệ học kỳ/i }).first() to be visible\u001b[22m\n"
+      ],
+      "uiIssues": []
+    },
+    "consoleErrors": [],
+    "pageErrors": [
+      {
+        "url": "http://localhost:5173/admin/grading?tab=publish",
+        "message": "locator.waitFor: Timeout 10000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('.ant-modal-wrap:visible .ant-modal, .ant-modal:visible').filter({ hasText: /Công bố kết quả bảo vệ học kỳ/i }).first() to be visible\u001b[22m\n"
+      }
+    ],
+    "httpErrors": [],
+    "uiFindings": []
+  },
+  {
+    "timestamp": "2026-12-21T21:34:25.168Z",
+    "roleName": "Role-Director",
+    "phase": "Phase 5b - Publish Defense Results (PublicationQueue)",
+    "published": true,
+    "resultingStatus": "PUBLISHED (Đã công bố)",
+    "studentFoundInPreview": true,
+    "studentScoreInPreview": "2224802010927 Tạ Gia Bảo Xây dựng Hệ thống Quản lý Đồ án và Khóa luận Tốt nghiệp tích hợp AI cho Viện Công nghệ Số 8.6 Đạt bảo vệ",
+    "notes": [
+      "Logged in, redirected to http://localhost:5173/lecturer/dashboard",
+      "Active URL after switching to publish queue: http://localhost:5173/lecturer/institute?tab=publish",
+      "Initial RESULT_PUBLICATION row: Kết quả bảo vệ chính thức Công bố kết quả bảo vệ: Tạ Gia Bảo Xây dựng Hệ thống Quản lý Đồ án và Khóa luận Tốt nghiệp tích hợp AI cho Viện Công nghệ Số Hệ thống Thông tin 22/12/2026 04:28 Chờ công bố Công bố kết quả",
+      "Preview student row (2224802010927): found=true, row=\"2224802010927 Tạ Gia Bảo Xây dựng Hệ thống Quản lý Đồ án và Khóa luận Tốt nghiệp tích hợp AI cho Viện Công nghệ Số 8.6 Đạt bảo vệ\"",
+      "Updated RESULT_PUBLICATION row: Kết quả bảo vệ chính thức Công bố kết quả bảo vệ: Tạ Gia Bảo Xây dựng Hệ thống Quản lý Đồ án và Khóa luận Tốt nghiệp tích hợp AI cho Viện Công nghệ Số Hệ thống Thông tin 22/12/2026 04:28 Đã công bố Xem trước công bố"
+    ],
+    "consoleErrors": [
+      {
+        "url": "http://localhost:5173/lecturer/institute?tab=publish",
+        "text": "Warning: [antd: message] Static function can not consume context like dynamic theme. Please use 'App' component instead."
+      }
+    ],
+    "pageErrors": [],
+    "httpErrors": [],
+    "uiFindings": []
+  },
+  {
+    "timestamp": "2026-12-21T21:35:34.618Z",
+    "role": "Role-Secretary",
+    "phase": "Phase 5 - Step 6: Create & Issue GRADUATION_RESULT_RECOGNITION Decision",
+    "status": "PASS",
+    "summary": {
+      "adminDecisionsTabReached": true,
+      "decisionCreated": true,
+      "decisionNumber": "203/QĐ-VCNS",
+      "decisionDate": "22/12/2026",
+      "targetStudentNameFound": true,
+      "targetStudentCodeFound": true,
+      "targetStudentScoreFound": true,
+      "targetStudentRowSnippet": "1 2224802010927 Tạ Gia Bảo Xây dựng Hệ thống Quản lý Đồ án và Khóa luận Tốt nghiệp tích hợp AI cho Viện Công nghệ Số 8.6",
+      "excelExported": true,
+      "excelFilename": "QuyetDinh_GRADUATION_RESULT_RECOGNITION_203_QD-VCNS.xlsx",
+      "legacyExportButtonsFound": [],
+      "pdfUploaded": true,
+      "decisionIssued": true,
+      "resultingDecisionStatus": "203/QĐ-VCNS Công nhận kết quả ĐATN Về việc công nhận kết quả Đồ án tốt nghiệp HK2 2027-2028 Đồ án Tốt nghiệp - HK2 2027-2028 PGS.TS. Đoàn Ngọc Xuân HIỆU TRƯỞNG · 22/12/2026 Đã ban hành Đã có bản scan In mẫu A4 Xuất Excel Xem bản scan Cập nhật scan Thu hồi",
+      "notes": [
+        "Semester selector [aria-label=\"Chọn học kỳ\"] not visible.",
+        "Initial signedDate in modal: \"22/12/2026\"",
+        "Created & issued GRADUATION_RESULT_RECOGNITION decision 203/QĐ-VCNS.",
+        "Print sheet check: name=true, code=true, score8.6=true",
+        "Downloaded Excel: QuyetDinh_GRADUATION_RESULT_RECOGNITION_203_QD-VCNS.xlsx"
+      ]
+    },
+    "consoleErrors": [
+      {
+        "url": "http://localhost:5173/admin/oversight?tab=decisions",
+        "text": "Warning: [antd: Space] `direction` is deprecated. Please use `orientation` instead."
+      },
+      {
+        "url": "http://localhost:5173/admin/oversight?tab=decisions",
+        "text": "Warning: [antd: message] Static function can not consume context like dynamic theme. Please use 'App' component instead."
+      }
+    ],
+    "pageErrors": [],
+    "httpErrors": [],
+    "uiFindings": []
+  },
+  {
+    "timestamp": "2026-12-21T21:37:27.476Z",
+    "roleName": "Role-Student (2224802010927 - Tạ Gia Bảo)",
+    "phase": "Phase 6 - Step 1: Check Published Grade & Upload Post-Defense Archive",
+    "summary": {
+      "gradeUrl": "http://localhost:5173/student/grades",
+      "grade86Visible": true,
+      "gradeTextSnippet": "T\nTạ Gia Bảo\nSinh viên\nTỔNG QUAN\nTổng quan\nĐĂNG KÝ & ĐỀ CƯƠNG\nTìm & đăng ký đề tài\nTHỰC HIỆN ĐỒ ÁN\nViệc của tôi\nBẢO VỆ & HOÀN TẤT\nKết quả & điểm đồ án\nCài đặt tài khoản\nĐăng xuất\nĐồ án Tốt nghiệp - HK2 2027-2028 · Mở đăng ký\n|\nSinh viên\nThông báo\n13\nTrạng thái tiến trình hiện tại:\nBảo vệ đạt\nKẾT QUẢ ĐỒ ÁN TỐT NGHIỆP CHÍNH THỨC · HỌC KỲ HIỆN TẠI\nKết Quả Chính Thức: Xuất sắc / Giỏi — Thang điểm 10\n\nĐiểm tổng kết đồ án tốt nghiệp là trung bình cộng điểm của các thành viên Hội đồng bảo vệ hợp lệ (Chủ tịch, Thư ký, Phản biện).\n\nĐIỂM SỐ\n8.6\nĐIỂM CHỮ\nA\nThành Phần Hội Đồng Bảo Vệ & Kết Quả\nXếp loại: Xuất sắc / Giỏi\nTHÀNH VIÊN HỘI ĐỒNG\tKẾT QUẢ\n\nChủ tịch Hội đồng:\nHoàng Mạnh Hà\nĐiều hành vấn đáp, đánh giá nội dung & giải pháp kỹ thuật\n\t\n\nThư ký Hội đồng:\nLê Minh Tiến\nThẩm định quy chuẩn báo cáo, demo & tổng hợp biên bản\n\t\n\nCán bộ Phản biện:\nNguyễn Danh Minh Trí\nThẩm định chuyên môn sâu, tính mới & chất lượng sản phẩm\n\t\nĐIỂM TRUNG BÌNH CỘNG HỘI ĐỒNG\t8.6 / 10\nHồ Sơ Lưu Chiểu Số\nThiếu 2/4 tài liệu\n",
+      "submissionsUrl": "http://localhost:5173/student/submissions?work=SUBMIT_ARCHIVE",
+      "archiveActionsVisible": true,
+      "modalOpened": true,
+      "reportPdfUploaded": true,
+      "reportWordUploaded": true,
+      "slidePptxUploaded": true,
+      "demoVideoMp4InputExists": false,
+      "demoVideoLinkSaved": true,
+      "sourceCodeUrlSaved": true,
+      "checklistText": "4 / 4 mục bắt buộc",
+      "finalizeClicked": true,
+      "finalizeSuccessVisible": true,
+      "resultingStatusText": "Tình Trạng Tiếp Nhận Hồ Sơ Lưu Chiểu\nTRẠNG THÁI HỒ SƠ\tĐã nộp\nBÁO CÁO TOÀN VĂN\t\n23_TaGiaBao_D22CNTT04_BaoCao.pdf\n\nSLIDE THUYẾT TRÌNH\t\n23_TaGiaBao_D22CNTT04_ThuyetTrinh.pptx\n\nMÃ NGUỒN ĐỀ TÀI\thttps://github.com/tdmu-vcns/datn-tagiabao-e2e\nVIDEO DEMO\thttps://drive.google.com/file/d/23_TaGiaBao_D22CNTT04_VideoDemo_mp4/view\nĐóng",
+      "notes": []
+    },
+    "consoleErrors": [
+      {
+        "url": "http://localhost:5173/student/submissions?work=SUBMIT_ARCHIVE",
+        "text": "Warning: [antd: message] Static function can not consume context like dynamic theme. Please use 'App' component instead."
+      }
+    ],
+    "pageErrors": [],
+    "httpErrors": [],
+    "uiFindings": [
+      "[UI/LAYOUT] (ArchiveSubmissionModal) DEMO_VIDEO slot only accepts an external HTTPS URL input (\"Video Demo sản phẩm (Link HTTPS)\"); there is no <input type=\"file\"> to upload a local .mp4 file such as 23_TaGiaBao_D22CNTT04_VideoDemo.mp4."
+    ]
+  },
+  {
+    "timestamp": "2026-12-21T21:39:02.219Z",
+    "phase": "Phase 6 - Step 2: Approve Post-Defense Archive Round 1",
+    "role": "Role-Advisor (GV024 - Võ Quốc Lương)",
+    "status": "PASS",
+    "summary": {
+      "studentDetailUrl": "http://localhost:5173/lecturer/students/1",
+      "progressUrl": "http://localhost:5173/lecturer/progress",
+      "archiveTabOpened": true,
+      "submittedFilesDetected": 4,
+      "submittedFilesList": [
+        {
+          "label": "1. Báo cáo Word",
+          "hasFile": true,
+          "rowText": "1. Báo cáo Word Loại chuẩn: REPORT_WORD 23_TaGiaBao_D22CNTT04_BaoCao.docx v222/12/2026 04:37 Xem tệp"
+        },
+        {
+          "label": "2. Báo cáo đóng cuốn PDF",
+          "hasFile": true,
+          "rowText": "2. Báo cáo đóng cuốn PDF Loại chuẩn: REPORT_PDF 23_TaGiaBao_D22CNTT04_BaoCao.pdf v222/12/2026 04:37 Xem tệp"
+        },
+        {
+          "label": "3. Video demo sản phẩm",
+          "hasFile": true,
+          "rowText": "3. Video demo sản phẩm Loại chuẩn: DEMO_VIDEO Video Demo Sản phẩm v122/12/2026 04:37 Xem tệp"
+        },
+        {
+          "label": "4. Slide thuyết trình PPTX",
+          "hasFile": true,
+          "rowText": "4. Slide thuyết trình PPTX Loại chuẩn: SLIDE_PPTX 23_TaGiaBao_D22CNTT04_ThuyetTrinh.pptx v122/12/2026 04:37 Xem tệp"
+        }
+      ],
+      "alreadyApproved": false,
+      "approveClicked": true,
+      "approveSuccessToast": true,
+      "mentorStatusTagAfter": "ĐÃ DUYỆT CHUYÊN MÔN",
+      "bannerTextAfter": "",
+      "round1Approved": true,
+      "notes": []
+    },
+    "consoleErrors": [
+      {
+        "url": "http://localhost:5173/lecturer/progress?tab=bm04",
+        "text": "Warning: [antd: message] Static function can not consume context like dynamic theme. Please use 'App' component instead."
+      }
+    ],
+    "pageErrors": [],
+    "httpErrors": [],
+    "uiFindings": []
+  },
+  {
+    "timestamp": "2026-12-21T21:40:02.833Z",
+    "phase": "Phase 6 - Step 3: Approve Post-Defense Archive Round 2",
+    "roleName": "Role-Secretary (THU_KY)",
+    "summary": {
+      "oversightUrl": "http://localhost:5173/admin/oversight?tab=archives",
+      "archiveTabVisible": true,
+      "studentRowFound": true,
+      "drawerOpened": false,
+      "round1StatusBefore": "",
+      "round2StatusBefore": "",
+      "alreadyApproved": false,
+      "approveClicked": false,
+      "approveSuccessToast": false,
+      "round2StatusAfter": "",
+      "round3StatusAfter": "",
+      "tableStatusAfter": "",
+      "round2Approved": false,
+      "notes": [
+        "Current semester selector text: \"Học kỳ 2 - 2027-2028\""
+      ],
+      "error": "locator.waitFor: Timeout 10000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('.ant-drawer-content').last() to be visible\u001b[22m\n"
+    },
+    "consoleErrors": [],
+    "pageErrors": [],
+    "httpErrors": [],
+    "uiFindings": [
+      "[BLOCKER/API] Phase 6 Step 3 exception: locator.waitFor: Timeout 10000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('.ant-drawer-content').last() to be visible\u001b[22m\n"
+    ]
+  },
+  {
+    "timestamp": "2026-12-21T21:40:30.975Z",
+    "phase": "Phase 6 - Step 3: Approve Post-Defense Archive Round 2",
+    "roleName": "Role-Secretary (THU_KY)",
+    "summary": {
+      "oversightUrl": "http://localhost:5173/admin/oversight?tab=archives",
+      "archiveTabVisible": true,
+      "studentRowFound": true,
+      "drawerOpened": true,
+      "round1StatusBefore": "Đã duyệt",
+      "round2StatusBefore": "Chờ duyệt",
+      "alreadyApproved": false,
+      "approveClicked": true,
+      "approveSuccessToast": true,
+      "round2StatusAfter": "Đã duyệt",
+      "round3StatusAfter": "Sẵn sàng ký số",
+      "tableStatusAfter": "Chờ Giám đốc chương trình ký",
+      "round2Approved": true,
+      "notes": [
+        "Current semester selector text: \"Học kỳ 2 - 2027-2028\""
+      ]
+    },
+    "consoleErrors": [
+      {
+        "url": "http://localhost:5173/admin/oversight?tab=archives",
+        "text": "Warning: [antd: message] Static function can not consume context like dynamic theme. Please use 'App' component instead."
+      }
+    ],
+    "pageErrors": [],
+    "httpErrors": [],
+    "uiFindings": []
+  },
+  {
+    "timestamp": "2026-12-21T21:41:32.272Z",
+    "phase": "Phase 6 - Step 4: Sign Completion Clearance Certificate (XNHT)",
+    "roleName": "Role-Director (GIAM_DOC_CHUONG_TRINH)",
+    "summary": {
+      "accountUsed": "luanhnt@tdmu.edu.vn",
+      "oversightUrl": "http://localhost:5173/admin/oversight?tab=archives",
+      "archiveTabVisible": true,
+      "studentRowFound": true,
+      "tableStatusBefore": "Chờ Giám đốc chương trình ký",
+      "drawerOpened": true,
+      "round3StatusBefore": "Sẵn sàng ký số",
+      "signButtonVisible": true,
+      "signClicked": true,
+      "popconfirmConfirmed": true,
+      "signSuccessToast": true,
+      "alreadyCompleted": false,
+      "round3StatusAfter": "Đã ký số phát hành",
+      "certificateNumber": "XNHT-20261221-1",
+      "tableStatusAfter": "Hoàn tất lưu chiểu",
+      "certificateSigned": true,
+      "notes": [
+        "Attempting login with luanhnt@tdmu.edu.vn",
+        "Current semester selector text: \"Học kỳ 2 - 2027-2028\""
+      ]
+    },
+    "consoleErrors": [
+      {
+        "url": "http://localhost:5173/admin/oversight?tab=archives",
+        "text": "Warning: [antd: message] Static function can not consume context like dynamic theme. Please use 'App' component instead."
+      }
+    ],
+    "pageErrors": [],
+    "httpErrors": [],
+    "uiFindings": []
+  },
+  {
+    "timestamp": "2026-12-21T21:42:30.706Z",
+    "role": "Role-Student (2224802010927 - Tạ Gia Bảo)",
+    "phase": "Phase 6 - Step 5: Final Student Verification (COMPLETED & XNHT-20261221-1)",
+    "passed": false,
+    "summary": {
+      "dashboardUrl": "http://localhost:5173/student/dashboard",
+      "dashboardCompletedVisible": true,
+      "dashboardSnippet": "T\nTạ Gia Bảo\nSinh viên\nTỔNG QUAN\nTổng quan\nĐĂNG KÝ & ĐỀ CƯƠNG\nTìm & đăng ký đề tài\nTHỰC HIỆN ĐỒ ÁN\nViệc của tôi\nBẢO VỆ & HOÀN TẤT\nKết quả & điểm đồ án\nCài đặt tài khoản\nĐăng xuất\nĐồ án Tốt nghiệp - HK2 2027-2028 · Mở đăng ký\n|\nSinh viên\nThông báo\n16\nCHÚC MỪNG HOÀN THÀNH\nĐã hoàn tất Đồ án tốt nghiệp\nChúc mừng bạn đã hoàn thành xuất sắc Đồ án tốt nghiệp!\n\nHồ sơ lưu chiểu đã được nghiệm thu và Giấy xác nhận hoàn thành ĐATN đã sẵn sàng. Bạn có thể xem bảng điểm chính thức và tải giấy xác nhận ngay bây giờ.\n\nXem kết quả\nMÃ ĐỀ TÀI: DT-001\nHoàn tất đồ án\nXây dựng Hệ thống Quản lý Đồ án và Khóa luận Tốt nghiệp tích hợp AI cho Viện Công nghệ Số\nChuyên ngành: Đồ án tốt nghiệp\n·\nHọc kỳ: Đồ án Tốt nghiệp - HK2 2027-2028\nLịch sử tiến trình\nTải PDF tiến độ\nTải PDF nhận xét\nTrao đổi GVHD\nXem Quyết định\nGIẢNG VIÊN HƯỚNG DẪN\nThS. Võ Quốc Lương\nSINH VIÊN THỰC HIỆN\nTạ Gia Bảo (1 SV / 1 đề tài)\nHẠN CHÓT TIẾP THEO\nĐang đúng lộ trình\nDỰ KIẾN BẢO VỆ\n22/12/2026\nPhiên Bảo Vệ & Xét Duyệt Đề Cương: Hội đồng Đề cương 1 - CNTT\nThời gian bảo vệ: 20/05/2028 00:00\nHình thức: Trực tiếp — Địa điểm: P.301, Tòa C\nChi tiết đề cương\nĐã nộp đủ 4/4 tài liệu lưu chiểu\nHồ sơ lưu chiểu đã được nghiệm thu hoàn tất và cấp Giấ",
+      "submissionsUrl": "http://localhost:5173/student/submissions",
+      "submissionsCompletedVisible": true,
+      "submissionsSnippet": "T\nTạ Gia Bảo\nSinh viên\nTỔNG QUAN\nTổng quan\nĐĂNG KÝ & ĐỀ CƯƠNG\nTìm & đăng ký đề tài\nTHỰC HIỆN ĐỒ ÁN\nViệc của tôi\nBẢO VỆ & HOÀN TẤT\nKết quả & điểm đồ án\nCài đặt tài khoản\nĐăng xuất\nĐồ án Tốt nghiệp - HK2 2027-2028 · Mở đăng ký\n|\nSinh viên\nThông báo\n16\nViệc của tôi\n DT-001\nHoàn thành\nXây dựng Hệ thống Quản lý Đồ án và Khóa luận Tốt nghiệp tích hợp AI cho Viện Công nghệ Số\nGVHD: Võ Quốc Lương\nĐợt: Đồ án Tốt nghiệp - HK2 2027-2028\nMã sinh viên: 2224802010927\nLàm mới\nĐang mở\nNhiệm vụ 1 / 1\nXem kết quả và giấy xác nhận hoàn thành\n\nBạn đã hoàn thành đồ án tốt nghiệp. Bạn có thể xem kết quả chính thức và giấy xác nhận hoàn thành.\n\nĐã nộp đủ 4/4 tài liệu lưu chiểu\nHồ sơ lưu chiểu đã được nghiệm thu hoàn tất và cấp Giấy xác nhận.\nCòn 14 ngày 19 giờ\nBáo cáo Word (.docx)\nBáo cáo PDF (.pdf)\nVideo Demo (Link)\nSlide thuyết trình (.pptx)\nHạn sơ bộ (trước BV 3 ngày):\n19/12/2026 00:00\nHạn chót đóng cổng chỉnh sửa (14 ngày sau BV):\n06/01/2027 00:00\nNộp hồ sơ lưu chiểu\nCổng nộp 4 tệp chi tiết\nXem tình trạng lưu chiểu\nXem giấy xác nhận hoàn thành\nNhật ký buổi gặp hướng dẫn\n2 buổi\nBuổi 1\n22/12/2026\nĐã ký khóa\n\nThống nhất kiến trúc hệ thống, thiết kế CSDL Prisma & phân quyền RBAC cho nền tảng quản lý đồ á",
+      "gradesUrl": "http://localhost:5173/student/grades",
+      "gradesCompletedVisible": true,
+      "gradesScore86Visible": true,
+      "certButtonVisible": true,
+      "certModalOpened": false,
+      "certCodeVisible": false,
+      "certModalTextSnippet": "",
+      "certDownloadTriggered": false,
+      "certDownloadedFile": "",
+      "certDownloadSize": 0,
+      "notes": []
+    },
+    "consoleErrors": [],
+    "pageErrors": [],
+    "httpErrors": [],
+    "uiFindings": []
+  },
+  {
+    "timestamp": "2026-12-21T21:43:49.300Z",
+    "role": "Role-Student (2224802010927 - Tạ Gia Bảo)",
+    "phase": "Phase 6 - Step 5: Final Student Verification (COMPLETED & XNHT-20261221-1)",
+    "passed": false,
+    "summary": {
+      "dashboardUrl": "http://localhost:5173/student/dashboard",
+      "dashboardCompletedVisible": true,
+      "dashboardSnippet": "T\nTạ Gia Bảo\nSinh viên\nTỔNG QUAN\nTổng quan\nĐĂNG KÝ & ĐỀ CƯƠNG\nTìm & đăng ký đề tài\nTHỰC HIỆN ĐỒ ÁN\nViệc của tôi\nBẢO VỆ & HOÀN TẤT\nKết quả & điểm đồ án\nCài đặt tài khoản\nĐăng xuất\nĐồ án Tốt nghiệp - HK2 2027-2028 · Mở đăng ký\n|\nSinh viên\nThông báo\n16\nCHÚC MỪNG HOÀN THÀNH\nĐã hoàn tất Đồ án tốt nghiệp\nChúc mừng bạn đã hoàn thành xuất sắc Đồ án tốt nghiệp!\n\nHồ sơ lưu chiểu đã được nghiệm thu và Giấy xác nhận hoàn thành ĐATN đã sẵn sàng. Bạn có thể xem bảng điểm chính thức và tải giấy xác nhận ngay bây giờ.\n\nXem kết quả\nMÃ ĐỀ TÀI: DT-001\nHoàn tất đồ án\nXây dựng Hệ thống Quản lý Đồ án và Khóa luận Tốt nghiệp tích hợp AI cho Viện Công nghệ Số\nChuyên ngành: Đồ án tốt nghiệp\n·\nHọc kỳ: Đồ án Tốt nghiệp - HK2 2027-2028\nLịch sử tiến trình\nTải PDF tiến độ\nTải PDF nhận xét\nTrao đổi GVHD\nXem Quyết định\nGIẢNG VIÊN HƯỚNG DẪN\nThS. Võ Quốc Lương\nSINH VIÊN THỰC HIỆN\nTạ Gia Bảo (1 SV / 1 đề tài)\nHẠN CHÓT TIẾP THEO\nĐang đúng lộ trình\nDỰ KIẾN BẢO VỆ\n22/12/2026\nPhiên Bảo Vệ & Xét Duyệt Đề Cương: Hội đồng Đề cương 1 - CNTT\nThời gian bảo vệ: 20/05/2028 00:00\nHình thức: Trực tiếp — Địa điểm: P.301, Tòa C\nChi tiết đề cương\nĐã nộp đủ 4/4 tài liệu lưu chiểu\nHồ sơ lưu chiểu đã được nghiệm thu hoàn tất và cấp Giấ",
+      "submissionsUrl": "http://localhost:5173/student/submissions",
+      "submissionsCompletedVisible": true,
+      "submissionsSnippet": "T\nTạ Gia Bảo\nSinh viên\nTỔNG QUAN\nTổng quan\nĐĂNG KÝ & ĐỀ CƯƠNG\nTìm & đăng ký đề tài\nTHỰC HIỆN ĐỒ ÁN\nViệc của tôi\nBẢO VỆ & HOÀN TẤT\nKết quả & điểm đồ án\nCài đặt tài khoản\nĐăng xuất\nĐồ án Tốt nghiệp - HK2 2027-2028 · Mở đăng ký\n|\nSinh viên\nThông báo\n16\nViệc của tôi\n DT-001\nHoàn thành\nXây dựng Hệ thống Quản lý Đồ án và Khóa luận Tốt nghiệp tích hợp AI cho Viện Công nghệ Số\nGVHD: Võ Quốc Lương\nĐợt: Đồ án Tốt nghiệp - HK2 2027-2028\nMã sinh viên: 2224802010927\nLàm mới\nĐang mở\nNhiệm vụ 1 / 1\nXem kết quả và giấy xác nhận hoàn thành\n\nBạn đã hoàn thành đồ án tốt nghiệp. Bạn có thể xem kết quả chính thức và giấy xác nhận hoàn thành.\n\nĐã nộp đủ 4/4 tài liệu lưu chiểu\nHồ sơ lưu chiểu đã được nghiệm thu hoàn tất và cấp Giấy xác nhận.\nCòn 14 ngày 19 giờ\nBáo cáo Word (.docx)\nBáo cáo PDF (.pdf)\nVideo Demo (Link)\nSlide thuyết trình (.pptx)\nHạn sơ bộ (trước BV 3 ngày):\n19/12/2026 00:00\nHạn chót đóng cổng chỉnh sửa (14 ngày sau BV):\n06/01/2027 00:00\nNộp hồ sơ lưu chiểu\nCổng nộp 4 tệp chi tiết\nXem tình trạng lưu chiểu\nXem giấy xác nhận hoàn thành\nNhật ký buổi gặp hướng dẫn\n2 buổi\nBuổi 1\n22/12/2026\nĐã ký khóa\n\nThống nhất kiến trúc hệ thống, thiết kế CSDL Prisma & phân quyền RBAC cho nền tảng quản lý đồ á",
+      "gradesUrl": "http://localhost:5173/student/grades",
+      "gradesCompletedVisible": true,
+      "gradesScore86Visible": true,
+      "certButtonVisible": true,
+      "certModalOpened": false,
+      "certCodeVisible": false,
+      "certModalTextSnippet": "",
+      "certDownloadTriggered": false,
+      "certDownloadedFile": "",
+      "certDownloadSize": 0,
+      "notes": []
+    },
+    "consoleErrors": [],
+    "pageErrors": [],
+    "httpErrors": [],
+    "uiFindings": []
+  },
+  {
+    "timestamp": "2026-12-21T21:44:59.058Z",
+    "role": "Role-Student (2224802010927 - Tạ Gia Bảo)",
+    "phase": "Phase 6 - Step 5: Final Student Verification (COMPLETED & XNHT-20261221-1)",
+    "passed": false,
+    "summary": {
+      "dashboardUrl": "http://localhost:5173/student/dashboard",
+      "dashboardCompletedVisible": true,
+      "dashboardSnippet": "T\nTạ Gia Bảo\nSinh viên\nTỔNG QUAN\nTổng quan\nĐĂNG KÝ & ĐỀ CƯƠNG\nTìm & đăng ký đề tài\nTHỰC HIỆN ĐỒ ÁN\nViệc của tôi\nBẢO VỆ & HOÀN TẤT\nKết quả & điểm đồ án\nCài đặt tài khoản\nĐăng xuất\nĐồ án Tốt nghiệp - HK2 2027-2028 · Mở đăng ký\n|\nSinh viên\nThông báo\n16\nCHÚC MỪNG HOÀN THÀNH\nĐã hoàn tất Đồ án tốt nghiệp\nChúc mừng bạn đã hoàn thành xuất sắc Đồ án tốt nghiệp!\n\nHồ sơ lưu chiểu đã được nghiệm thu và Giấy xác nhận hoàn thành ĐATN đã sẵn sàng. Bạn có thể xem bảng điểm chính thức và tải giấy xác nhận ngay bây giờ.\n\nXem kết quả\nMÃ ĐỀ TÀI: DT-001\nHoàn tất đồ án\nXây dựng Hệ thống Quản lý Đồ án và Khóa luận Tốt nghiệp tích hợp AI cho Viện Công nghệ Số\nChuyên ngành: Đồ án tốt nghiệp\n·\nHọc kỳ: Đồ án Tốt nghiệp - HK2 2027-2028\nLịch sử tiến trình\nTải PDF tiến độ\nTải PDF nhận xét\nTrao đổi GVHD\nXem Quyết định\nGIẢNG VIÊN HƯỚNG DẪN\nThS. Võ Quốc Lương\nSINH VIÊN THỰC HIỆN\nTạ Gia Bảo (1 SV / 1 đề tài)\nHẠN CHÓT TIẾP THEO\nĐang đúng lộ trình\nDỰ KIẾN BẢO VỆ\n22/12/2026\nPhiên Bảo Vệ & Xét Duyệt Đề Cương: Hội đồng Đề cương 1 - CNTT\nThời gian bảo vệ: 20/05/2028 00:00\nHình thức: Trực tiếp — Địa điểm: P.301, Tòa C\nChi tiết đề cương\nĐã nộp đủ 4/4 tài liệu lưu chiểu\nHồ sơ lưu chiểu đã được nghiệm thu hoàn tất và cấp Giấ",
+      "submissionsUrl": "http://localhost:5173/student/submissions",
+      "submissionsCompletedVisible": true,
+      "submissionsSnippet": "T\nTạ Gia Bảo\nSinh viên\nTỔNG QUAN\nTổng quan\nĐĂNG KÝ & ĐỀ CƯƠNG\nTìm & đăng ký đề tài\nTHỰC HIỆN ĐỒ ÁN\nViệc của tôi\nBẢO VỆ & HOÀN TẤT\nKết quả & điểm đồ án\nCài đặt tài khoản\nĐăng xuất\nĐồ án Tốt nghiệp - HK2 2027-2028 · Mở đăng ký\n|\nSinh viên\nThông báo\n16\nViệc của tôi\n DT-001\nHoàn thành\nXây dựng Hệ thống Quản lý Đồ án và Khóa luận Tốt nghiệp tích hợp AI cho Viện Công nghệ Số\nGVHD: Võ Quốc Lương\nĐợt: Đồ án Tốt nghiệp - HK2 2027-2028\nMã sinh viên: 2224802010927\nLàm mới\nĐang mở\nNhiệm vụ 1 / 1\nXem kết quả và giấy xác nhận hoàn thành\n\nBạn đã hoàn thành đồ án tốt nghiệp. Bạn có thể xem kết quả chính thức và giấy xác nhận hoàn thành.\n\nĐã nộp đủ 4/4 tài liệu lưu chiểu\nHồ sơ lưu chiểu đã được nghiệm thu hoàn tất và cấp Giấy xác nhận.\nCòn 14 ngày 19 giờ\nBáo cáo Word (.docx)\nBáo cáo PDF (.pdf)\nVideo Demo (Link)\nSlide thuyết trình (.pptx)\nHạn sơ bộ (trước BV 3 ngày):\n19/12/2026 00:00\nHạn chót đóng cổng chỉnh sửa (14 ngày sau BV):\n06/01/2027 00:00\nNộp hồ sơ lưu chiểu\nCổng nộp 4 tệp chi tiết\nXem tình trạng lưu chiểu\nXem giấy xác nhận hoàn thành\nNhật ký buổi gặp hướng dẫn\n2 buổi\nBuổi 1\n22/12/2026\nĐã ký khóa\n\nThống nhất kiến trúc hệ thống, thiết kế CSDL Prisma & phân quyền RBAC cho nền tảng quản lý đồ á",
+      "gradesUrl": "http://localhost:5173/student/grades",
+      "gradesCompletedVisible": true,
+      "gradesScore86Visible": true,
+      "certButtonVisible": true,
+      "certModalOpened": false,
+      "certCodeVisible": false,
+      "certModalTextSnippet": "",
+      "certDownloadTriggered": false,
+      "certDownloadedFile": "",
+      "certDownloadSize": 0,
+      "notes": [
+        "Certificate API response: 200 http://localhost:5173/api/archives/registrations/1/clearance-certificate -> {\"success\":true,\"data\":{\"certificateNumber\":\"XNHT-20261221-1\",\"verificationHash\":\"37bac1792467b9e865be1fcab3162649a39d3a7b2f2029328548f92795c46318\",\"issueDate\":\"2026-12-21T21:41:25.651Z\",\"pdfUrl\":\"/api/assets/12ac19a6-3f03-436e-81aa-2384845bbfad/download\",\"certificatePdfUrl\":\"/api/assets/12ac19a6-3f",
+        "Visible .ant-modal-content count: 0"
+      ]
+    },
+    "consoleErrors": [],
+    "pageErrors": [],
+    "httpErrors": [],
+    "uiFindings": []
+  },
+  {
+    "timestamp": "2026-12-21T21:45:37.974Z",
+    "role": "Role-Student (2224802010927 - Tạ Gia Bảo)",
+    "phase": "Phase 6 - Step 5: Final Student Verification (COMPLETED & XNHT-20261221-1)",
+    "passed": true,
+    "summary": {
+      "dashboardUrl": "http://localhost:5173/student/dashboard",
+      "dashboardCompletedVisible": true,
+      "dashboardSnippet": "T\nTạ Gia Bảo\nSinh viên\nTỔNG QUAN\nTổng quan\nĐĂNG KÝ & ĐỀ CƯƠNG\nTìm & đăng ký đề tài\nTHỰC HIỆN ĐỒ ÁN\nViệc của tôi\nBẢO VỆ & HOÀN TẤT\nKết quả & điểm đồ án\nCài đặt tài khoản\nĐăng xuất\nĐồ án Tốt nghiệp - HK2 2027-2028 · Mở đăng ký\n|\nSinh viên\nThông báo\n16\nCHÚC MỪNG HOÀN THÀNH\nĐã hoàn tất Đồ án tốt nghiệp\nChúc mừng bạn đã hoàn thành xuất sắc Đồ án tốt nghiệp!\n\nHồ sơ lưu chiểu đã được nghiệm thu và Giấy xác nhận hoàn thành ĐATN đã sẵn sàng. Bạn có thể xem bảng điểm chính thức và tải giấy xác nhận ngay bây giờ.\n\nXem kết quả\nMÃ ĐỀ TÀI: DT-001\nHoàn tất đồ án\nXây dựng Hệ thống Quản lý Đồ án và Khóa luận Tốt nghiệp tích hợp AI cho Viện Công nghệ Số\nChuyên ngành: Đồ án tốt nghiệp\n·\nHọc kỳ: Đồ án Tốt nghiệp - HK2 2027-2028\nLịch sử tiến trình\nTải PDF tiến độ\nTải PDF nhận xét\nTrao đổi GVHD\nXem Quyết định\nGIẢNG VIÊN HƯỚNG DẪN\nThS. Võ Quốc Lương\nSINH VIÊN THỰC HIỆN\nTạ Gia Bảo (1 SV / 1 đề tài)\nHẠN CHÓT TIẾP THEO\nĐang đúng lộ trình\nDỰ KIẾN BẢO VỆ\n22/12/2026\nPhiên Bảo Vệ & Xét Duyệt Đề Cương: Hội đồng Đề cương 1 - CNTT\nThời gian bảo vệ: 20/05/2028 00:00\nHình thức: Trực tiếp — Địa điểm: P.301, Tòa C\nChi tiết đề cương\nĐã nộp đủ 4/4 tài liệu lưu chiểu\nHồ sơ lưu chiểu đã được nghiệm thu hoàn tất và cấp Giấ",
+      "submissionsUrl": "http://localhost:5173/student/submissions",
+      "submissionsCompletedVisible": true,
+      "submissionsSnippet": "T\nTạ Gia Bảo\nSinh viên\nTỔNG QUAN\nTổng quan\nĐĂNG KÝ & ĐỀ CƯƠNG\nTìm & đăng ký đề tài\nTHỰC HIỆN ĐỒ ÁN\nViệc của tôi\nBẢO VỆ & HOÀN TẤT\nKết quả & điểm đồ án\nCài đặt tài khoản\nĐăng xuất\nĐồ án Tốt nghiệp - HK2 2027-2028 · Mở đăng ký\n|\nSinh viên\nThông báo\n16\nViệc của tôi\n DT-001\nHoàn thành\nXây dựng Hệ thống Quản lý Đồ án và Khóa luận Tốt nghiệp tích hợp AI cho Viện Công nghệ Số\nGVHD: Võ Quốc Lương\nĐợt: Đồ án Tốt nghiệp - HK2 2027-2028\nMã sinh viên: 2224802010927\nLàm mới\nĐang mở\nNhiệm vụ 1 / 1\nXem kết quả và giấy xác nhận hoàn thành\n\nBạn đã hoàn thành đồ án tốt nghiệp. Bạn có thể xem kết quả chính thức và giấy xác nhận hoàn thành.\n\nĐã nộp đủ 4/4 tài liệu lưu chiểu\nHồ sơ lưu chiểu đã được nghiệm thu hoàn tất và cấp Giấy xác nhận.\nCòn 14 ngày 19 giờ\nBáo cáo Word (.docx)\nBáo cáo PDF (.pdf)\nVideo Demo (Link)\nSlide thuyết trình (.pptx)\nHạn sơ bộ (trước BV 3 ngày):\n19/12/2026 00:00\nHạn chót đóng cổng chỉnh sửa (14 ngày sau BV):\n06/01/2027 00:00\nNộp hồ sơ lưu chiểu\nCổng nộp 4 tệp chi tiết\nXem tình trạng lưu chiểu\nXem giấy xác nhận hoàn thành\nNhật ký buổi gặp hướng dẫn\n2 buổi\nBuổi 1\n22/12/2026\nĐã ký khóa\n\nThống nhất kiến trúc hệ thống, thiết kế CSDL Prisma & phân quyền RBAC cho nền tảng quản lý đồ á",
+      "gradesUrl": "http://localhost:5173/student/grades",
+      "gradesCompletedVisible": true,
+      "gradesScore86Visible": true,
+      "certButtonVisible": true,
+      "certModalOpened": true,
+      "certCodeVisible": true,
+      "certModalTextSnippet": "Giấy Xác Nhận Hoàn Thành Đồ Án Tốt Nghiệp\nTRƯỜNG ĐẠI HỌC THỦ DẦU MỘT\nVIỆN CÔNG NGHỆ SỐ\nCỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM\nĐộc lập - Tự do - Hạnh phúc\nTP. HCM, ngày 22 tháng 12 năm 2026\nGIẤY XÁC NHẬN HOÀN THÀNH ĐỒ ÁN\nXác nhận hoàn thành nghĩa vụ học vụ & Lưu chiểu số\nSố: XNHT-20261221-1 / XN-ĐATH\n\nViện Công nghệ Số – Trường Đại học Thủ Dầu Một chứng nhận sinh viên có tên sau đây đã hoàn tất toàn bộ quy trình thực hiện, bảo vệ và nộp hồ sơ lưu chiểu đồ án tốt nghiệp theo đúng quy chế đào tạo đại học hiện hành:\n\nHọ và tên sinh viên: Tạ Gia Bảo\nMã số sinh viên: 2224802010927\nĐơn vị / Khoa: Khoa Công Nghệ Thông Tin\nHọc phần: Đồ án tốt nghiệp (2026 - 2027)\nTên đề tài: Xây dựng Hệ thống Quản lý Đồ án và Khóa luận Tốt nghiệp tích hợp AI cho Viện Công nghệ Số\nGiảng viên hướng dẫn: Võ Quốc Lương — Thạc sĩ\nKẾT QUẢ BẢO VỆ TRƯỚC HỘI ĐỒNG & NGHIỆM THU LƯU CHIỂU\nHội đồng chấm:\nHội đồng Bảo vệ 1 - CNTT\nĐiểm tổng kết:\n8.6 / 10\n\n* Sinh viên đã hoàn thiện báo cáo toàn văn theo biên bản góp ý của Hội đồng, nộp đầy đủ bản thuyết minh, slide trình chiếu, video demo và mã nguồn vào Kho Lưu Chiểu số của Trường Đại học Thủ Dầu Một. Hồ sơ được nghiệm thu chính thức và không còn vướng mắc học vụ.\n\nGIÁM ĐỐC C",
+      "certDownloadTriggered": true,
+      "certDownloadedFile": "2224802010927_TaGiaBao_GiayXacNhan.pdf",
+      "certDownloadSize": 2799,
+      "notes": [
+        "Certificate API response: 200 http://localhost:5173/api/archives/registrations/1/clearance-certificate -> {\"success\":true,\"data\":{\"certificateNumber\":\"XNHT-20261221-1\",\"verificationHash\":\"37bac1792467b9e865be1fcab3162649a39d3a7b2f2029328548f92795c46318\",\"issueDate\":\"2026-12-21T21:41:25.651Z\",\"pdfUrl\":\"/api/assets/12ac19a6-3f03-436e-81aa-2384845bbfad/download\",\"certificatePdfUrl\":\"/api/assets/12ac19a6-3f",
+        "Visible modal/dialog count: 1"
+      ]
+    },
+    "consoleErrors": [],
+    "pageErrors": [],
+    "httpErrors": [],
+    "uiFindings": []
+  }
+]

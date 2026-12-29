@@ -101,7 +101,7 @@ const getBM04RecordController = async (req, res, next) => {
             });
         }
 
-        // SEC-12: Mask numeric advisorScore (20% of final grade) for student until official publication
+        // SEC-12: Mask numeric advisorScore (equal average with 3 council members, 1/4 of final grade) for student until official publication
         let sanitizedRecord = record;
         if (user?.role === 'STUDENT' && !hasPrivilegedPermission) {
             let isPublished = false;

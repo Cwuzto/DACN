@@ -212,7 +212,7 @@ describe('Task 4: 3-or-4-Member Rubric Scoring, Chairman ABSENT Minutes, Chairma
             stateVersion: 1,
             topic: { mentorId: 50 },
             defenseCouncil: council3,
-            defenseResult: null,
+            defenseResult: { attendanceStatus: 'PRESENT', scoreLocked: false, defenseMinutes: { chairApprovedAt: '2026-06-01T10:00:00.000Z' } },
             bm04Evaluation: { advisorScore: 8.0 },
             memberScores: [
                 { id: 201, evaluatorId: 101, finalScore: 8.5, scoreLocked: true, isEffective: true },
@@ -243,22 +243,21 @@ describe('Task 4: 3-or-4-Member Rubric Scoring, Chairman ABSENT Minutes, Chairma
         expect(draftResA.aggregateFinalScore).toBeNull();
         expect(prisma.defenseResult.upsert).not.toHaveBeenCalled();
 
-        // Locking scorebook by chairman finalizes 20% GVHD + 80% 3-member average excluding superseded sheet:
-        // councilAvg = (8.5 + 9.0 + 7.5) / 3 = 8.3333...
-        // rawAverage = 0.2 * 8.0 + 0.8 * 8.3333... = 8.2666... -> 8.3
+        // Locking scorebook by chairman finalizes equal average (3 members + 1 GVHD) / 4 excluding superseded sheet:
+        // rawAverage = (8.0 + 8.5 + 9.0 + 7.5) / 4 = 33.0 / 4 = 8.25 -> 8.3
         const lockResA = await defenseScoringService.lockDefenseScoreBookByChairman({
             registrationId: 1,
             actorId: 101,
             idempotencyKey: 'lock-3-member-case-a',
         });
 
-        expect(lockResA.rawAverageScore).toBeCloseTo(8.267, 2);
+        expect(lockResA.rawAverageScore).toBeCloseTo(8.25, 2);
         expect(lockResA.roundedFinalScore).toBe(8.3);
         expect(lockResA.finalScore).toBe(8.3);
         expect(prisma.defenseResult.upsert).toHaveBeenCalledWith(
             expect.objectContaining({
                 update: expect.objectContaining({
-                    rawAverageScore: expect.closeTo(8.267, 2),
+                    rawAverageScore: expect.closeTo(8.25, 2),
                     roundedFinalScore: 8.3,
                     finalScore: 8.3,
                     activeScorerCount: 3,
@@ -292,7 +291,7 @@ describe('Task 4: 3-or-4-Member Rubric Scoring, Chairman ABSENT Minutes, Chairma
             stateVersion: 1,
             topic: { mentorId: 50 },
             defenseCouncil: council4,
-            defenseResult: null,
+            defenseResult: { attendanceStatus: 'PRESENT', scoreLocked: false, defenseMinutes: { chairApprovedAt: '2026-06-01T10:00:00.000Z' } },
             bm04Evaluation: { advisorScore: 9.0 },
             memberScores: [
                 { id: 201, evaluatorId: 101, finalScore: 8.0, scoreLocked: true, isEffective: true },
@@ -310,7 +309,7 @@ describe('Task 4: 3-or-4-Member Rubric Scoring, Chairman ABSENT Minutes, Chairma
             idempotencyKey: 'lock-4-member-case-b',
         });
 
-        // 4 active scorers: councilAvg = (8.0 + 9.0 + 8.0 + 9.0) / 4 = 8.5; 0.2 * 9.0 + 0.8 * 8.5 = 8.6
+        // 4 active scorers + 1 advisor: (9.0 + 8.0 + 9.0 + 8.0 + 9.0) / 5 = 43.0 / 5 = 8.6
         expect(lockResB.rawAverageScore).toBeCloseTo(8.6, 5);
         expect(lockResB.roundedFinalScore).toBe(8.6);
         expect(prisma.defenseResult.upsert).toHaveBeenCalledWith(
@@ -342,7 +341,7 @@ describe('Task 4: 3-or-4-Member Rubric Scoring, Chairman ABSENT Minutes, Chairma
             stateVersion: 1,
             topic: { mentorId: 50 },
             defenseCouncil: council,
-            defenseResult: { attendanceStatus: 'PRESENT', scoreLocked: false },
+            defenseResult: { attendanceStatus: 'PRESENT', scoreLocked: false, defenseMinutes: { chairApprovedAt: '2026-06-01T10:00:00.000Z' } },
             bm04Evaluation: { advisorScore: 4.95 },
             // Raw sum = 4.9 + 5.0 + 4.95 = 14.85 -> councilAvg = 4.95, 0.2*4.95 + 0.8*4.95 = 4.95 -> roundedFinalScore = 5.0
             memberScores: [
@@ -1040,7 +1039,7 @@ describe('Task 4: 3-or-4-Member Rubric Scoring, Chairman ABSENT Minutes, Chairma
             student: { id: 60, fullName: 'SV 610', code: 'SV610' },
             defenseCouncil: council,
             bm04Evaluation: { id: 1, advisorScore: 8.5, status: 'SIGNED_APPROVED', isLocked: true },
-            defenseResult: null,
+            defenseResult: { attendanceStatus: 'PRESENT', scoreLocked: false, defenseMinutes: { chairApprovedAt: '2026-06-01T10:00:00.000Z' } },
             memberScores: [
                 { id: 1, evaluatorId: 101, finalScore: 8.5, scoreLocked: true, isEffective: true },
                 { id: 2, evaluatorId: 102, finalScore: 8.0, scoreLocked: true, isEffective: true },
@@ -1075,5 +1074,43 @@ describe('Task 4: 3-or-4-Member Rubric Scoring, Chairman ABSENT Minutes, Chairma
                 }),
             }),
         );
+    });
+
+    test('11. lock-scorebook rejects PRESENT student with 409 DEFENSE_MINUTES_NOT_APPROVED when minutes are not approved by Chairman', async () => {
+        const council = {
+            id: 10,
+            name: 'HĐ 01',
+            members: [
+                { lecturerId: 101, roleInCouncil: 'CHAIRMAN', isScoringMember: true, isActive: true },
+                { lecturerId: 102, roleInCouncil: 'SECRETARY', isScoringMember: true, isActive: true },
+                { lecturerId: 103, roleInCouncil: 'REVIEWER', isScoringMember: true, isActive: true },
+            ],
+        };
+        prisma.topicRegistration.findUnique.mockResolvedValue({
+            id: 611,
+            status: 'AWAITING_SCORES',
+            stateVersion: 5,
+            defenseCouncilId: 10,
+            topic: { id: 1, title: 'Đề tài thiếu biên bản', mentorId: 50 },
+            student: { id: 61, fullName: 'SV 611', code: 'SV611' },
+            defenseCouncil: council,
+            bm04Evaluation: { id: 1, advisorScore: 8.5, status: 'SIGNED_APPROVED', isLocked: true },
+            defenseResult: { attendanceStatus: 'PRESENT', scoreLocked: false, defenseMinutes: null },
+            memberScores: [
+                { id: 1, evaluatorId: 101, finalScore: 8.5, scoreLocked: true, isEffective: true },
+                { id: 2, evaluatorId: 102, finalScore: 8.0, scoreLocked: true, isEffective: true },
+                { id: 3, evaluatorId: 103, finalScore: 9.0, scoreLocked: true, isEffective: true },
+            ],
+        });
+        prisma.resultPublicationItem.findFirst.mockResolvedValue(null);
+
+        const res = await request(app)
+            .post('/api/evaluations/611/lock-scorebook')
+            .set('Authorization', 'Bearer chairman-token')
+            .set('Idempotency-Key', 'missing-minutes-611')
+            .send({});
+
+        expect(res.status).toBe(409);
+        expect(res.body.code).toBe('DEFENSE_MINUTES_NOT_APPROVED');
     });
 });

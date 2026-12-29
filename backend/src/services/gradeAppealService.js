@@ -10,6 +10,7 @@ const { safeNotify, safeNotifyMany } = require('./notificationService');
 const { isSafeAttachmentUrl } = require('../utils/urlValidator');
 const { hasAnyCapability } = require('../auth/capabilityResolver');
 const { PERMISSIONS } = require('../constants/permissions');
+const { validateAcademicScope } = require('./academicScopeService');
 
 const APPEAL_INCLUDE = {
     semester: { select: { id: true, code: true, name: true } },
@@ -69,14 +70,19 @@ async function createGradeAppeal({ registrationId, reason, evidenceUrl, actor, r
         throw new ForbiddenError('Bạn chỉ có thể gửi đơn phúc khảo cho hồ sơ của chính mình.');
     }
 
-    const hasResult = Boolean(
-        registration.defenseResult
-        && (registration.defenseResult.finalScore != null
-            || registration.defenseResult.roundedFinalScore != null
-            || ['DEFENSE_PASSED', 'DEFENSE_FAILED', 'COMPLETED', 'AWAITING_FINAL_APPROVAL'].includes(registration.status)),
-    );
-    if (!hasResult) {
-        throw new ConflictError('Chỉ có thể gửi đơn phúc khảo sau khi đã có điểm bảo vệ.');
+    const publishedItem = typeof db.resultPublicationItem?.findFirst === 'function'
+        ? await db.resultPublicationItem.findFirst({
+            where: {
+                registrationId: regId,
+                publication: { type: { in: ['INITIAL', 'SUPPLEMENTARY', 'CORRECTION'] } },
+            },
+            orderBy: { createdAt: 'desc' },
+            select: { id: true, finalScoreSnapshot: true },
+        })
+        : null;
+
+    if (!publishedItem) {
+        throw new ConflictError('Chỉ có thể gửi đơn phúc khảo sau khi Viện đã công bố kết quả bảo vệ chính thức.');
     }
 
     const existingOpen = await db.defenseGradeAppeal.findFirst({
@@ -89,9 +95,9 @@ async function createGradeAppeal({ registrationId, reason, evidenceUrl, actor, r
         throw new ConflictError('Đang có đơn phúc khảo điểm đang chờ xử lý cho hồ sơ này.');
     }
 
-    const scoreSnapshot = registration.defenseResult?.roundedFinalScore
-        ?? registration.defenseResult?.finalScore
-        ?? null;
+    const scoreSnapshot = publishedItem.finalScoreSnapshot != null
+        ? Number(publishedItem.finalScoreSnapshot)
+        : null;
 
     const created = await db.defenseGradeAppeal.create({
         data: {
@@ -207,6 +213,14 @@ async function recordAcademicReview({ id, note, actor, req = null }, options = {
     if (!['PENDING', 'UNDER_REVIEW'].includes(existing.status)) {
         throw new ConflictError('Chỉ có thể thẩm định đơn phúc khảo đang chờ xử lý.');
     }
+    if (actor?.id) {
+        await validateAcademicScope(db, {
+            actorId: actor.id,
+            registrationId: existing.registrationId,
+            capabilityCode: PERMISSIONS.GRADE_APPEAL_REVIEW,
+            now,
+        });
+    }
 
     const updated = await db.defenseGradeAppeal.update({
         where: { id: appealId },
@@ -260,6 +274,14 @@ async function decideGradeAppeal({ id, decision, finalDecisionNote, actor, req =
     if (!existing) throw new NotFoundError('Không tìm thấy đơn phúc khảo điểm.');
     if (!['PENDING', 'UNDER_REVIEW'].includes(existing.status)) {
         throw new ConflictError('Đơn phúc khảo đã được ra quyết định trước đó.');
+    }
+    if (actor?.id) {
+        await validateAcademicScope(db, {
+            actorId: actor.id,
+            registrationId: existing.registrationId,
+            capabilityCode: PERMISSIONS.GRADE_APPEAL_DECIDE,
+            now,
+        });
     }
 
     if (normalizedDecision === 'REJECT') {
@@ -383,6 +405,14 @@ async function resolveGradeAppeal({ id, updatedScoreSnapshot, finalDecisionNote,
     if (existing.status !== 'APPROVED_REGRADE') {
         throw new ConflictError('Chỉ có thể hoàn tất đơn phúc khảo đang ở trạng thái đã mở khóa chấm lại.');
     }
+    if (actor?.id) {
+        await validateAcademicScope(db, {
+            actorId: actor.id,
+            registrationId: existing.registrationId,
+            capabilityCode: PERMISSIONS.GRADE_APPEAL_DECIDE,
+            now,
+        });
+    }
 
     let parsedScore = null;
     if (updatedScoreSnapshot !== undefined && updatedScoreSnapshot !== null && updatedScoreSnapshot !== '') {
@@ -413,13 +443,13 @@ async function resolveGradeAppeal({ id, updatedScoreSnapshot, finalDecisionNote,
 
             const newRegStatus = roundedScore >= 5.0 ? 'DEFENSE_PASSED' : 'DEFENSE_FAILED';
             const currentRegStatus = existing.registration?.status;
+            if (currentRegStatus === 'COMPLETED' && currentRegStatus !== newRegStatus) {
+                throw new ConflictError('Hồ sơ đã hoàn tất lưu chiểu (COMPLETED), không thể thay đổi trực tiếp trạng thái qua phúc khảo.');
+            }
             const canUpdateRegStatus = Boolean(
                 currentRegStatus
                 && currentRegStatus !== newRegStatus
-                && (
-                    ['DEFENSE_FAILED', 'DEFENSE_PASSED', 'AWAITING_FINAL_APPROVAL'].includes(currentRegStatus)
-                    || (currentRegStatus === 'COMPLETED' && newRegStatus === 'DEFENSE_FAILED')
-                ),
+                && ['DEFENSE_FAILED', 'DEFENSE_PASSED', 'AWAITING_FINAL_APPROVAL'].includes(currentRegStatus),
             );
 
             if (canUpdateRegStatus && tx.topicRegistration?.update) {

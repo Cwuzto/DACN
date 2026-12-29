@@ -1,0 +1,218 @@
+{
+  "schema": "ppt-master.pptx-postflight-report.v1",
+  "status": "passed-with-warnings",
+  "output": {
+    "path": "D:\\DACN\\filebaocao\\projects\\baove_datn_totnghiep_20261230\\exports\\baove_datn_totnghiep_20261230_052733.pptx",
+    "bytes": 3753177
+  },
+  "source": {
+    "svg_slide_count": 7,
+    "layout_definition_count": 0,
+    "fingerprint": {
+      "algorithm": "sha256",
+      "digest": "7dc7ae5e0d74ce0dbf8373aa4427d7e6df7dca3819a475adf23a8df01743b3de",
+      "file_count": 7,
+      "files": [
+        {
+          "file": "01_problem_statement.svg",
+          "sha256": "530d542485a1bccd91e2c0a5f94486158c827a2eabfc355fdbe681af8567f5a4"
+        },
+        {
+          "file": "02_solution_workflow.svg",
+          "sha256": "22a7dce1892e164801aa37e75cfc22b11ade57d1e16f3f87a238ea5c5a5f50a4"
+        },
+        {
+          "file": "03_architecture_tech.svg",
+          "sha256": "42cd0cb92cb359a0a682c75a944c4f25b1387ed23978ae3b5dfc4169e7bef82b"
+        },
+        {
+          "file": "04_product_student_lecturer.svg",
+          "sha256": "f924641b1730dcd7f3594a28e364555e914be52b49536747119141e7c0ceb462"
+        },
+        {
+          "file": "05_product_admin_ai.svg",
+          "sha256": "8866ccfdaf8ae55012a42fd3f952b973824d3e9ca452bc6b2f10232d439107bb"
+        },
+        {
+          "file": "06_results_roadmap.svg",
+          "sha256": "c9f00492db61abe080b0b6334a400f1682cd703602692515089b4b4862442a96"
+        },
+        {
+          "file": "07_live_demo.svg",
+          "sha256": "78dc48c85f350408773e3a970a238dc61bc83547ee6546aaa9c1b6c157758b11"
+        }
+      ]
+    },
+    "authoring_roundtrip": null
+  },
+  "package": {
+    "zip_integrity": "passed",
+    "corrupt_member": null,
+    "slides": 7,
+    "notes": 7,
+    "masters": 1,
+    "layouts": 1,
+    "charts": 0,
+    "tables": 0,
+    "workbooks": 0
+  },
+  "native_expectations": [],
+  "checks": {
+    "zip_integrity": "passed",
+    "slide_count": "passed",
+    "internal_relationships": "enforced-at-build",
+    "structured_package": "not-applicable",
+    "transitions": "enforced-at-build",
+    "animations": "enforced-at-build",
+    "project_svg_contract": "enforced-at-build",
+    "compatibility_normalization": "not-applicable",
+    "authoring_roundtrip": "not-applicable",
+    "quality_gate": "passed",
+    "quality_warnings": "warning",
+    "template_tokens": "passed",
+    "external_images": "passed",
+    "font_portability": "passed"
+  },
+  "quality": {
+    "status": "loaded",
+    "path": "D:\\DACN\\filebaocao\\projects\\baove_datn_totnghiep_20261230\\validation\\svg_quality_report.json",
+    "schema": "ppt-master.svg-quality-report.v1",
+    "stage": "final",
+    "canonical_authoring": true,
+    "source_match": "passed",
+    "source_fingerprint": {
+      "algorithm": "sha256",
+      "digest": "7dc7ae5e0d74ce0dbf8373aa4427d7e6df7dca3819a475adf23a8df01743b3de",
+      "file_count": 7,
+      "files": [
+        {
+          "file": "01_problem_statement.svg",
+          "sha256": "530d542485a1bccd91e2c0a5f94486158c827a2eabfc355fdbe681af8567f5a4"
+        },
+        {
+          "file": "02_solution_workflow.svg",
+          "sha256": "22a7dce1892e164801aa37e75cfc22b11ade57d1e16f3f87a238ea5c5a5f50a4"
+        },
+        {
+          "file": "03_architecture_tech.svg",
+          "sha256": "42cd0cb92cb359a0a682c75a944c4f25b1387ed23978ae3b5dfc4169e7bef82b"
+        },
+        {
+          "file": "04_product_student_lecturer.svg",
+          "sha256": "f924641b1730dcd7f3594a28e364555e914be52b49536747119141e7c0ceb462"
+        },
+        {
+          "file": "05_product_admin_ai.svg",
+          "sha256": "8866ccfdaf8ae55012a42fd3f952b973824d3e9ca452bc6b2f10232d439107bb"
+        },
+        {
+          "file": "06_results_roadmap.svg",
+          "sha256": "c9f00492db61abe080b0b6334a400f1682cd703602692515089b4b4862442a96"
+        },
+        {
+          "file": "07_live_demo.svg",
+          "sha256": "78dc48c85f350408773e3a970a238dc61bc83547ee6546aaa9c1b6c157758b11"
+        }
+      ]
+    },
+    "summary": {
+      "total": 7,
+      "passed": 6,
+      "warnings": 1,
+      "errors": 0,
+      "file_errors": 0,
+      "file_warnings": 1,
+      "project_errors": 0,
+      "project_warnings": 0
+    },
+    "categories": {
+      "blocking": {
+        "count": 0,
+        "issues": []
+      },
+      "introduced": {
+        "count": 1,
+        "issues": [
+          {
+            "file": "02_solution_workflow.svg",
+            "message": "Noncanonical compact authoring: Authoring SVG contains noncanonical or redundant inherited style declarations (6 change(s)); examples (group:attr None -> value hoists the shared value onto that group; child:attr value -> None drops the copy the child now inherits): stage-connector:stroke-width None -> '2.5'; line[38]:stroke-width '2.5' -> None; line[39]:stroke-width '2.5' -> None (advisory). Rerun this checker with --fix-mechanical to compact safe inherited styles."
+          }
+        ]
+      },
+      "inherited": {
+        "count": 0,
+        "issues": []
+      },
+      "source-import": {
+        "count": 0,
+        "summary": {
+          "warning_count": 0,
+          "by_code": {}
+        }
+      }
+    }
+  },
+  "resources": {
+    "unresolved_template_tokens": [],
+    "fonts": {
+      "stacks": [
+        "Segoe UI"
+      ],
+      "generic_only_stacks": [],
+      "unsafe_exported_faces": []
+    },
+    "images": {
+      "data_uri": 0,
+      "local": 6,
+      "external": 0,
+      "external_references": []
+    }
+  },
+  "export_policy": {
+    "project_svg_contract": "strict",
+    "dangerous_normalization_count": 0
+  },
+  "deck_motion": {
+    "kiosk": false,
+    "transition": {
+      "effect": "fade",
+      "effect_options": {},
+      "duration": 0.4,
+      "auto_advance": null,
+      "sound": null
+    },
+    "animation": {
+      "effect": "none",
+      "effect_request": null,
+      "duration": 0.4,
+      "stagger": 0.2,
+      "trigger": "after-previous"
+    },
+    "cli_overrides": {
+      "transition": false,
+      "transition_duration": false,
+      "auto_advance": false,
+      "transition_sound": false,
+      "animation": false,
+      "animation_duration": false,
+      "animation_stagger": false,
+      "animation_trigger": false
+    },
+    "narration_timings": false
+  },
+  "backup_path": "D:\\DACN\\filebaocao\\projects\\baove_datn_totnghiep_20261230\\backup\\20261230_052733\\svg_output",
+  "conversion_trace_path": null,
+  "warning_summaries": [
+    "quality_introduced_warnings=1"
+  ],
+  "draft_source": {
+    "output": {
+      "path": "D:\\DACN\\filebaocao\\projects\\baove_datn_totnghiep_20261230\\validation\\preview\\draft.pptx",
+      "bytes": 3753177
+    },
+    "backup_path": null,
+    "report_path": "D:\\DACN\\filebaocao\\projects\\baove_datn_totnghiep_20261230\\validation\\preview\\draft.report.json",
+    "draft_sha256": "bbbaaf34f4f1f898b008bd935dbcd2c25020276741285c9e6c9f8664e9d6c030",
+    "report_sha256": "a03c5a61f2a2d7e62e461598fce72c1edf2e7ac95d7e3721f37c7a0edeb6466a"
+  }
+}

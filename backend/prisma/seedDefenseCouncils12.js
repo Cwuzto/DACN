@@ -268,9 +268,9 @@ async function runSeedDefenseCouncils12() {
   // Hash mật khẩu mặc định
   const [adminHash, secretaryHash, lecturerHash, studentHash] = await Promise.all([
     bcrypt.hash('admin123', 10),
-    bcrypt.hash('thuky123', 10),
-    bcrypt.hash('lecturer123', 10),
-    bcrypt.hash('student123', 10),
+    bcrypt.hash('123456', 10),
+    bcrypt.hash('123456', 10),
+    bcrypt.hash('123456', 10),
   ]);
 
   // 1. Tạo tài khoản Admin, Thư ký Viện (THU_KY thuần), Giảng viên (2 Bộ môn), Sinh viên
@@ -596,7 +596,7 @@ async function runSeedDefenseCouncils12() {
     HD02: { MORNING: 0, AFTERNOON: 0, total: 0 },
   };
 
-  // Điểm GVHD BM04 mẫu hợp lệ (thang 10, bước 0.5) để công thức 20% GVHD + 80% HĐ chạy ngay khi chấm bảo vệ
+  // Điểm GVHD BM04 mẫu hợp lệ (thang 10, bước 0.5) để công thức trung bình cộng (3 thành viên HĐ + 1 GVHD) chạy ngay khi chấm bảo vệ
   const sampleAdvisorScores = [8.5, 9.0, 8.0, 8.5, 9.0, 8.5, 9.5, 8.0];
 
   for (let i = 0; i < students.length; i += 1) {
@@ -878,7 +878,7 @@ async function runSeedDefenseCouncils12() {
       },
     });
 
-    // BM04 đã ký duyệt & có sẵn điểm GVHD (advisorScore) cho công thức 20% GVHD + 80% Hội đồng
+    // BM04 đã ký duyệt & có sẵn điểm GVHD (advisorScore) cho công thức trung bình cộng (3 thành viên HĐ + 1 GVHD)
     const advisorScore = sampleAdvisorScores[i % sampleAdvisorScores.length];
     const bm04SignedAt = vnDate('2026-12-18T14:00:00');
     const bm04Payload = {
@@ -1013,20 +1013,20 @@ async function runSeedDefenseCouncils12() {
         VaiTro: `${cDef.name} - ${m.roleInCouncil}${u.id === directorUser.id ? ' (+ GIAM_DOC_CHUONG_TRINH)' : ''}`,
         HoTen: u.fullName,
         Email: u.email,
-        MatKhau: 'lecturer123',
+        MatKhau: '123456',
       });
     }
   }
   console.table(keyAccounts);
 
-  console.log('\n[seed:defense12] === DANH SÁCH TOÀN BỘ GIẢNG VIÊN KHÁC (Mật khẩu: lecturer123) ===');
+  console.log('\n[seed:defense12] === DANH SÁCH TOÀN BỘ GIẢNG VIÊN KHÁC (Mật khẩu: 123456) ===');
   const councilMemberIds = new Set(councilDefinitions.flatMap((c) => c.members.map((m) => lecturerUsersByKey.get(m.key).id)));
   const otherLecturers = [...lecturerUsersByKey.values()]
     .filter((u) => !councilMemberIds.has(u.id))
     .map((u) => ({ MaGV: u.code, HoTen: u.fullName, Email: u.email }));
   console.table(otherLecturers);
 
-  console.log(`\n[seed:defense12] === MẪU TÀI KHOẢN SINH VIÊN (Tất cả ${students.length} SV: <MSSV>@student.tdmu.edu.vn / student123) ===`);
+  console.log(`\n[seed:defense12] === MẪU TÀI KHOẢN SINH VIÊN (Tất cả ${students.length} SV: <MSSV>@student.tdmu.edu.vn / 123456) ===`);
   console.table(
     students.slice(0, 6).map((sv) => ({
       MSSV: sv.mssv,

@@ -1351,6 +1351,7 @@ const getMilestoneRemindersPreview = async (req, res, next) => {
     try {
         const data = await getMilestoneReminderPreview({
             semesterId: req.query?.semesterId,
+            actorUser: req.user,
             db: prisma,
         });
         return res.json({
@@ -1381,6 +1382,7 @@ const postMilestoneBulkReminder = async (req, res, next) => {
             milestoneType,
             customMessage,
             actorId: req.user?.id,
+            actorUser: req.user,
             ipAddress: req.ip || null,
             db: prisma,
         });

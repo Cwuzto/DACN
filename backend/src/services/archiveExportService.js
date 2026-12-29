@@ -520,6 +520,19 @@ async function writeArchiveZipToStream({
                     };
                 }
 
+                const regMismatch = asset.registrationId != null && Number(asset.registrationId) !== Number(row.registrationId);
+                const ownerMismatch = asset.registrationId == null
+                    && asset.ownerUserId != null
+                    && row.student?.id != null
+                    && Number(asset.ownerUserId) !== Number(row.student.id);
+                if (asset.bucket === 'TAM' || asset.bucket === 'TEMP' || regMismatch || ownerMismatch) {
+                    return {
+                        docType,
+                        ok: false,
+                        reason: `Tài sản số (${source.assetId}) không thuộc hồ sơ sinh viên này`,
+                    };
+                }
+
                 const bucketName = mapEnumToBucket(asset.bucket);
                 const rawDownload = await storage.download({
                     bucket: bucketName,

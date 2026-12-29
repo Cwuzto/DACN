@@ -194,7 +194,7 @@ export default function PortalLecturersSection({
                                 const maxSlots = Number(lec.maxSlots) > 0 ? Number(lec.maxSlots) : 10;
                                 const mentoredCount = Math.min(
                                     maxSlots,
-                                    lec._count?.mentoredTopics ?? (lec.mentoredTopics?.length ?? 0),
+                                    lec.activeMentoredCount ?? lec._count?.mentoredTopics ?? (lec.mentoredTopics?.length ?? 0),
                                 );
                                 const remaining = Math.max(0, maxSlots - mentoredCount);
                                 const isFull = remaining === 0;

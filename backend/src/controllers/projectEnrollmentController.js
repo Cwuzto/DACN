@@ -94,11 +94,20 @@ const listStudentProjectEnrollments = async (req, res, next) => {
     }
 };
 
+const MAX_EXCEL_FILE_BYTES = 5 * 1024 * 1024;
+const MAX_IMPORT_ROWS = 2000;
+
 const bulkUpsertStudentProjectEnrollments = async (req, res, next) => {
     try {
         const { items } = req.body;
         if (!Array.isArray(items) || items.length === 0) {
             return res.status(400).json({ success: false, message: 'items phải là mảng không rỗng.' });
+        }
+        if (items.length > MAX_IMPORT_ROWS) {
+            return res.status(400).json({
+                success: false,
+                message: `Số lượng dòng vượt quá giới hạn tối đa ${MAX_IMPORT_ROWS} dòng mỗi lần xử lý.`,
+            });
         }
 
         const normalized = items.map((item) => ({
@@ -290,6 +299,34 @@ const deleteStudentProjectEnrollment = async (req, res, next) => {
             return res.status(400).json({ success: false, message: 'id không hợp lệ.' });
         }
 
+        const existing = await prisma.studentProjectEnrollment.findUnique({
+            where: { id },
+            include: { semester: { select: { id: true, status: true } } },
+        });
+        if (!existing) {
+            return res.status(404).json({ success: false, message: 'Không tìm thấy enrollment.' });
+        }
+        if (['COMPLETED', 'CLOSED'].includes(existing.semester?.status)) {
+            return res.status(409).json({
+                success: false,
+                message: 'Không thể xóa sinh viên khỏi đợt đồ án đã đóng hoặc hoàn tất.',
+            });
+        }
+        const activeReg = await prisma.topicRegistration.findFirst({
+            where: {
+                studentId: existing.studentId,
+                semesterId: existing.semesterId,
+                status: { notIn: ['DROPPED', 'WITHDRAWN', 'REJECTED'] },
+            },
+            select: { id: true },
+        });
+        if (activeReg) {
+            return res.status(409).json({
+                success: false,
+                message: 'Sinh viên đã có đăng ký đề tài hoạt động trong học kỳ này, không thể xóa enrollment.',
+            });
+        }
+
         await prisma.studentProjectEnrollment.delete({ where: { id } });
         res.json({ success: true, message: 'Đã xóa enrollment.' });
     } catch (error) {
@@ -321,6 +358,12 @@ const importEnrollmentsExcel = async (req, res, next) => {
 
         if (!Array.isArray(items) || items.length === 0) {
             return res.status(400).json({ success: false, message: 'Danh sách sinh viên import không được để trống.' });
+        }
+        if (items.length > MAX_IMPORT_ROWS) {
+            return res.status(400).json({
+                success: false,
+                message: `Số lượng dòng vượt quá giới hạn tối đa ${MAX_IMPORT_ROWS} dòng mỗi lần import.`,
+            });
         }
 
         const [semester, catalog] = await Promise.all([
@@ -682,6 +725,13 @@ const importEnrollmentsExcelFile = async (req, res, next) => {
             });
         }
 
+        if (req.file.size > MAX_EXCEL_FILE_BYTES) {
+            return res.status(400).json({
+                success: false,
+                message: 'Tệp Excel vượt quá dung lượng tối đa 5 MB.',
+            });
+        }
+
         const defaultSemesterId = parsePositiveInt(req.body?.semesterId);
         const defaultCatalogId = parsePositiveInt(req.body?.projectCatalogId);
         const dryRun = req.body?.dryRun === true || String(req.body?.dryRun || '').trim().toLowerCase() === 'true';
@@ -689,11 +739,13 @@ const importEnrollmentsExcelFile = async (req, res, next) => {
         let rawRows = [];
         try {
             const fileBuffer = await fs.promises.readFile(filePath);
-            rawRows = parseExcelBuffer(fileBuffer);
-        } catch (_parseErr) {
-            return res.status(400).json({
+            rawRows = parseExcelBuffer(fileBuffer, { maxRows: MAX_IMPORT_ROWS });
+        } catch (parseErr) {
+            return res.status(parseErr?.statusCode || 400).json({
                 success: false,
-                message: 'Không thể đọc tệp Excel. Vui lòng kiểm tra định dạng hoặc cấu trúc tệp.',
+                message: parseErr?.code === 'EXCEL_TOO_MANY_ROWS'
+                    ? parseErr.message
+                    : 'Không thể đọc tệp Excel. Vui lòng kiểm tra định dạng hoặc cấu trúc tệp.',
             });
         }
 

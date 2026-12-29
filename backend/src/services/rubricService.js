@@ -1024,6 +1024,30 @@ const lockRubricVersion = async (id, { semesterId, actorId } = {}) => {
         throw error;
     }
 
+    if (semester.status === 'COMPLETED' || semester.status === 'CLOSED') {
+        const error = new Error('Không thể khóa hoặc thay đổi Rubric cho học kỳ đã kết thúc/đóng.');
+        error.statusCode = 409;
+        throw error;
+    }
+
+    if (semester.lockedDefenseRubricVersionId && semester.lockedDefenseRubricVersionId !== rubric.id) {
+        const error = new Error('Học kỳ này đã khóa một phiên bản Rubric khác, không thể ghi đè.');
+        error.statusCode = 409;
+        throw error;
+    }
+
+    const semesterMemberScores = await prisma.defenseMemberScore.count({
+        where: { registration: { semesterId: targetSemesterId } },
+    });
+    const semesterResults = await prisma.defenseResult.count({
+        where: { registration: { semesterId: targetSemesterId } },
+    });
+    if ((semesterMemberScores + semesterResults) > 0 && semester.lockedDefenseRubricVersionId !== rubric.id) {
+        const error = new Error('Học kỳ đã phát sinh phiếu chấm hoặc kết quả bảo vệ, không thể đổi sang Rubric khác.');
+        error.statusCode = 409;
+        throw error;
+    }
+
     // Kiểm tra xem rubric này đã có phiếu chấm chưa
     const usedInMemberScores = await prisma.defenseMemberScore.count({
         where: { scoreRubricVersion: rubric.version },
@@ -1148,11 +1172,30 @@ const deleteRubricVersion = async (id) => {
     }
 
     if (rubric.isActive || rubric.status === 'ACTIVE') {
-        throw new Error('Không thể xóa phiên bản đang áp dụng chính thức (ACTIVE).');
+        const err = new Error('Không thể xóa phiên bản đang áp dụng chính thức (ACTIVE).');
+        err.statusCode = 409;
+        throw err;
+    }
+
+    if (rubric.lockedAt != null) {
+        const err = new Error('Không thể xóa phiên bản Rubric đã từng được khóa.');
+        err.statusCode = 409;
+        throw err;
+    }
+
+    const referencedBySemesterCount = await prisma.semester.count({
+        where: { lockedDefenseRubricVersionId: rubric.id },
+    });
+    if (referencedBySemesterCount > 0) {
+        const err = new Error('Không thể xóa phiên bản Rubric đang được học kỳ tham chiếu làm bộ tiêu chí khóa.');
+        err.statusCode = 409;
+        throw err;
     }
 
     if (rubric.isLockedByGrading) {
-        throw new Error(`Không thể xóa phiên bản đã có ${rubric.totalGradedSubmissions} hồ sơ chấm điểm liên kết.`);
+        const err = new Error(`Không thể xóa phiên bản đã có ${rubric.totalGradedSubmissions} hồ sơ chấm điểm liên kết.`);
+        err.statusCode = 409;
+        throw err;
     }
 
     await prisma.rubricVersion.delete({

@@ -42,6 +42,12 @@ export default function DefenseSummaryRecordModal({
     const councilMembers = council.members || [];
     const memberScores = registration.memberScores || [];
     const defenseResult = registration.defenseResult || {};
+    const minutes = defenseResult.defenseMinutes || registration.defenseMinutes || null;
+    const qaItems = Array.isArray(minutes?.qaItems) ? minutes.qaItems : [];
+    const councilComments = minutes?.councilComments || registration.comments || defenseResult.comments || '';
+    const revisionRequirements = minutes?.revisionRequirements || '';
+    const secretarySigned = Boolean(minutes?.secretaryConfirmedAt);
+    const chairmanSigned = Boolean(minutes?.chairApprovedAt);
 
     const isAbsent = registration.attendanceStatus === 'ABSENT' || defenseResult.attendanceStatus === 'ABSENT';
 
@@ -104,14 +110,14 @@ export default function DefenseSummaryRecordModal({
                 <div className="flex items-center gap-2">
                     <FileTextOutlined className="text-teal-700 text-lg" />
                     <span className="font-bold text-slate-800 text-base">
-                        Biên Bản Tổng Hợp Kết Quả Đánh Giá Bảo Vệ Khóa Luận Tốt Nghiệp (Mẫu BM05)
+                        Biên Bản Tổng Hợp Kết Quả Đánh Giá Bảo Vệ Khóa Luận Tốt Nghiệp
                     </span>
                 </div>
             )}
             footer={(
                 <div className="flex flex-wrap justify-between items-center gap-2 w-full">
                     <div className="text-xs text-slate-500 font-mono">
-                        Mã lưu trữ: BM05-{registration.registrationId || registration.id || '2026'}
+                        Mã hồ sơ: #{registration.registrationId || registration.id || '2026'}
                     </div>
                     <Space>
                         <Button onClick={onClose}>
@@ -123,7 +129,7 @@ export default function DefenseSummaryRecordModal({
                             onClick={handlePrint}
                             className="bg-teal-700 hover:bg-teal-800"
                         >
-                            In Biên Bản BM05
+                            In Biên Bản
                         </Button>
                     </Space>
                 </div>
@@ -131,6 +137,9 @@ export default function DefenseSummaryRecordModal({
         >
             <div className="simulated-bm05-container bg-slate-100 p-2 sm:p-6 rounded-lg max-h-[75vh] overflow-y-auto">
                 <style>{`
+                    .simulated-a4-bm05, .simulated-a4-bm05 * {
+                        font-family: 'Times New Roman', Times, serif !important;
+                    }
                     @media print {
                         body * {
                             visibility: hidden;
@@ -178,7 +187,7 @@ export default function DefenseSummaryRecordModal({
                             BIÊN BẢN TỔNG HỢP KẾT QUẢ ĐÁNH GIÁ ĐỒ ÁN / KHÓA LUẬN TỐT NGHIỆP
                         </h2>
                         <div className="italic text-xs text-slate-600">
-                            (Mẫu BM05 - Ban hành theo Quy chế Đào tạo & Quản lý Khóa luận Tốt nghiệp)
+                            (Ban hành theo Quy chế Đào tạo & Quản lý Khóa luận Tốt nghiệp)
                         </div>
                     </div>
 
@@ -299,17 +308,17 @@ export default function DefenseSummaryRecordModal({
                             {!isAbsent && (advisorScoreRaw !== null || councilAverageRaw !== null) && (
                                 <>
                                     <div className="flex justify-between items-center border-b border-slate-200 pb-1.5">
-                                        <span className="font-semibold text-slate-700">Điểm Giảng viên hướng dẫn trên Phiếu nhận xét (Trọng số 20%):</span>
+                                        <span className="font-semibold text-slate-700">Điểm Giảng viên hướng dẫn trên Phiếu nhận xét:</span>
                                         <span className="font-mono font-bold text-slate-900">{advisorScoreDisplay} / 10</span>
                                     </div>
                                     <div className="flex justify-between items-center border-b border-slate-200 pb-1.5">
-                                        <span className="font-semibold text-slate-700">Điểm trung bình Hội đồng bảo vệ (Trọng số 80%):</span>
+                                        <span className="font-semibold text-slate-700">Điểm trung bình Hội đồng bảo vệ:</span>
                                         <span className="font-mono font-bold text-slate-900">{councilAverageDisplay} / 10</span>
                                     </div>
                                 </>
                             )}
                             <div className="flex justify-between items-center border-b border-slate-200 pb-1.5">
-                                <span className="font-semibold text-slate-700">Điểm tổng hợp chưa làm tròn (20% GVHD + 80% Hội đồng):</span>
+                                <span className="font-semibold text-slate-700">Điểm tổng hợp chưa làm tròn (Trung bình cộng Hội đồng & GVHD):</span>
                                 <span className="font-mono font-bold text-slate-900">{isAbsent ? '—' : `${rawAverage} / 10`}</span>
                             </div>
                             <div className="flex justify-between items-center border-b border-slate-200 pb-1.5">
@@ -337,43 +346,88 @@ export default function DefenseSummaryRecordModal({
                         </div>
                     </div>
 
-                    {/* Section IV: Comments and Adjustments */}
+                    {/* Section IV: Q&A + Comments and Adjustments */}
+                    {qaItems.length > 0 && (
+                        <div className="mb-5">
+                            <div className="font-bold uppercase text-xs tracking-wider text-slate-800 mb-2 border-b border-slate-200 pb-1">
+                                IV. DIỄN BIẾN HỎI - ĐÁP CỦA HỘI ĐỒNG &amp; SINH VIÊN
+                            </div>
+                            <div className="space-y-2 text-xs">
+                                {qaItems.map((item, idx) => (
+                                    <div key={idx} className="border-l-2 border-teal-600/60 pl-3 py-1 bg-slate-50/70 rounded-r">
+                                        <p className="m-0">
+                                            <strong>Câu hỏi {idx + 1}{item.asker ? ` (${item.asker})` : ''}:</strong>{' '}
+                                            {item.question || '—'}
+                                        </p>
+                                        <p className="m-0 mt-0.5 text-slate-700">
+                                            <strong>Trả lời của sinh viên:</strong>{' '}
+                                            {item.answerSummary || '—'}
+                                        </p>
+                                    </div>
+                                ))}
+                            </div>
+                        </div>
+                    )}
+
                     <div className="mb-6">
                         <div className="font-bold uppercase text-xs tracking-wider text-slate-800 mb-2 border-b border-slate-200 pb-1">
-                            IV. Ý KIẾN NHẬN XÉT &amp; NỘI DUNG CẦN CHỈNH SỬA
+                            {qaItems.length > 0 ? 'V.' : 'IV.'} Ý KIẾN NHẬN XÉT &amp; NỘI DUNG CẦN CHỈNH SỬA
                         </div>
-                        <div className="text-xs text-slate-700 space-y-1 bg-white p-2.5 border border-slate-200 rounded min-h-[50px]">
-                            {registration.comments || defenseResult.comments ? (
-                                <p className="italic">{registration.comments || defenseResult.comments}</p>
+                        <div className="text-xs text-slate-700 space-y-2 bg-white p-2.5 border border-slate-200 rounded min-h-[50px]">
+                            {councilComments ? (
+                                <p className="italic whitespace-pre-line m-0">{councilComments}</p>
                             ) : (
-                                <p className="italic text-slate-500">
-                                    Hội đồng thống nhất sinh viên cần rà soát lại định dạng quyển báo cáo, bổ sung tài liệu tham khảo theo chuẩn học thuật và nộp hồ sơ lưu chiểu đúng thời hạn quy định.
+                                <p className="italic text-slate-500 m-0">
+                                    Chưa có nhận xét chung của Hội đồng trong biên bản.
                                 </p>
+                            )}
+                            {revisionRequirements && (
+                                <div className="pt-2 border-t border-slate-100">
+                                    <div className="font-semibold text-slate-800">Yêu cầu chỉnh sửa sau bảo vệ:</div>
+                                    <p className="whitespace-pre-line m-0 mt-0.5">{revisionRequirements}</p>
+                                    {minutes?.revisionWindowStart && minutes?.revisionWindowEnd && (
+                                        <div className="text-[11px] text-amber-800 font-medium mt-1">
+                                            Thời hạn thực hiện (7 ngày): từ 00:00 ngày {dayjs(minutes.revisionWindowStart).format('DD/MM/YYYY')} đến 23:59 ngày {dayjs(minutes.revisionWindowEnd).format('DD/MM/YYYY')}.
+                                        </div>
+                                    )}
+                                </div>
                             )}
                         </div>
                     </div>
 
-                    {/* Section V: Signatures */}
+                    {/* Section V/VI: Signatures */}
                     <div className="mb-4">
                         <div className="font-bold uppercase text-xs tracking-wider text-slate-800 mb-2 border-b border-slate-200 pb-1">
-                            V. KÝ TÊN XÁC NHẬN
+                            {qaItems.length > 0 ? 'VI.' : 'V.'} KÝ TÊN XÁC NHẬN
                         </div>
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 pt-4 text-xs text-center">
                         <div>
                             <div className="font-bold uppercase text-slate-800">THƯ KÝ HỘI ĐỒNG</div>
-                            <div className="italic text-[11px] text-slate-500 mb-12">(Ký và ghi rõ họ tên)</div>
-                            <div className="font-bold text-slate-900">{secretaryName}</div>
-                            <div className="text-[10px] text-emerald-700 font-sans mt-0.5 flex items-center justify-center gap-1">
-                                <SafetyCertificateOutlined /> Xác nhận biên bản số
-                            </div>
+                            <div className="italic text-[11px] text-slate-500 mb-10">(Ký và ghi rõ họ tên)</div>
+                            <div className="font-bold text-slate-900">{minutes?.secretaryConfirmedByName || secretaryName}</div>
+                            {secretarySigned ? (
+                                <div className="text-[10px] text-emerald-700 font-sans mt-0.5 flex items-center justify-center gap-1">
+                                    <SafetyCertificateOutlined /> Đã xác nhận ({dayjs(minutes.secretaryConfirmedAt).format('DD/MM/YYYY HH:mm')})
+                                </div>
+                            ) : (
+                                <div className="text-[10px] text-slate-400 font-sans mt-0.5 flex items-center justify-center gap-1">
+                                    <ClockCircleOutlined /> Chờ Thư ký ghi nhận
+                                </div>
+                            )}
                         </div>
                         <div>
                             <div className="font-bold uppercase text-slate-800">CHỦ TỊCH HỘI ĐỒNG</div>
-                            <div className="italic text-[11px] text-slate-500 mb-12">(Ký và ghi rõ họ tên)</div>
-                            <div className="font-bold text-slate-900">{chairName}</div>
-                            <div className="text-[10px] text-emerald-700 font-sans mt-0.5 flex items-center justify-center gap-1">
-                                <SafetyCertificateOutlined /> Xác thực chữ ký số
-                            </div>
+                            <div className="italic text-[11px] text-slate-500 mb-10">(Ký và ghi rõ họ tên)</div>
+                            <div className="font-bold text-slate-900">{minutes?.chairApprovedByName || chairName}</div>
+                            {chairmanSigned ? (
+                                <div className="text-[10px] text-emerald-700 font-sans mt-0.5 flex items-center justify-center gap-1">
+                                    <SafetyCertificateOutlined /> Đã ký duyệt ({dayjs(minutes.chairApprovedAt).format('DD/MM/YYYY HH:mm')})
+                                </div>
+                            ) : (
+                                <div className="text-[10px] text-slate-400 font-sans mt-0.5 flex items-center justify-center gap-1">
+                                    <ClockCircleOutlined /> Chờ Chủ tịch ký duyệt
+                                </div>
+                            )}
                         </div>
                     </div>
                 </div>

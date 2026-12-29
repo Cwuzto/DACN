@@ -271,11 +271,18 @@ const resolveUserCapabilities = async ({
  * @param {string|null} [scope.department]
  * @returns {Set<string>} Tập mã quyền canonical có hiệu lực
  */
-const getEffectivePermissions = (identity, { semesterId, department } = {}) => {
+const getEffectivePermissions = (identity, { semesterId, department, at } = {}) => {
     const effective = new Set(identity?.basePermissions || []);
+    const nowMs = (at instanceof Date ? at : new Date(at || Date.now())).getTime();
 
     if (identity?.activeDelegations && Array.isArray(identity.activeDelegations)) {
         for (const delegation of identity.activeDelegations) {
+            if (delegation.effectiveFrom && new Date(delegation.effectiveFrom).getTime() > nowMs) {
+                continue;
+            }
+            if (delegation.effectiveTo && new Date(delegation.effectiveTo).getTime() < nowMs) {
+                continue;
+            }
             // Kiểm tra semesterId
             if (delegation.semesterId !== null && delegation.semesterId !== undefined) {
                 if (

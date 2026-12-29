@@ -129,6 +129,13 @@ async function bm01Copilot(req, res, next) {
         message: 'registrationId và outlineContent (hoặc assetId/fileUrl) là bắt buộc.',
       });
     }
+    if (outlineContent && JSON.stringify(outlineContent).length > 32768) {
+      return res.status(400).json({
+        success: false,
+        error: 'INPUT_TOO_LONG',
+        message: 'Nội dung đề cương vượt quá giới hạn tối đa cho phép (32 KB).',
+      });
+    }
 
     const regId = Number(registrationId);
     let registration = null;
@@ -678,6 +685,13 @@ async function generateFeedback(req, res, next) {
     const normalizedContextType = String(contextType || 'BM01').trim().toUpperCase();
     let resolvedAssetId = typeof assetId === 'string' && assetId.trim() ? assetId.trim() : null;
     let resolvedFileUrl = typeof fileUrl === 'string' && fileUrl.trim() ? fileUrl.trim() : null;
+    if ((topicTitle && String(topicTitle).length > 500) || JSON.stringify({ notes, scores }).length > 16384) {
+      return res.status(400).json({
+        success: false,
+        error: 'INPUT_TOO_LONG',
+        message: 'Dữ liệu đầu vào vượt quá giới hạn độ dài cho phép.',
+      });
+    }
     let registration = null;
 
     if (registrationId && prisma.topicRegistration && typeof prisma.topicRegistration.findUnique === 'function') {
@@ -853,6 +867,13 @@ async function generateDefenseQuestions(req, res, next) {
     }
 
     const cleanTitle = topicTitle.trim();
+    if (cleanTitle.length > 500 || String(description || '').length > 5000 || String(technologies || '').length > 2000) {
+      return res.status(400).json({
+        success: false,
+        error: 'INPUT_TOO_LONG',
+        message: 'Độ dài tiêu đề, mô tả hoặc công nghệ vượt quá giới hạn cho phép.',
+      });
+    }
     let enrichedDesc = (description || '').trim();
     const cleanTech = (technologies || '').trim();
     const cleanMajor = (major || '').trim();

@@ -10,6 +10,25 @@ const archiveExportService = require('../services/archiveExportService');
 const { WorkflowTransitionError } = require('../services/registrationTransitionService');
 const { storedAssetService } = require('../services/storedAssetService');
 const { STORAGE_BUCKETS } = require('../config/storageConfig');
+
+const validateArchiveAssetUrls = async (urls, { registrationId, actorId }) => {
+    for (const candidateUrl of urls) {
+        if (!candidateUrl || typeof candidateUrl !== 'string') continue;
+        const match = candidateUrl.trim().match(/^\/api\/assets\/([a-zA-Z0-9-]+)\/download(?:\?|$|#)/i);
+        if (!match) continue;
+        const asset = await storedAssetService.assertAssetAccess({
+            assetId: match[1],
+            actorId,
+            expectedBucket: STORAGE_BUCKETS.ACADEMIC,
+        });
+        if (asset.registrationId != null && Number(asset.registrationId) !== Number(registrationId)) {
+            const err = new Error('Tài sản số không thuộc hồ sơ đăng ký này.');
+            err.statusCode = 403;
+            err.code = 'ASSET_REGISTRATION_MISMATCH';
+            throw err;
+        }
+    }
+};
 const { buildArchiveDeadlineSummary, computeDefenseTimeWindows } = require('../utils/defenseTimeWindowUtils');
 const { isSafeAttachmentUrl } = require('../utils/urlValidator');
 
@@ -325,6 +344,19 @@ const submitArchive = async (req, res, next) => {
                 success: false,
                 code: 'INVALID_DEMO_VIDEO_URL',
                 message: 'Link video demo không hợp lệ.',
+            });
+        }
+
+        try {
+            await validateArchiveAssetUrls(
+                [effectivePdfUrl, reportWordFileUrl, slideFileUrl, sourceCodeUrl, demoVideoUrl, bm03FileUrl, bm04FileUrl],
+                { registrationId, actorId: req.user.id },
+            );
+        } catch (err) {
+            return res.status(err.statusCode || 403).json({
+                success: false,
+                code: err.code || 'ASSET_ACCESS_DENIED',
+                message: err.message,
             });
         }
 
@@ -915,6 +947,19 @@ const submitPreDefenseArchive = async (req, res, next) => {
             }
         }
 
+        try {
+            await validateArchiveAssetUrls(
+                [reportFileUrl, reportPdfFileUrl, reportWordFileUrl, slideFileUrl, sourceCodeUrl, demoVideoUrl],
+                { registrationId: registration.id, actorId: req.user.id },
+            );
+        } catch (err) {
+            return res.status(err.statusCode || 403).json({
+                success: false,
+                code: err.code || 'ASSET_ACCESS_DENIED',
+                message: err.message,
+            });
+        }
+
         const isLegacyWord = Boolean(reportFileUrl && /\.(doc|docx)(\?.*)?$/i.test(reportFileUrl));
         const resolvedPdfUrl = reportPdfFileUrl || (!isLegacyWord ? reportFileUrl : null) || null;
         const resolvedPdfName = reportPdfFileName || (!isLegacyWord ? reportFileName : null) || null;
@@ -1168,6 +1213,15 @@ const uploadDocumentVersion = async (req, res, next) => {
                     success: false,
                     code: 'INVALID_FILE_URL',
                     message: 'Đường dẫn tệp không hợp lệ (chỉ chấp nhận URL HTTPS hoặc tài sản hệ thống).',
+                });
+            }
+            try {
+                await validateArchiveAssetUrls([trimmedUrl], { registrationId, actorId });
+            } catch (err) {
+                return res.status(err.statusCode || 403).json({
+                    success: false,
+                    code: err.code || 'ASSET_ACCESS_DENIED',
+                    message: err.message,
                 });
             }
             finalFileUrl = trimmedUrl;
@@ -1447,7 +1501,9 @@ const reopenArchiveWindow = async (req, res, next) => {
 // 11. GVHD duyệt chuyên môn/nội dung lưu chiểu (Tầng 1)
 const mentorReviewArchive = async (req, res, next) => {
     try {
-        const archiveId = parsePositiveInt(req.params.id) || parsePositiveInt(req.params.archiveId) || parsePositiveInt(req.params.registrationId) || parsePositiveInt(req.body.archiveId) || parsePositiveInt(req.body.registrationId);
+        const explicitArchiveId = parsePositiveInt(req.params.id) || parsePositiveInt(req.params.archiveId) || parsePositiveInt(req.body.archiveId);
+        const explicitRegistrationId = parsePositiveInt(req.params.registrationId) || (!explicitArchiveId ? parsePositiveInt(req.body.registrationId) : null);
+        const archiveId = explicitArchiveId || explicitRegistrationId;
         if (!archiveId) {
             return res.status(400).json({ success: false, code: 'INVALID_ARCHIVE_ID', message: 'archiveId không hợp lệ.' });
         }
@@ -1455,6 +1511,7 @@ const mentorReviewArchive = async (req, res, next) => {
         const { status, notes, versionFeedbacks, idempotencyKey } = req.body;
         const result = await archivalWorkflowService.reviewArchiveByMentor({
             archiveId,
+            lookupByRegistrationId: Boolean(explicitRegistrationId && !explicitArchiveId),
             mentorId: req.user.id,
             status,
             notes,
@@ -1491,7 +1548,9 @@ const mentorReviewArchive = async (req, res, next) => {
 // 12. Thư ký duyệt thủ tục/thành phần hồ sơ lưu chiểu (Tầng 2)
 const academicAffairsReviewArchive = async (req, res, next) => {
     try {
-        const archiveId = parsePositiveInt(req.params.id) || parsePositiveInt(req.params.archiveId) || parsePositiveInt(req.params.registrationId) || parsePositiveInt(req.body.archiveId) || parsePositiveInt(req.body.registrationId);
+        const explicitArchiveId = parsePositiveInt(req.params.id) || parsePositiveInt(req.params.archiveId) || parsePositiveInt(req.body.archiveId);
+        const explicitRegistrationId = parsePositiveInt(req.params.registrationId) || (!explicitArchiveId ? parsePositiveInt(req.body.registrationId) : null);
+        const archiveId = explicitArchiveId || explicitRegistrationId;
         if (!archiveId) {
             return res.status(400).json({ success: false, code: 'INVALID_ARCHIVE_ID', message: 'archiveId không hợp lệ.' });
         }
@@ -1499,6 +1558,7 @@ const academicAffairsReviewArchive = async (req, res, next) => {
         const { status, notes, versionFeedbacks, idempotencyKey } = req.body;
         const result = await archivalWorkflowService.reviewArchiveByAcademicAffairs({
             archiveId,
+            lookupByRegistrationId: Boolean(explicitRegistrationId && !explicitArchiveId),
             reviewerId: req.user.id,
             status,
             notes,
@@ -1535,7 +1595,9 @@ const academicAffairsReviewArchive = async (req, res, next) => {
 // 13. Giám đốc chương trình ký Giấy xác nhận hoàn thành đồ án
 const signClearanceCertificate = async (req, res, next) => {
     try {
-        const archiveId = parsePositiveInt(req.params.id) || parsePositiveInt(req.params.archiveId) || parsePositiveInt(req.params.registrationId) || parsePositiveInt(req.body.archiveId) || parsePositiveInt(req.body.registrationId);
+        const explicitArchiveId = parsePositiveInt(req.params.id) || parsePositiveInt(req.params.archiveId) || parsePositiveInt(req.body.archiveId);
+        const explicitRegistrationId = parsePositiveInt(req.params.registrationId) || (!explicitArchiveId ? parsePositiveInt(req.body.registrationId) : null);
+        const archiveId = explicitArchiveId || explicitRegistrationId;
         if (!archiveId) {
             return res.status(400).json({ success: false, code: 'INVALID_ARCHIVE_ID', message: 'archiveId không hợp lệ.' });
         }
@@ -1543,6 +1605,7 @@ const signClearanceCertificate = async (req, res, next) => {
         const { expectedPayloadHash, idempotencyKey } = req.body || {};
         const result = await archivalWorkflowService.signClearanceCertificateByInstituteDirector({
             archiveId,
+            lookupByRegistrationId: Boolean(explicitRegistrationId && !explicitArchiveId),
             directorUser: req.user,
             expectedPayloadHash,
             idempotencyKey,

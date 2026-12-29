@@ -287,6 +287,26 @@ const createTopic = async (req, res, next) => {
         let finalMentorId;
 
         if (role === 'LECTURER') {
+            const now = new Date();
+            const hasWindow = semester.startDate && semester.registrationDeadline;
+            const start = hasWindow ? new Date(semester.startDate) : null;
+            const deadline = hasWindow ? new Date(semester.registrationDeadline) : null;
+            const inWindow = hasWindow
+                && !Number.isNaN(start.getTime())
+                && !Number.isNaN(deadline.getTime())
+                && now >= start
+                && now < deadline;
+            const isRegistrationPhase = semester.status !== 'COMPLETED'
+                && (hasWindow ? inWindow : (!semester.status || semester.status === 'REGISTRATION'));
+
+            if (!isRegistrationPhase) {
+                return res.status(400).json({
+                    success: false,
+                    code: 'NOT_IN_REGISTRATION_PHASE',
+                    message: 'Chỉ được đề xuất đề tài mới trong giai đoạn đăng ký của đợt đồ án.',
+                });
+            }
+
             topicStatus = status === 'DRAFT' ? 'DRAFT' : 'APPROVED';
             finalMentorId = userId;
         } else if (role === 'STUDENT') {

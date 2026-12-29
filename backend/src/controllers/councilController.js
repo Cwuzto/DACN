@@ -22,6 +22,8 @@ const {
 } = require('../services/councilNotificationHelper');
 const { hasAnyCapability } = require('../auth/capabilityResolver');
 const { PERMISSIONS } = require('../constants/permissions');
+const { ADVISOR_SCORE_WEIGHT, COUNCIL_SCORE_WEIGHT } = require('../utils/defenseScoreFormula');
+const { isSafeAttachmentUrl } = require('../utils/urlValidator');
 
 const splitConfirmedStudentsIntoShifts = (registrationIds = []) => {
     if (!Array.isArray(registrationIds)) return [];
@@ -259,6 +261,17 @@ const isDefenseCouncilFinished = (council, now = new Date()) => {
     return false;
 };
 
+const hasPublishedOutlineResultBatch = async (db, councilId) => {
+    if (!councilId || typeof db?.councilResultBatch?.findFirst !== 'function') {
+        return false;
+    }
+    const published = await db.councilResultBatch.findFirst({
+        where: { councilId: Number(councilId), status: 'PUBLISHED' },
+        select: { id: true },
+    });
+    return Boolean(published);
+};
+
 const getAllCouncils = async (req, res, next) => {
     try {
         const { semesterId, councilType, forGrading } = req.query;
@@ -308,6 +321,14 @@ const getAllCouncils = async (req, res, next) => {
             resultBatches: {
                 orderBy: { versionNumber: 'desc' },
                 take: 1,
+            },
+            meetingMinutes: {
+                select: {
+                    id: true,
+                    secretaryConfirmedAt: true,
+                    chairApprovedAt: true,
+                    updatedAt: true,
+                },
             },
             _count: {
                 select: { registrations: true, outlineRegistrations: true, defenseRegistrations: true },
@@ -376,6 +397,10 @@ const getAllCouncils = async (req, res, next) => {
             const base = {
                 ...c,
                 myRole: myMember?.roleInCouncil || null,
+                isOutlineFinalized: Boolean(
+                    c.councilType === 'OUTLINE_REVIEW'
+                    && (c.resultBatches || []).some((b) => b.status === 'PUBLISHED')
+                ),
                 _count: {
                     ...c._count,
                     registrations: studentCount,
@@ -393,8 +418,8 @@ const getAllCouncils = async (req, res, next) => {
                     isScoreBookLocked: Boolean(reg.defenseResult?.scoreLocked || reg.isScoreBookLocked),
                     advisorScore: reg.defenseResult?.advisorScoreSnapshot ?? reg.bm04Evaluation?.advisorScore ?? null,
                     councilAverageScore: reg.defenseResult?.councilAverageScore ?? null,
-                    advisorWeight: reg.defenseResult?.advisorWeight ?? 0.2,
-                    councilWeight: reg.defenseResult?.councilWeight ?? 0.8,
+                    advisorWeight: reg.defenseResult?.advisorWeight ?? ADVISOR_SCORE_WEIGHT,
+                    councilWeight: reg.defenseResult?.councilWeight ?? COUNCIL_SCORE_WEIGHT,
                     lockedScoreCount: (reg.memberScores || []).filter((m) => m.scoreLocked || m.isLocked).length,
                     totalScorers: activeScorerCount,
                 }));
@@ -520,6 +545,10 @@ const getCouncilById = async (req, res, next) => {
             data: {
                 ...council,
                 myRole: myMember?.roleInCouncil || null,
+                isOutlineFinalized: Boolean(
+                    council.councilType === 'OUTLINE_REVIEW'
+                    && (council.resultBatches || []).some((b) => b.status === 'PUBLISHED')
+                ),
                 registrations: enrichedRegistrations,
             },
         });
@@ -738,6 +767,14 @@ const updateCouncil = async (req, res, next) => {
             });
         }
 
+        if (existing.councilType === 'OUTLINE_REVIEW' && await hasPublishedOutlineResultBatch(prisma, existing.id)) {
+            return res.status(409).json({
+                success: false,
+                code: 'OUTLINE_COUNCIL_ALREADY_FINALIZED',
+                message: 'Hội đồng xét duyệt đề cương đã hoàn tất công bố kết quả, không thể chỉnh sửa thông tin hoặc thành viên.',
+            });
+        }
+
         const defenseDateValue = defenseDate !== undefined
             ? (defenseDate ? new Date(defenseDate) : null)
             : existing.defenseDate;
@@ -746,6 +783,13 @@ const updateCouncil = async (req, res, next) => {
         const normalizedMeetingLink = rawMeetingLink !== undefined
             ? (rawMeetingLink ? String(rawMeetingLink).trim() : null)
             : existing.meetingUrl;
+        if (normalizedMeetingLink && !isSafeAttachmentUrl(normalizedMeetingLink)) {
+            return res.status(400).json({
+                success: false,
+                code: 'INVALID_MEETING_URL',
+                message: 'Đường dẫn phòng họp trực tuyến không hợp lệ (chỉ chấp nhận URL http/https).',
+            });
+        }
 
         const normalizeCouncilMeetingMode = (mode) => {
             if (!mode) return null;
@@ -1036,6 +1080,12 @@ const assignRegistrationsToCouncil = async (req, res, next) => {
                 throw err;
             }
 
+            if (council.councilType === 'OUTLINE_REVIEW' && await hasPublishedOutlineResultBatch(tx, council.id)) {
+                const err = createHttpError(409, 'Hội đồng xét duyệt đề cương đã hoàn tất công bố kết quả, không thể gán thêm sinh viên.');
+                err.code = 'OUTLINE_COUNCIL_ALREADY_FINALIZED';
+                throw err;
+            }
+
             validateCouncilComposition(council.members, { allowFourthScoringMember: council.allowFourthScoringMember });
 
             const currentStudentCount = council.councilType === 'OUTLINE_REVIEW'
@@ -1248,6 +1298,13 @@ const removeRegistrationFromCouncil = async (req, res, next) => {
                 });
             }
         } else if (council.councilType === 'OUTLINE_REVIEW') {
+            if (await hasPublishedOutlineResultBatch(prisma, councilId)) {
+                return res.status(409).json({
+                    success: false,
+                    code: 'OUTLINE_COUNCIL_ALREADY_FINALIZED',
+                    message: 'Hội đồng xét duyệt đề cương đã hoàn tất công bố kết quả, không thể gỡ sinh viên.',
+                });
+            }
             const hasOutlineEvaluation = (targetReg.bm01Evaluations || []).some(
                 (ev) => ev.councilId === councilId
             );
@@ -1338,6 +1395,14 @@ const deleteCouncil = async (req, res, next) => {
                 success: false,
                 code: 'COUNCIL_SCHEDULE_ALREADY_PUBLISHED',
                 message: 'Không thể xóa hội đồng đã công bố lịch bảo vệ chính thức.',
+            });
+        }
+
+        if (existing.councilType === 'OUTLINE_REVIEW' && await hasPublishedOutlineResultBatch(prisma, existing.id)) {
+            return res.status(409).json({
+                success: false,
+                code: 'OUTLINE_COUNCIL_ALREADY_FINALIZED',
+                message: 'Hội đồng xét duyệt đề cương đã hoàn tất công bố kết quả, không thể xóa.',
             });
         }
 
@@ -2292,6 +2357,18 @@ const replaceDefenseCouncilMember = async (req, res, next) => {
             });
         }
 
+        const newLecturerUser = await prisma.user.findFirst({
+            where: { id: newLecId, role: 'LECTURER', isActive: true },
+            select: { id: true, fullName: true },
+        });
+        if (!newLecturerUser) {
+            return res.status(400).json({
+                success: false,
+                code: 'INVALID_REPLACEMENT_LECTURER',
+                message: 'Giảng viên thay thế phải là tài khoản Giảng viên đang hoạt động.',
+            });
+        }
+
         const council = await prisma.council.findUnique({
             where: { id: councilId },
             include: {
@@ -2327,7 +2404,7 @@ const replaceDefenseCouncilMember = async (req, res, next) => {
 
         const registrationsInCouncil = await prisma.topicRegistration.findMany({
             where: {
-                OR: [{ defenseCouncilId: councilId }, { councilId: councilId }],
+                OR: [{ defenseCouncilId: councilId }, { councilId: councilId }, { outlineCouncilId: councilId }],
             },
             include: {
                 topic: { select: { mentorId: true, title: true } },

@@ -267,6 +267,45 @@ describe('Academic AI Assistant Suite - Adapter Core & Local Embeddings (Task 1)
       expect(result.improvements.length).toBeGreaterThan(0);
     });
 
+    it('should parse ratio-formatted defense scores accurately and avoid duplicate notes', () => {
+      const lowScoreResult = localFallbackProvider.generateAcademicFeedback({
+        contextType: 'DEFENSE',
+        topicTitle: 'Hệ thống quản lý kho thông minh',
+        studentName: 'Nguyễn Văn E',
+        scores: {
+          'Nội dung khoa học': '1.5/4',
+          'Thuyết trình': '1.0/2',
+          'Tổng điểm': '4.5/10',
+          'Xếp loại': 'Trung bình yếu',
+        },
+        notes: '',
+      });
+      expect(lowScoreResult.feedback).toContain('Hệ thống quản lý kho thông minh');
+      expect(lowScoreResult.feedback).toMatch(/trung bình/i);
+
+      const highScoreResult = localFallbackProvider.generateAcademicFeedback({
+        contextType: 'DEFENSE',
+        topicTitle: 'Hệ thống quản lý kho thông minh',
+        studentName: 'Nguyễn Văn E',
+        scores: {
+          'Nội dung khoa học': '3.8/4',
+          'Tổng điểm': '9.2/10',
+          'Xếp loại': 'Xuất sắc',
+        },
+        notes: '',
+      });
+      expect(highScoreResult.feedback).toMatch(/rất thành công/i);
+
+      const regenerated = localFallbackProvider.generateAcademicFeedback({
+        contextType: 'DEFENSE',
+        topicTitle: 'Hệ thống quản lý kho thông minh',
+        studentName: 'Nguyễn Văn E',
+        scores: { 'Tổng điểm': '9.2/10' },
+        notes: highScoreResult.feedback,
+      });
+      expect(regenerated.feedback).not.toContain('Ghi chú bổ sung:');
+    });
+
     it('should generate exactly 3 tiered defense questions based on topic and technologies', () => {
       const payload = {
         topicTitle: 'Xây dựng ứng dụng microservices với Docker và Kubernetes',

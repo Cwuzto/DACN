@@ -1062,7 +1062,7 @@
     }
     textarea.form-control {
       min-height: 80px;
-      resize: vertical;
+      resize: none;
     }
 
     /* TOAST */

@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 720" lang="vi" data-pptx-page-role="content" font-family="Segoe UI, sans-serif">
+  <rect id="bg" data-pptx-role="background" x="0" y="0" width="1280" height="720" fill="#FFFFFF"/>
+  <rect id="top-accent" data-pptx-role="decoration" x="0" y="0" width="1280" height="5" fill="#0F294A"/>
+
+  <g id="header" data-pptx-bounds="64 36 1152 84">
+    <text x="64" y="54" font-size="14" font-weight="bold" fill="#1D4ED8" letter-spacing="1.2">05 / TRIỂN KHAI THEO VAI TRÒ</text>
+    <text x="64" y="94" font-size="32" font-weight="bold" fill="#0F294A">Không gian làm việc chuyên biệt cho từng tác nhân</text>
+    <line x1="64" y1="112" x2="1216" y2="112" stroke="#E2E8F0" stroke-width="1.5"/>
+  </g>
+
+  <g id="role-student" data-pptx-bounds="64 138 368 510">
+    <rect x="64" y="138" width="368" height="510" rx="8" fill="#F8FAFC" stroke="#CBD5E1" stroke-width="1"/>
+    <rect x="64" y="138" width="368" height="44" rx="8" fill="#0F294A"/>
+    <text x="248" y="166" font-size="18" font-weight="bold" fill="#FFFFFF" text-anchor="middle">1. Sinh viên (WorkHub)</text>
+    <image href="../images/4_04_student_workhub.png" x="78" y="196" width="340" height="240" preserveAspectRatio="xMidYMid meet"/>
+    <line x1="84" y1="452" x2="412" y2="452" stroke="#E2E8F0" stroke-width="1"/>
+    <text x="84" y="484" font-size="17" font-weight="bold" fill="#0F294A">Lộ trình 6 mốc trực quan</text>
+    <text x="84" y="514" font-size="16" fill="#334155">• Đăng ký đề tài, nộp BM01–BM02.<tspan x="84" dy="24">• Ký xác nhận nhật ký BM03 (48h).</tspan><tspan x="84" dy="24">• Nộp 4 tệp lưu chiểu &amp; nhận XNHT.</tspan></text>
+  </g>
+
+  <g id="role-lecturer" data-pptx-bounds="456 138 368 510">
+    <rect x="456" y="138" width="368" height="510" rx="8" fill="#F8FAFC" stroke="#CBD5E1" stroke-width="1"/>
+    <rect x="456" y="138" width="368" height="44" rx="8" fill="#1D4ED8"/>
+    <text x="640" y="166" font-size="18" font-weight="bold" fill="#FFFFFF" text-anchor="middle">2. Giảng viên &amp; GĐCT</text>
+    <image href="../images/4_11_institute_operations.png" x="470" y="196" width="340" height="240" preserveAspectRatio="xMidYMid meet"/>
+    <line x1="476" y1="452" x2="804" y2="452" stroke="#E2E8F0" stroke-width="1"/>
+    <text x="476" y="484" font-size="17" font-weight="bold" fill="#0F294A">Điều hành &amp; Hướng dẫn</text>
+    <text x="476" y="514" font-size="16" fill="#334155">• Radar tải GVHD theo 2 bộ môn.<tspan x="476" dy="24">• Thẩm định dừng BM03 &amp; duyệt BM04.</tspan><tspan x="476" dy="24">• Chấm điểm độc lập tại Hội đồng.</tspan></text>
+  </g>
+
+  <g id="role-admin" data-pptx-bounds="848 138 368 510">
+    <rect x="848" y="138" width="368" height="510" rx="8" fill="#F8FAFC" stroke="#CBD5E1" stroke-width="1"/>
+    <rect x="848" y="138" width="368" height="44" rx="8" fill="#0F766E"/>
+    <text x="1032" y="166" font-size="18" font-weight="bold" fill="#FFFFFF" text-anchor="middle">3. Thư ký &amp; Quản trị</text>
+    <image href="../images/4_16_admin_defense_council.png" x="862" y="196" width="340" height="240" preserveAspectRatio="xMidYMid meet"/>
+    <line x1="868" y1="452" x2="1196" y2="452" stroke="#E2E8F0" stroke-width="1"/>
+    <text x="868" y="484" font-size="17" font-weight="bold" fill="#0F294A">Hội đồng &amp; Hành chính</text>
+    <text x="868" y="514" font-size="16" fill="#334155">• Lập HĐ bảo vệ chặn trùng GVHD.<tspan x="868" dy="24">• Xuất Excel danh sách &amp; mẫu in A4.</tspan><tspan x="868" dy="24">• Nhắc nộp 5 mốc &amp; duyệt lưu chiểu.</tspan></text>
+  </g>
+
+  <text id="footer-left" data-pptx-role="footer" x="64" y="692" font-size="13" fill="#64748B">Viện Công nghệ Số — Trường Đại học Thủ Dầu Một</text>
+  <text id="footer-right" data-pptx-role="page-number" x="1216" y="692" font-size="13" font-weight="bold" fill="#0F294A" text-anchor="end">06 / 09</text>
+</svg>

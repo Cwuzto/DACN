@@ -1,0 +1,839 @@
+{
+  "schema": "ppt-master.svg-quality-report.v1",
+  "stage": "final",
+  "canonical_authoring": true,
+  "target": "D:\\DACN\\filebaocao\\projects\\baove_datn_totnghiep_20261230",
+  "source_fingerprint": {
+    "algorithm": "sha256",
+    "digest": "7dc7ae5e0d74ce0dbf8373aa4427d7e6df7dca3819a475adf23a8df01743b3de",
+    "file_count": 7,
+    "files": [
+      {
+        "file": "01_problem_statement.svg",
+        "sha256": "530d542485a1bccd91e2c0a5f94486158c827a2eabfc355fdbe681af8567f5a4"
+      },
+      {
+        "file": "02_solution_workflow.svg",
+        "sha256": "22a7dce1892e164801aa37e75cfc22b11ade57d1e16f3f87a238ea5c5a5f50a4"
+      },
+      {
+        "file": "03_architecture_tech.svg",
+        "sha256": "42cd0cb92cb359a0a682c75a944c4f25b1387ed23978ae3b5dfc4169e7bef82b"
+      },
+      {
+        "file": "04_product_student_lecturer.svg",
+        "sha256": "f924641b1730dcd7f3594a28e364555e914be52b49536747119141e7c0ceb462"
+      },
+      {
+        "file": "05_product_admin_ai.svg",
+        "sha256": "8866ccfdaf8ae55012a42fd3f952b973824d3e9ca452bc6b2f10232d439107bb"
+      },
+      {
+        "file": "06_results_roadmap.svg",
+        "sha256": "c9f00492db61abe080b0b6334a400f1682cd703602692515089b4b4862442a96"
+      },
+      {
+        "file": "07_live_demo.svg",
+        "sha256": "78dc48c85f350408773e3a970a238dc61bc83547ee6546aaa9c1b6c157758b11"
+      }
+    ]
+  },
+  "summary": {
+    "total": 7,
+    "passed": 6,
+    "warnings": 1,
+    "errors": 0,
+    "file_errors": 0,
+    "file_warnings": 1,
+    "project_errors": 0,
+    "project_warnings": 0
+  },
+  "issue_types": {},
+  "categories": {
+    "blocking": {
+      "count": 0,
+      "issues": []
+    },
+    "introduced": {
+      "count": 1,
+      "issues": [
+        {
+          "file": "02_solution_workflow.svg",
+          "message": "Noncanonical compact authoring: Authoring SVG contains noncanonical or redundant inherited style declarations (6 change(s)); examples (group:attr None -> value hoists the shared value onto that group; child:attr value -> None drops the copy the child now inherits): stage-connector:stroke-width None -> '2.5'; line[38]:stroke-width '2.5' -> None; line[39]:stroke-width '2.5' -> None (advisory). Rerun this checker with --fix-mechanical to compact safe inherited styles."
+        }
+      ]
+    },
+    "inherited": {
+      "count": 0,
+      "issues": []
+    },
+    "source-import": {
+      "count": 0,
+      "summary": {
+        "warning_count": 0,
+        "by_code": {}
+      }
+    }
+  },
+  "drift": {
+    "colors": {},
+    "fonts": {},
+    "sizes": {}
+  },
+  "carrier_receipt": {
+    "scope": "informational-not-a-quota",
+    "pages": 7,
+    "totals": {
+      "text_elements": 131,
+      "image_placements": 6,
+      "shaped_clips": 0,
+      "nested_crops": 0,
+      "icons": 14,
+      "svg_geometry_elements": 122,
+      "preset_shapes": 0,
+      "expressive_preset_shapes": 0,
+      "page_frame_elements": 28,
+      "marker_uses": 5,
+      "inline_emphasis_runs": 0,
+      "gradient_uses": 0,
+      "filter_uses": 0,
+      "text_effects": 0
+    },
+    "pages_with": {
+      "images": 4,
+      "shaped_clips": 0,
+      "icons": 5,
+      "presets": 0,
+      "expressive_presets": 0,
+      "charts": 0,
+      "tables": 0,
+      "formulas": 0,
+      "inline_emphasis_runs": 0,
+      "gradient_uses": 0,
+      "filter_uses": 0,
+      "text_effects": 0
+    },
+    "framing": {
+      "pages": 7,
+      "content_pages": 7,
+      "shared_top_header_pages": 7,
+      "non_rect_visual_pages": 1,
+      "content_panels": 40,
+      "content_per_slide": 5.71,
+      "stroked_panels": 30,
+      "stroked_per_slide": 4.29,
+      "repeated_panel_groups": 4,
+      "repeated_panel_pages": [
+        "01_problem_statement.svg",
+        "02_solution_workflow.svg",
+        "03_architecture_tech.svg",
+        "07_live_demo.svg"
+      ],
+      "nested_panels": 9,
+      "ordinary_text_count": 131,
+      "enclosed_text_count": 102,
+      "enclosed_text_pct": 77.9,
+      "shared_rules": 14,
+      "edge_bleed_photos": 0,
+      "functional_frames": 0
+    },
+    "relationship_pages": null,
+    "relationship_none_pages": null,
+    "relationship_unparsed_pages": null,
+    "geometry_elements": {
+      "circle": 0,
+      "ellipse": 0,
+      "line": 27,
+      "path": 1,
+      "polygon": 0,
+      "polyline": 0,
+      "rect": 94
+    },
+    "preset_names": {},
+    "expressive_preset_names": {},
+    "native_objects": {
+      "chart": 0,
+      "formula_block": 0,
+      "formula_inline": 0,
+      "other": 0,
+      "table": 0
+    },
+    "image_fit_modes": {
+      "meet": 6,
+      "slice": 0,
+      "none": 0
+    },
+    "image_page_max_frame_share_range": [
+      0.1891,
+      0.2591
+    ]
+  },
+  "typography": {
+    "total_visible_chars": 4027,
+    "p10_pt": 11.2,
+    "p50_pt": 14.2,
+    "p90_pt": 15.8,
+    "pct_below_11pt": 0.0,
+    "pct_below_12pt": 11.7,
+    "smallest_slides": [
+      {
+        "slide": "04_product_student_lecturer.svg",
+        "visible_chars": 403,
+        "p50_pt": 13.5,
+        "pct_below_11pt": 0.0
+      },
+      {
+        "slide": "05_product_admin_ai.svg",
+        "visible_chars": 404,
+        "p50_pt": 13.5,
+        "pct_below_11pt": 0.0
+      },
+      {
+        "slide": "01_problem_statement.svg",
+        "visible_chars": 696,
+        "p50_pt": 14.2,
+        "pct_below_11pt": 0.0
+      }
+    ],
+    "densest_slides": [
+      {
+        "slide": "02_solution_workflow.svg",
+        "visible_chars": 796,
+        "p50_pt": 14.2
+      },
+      {
+        "slide": "06_results_roadmap.svg",
+        "visible_chars": 792,
+        "p50_pt": 14.6
+      },
+      {
+        "slide": "01_problem_statement.svg",
+        "visible_chars": 696,
+        "p50_pt": 14.2
+      }
+    ],
+    "by_category": {
+      "footer_source": {
+        "pct_chars": 8.0,
+        "p50_pt": 11.2
+      },
+      "body": {
+        "pct_chars": 92.0,
+        "p50_pt": 14.2
+      }
+    }
+  },
+  "font_usage": [
+    {
+      "family": "Segoe UI",
+      "language": "vi",
+      "slots": [
+        "latin"
+      ],
+      "digits": true
+    }
+  ],
+  "project_issues": {
+    "template": [],
+    "animation": [],
+    "illustration": [],
+    "communication_trace": [],
+    "pptx_structure": [],
+    "visual_craft": []
+  },
+  "diagnostics": [
+    {
+      "page": "02_solution_workflow.svg",
+      "severity": "warning",
+      "message": "Noncanonical compact authoring: Authoring SVG contains noncanonical or redundant inherited style declarations (6 change(s)); examples (group:attr None -> value hoists the shared value onto that group; child:attr value -> None drops the copy the child now inherits): stage-connector:stroke-width None -> '2.5'; line[38]:stroke-width '2.5' -> None; line[39]:stroke-width '2.5' -> None (advisory). Rerun this checker with --fix-mechanical to compact safe inherited styles.",
+      "rule": "redundant_inherited_styles",
+      "repair_kind": "mechanical_auto",
+      "fix_hint": "Rerun this checker with --fix-mechanical to compact safe inherited styles.",
+      "metrics": {},
+      "element_id": null,
+      "group_id": null
+    }
+  ],
+  "files": [
+    {
+      "file": "01_problem_statement.svg",
+      "path": "D:\\DACN\\filebaocao\\projects\\baove_datn_totnghiep_20261230\\svg_output\\01_problem_statement.svg",
+      "exists": true,
+      "errors": [],
+      "warnings": [],
+      "info": {
+        "viewbox": "0 0 1280 720",
+        "carrier_receipt": {
+          "text_elements": 33,
+          "images": {
+            "placements": 0,
+            "shaped_clips": 0,
+            "nested_crops": 0,
+            "fit_modes": {
+              "meet": 0,
+              "slice": 0,
+              "none": 0
+            },
+            "files": [],
+            "max_frame_share": 0.0
+          },
+          "icons": 4,
+          "effects": {
+            "inline_emphasis_runs": 0,
+            "gradient_uses": 0,
+            "filter_uses": 0,
+            "text_effects": 0
+          },
+          "framing": {
+            "page_role": "content",
+            "top_header_y": 84.0,
+            "non_rect_visual": false,
+            "content_panels": 6,
+            "stroked_panels": 5,
+            "repeated_panel_groups": 1,
+            "nested_panels": 1,
+            "ordinary_text_count": 33,
+            "enclosed_text_count": 28,
+            "enclosed_text_pct": 84.8,
+            "shared_rules": 2,
+            "edge_bleed_photos": 0,
+            "functional_frames": 0
+          },
+          "geometry": {
+            "svg_elements": {
+              "rect": 17,
+              "circle": 0,
+              "ellipse": 0,
+              "line": 5,
+              "polyline": 0,
+              "polygon": 0,
+              "path": 0
+            },
+            "preset_shapes": 0,
+            "preset_names": {},
+            "page_frame_elements": 4,
+            "marker_uses": {
+              "start": 0,
+              "mid": 0,
+              "end": 0
+            }
+          },
+          "native_objects": {
+            "chart": 0,
+            "table": 0,
+            "formula_block": 0,
+            "formula_inline": 0,
+            "other": 0
+          }
+        },
+        "fonts": [
+          "Segoe UI"
+        ],
+        "text_elements": 33,
+        "tspan_elements": 4
+      },
+      "passed": true,
+      "source_sha256": "530d542485a1bccd91e2c0a5f94486158c827a2eabfc355fdbe681af8567f5a4"
+    },
+    {
+      "file": "02_solution_workflow.svg",
+      "path": "D:\\DACN\\filebaocao\\projects\\baove_datn_totnghiep_20261230\\svg_output\\02_solution_workflow.svg",
+      "exists": true,
+      "errors": [],
+      "warnings": [
+        "Noncanonical compact authoring: Authoring SVG contains noncanonical or redundant inherited style declarations (6 change(s)); examples (group:attr None -> value hoists the shared value onto that group; child:attr value -> None drops the copy the child now inherits): stage-connector:stroke-width None -> '2.5'; line[38]:stroke-width '2.5' -> None; line[39]:stroke-width '2.5' -> None (advisory). Rerun this checker with --fix-mechanical to compact safe inherited styles."
+      ],
+      "info": {
+        "viewbox": "0 0 1280 720",
+        "carrier_receipt": {
+          "text_elements": 22,
+          "images": {
+            "placements": 0,
+            "shaped_clips": 0,
+            "nested_crops": 0,
+            "fit_modes": {
+              "meet": 0,
+              "slice": 0,
+              "none": 0
+            },
+            "files": [],
+            "max_frame_share": 0.0
+          },
+          "icons": 3,
+          "effects": {
+            "inline_emphasis_runs": 0,
+            "gradient_uses": 0,
+            "filter_uses": 0,
+            "text_effects": 0
+          },
+          "framing": {
+            "page_role": "content",
+            "top_header_y": 84.0,
+            "non_rect_visual": true,
+            "content_panels": 9,
+            "stroked_panels": 9,
+            "repeated_panel_groups": 1,
+            "nested_panels": 0,
+            "ordinary_text_count": 22,
+            "enclosed_text_count": 18,
+            "enclosed_text_pct": 81.8,
+            "shared_rules": 2,
+            "edge_bleed_photos": 0,
+            "functional_frames": 0
+          },
+          "geometry": {
+            "svg_elements": {
+              "rect": 26,
+              "circle": 0,
+              "ellipse": 0,
+              "line": 6,
+              "polyline": 0,
+              "polygon": 0,
+              "path": 1
+            },
+            "preset_shapes": 0,
+            "preset_names": {},
+            "page_frame_elements": 4,
+            "marker_uses": {
+              "start": 0,
+              "mid": 0,
+              "end": 5
+            }
+          },
+          "native_objects": {
+            "chart": 0,
+            "table": 0,
+            "formula_block": 0,
+            "formula_inline": 0,
+            "other": 0
+          }
+        },
+        "fonts": [
+          "Segoe UI"
+        ],
+        "text_elements": 22,
+        "tspan_elements": 12,
+        "overlapping_root_bounds": [
+          "<g id=\"stage-1\"> data-pptx-bounds overlaps <g id=\"stage-connector\"> data-pptx-bounds by 186.0px x 86.0px",
+          "<g id=\"stage-2\"> data-pptx-bounds overlaps <g id=\"stage-connector\"> data-pptx-bounds by 352.0px x 86.0px",
+          "<g id=\"stage-3\"> data-pptx-bounds overlaps <g id=\"stage-connector\"> data-pptx-bounds by 186.0px x 86.0px",
+          "<g id=\"stage-connector\"> data-pptx-bounds overlaps <g id=\"stage-4\"> data-pptx-bounds by 186.0px x 86.0px",
+          "<g id=\"stage-connector\"> data-pptx-bounds overlaps <g id=\"stage-5\"> data-pptx-bounds by 352.0px x 86.0px",
+          "<g id=\"stage-connector\"> data-pptx-bounds overlaps <g id=\"stage-6\"> data-pptx-bounds by 186.0px x 86.0px"
+        ]
+      },
+      "passed": true,
+      "source_sha256": "22a7dce1892e164801aa37e75cfc22b11ade57d1e16f3f87a238ea5c5a5f50a4"
+    },
+    {
+      "file": "03_architecture_tech.svg",
+      "path": "D:\\DACN\\filebaocao\\projects\\baove_datn_totnghiep_20261230\\svg_output\\03_architecture_tech.svg",
+      "exists": true,
+      "errors": [],
+      "warnings": [],
+      "info": {
+        "viewbox": "0 0 1280 720",
+        "carrier_receipt": {
+          "text_elements": 18,
+          "images": {
+            "placements": 1,
+            "shaped_clips": 0,
+            "nested_crops": 0,
+            "fit_modes": {
+              "meet": 1,
+              "slice": 0,
+              "none": 0
+            },
+            "files": [
+              "Hinh_3_01_KienTrucTongThe.png"
+            ],
+            "max_frame_share": 0.2591
+          },
+          "icons": 4,
+          "effects": {
+            "inline_emphasis_runs": 0,
+            "gradient_uses": 0,
+            "filter_uses": 0,
+            "text_effects": 0
+          },
+          "framing": {
+            "page_role": "content",
+            "top_header_y": 84.0,
+            "non_rect_visual": false,
+            "content_panels": 6,
+            "stroked_panels": 5,
+            "repeated_panel_groups": 1,
+            "nested_panels": 1,
+            "ordinary_text_count": 18,
+            "enclosed_text_count": 14,
+            "enclosed_text_pct": 77.8,
+            "shared_rules": 2,
+            "edge_bleed_photos": 0,
+            "functional_frames": 0
+          },
+          "geometry": {
+            "svg_elements": {
+              "rect": 13,
+              "circle": 0,
+              "ellipse": 0,
+              "line": 3,
+              "polyline": 0,
+              "polygon": 0,
+              "path": 0
+            },
+            "preset_shapes": 0,
+            "preset_names": {},
+            "page_frame_elements": 4,
+            "marker_uses": {
+              "start": 0,
+              "mid": 0,
+              "end": 0
+            }
+          },
+          "native_objects": {
+            "chart": 0,
+            "table": 0,
+            "formula_block": 0,
+            "formula_inline": 0,
+            "other": 0
+          }
+        },
+        "fonts": [
+          "Segoe UI"
+        ],
+        "text_elements": 18,
+        "tspan_elements": 1
+      },
+      "passed": true,
+      "source_sha256": "42cd0cb92cb359a0a682c75a944c4f25b1387ed23978ae3b5dfc4169e7bef82b"
+    },
+    {
+      "file": "04_product_student_lecturer.svg",
+      "path": "D:\\DACN\\filebaocao\\projects\\baove_datn_totnghiep_20261230\\svg_output\\04_product_student_lecturer.svg",
+      "exists": true,
+      "errors": [],
+      "warnings": [],
+      "info": {
+        "viewbox": "0 0 1280 720",
+        "carrier_receipt": {
+          "text_elements": 8,
+          "images": {
+            "placements": 2,
+            "shaped_clips": 0,
+            "nested_crops": 0,
+            "fit_modes": {
+              "meet": 2,
+              "slice": 0,
+              "none": 0
+            },
+            "files": [
+              "slide_01_student_workhub.png",
+              "slide_02_defense_grading_ai.png"
+            ],
+            "max_frame_share": 0.1891
+          },
+          "icons": 0,
+          "effects": {
+            "inline_emphasis_runs": 0,
+            "gradient_uses": 0,
+            "filter_uses": 0,
+            "text_effects": 0
+          },
+          "framing": {
+            "page_role": "content",
+            "top_header_y": 84.0,
+            "non_rect_visual": false,
+            "content_panels": 4,
+            "stroked_panels": 2,
+            "repeated_panel_groups": 0,
+            "nested_panels": 2,
+            "ordinary_text_count": 8,
+            "enclosed_text_count": 4,
+            "enclosed_text_pct": 50.0,
+            "shared_rules": 2,
+            "edge_bleed_photos": 0,
+            "functional_frames": 0
+          },
+          "geometry": {
+            "svg_elements": {
+              "rect": 8,
+              "circle": 0,
+              "ellipse": 0,
+              "line": 4,
+              "polyline": 0,
+              "polygon": 0,
+              "path": 0
+            },
+            "preset_shapes": 0,
+            "preset_names": {},
+            "page_frame_elements": 4,
+            "marker_uses": {
+              "start": 0,
+              "mid": 0,
+              "end": 0
+            }
+          },
+          "native_objects": {
+            "chart": 0,
+            "table": 0,
+            "formula_block": 0,
+            "formula_inline": 0,
+            "other": 0
+          }
+        },
+        "fonts": [
+          "Segoe UI"
+        ],
+        "text_elements": 8,
+        "tspan_elements": 4
+      },
+      "passed": true,
+      "source_sha256": "f924641b1730dcd7f3594a28e364555e914be52b49536747119141e7c0ceb462"
+    },
+    {
+      "file": "05_product_admin_ai.svg",
+      "path": "D:\\DACN\\filebaocao\\projects\\baove_datn_totnghiep_20261230\\svg_output\\05_product_admin_ai.svg",
+      "exists": true,
+      "errors": [],
+      "warnings": [],
+      "info": {
+        "viewbox": "0 0 1280 720",
+        "carrier_receipt": {
+          "text_elements": 8,
+          "images": {
+            "placements": 2,
+            "shaped_clips": 0,
+            "nested_crops": 0,
+            "fit_modes": {
+              "meet": 2,
+              "slice": 0,
+              "none": 0
+            },
+            "files": [
+              "slide_03_approval_publish.png",
+              "slide_04_ai_chatbot.png"
+            ],
+            "max_frame_share": 0.1891
+          },
+          "icons": 0,
+          "effects": {
+            "inline_emphasis_runs": 0,
+            "gradient_uses": 0,
+            "filter_uses": 0,
+            "text_effects": 0
+          },
+          "framing": {
+            "page_role": "content",
+            "top_header_y": 84.0,
+            "non_rect_visual": false,
+            "content_panels": 4,
+            "stroked_panels": 2,
+            "repeated_panel_groups": 0,
+            "nested_panels": 2,
+            "ordinary_text_count": 8,
+            "enclosed_text_count": 4,
+            "enclosed_text_pct": 50.0,
+            "shared_rules": 2,
+            "edge_bleed_photos": 0,
+            "functional_frames": 0
+          },
+          "geometry": {
+            "svg_elements": {
+              "rect": 8,
+              "circle": 0,
+              "ellipse": 0,
+              "line": 4,
+              "polyline": 0,
+              "polygon": 0,
+              "path": 0
+            },
+            "preset_shapes": 0,
+            "preset_names": {},
+            "page_frame_elements": 4,
+            "marker_uses": {
+              "start": 0,
+              "mid": 0,
+              "end": 0
+            }
+          },
+          "native_objects": {
+            "chart": 0,
+            "table": 0,
+            "formula_block": 0,
+            "formula_inline": 0,
+            "other": 0
+          }
+        },
+        "fonts": [
+          "Segoe UI"
+        ],
+        "text_elements": 8,
+        "tspan_elements": 4
+      },
+      "passed": true,
+      "source_sha256": "8866ccfdaf8ae55012a42fd3f952b973824d3e9ca452bc6b2f10232d439107bb"
+    },
+    {
+      "file": "06_results_roadmap.svg",
+      "path": "D:\\DACN\\filebaocao\\projects\\baove_datn_totnghiep_20261230\\svg_output\\06_results_roadmap.svg",
+      "exists": true,
+      "errors": [],
+      "warnings": [],
+      "info": {
+        "viewbox": "0 0 1280 720",
+        "carrier_receipt": {
+          "text_elements": 22,
+          "images": {
+            "placements": 0,
+            "shaped_clips": 0,
+            "nested_crops": 0,
+            "fit_modes": {
+              "meet": 0,
+              "slice": 0,
+              "none": 0
+            },
+            "files": [],
+            "max_frame_share": 0.0
+          },
+          "icons": 2,
+          "effects": {
+            "inline_emphasis_runs": 0,
+            "gradient_uses": 0,
+            "filter_uses": 0,
+            "text_effects": 0
+          },
+          "framing": {
+            "page_role": "content",
+            "top_header_y": 84.0,
+            "non_rect_visual": false,
+            "content_panels": 4,
+            "stroked_panels": 2,
+            "repeated_panel_groups": 0,
+            "nested_panels": 2,
+            "ordinary_text_count": 22,
+            "enclosed_text_count": 18,
+            "enclosed_text_pct": 81.8,
+            "shared_rules": 2,
+            "edge_bleed_photos": 0,
+            "functional_frames": 0
+          },
+          "geometry": {
+            "svg_elements": {
+              "rect": 8,
+              "circle": 0,
+              "ellipse": 0,
+              "line": 2,
+              "polyline": 0,
+              "polygon": 0,
+              "path": 0
+            },
+            "preset_shapes": 0,
+            "preset_names": {},
+            "page_frame_elements": 4,
+            "marker_uses": {
+              "start": 0,
+              "mid": 0,
+              "end": 0
+            }
+          },
+          "native_objects": {
+            "chart": 0,
+            "table": 0,
+            "formula_block": 0,
+            "formula_inline": 0,
+            "other": 0
+          }
+        },
+        "fonts": [
+          "Segoe UI"
+        ],
+        "text_elements": 22,
+        "tspan_elements": 7
+      },
+      "passed": true,
+      "source_sha256": "c9f00492db61abe080b0b6334a400f1682cd703602692515089b4b4862442a96"
+    },
+    {
+      "file": "07_live_demo.svg",
+      "path": "D:\\DACN\\filebaocao\\projects\\baove_datn_totnghiep_20261230\\svg_output\\07_live_demo.svg",
+      "exists": true,
+      "errors": [],
+      "warnings": [],
+      "info": {
+        "viewbox": "0 0 1280 720",
+        "carrier_receipt": {
+          "text_elements": 20,
+          "images": {
+            "placements": 1,
+            "shaped_clips": 0,
+            "nested_crops": 0,
+            "fit_modes": {
+              "meet": 1,
+              "slice": 0,
+              "none": 0
+            },
+            "files": [
+              "4_01_homepage.png"
+            ],
+            "max_frame_share": 0.2099
+          },
+          "icons": 1,
+          "effects": {
+            "inline_emphasis_runs": 0,
+            "gradient_uses": 0,
+            "filter_uses": 0,
+            "text_effects": 0
+          },
+          "framing": {
+            "page_role": "ending",
+            "top_header_y": 84.0,
+            "non_rect_visual": false,
+            "content_panels": 7,
+            "stroked_panels": 5,
+            "repeated_panel_groups": 1,
+            "nested_panels": 1,
+            "ordinary_text_count": 20,
+            "enclosed_text_count": 16,
+            "enclosed_text_pct": 80.0,
+            "shared_rules": 2,
+            "edge_bleed_photos": 0,
+            "functional_frames": 0
+          },
+          "geometry": {
+            "svg_elements": {
+              "rect": 14,
+              "circle": 0,
+              "ellipse": 0,
+              "line": 3,
+              "polyline": 0,
+              "polygon": 0,
+              "path": 0
+            },
+            "preset_shapes": 0,
+            "preset_names": {},
+            "page_frame_elements": 4,
+            "marker_uses": {
+              "start": 0,
+              "mid": 0,
+              "end": 0
+            }
+          },
+          "native_objects": {
+            "chart": 0,
+            "table": 0,
+            "formula_block": 0,
+            "formula_inline": 0,
+            "other": 0
+          }
+        },
+        "fonts": [
+          "Segoe UI"
+        ],
+        "text_elements": 20,
+        "tspan_elements": 1
+      },
+      "passed": true,
+      "source_sha256": "78dc48c85f350408773e3a970a238dc61bc83547ee6546aaa9c1b6c157758b11"
+    }
+  ]
+}

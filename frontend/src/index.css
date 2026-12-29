@@ -1098,7 +1098,7 @@ tbody tr:last-child td {
 }
 
 .form-textarea {
-  resize: vertical;
+  resize: none;
   min-height: 80px;
 }
 
@@ -4403,4 +4403,12 @@ tbody tr:last-child td {
   .ant-modal .ant-modal-content {
     padding: 16px !important;
   }
+}
+
+/* Disable manual resize handle on all textareas across the app */
+textarea,
+textarea.ant-input,
+.ant-input-textarea textarea,
+.ant-input-textarea-affix-wrapper textarea {
+  resize: none !important;
 }

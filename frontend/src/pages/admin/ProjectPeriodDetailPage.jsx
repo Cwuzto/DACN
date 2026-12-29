@@ -5,6 +5,7 @@ import {
     Badge,
     Breadcrumb,
     Button,
+    Checkbox,
     Col,
     DatePicker,
     Dropdown,
@@ -198,6 +199,13 @@ export default function ProjectPeriodDetailPage() {
     const scope = queryKeys.scope(user);
 
     // Tab synced with ?tab=
+    const [completeModalOpen, setCompleteModalOpen] = useState(false);
+    const [checklistLoading, setChecklistLoading] = useState(false);
+    const [checklistData, setChecklistData] = useState(null);
+    const [forceCloseEnabled, setForceCloseEnabled] = useState(false);
+    const [forceReason, setForceReason] = useState('');
+    const [completingPeriod, setCompletingPeriod] = useState(false);
+
     const [activeTab, setActiveTab] = useState(() => {
         const param = searchParams.get('tab');
         if (param && VALID_TABS.has(param)) {
@@ -549,28 +557,49 @@ export default function ProjectPeriodDetailPage() {
         executeToggleRegistration(checked);
     };
 
-    const handleCompletePeriod = () => {
-        Modal.confirm({
-            title: 'Xác nhận kết thúc đợt đồ án',
-            content:
-                'Sau khi kết thúc, toàn bộ dữ liệu hội đồng, điểm số và hồ sơ trong đợt sẽ chuyển sang chế độ chỉ đọc (Read-only) để bảo toàn dữ liệu học vụ.',
-            okText: 'Kết thúc đợt',
-            cancelText: 'Hủy',
-            centered: true,
-            onOk: async () => {
-                try {
-                    const response = await periodMutation.mutateAsync({
-                        action: 'complete',
-                        args: [numericSemesterId],
-                    });
-                    if (response.success) {
-                        message.success(response.message || 'Đã kết thúc đợt đồ án thành công');
-                    }
-                } catch (err) {
-                    message.error(err?.message || 'Không thể kết thúc đợt đồ án');
-                }
-            },
-        });
+    const handleCompletePeriod = async () => {
+        setCompleteModalOpen(true);
+        setForceCloseEnabled(false);
+        setForceReason('');
+        setChecklistLoading(true);
+        try {
+            const res = await semesterService.getCompletionChecklist(numericSemesterId);
+            if (res?.success) {
+                setChecklistData(res.data || null);
+            } else {
+                setChecklistData(null);
+                message.error(res?.message || 'Không thể tải bảng kiểm tra điều kiện đóng đợt.');
+            }
+        } catch (err) {
+            setChecklistData(null);
+            message.error(err?.message || 'Không thể tải bảng kiểm tra điều kiện đóng đợt.');
+        } finally {
+            setChecklistLoading(false);
+        }
+    };
+
+    const handleConfirmCompletePeriod = async () => {
+        const needsForce = Boolean(checklistData && !checklistData.canCompleteCleanly);
+        if (needsForce && (!forceCloseEnabled || forceReason.trim().length < 5)) {
+            message.warning('Vui lòng xác nhận đóng đợt ngoại lệ và nhập lý do tối thiểu 5 ký tự.');
+            return;
+        }
+        try {
+            setCompletingPeriod(true);
+            const payload = needsForce ? { force: true, forceReason: forceReason.trim() } : {};
+            const response = await periodMutation.mutateAsync({
+                action: 'complete',
+                args: [numericSemesterId, payload],
+            });
+            if (response.success) {
+                message.success(response.message || 'Đã kết thúc đợt đồ án thành công');
+                setCompleteModalOpen(false);
+            }
+        } catch (err) {
+            message.error(err?.message || 'Không thể kết thúc đợt đồ án');
+        } finally {
+            setCompletingPeriod(false);
+        }
     };
 
     const handleDeletePeriod = () => {
@@ -3102,6 +3131,127 @@ export default function ProjectPeriodDetailPage() {
                             </div>
                         </Form>
                     </QueryPanel>
+                </Modal>
+
+                {/* Pre-Close Semester Checklist Modal */}
+                <Modal
+                    open={completeModalOpen}
+                    onCancel={() => !completingPeriod && setCompleteModalOpen(false)}
+                    width={640}
+                    title={(
+                        <div className="flex items-center gap-2">
+                            <SafetyCertificateOutlined className="text-teal-700" />
+                            <span>Kiểm tra điều kiện kết thúc đợt đồ án</span>
+                        </div>
+                    )}
+                    footer={(
+                        <div className="flex justify-end gap-2">
+                            <Button onClick={() => setCompleteModalOpen(false)} disabled={completingPeriod}>
+                                Hủy
+                            </Button>
+                            <Button
+                                type="primary"
+                                loading={completingPeriod}
+                                disabled={
+                                    checklistLoading
+                                    || !checklistData
+                                    || (!checklistData.canCompleteCleanly && (!forceCloseEnabled || forceReason.trim().length < 5))
+                                }
+                                onClick={handleConfirmCompletePeriod}
+                                className="!bg-[#0F766E] hover:!bg-[#115E59]"
+                            >
+                                Xác nhận kết thúc đợt
+                            </Button>
+                        </div>
+                    )}
+                >
+                    {checklistLoading ? (
+                        <div className="py-10 text-center text-sm text-slate-500">
+                            Đang kiểm tra trạng thái hồ sơ, biên bản và đơn khiếu nại...
+                        </div>
+                    ) : checklistData ? (
+                        <div className="space-y-4">
+                            <Alert
+                                type={checklistData.canCompleteCleanly ? 'success' : 'warning'}
+                                showIcon
+                                title={
+                                    checklistData.canCompleteCleanly
+                                        ? 'Đợt đồ án đã đủ điều kiện kết thúc sạch'
+                                        : 'Còn hạng mục tồn đọng trước khi kết thúc đợt'
+                                }
+                                description="Sau khi kết thúc, toàn bộ dữ liệu hội đồng, điểm số, biên bản và hồ sơ trong đợt sẽ chuyển sang chế độ chỉ đọc (Read-only)."
+                            />
+
+                            <div className="rounded-xl border border-slate-200 divide-y divide-slate-100 text-sm">
+                                <div className="flex items-center justify-between px-3.5 py-2.5">
+                                    <span>1. Hồ sơ sinh viên chưa hoàn tất quy trình</span>
+                                    <Tag color={checklistData.unfinishedCount === 0 ? 'success' : 'warning'} className="m-0 font-mono">
+                                        {checklistData.unfinishedCount} / {checklistData.totalRegistrations}
+                                    </Tag>
+                                </div>
+                                {checklistData.unfinishedCount > 0 && (
+                                    <div className="px-4 py-2 bg-slate-50 text-xs text-slate-600 space-y-1">
+                                        <div>• Chờ bảo vệ / phê duyệt / công bố điểm: <strong>{checklistData.pendingDefenseOrApprovalCount}</strong></div>
+                                        <div>• Chờ nộp lưu chiểu / cấp Giấy Xác Nhận: <strong>{checklistData.pendingArchivalOrClearanceCount}</strong></div>
+                                        <div>• Đang ở giai đoạn đầu (đề cương / tiến độ): <strong>{checklistData.earlyInProgressCount}</strong></div>
+                                    </div>
+                                )}
+                                <div className="flex items-center justify-between px-3.5 py-2.5">
+                                    <span>2. Biên bản bảo vệ chưa được Chủ tịch ký duyệt</span>
+                                    <Tag color={checklistData.unapprovedDefenseMinutesCount === 0 ? 'success' : 'warning'} className="m-0 font-mono">
+                                        {checklistData.unapprovedDefenseMinutesCount}
+                                    </Tag>
+                                </div>
+                                <div className="flex items-center justify-between px-3.5 py-2.5">
+                                    <span>3. Đơn phúc khảo điểm đang chờ xử lý</span>
+                                    <Tag color={checklistData.pendingGradeAppealsCount === 0 ? 'success' : 'error'} className="m-0 font-mono">
+                                        {checklistData.pendingGradeAppealsCount}
+                                    </Tag>
+                                </div>
+                                <div className="flex items-center justify-between px-3.5 py-2.5">
+                                    <span>4. Đơn xin vắng mặt bảo vệ đang chờ duyệt</span>
+                                    <Tag color={checklistData.pendingAbsenceRequestsCount === 0 ? 'success' : 'error'} className="m-0 font-mono">
+                                        {checklistData.pendingAbsenceRequestsCount}
+                                    </Tag>
+                                </div>
+                            </div>
+
+                            <div className="flex flex-wrap gap-2">
+                                <Button size="small" onClick={() => { setCompleteModalOpen(false); navigate(`/admin/grading-defense?semesterId=${numericSemesterId}`); }}>
+                                    Mở Sổ điểm &amp; Biên bản
+                                </Button>
+                                <Button size="small" onClick={() => { setCompleteModalOpen(false); navigate('/admin/project-oversight'); }}>
+                                    Mở Giám sát đồ án
+                                </Button>
+                            </div>
+
+                            {!checklistData.canCompleteCleanly && (
+                                <div className="rounded-xl border border-amber-200 bg-amber-50/70 p-3 space-y-2.5">
+                                    <Checkbox
+                                        checked={forceCloseEnabled}
+                                        onChange={(e) => setForceCloseEnabled(e.target.checked)}
+                                    >
+                                        <span className="font-semibold text-amber-900 text-xs sm:text-sm">
+                                            Xác nhận đóng đợt ngoại lệ (bắt buộc ghi rõ lý do vào nhật ký hệ thống)
+                                        </span>
+                                    </Checkbox>
+                                    <div className="space-y-1">
+                                        <label className="block text-xs font-medium text-amber-900">
+                                            Lý do đóng đợt ngoại lệ (bắt buộc, tối thiểu 5 ký tự):
+                                        </label>
+                                        <Input.TextArea
+                                            rows={3}
+                                            value={forceReason}
+                                            onChange={(e) => setForceReason(e.target.value)}
+                                            placeholder="Nhập lý do đóng đợt ngoại lệ (tối thiểu 5 ký tự)..."
+                                        />
+                                    </div>
+                                </div>
+                            )}
+                        </div>
+                    ) : (
+                        <Alert type="error" showIcon title="Không thể tải dữ liệu kiểm tra." />
+                    )}
                 </Modal>
             </div>
         </QueryPanel>

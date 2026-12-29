@@ -44,6 +44,14 @@ if (authSyncChannel) {
         const type = data?.type;
         if (type === 'AUTH_LOGOUT') {
             try {
+                if (typeof sessionStorage !== 'undefined') {
+                    sessionStorage.removeItem('token');
+                    sessionStorage.removeItem('user');
+                }
+                if (typeof localStorage !== 'undefined') {
+                    localStorage.removeItem('token');
+                    localStorage.removeItem('user');
+                }
                 useAuthStore.setState({ token: null, user: null, isAuthenticated: false });
                 if (typeof window !== 'undefined' && window.location?.pathname !== '/') {
                     window.location.replace('/');

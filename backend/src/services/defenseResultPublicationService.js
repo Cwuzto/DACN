@@ -8,6 +8,21 @@ const { resolveEffectiveTopicTitle } = require('./topicTitleResolverService');
 const { resolveActiveScoringMembers } = require('./defenseScoringService');
 const { safeNotifyMany } = require('./notificationService');
 
+async function runSerializableWithRetry(db, fn, maxAttempts = 4) {
+    for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+        try {
+            return await db.$transaction(fn, { isolationLevel: 'Serializable' });
+        } catch (error) {
+            if (error?.code === 'P2034' && attempt < maxAttempts) {
+                const delayMs = 50 * attempt + Math.floor(Math.random() * 50);
+                await new Promise((resolve) => setTimeout(resolve, delayMs));
+                continue;
+            }
+            throw error;
+        }
+    }
+}
+
 const hashScoreEvidence = (registration) => crypto.createHash('sha256').update(JSON.stringify({
     councilId: registration.defenseCouncilId || registration.councilId || null,
     policyVersionId: registration.periodPolicyVersionId || null,
@@ -279,7 +294,7 @@ async function approveDefenseResult({ registrationId, actorId, actor, outcome, r
     if (options.tx) {
         return executeInTx(options.tx);
     }
-    return db.$transaction(executeInTx, { isolationLevel: 'Serializable' });
+    return runSerializableWithRetry(db, executeInTx);
 }
 
 async function getEligibleApprovals(tx, semesterId) {
@@ -549,7 +564,7 @@ async function createResultPublication({ semesterId, actorId, actor, type, publi
     if (options.tx) {
         return executeInTx(options.tx);
     }
-    return db.$transaction(executeInTx, { isolationLevel: 'Serializable' });
+    return runSerializableWithRetry(db, executeInTx);
 }
 
 async function listResultPublications(semesterId) {

@@ -653,13 +653,22 @@ export default function ArchiveSubmissionModal({
                         showIcon
                         title="Yêu cầu chỉnh sửa sau bảo vệ từ Hội đồng"
                         description={
-                            <div className="space-y-1 text-xs mt-1">
+                            <div className="space-y-1.5 text-xs mt-1">
                                 {dossier.postDefenseRevisions.map((rev, idx) => (
-                                    <div key={`${rev.registrationId || idx}-${idx}`} className="flex flex-wrap items-center gap-2">
-                                        <span>- {rev.requirement || 'Chỉnh sửa theo góp ý của Hội đồng'}</span>
-                                        <Tag color={rev.confirmed ? 'success' : 'warning'} className="m-0 text-[11px]">
-                                            {rev.confirmed ? 'Đã xác nhận sửa' : 'Chờ xác nhận sửa'}
-                                        </Tag>
+                                    <div key={`${rev.registrationId || idx}-${idx}`} className="space-y-0.5">
+                                        <div className="flex flex-wrap items-start gap-2">
+                                            <span className="whitespace-pre-line">- {rev.requirement || 'Chỉnh sửa theo góp ý của Hội đồng'}</span>
+                                            <Tag color={rev.confirmed ? 'success' : 'warning'} className="m-0 text-[11px]">
+                                                {rev.confirmed ? 'Đã xác nhận sửa' : 'Chờ xác nhận sửa'}
+                                            </Tag>
+                                        </div>
+                                        {rev.revisionWindowStart && rev.revisionWindowEnd && (
+                                            <div className="text-[11px] text-amber-800 font-medium pl-2">
+                                                Thời hạn chỉnh sửa (7 ngày): từ 00:00 ngày{' '}
+                                                {new Date(rev.revisionWindowStart).toLocaleDateString('vi-VN')} đến 23:59 ngày{' '}
+                                                {new Date(rev.revisionWindowEnd).toLocaleDateString('vi-VN')}.
+                                            </div>
+                                        )}
                                     </div>
                                 ))}
                             </div>

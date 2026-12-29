@@ -1220,6 +1220,18 @@ async function markStudentAbsentByChairman(input, options = {}) {
             );
         }
 
+        // Nếu đã có ít nhất 1 thành viên hội đồng nộp & khóa phiếu chấm, không thể lập biên bản vắng mặt
+        const hasLockedMemberScore = (registration.memberScores || []).some(
+            (m) => m && m.isEffective !== false && Boolean(m.scoreLocked),
+        );
+        if (hasLockedMemberScore) {
+            throw new WorkflowTransitionError(
+                'MEMBER_SCORES_ALREADY_LOCKED',
+                409,
+                'Sinh viên đã có phiếu chấm được nộp và khóa, không thể lập biên bản vắng mặt.',
+            );
+        }
+
         const now = new Date();
 
         // Đánh dấu các phiếu thành viên (nếu có ai lỡ lưu nháp trước đó) thành isEffective = false, supersededReason = 'STUDENT_ABSENT'
@@ -1399,6 +1411,8 @@ async function lockDefenseScoreBookByChairman(input, options = {}) {
 
         let councilAverageScore = null;
         let advisorScoreSnapshot = null;
+        let advisorWeight = ADVISOR_SCORE_WEIGHT;
+        let councilWeight = COUNCIL_SCORE_WEIGHT;
         let rawAverageScore = null;
         let roundedFinalScore = null;
         let validScores = [];
@@ -1472,6 +1486,15 @@ async function lockDefenseScoreBookByChairman(input, options = {}) {
                 }
             }
 
+            // BẮT BUỘC có Biên bản bảo vệ đã được Thư ký lập và Chủ tịch Hội đồng ký duyệt
+            if (!registration.defenseResult?.defenseMinutes?.chairApprovedAt) {
+                throw new WorkflowTransitionError(
+                    'DEFENSE_MINUTES_NOT_APPROVED',
+                    409,
+                    'Chưa thể khóa sổ điểm: Biên bản bảo vệ của sinh viên chưa được Thư ký lập và Chủ tịch Hội đồng ký duyệt.',
+                );
+            }
+
             validScores = activeScorers.map((scorer) => {
                 const ms = effectiveMemberScores.find((s) => s.evaluatorId === scorer.lecturerId);
                 return Number(ms.finalScore);
@@ -1483,6 +1506,8 @@ async function lockDefenseScoreBookByChairman(input, options = {}) {
             });
             councilAverageScore = weighted.councilAverageScore;
             advisorScoreSnapshot = weighted.advisorScoreSnapshot;
+            advisorWeight = weighted.advisorWeight;
+            councilWeight = weighted.councilWeight;
             rawAverageScore = weighted.rawAverageScore;
             roundedFinalScore = weighted.roundedFinalScore;
         }
@@ -1503,7 +1528,7 @@ async function lockDefenseScoreBookByChairman(input, options = {}) {
             actorId,
             reason: isAbsent
                 ? 'Chủ tịch Hội đồng khóa sổ điểm cho sinh viên vắng mặt'
-                : `Chủ tịch Hội đồng khóa sổ điểm (GVHD 20%: ${advisorScoreSnapshot.toFixed(2)}, TB HĐ 80%: ${councilAverageScore.toFixed(2)}, Điểm TK: ${roundedFinalScore}${discrepancyNote})`,
+                : `Chủ tịch Hội đồng khóa sổ điểm (GVHD: ${advisorScoreSnapshot.toFixed(2)}, TB HĐ: ${councilAverageScore.toFixed(2)}, TBC ${validScores.length + 1} điểm: ${roundedFinalScore}${discrepancyNote})`,
             idempotencyKey: idempotencyKey || `lock-defense-${registration.id}-${registration.stateVersion || 0}`,
         }, { tx });
 
@@ -1525,8 +1550,8 @@ async function lockDefenseScoreBookByChairman(input, options = {}) {
                 finalScore: isAbsent ? null : roundedFinalScore,
                 councilAverageScore: isAbsent ? null : councilAverageScore,
                 advisorScoreSnapshot,
-                advisorWeight: ADVISOR_SCORE_WEIGHT,
-                councilWeight: COUNCIL_SCORE_WEIGHT,
+                advisorWeight,
+                councilWeight,
                 rawAverageScore: isAbsent ? null : rawAverageScore,
                 roundedFinalScore: isAbsent ? null : roundedFinalScore,
                 activeScorerCount,
@@ -1540,8 +1565,8 @@ async function lockDefenseScoreBookByChairman(input, options = {}) {
                 finalScore: isAbsent ? null : roundedFinalScore,
                 councilAverageScore: isAbsent ? null : councilAverageScore,
                 advisorScoreSnapshot,
-                advisorWeight: ADVISOR_SCORE_WEIGHT,
-                councilWeight: COUNCIL_SCORE_WEIGHT,
+                advisorWeight,
+                councilWeight,
                 rawAverageScore: isAbsent ? null : rawAverageScore,
                 roundedFinalScore: isAbsent ? null : roundedFinalScore,
                 activeScorerCount,
@@ -1586,8 +1611,8 @@ async function lockDefenseScoreBookByChairman(input, options = {}) {
             finalScore: isAbsent ? null : roundedFinalScore,
             councilAverageScore: isAbsent ? null : councilAverageScore,
             advisorScoreSnapshot,
-            advisorWeight: ADVISOR_SCORE_WEIGHT,
-            councilWeight: COUNCIL_SCORE_WEIGHT,
+            advisorWeight,
+            councilWeight,
             rawAverageScore: isAbsent ? null : rawAverageScore,
             roundedFinalScore: isAbsent ? null : roundedFinalScore,
             scoreLocked: true,
@@ -2042,10 +2067,19 @@ async function lockDefenseScores(input, options = {}) {
                 );
             }
 
-            const councilAverageScore = aggregateFinalScore;
-            const advisorScoreSnapshot = advisorScoreCheck.value;
-            const rawAverageScore = (ADVISOR_SCORE_WEIGHT * advisorScoreSnapshot) + (COUNCIL_SCORE_WEIGHT * councilAverageScore);
-            const roundedFinalScore = roundDefenseScoreOneDecimal(rawAverageScore);
+            const memberScoresForFormula = (registration.memberScores || [])
+                .filter((s) => s.isEffective !== false && s.finalScore !== null && s.finalScore !== undefined && Number.isFinite(Number(s.finalScore)))
+                .map((s) => Number(s.finalScore));
+            const weighted = computeWeightedDefenseScore({
+                advisorScore: advisorScoreCheck.value,
+                memberScores: memberScoresForFormula.length > 0 ? memberScoresForFormula : [aggregateFinalScore],
+            });
+            const councilAverageScore = weighted.councilAverageScore;
+            const advisorScoreSnapshot = weighted.advisorScoreSnapshot;
+            const advisorWeight = weighted.advisorWeight;
+            const councilWeight = weighted.councilWeight;
+            const rawAverageScore = weighted.rawAverageScore;
+            const roundedFinalScore = weighted.roundedFinalScore;
 
             const targetStatus = 'AWAITING_FINAL_APPROVAL';
             const expectedStatus = registration.status;
@@ -2056,7 +2090,7 @@ async function lockDefenseScores(input, options = {}) {
                 expectedStateVersion: registration.stateVersion || 0,
                 targetStatus,
                 actorId,
-                reason: `Chốt và khóa bảng điểm Hội đồng bảo vệ (GVHD 20%: ${advisorScoreSnapshot.toFixed(2)}, TB HĐ 80%: ${councilAverageScore.toFixed(2)}, Điểm TK: ${roundedFinalScore})`,
+                reason: `Chốt và khóa bảng điểm Hội đồng bảo vệ (GVHD: ${advisorScoreSnapshot.toFixed(2)}, TB HĐ: ${councilAverageScore.toFixed(2)}, TBC ${memberScoresForFormula.length + 1} điểm: ${roundedFinalScore})`,
                 idempotencyKey: idempotencyKey || `lock-defense-${registration.id}-${registration.stateVersion || 0}`,
             }, { tx });
 
@@ -2079,8 +2113,8 @@ async function lockDefenseScores(input, options = {}) {
                     registrationId,
                     councilAverageScore,
                     advisorScoreSnapshot,
-                    advisorWeight: ADVISOR_SCORE_WEIGHT,
-                    councilWeight: COUNCIL_SCORE_WEIGHT,
+                    advisorWeight,
+                    councilWeight,
                     rawAverageScore,
                     roundedFinalScore,
                     finalScore: roundedFinalScore,
@@ -2093,8 +2127,8 @@ async function lockDefenseScores(input, options = {}) {
                 update: {
                     councilAverageScore,
                     advisorScoreSnapshot,
-                    advisorWeight: ADVISOR_SCORE_WEIGHT,
-                    councilWeight: COUNCIL_SCORE_WEIGHT,
+                    advisorWeight,
+                    councilWeight,
                     rawAverageScore,
                     roundedFinalScore,
                     finalScore: roundedFinalScore,
@@ -2126,8 +2160,8 @@ async function lockDefenseScores(input, options = {}) {
                 finalScore: roundedFinalScore,
                 councilAverageScore,
                 advisorScoreSnapshot,
-                advisorWeight: ADVISOR_SCORE_WEIGHT,
-                councilWeight: COUNCIL_SCORE_WEIGHT,
+                advisorWeight,
+                councilWeight,
                 rawAverageScore,
                 roundedFinalScore,
                 scoreLocked: true,

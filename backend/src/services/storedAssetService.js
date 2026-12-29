@@ -1117,7 +1117,20 @@ class StoredAssetService {
         });
 
         const bucketName = mapEnumToBucket(asset.bucket);
-        const allowInline = Boolean(inline) && asset.detectedMime === 'application/pdf';
+        const INLINE_PREVIEWABLE_MIMES = new Set([
+            'application/pdf',
+            'video/mp4',
+            'video/webm',
+            'video/quicktime',
+            'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+            'application/msword',
+            'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+            'application/vnd.ms-powerpoint',
+            'image/png',
+            'image/jpeg',
+            'image/webp',
+        ]);
+        const allowInline = Boolean(inline) && INLINE_PREVIEWABLE_MIMES.has(asset.detectedMime);
         const signed = await this.storageAdapter.createSignedUrl({
             bucket: bucketName,
             objectKey: asset.objectKey,

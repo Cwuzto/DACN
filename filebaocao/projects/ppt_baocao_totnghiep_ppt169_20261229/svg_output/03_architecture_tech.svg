@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 720" lang="vi" data-pptx-page-role="content" font-family="Segoe UI, sans-serif">
+  <rect id="bg" data-pptx-role="background" x="0" y="0" width="1280" height="720" fill="#FFFFFF"/>
+  <rect id="top-accent" data-pptx-role="decoration" x="0" y="0" width="1280" height="5" fill="#0F294A"/>
+
+  <g id="header" data-pptx-bounds="64 36 1152 84">
+    <text x="64" y="54" font-size="14" font-weight="bold" fill="#1D4ED8" letter-spacing="1.2">03 / KIẾN TRÚC &amp; CÔNG NGHỆ</text>
+    <text x="64" y="94" font-size="32" font-weight="bold" fill="#0F294A">Kiến trúc phân lớp &amp; Ngăn xếp công nghệ áp dụng</text>
+    <line x1="64" y1="112" x2="1216" y2="112" stroke="#E2E8F0" stroke-width="1.5"/>
+  </g>
+
+  <g id="arch-diagram" data-pptx-bounds="64 134 730 510">
+    <rect x="64" y="134" width="730" height="510" rx="8" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1"/>
+    <image href="../images/Hinh_3_01_KienTrucTongThe.png" x="76" y="144" width="706" height="462" preserveAspectRatio="xMidYMid meet"/>
+    <text x="429" y="628" font-size="15" fill="#64748B" text-anchor="middle">Sơ đồ kiến trúc tổng thể đa tầng của hệ thống quản lý đồ án</text>
+  </g>
+
+  <g id="tech-stack" data-pptx-bounds="820 134 396 510">
+    <rect x="820" y="134" width="396" height="114" rx="8" fill="#F8FAFC" stroke="#CBD5E1" stroke-width="1"/>
+    <use data-icon="tabler-outline/layers-linked" x="840" y="156" width="26" height="26" fill="#1D4ED8"/>
+    <text x="878" y="175" font-size="18" font-weight="bold" fill="#0F294A">Giao diện người dùng</text>
+    <text x="840" y="206" font-size="16" fill="#334155">React 19, Vite, Ant Design v6,<tspan x="840" dy="22">Tailwind CSS, TanStack Query, Zustand.</tspan></text>
+
+    <rect x="820" y="266" width="396" height="114" rx="8" fill="#F8FAFC" stroke="#CBD5E1" stroke-width="1"/>
+    <use data-icon="tabler-outline/arrow-right" x="840" y="288" width="26" height="26" fill="#0F766E"/>
+    <text x="878" y="307" font-size="18" font-weight="bold" fill="#0F294A">Máy chủ API &amp; Thời gian thực</text>
+    <text x="840" y="338" font-size="16" fill="#334155">Node.js, Express 5, Prisma 7 ORM,<tspan x="840" dy="22">JWT &amp; WebSocket thông báo tức thì.</tspan></text>
+
+    <rect x="820" y="398" width="396" height="114" rx="8" fill="#F8FAFC" stroke="#CBD5E1" stroke-width="1"/>
+    <use data-icon="tabler-outline/database" x="840" y="420" width="26" height="26" fill="#0F294A"/>
+    <text x="878" y="439" font-size="18" font-weight="bold" fill="#0F294A">Cơ sở dữ liệu &amp; Lưu trữ</text>
+    <text x="840" y="470" font-size="16" fill="#334155">PostgreSQL (59 phiên bản CSDL) &amp;<tspan x="840" dy="22">Supabase Storage (4 kho phân quyền).</tspan></text>
+
+    <rect x="820" y="530" width="396" height="114" rx="8" fill="#EFF6FF" stroke="#93C5FD" stroke-width="1"/>
+    <use data-icon="tabler-outline/cpu" x="840" y="552" width="26" height="26" fill="#1D4ED8"/>
+    <text x="878" y="571" font-size="18" font-weight="bold" fill="#0F294A">AI Cục bộ (Nội bộ)</text>
+    <text x="840" y="602" font-size="16" fill="#1E3A8A">Ollama (qwen2.5:3b) chạy nội bộ,<tspan x="840" dy="22">bảo mật hồ sơ khi đối soát.</tspan></text>
+  </g>
+
+  <text id="footer-left" data-pptx-role="footer" x="64" y="692" font-size="13" fill="#64748B">Viện Công nghệ Số — Trường Đại học Thủ Dầu Một</text>
+  <text id="footer-right" data-pptx-role="page-number" x="1216" y="692" font-size="13" font-weight="bold" fill="#0F294A" text-anchor="end">04 / 09</text>
+</svg>

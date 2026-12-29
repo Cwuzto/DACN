@@ -301,7 +301,7 @@ export default function GradeViewPage() {
                                 : 'Chờ Viện Công Bố Kết Quả Chính Thức'}
                         </h2>
                         <p className="text-xs sm:text-sm text-teal-50/90 m-0 leading-relaxed max-w-2xl">
-                            Điểm tổng kết đồ án tốt nghiệp là trung bình cộng điểm của các thành viên Hội đồng bảo vệ hợp lệ (Chủ tịch, Thư ký, Phản biện).
+                            Điểm tổng kết đồ án tốt nghiệp là trung bình cộng điểm của 3 thành viên Hội đồng bảo vệ và Giảng viên hướng dẫn (chia 4, làm tròn 1 chữ số thập phân).
                         </p>
                     </div>
 
@@ -524,7 +524,7 @@ export default function GradeViewPage() {
                                     if (adv == null && cAvg == null) return null;
                                     return (
                                         <div className="mt-1 text-[11px] font-mono text-slate-600">
-                                            GVHD (20%): {adv != null ? Number(adv).toFixed(2) : '—'} · HĐ (80%): {cAvg != null ? Number(cAvg).toFixed(2) : '—'}
+                                            GVHD: {adv != null ? Number(adv).toFixed(2) : '—'} · TB HĐ: {cAvg != null ? Number(cAvg).toFixed(2) : '—'}
                                         </div>
                                     );
                                 })()}

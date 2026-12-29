@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 720" lang="vi" data-pptx-page-role="content" font-family="Segoe UI, sans-serif">
+  <rect id="bg" data-pptx-role="background" x="0" y="0" width="1280" height="720" fill="#FFFFFF"/>
+  <rect id="top-accent" data-pptx-role="decoration" x="0" y="0" width="1280" height="5" fill="#0F294A"/>
+
+  <g id="header" data-pptx-bounds="64 36 1152 84">
+    <text x="64" y="54" font-size="14" font-weight="bold" fill="#1D4ED8" letter-spacing="1.2">04 / PHÂN QUYỀN &amp; AN TOÀN DỮ LIỆU</text>
+    <text x="64" y="94" font-size="32" font-weight="bold" fill="#0F294A">Mô hình phân quyền 3 lớp &amp; Toàn vẹn dữ liệu</text>
+    <line x1="64" y1="112" x2="1216" y2="112" stroke="#E2E8F0" stroke-width="1.5"/>
+  </g>
+
+  <g id="security-pillars" data-pptx-bounds="64 138 500 506">
+    <rect x="64" y="138" width="500" height="154" rx="8" fill="#F8FAFC" stroke="#CBD5E1" stroke-width="1"/>
+    <rect x="64" y="138" width="5" height="154" rx="2" fill="#0F294A"/>
+    <use data-icon="tabler-outline/shield-lock" x="86" y="162" width="26" height="26" fill="#0F294A"/>
+    <text x="124" y="181" font-size="18" font-weight="bold" fill="#0F294A">Phân quyền 3 lớp — 106 mã quyền</text>
+    <text x="86" y="214" font-size="16" fill="#334155">Tách bạch vai trò, nhóm chức vụ và phạm vi sở hữu.<tspan x="86" dy="23">Tách riêng Thư ký, GVHD, Giám đốc 2 bộ môn;</tspan><tspan x="86" dy="23">hỗ trợ ủy quyền học vụ có thời hạn.</tspan></text>
+
+    <rect x="64" y="314" width="500" height="154" rx="8" fill="#F8FAFC" stroke="#CBD5E1" stroke-width="1"/>
+    <rect x="64" y="314" width="5" height="154" rx="2" fill="#1D4ED8"/>
+    <use data-icon="tabler-outline/clock" x="86" y="338" width="26" height="26" fill="#1D4ED8"/>
+    <text x="124" y="357" font-size="18" font-weight="bold" fill="#0F294A">Bất biến hồ sơ &amp; Khóa phiên bản</text>
+    <text x="86" y="390" font-size="16" fill="#334155">Mã xác thực gắn phiên bản quyền cập nhật tức thì.<tspan x="86" dy="23">Phiếu nhận xét GVHD khóa vĩnh viễn sau khi ký;</tspan><tspan x="86" dy="23">lưu cố định bộ tiêu chí chấm theo từng đợt.</tspan></text>
+
+    <rect x="64" y="490" width="500" height="154" rx="8" fill="#F8FAFC" stroke="#CBD5E1" stroke-width="1"/>
+    <rect x="64" y="490" width="5" height="154" rx="2" fill="#0F766E"/>
+    <use data-icon="tabler-outline/check" x="86" y="514" width="26" height="26" fill="#0F766E"/>
+    <text x="124" y="533" font-size="18" font-weight="bold" fill="#0F294A">Phòng vệ API &amp; Xuất Excel an toàn</text>
+    <text x="86" y="566" font-size="16" fill="#334155">Loại bỏ hoàn toàn kiểm tra quyền cứng trên hệ thống.<tspan x="86" dy="23">Ghi nhật ký mọi tác vụ trọng yếu; lọc chống</tspan><tspan x="86" dy="23">chèn công thức độc hại khi xuất tệp Excel.</tspan></text>
+  </g>
+
+  <g id="rbac-screenshot" data-pptx-bounds="592 138 624 506">
+    <rect x="592" y="138" width="624" height="506" rx="10" fill="#F8FAFC" stroke="#CBD5E1" stroke-width="1"/>
+    <rect x="592" y="138" width="624" height="32" rx="10" fill="#E2E8F0"/>
+    <circle cx="614" cy="154" r="5" fill="#94A3B8"/>
+    <circle cx="632" cy="154" r="5" fill="#94A3B8"/>
+    <circle cx="650" cy="154" r="5" fill="#94A3B8"/>
+    <text x="904" y="159" font-size="13" fill="#475569" text-anchor="middle">Ma trận phân quyền theo Nhóm chức vụ</text>
+    <image href="../images/4_14b_admin_permissions.png" x="604" y="180" width="600" height="404" preserveAspectRatio="xMidYMid meet"/>
+    <text x="904" y="622" font-size="15" fill="#475569" text-anchor="middle">Giao diện kiểm toán 106 mã quyền thực tế trên hệ thống</text>
+  </g>
+
+  <text id="footer-left" data-pptx-role="footer" x="64" y="692" font-size="13" fill="#64748B">Viện Công nghệ Số — Trường Đại học Thủ Dầu Một</text>
+  <text id="footer-right" data-pptx-role="page-number" x="1216" y="692" font-size="13" font-weight="bold" fill="#0F294A" text-anchor="end">05 / 09</text>
+</svg>

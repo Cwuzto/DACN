@@ -728,7 +728,7 @@ describe('defenseScoringService', () => {
         });
     });
 
-    describe('lockDefenseScoreBookByChairman (20% GVHD + 80% Council)', () => {
+    describe('lockDefenseScoreBookByChairman (Equal average Council + GVHD)', () => {
         const buildChairmanTx = (registration) => ({
             topicRegistration: {
                 findUnique: jest.fn().mockResolvedValue(registration),
@@ -801,9 +801,9 @@ describe('defenseScoringService', () => {
             });
         });
 
-        it('tính đúng công thức 0.2 * advisorScore + 0.8 * councilAvg khi đủ điểm BM04 và phiếu hội đồng', async () => {
-            // advisorScore = 7.0; councilAvg = (8.5 + 9.0 + 9.5) / 3 = 9.0
-            // rawAverageScore = 0.2 * 7.0 + 0.8 * 9.0 = 1.4 + 7.2 = 8.6 -> roundedFinalScore = 8.6
+        it('tính đúng công thức trung bình cộng (3 thành viên + 1 GVHD) / 4 khi đủ điểm BM04 và phiếu hội đồng', async () => {
+            // advisorScore = 7.0; members = 8.5, 9.0, 9.5 (councilAvg = 9.0)
+            // rawAverageScore = (7.0 + 8.5 + 9.0 + 9.5) / 4 = 34.0 / 4 = 8.5 -> roundedFinalScore = 8.5
             const mockTx = buildChairmanTx({
                 id: 202,
                 status: 'DEFENSE_READY',
@@ -836,17 +836,17 @@ describe('defenseScoringService', () => {
             );
 
             expect(res.scoreLocked).toBe(true);
-            expect(res.rawAverageScore).toBeCloseTo(8.6, 5);
-            expect(res.roundedFinalScore).toBe(8.6);
-            expect(res.finalScore).toBe(8.6);
+            expect(res.rawAverageScore).toBeCloseTo(8.5, 5);
+            expect(res.roundedFinalScore).toBe(8.5);
+            expect(res.finalScore).toBe(8.5);
             expect(mockTx.defenseResult.upsert).toHaveBeenCalledWith(
                 expect.objectContaining({
                     update: expect.objectContaining({
                         advisorScoreSnapshot: 7.0,
                         councilAverageScore: 9.0,
-                        rawAverageScore: expect.closeTo(8.6, 5),
-                        roundedFinalScore: 8.6,
-                        finalScore: 8.6,
+                        rawAverageScore: expect.closeTo(8.5, 5),
+                        roundedFinalScore: 8.5,
+                        finalScore: 8.5,
                     }),
                 }),
             );

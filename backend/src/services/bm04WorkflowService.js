@@ -528,7 +528,7 @@ async function signAndSubmitBM04(input, options = {}) {
                 {
                     heading: '3. KẾT LUẬN & ĐỀ NGHỊ',
                     lines: [
-                        parsedAdvisorScore !== null ? `Điểm đánh giá của GVHD (thang 10 - trọng số 20%): ${parsedAdvisorScore.toFixed(2)} / 10` : '',
+                        parsedAdvisorScore !== null ? `Điểm đánh giá của GVHD (thang 10): ${parsedAdvisorScore.toFixed(2)} / 10` : '',
                         `Chuẩn đầu ra: ${programOutcome === 'MEETS_PROGRAM_OUTCOMES' ? 'Đạt chuẩn đầu ra' : 'Không đạt chuẩn đầu ra'}`,
                         `Đề nghị bảo vệ: ${defenseRecommendation === 'APPROVE_FOR_DEFENSE' ? 'Đồng ý cho ra bảo vệ' : 'Không đồng ý cho ra bảo vệ'}`,
                         mismatchReason ? `Lý do giải trình: ${mismatchReason}` : '',

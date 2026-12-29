@@ -73,10 +73,10 @@ export default function PortalTemplatesSection({
                         {section?.title || 'Tài liệu & Hướng dẫn Đồ án'}
                     </h2>
                     <p className="mt-2.5 text-[15px] text-slate-600 leading-relaxed">
-                        {section?.description || 'Tải về mẫu Đề cương BM01, mẫu quyển báo cáo Word, slide thuyết trình và quy chế áp dụng chung. Các biểu mẫu trực tuyến (BM02, BM02-A, BM03, BM04, BM05) được thực hiện trực tiếp trong hệ thống sau khi đăng nhập.'}
+                        {section?.description || 'Tải về mẫu Đề cương chi tiết, mẫu quyển báo cáo Word, slide thuyết trình và quy chế áp dụng chung. Các biểu mẫu trực tuyến (Đơn đăng ký đề tài, Đơn điều chỉnh tên đề tài, Phiếu theo dõi tiến độ, Phiếu nhận xét của GVHD, Biên bản chấm bảo vệ) được thực hiện trực tiếp trong hệ thống sau khi đăng nhập.'}
                     </p>
                     <p className="mt-2 inline-flex items-center gap-2 text-xs font-medium text-teal-800 bg-teal-50 border border-teal-200/80 rounded-lg px-3 py-1.5">
-                        Lưu ý: Sinh viên thực hiện các biểu mẫu BM02, BM02-A, BM03 và BM04 trực tuyến ngay trong tài khoản sau khi đăng nhập.
+                        Lưu ý: Sinh viên thực hiện Đơn đăng ký đề tài, Đơn điều chỉnh tên đề tài, Phiếu theo dõi tiến độ và Phiếu nhận xét của GVHD trực tuyến ngay trong tài khoản sau khi đăng nhập.
                     </p>
                 </div>
 
@@ -111,7 +111,7 @@ export default function PortalTemplatesSection({
                                             </div>
 
                                             <div className="flex flex-wrap items-center justify-end gap-1.5">
-                                                {tpl.code && (
+                                                {tpl.code && !/^BM0[1-5](-?A)?$/i.test(String(tpl.code).trim()) && (
                                                     <span className="px-2 py-0.5 rounded-md bg-slate-100 text-slate-800 text-[12px] font-bold portal-nums">
                                                         {tpl.code}
                                                     </span>

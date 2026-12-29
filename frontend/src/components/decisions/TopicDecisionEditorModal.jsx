@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { sanitizeExcelRow } from '../../utils/excelSanitizer';
 import {
     Button,
     Checkbox,
@@ -328,7 +329,7 @@ export default function TopicDecisionEditorModal({
                 'Tên đề tài chính thức': item.approvedTitleSnapshot === '—' ? '' : item.approvedTitleSnapshot,
                 'Giảng viên hướng dẫn': item.mentorNameSnapshot === '—' ? '' : item.mentorNameSnapshot,
             }));
-            const worksheet = XLSX.utils.json_to_sheet(rows);
+            const worksheet = XLSX.utils.json_to_sheet(rows.map((r) => sanitizeExcelRow(r)));
             worksheet['!cols'] = [
                 { wch: 6 },
                 { wch: 15 },

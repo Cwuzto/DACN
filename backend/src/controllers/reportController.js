@@ -897,6 +897,9 @@ const exportCouncilsExcel = async (req, res, next) => {
             let regs = Array.from(regMap.values());
             if (!scope.global) {
                 regs = regs.filter((reg) => matchesReportDepartment(reg, scope.departments));
+                if (regs.length === 0) {
+                    return;
+                }
             }
 
             regs.sort((a, b) => {
@@ -1028,12 +1031,12 @@ const exportDefenseScorebookExcel = async (req, res, next) => {
             { header: 'Lớp', key: 'className', width: 16 },
             { header: 'Tên đề tài', key: 'topicTitle', width: 38 },
             { header: 'GVHD', key: 'mentorName', width: 24 },
-            { header: 'Điểm GVHD (20%)', key: 'advisorScore', width: 16 },
+            { header: 'Điểm GVHD', key: 'advisorScore', width: 16 },
             { header: 'Điểm Chủ tịch', key: 'chairScore', width: 15 },
             { header: 'Điểm Thư ký', key: 'secretaryScore', width: 15 },
             { header: 'Điểm Phản biện', key: 'reviewerScore', width: 15 },
             { header: 'Điểm Ủy viên', key: 'memberScore', width: 15 },
-            { header: 'Điểm TB HĐ (80%)', key: 'councilAvg', width: 18 },
+            { header: 'Điểm TB HĐ', key: 'councilAvg', width: 18 },
             { header: 'Chênh lệch Max-Min', key: 'scoreDelta', width: 18 },
             { header: 'Cảnh báo lệch (>=1.5)', key: 'discrepancyWarning', width: 22 },
             { header: 'Điểm tổng kết (100%)', key: 'finalScore', width: 20 },

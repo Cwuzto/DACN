@@ -1,5 +1,18 @@
 const XLSX = require('xlsx');
 
+const MAX_EXCEL_IMPORT_ROWS = 2000;
+
+/**
+ * Ngăn Excel Formula Injection (CSV/DDE Injection) cho các ô chuỗi.
+ */
+const sanitizeExcelCellValue = (value) => {
+    if (typeof value !== 'string') return value;
+    if (/^[\s]*[=+\-@\t\r]/.test(value)) {
+        return `'${value}`;
+    }
+    return value;
+};
+
 /**
  * Tạo workbook và trả về Buffer .xlsx
  */
@@ -7,9 +20,17 @@ const createExcelBuffer = (sheetName, data, columnWidths = [], defaultHeaders = 
     const wb = XLSX.utils.book_new();
     let ws;
     if ((!data || data.length === 0) && Array.isArray(defaultHeaders) && defaultHeaders.length > 0) {
-        ws = XLSX.utils.aoa_to_sheet([defaultHeaders]);
+        ws = XLSX.utils.aoa_to_sheet([defaultHeaders.map(sanitizeExcelCellValue)]);
     } else {
-        ws = XLSX.utils.json_to_sheet(data || []);
+        const safeRows = (data || []).map((row) => {
+            if (!row || typeof row !== 'object') return sanitizeExcelCellValue(row);
+            const sanitized = {};
+            for (const [k, v] of Object.entries(row)) {
+                sanitized[k] = sanitizeExcelCellValue(v);
+            }
+            return sanitized;
+        });
+        ws = XLSX.utils.json_to_sheet(safeRows);
     }
 
     if (columnWidths && columnWidths.length > 0) {
@@ -23,12 +44,26 @@ const createExcelBuffer = (sheetName, data, columnWidths = [], defaultHeaders = 
 /**
  * Đọc buffer file Excel và parse ra mảng JSON
  */
-const parseExcelBuffer = (buffer) => {
+const parseExcelBuffer = (buffer, options = {}) => {
+    const maxRows = Number.isInteger(options.maxRows) && options.maxRows > 0
+        ? options.maxRows
+        : MAX_EXCEL_IMPORT_ROWS;
     const wb = XLSX.read(buffer, { type: 'buffer' });
     const firstSheetName = wb.SheetNames[0];
     if (!firstSheetName) return [];
 
     const ws = wb.Sheets[firstSheetName];
+    if (ws && ws['!ref']) {
+        const range = XLSX.utils.decode_range(ws['!ref']);
+        const totalRows = Math.max(0, range.e.r - range.s.r);
+        if (totalRows > maxRows) {
+            const err = new Error(`Tệp Excel vượt quá giới hạn tối đa ${maxRows} dòng dữ liệu.`);
+            err.statusCode = 400;
+            err.code = 'EXCEL_TOO_MANY_ROWS';
+            throw err;
+        }
+    }
+
     const rawRows = XLSX.utils.sheet_to_json(ws, { defval: '' });
 
     // Chuẩn hóa và làm sạch chuỗi

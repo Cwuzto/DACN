@@ -1,0 +1,142 @@
+{
+  "roles": {
+    "body": {
+      "family": "Segoe UI",
+      "size": 13.5,
+      "weight": "normal",
+      "cjk_chars_per_100px": 7.0,
+      "latin_chars_per_100px": 15.8,
+      "caps_chars_per_100px": 13.4,
+      "digits_chars_per_100px": 13.0,
+      "citation_chars_per_100px": 15.1,
+      "script_clusters_per_100px": {},
+      "longest_planned_line": null
+    },
+    "title": {
+      "family": "Segoe UI",
+      "size": 26.0,
+      "weight": "normal",
+      "cjk_chars_per_100px": 3.6,
+      "latin_chars_per_100px": 8.2,
+      "caps_chars_per_100px": 6.9,
+      "digits_chars_per_100px": 6.7,
+      "citation_chars_per_100px": 7.8,
+      "script_clusters_per_100px": {},
+      "longest_planned_line": null
+    },
+    "subtitle": {
+      "family": "Segoe UI",
+      "size": 14.0,
+      "weight": "normal",
+      "cjk_chars_per_100px": 6.7,
+      "latin_chars_per_100px": 15.2,
+      "caps_chars_per_100px": 12.9,
+      "digits_chars_per_100px": 12.5,
+      "citation_chars_per_100px": 14.5,
+      "script_clusters_per_100px": {},
+      "longest_planned_line": null
+    },
+    "caption": {
+      "family": "Segoe UI",
+      "size": 12.0,
+      "weight": "normal",
+      "cjk_chars_per_100px": 7.9,
+      "latin_chars_per_100px": 17.8,
+      "caps_chars_per_100px": 15.0,
+      "digits_chars_per_100px": 14.6,
+      "citation_chars_per_100px": 17.0,
+      "script_clusters_per_100px": {},
+      "longest_planned_line": null
+    },
+    "heading": {
+      "family": "Segoe UI",
+      "size": 16.0,
+      "weight": "normal",
+      "cjk_chars_per_100px": 5.9,
+      "latin_chars_per_100px": 13.3,
+      "caps_chars_per_100px": 11.3,
+      "digits_chars_per_100px": 10.9,
+      "citation_chars_per_100px": 12.7,
+      "script_clusters_per_100px": {},
+      "longest_planned_line": null
+    }
+  },
+  "script_samples": {},
+  "source": "--role",
+  "generated_at": "2026-12-29T17:53:12Z",
+  "font_diagnostics": [
+    {
+      "role": "body",
+      "slot": "latin",
+      "target": "Segoe UI",
+      "weight": "normal",
+      "preview": null,
+      "substituted": null,
+      "missing_glyphs": null,
+      "advance_source": "bundled",
+      "digit_widths_em": [
+        0.5391
+      ],
+      "old_style_numerals": false
+    },
+    {
+      "role": "title",
+      "slot": "latin",
+      "target": "Segoe UI",
+      "weight": "normal",
+      "preview": null,
+      "substituted": null,
+      "missing_glyphs": null,
+      "advance_source": "bundled",
+      "digit_widths_em": [
+        0.5391
+      ],
+      "old_style_numerals": false
+    },
+    {
+      "role": "subtitle",
+      "slot": "latin",
+      "target": "Segoe UI",
+      "weight": "normal",
+      "preview": null,
+      "substituted": null,
+      "missing_glyphs": null,
+      "advance_source": "bundled",
+      "digit_widths_em": [
+        0.5391
+      ],
+      "old_style_numerals": false
+    },
+    {
+      "role": "caption",
+      "slot": "latin",
+      "target": "Segoe UI",
+      "weight": "normal",
+      "preview": null,
+      "substituted": null,
+      "missing_glyphs": null,
+      "advance_source": "bundled",
+      "digit_widths_em": [
+        0.5391
+      ],
+      "old_style_numerals": false
+    },
+    {
+      "role": "heading",
+      "slot": "latin",
+      "target": "Segoe UI",
+      "weight": "normal",
+      "preview": null,
+      "substituted": null,
+      "missing_glyphs": null,
+      "advance_source": "bundled",
+      "digit_widths_em": [
+        0.5391
+      ],
+      "old_style_numerals": false
+    }
+  ],
+  "notes": [
+    "every role is measured at normal weight; recalibrate a role realized as bold deck-wide with --role NAME:FAMILY:SIZE:bold: bold widens Latin and digits about 7%, while the bundled advance table gives CJK one width for both weights"
+  ]
+}

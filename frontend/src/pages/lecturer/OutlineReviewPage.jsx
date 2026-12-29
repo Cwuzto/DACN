@@ -1,4 +1,5 @@
 import React, { useState, useMemo, useEffect } from 'react';
+import { getSafeAttachmentUrl } from '../../utils/portalSafety';
 import { useSearchParams } from 'react-router-dom';
 import {
     Avatar,
@@ -770,11 +771,11 @@ export default function OutlineReviewPage() {
                                     {isOnlineMeeting ? 'Link họp trực tuyến' : 'Phòng họp'}
                                 </span>
                                 <div className="flex items-center gap-2 font-semibold text-slate-900 text-sm break-all">
-                                    {isOnlineMeeting && activeCouncil.meetingUrl ? (
+                                    {isOnlineMeeting && getSafeAttachmentUrl(activeCouncil.meetingUrl) ? (
                                         <>
                                             <LinkOutlined className="text-teal-600 shrink-0" />
                                             <a
-                                                href={activeCouncil.meetingUrl}
+                                                href={getSafeAttachmentUrl(activeCouncil.meetingUrl)}
                                                 target="_blank"
                                                 rel="noopener noreferrer"
                                                 className="text-teal-700 hover:text-teal-800 underline"

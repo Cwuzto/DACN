@@ -475,7 +475,12 @@ router.put(
     '/:id/minutes',
     [
         param('id').isInt({ min: 1 }).withMessage('id phải là số nguyên dương.'),
-        body('summaryText').isString().trim().isLength({ min: 10 }).withMessage('summaryText phải có ít nhất 10 ký tự.'),
+        body('summaryText').isString().trim().isLength({ min: 10, max: 10000 }).withMessage('summaryText phải từ 10 đến 10.000 ký tự.'),
+        body('conclusionsText').optional({ values: 'falsy' }).isString().trim().isLength({ max: 5000 }).withMessage('conclusionsText tối đa 5.000 ký tự.'),
+        body('location').optional({ values: 'falsy' }).isString().trim().isLength({ max: 255 }).withMessage('location tối đa 255 ký tự.'),
+        body('postDefenseRevisions').optional().isArray({ max: 100 }).withMessage('postDefenseRevisions tối đa 100 mục.'),
+        body('postDefenseRevisions.*.registrationId').isInt({ min: 1 }).withMessage('registrationId phải là số nguyên dương.'),
+        body('postDefenseRevisions.*.requirement').isString().trim().isLength({ min: 1, max: 2000 }).withMessage('Nội dung yêu cầu chỉnh sửa phải từ 1 đến 2.000 ký tự.'),
         validateRequest,
     ],
     councilMinutesController.upsertCouncilMinutes,
@@ -492,6 +497,7 @@ router.post(
     [
         param('id').isInt({ min: 1 }).withMessage('id phải là số nguyên dương.'),
         param('registrationId').isInt({ min: 1 }).withMessage('registrationId phải là số nguyên dương.'),
+        body('note').optional({ values: 'falsy' }).isString().trim().isLength({ max: 1000 }).withMessage('note tối đa 1.000 ký tự.'),
         validateRequest,
     ],
     councilMinutesController.confirmPostDefenseRevision,

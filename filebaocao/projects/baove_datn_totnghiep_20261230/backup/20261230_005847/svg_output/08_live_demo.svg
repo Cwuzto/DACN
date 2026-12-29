@@ -1,0 +1,64 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 720" lang="vi" data-pptx-page-role="ending" font-family="Segoe UI">
+  <rect id="bg" data-pptx-role="background" x="0" y="0" width="1280" height="720" fill="#FFFFFF"/>
+  <rect id="top-bar" data-pptx-role="decoration" x="0" y="0" width="1280" height="5" fill="#0F5132"/>
+  <line id="header-rule" data-pptx-role="decoration" x1="64" y1="106" x2="1216" y2="106" stroke="#E2E8F0" stroke-width="1"/>
+  <line id="footer-rule" data-pptx-role="decoration" x1="64" y1="680" x2="1216" y2="680" stroke="#E2E8F0" stroke-width="1"/>
+  <text id="footer-text" data-pptx-role="footer" x="64" y="703" font-size="13" fill="#64748B">Viện Công nghệ Số — ĐH Thủ Dầu Một  |  Báo cáo ĐATN 2026</text>
+  <text id="page-num" data-pptx-role="page-number" x="1216" y="703" text-anchor="end" font-size="13" font-weight="700" fill="#0F5132">08 / 08</text>
+
+  <g id="slide-header" data-pptx-bounds="64 24 1152 72" font-weight="700">
+    <text x="64" y="44" font-size="13" fill="#0F5132">08 · CHUYỂN TIẾP DEMO TRỰC TIẾP</text>
+    <text x="64" y="82" font-size="28" fill="#0F172A">Kịch bản Demo Hệ thống trực tiếp (~5 phút)</text>
+  </g>
+
+  <g id="demo-step-1" data-pptx-bounds="64 132 548 92">
+    <rect x="64" y="132" width="548" height="92" rx="10" fill="#F8FAFC" stroke="#E2E8F0" stroke-width="1.2"/>
+    <rect x="82" y="154" width="44" height="44" rx="22" fill="#0F5132"/>
+    <text x="104" y="182" text-anchor="middle" font-size="18" font-weight="700" fill="#FFFFFF">1</text>
+    <text x="142" y="168" font-size="18" font-weight="700" fill="#0F172A">Cổng thông tin &amp; Sinh viên (1 phút)</text>
+    <text x="142" y="196" font-size="17" fill="#475569">Lộ trình 6 giai đoạn, nộp bài &amp; xem điểm.</text>
+  </g>
+
+  <g id="demo-step-2" data-pptx-bounds="64 238 548 92">
+    <rect x="64" y="238" width="548" height="92" rx="10" fill="#F8FAFC" stroke="#E2E8F0" stroke-width="1.2"/>
+    <rect x="82" y="260" width="44" height="44" rx="22" fill="#0F5132"/>
+    <text x="104" y="288" text-anchor="middle" font-size="18" font-weight="700" fill="#FFFFFF">2</text>
+    <text x="142" y="274" font-size="18" font-weight="700" fill="#0F172A">GVHD &amp; Hội đồng Bảo vệ (1.5 phút)</text>
+    <text x="142" y="302" font-size="17" fill="#475569">Nhật ký BM03, nhận xét BM04 &amp; chấm Rubric.</text>
+  </g>
+
+  <g id="demo-step-3" data-pptx-bounds="64 344 548 92">
+    <rect x="64" y="344" width="548" height="92" rx="10" fill="#F8FAFC" stroke="#E2E8F0" stroke-width="1.2"/>
+    <rect x="82" y="366" width="44" height="44" rx="22" fill="#0F5132"/>
+    <text x="104" y="394" text-anchor="middle" font-size="18" font-weight="700" fill="#FFFFFF">3</text>
+    <text x="142" y="380" font-size="18" font-weight="700" fill="#0F172A">Quản trị &amp; Viện trưởng (1.5 phút)</text>
+    <text x="142" y="408" font-size="17" fill="#475569">Lập Hội đồng chặn trùng GVHD &amp; công bố điểm.</text>
+  </g>
+
+  <g id="demo-step-4" data-pptx-bounds="64 450 548 92">
+    <rect x="64" y="450" width="548" height="92" rx="10" fill="#F0FDF4" stroke="#BBF7D0" stroke-width="1.2"/>
+    <rect x="82" y="472" width="44" height="44" rx="22" fill="#B45309"/>
+    <text x="104" y="500" text-anchor="middle" font-size="18" font-weight="700" fill="#FFFFFF">4</text>
+    <text x="142" y="486" font-size="18" font-weight="700" fill="#0F172A">Lưu chiểu &amp; AI Đối soát (1 phút)</text>
+    <text x="142" y="514" font-size="17" fill="#475569">Quét bìa PDF qua Ollama &amp; cấp Giấy xác nhận.</text>
+  </g>
+
+  <g id="closing-banner" data-pptx-bounds="64 562 548 90">
+    <rect x="64" y="562" width="548" height="90" rx="10" fill="#0F5132"/>
+    <use data-icon="tabler-outline/clock-play" x="86" y="591" width="32" height="32" fill="#D1FAE5"/>
+    <text x="134" y="600" font-size="18" font-weight="700" fill="#FFFFFF">Kính mời Hội đồng theo dõi Demo trực tiếp</text>
+    <text x="134" y="628" font-size="16" fill="#D1FAE5">Xin trân trọng cảm ơn quý Thầy Cô đã lắng nghe!</text>
+  </g>
+
+  <g id="homepage-preview" data-pptx-bounds="636 132 580 520">
+    <rect x="636" y="132" width="580" height="520" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.4"/>
+    <rect x="636" y="132" width="580" height="40" rx="10" fill="#F1F5F9"/>
+    <rect x="636" y="160" width="580" height="12" fill="#F1F5F9"/>
+    <text x="656" y="158" font-size="16" font-weight="700" fill="#0F172A">Cổng thông tin Đồ án Tốt nghiệp — Viện Công nghệ Số</text>
+    <image href="../images/4_01_homepage.png" x="648" y="188" width="556" height="348" preserveAspectRatio="xMidYMid meet" data-pptx-alt="Giao diện Trang chủ Cổng thông tin Viện Công nghệ Số"/>
+    <line x1="648" y1="556" x2="1204" y2="556" stroke="#E2E8F0" stroke-width="1"/>
+    <text x="656" y="590" font-size="17" font-weight="600" fill="#0F5132">SV thực hiện: Tạ Gia Bảo (D22CNTT04)
+      <tspan x="656" dy="26" font-weight="400" fill="#475569">GVHD: ThS. Võ Quốc Lương</tspan>
+    </text>
+  </g>
+</svg>

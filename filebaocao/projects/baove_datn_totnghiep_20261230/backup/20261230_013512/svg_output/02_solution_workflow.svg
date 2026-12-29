@@ -1,0 +1,123 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 720" lang="vi" data-pptx-page-role="content" font-family="Segoe UI">
+  <defs>
+    <marker id="arrow-flow" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto">
+      <polygon points="0,0 10,5 0,10" fill="#0F5132"/>
+    </marker>
+    <marker id="arrow-flow-dark" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto">
+      <polygon points="0,0 10,5 0,10" fill="#334155"/>
+    </marker>
+  </defs>
+
+  <rect id="bg" data-pptx-role="background" x="0" y="0" width="1280" height="720" fill="#FFFFFF"/>
+  <rect id="top-bar" data-pptx-role="decoration" x="0" y="0" width="1280" height="5" fill="#0F5132"/>
+  <line id="header-rule" data-pptx-role="decoration" x1="64" y1="108" x2="1216" y2="108" stroke="#E2E8F0" stroke-width="1"/>
+  <line id="footer-rule" data-pptx-role="decoration" x1="64" y1="678" x2="1216" y2="678" stroke="#E2E8F0" stroke-width="1"/>
+  <text id="footer-text" data-pptx-role="footer" x="64" y="704" font-size="15" fill="#64748B">Viện Công nghệ Số — ĐH Thủ Dầu Một  |  Báo cáo ĐATN 2026</text>
+  <text id="page-num" data-pptx-role="page-number" x="1216" y="704" text-anchor="end" font-size="15" font-weight="700" fill="#0F5132">02 / 07</text>
+
+  <g id="slide-header" data-pptx-bounds="64 22 1152 76" font-weight="700">
+    <text x="64" y="44" font-size="15" fill="#0F5132">02 · GIẢI PHÁP ĐỀ XUẤT</text>
+    <text x="64" y="84" font-size="30" fill="#0F172A">Quy trình thực hiện ĐATN khép kín 6 giai đoạn</text>
+  </g>
+
+  <g id="stage-1" data-pptx-bounds="64 126 352 152">
+    <rect x="64" y="126" width="352" height="152" rx="10" fill="#F8FAFC" stroke="#CBD5E1" stroke-width="1.3"/>
+    <rect x="64" y="126" width="352" height="42" rx="10" fill="#0F5132"/>
+    <rect x="64" y="156" width="352" height="12" fill="#0F5132"/>
+    <text x="82" y="154" font-size="19.5" font-weight="700" fill="#FFFFFF">01 · Đăng ký đề tài</text>
+    <text x="82" y="202" font-size="19" fill="#1E293B">• Mở đợt, duyệt SV đủ điều kiện.
+      <tspan x="82" dy="30">• Đăng ký 1 SV / 1 ĐT (≤10 SV / GV).</tspan>
+    </text>
+  </g>
+
+  <g id="stage-2" data-pptx-bounds="464 126 352 152">
+    <rect x="464" y="126" width="352" height="152" rx="10" fill="#F8FAFC" stroke="#CBD5E1" stroke-width="1.3"/>
+    <rect x="464" y="126" width="352" height="42" rx="10" fill="#0F5132"/>
+    <rect x="464" y="156" width="352" height="12" fill="#0F5132"/>
+    <text x="482" y="154" font-size="19.5" font-weight="700" fill="#FFFFFF">02 · Xét duyệt Đề cương</text>
+    <text x="482" y="202" font-size="19" fill="#1E293B">• Sinh viên nộp Đề cương đề tài.
+      <tspan x="482" dy="30">• Hội đồng xét (cho nộp lại 1 lần).</tspan>
+    </text>
+  </g>
+
+  <g id="stage-3" data-pptx-bounds="864 126 352 152">
+    <rect x="864" y="126" width="352" height="152" rx="10" fill="#F8FAFC" stroke="#CBD5E1" stroke-width="1.3"/>
+    <rect x="864" y="126" width="352" height="42" rx="10" fill="#0F5132"/>
+    <rect x="864" y="156" width="352" height="12" fill="#0F5132"/>
+    <text x="882" y="154" font-size="19.5" font-weight="700" fill="#FFFFFF">03 · Quyết định giao đề tài</text>
+    <text x="882" y="202" font-size="19" fill="#1E293B">• Ký Phiếu đăng ký &amp; ban hành QĐ.
+      <tspan x="882" dy="30">• Cửa sổ 7 ngày xin đổi tên đề tài.</tspan>
+    </text>
+  </g>
+
+  <g id="stage-connector" data-pptx-bounds="230 192 820 212">
+    <line x1="416" y1="202" x2="456" y2="202" stroke="#0F5132" stroke-width="2.5" marker-end="url(#arrow-flow)"/>
+    <line x1="816" y1="202" x2="856" y2="202" stroke="#0F5132" stroke-width="2.5" marker-end="url(#arrow-flow)"/>
+    <path d="M 1040 278 L 1040 298 L 240 298 L 240 312" fill="none" stroke="#0F5132" stroke-width="2.5" marker-end="url(#arrow-flow)"/>
+    <line x1="416" y1="394" x2="456" y2="394" stroke="#334155" stroke-width="2.5" marker-end="url(#arrow-flow-dark)"/>
+    <line x1="816" y1="394" x2="856" y2="394" stroke="#334155" stroke-width="2.5" marker-end="url(#arrow-flow-dark)"/>
+  </g>
+
+  <g id="stage-4" data-pptx-bounds="64 318 352 152">
+    <rect x="64" y="318" width="352" height="152" rx="10" fill="#F8FAFC" stroke="#CBD5E1" stroke-width="1.3"/>
+    <rect x="64" y="318" width="352" height="42" rx="10" fill="#0F172A"/>
+    <rect x="64" y="348" width="352" height="12" fill="#0F172A"/>
+    <text x="82" y="346" font-size="19.5" font-weight="700" fill="#FFFFFF">04 · Theo dõi tiến độ</text>
+    <text x="82" y="394" font-size="19" fill="#1E293B">• Ghi nhật ký gặp mặt (SV ký 48h).
+      <tspan x="82" dy="30">• Đánh giá 2 mốc Giữa kỳ &amp; Cuối kỳ.</tspan>
+    </text>
+  </g>
+
+  <g id="stage-5" data-pptx-bounds="464 318 352 152">
+    <rect x="464" y="318" width="352" height="152" rx="10" fill="#F8FAFC" stroke="#CBD5E1" stroke-width="1.3"/>
+    <rect x="464" y="318" width="352" height="42" rx="10" fill="#0F172A"/>
+    <rect x="464" y="348" width="352" height="12" fill="#0F172A"/>
+    <text x="482" y="346" font-size="19.5" font-weight="700" fill="#FFFFFF">05 · Nhận xét &amp; Bảo vệ</text>
+    <text x="482" y="394" font-size="19" fill="#1E293B">• Khóa Phiếu nhận xét của GVHD.
+      <tspan x="482" dy="30">• HĐ 3 thành viên chấm Rubric 10,0.</tspan>
+    </text>
+  </g>
+
+  <g id="stage-6" data-pptx-bounds="864 318 352 152">
+    <rect x="864" y="318" width="352" height="152" rx="10" fill="#FFFBEB" stroke="#FCD34D" stroke-width="1.3"/>
+    <rect x="864" y="318" width="352" height="42" rx="10" fill="#B45309"/>
+    <rect x="864" y="348" width="352" height="12" fill="#B45309"/>
+    <text x="882" y="346" font-size="19.5" font-weight="700" fill="#FFFFFF">06 · Lưu chiểu &amp; Xác nhận</text>
+    <text x="882" y="394" font-size="19" fill="#1E293B">• Duyệt lưu chiểu 2 vòng &amp; AI rà soát.
+      <tspan x="882" dy="30">• Viện trưởng ký số Giấy hoàn thành.</tspan>
+    </text>
+  </g>
+
+  <g id="pillar-1" data-pptx-bounds="64 496 368 158">
+    <rect x="64" y="496" width="368" height="158" rx="10" fill="#F0FDF4" stroke="#BBF7D0" stroke-width="1.2"/>
+    <rect x="82" y="514" width="34" height="34" rx="8" fill="#0F5132"/>
+    <use data-icon="tabler-outline/database" x="88" y="520" width="22" height="22" fill="#FFFFFF"/>
+    <text x="128" y="538" font-size="20" font-weight="700" fill="#0F172A">Hồ sơ đăng ký đề tài</text>
+    <text x="82" y="578" font-size="19" fill="#0F5132" font-weight="600">• 1 Sinh viên / 1 Đề tài độc lập.
+      <tspan x="82" dy="28">• 1 GVHD tối đa 10 SV / học kỳ.</tspan>
+      <tspan x="82" dy="28" font-weight="400" fill="#334155">• Bảo lưu tên gốc khi đổi tên đề tài.</tspan>
+    </text>
+  </g>
+
+  <g id="pillar-2" data-pptx-bounds="456 496 368 158">
+    <rect x="456" y="496" width="368" height="158" rx="10" fill="#F8FAFC" stroke="#E2E8F0" stroke-width="1.2"/>
+    <rect x="474" y="514" width="34" height="34" rx="8" fill="#0F5132"/>
+    <use data-icon="tabler-outline/layers-linked" x="480" y="520" width="22" height="22" fill="#FFFFFF"/>
+    <text x="520" y="538" font-size="20" font-weight="700" fill="#0F172A">Cưỡng chế tuần tự</text>
+    <text x="474" y="578" font-size="19" fill="#334155">• Không cho phép nhảy bước.
+      <tspan x="474" dy="28">• Khóa lạc quan chống ghi đè.</tspan>
+      <tspan x="474" dy="28">• Lưu lịch sử trạng thái bất biến.</tspan>
+    </text>
+  </g>
+
+  <g id="pillar-3" data-pptx-bounds="848 496 368 158">
+    <rect x="848" y="496" width="368" height="158" rx="10" fill="#F8FAFC" stroke="#E2E8F0" stroke-width="1.2"/>
+    <rect x="866" y="514" width="34" height="34" rx="8" fill="#B45309"/>
+    <use data-icon="tabler-outline/shield" x="872" y="520" width="22" height="22" fill="#FFFFFF"/>
+    <text x="912" y="538" font-size="20" font-weight="700" fill="#0F172A">Kiểm soát &amp; Tự động hóa</text>
+    <text x="866" y="578" font-size="19" fill="#334155">• Phân quyền 3 lớp (106 mã quyền).
+      <tspan x="866" dy="28">• Tự chặn trùng GVHD trong Hội đồng.</tspan>
+      <tspan x="866" dy="28">• Nhắc hạn WebSocket &amp; ký SHA-256.</tspan>
+    </text>
+  </g>
+</svg>

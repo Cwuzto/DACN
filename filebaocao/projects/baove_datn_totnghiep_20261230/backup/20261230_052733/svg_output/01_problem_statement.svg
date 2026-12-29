@@ -1,0 +1,94 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 720" lang="vi" data-pptx-page-role="content" font-family="Segoe UI">
+  <rect id="bg" data-pptx-role="background" x="0" y="0" width="1280" height="720" fill="#FFFFFF"/>
+  <rect id="top-bar" data-pptx-role="decoration" x="0" y="0" width="1280" height="5" fill="#0F5132"/>
+  <line id="header-rule" data-pptx-role="decoration" x1="64" y1="108" x2="1216" y2="108" stroke="#E2E8F0" stroke-width="1"/>
+  <line id="footer-rule" data-pptx-role="decoration" x1="64" y1="678" x2="1216" y2="678" stroke="#E2E8F0" stroke-width="1"/>
+  <text id="footer-text" data-pptx-role="footer" x="64" y="704" font-size="15" fill="#64748B">Viện Công nghệ Số — ĐH Thủ Dầu Một  |  Báo cáo ĐATN 2026</text>
+  <text id="page-num" data-pptx-role="page-number" x="1216" y="704" text-anchor="end" font-size="15" font-weight="700" fill="#0F5132">01 / 07</text>
+
+  <g id="slide-header" data-pptx-bounds="64 22 1152 76" font-weight="700">
+    <text x="64" y="44" font-size="15" fill="#0F5132">01 · BÀI TOÁN ĐẶT RA</text>
+    <text x="64" y="84" font-size="30" fill="#0F172A">Thực trạng quản lý ĐATN &amp; Điểm nghẽn cốt lõi</text>
+  </g>
+
+  <g id="pain-card-1" data-pptx-bounds="64 126 564 118">
+    <rect x="64" y="126" width="564" height="118" rx="10" fill="#F8FAFC" stroke="#E2E8F0" stroke-width="1.2"/>
+    <rect x="64" y="126" width="5" height="118" rx="2" fill="#B91C1C"/>
+    <rect x="84" y="144" width="38" height="38" rx="8" fill="#FEE2E2"/>
+    <use data-icon="tabler-outline/alert-circle" x="91" y="151" width="24" height="24" fill="#B91C1C"/>
+    <text x="134" y="168" font-size="21" font-weight="700" fill="#0F172A">Quy trình &amp; 4 biểu mẫu rời rạc</text>
+    <text x="134" y="200" font-size="19" fill="#475569">Dùng Excel, Email dễ sót bước,
+      <tspan x="134" dy="25">sai lệch tên đề tài sau Quyết định.</tspan>
+    </text>
+  </g>
+
+  <g id="pain-card-2" data-pptx-bounds="652 126 564 118">
+    <rect x="652" y="126" width="564" height="118" rx="10" fill="#F8FAFC" stroke="#E2E8F0" stroke-width="1.2"/>
+    <rect x="652" y="126" width="5" height="118" rx="2" fill="#B45309"/>
+    <rect x="672" y="144" width="38" height="38" rx="8" fill="#FEF3C7"/>
+    <use data-icon="tabler-outline/users" x="679" y="151" width="24" height="24" fill="#B45309"/>
+    <text x="722" y="168" font-size="21" font-weight="700" fill="#0F172A">Khó kiểm soát hạn mức</text>
+    <text x="722" y="200" font-size="19" fill="#475569">Kiểm tra tay quy tắc 1 SV / 1 đề tài
+      <tspan x="722" dy="25">và tối đa 10 SV / GVHD mỗi đợt.</tspan>
+    </text>
+  </g>
+
+  <g id="pain-card-3" data-pptx-bounds="64 258 564 118">
+    <rect x="64" y="258" width="564" height="118" rx="10" fill="#F8FAFC" stroke="#E2E8F0" stroke-width="1.2"/>
+    <rect x="64" y="258" width="5" height="118" rx="2" fill="#B45309"/>
+    <rect x="84" y="276" width="38" height="38" rx="8" fill="#FEF3C7"/>
+    <use data-icon="tabler-outline/shield" x="91" y="283" width="24" height="24" fill="#B45309"/>
+    <text x="134" y="300" font-size="21" font-weight="700" fill="#0F172A">Xung đột Hội đồng &amp; truy vết</text>
+    <text x="134" y="332" font-size="19" fill="#475569">Dễ xếp nhầm GVHD chấm SV mình;
+      <tspan x="134" dy="25">nhật ký gặp thiếu xác thực điện tử.</tspan>
+    </text>
+  </g>
+
+  <g id="pain-card-4" data-pptx-bounds="652 258 564 118">
+    <rect x="652" y="258" width="564" height="118" rx="10" fill="#F8FAFC" stroke="#E2E8F0" stroke-width="1.2"/>
+    <rect x="652" y="258" width="5" height="118" rx="2" fill="#B91C1C"/>
+    <rect x="672" y="276" width="38" height="38" rx="8" fill="#FEE2E2"/>
+    <use data-icon="tabler-outline/clock" x="679" y="283" width="24" height="24" fill="#B91C1C"/>
+    <text x="722" y="300" font-size="21" font-weight="700" fill="#0F172A">Đối chiếu lưu chiểu thủ công</text>
+    <text x="722" y="332" font-size="19" fill="#475569">Giáo vụ phải rà soát bằng tay
+      <tspan x="722" dy="25">trang bìa từng hồ sơ lưu chiểu.</tspan>
+    </text>
+  </g>
+
+  <g id="comparison-table" data-pptx-bounds="64 396 1152 264">
+    <text x="64" y="418" font-size="20" font-weight="700" fill="#0F172A">So sánh giải pháp hiện hành và Hệ thống đề xuất</text>
+    <rect x="64" y="432" width="1152" height="228" rx="8" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/>
+    <rect x="64" y="432" width="1152" height="46" rx="8" fill="#0F5132"/>
+    <rect x="64" y="466" width="1152" height="12" fill="#0F5132"/>
+
+    <text x="84" y="462" font-size="19" font-weight="700" fill="#FFFFFF">Tiêu chí</text>
+    <text x="340" y="462" font-size="19" font-weight="700" fill="#FFFFFF">Thủ công</text>
+    <text x="580" y="462" font-size="19" font-weight="700" fill="#FFFFFF">LMS / Cổng chung</text>
+    <text x="850" y="462" font-size="19" font-weight="700" fill="#D1FAE5">Hệ thống đề xuất</text>
+
+    <line x1="64" y1="524" x2="1216" y2="524" stroke="#E2E8F0" stroke-width="1"/>
+    <line x1="64" y1="570" x2="1216" y2="570" stroke="#E2E8F0" stroke-width="1"/>
+    <line x1="64" y1="616" x2="1216" y2="616" stroke="#E2E8F0" stroke-width="1"/>
+
+    <text x="84" y="507" font-size="19" font-weight="600" fill="#0F172A">Quy trình 6 bước</text>
+    <text x="340" y="507" font-size="19" fill="#64748B">Rời rạc, sót bước</text>
+    <text x="580" y="507" font-size="19" fill="#64748B">Chỉ nộp bài rời</text>
+    <text x="850" y="507" font-size="19" font-weight="700" fill="#0F5132">Khép kín, đủ 4 biểu mẫu</text>
+
+    <text x="84" y="553" font-size="19" font-weight="600" fill="#0F172A">Ràng buộc &amp; HĐ</text>
+    <text x="340" y="553" font-size="19" fill="#64748B">Kiểm tra bằng tay</text>
+    <text x="580" y="553" font-size="19" fill="#64748B">Không chặn xung đột</text>
+    <text x="850" y="553" font-size="19" font-weight="700" fill="#0F5132">Tự động ở Service &amp; CSDL</text>
+
+    <text x="84" y="599" font-size="19" font-weight="600" fill="#0F172A">Quyền &amp; Lưu chiểu</text>
+    <text x="340" y="599" font-size="19" fill="#64748B">Không khóa bất biến</text>
+    <text x="580" y="599" font-size="19" fill="#64748B">Vai trò cố định</text>
+    <text x="850" y="599" font-size="19" font-weight="700" fill="#0F5132">106 quyền + 2 vòng + SHA-256</text>
+
+    <text x="84" y="645" font-size="19" font-weight="600" fill="#0F172A">Cảnh báo &amp; AI</text>
+    <text x="340" y="645" font-size="19" fill="#64748B">Email thủ công</text>
+    <text x="580" y="645" font-size="19" fill="#64748B">Thông báo tĩnh</text>
+    <text x="850" y="645" font-size="19" font-weight="700" fill="#0F5132">WebSocket + Ollama nội bộ</text>
+  </g>
+</svg>
+

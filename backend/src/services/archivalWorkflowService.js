@@ -17,6 +17,7 @@ const {
     resolveAcademicAffairsArchiveReviewers,
     resolveClearanceCertificateSigners,
 } = require('./notificationRoutingService');
+const { validateAcademicScope } = require('./academicScopeService');
 
 // Only an approved defense outcome can enter the post-defense archive flow.
 // DEFENDED remains as a read-only legacy compatibility status; score alone is
@@ -502,12 +503,35 @@ async function getClearanceCertificateData(registrationId, options = {}) {
 }
 
 /**
+ * Resolve ProjectArchive by registrationId directly when caller specifies a registration route,
+ * avoiding ID collisions with unrelated ProjectArchive.id values.
+ */
+async function findProjectArchiveForWorkflow(tx, parsedId, { lookupByRegistrationId = false, include }) {
+    if (lookupByRegistrationId) {
+        return tx.projectArchive.findUnique({
+            where: { registrationId: parsedId },
+            include,
+        });
+    }
+    const byArchiveId = await tx.projectArchive.findUnique({
+        where: { id: parsedId },
+        include,
+    });
+    if (byArchiveId) return byArchiveId;
+    return tx.projectArchive.findUnique({
+        where: { registrationId: parsedId },
+        include,
+    });
+}
+
+/**
  * Đánh giá chuyên môn hồ sơ lưu chiểu số bởi Giảng viên hướng dẫn (Tầng 1)
  */
 async function reviewArchiveByMentor(input, options = {}) {
     const db = options.db || options.tx || prisma;
     const {
         archiveId,
+        lookupByRegistrationId = false,
         mentorId,
         status,
         notes,
@@ -525,8 +549,8 @@ async function reviewArchiveByMentor(input, options = {}) {
     }
 
     const execute = async (tx) => {
-        let archive = await tx.projectArchive.findUnique({
-            where: { id: parsedId },
+        const archive = await findProjectArchiveForWorkflow(tx, parsedId, {
+            lookupByRegistrationId,
             include: {
                 registration: {
                     include: {
@@ -537,21 +561,6 @@ async function reviewArchiveByMentor(input, options = {}) {
                 },
             },
         });
-
-        if (!archive) {
-            archive = await tx.projectArchive.findUnique({
-                where: { registrationId: parsedId },
-                include: {
-                    registration: {
-                        include: {
-                            topic: true,
-                            student: true,
-                            defenseResult: true,
-                        },
-                    },
-                },
-            });
-        }
 
         if (!archive || !archive.registration) {
             throw new WorkflowTransitionError('ARCHIVE_NOT_FOUND', 404, 'Không tìm thấy hồ sơ lưu chiểu.');
@@ -747,6 +756,7 @@ async function reviewArchiveByAcademicAffairs(input, options = {}) {
     const db = options.db || options.tx || prisma;
     const {
         archiveId,
+        lookupByRegistrationId = false,
         reviewerId,
         status,
         notes,
@@ -764,8 +774,8 @@ async function reviewArchiveByAcademicAffairs(input, options = {}) {
     }
 
     const execute = async (tx) => {
-        let archive = await tx.projectArchive.findUnique({
-            where: { id: parsedId },
+        const archive = await findProjectArchiveForWorkflow(tx, parsedId, {
+            lookupByRegistrationId,
             include: {
                 registration: {
                     include: {
@@ -777,26 +787,19 @@ async function reviewArchiveByAcademicAffairs(input, options = {}) {
             },
         });
 
-        if (!archive) {
-            archive = await tx.projectArchive.findUnique({
-                where: { registrationId: parsedId },
-                include: {
-                    registration: {
-                        include: {
-                            topic: true,
-                            student: true,
-                            defenseResult: true,
-                        },
-                    },
-                },
-            });
-        }
-
         if (!archive || !archive.registration) {
             throw new WorkflowTransitionError('ARCHIVE_NOT_FOUND', 404, 'Không tìm thấy hồ sơ lưu chiểu.');
         }
 
         const registration = archive.registration;
+
+        if (reviewerId) {
+            await validateAcademicScope(tx, {
+                actorId: reviewerId,
+                registrationId: registration.id,
+                capabilityCode: PERMISSIONS.ARCHIVE_ACADEMIC_AFFAIRS_REVIEW,
+            });
+        }
 
         // Cập nhật feedback chi tiết cho từng version nếu có
         if (Array.isArray(versionFeedbacks) && versionFeedbacks.length > 0) {
@@ -963,6 +966,7 @@ async function signClearanceCertificateByInstituteDirector(input, options = {}) 
     const db = options.db || options.tx || prisma;
     const {
         archiveId,
+        lookupByRegistrationId = false,
         directorUser,
         expectedPayloadHash,
         idempotencyKey,
@@ -988,8 +992,8 @@ async function signClearanceCertificateByInstituteDirector(input, options = {}) 
     }
 
     const execute = async (tx) => {
-        let archive = await tx.projectArchive.findUnique({
-            where: { id: parsedId },
+        const archive = await findProjectArchiveForWorkflow(tx, parsedId, {
+            lookupByRegistrationId,
             include: {
                 registration: {
                     include: {
@@ -1008,33 +1012,19 @@ async function signClearanceCertificateByInstituteDirector(input, options = {}) 
             },
         });
 
-        if (!archive) {
-            archive = await tx.projectArchive.findUnique({
-                where: { registrationId: parsedId },
-                include: {
-                    registration: {
-                        include: {
-                            topic: {
-                                include: {
-                                    mentor: true,
-                                    semester: true,
-                                    projectCatalog: true,
-                                },
-                            },
-                            student: true,
-                            defenseResult: true,
-                            defenseCouncil: true,
-                        },
-                    },
-                },
-            });
-        }
-
         if (!archive || !archive.registration) {
             throw new WorkflowTransitionError('ARCHIVE_NOT_FOUND', 404, 'Không tìm thấy hồ sơ lưu chiểu.');
         }
 
         const registration = archive.registration;
+
+        if (directorUser?.id) {
+            await validateAcademicScope(tx, {
+                actorId: directorUser.id,
+                registrationId: registration.id,
+                capabilityCode: PERMISSIONS.CLEARANCE_CERTIFICATE_SIGN,
+            });
+        }
 
         // Idempotency check: if already completed with certificate issued
         if (registration.status === 'COMPLETED' && archive.certificateNumber) {
@@ -1580,6 +1570,15 @@ async function reopenArchiveWindow(input, options = {}) {
 
         if (!registration) {
             throw new WorkflowTransitionError('REGISTRATION_NOT_FOUND', 404, 'Không tìm thấy hồ sơ đăng ký.');
+        }
+
+        if (actorId) {
+            await validateAcademicScope(tx, {
+                actorId,
+                registrationId: registration.id,
+                capabilityCode: PERMISSIONS.ARCHIVE_WINDOW_MANAGE,
+                now: currentNow,
+            });
         }
 
         if (registration.status === 'COMPLETED' || registration.archive?.status === 'COMPLETED') {

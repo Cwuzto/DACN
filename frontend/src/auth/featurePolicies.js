@@ -371,28 +371,28 @@ const BASE_FEATURE_POLICIES = {
         workspace: 'admin',
         route: '/admin/grading?tab=approvals',
         menu: {
-            label: 'Phê duyệt kết quả',
+            label: 'Phê duyệt & Công bố kết quả',
             icon: 'approval',
             group: 'Kết quả & báo cáo',
             order: 1,
             requiredPermission: 'VIEW_DEFENSE_RESULT_APPROVALS',
         },
-        viewAnyOf: ['VIEW_DEFENSE_RESULT_APPROVALS', 'VIEW_DEFENSE_RESULTS_APPROVAL', 'DEFENSE_RESULT_APPROVE'],
+        viewAnyOf: [
+            'VIEW_DEFENSE_RESULT_APPROVALS',
+            'VIEW_DEFENSE_RESULTS_APPROVAL',
+            'DEFENSE_RESULT_APPROVE',
+            'VIEW_RESULT_PUBLICATIONS',
+            'RESULT_PUBLICATION_PUBLISH',
+        ],
         actions: {
             approve: 'DEFENSE_RESULT_APPROVE',
+            publish: 'RESULT_PUBLICATION_PUBLISH',
         },
     },
     'result-publications': {
         key: 'result-publications',
         workspace: 'admin',
         route: '/admin/grading?tab=publish',
-        menu: {
-            label: 'Công bố kết quả học kỳ',
-            icon: 'campaign',
-            group: 'Kết quả & báo cáo',
-            order: 2,
-            requiredPermission: 'VIEW_RESULT_PUBLICATIONS',
-        },
         viewAnyOf: ['VIEW_RESULT_PUBLICATIONS', 'RESULT_PUBLICATION_PUBLISH'],
         actions: {
             publish: 'RESULT_PUBLICATION_PUBLISH',

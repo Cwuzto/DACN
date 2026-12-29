@@ -10,6 +10,7 @@ router.get('/public', semesterController.getAllSemesters);
 
 router.get('/', authenticate, semesterController.getAllSemesters);
 router.get('/readiness', authenticate, authorizePermission(PERMISSIONS.SEMESTER_MANAGE), semesterController.getSemesterReadiness);
+router.get('/:id/completion-checklist', authenticate, authorizePermission(PERMISSIONS.SEMESTER_MANAGE), semesterController.getSemesterCompletionChecklist);
 router.get('/:id', authenticate, semesterController.getSemesterById);
 
 router.post('/', authenticate, authorizePermission(PERMISSIONS.SEMESTER_MANAGE), semesterController.createSemester);

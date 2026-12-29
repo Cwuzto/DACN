@@ -1,3 +1,4 @@
+const crypto = require('crypto');
 const prisma = require('../config/database');
 const {
     submitBM02,
@@ -45,7 +46,8 @@ function getIdempotencyKey(req, prefix = 'bm02-cmd') {
     if (req.body?.idempotencyKey && String(req.body.idempotencyKey).trim().length >= 8) {
         return String(req.body.idempotencyKey).trim();
     }
-    return `${prefix}-${req.user?.id || 'anon'}-${Date.now()}`;
+    const targetId = req.params?.id || req.params?.registrationId || '0';
+    return `${prefix}-${req.user?.id || 'anon'}-${targetId}-${Date.now()}-${crypto.randomUUID().slice(0, 8)}`;
 }
 
 function handleWorkflowError(res, error) {
@@ -63,17 +65,18 @@ async function resolveRegistrationId(id) {
     const numId = parseInt(id, 10);
     if (!Number.isInteger(numId) || numId <= 0) return null;
 
-    const reg = await prisma.topicRegistration.findUnique({
-        where: { id: numId },
-        select: { id: true },
-    });
-    if (reg) return reg.id;
-
+    // Check BM02Submission first so :submissionId never collides with an unrelated TopicRegistration.id
     const sub = await prisma.bM02Submission.findUnique({
         where: { id: numId },
         select: { registrationId: true },
     });
-    return sub ? sub.registrationId : null;
+    if (sub) return sub.registrationId;
+
+    const reg = await prisma.topicRegistration.findUnique({
+        where: { id: numId },
+        select: { id: true },
+    });
+    return reg ? reg.id : null;
 }
 
 /**

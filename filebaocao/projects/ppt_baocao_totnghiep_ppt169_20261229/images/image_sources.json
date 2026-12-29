@@ -1,0 +1,114 @@
+{
+  "generated_at": "2026-12-29T16:55:44.283104Z",
+  "license_verification": "Supplied files require manual review before external delivery.",
+  "items": [
+    {
+      "filename": "SoDo_QuyTrinh_ThucHien_DATN.png",
+      "source_path": "sources/SoDo_QuyTrinh_ThucHien_DATN.png",
+      "status": "Existing",
+      "provider": "provided",
+      "selection_method": "imported-source",
+      "license_tier": "manual",
+      "attribution_required": false,
+      "attribution_text": "",
+      "width": 3200,
+      "height": 1800
+    },
+    {
+      "filename": "Hinh_3_01_KienTrucTongThe.png",
+      "source_path": "sources/Hinh_3_01_KienTrucTongThe.png",
+      "status": "Existing",
+      "provider": "provided",
+      "selection_method": "imported-source",
+      "license_tier": "manual",
+      "attribution_required": false,
+      "attribution_text": "",
+      "width": 3168,
+      "height": 1718
+    },
+    {
+      "filename": "4_14b_admin_permissions.png",
+      "source_path": "sources/4_14b_admin_permissions.png",
+      "status": "Existing",
+      "provider": "provided",
+      "selection_method": "imported-source",
+      "license_tier": "manual",
+      "attribution_required": false,
+      "attribution_text": "",
+      "width": 2160,
+      "height": 1350
+    },
+    {
+      "filename": "4_04_student_workhub.png",
+      "source_path": "sources/4_04_student_workhub.png",
+      "status": "Existing",
+      "provider": "provided",
+      "selection_method": "imported-source",
+      "license_tier": "manual",
+      "attribution_required": false,
+      "attribution_text": "",
+      "width": 2160,
+      "height": 1350
+    },
+    {
+      "filename": "4_11_institute_operations.png",
+      "source_path": "sources/4_11_institute_operations.png",
+      "status": "Existing",
+      "provider": "provided",
+      "selection_method": "imported-source",
+      "license_tier": "manual",
+      "attribution_required": false,
+      "attribution_text": "",
+      "width": 2160,
+      "height": 1350
+    },
+    {
+      "filename": "4_16_admin_defense_council.png",
+      "source_path": "sources/4_16_admin_defense_council.png",
+      "status": "Existing",
+      "provider": "provided",
+      "selection_method": "imported-source",
+      "license_tier": "manual",
+      "attribution_required": false,
+      "attribution_text": "",
+      "width": 2160,
+      "height": 1350
+    },
+    {
+      "filename": "4_15_admin_rubric.png",
+      "source_path": "sources/4_15_admin_rubric.png",
+      "status": "Existing",
+      "provider": "provided",
+      "selection_method": "imported-source",
+      "license_tier": "manual",
+      "attribution_required": false,
+      "attribution_text": "",
+      "width": 2160,
+      "height": 1350
+    },
+    {
+      "filename": "4_17c_ai_crosscheck.png",
+      "source_path": "sources/4_17c_ai_crosscheck.png",
+      "status": "Existing",
+      "provider": "provided",
+      "selection_method": "imported-source",
+      "license_tier": "manual",
+      "attribution_required": false,
+      "attribution_text": "",
+      "width": 2160,
+      "height": 1350
+    },
+    {
+      "filename": "4_01_homepage.png",
+      "source_path": "sources/4_01_homepage.png",
+      "status": "Existing",
+      "provider": "provided",
+      "selection_method": "imported-source",
+      "license_tier": "manual",
+      "attribution_required": false,
+      "attribution_text": "",
+      "width": 2160,
+      "height": 1350
+    }
+  ]
+}

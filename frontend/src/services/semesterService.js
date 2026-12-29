@@ -62,6 +62,14 @@ export const semesterService = {
         }
     },
 
+    getCompletionChecklist: async (id) => {
+        try {
+            return await api.get(`/semesters/${id}/completion-checklist`);
+        } catch (error) {
+            throw wrapServiceError(error, 'Đã xảy ra lỗi khi kiểm tra điều kiện kết thúc đợt đồ án');
+        }
+    },
+
     complete: async (id, data = {}) => {
         try {
             return await api.post(`/semesters/${id}/complete`, data);

@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 720" lang="vi" data-pptx-page-role="content" font-family="Segoe UI">
+  <rect id="bg" data-pptx-role="background" x="0" y="0" width="1280" height="720" fill="#FFFFFF"/>
+  <rect id="top-bar" data-pptx-role="decoration" x="0" y="0" width="1280" height="5" fill="#0F5132"/>
+  <line id="header-rule" data-pptx-role="decoration" x1="64" y1="108" x2="1216" y2="108" stroke="#E2E8F0" stroke-width="1"/>
+  <line id="footer-rule" data-pptx-role="decoration" x1="64" y1="678" x2="1216" y2="678" stroke="#E2E8F0" stroke-width="1"/>
+  <text id="footer-text" data-pptx-role="footer" x="64" y="704" font-size="15" fill="#64748B">Viện Công nghệ Số — ĐH Thủ Dầu Một  |  Báo cáo ĐATN 2026</text>
+  <text id="page-num" data-pptx-role="page-number" x="1216" y="704" text-anchor="end" font-size="15" font-weight="700" fill="#0F5132">02 / 07</text>
+
+  <g id="slide-header" data-pptx-bounds="64 22 1152 76" font-weight="700">
+    <text x="64" y="44" font-size="15" fill="#0F5132">02 · GIẢI PHÁP ĐỀ XUẤT</text>
+    <text x="64" y="84" font-size="30" fill="#0F172A">Số hóa khép kín quy trình 6 giai đoạn quanh Hồ sơ trung tâm</text>
+  </g>
+
+  <g id="pillar-1" data-pptx-bounds="64 128 430 162">
+    <rect x="64" y="128" width="430" height="162" rx="10" fill="#F0FDF4" stroke="#BBF7D0" stroke-width="1.2"/>
+    <rect x="82" y="144" width="36" height="36" rx="8" fill="#0F5132"/>
+    <use data-icon="tabler-outline/database" x="89" y="151" width="22" height="22" fill="#FFFFFF"/>
+    <text x="130" y="169" font-size="21" font-weight="700" fill="#0F172A">Hồ sơ đăng ký đề tài</text>
+    <text x="82" y="210" font-size="19" font-weight="600" fill="#0F5132">• 1 Sinh viên / 1 Đề tài độc lập
+      <tspan x="82" dy="27">• 1 GVHD tối đa 10 Sinh viên / đợt</tspan>
+      <tspan x="82" dy="27" font-weight="400" fill="#334155">• Đổi tên đề tài trong 7 ngày sau QĐ</tspan>
+    </text>
+  </g>
+
+  <g id="pillar-2" data-pptx-bounds="64 306 430 166">
+    <rect x="64" y="306" width="430" height="166" rx="10" fill="#F8FAFC" stroke="#E2E8F0" stroke-width="1.2"/>
+    <rect x="82" y="322" width="36" height="36" rx="8" fill="#0F5132"/>
+    <use data-icon="tabler-outline/layers-linked" x="89" y="329" width="22" height="22" fill="#FFFFFF"/>
+    <text x="130" y="347" font-size="21" font-weight="700" fill="#0F172A">Cưỡng chế tuần tự 6 bước</text>
+    <text x="82" y="388" font-size="19" fill="#334155">• Đề cương → Phiếu đăng ký &amp; QĐ
+      <tspan x="82" dy="27">• Tiến độ (ký 48h) → Nhận xét GVHD</tspan>
+      <tspan x="82" dy="27">• Bảo vệ Rubric 10,0 → Lưu chiểu</tspan>
+    </text>
+  </g>
+
+  <g id="pillar-3" data-pptx-bounds="64 488 430 166">
+    <rect x="64" y="488" width="430" height="166" rx="10" fill="#F8FAFC" stroke="#E2E8F0" stroke-width="1.2"/>
+    <rect x="82" y="504" width="36" height="36" rx="8" fill="#B45309"/>
+    <use data-icon="tabler-outline/shield" x="89" y="511" width="22" height="22" fill="#FFFFFF"/>
+    <text x="130" y="529" font-size="21" font-weight="700" fill="#0F172A">Kiểm soát &amp; Tự động hóa</text>
+    <text x="82" y="570" font-size="19" fill="#334155">• Phân quyền 3 lớp (106 mã quyền)
+      <tspan x="82" dy="27">• Tự chặn trùng GVHD trong Hội đồng</tspan>
+      <tspan x="82" dy="27">• Nhắc hạn WebSocket &amp; ký SHA-256</tspan>
+    </text>
+  </g>
+
+  <g id="workflow-diagram" data-pptx-bounds="514 128 702 526">
+    <rect x="514" y="128" width="702" height="526" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.4"/>
+    <rect x="514" y="128" width="702" height="44" rx="10" fill="#F1F5F9"/>
+    <rect x="514" y="160" width="702" height="12" fill="#F1F5F9"/>
+    <text x="534" y="157" font-size="19" font-weight="700" fill="#0F172A">Lưu đồ quy trình thực hiện ĐATN (6 giai đoạn)</text>
+    <image href="../images/SoDo_QuyTrinh_ThucHien_DATN.png" x="526" y="182" width="678" height="384" preserveAspectRatio="xMidYMid meet" data-pptx-alt="Sơ đồ quy trình thực hiện Đồ án Tốt nghiệp 6 giai đoạn"/>
+    <line x1="526" y1="582" x2="1204" y2="582" stroke="#E2E8F0" stroke-width="1"/>
+    <text x="534" y="616" font-size="19" fill="#475569">Triệt tiêu nhảy bước; lưu vết trạng thái bất biến.</text>
+  </g>
+</svg>

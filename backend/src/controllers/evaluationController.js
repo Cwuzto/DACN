@@ -28,6 +28,7 @@ const {
 const { approveDefenseResult, createResultPublication, getEligibleApprovals, listResultPublications, getDefenseResultApproval, getStudentPublishedResult } = require('../services/defenseResultPublicationService');
 const { hasAnyCapability } = require('../auth/capabilityResolver');
 const { PERMISSIONS } = require('../constants/permissions');
+const { ADVISOR_SCORE_WEIGHT, COUNCIL_SCORE_WEIGHT } = require('../utils/defenseScoreFormula');
 
 const getRequestIp = (req) => req.ip || req.headers['x-forwarded-for'] || null;
 const getIdempotencyKey = (req) => req.get?.('Idempotency-Key') || req.headers?.['idempotency-key'];
@@ -270,8 +271,8 @@ const getMyGrades = async (req, res, next) => {
                     councilAverageScore: publishedItem.councilAverageScoreSnapshot != null
                         ? Number(publishedItem.councilAverageScoreSnapshot)
                         : (rest.defenseResult.councilAverageScore != null ? Number(rest.defenseResult.councilAverageScore) : null),
-                    advisorWeight: rest.defenseResult.advisorWeight ?? 0.2,
-                    councilWeight: rest.defenseResult.councilWeight ?? 0.8,
+                    advisorWeight: rest.defenseResult.advisorWeight ?? ADVISOR_SCORE_WEIGHT,
+                    councilWeight: rest.defenseResult.councilWeight ?? COUNCIL_SCORE_WEIGHT,
                 } : null;
 
                 return {
@@ -409,8 +410,8 @@ const getGradingStudents = async (req, res, next) => {
             isScoreBookLocked: Boolean(reg.defenseResult?.scoreLocked),
             advisorScore: reg.defenseResult?.advisorScoreSnapshot ?? reg.bm04Evaluation?.advisorScore ?? null,
             councilAverageScore: reg.defenseResult?.councilAverageScore ?? null,
-            advisorWeight: reg.defenseResult?.advisorWeight ?? 0.2,
-            councilWeight: reg.defenseResult?.councilWeight ?? 0.8,
+            advisorWeight: reg.defenseResult?.advisorWeight ?? ADVISOR_SCORE_WEIGHT,
+            councilWeight: reg.defenseResult?.councilWeight ?? COUNCIL_SCORE_WEIGHT,
             rawAverageScore: reg.defenseResult?.rawAverageScore ?? null,
             roundedFinalScore: reg.defenseResult?.roundedFinalScore ?? null,
             attendanceStatus: reg.defenseResult?.attendanceStatus || 'PRESENT',
@@ -425,7 +426,18 @@ const getGradingStudents = async (req, res, next) => {
 
 const getAdminDefenseCenter = async (req, res, next) => {
     try {
-        const { semesterId, projectCatalogId, councilId, mentorId, search, tab } = req.query;
+        const {
+            semesterId,
+            projectCatalogId,
+            councilId,
+            mentorId,
+            search,
+            tab,
+            grade,
+            onlyDiscrepancy,
+            page,
+            pageSize,
+        } = req.query;
         const targetSemester = await getTargetSemesterForDefenseCenter(semesterId);
 
         if (!targetSemester) {
@@ -438,6 +450,18 @@ const getAdminDefenseCenter = async (req, res, next) => {
                 meta: {
                     targetSemester: null,
                     total: 0,
+                    councils: [],
+                    summary: {
+                        total: 0,
+                        gradedCount: 0,
+                        lockedCount: 0,
+                        avgScore: '—',
+                        excellentCount: 0,
+                        discrepancyCount: 0,
+                        awaitingApprovalCount: 0,
+                        approvedOrPublishedCount: 0,
+                        missingMinutesCount: 0,
+                    },
                     counts: {
                         all: 0,
                         awaitingGrading: 0,
@@ -547,6 +571,7 @@ const getAdminDefenseCenter = async (req, res, next) => {
                         roundedFinalScore: true,
                         attendanceStatus: true,
                         absentMinutesText: true,
+                        defenseMinutes: true,
                         scoreLocked: true,
                         pdfUrl: true,
                         updatedAt: true,
@@ -596,6 +621,19 @@ const getAdminDefenseCenter = async (req, res, next) => {
             const roundedFinalScore = registration.defenseResult?.roundedFinalScore ?? null;
             const attendanceStatus = registration.defenseResult?.attendanceStatus || 'PRESENT';
             const absentMinutesText = registration.defenseResult?.absentMinutesText || null;
+            const rawMinutes = registration.defenseResult?.defenseMinutes && typeof registration.defenseResult.defenseMinutes === 'object'
+                ? registration.defenseResult.defenseMinutes
+                : null;
+            const defenseMinutesStatus = {
+                exists: Boolean(rawMinutes),
+                secretaryConfirmedAt: rawMinutes?.secretaryConfirmedAt || null,
+                secretaryConfirmedByName: rawMinutes?.secretaryConfirmedByName || null,
+                chairApprovedAt: rawMinutes?.chairApprovedAt || null,
+                chairApprovedByName: rawMinutes?.chairApprovedByName || null,
+                hasRevisionRequirements: Boolean(String(rawMinutes?.revisionRequirements || '').trim()),
+                revisionWindowStart: rawMinutes?.revisionWindowStart || null,
+                revisionWindowEnd: rawMinutes?.revisionWindowEnd || null,
+            };
             const lastMemberUpdate = ((registration.memberScores || [])).reduce((latest, row) => {
                 if (!latest) return row.updatedAt;
                 return new Date(row.updatedAt).getTime() > new Date(latest).getTime() ? row.updatedAt : latest;
@@ -620,13 +658,15 @@ const getAdminDefenseCenter = async (req, res, next) => {
                     : { delta: null, minScore: null, maxScore: null, threshold: 1.5, hasWarning: false },
                 advisorScore: registration.defenseResult?.advisorScoreSnapshot ?? registration.bm04Evaluation?.advisorScore ?? null,
                 councilAverageScore: registration.defenseResult?.councilAverageScore ?? null,
-                advisorWeight: registration.defenseResult?.advisorWeight ?? 0.2,
-                councilWeight: registration.defenseResult?.councilWeight ?? 0.8,
+                advisorWeight: registration.defenseResult?.advisorWeight ?? ADVISOR_SCORE_WEIGHT,
+                councilWeight: registration.defenseResult?.councilWeight ?? COUNCIL_SCORE_WEIGHT,
                 finalScore: finalScore ?? null,
                 rawAverageScore,
                 roundedFinalScore,
                 attendanceStatus,
                 absentMinutesText,
+                defenseMinutes: rawMinutes,
+                defenseMinutesStatus,
                 scoreLocked,
                 isScoreBookLocked: scoreLocked,
                 pdfUrl: registration.defenseResult?.pdfUrl || null,
@@ -642,17 +682,119 @@ const getAdminDefenseCenter = async (req, res, next) => {
             return acc;
         }, {});
 
-        const filtered = tab && DEFENSE_CENTER_TABS.includes(tab)
-            ? enriched.filter((item) => item.workflowStage === tab)
-            : enriched;
+        const councilsMap = new Map();
+        let gradedCount = 0;
+        let lockedCount = 0;
+        let sumScore = 0;
+        let validScores = 0;
+        let excellentCount = 0;
+        let discrepancyCount = 0;
+        let awaitingApprovalCount = 0;
+        let approvedOrPublishedCount = 0;
+        let missingMinutesCount = 0;
+
+        for (const r of enriched) {
+            if (r.council?.id && !councilsMap.has(r.council.id)) {
+                councilsMap.set(r.council.id, {
+                    id: r.council.id,
+                    name: r.council.name,
+                    location: r.council.location || null,
+                    defenseDate: r.council.defenseDate || null,
+                });
+            }
+            if (r.status === 'AWAITING_FINAL_APPROVAL') awaitingApprovalCount += 1;
+            if (r.scoreLocked) lockedCount += 1;
+            if (
+                r.status === 'COMPLETED'
+                || r.status === 'ARCHIVED'
+                || r.status === 'DEFENSE_PASSED'
+                || r.status === 'APPROVED_FOR_GRADUATION'
+            ) {
+                approvedOrPublishedCount += 1;
+            }
+            if (r.gradingStatus === 'GRADED' || r.finalScore !== null) gradedCount += 1;
+            if (r.finalScore !== null && !Number.isNaN(Number(r.finalScore))) {
+                const s = Number(r.finalScore);
+                sumScore += s;
+                validScores += 1;
+                if (s >= 8.5) excellentCount += 1;
+            }
+            if (r.scoreDiscrepancy?.hasWarning) discrepancyCount += 1;
+            if (r.attendanceStatus !== 'ABSENT' && !r.defenseMinutesStatus?.chairApprovedAt) {
+                missingMinutesCount += 1;
+            }
+        }
+
+        const summary = {
+            total: enriched.length,
+            gradedCount,
+            lockedCount,
+            avgScore: validScores > 0 ? (sumScore / validScores).toFixed(2) : '—',
+            excellentCount,
+            discrepancyCount,
+            awaitingApprovalCount,
+            approvedOrPublishedCount,
+            missingMinutesCount,
+        };
+
+        let filtered = enriched;
+        if (tab === 'approvals') {
+            filtered = filtered.filter((item) => item.status === 'AWAITING_FINAL_APPROVAL');
+        } else if (tab === 'discrepancy') {
+            filtered = filtered.filter((item) => item.scoreDiscrepancy?.hasWarning);
+        } else if (tab === 'missing_minutes') {
+            filtered = filtered.filter(
+                (item) => item.attendanceStatus !== 'ABSENT' && !item.defenseMinutesStatus?.chairApprovedAt,
+            );
+        } else if (tab && DEFENSE_CENTER_TABS.includes(tab)) {
+            filtered = filtered.filter((item) => item.workflowStage === tab);
+        }
+
+        if (String(onlyDiscrepancy || '').toLowerCase() === 'true' || String(onlyDiscrepancy || '') === '1') {
+            filtered = filtered.filter((item) => item.scoreDiscrepancy?.hasWarning);
+        }
+
+        if (grade) {
+            const g = String(grade).trim().toUpperCase();
+            filtered = filtered.filter((item) => {
+                const s = Number(item.finalScore);
+                if (item.finalScore === null || item.finalScore === undefined || Number.isNaN(s)) return false;
+                if (g === 'A') return s >= 8.5;
+                if (g === 'B') return s >= 7.0 && s < 8.5;
+                if (g === 'C') return s < 7.0;
+                return true;
+            });
+        }
+
+        const totalFiltered = filtered.length;
+        const parsedPage = parsePositiveInt(page);
+        let responseData = filtered;
+        let paginationMeta = null;
+
+        if (parsedPage) {
+            const parsedPageSize = Math.min(100, parsePositiveInt(pageSize) || 10);
+            const totalPages = Math.max(1, Math.ceil(totalFiltered / parsedPageSize));
+            const safePage = Math.min(parsedPage, totalPages);
+            const startIndex = (safePage - 1) * parsedPageSize;
+            responseData = filtered.slice(startIndex, startIndex + parsedPageSize);
+            paginationMeta = {
+                page: safePage,
+                pageSize: parsedPageSize,
+                total: totalFiltered,
+                totalPages,
+            };
+        }
 
         res.json({
             success: true,
-            data: filtered,
+            data: responseData,
             meta: {
                 targetSemester,
                 counts,
-                total: filtered.length,
+                summary,
+                councils: Array.from(councilsMap.values()),
+                total: totalFiltered,
+                ...(paginationMeta ? { pagination: paginationMeta } : {}),
             },
         });
     } catch (error) {
@@ -767,6 +909,34 @@ const getScoreSheet = async (req, res, next) => {
                     select: {
                         bm03MeetingEntries: true,
                         meetingLogs: true,
+                    },
+                },
+                bm03MeetingEntries: {
+                    orderBy: [{ meetingDate: 'asc' }, { createdAt: 'asc' }],
+                    select: {
+                        id: true,
+                        versionNumber: true,
+                        meetingDate: true,
+                        meetingMode: true,
+                        locationOrLink: true,
+                        discussionContent: true,
+                        studentCompletedWork: true,
+                        remainingIssues: true,
+                        nextTasks: true,
+                        progressRating: true,
+                        advisorSignedAt: true,
+                        isLocked: true,
+                    },
+                },
+                meetingLogs: {
+                    orderBy: [{ meetingDate: 'asc' }, { createdAt: 'asc' }],
+                    select: {
+                        id: true,
+                        meetingDate: true,
+                        meetingType: true,
+                        studentWorkSummary: true,
+                        nextPlan: true,
+                        supervisorNotes: true,
                     },
                 },
                 documentVersions: {
@@ -901,9 +1071,42 @@ const getScoreSheet = async (req, res, next) => {
         const cp1 = cpEvals.find((c) => c.checkpointNo === 1) || null;
         const cp2 = cpEvals.find((c) => c.checkpointNo === 2) || null;
 
-        const bm03Summary = (registration.bm03Record || stageEvals.length > 0 || cpEvals.length > 0 || (registration._count?.bm03MeetingEntries || registration._count?.meetingLogs || 0) > 0)
+        const rawBm03Entries = Array.isArray(registration.bm03MeetingEntries) ? registration.bm03MeetingEntries : [];
+        const rawMeetingLogs = Array.isArray(registration.meetingLogs) ? registration.meetingLogs : [];
+        const normalizedMeetings = rawBm03Entries.length > 0
+            ? rawBm03Entries.map((m, idx) => ({
+                id: m.id,
+                order: idx + 1,
+                meetingDate: m.meetingDate,
+                meetingMode: m.meetingMode || 'IN_PERSON',
+                locationOrLink: m.locationOrLink || null,
+                title: m.discussionContent || `Buổi gặp #${idx + 1}`,
+                content: m.studentCompletedWork || m.discussionContent || '',
+                remainingIssues: m.remainingIssues || null,
+                nextSteps: m.nextTasks || null,
+                progressRating: m.progressRating || null,
+                advisorSignedAt: m.advisorSignedAt || null,
+                isLocked: Boolean(m.isLocked),
+            }))
+            : rawMeetingLogs.map((m, idx) => ({
+                id: m.id,
+                order: idx + 1,
+                meetingDate: m.meetingDate,
+                meetingMode: m.meetingType || 'LAB',
+                locationOrLink: null,
+                title: m.studentWorkSummary || `Buổi gặp #${idx + 1}`,
+                content: m.studentWorkSummary || '',
+                remainingIssues: m.supervisorNotes || null,
+                nextSteps: m.nextPlan || null,
+                progressRating: null,
+                advisorSignedAt: null,
+                isLocked: false,
+            }));
+
+        const bm03Summary = (registration.bm03Record || stageEvals.length > 0 || cpEvals.length > 0 || normalizedMeetings.length > 0 || (registration._count?.bm03MeetingEntries || registration._count?.meetingLogs || 0) > 0)
             ? {
-                meetingCount: registration._count?.bm03MeetingEntries || registration._count?.meetingLogs || 0,
+                meetingCount: normalizedMeetings.length || registration._count?.bm03MeetingEntries || registration._count?.meetingLogs || 0,
+                meetings: normalizedMeetings,
                 finalConclusion: registration.bm03Record?.finalConclusion || null,
                 advisorSignedAt: registration.bm03Record?.advisorSignedAt || null,
                 studentAckStatus: registration.bm03Record?.studentAckStatus || null,
@@ -994,6 +1197,17 @@ const getScoreSheet = async (req, res, next) => {
             }
             : null;
 
+        const defenseMinutes = registration.defenseResult?.defenseMinutes && typeof registration.defenseResult.defenseMinutes === 'object'
+            ? registration.defenseResult.defenseMinutes
+            : null;
+        const defenseMinutesStatus = {
+            exists: Boolean(defenseMinutes),
+            secretaryConfirmedAt: defenseMinutes?.secretaryConfirmedAt || null,
+            secretaryConfirmedByName: defenseMinutes?.secretaryConfirmedByName || null,
+            chairApprovedAt: defenseMinutes?.chairApprovedAt || null,
+            chairApprovedByName: defenseMinutes?.chairApprovedByName || null,
+        };
+
         res.json({
             success: true,
             data: {
@@ -1041,6 +1255,7 @@ const getScoreSheet = async (req, res, next) => {
                 activeScorerCount,
                 lockedScorerCount,
                 finalScore,
+                defenseMinutesStatus,
                 scoreLocked: Boolean(scoreLocked),
             },
         });
@@ -2356,6 +2571,524 @@ const getScoreBookReturnLogs = async (req, res, next) => {
     }
 };
 
+const computePostDefenseRevisionWindow = (defenseDateInput) => {
+    const base = defenseDateInput ? new Date(defenseDateInput) : new Date();
+    const validBase = Number.isNaN(base.getTime()) ? new Date() : base;
+    // Extract calendar date in Vietnam timezone (UTC+7)
+    const vnDate = new Date(validBase.getTime() + 7 * 60 * 60 * 1000);
+    const y = vnDate.getUTCFullYear();
+    const m = vnDate.getUTCMonth();
+    const d = vnDate.getUTCDate();
+
+    // Start at 00:00:00.000+07:00 of the day AFTER defense date
+    const startUtcMs = Date.UTC(y, m, d + 1, 0, 0, 0, 0) - 7 * 60 * 60 * 1000;
+    // 7 calendar days: ends at 23:59:59.999+07:00 of day (d + 7)
+    const endUtcMs = Date.UTC(y, m, d + 8, 0, 0, 0, 0) - 7 * 60 * 60 * 1000 - 1;
+
+    const formatVnDate = (utcMs) => {
+        const shifted = new Date(utcMs + 7 * 60 * 60 * 1000);
+        const dd = String(shifted.getUTCDate()).padStart(2, '0');
+        const mm = String(shifted.getUTCMonth() + 1).padStart(2, '0');
+        const yyyy = shifted.getUTCFullYear();
+        return `${dd}/${mm}/${yyyy}`;
+    };
+
+    return {
+        startIso: new Date(startUtcMs).toISOString(),
+        endIso: new Date(endUtcMs).toISOString(),
+        startLabel: formatVnDate(startUtcMs),
+        endLabel: formatVnDate(endUtcMs),
+    };
+};
+
+const loadRegistrationForDefenseMinutes = async (registrationId) => {
+    return prisma.topicRegistration.findUnique({
+        where: { id: registrationId },
+        include: {
+            student: {
+                select: {
+                    id: true,
+                    fullName: true,
+                    code: true,
+                    email: true,
+                    department: true,
+                    studentProfile: { select: { className: true, major: true } },
+                },
+            },
+            topic: {
+                select: {
+                    id: true,
+                    title: true,
+                    semester: { select: { id: true, status: true } },
+                    mentor: { select: { id: true, fullName: true } },
+                },
+            },
+            semester: { select: { id: true, status: true } },
+            defenseCouncil: {
+                include: {
+                    members: {
+                        where: { isActive: true },
+                        select: {
+                            lecturerId: true,
+                            roleInCouncil: true,
+                            isActive: true,
+                            lecturer: { select: { id: true, fullName: true } },
+                        },
+                    },
+                },
+            },
+            council: {
+                include: {
+                    members: {
+                        where: { isActive: true },
+                        select: {
+                            lecturerId: true,
+                            roleInCouncil: true,
+                            isActive: true,
+                            lecturer: { select: { id: true, fullName: true } },
+                        },
+                    },
+                },
+            },
+            defenseResult: true,
+            bm04Evaluation: { select: { advisorScore: true } },
+            memberScores: {
+                where: { isEffective: true },
+                include: {
+                    evaluator: { select: { id: true, fullName: true } },
+                },
+            },
+        },
+    });
+};
+
+const getStudentDefenseMinutes = async (req, res, next) => {
+    try {
+        const registrationId = parsePositiveInt(req.params.registrationId || req.params.id);
+        if (!registrationId) {
+            return res.status(400).json({ success: false, message: 'registrationId không hợp lệ.' });
+        }
+
+        const registration = await loadRegistrationForDefenseMinutes(registrationId);
+        if (!registration) {
+            return res.status(404).json({ success: false, message: 'Không tìm thấy hồ sơ đăng ký đề tài.' });
+        }
+
+        const effectiveCouncil = registration.defenseCouncil || registration.council;
+        const councilMembers = effectiveCouncil?.members || [];
+        const myMembership = councilMembers.find((m) => m.lecturerId === req.user.id);
+        const roleInCouncil = myMembership?.roleInCouncil || null;
+        const hasOversight = hasAnyCapability(req.user, [
+            PERMISSIONS.DEFENSE_COUNCIL_MANAGE,
+            PERMISSIONS.PROJECT_OVERSIGHT_MANAGE,
+            PERMISSIONS.VIEW_DEFENSE_LOCK_LEDGER,
+        ]);
+
+        if (!roleInCouncil && !hasOversight) {
+            return res.status(403).json({
+                success: false,
+                message: 'Bạn không thuộc Hội đồng bảo vệ của sinh viên này.',
+            });
+        }
+
+        const rawMinutes = registration.defenseResult?.defenseMinutes && typeof registration.defenseResult.defenseMinutes === 'object'
+            ? registration.defenseResult.defenseMinutes
+            : null;
+        const isScoreBookLocked = Boolean(registration.defenseResult?.scoreLocked);
+        const isSemesterCompleted = (registration.semester?.status || registration.topic?.semester?.status) === 'COMPLETED';
+
+        return res.json({
+            success: true,
+            data: {
+                registration: {
+                    id: registration.id,
+                    adjustedTitle: registration.adjustedTitle || null,
+                    decisionNumber: registration.decisionNumber || null,
+                    student: registration.student,
+                    topic: registration.topic,
+                    mentor: registration.topic?.mentor || null,
+                    council: effectiveCouncil || null,
+                    defenseResult: registration.defenseResult || null,
+                    bm04Evaluation: registration.bm04Evaluation || null,
+                    memberScores: registration.memberScores || [],
+                },
+                minutes: rawMinutes,
+                permissions: {
+                    roleInCouncil,
+                    isScoreBookLocked,
+                    isSemesterCompleted,
+                    canEdit: roleInCouncil === 'SECRETARY' && !rawMinutes?.secretaryConfirmedAt && !rawMinutes?.chairApprovedAt && !isScoreBookLocked && !isSemesterCompleted,
+                    canApprove: roleInCouncil === 'CHAIRMAN' && Boolean(rawMinutes?.secretaryConfirmedAt) && !rawMinutes?.chairApprovedAt && !isSemesterCompleted,
+                },
+            },
+        });
+    } catch (error) {
+        next(error);
+    }
+};
+
+const saveStudentDefenseMinutes = async (req, res, next) => {
+    try {
+        const registrationId = parsePositiveInt(req.params.registrationId || req.params.id);
+        if (!registrationId) {
+            return res.status(400).json({ success: false, message: 'registrationId không hợp lệ.' });
+        }
+
+        const registration = await loadRegistrationForDefenseMinutes(registrationId);
+        if (!registration) {
+            return res.status(404).json({ success: false, message: 'Không tìm thấy hồ sơ đăng ký đề tài.' });
+        }
+
+        const effectiveCouncil = registration.defenseCouncil || registration.council;
+        const councilMembers = effectiveCouncil?.members || [];
+        const secretary = councilMembers.find((m) => m.roleInCouncil === 'SECRETARY' && m.lecturerId === req.user.id);
+        if (!secretary) {
+            return res.status(403).json({
+                success: false,
+                message: 'Chỉ Thư ký Hội đồng mới được phép lập và chỉnh sửa biên bản bảo vệ của sinh viên.',
+            });
+        }
+
+        if ((registration.semester?.status || registration.topic?.semester?.status) === 'COMPLETED') {
+            return res.status(409).json({
+                success: false,
+                error: 'SEMESTER_COMPLETED',
+                message: 'Đợt đồ án đã kết thúc, không thể chỉnh sửa biên bản bảo vệ.',
+            });
+        }
+
+        if (registration.defenseResult?.scoreLocked) {
+            return res.status(409).json({
+                success: false,
+                message: 'Bảng điểm hội đồng đã được khóa, không thể chỉnh sửa biên bản bảo vệ.',
+            });
+        }
+
+        const existingMinutes = registration.defenseResult?.defenseMinutes && typeof registration.defenseResult.defenseMinutes === 'object'
+            ? registration.defenseResult.defenseMinutes
+            : null;
+        if (existingMinutes?.chairApprovedAt) {
+            return res.status(409).json({
+                success: false,
+                message: 'Biên bản bảo vệ đã được Chủ tịch Hội đồng ký duyệt, không thể chỉnh sửa.',
+            });
+        }
+        if (existingMinutes?.secretaryConfirmedAt) {
+            return res.status(409).json({
+                success: false,
+                message: 'Biên bản bảo vệ đã được gửi Chủ tịch Hội đồng duyệt, không thể chỉnh sửa thêm.',
+            });
+        }
+
+        const rawQaItems = Array.isArray(req.body?.qaItems) ? req.body.qaItems : [];
+        const qaItems = rawQaItems
+            .map((item) => ({
+                asker: String(item?.asker || '').trim().slice(0, 120),
+                question: String(item?.question || '').trim().slice(0, 1500),
+                answerSummary: String(item?.answerSummary || '').trim().slice(0, 2000),
+            }))
+            .filter((item) => item.question.length > 0 || item.answerSummary.length > 0);
+
+        const councilComments = String(req.body?.councilComments || '').trim().slice(0, 4000);
+        const revisionRequirements = String(req.body?.revisionRequirements || '').trim().slice(0, 4000);
+
+        if (!councilComments && qaItems.length === 0) {
+            return res.status(400).json({
+                success: false,
+                message: 'Vui lòng nhập ít nhất một câu hỏi phản biện hoặc nhận xét chung của Hội đồng.',
+            });
+        }
+
+        const nowIso = new Date().toISOString();
+        const revisionWindow = revisionRequirements
+            ? computePostDefenseRevisionWindow(effectiveCouncil?.defenseDate || new Date())
+            : null;
+        const minutesPayload = {
+            qaItems,
+            councilComments,
+            revisionRequirements,
+            ...(revisionWindow
+                ? {
+                    revisionWindowStart: revisionWindow.startIso,
+                    revisionWindowEnd: revisionWindow.endIso,
+                    revisionNotifiedAt: nowIso,
+                }
+                : {}),
+            secretaryConfirmedAt: nowIso,
+            secretaryConfirmedById: req.user.id,
+            secretaryConfirmedByName: req.user.fullName || 'Thư ký Hội đồng',
+            updatedAt: nowIso,
+        };
+
+        const upserted = await prisma.defenseResult.upsert({
+            where: { registrationId },
+            create: {
+                registrationId,
+                evaluatorId: req.user.id,
+                comments: councilComments || null,
+                defenseMinutes: minutesPayload,
+            },
+            update: {
+                defenseMinutes: minutesPayload,
+                ...(councilComments ? { comments: councilComments } : {}),
+            },
+        });
+
+        await auditLog(
+            req.user.id,
+            'SAVE_STUDENT_DEFENSE_MINUTES',
+            'DefenseResult',
+            upserted.id,
+            { registrationId, qaCount: qaItems.length, hasRevisionRequirements: Boolean(revisionRequirements) },
+            getRequestIp(req),
+        );
+
+        if (revisionRequirements && revisionWindow && registration.studentId) {
+            const topicTitle = registration.adjustedTitle || registration.topic?.title || '';
+            await safeNotify(
+                {
+                    userId: registration.studentId,
+                    title: 'Yêu cầu chỉnh sửa đồ án sau bảo vệ (hạn 7 ngày)',
+                    content: `Hội đồng bảo vệ đã ghi nhận yêu cầu chỉnh sửa cho đề tài "${topicTitle}". Thời hạn thực hiện trong vòng 7 ngày, bắt đầu từ 00:00 ngày ${revisionWindow.startLabel} đến 23:59 ngày ${revisionWindow.endLabel}. Nội dung yêu cầu: ${revisionRequirements}`,
+                    type: 'DEFENSE_REVISION_REQUIRED',
+                    relatedEntityType: 'TopicRegistration',
+                    relatedEntityId: registrationId,
+                    link: '/student/work-hub',
+                },
+                'saveStudentDefenseMinutes',
+            );
+        }
+
+        return res.json({
+            success: true,
+            message: 'Đã lưu biên bản bảo vệ của sinh viên.',
+            data: { minutes: upserted.defenseMinutes },
+        });
+    } catch (error) {
+        next(error);
+    }
+};
+
+const approveStudentDefenseMinutes = async (req, res, next) => {
+    try {
+        const registrationId = parsePositiveInt(req.params.registrationId || req.params.id);
+        if (!registrationId) {
+            return res.status(400).json({ success: false, message: 'registrationId không hợp lệ.' });
+        }
+
+        const registration = await loadRegistrationForDefenseMinutes(registrationId);
+        if (!registration) {
+            return res.status(404).json({ success: false, message: 'Không tìm thấy hồ sơ đăng ký đề tài.' });
+        }
+
+        const effectiveCouncil = registration.defenseCouncil || registration.council;
+        const councilMembers = effectiveCouncil?.members || [];
+        const chairman = councilMembers.find((m) => m.roleInCouncil === 'CHAIRMAN' && m.lecturerId === req.user.id);
+        if (!chairman) {
+            return res.status(403).json({
+                success: false,
+                message: 'Chỉ Chủ tịch Hội đồng mới được phép ký duyệt biên bản bảo vệ.',
+            });
+        }
+
+        if ((registration.semester?.status || registration.topic?.semester?.status) === 'COMPLETED') {
+            return res.status(409).json({
+                success: false,
+                error: 'SEMESTER_COMPLETED',
+                message: 'Đợt đồ án đã kết thúc, không thể ký duyệt biên bản bảo vệ.',
+            });
+        }
+
+        const existingMinutes = registration.defenseResult?.defenseMinutes && typeof registration.defenseResult.defenseMinutes === 'object'
+            ? registration.defenseResult.defenseMinutes
+            : null;
+        if (!existingMinutes?.secretaryConfirmedAt) {
+            return res.status(400).json({
+                success: false,
+                message: 'Thư ký Hội đồng chưa lập biên bản bảo vệ cho sinh viên này.',
+            });
+        }
+
+        if (existingMinutes.chairApprovedAt) {
+            return res.status(409).json({
+                success: false,
+                message: 'Biên bản bảo vệ đã được Chủ tịch Hội đồng ký duyệt trước đó.',
+            });
+        }
+
+        const nowIso = new Date().toISOString();
+        const hasRevision = Boolean(String(existingMinutes.revisionRequirements || '').trim());
+        const fallbackWindow = hasRevision && (!existingMinutes.revisionWindowStart || !existingMinutes.revisionWindowEnd)
+            ? computePostDefenseRevisionWindow(effectiveCouncil?.defenseDate || new Date())
+            : null;
+        const approvedMinutes = {
+            ...existingMinutes,
+            ...(fallbackWindow
+                ? {
+                    revisionWindowStart: fallbackWindow.startIso,
+                    revisionWindowEnd: fallbackWindow.endIso,
+                }
+                : {}),
+            chairApprovedAt: nowIso,
+            chairApprovedById: req.user.id,
+            chairApprovedByName: req.user.fullName || 'Chủ tịch Hội đồng',
+            updatedAt: nowIso,
+        };
+
+        const updated = await prisma.defenseResult.update({
+            where: { registrationId },
+            data: { defenseMinutes: approvedMinutes },
+        });
+
+        await auditLog(
+            req.user.id,
+            'APPROVE_STUDENT_DEFENSE_MINUTES',
+            'DefenseResult',
+            updated.id,
+            { registrationId },
+            getRequestIp(req),
+        );
+
+        if (hasRevision && registration.studentId) {
+            const win = fallbackWindow || computePostDefenseRevisionWindow(effectiveCouncil?.defenseDate || new Date());
+            const topicTitle = registration.adjustedTitle || registration.topic?.title || '';
+            await safeNotify(
+                {
+                    userId: registration.studentId,
+                    title: 'Biên bản bảo vệ đã được ký duyệt — Yêu cầu chỉnh sửa (hạn 7 ngày)',
+                    content: `Chủ tịch Hội đồng đã ký duyệt biên bản bảo vệ cho đề tài "${topicTitle}". Bạn cần hoàn thành chỉnh sửa trong vòng 7 ngày, bắt đầu từ 00:00 ngày ${win.startLabel} đến 23:59 ngày ${win.endLabel}. Nội dung yêu cầu: ${existingMinutes.revisionRequirements}`,
+                    type: 'DEFENSE_REVISION_REQUIRED',
+                    relatedEntityType: 'TopicRegistration',
+                    relatedEntityId: registrationId,
+                    link: '/student/work-hub',
+                },
+                'approveStudentDefenseMinutes',
+            );
+        }
+
+        return res.json({
+            success: true,
+            message: 'Chủ tịch Hội đồng đã ký duyệt biên bản bảo vệ.',
+            data: { minutes: updated.defenseMinutes },
+        });
+    } catch (error) {
+        next(error);
+    }
+};
+
+const returnStudentDefenseMinutes = async (req, res, next) => {
+    try {
+        const registrationId = parsePositiveInt(req.params.registrationId || req.params.id);
+        if (!registrationId) {
+            return res.status(400).json({ success: false, message: 'registrationId không hợp lệ.' });
+        }
+
+        const registration = await loadRegistrationForDefenseMinutes(registrationId);
+        if (!registration) {
+            return res.status(404).json({ success: false, message: 'Không tìm thấy hồ sơ đăng ký đề tài.' });
+        }
+
+        const effectiveCouncil = registration.defenseCouncil || registration.council;
+        const councilMembers = effectiveCouncil?.members || [];
+        const chairman = councilMembers.find((m) => m.roleInCouncil === 'CHAIRMAN' && m.lecturerId === req.user.id);
+        if (!chairman) {
+            return res.status(403).json({
+                success: false,
+                message: 'Chỉ Chủ tịch Hội đồng mới được phép trả lại biên bản bảo vệ.',
+            });
+        }
+
+        if ((registration.semester?.status || registration.topic?.semester?.status) === 'COMPLETED') {
+            return res.status(409).json({
+                success: false,
+                error: 'SEMESTER_COMPLETED',
+                message: 'Đợt đồ án đã kết thúc, không thể trả lại biên bản bảo vệ.',
+            });
+        }
+
+        if (registration.defenseResult?.scoreLocked) {
+            return res.status(409).json({
+                success: false,
+                message: 'Bảng điểm hội đồng đã được khóa, không thể trả lại biên bản bảo vệ.',
+            });
+        }
+
+        const existingMinutes = registration.defenseResult?.defenseMinutes && typeof registration.defenseResult.defenseMinutes === 'object'
+            ? registration.defenseResult.defenseMinutes
+            : null;
+        if (!existingMinutes?.secretaryConfirmedAt) {
+            return res.status(400).json({
+                success: false,
+                message: 'Biên bản chưa được Thư ký gửi duyệt.',
+            });
+        }
+        if (existingMinutes.chairApprovedAt) {
+            return res.status(409).json({
+                success: false,
+                message: 'Biên bản bảo vệ đã được Chủ tịch Hội đồng ký duyệt, không thể trả lại.',
+            });
+        }
+
+        const reason = String(req.body?.reason || '').trim().slice(0, 1000);
+        if (reason.length < 3) {
+            return res.status(400).json({
+                success: false,
+                message: 'Vui lòng nhập lý do trả lại biên bản (tối thiểu 3 ký tự).',
+            });
+        }
+
+        const nowIso = new Date().toISOString();
+        const returnedMinutes = {
+            ...existingMinutes,
+            secretaryConfirmedAt: null,
+            returnedAt: nowIso,
+            returnedById: req.user.id,
+            returnedByName: req.user.fullName || 'Chủ tịch Hội đồng',
+            returnReason: reason,
+            updatedAt: nowIso,
+        };
+
+        const updated = await prisma.defenseResult.update({
+            where: { registrationId },
+            data: { defenseMinutes: returnedMinutes },
+        });
+
+        await auditLog(
+            req.user.id,
+            'RETURN_STUDENT_DEFENSE_MINUTES',
+            'DefenseResult',
+            updated.id,
+            { registrationId, reason },
+            getRequestIp(req),
+        );
+
+        const secretary = councilMembers.find((m) => m.roleInCouncil === 'SECRETARY');
+        if (secretary?.lecturerId) {
+            const studentName = registration.student?.fullName || `HS #${registrationId}`;
+            await safeNotify(
+                {
+                    userId: secretary.lecturerId,
+                    title: 'Biên bản bảo vệ được Chủ tịch trả lại để chỉnh sửa',
+                    content: `Chủ tịch Hội đồng đã trả lại biên bản bảo vệ của sinh viên ${studentName}. Lý do: ${reason}`,
+                    type: 'DEFENSE_MINUTES_RETURNED',
+                    relatedEntityType: 'TopicRegistration',
+                    relatedEntityId: registrationId,
+                    link: `/lecturer/grading/sheet/${registrationId}`,
+                },
+                'returnStudentDefenseMinutes',
+            );
+        }
+
+        return res.json({
+            success: true,
+            message: 'Đã trả lại biên bản cho Thư ký chỉnh sửa.',
+            data: { minutes: updated.defenseMinutes },
+        });
+    } catch (error) {
+        next(error);
+    }
+};
+
 module.exports = {
     getMyGrades,
     getGradingStudents,
@@ -2389,6 +3122,10 @@ module.exports = {
     getCheckpointEvaluations,
     getCheckpointAppeals,
     getScoreBookReturnLogs,
+    getStudentDefenseMinutes,
+    saveStudentDefenseMinutes,
+    approveStudentDefenseMinutes,
+    returnStudentDefenseMinutes,
     computeScoreDiscrepancy,
 };
 

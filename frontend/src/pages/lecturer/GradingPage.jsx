@@ -35,6 +35,7 @@ import PdfPreviewModal from '../../components/common/PdfPreviewModal';
 import OutlineCouncilGradingCard from './components/OutlineCouncilGradingCard';
 import useMobileViewport from '../../hooks/useMobileViewport';
 import { formatMentorDisplayName } from '../../utils/academicTitle';
+import { extractAssetIdFromUrl, openSafeExternalUrl } from '../../utils/portalSafety';
 
 const COUNCIL_ROLE_LABELS = {
     CHAIRMAN: 'Chủ tịch Hội đồng',
@@ -130,11 +131,12 @@ const appendPdfViewerParams = (url) => {
     return url.includes('#') ? url : `${url}#navpanes=0&zoom=90`;
 };
 
-const resolveFileAccessUrl = async (file) => {
+const resolveFileAccessUrl = async (file, { inline = false } = {}) => {
     if (!file) return '';
-    if (file.assetId) {
+    const resolvedAssetId = file.assetId || extractAssetIdFromUrl(file.demoVideoExternalUrl || file.fileUrl);
+    if (resolvedAssetId) {
         try {
-            const dl = await getAssetDownloadUrl(file.assetId);
+            const dl = await getAssetDownloadUrl(resolvedAssetId, { inline });
             if (dl?.downloadUrl || dl?.url) {
                 return dl.downloadUrl || dl.url;
             }
@@ -143,6 +145,24 @@ const resolveFileAccessUrl = async (file) => {
         }
     }
     return file.demoVideoExternalUrl || file.fileUrl || '';
+};
+
+const toYouTubeEmbedUrl = (rawUrl) => {
+    if (typeof rawUrl !== 'string') return null;
+    try {
+        const parsed = new URL(rawUrl.trim());
+        if (parsed.hostname.includes('youtube.com')) {
+            const v = parsed.searchParams.get('v');
+            if (v) return `https://www.youtube.com/embed/${v}`;
+        }
+        if (parsed.hostname === 'youtu.be') {
+            const id = parsed.pathname.replace(/^\//, '');
+            if (id) return `https://www.youtube.com/embed/${id}`;
+        }
+    } catch (_) {
+        return null;
+    }
+    return null;
 };
 
 const buildDossierFileItems = (dossier) => {
@@ -265,6 +285,7 @@ export default function GradingPage() {
     const [viewingDossier, setViewingDossier] = useState(null);
     const [dossierLoading, setDossierLoading] = useState(false);
     const [pdfPreviewState, setPdfPreviewState] = useState({ open: false, url: '', title: '' });
+    const [docPreviewState, setDocPreviewState] = useState({ open: false, kind: 'office', url: '', rawUrl: '', title: '', file: null });
 
     const refreshCouncils = useCallback(async () => {
         await queryClient.invalidateQueries({ queryKey: gradingCustomKeys.councils(scope) });
@@ -349,9 +370,16 @@ export default function GradingPage() {
                 : null;
 
             if (dossierData) {
+                const mergedBm04 = (bm04Data || dossierData.linkedBm04)
+                    ? {
+                        ...(dossierData.linkedBm04 || {}),
+                        ...(bm04Data || {}),
+                        advisorScore: bm04Data?.advisorScore ?? dossierData.linkedBm04?.advisorScore ?? cand?.advisorScore ?? null,
+                    }
+                    : null;
                 setViewingDossier({
                     ...dossierData,
-                    bm04Detail: bm04Data || dossierData.linkedBm04 || null,
+                    bm04Detail: mergedBm04,
                     fallbackCandidate: cand,
                 });
             } else {
@@ -368,7 +396,7 @@ export default function GradingPage() {
     };
 
     const handlePreviewPdfFile = async (file, title) => {
-        const url = await resolveFileAccessUrl(file);
+        const url = await resolveFileAccessUrl(file, { inline: true });
         if (!url) {
             message.warning('Không tìm thấy đường dẫn tệp PDF để xem trực tiếp.');
             return;
@@ -380,8 +408,68 @@ export default function GradingPage() {
         });
     };
 
+    const handlePreviewDossierFile = async (itemKey, file, title) => {
+        if (!file) return;
+        if (itemKey === 'REPORT_PDF') {
+            await handlePreviewPdfFile(file, title);
+            return;
+        }
+        if (itemKey === 'DEMO_VIDEO' && file.demoVideoExternalUrl) {
+            const ytEmbed = toYouTubeEmbedUrl(file.demoVideoExternalUrl);
+            if (ytEmbed) {
+                setDocPreviewState({
+                    open: true,
+                    kind: 'iframe',
+                    url: ytEmbed,
+                    rawUrl: file.demoVideoExternalUrl,
+                    title: title || 'Video Demo sản phẩm',
+                    file,
+                });
+                return;
+            }
+            openSafeExternalUrl(file.demoVideoExternalUrl);
+            return;
+        }
+
+        const url = await resolveFileAccessUrl(file, { inline: true });
+        if (!url) {
+            message.warning('Không tìm thấy đường dẫn tài liệu để xem trước.');
+            return;
+        }
+
+        if (itemKey === 'DEMO_VIDEO') {
+            setDocPreviewState({
+                open: true,
+                kind: 'video',
+                url,
+                rawUrl: url,
+                title: title || file?.fileName || 'Video Demo sản phẩm',
+                file,
+            });
+            return;
+        }
+
+        let canUseOfficeViewer = false;
+        try {
+            const parsed = new URL(url, window.location.origin);
+            const isLocal = ['localhost', '127.0.0.1'].includes(parsed.hostname);
+            canUseOfficeViewer = parsed.protocol === 'https:' && !isLocal;
+        } catch (_) {
+            canUseOfficeViewer = false;
+        }
+
+        setDocPreviewState({
+            open: true,
+            kind: canUseOfficeViewer ? 'office' : 'fallback',
+            url: canUseOfficeViewer ? `https://view.officeapps.live.com/op/embed.aspx?src=${encodeURIComponent(url)}` : url,
+            rawUrl: url,
+            title: title || file?.fileName || 'Xem trước tài liệu',
+            file,
+        });
+    };
+
     const handleDownloadFile = async (file) => {
-        const url = await resolveFileAccessUrl(file);
+        const url = await resolveFileAccessUrl(file, { inline: false });
         if (!url) {
             message.warning('Không tìm thấy đường dẫn tải xuống của tài liệu.');
             return;
@@ -701,14 +789,15 @@ export default function GradingPage() {
                                                                     );
                                                                     const orderNum = cand.orderInShift || cand.defenseOrderInShift;
                                                                     const orderLabel = orderNum ? `#${orderNum}` : `#${cIdx + 1}`;
+                                                                    const hasApprovedMinutes = Boolean(cand.defenseResult?.defenseMinutes?.chairApprovedAt);
                                                                     const canLockScoreBook = isChairman && !isLocked && (
                                                                         isAbsent
                                                                             ? Boolean(cand.defenseResult?.absentMinutesText || cand.absentMinutesText)
-                                                                            : (lockedCount >= totalScorers && hasAdvisorScore)
+                                                                            : (lockedCount >= totalScorers && hasAdvisorScore && hasApprovedMinutes)
                                                                     );
 
                                                                     const chairmanOverflowItems = [];
-                                                                    if (isChairman && !isAbsent && !isLocked) {
+                                                                    if (isChairman && !isAbsent && !isLocked && lockedCount === 0 && !isMyScoreLocked) {
                                                                         chairmanOverflowItems.push({
                                                                             key: 'absent',
                                                                             icon: <CloseCircleOutlined />,
@@ -874,7 +963,7 @@ export default function GradingPage() {
                                                                             <th style={{ width: 64 }}>STT</th>
                                                                             <th>Sinh viên bảo vệ</th>
                                                                             <th>Tên Đề tài Khóa luận</th>
-                                                                            <th>Điểm GVHD (20%)</th>
+                                                                            <th>Điểm GVHD</th>
                                                                             <th>Tiến độ Hội đồng</th>
                                                                             <th>Phiếu chấm của bạn</th>
                                                                             <th style={{ textAlign: 'right' }}>Thao tác</th>
@@ -953,7 +1042,7 @@ export default function GradingPage() {
                                                                                         <div className="mt-1">
                                                                                             {hasAdvisorScore ? (
                                                                                                 <Tag color="cyan" className="m-0 font-mono text-[11px] font-semibold">
-                                                                                                    Điểm GVHD (20%): {Number(advisorScore).toFixed(2)}
+                                                                                                    Điểm GVHD: {Number(advisorScore).toFixed(2)}
                                                                                                 </Tag>
                                                                                             ) : (!isAbsent && !isLocked) ? (
                                                                                                 <Tag color="error" className="m-0 text-[11px]">
@@ -1042,7 +1131,7 @@ export default function GradingPage() {
                                                                                                     />
                                                                                                 </Tooltip>
                                                                                             </div>
-                                                                                            {isChairman && !isAbsent && !isLocked && (
+                                                                                            {isChairman && !isAbsent && !isLocked && lockedCount === 0 && !isMyScoreLocked && (
                                                                                                 <Button
                                                                                                     size="small"
                                                                                                     danger
@@ -1058,8 +1147,14 @@ export default function GradingPage() {
                                                                                                     type="primary"
                                                                                                     icon={<LockOutlined />}
                                                                                                     onClick={() => handleLockScoreBook(cand)}
-                                                                                                    disabled={isAbsent ? !(cand.defenseResult?.absentMinutesText || cand.absentMinutesText) : (lockedCount < totalScorers || !hasAdvisorScore)}
-                                                                                                    title={!isAbsent && !hasAdvisorScore ? 'Hồ sơ chưa có điểm đánh giá của GVHD' : undefined}
+                                                                                                    disabled={isAbsent ? !(cand.defenseResult?.absentMinutesText || cand.absentMinutesText) : (lockedCount < totalScorers || !hasAdvisorScore || !cand.defenseResult?.defenseMinutes?.chairApprovedAt)}
+                                                                                                    title={
+                                                                                                        !isAbsent && !hasAdvisorScore
+                                                                                                            ? 'Hồ sơ chưa có điểm đánh giá của GVHD'
+                                                                                                            : !isAbsent && !cand.defenseResult?.defenseMinutes?.chairApprovedAt
+                                                                                                            ? 'Biên bản bảo vệ chưa được Thư ký lập và Chủ tịch ký duyệt'
+                                                                                                            : undefined
+                                                                                                    }
                                                                                                     className="bg-amber-600 hover:bg-amber-700"
                                                                                                 >
                                                                                                     Khóa sổ điểm
@@ -1197,15 +1292,16 @@ export default function GradingPage() {
                                             <div className="flex flex-wrap items-center gap-1.5 shrink-0 w-full sm:w-auto">
                                                 {hasFile ? (
                                                     <>
-                                                        {item.canPreviewPdf && (
+                                                        {['REPORT_PDF', 'REPORT_WORD', 'SLIDE_PPTX', 'DEMO_VIDEO'].includes(item.key) && (
                                                             <Button
                                                                 size="small"
                                                                 type="primary"
-                                                                icon={<EyeOutlined />}
-                                                                onClick={() => handlePreviewPdfFile(item.file, `${item.label} — ${viewingDossier.student?.fullName || ''}`)}
+                                                                ghost
+                                                                icon={item.key === 'DEMO_VIDEO' ? <PlayCircleOutlined /> : <EyeOutlined />}
+                                                                onClick={() => handlePreviewDossierFile(item.key, item.file, `${item.label} — ${viewingDossier.student?.fullName || ''}`)}
                                                                 className="min-h-[40px] sm:min-h-0"
                                                             >
-                                                                Xem trực tiếp PDF
+                                                                {item.key === 'DEMO_VIDEO' ? 'Phát' : 'Xem nhanh'}
                                                             </Button>
                                                         )}
                                                         <Button
@@ -1250,6 +1346,15 @@ export default function GradingPage() {
                                                 <span className="text-slate-500">
                                                     Ký lúc {dayjs(viewingDossier.bm04Detail.signedAt).format('DD/MM/YYYY HH:mm')}
                                                 </span>
+                                            )}
+                                            {viewingDossier.bm04Detail.advisorScore !== null && viewingDossier.bm04Detail.advisorScore !== undefined ? (
+                                                <Tag color="cyan" className="m-0 font-mono font-bold">
+                                                    Điểm GVHD (20%): {Number(viewingDossier.bm04Detail.advisorScore).toFixed(2)} / 10
+                                                </Tag>
+                                            ) : (
+                                                <Tag color="warning" className="m-0">
+                                                    Chưa có điểm GVHD
+                                                </Tag>
                                             )}
                                         </div>
                                         {viewingDossier.bm04Detail.finalPdfFileUrl && (
@@ -1318,6 +1423,66 @@ export default function GradingPage() {
                 url={pdfPreviewState.url}
                 title={pdfPreviewState.title}
             />
+
+            {/* Modal Xem nhanh Slide / Word / Video */}
+            <Modal
+                open={docPreviewState.open}
+                onCancel={() => setDocPreviewState((prev) => ({ ...prev, open: false }))}
+                title={docPreviewState.title || 'Xem trước tài liệu'}
+                width="min(960px, 96vw)"
+                footer={null}
+                destroyOnHidden
+            >
+                <div className="space-y-3">
+                    <div className="flex items-center justify-end gap-2 flex-wrap">
+                        {docPreviewState.rawUrl && (
+                            <Button
+                                size="small"
+                                type="primary"
+                                ghost
+                                icon={<EyeOutlined />}
+                                onClick={() => openSafeExternalUrl(docPreviewState.rawUrl)}
+                            >
+                                Mở ở tab mới
+                            </Button>
+                        )}
+                        {docPreviewState.file && (
+                            <Button
+                                size="small"
+                                icon={<DownloadOutlined />}
+                                onClick={() => handleDownloadFile(docPreviewState.file)}
+                            >
+                                Tải về máy
+                            </Button>
+                        )}
+                    </div>
+                    {docPreviewState.kind === 'video' && (
+                        <video
+                            controls
+                            className="w-full max-h-[70vh] rounded-lg bg-black"
+                            src={docPreviewState.url}
+                        />
+                    )}
+                    {(docPreviewState.kind === 'office' || docPreviewState.kind === 'iframe') && (
+                        <iframe
+                            title={docPreviewState.title}
+                            src={docPreviewState.url}
+                            className="w-full h-[72vh] rounded-lg border border-slate-200 bg-white"
+                            allowFullScreen
+                        />
+                    )}
+                    {docPreviewState.kind === 'fallback' && (
+                        <div className="p-6 rounded-xl border border-slate-200 bg-slate-50 text-center space-y-2">
+                            <div className="text-sm font-semibold text-slate-800">
+                                Trình xem trực tuyến Office chỉ hỗ trợ đường dẫn HTTPS công khai.
+                            </div>
+                            <div className="text-xs text-slate-600">
+                                Bạn có thể bấm <strong>Mở ở tab mới</strong> hoặc <strong>Tải về máy</strong> ở góc trên để xem nhanh tài liệu này.
+                            </div>
+                        </div>
+                    )}
+                </div>
+            </Modal>
         </section>
     );
 }
