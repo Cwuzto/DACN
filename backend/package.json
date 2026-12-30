@@ -14,6 +14,7 @@
     "db:seed:phase2": "node prisma/seedPhase2.js",
     "db:seed:3semesters": "node prisma/seedThreeSemesters.js",
     "db:seed:defense12": "node prisma/seedDefenseCouncils12.js",
+    "db:seed:demo-stages": "node prisma/seedDemoStages.js",
     "db:seed:reset": "node prisma/seed.js",
     "db:studio": "npx prisma studio",
     "db:reset": "npx prisma migrate reset",

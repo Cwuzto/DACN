@@ -1529,6 +1529,7 @@ export default function LecturerGradingSheetPage() {
                             onScoresChange={handleScoresChange}
                             onCommentChange={handleCommentChange}
                             compact={isMobile ? true : undefined}
+                            defaultCompact={true}
                             allowCompactToggle={!isMobile}
                             collapsibleGroups={isMobile}
                             hideTopSummary={isMobile}

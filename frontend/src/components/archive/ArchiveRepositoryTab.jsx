@@ -504,10 +504,10 @@ export default function ArchiveRepositoryTab({
         {
             title: 'Thao tác',
             key: 'actions',
-            width: 195,
+            width: 225,
             align: 'right',
             render: (_, record) => (
-                <Space size={6} className="whitespace-nowrap">
+                <div className="flex flex-wrap items-center justify-end gap-1.5">
                     <Button
                         size="small"
                         icon={<EyeOutlined />}
@@ -525,7 +525,7 @@ export default function ArchiveRepositoryTab({
                             Tải ZIP
                         </Button>
                     )}
-                </Space>
+                </div>
             ),
         },
     ];
@@ -556,95 +556,94 @@ export default function ArchiveRepositoryTab({
                 ))}
             </div>
 
-            {/* Row 2: Single-line Responsive Filter & Action Toolbar */}
+            {/* Row 2: Two-row Responsive Filter & Action Toolbar */}
             <div className="bg-white rounded-xl border border-slate-200 p-4 space-y-3">
-                <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-3">
-                    <div className="flex flex-wrap lg:flex-nowrap items-center gap-2.5 flex-1 min-w-0">
-                        <Input
-                            aria-label="Tìm kiếm hồ sơ lưu chiểu"
-                            placeholder="Tìm MSSV, họ tên, đề tài, GVHD..."
-                            prefix={<SearchOutlined className="text-slate-500" />}
-                            value={searchInput}
-                            onChange={(e) => setSearchInput(e.target.value)}
-                            allowClear
-                            className="w-full sm:w-64 lg:flex-1 lg:min-w-[200px]"
-                        />
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+                    <Input
+                        aria-label="Tìm kiếm hồ sơ lưu chiểu"
+                        placeholder="Tìm MSSV, họ tên, đề tài, GVHD..."
+                        prefix={<SearchOutlined className="text-slate-500" />}
+                        value={searchInput}
+                        onChange={(e) => setSearchInput(e.target.value)}
+                        allowClear
+                        className="w-full"
+                    />
 
+                    <Select
+                        aria-label="Hội đồng bảo vệ"
+                        placeholder="Tất cả hội đồng"
+                        allowClear
+                        showSearch={false}
+                        value={councilFilter}
+                        onChange={(val) => setCouncilFilter(val || null)}
+                        options={councilOptions}
+                        className="w-full"
+                    />
+
+                    <Select
+                        aria-label="Trạng thái đối soát"
+                        showSearch={false}
+                        value={statusFilter}
+                        onChange={(val) => setStatusFilter(val || 'ALL')}
+                        options={ARCHIVE_FILTER_STATUS_OPTIONS}
+                        className="w-full"
+                    />
+
+                    {Array.isArray(semesters) && semesters.length > 0 && onSemesterChange && (
                         <Select
-                            aria-label="Hội đồng bảo vệ"
-                            placeholder="Tất cả hội đồng"
+                            aria-label="Đợt đồ án"
+                            placeholder="Tất cả học kỳ"
                             allowClear
-                            showSearch
-                            optionFilterProp="label"
-                            value={councilFilter}
-                            onChange={(val) => setCouncilFilter(val || null)}
-                            options={councilOptions}
-                            className="w-full sm:w-52"
+                            showSearch={false}
+                            value={semesterId}
+                            onChange={(val) => onSemesterChange(val || null)}
+                            options={semesters}
+                            className="w-full"
                         />
-
-                        <Select
-                            aria-label="Trạng thái đối soát"
-                            value={statusFilter}
-                            onChange={(val) => setStatusFilter(val || 'ALL')}
-                            options={ARCHIVE_FILTER_STATUS_OPTIONS}
-                            className="w-full sm:w-60"
-                        />
-
-                        {Array.isArray(semesters) && semesters.length > 0 && onSemesterChange && (
-                            <Select
-                                aria-label="Đợt đồ án"
-                                placeholder="Tất cả học kỳ"
-                                allowClear
-                                value={semesterId}
-                                onChange={(val) => onSemesterChange(val || null)}
-                                options={semesters}
-                                className="w-full sm:w-48"
-                            />
-                        )}
-                    </div>
-
-                    {(canExport || canRemind) && (
-                        <div className="flex items-center gap-2 flex-wrap shrink-0">
-                            {canRemind && (
-                                <Button
-                                    icon={<BellOutlined />}
-                                    onClick={() => setRemindModalOpen(true)}
-                                >
-                                    Nhắc nộp hàng loạt
-                                </Button>
-                            )}
-                            {canExport && (
-                                <>
-                                    <Button
-                                        icon={<FileExcelOutlined />}
-                                        loading={exportingExcel}
-                                        onClick={handleExportExcel}
-                                    >
-                                        Xuất Excel danh mục
-                                    </Button>
-                                    <Button
-                                        type="primary"
-                                        icon={<FileZipOutlined />}
-                                        onClick={() => openBulkExportModal(councilFilter ? 'COUNCIL' : 'SEMESTER')}
-                                    >
-                                        Tải chung ZIP
-                                    </Button>
-                                    <Badge count={activeOrReadyJobsCount} size="small" overflowCount={99}>
-                                        <Button
-                                            icon={<HistoryOutlined />}
-                                            onClick={() => {
-                                                setHistoryDrawerOpen(true);
-                                                exportJobsQuery.refetch();
-                                            }}
-                                        >
-                                            Lịch sử gói tải
-                                        </Button>
-                                    </Badge>
-                                </>
-                            )}
-                        </div>
                     )}
                 </div>
+
+                {(canExport || canRemind) && (
+                    <div className="flex flex-wrap items-center justify-end gap-2 pt-2.5 border-t border-slate-100">
+                        {canRemind && (
+                            <Button
+                                icon={<BellOutlined />}
+                                onClick={() => setRemindModalOpen(true)}
+                            >
+                                Nhắc nộp hàng loạt
+                            </Button>
+                        )}
+                        {canExport && (
+                            <>
+                                <Button
+                                    icon={<FileExcelOutlined />}
+                                    loading={exportingExcel}
+                                    onClick={handleExportExcel}
+                                >
+                                    Xuất Excel danh mục
+                                </Button>
+                                <Button
+                                    type="primary"
+                                    icon={<FileZipOutlined />}
+                                    onClick={() => openBulkExportModal(councilFilter ? 'COUNCIL' : 'SEMESTER')}
+                                >
+                                    Tải chung ZIP
+                                </Button>
+                                <Badge count={activeOrReadyJobsCount} size="small" overflowCount={99}>
+                                    <Button
+                                        icon={<HistoryOutlined />}
+                                        onClick={() => {
+                                            setHistoryDrawerOpen(true);
+                                            exportJobsQuery.refetch();
+                                        }}
+                                    >
+                                        Lịch sử gói tải
+                                    </Button>
+                                </Badge>
+                            </>
+                        )}
+                    </div>
+                )}
 
                 {/* Sticky Bulk Action Bar */}
                 {selectedRowKeys.length > 0 && (
@@ -652,7 +651,7 @@ export default function ArchiveRepositoryTab({
                         <span className="text-sm font-semibold text-blue-900 tabular-nums">
                             Đã chọn {selectedRowKeys.length} hồ sơ
                         </span>
-                        <Space size={8}>
+                        <Space size={8} wrap>
                             {canRemind && (
                                 <Button
                                     size="small"

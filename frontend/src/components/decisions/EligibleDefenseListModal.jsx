@@ -215,7 +215,7 @@ export default function EligibleDefenseListModal({
     const data = listQuery.data || null;
     const isPublished = Boolean(data?.isPublished || data?.publishedAt);
     const totalEligible = data?.totalEligible ?? (Array.isArray(data?.items) ? data.items.length : 0);
-    const publisherName = formatAcademicName(data?.publishedBy) || 'Chưa công bố';
+    const publisherName = formatAcademicName(data?.publishedBy) || 'Chưa chốt';
     const lockedRubric = data?.lockedRubric || null;
 
     const handlePrint = () => {
@@ -243,10 +243,10 @@ export default function EligibleDefenseListModal({
             setPublishing(true);
             const res = await councilService.publishEligibleDefenseList(semesterId);
             if (res?.success === false) {
-                throw new Error(res?.message || 'Không thể công bố danh sách đủ điều kiện bảo vệ.');
+                throw new Error(res?.message || 'Không thể chốt danh sách đủ điều kiện bảo vệ.');
             }
             message.success(
-                res?.message || 'Đã công bố danh sách sinh viên đủ điều kiện bảo vệ và gửi thông báo tới SV, GVHD.',
+                res?.message || 'Đã chốt danh sách sinh viên đủ điều kiện bảo vệ và gửi thông báo tới SV, GVHD.',
             );
             await queryClient.invalidateQueries({
                 queryKey: ['councils', 'eligible-defense-list', String(semesterId)],
@@ -254,7 +254,7 @@ export default function EligibleDefenseListModal({
             await listQuery.refetch();
             onPublished?.(res);
         } catch (error) {
-            message.error(error?.message || 'Không thể công bố danh sách đủ điều kiện bảo vệ.');
+            message.error(error?.message || 'Không thể chốt danh sách đủ điều kiện bảo vệ.');
         } finally {
             setPublishing(false);
         }
@@ -279,17 +279,17 @@ export default function EligibleDefenseListModal({
                 <div className="flex items-start justify-between gap-2 pb-3 border-b border-[#E4E5E7]">
                     <div className="min-w-0">
                         <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
-                            Trạng thái công bố
+                            Trạng thái chốt danh sách
                         </div>
                         <div className="text-base font-bold text-[#1E293B] mt-0.5">
-                            {isPublished ? 'Đã công bố chính thức' : 'Chưa công bố'}
+                            {isPublished ? 'Đã chốt chính thức' : 'Chưa chốt'}
                         </div>
                     </div>
                     <Tag
                         color={isPublished ? 'success' : 'warning'}
                         className="m-0 font-semibold text-xs shrink-0"
                     >
-                        {isPublished ? 'Đã công bố' : 'Chưa công bố'}
+                        {isPublished ? 'Đã chốt' : 'Chưa chốt'}
                     </Tag>
                 </div>
 
@@ -307,19 +307,19 @@ export default function EligibleDefenseListModal({
                     <div className="flex items-start justify-between gap-3">
                         <dt className="text-slate-500 flex items-center gap-1.5 shrink-0">
                             <CheckCircleOutlined className="text-slate-400" />
-                            <span>Thời điểm công bố</span>
+                            <span>Thời điểm chốt</span>
                         </dt>
                         <dd className="font-medium text-[#1E293B] text-right m-0">
                             {data?.publishedAt
                                 ? dayjs(data.publishedAt).format('DD/MM/YYYY HH:mm')
-                                : 'Chưa công bố'}
+                                : 'Chưa chốt'}
                         </dd>
                     </div>
 
                     <div className="flex items-start justify-between gap-3">
                         <dt className="text-slate-500 flex items-center gap-1.5 shrink-0">
                             <UserOutlined className="text-slate-400" />
-                            <span>Người công bố</span>
+                            <span>Người chốt</span>
                         </dt>
                         <dd className="font-medium text-[#1E293B] text-right m-0">
                             {publisherName}
@@ -399,9 +399,9 @@ export default function EligibleDefenseListModal({
                         </div>
 
                         <Popconfirm
-                            title="Công bố danh sách sinh viên đủ điều kiện bảo vệ?"
+                            title="Chốt danh sách sinh viên đủ điều kiện bảo vệ?"
                             description={`Hệ thống sẽ chốt danh sách ${totalEligible} sinh viên đủ điều kiện và tự động gửi thông báo tới toàn bộ sinh viên và giảng viên hướng dẫn.`}
-                            okText="Công bố ngay"
+                            okText="Chốt ngay"
                             cancelText="Hủy"
                             okButtonProps={{
                                 style: { backgroundColor: '#2563EB', borderColor: '#2563EB' },
@@ -417,7 +417,7 @@ export default function EligibleDefenseListModal({
                                 style={{ backgroundColor: '#2563EB', borderColor: '#2563EB' }}
                                 className="cursor-pointer font-semibold"
                             >
-                                Công bố danh sách
+                                Chốt danh sách
                             </Button>
                         </Popconfirm>
                     </div>
@@ -472,7 +472,7 @@ export default function EligibleDefenseListModal({
                             color={isPublished ? 'success' : 'warning'}
                             className="m-0 font-semibold text-xs px-2.5 py-0.5 rounded-full shrink-0"
                         >
-                            {isPublished ? 'Đã công bố' : 'Chưa công bố'}
+                            {isPublished ? 'Đã chốt' : 'Chưa chốt'}
                         </Tag>
                     )}
                 </div>

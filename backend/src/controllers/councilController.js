@@ -1761,7 +1761,7 @@ const getDefenseEligibleList = async (req, res, next) => {
             return res.status(403).json({
                 success: false,
                 code: 'ELIGIBLE_LIST_NOT_PUBLISHED',
-                message: 'Danh sách sinh viên đủ điều kiện bảo vệ của học kỳ này chưa được công bố.',
+                message: 'Danh sách sinh viên đủ điều kiện bảo vệ của học kỳ này chưa được chốt.',
             });
         }
 
@@ -1905,7 +1905,7 @@ const publishDefenseEligibleList = async (req, res, next) => {
                 return res.status(409).json({
                     success: false,
                     code: 'RUBRIC_NOT_LOCKED',
-                    message: 'Không thể công bố danh sách bảo vệ khi học kỳ chưa có barem chấm (Rubric) được khóa với tổng điểm 10.0.',
+                    message: 'Không thể chốt danh sách bảo vệ khi học kỳ chưa có barem chấm (Rubric) được khóa với tổng điểm 10.0.',
                 });
             }
             lockedRubricId = activeLockedRubric.id;
@@ -1935,7 +1935,7 @@ const publishDefenseEligibleList = async (req, res, next) => {
             'Semester',
             semesterIdInt,
             {
-                summary: `Công bố danh sách ${eligibleRegistrations.length} sinh viên đủ điều kiện ra bảo vệ`,
+                summary: `Chốt danh sách ${eligibleRegistrations.length} sinh viên đủ điều kiện ra bảo vệ`,
                 eligibleCount: eligibleRegistrations.length,
                 lockedRubricVersionId: lockedRubricId,
                 publishedAt: now,
@@ -1974,8 +1974,8 @@ const publishDefenseEligibleList = async (req, res, next) => {
             await safeNotifyMany(
                 Array.from(mentorCountMap.entries()).map(([mentorId, count]) => ({
                     userId: mentorId,
-                    title: 'Công bố danh sách sinh viên đủ điều kiện bảo vệ',
-                    content: `${semesterLabel} đã công bố danh sách sinh viên đủ điều kiện bảo vệ. Bạn có ${count} sinh viên hướng dẫn đủ điều kiện ra bảo vệ.`,
+                    title: 'Chốt danh sách sinh viên đủ điều kiện bảo vệ',
+                    content: `${semesterLabel} đã chốt danh sách sinh viên đủ điều kiện bảo vệ. Bạn có ${count} sinh viên hướng dẫn đủ điều kiện ra bảo vệ.`,
                     type: 'DEFENSE',
                     referenceUrl: '/lecturer/students',
                 })),
@@ -1985,7 +1985,7 @@ const publishDefenseEligibleList = async (req, res, next) => {
 
         return res.json({
             success: true,
-            message: `Đã công bố danh sách ${eligibleRegistrations.length} sinh viên đủ điều kiện ra bảo vệ.`,
+            message: `Đã chốt danh sách ${eligibleRegistrations.length} sinh viên đủ điều kiện ra bảo vệ.`,
             data: {
                 semester: updatedSemester,
                 eligibleCount: eligibleRegistrations.length,
@@ -2057,7 +2057,7 @@ const confirmAndPublishDefenseSchedule = async (req, res, next) => {
             return res.status(409).json({
                 success: false,
                 code: 'ELIGIBLE_LIST_NOT_PUBLISHED',
-                message: 'Danh sách sinh viên đủ điều kiện bảo vệ của học kỳ chưa được công bố.',
+                message: 'Danh sách sinh viên đủ điều kiện bảo vệ của học kỳ chưa được chốt.',
             });
         }
 

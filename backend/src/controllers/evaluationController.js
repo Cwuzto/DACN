@@ -691,6 +691,7 @@ const getAdminDefenseCenter = async (req, res, next) => {
         let discrepancyCount = 0;
         let awaitingApprovalCount = 0;
         let approvedOrPublishedCount = 0;
+        let unlockedCount = 0;
         let missingMinutesCount = 0;
 
         for (const r of enriched) {
@@ -704,11 +705,14 @@ const getAdminDefenseCenter = async (req, res, next) => {
             }
             if (r.status === 'AWAITING_FINAL_APPROVAL') awaitingApprovalCount += 1;
             if (r.scoreLocked) lockedCount += 1;
+            else unlockedCount += 1;
             if (
                 r.status === 'COMPLETED'
                 || r.status === 'ARCHIVED'
                 || r.status === 'DEFENSE_PASSED'
+                || r.status === 'DEFENSE_FAILED'
                 || r.status === 'APPROVED_FOR_GRADUATION'
+                || r.defenseResult?.approvalStatus === 'APPROVED'
             ) {
                 approvedOrPublishedCount += 1;
             }
@@ -729,6 +733,7 @@ const getAdminDefenseCenter = async (req, res, next) => {
             total: enriched.length,
             gradedCount,
             lockedCount,
+            unlockedCount,
             avgScore: validScores > 0 ? (sumScore / validScores).toFixed(2) : '—',
             excellentCount,
             discrepancyCount,
@@ -740,6 +745,17 @@ const getAdminDefenseCenter = async (req, res, next) => {
         let filtered = enriched;
         if (tab === 'approvals') {
             filtered = filtered.filter((item) => item.status === 'AWAITING_FINAL_APPROVAL');
+        } else if (tab === 'unlocked') {
+            filtered = filtered.filter((item) => !item.scoreLocked);
+        } else if (tab === 'approved') {
+            filtered = filtered.filter(
+                (item) => item.status === 'COMPLETED'
+                    || item.status === 'ARCHIVED'
+                    || item.status === 'DEFENSE_PASSED'
+                    || item.status === 'DEFENSE_FAILED'
+                    || item.status === 'APPROVED_FOR_GRADUATION'
+                    || item.defenseResult?.approvalStatus === 'APPROVED',
+            );
         } else if (tab === 'discrepancy') {
             filtered = filtered.filter((item) => item.scoreDiscrepancy?.hasWarning);
         } else if (tab === 'missing_minutes') {

@@ -154,6 +154,7 @@ export default function GradingDefensePage() {
     const canSubmitScore = permissionSet.has('DEFENSE_SCORE_SUBMIT');
     const canLockResult = permissionSet.has('RESULT_LOCK');
     const canApproveResult = permissionSet.has('DEFENSE_RESULT_APPROVE');
+    const canReturnScoreBook = permissionSet.has('DEFENSE_SCOREBOOK_RETURN') || canLockResult || canApproveResult;
     const canPublishResult = permissionSet.has('RESULT_PUBLICATION_PUBLISH');
     const canViewPublications = canPublishResult || permissionSet.has('VIEW_RESULT_PUBLICATIONS');
     const canReadLedger = ['DEFENSE_SCORE_VIEW', 'VIEW_DEFENSE_LOCK_LEDGER', 'VIEW_RESULT_LOCKS', 'VIEW_DEFENSE_RESULT_APPROVALS', 'VIEW_DEFENSE_RESULTS_APPROVAL', 'DEFENSE_RESULT_APPROVE'].some((permission) => permissionSet.has(permission));
@@ -380,7 +381,7 @@ export default function GradingDefensePage() {
         const tab = searchParams.get('tab');
         if (tab === 'approvals' || tab === 'publish') {
             setActiveTab('all');
-        } else if (tab === 'COMPLETED' || tab === 'AWAITING_GRADING' || tab === 'discrepancy') {
+        } else if (['COMPLETED', 'AWAITING_GRADING', 'discrepancy', 'unlocked', 'approved', 'missing_minutes'].includes(tab)) {
             setActiveTab(tab);
         } else if (!tab) {
             setActiveTab((prev) => (prev === 'all' ? prev : 'all'));
@@ -540,6 +541,7 @@ export default function GradingDefensePage() {
             total,
             gradedCount,
             lockedCount,
+            unlockedCount: meta.summary?.unlockedCount ?? Math.max(0, total - lockedCount),
             avgScore,
             excellentCount,
             discrepancyCount,
@@ -1293,11 +1295,11 @@ export default function GradingDefensePage() {
                                 countClass: 'text-slate-700',
                             },
                             {
-                                key: 'COMPLETED',
-                                label: 'Đã chốt sổ',
-                                count: meta.counts?.COMPLETED ?? metrics.lockedCount,
-                                active: activeTab === 'COMPLETED' && !isApprovalsTab,
-                                countClass: 'text-emerald-700',
+                                key: 'unlocked',
+                                label: 'Chưa khóa sổ điểm',
+                                count: metrics.unlockedCount,
+                                active: activeTab === 'unlocked' && !isApprovalsTab,
+                                countClass: 'text-amber-700',
                             },
                             {
                                 key: 'AWAITING_GRADING',
@@ -1326,6 +1328,13 @@ export default function GradingDefensePage() {
                                 count: metrics.awaitingApprovalCount,
                                 active: isApprovalsTab,
                                 countClass: 'text-[#0F766E]',
+                            },
+                            {
+                                key: 'approved',
+                                label: 'Đã phê duyệt',
+                                count: metrics.approvedOrPublishedCount,
+                                active: activeTab === 'approved' && !isApprovalsTab,
+                                countClass: 'text-emerald-700',
                             },
                         ].map((tabItem) => (
                             <button
@@ -1715,6 +1724,23 @@ export default function GradingDefensePage() {
                                                         className="text-xs !bg-[#0F766E] hover:!bg-[#115E59]"
                                                     >
                                                         Phê duyệt
+                                                    </Button>
+                                                )}
+
+                                                {canReturnScoreBook
+                                                    && r.scoreLocked
+                                                    && !r.publishedAt
+                                                    && !r.defenseResult?.publishedAt
+                                                    && r.status !== 'COMPLETED'
+                                                    && r.status !== 'ARCHIVED' && (
+                                                    <Button
+                                                        size="small"
+                                                        danger
+                                                        icon={<RollbackOutlined />}
+                                                        onClick={() => handleOpenReturnModal(r)}
+                                                        className="text-xs"
+                                                    >
+                                                        Trả sổ điểm
                                                     </Button>
                                                 )}
                                             </div>

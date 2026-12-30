@@ -79,10 +79,10 @@ export default function PublicationQueue({
                 action: 'publishEligibleDefenseList',
                 args: [semesterId],
             });
-            message.success('Đã công bố danh sách sinh viên đủ điều kiện bảo vệ');
+            message.success('Đã chốt danh sách sinh viên đủ điều kiện bảo vệ');
             await refreshPublishCaches();
         } catch (error) {
-            message.error(error?.message || 'Không thể công bố danh sách đủ điều kiện');
+            message.error(error?.message || 'Không thể chốt danh sách đủ điều kiện');
         } finally {
             setPublishingEligible(false);
         }
@@ -110,9 +110,9 @@ export default function PublicationQueue({
                     </Button>
                     {canPublishEligible && (
                         <Popconfirm
-                            title="Công bố danh sách sinh viên đủ điều kiện bảo vệ?"
+                            title="Chốt danh sách sinh viên đủ điều kiện bảo vệ?"
                             description="Hệ thống sẽ chốt danh sách và gửi thông báo tới toàn bộ sinh viên và giảng viên hướng dẫn."
-                            okText="Công bố"
+                            okText="Chốt danh sách"
                             cancelText="Hủy"
                             onConfirm={handlePublishEligibleList}
                         >
@@ -123,7 +123,7 @@ export default function PublicationQueue({
                                 loading={publishingEligible}
                                 className={touchClass}
                             >
-                                Công bố DS đủ ĐK
+                                Chốt DS đủ ĐK
                             </Button>
                         </Popconfirm>
                     )}

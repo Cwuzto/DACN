@@ -181,6 +181,7 @@ export default function StudentDefenseMinutesModal({ open, onClose, registration
                 open={open}
                 onCancel={onClose}
                 width={860}
+                style={{ top: 24 }}
                 destroyOnHidden
                 title={(
                     <div className="flex items-center gap-2 flex-wrap">
@@ -251,7 +252,7 @@ export default function StudentDefenseMinutesModal({ open, onClose, registration
                         <Spin description="Đang tải biên bản bảo vệ..." />
                     </div>
                 ) : (
-                    <div className="space-y-4 max-h-[72vh] overflow-y-auto pr-1">
+                    <div className="space-y-4 max-h-[76vh] overflow-y-auto pr-1">
                         {isApproved ? (
                             <Alert
                                 type="success"

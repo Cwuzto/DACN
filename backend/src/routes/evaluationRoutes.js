@@ -249,7 +249,7 @@ router.post(
 // Admin return scorebook before publication
 router.post(
     ['/:registrationId/return-scorebook', '/registrations/:registrationId/return-scorebook'],
-    authorizePermission(PERMISSIONS.DEFENSE_SCOREBOOK_RETURN, PERMISSIONS.RESULT_LOCK),
+    authorizePermission(PERMISSIONS.DEFENSE_SCOREBOOK_RETURN, PERMISSIONS.RESULT_LOCK, PERMISSIONS.DEFENSE_RESULT_APPROVE),
     [
         param('registrationId').isInt({ min: 1 }).withMessage('registrationId phải là số nguyên dương.'),
         body('reason').isString().trim().notEmpty().withMessage('Lý do trả sổ điểm là bắt buộc.'),

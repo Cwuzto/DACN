@@ -197,7 +197,7 @@ const councilService = {
         try {
             return await api.post(`/councils/semesters/${semesterId}/publish-eligible-defense-list`);
         } catch (error) {
-            throw wrapServiceError(error, 'Lỗi khi công bố danh sách đủ điều kiện bảo vệ');
+            throw wrapServiceError(error, 'Lỗi khi chốt danh sách đủ điều kiện bảo vệ');
         }
     },
 

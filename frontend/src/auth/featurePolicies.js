@@ -316,13 +316,6 @@ const BASE_FEATURE_POLICIES = {
         key: 'defense-lock',
         workspace: 'admin',
         route: '/admin/grading',
-        menu: {
-            label: 'Sổ điểm bảo vệ',
-            icon: 'lock',
-            group: 'Hội đồng & bảo vệ',
-            order: 4,
-            requiredPermission: 'VIEW_DEFENSE_LOCK_LEDGER',
-        },
         viewAnyOf: [
             'VIEW_DEFENSE_LOCK_LEDGER',
             'VIEW_RESULT_LOCKS',

@@ -1488,7 +1488,7 @@ function ProjectOversightPage() {
             width: 320,
             align: 'right',
             render: (_, record) => (
-                <Space size="small">
+                <Space size="small" wrap className="justify-end">
                     <Button
                         size="small"
                         icon={<ClockCircleOutlined />}
@@ -1623,7 +1623,7 @@ function ProjectOversightPage() {
             width: 340,
             align: 'right',
             render: (_, record) => (
-                <Space size="small">
+                <Space size="small" wrap className="justify-end">
                     <Button
                         size="small"
                         icon={<ClockCircleOutlined />}
@@ -2023,8 +2023,7 @@ function ProjectOversightPage() {
                                                 placeholder="Giảng viên HD"
                                                 className="w-full"
                                                 allowClear
-                                                showSearch
-                                                optionFilterProp="label"
+                                                showSearch={false}
                                                 value={mentorFilter}
                                                 onChange={(value) => setMentorFilter(value || null)}
                                                 options={mentorFilterOptions}
@@ -2035,6 +2034,7 @@ function ProjectOversightPage() {
                                                 placeholder="Trạng thái chi tiết"
                                                 className="w-full"
                                                 allowClear
+                                                showSearch={false}
                                                 value={statusFilter}
                                                 onChange={(value) => setStatusFilter(value || null)}
                                                 options={(LIFECYCLE_STATUS_OPTIONS[lifecycleTab] || LIFECYCLE_STATUS_OPTIONS.ALL).map((key) => ({
@@ -2048,6 +2048,7 @@ function ProjectOversightPage() {
                                                 placeholder="Đợt đồ án (Học kỳ)"
                                                 className="w-full"
                                                 allowClear
+                                                showSearch={false}
                                                 value={semesterFilter}
                                                 onChange={(value) => setSemesterFilter(value || null)}
                                                 options={semesterOptions}
@@ -2058,8 +2059,7 @@ function ProjectOversightPage() {
                                                 placeholder="Loại đồ án"
                                                 className="w-full"
                                                 allowClear
-                                                showSearch
-                                                optionFilterProp="label"
+                                                showSearch={false}
                                                 value={projectNameFilter}
                                                 onChange={(value) => setProjectNameFilter(value || null)}
                                                 options={projectNameOptions}

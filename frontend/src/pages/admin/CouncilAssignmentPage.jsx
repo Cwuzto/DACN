@@ -586,12 +586,12 @@ function CouncilAssignmentPage({ forcedCouncilType }) {
             setSubmitLoading(true);
             const res = await councilMutation.mutateAsync({ action: 'publishEligibleDefenseList', args: [selectedSemester] });
             if (res.success) {
-                message.success(res.message || 'Đã công bố danh sách sinh viên đủ điều kiện bảo vệ!');
+                message.success(res.message || 'Đã chốt danh sách sinh viên đủ điều kiện bảo vệ!');
             } else {
-                message.error(res.message || 'Không thể công bố danh sách.');
+                message.error(res.message || 'Không thể chốt danh sách.');
             }
         } catch (err) {
-            message.error(err.message || 'Lỗi khi công bố danh sách đủ điều kiện bảo vệ (cần khóa rubric trước)');
+            message.error(err.message || 'Lỗi khi chốt danh sách đủ điều kiện bảo vệ (cần khóa rubric trước)');
         } finally {
             setSubmitLoading(false);
         }
@@ -770,6 +770,18 @@ function CouncilAssignmentPage({ forcedCouncilType }) {
         if (!currentTargetSize || currentTargetSize <= 0) return 0;
         return Math.ceil((candidateStats.unassigned || 0) / currentTargetSize);
     }, [candidateStats.unassigned, currentTargetSize]);
+
+    const isCouncilOutlineFinalized = (councilItem) => Boolean(
+        councilItem?.councilType === 'OUTLINE_REVIEW'
+        && (councilItem?.isOutlineFinalized || (councilItem?.resultBatches || []).some((b) => b.status === 'PUBLISHED'))
+    );
+
+    const isOutlinePhaseAllDone = Boolean(
+        councilTypeFilter === 'OUTLINE_REVIEW'
+        && filteredCouncils.length > 0
+        && filteredCouncils.every(isCouncilOutlineFinalized)
+        && candidateStats.unassigned === 0
+    );
 
     const unassignedRegistrationOptions = useMemo(
         () => unassignedRegistrations
@@ -1023,16 +1035,18 @@ function CouncilAssignmentPage({ forcedCouncilType }) {
                         </Button>
                         {councilTypeFilter === 'OUTLINE_REVIEW' ? (
                             canManageOutline && (
-                                <Button
-                                    onClick={handleAutoAssignOutline}
-                                    loading={submitLoading}
-                                    disabled={!selectedSemester || isSemesterCompleted}
-                                    icon={<RobotOutlined />}
-                                    type="primary"
-                                    ghost
-                                >
-                                    Tự động phân công HĐ Đề cương
-                                </Button>
+                                <Tooltip title={isOutlinePhaseAllDone ? 'Toàn bộ hội đồng đề cương đã duyệt & công bố kết quả' : ''}>
+                                    <Button
+                                        onClick={handleAutoAssignOutline}
+                                        loading={submitLoading}
+                                        disabled={!selectedSemester || isSemesterCompleted || isOutlinePhaseAllDone}
+                                        icon={<RobotOutlined />}
+                                        type="primary"
+                                        ghost
+                                    >
+                                        Tự động phân công HĐ Đề cương
+                                    </Button>
+                                </Tooltip>
                             )
                         ) : (
                             canManageDefense && (
@@ -1053,14 +1067,16 @@ function CouncilAssignmentPage({ forcedCouncilType }) {
                                 feature={effectiveCouncilType === 'OUTLINE_REVIEW' ? 'outline-councils' : 'defense-councils'}
                                 action="manage"
                             >
-                                <Button
-                                    type="primary"
-                                    icon={<PlusOutlined />}
-                                    onClick={showCreateModal}
-                                    disabled={!selectedSemester || isSemesterCompleted}
-                                >
-                                    Lập Hội đồng
-                                </Button>
+                                <Tooltip title={isOutlinePhaseAllDone ? 'Toàn bộ hội đồng đề cương đã duyệt & công bố kết quả' : ''}>
+                                    <Button
+                                        type="primary"
+                                        icon={<PlusOutlined />}
+                                        onClick={showCreateModal}
+                                        disabled={!selectedSemester || isSemesterCompleted || isOutlinePhaseAllDone}
+                                    >
+                                        Lập Hội đồng
+                                    </Button>
+                                </Tooltip>
                             </AuthorizedAction>
                         )}
                     </div>
@@ -1081,30 +1097,30 @@ function CouncilAssignmentPage({ forcedCouncilType }) {
                             </Button>
                             {canManageDefense && (
                                 isEligiblePublished ? (
-                                    <Tooltip title="Danh sách sinh viên đủ điều kiện bảo vệ đã được công bố chính thức">
+                                    <Tooltip title="Danh sách sinh viên đủ điều kiện bảo vệ đã được chốt chính thức">
                                         <Button
                                             icon={<CheckCircleOutlined />}
                                             disabled
                                         >
-                                            Đã công bố DS đủ ĐK
+                                            Đã chốt DS đủ ĐK
                                         </Button>
                                     </Tooltip>
                                 ) : (
                                     <Popconfirm
-                                        title="Công bố danh sách sinh viên đủ điều kiện bảo vệ?"
-                                        description="Hành động này sẽ chốt và công bố danh sách đủ điều kiện bảo vệ cho học kỳ đang chọn."
+                                        title="Chốt danh sách sinh viên đủ điều kiện bảo vệ?"
+                                        description="Hành động này sẽ chốt danh sách đủ điều kiện bảo vệ cho học kỳ đang chọn."
                                         onConfirm={handlePublishEligibleDefenseList}
-                                        okText="Công bố"
+                                        okText="Chốt danh sách"
                                         cancelText="Hủy"
                                         disabled={!selectedSemester || isSemesterCompleted}
                                     >
-                                        <Tooltip title="Công bố danh sách sinh viên đủ điều kiện bảo vệ">
+                                        <Tooltip title="Chốt danh sách sinh viên đủ điều kiện bảo vệ">
                                             <Button
                                                 icon={<CheckCircleOutlined />}
                                                 loading={submitLoading}
                                                 disabled={!selectedSemester || isSemesterCompleted}
                                             >
-                                                Công bố DS bảo vệ
+                                                Chốt DS bảo vệ
                                             </Button>
                                         </Tooltip>
                                     </Popconfirm>
@@ -1112,7 +1128,7 @@ function CouncilAssignmentPage({ forcedCouncilType }) {
                             )}
                             {isEligiblePublished && (
                                 <Tag color="green" icon={<CheckCircleOutlined />} className="m-0 py-0.5">
-                                    Đã công bố {dayjs(currentSemesterObj.defenseEligibleListPublishedAt).format('DD/MM/YYYY HH:mm')}
+                                    Đã chốt {dayjs(currentSemesterObj.defenseEligibleListPublishedAt).format('DD/MM/YYYY HH:mm')}
                                 </Tag>
                             )}
                         </div>
@@ -1525,15 +1541,18 @@ function CouncilAssignmentPage({ forcedCouncilType }) {
                                                             const hasDefenseScore = Boolean(reg.defenseResult || (reg.defenseMemberScores && reg.defenseMemberScores.length > 0));
                                                             const isDefended = ['DEFENDED', 'DEFENSE_PASSED', 'DEFENSE_FAILED', 'COMPLETED'].includes(reg.status);
                                                             const hasOutlineEval = Boolean(reg.bM01Evaluations?.length || reg.outlineEvaluation);
+                                                            const isCouncilLocked = isCouncilOutlineFinalized(assignedCouncil);
                                                             const isGradedOrEvaluated = (assignedCouncil?.councilType === 'DEFENSE_COUNCIL' || councilTypeFilter === 'DEFENSE_COUNCIL')
                                                                 ? (hasDefenseScore || isDefended)
                                                                 : hasOutlineEval;
-                                                            const isRemoveDisabled = isSemesterCompleted || isGradedOrEvaluated;
+                                                            const isRemoveDisabled = isSemesterCompleted || isGradedOrEvaluated || isCouncilLocked;
                                                             const tooltipMsg = isSemesterCompleted
                                                                 ? 'Đợt đồ án đã kết thúc (Chỉ đọc)'
-                                                                : isGradedOrEvaluated
-                                                                    ? 'Sinh viên đã có điểm hoặc đã được hội đồng thẩm định'
-                                                                    : 'Hủy ghép khỏi hội đồng';
+                                                                : isCouncilLocked
+                                                                    ? 'Hội đồng đề cương đã duyệt & công bố kết quả (Đã khóa)'
+                                                                    : isGradedOrEvaluated
+                                                                        ? 'Sinh viên đã có điểm hoặc đã được hội đồng thẩm định'
+                                                                        : 'Hủy ghép khỏi hội đồng';
 
                                                             return isRemoveDisabled ? (
                                                                 <Tooltip title={tooltipMsg}>
@@ -1565,13 +1584,13 @@ function CouncilAssignmentPage({ forcedCouncilType }) {
                                                         <span className="text-xs text-amber-800 font-bold">
                                                             Chưa gán HĐ
                                                         </span>
-                                                        <Tooltip title={isSemesterCompleted ? 'Đợt đồ án đã kết thúc (Chỉ đọc)' : 'Gán vào hội đồng'}>
+                                                        <Tooltip title={isSemesterCompleted ? 'Đợt đồ án đã kết thúc (Chỉ đọc)' : isOutlinePhaseAllDone ? 'Hội đồng đề cương đã duyệt & công bố kết quả (Đã khóa)' : 'Gán vào hội đồng'}>
                                                             <Button
                                                                 size="small"
                                                                 type="primary"
                                                                 icon={<UserAddOutlined />}
                                                                 className="text-xs font-bold"
-                                                                disabled={isSemesterCompleted}
+                                                                disabled={isSemesterCompleted || isOutlinePhaseAllDone}
                                                                 onClick={() => {
                                                                     if (filteredCouncils.length > 0) {
                                                                         showAssignModal(filteredCouncils[0]);
@@ -1710,91 +1729,106 @@ function CouncilAssignmentPage({ forcedCouncilType }) {
                                             </div>
 
                                             {/* Council Card Action Footer */}
-                                            <div className="flex items-center justify-between pt-2 border-t border-slate-200 flex-wrap gap-2">
-                                                {canManageCouncil ? (
-                                                    <div className="flex items-center gap-1.5">
-                                                        <Button
-                                                            size="small"
-                                                            icon={<TeamOutlined />}
-                                                            onClick={() => showMemberModal(council)}
-                                                            disabled={isSemesterCompleted}
-                                                        >
-                                                            Đổi thành viên HĐ
-                                                        </Button>
-                                                        <Button
-                                                            size="small"
-                                                            type="primary"
-                                                            icon={<LinkOutlined />}
-                                                            onClick={() => showAssignModal(council)}
-                                                            disabled={!isComplete || isSemesterCompleted}
-                                                        >
-                                                            Gán Sinh viên
-                                                        </Button>
-                                                    </div>
-                                                ) : (
-                                                    <Button
-                                                        size="small"
-                                                        type="primary"
-                                                        ghost
-                                                        icon={<EyeOutlined />}
-                                                        onClick={() => navigate(council.councilType === 'OUTLINE_REVIEW' ? `/admin/outline-councils/${council.id}` : `/admin/defense-councils/${council.id}`)}
-                                                    >
-                                                        Xem chi tiết hội đồng
-                                                    </Button>
-                                                )}
-
-                                                <div className="flex items-center gap-1">
-                                                    {canManageCouncil && council.councilType === 'OUTLINE_REVIEW' && (
-                                                        <Button
-                                                            size="small"
-                                                            icon={<UnlockOutlined />}
-                                                            onClick={() => handleOpenReopenModal(council)}
-                                                            style={{ color: '#b45309', borderColor: '#f59e0b', fontWeight: 600 }}
-                                                            title="Mở khóa kết quả (Reopen)"
-                                                            aria-label="Mở khóa kết quả hội đồng"
-                                                            disabled={isSemesterCompleted}
-                                                        />
-                                                    )}
-                                                    <Button
-                                                        size="small"
-                                                        icon={<HistoryOutlined />}
-                                                        onClick={() => showLogModal(council)}
-                                                        title="Nhật ký thao tác"
-                                                        aria-label="Xem nhật ký thao tác hội đồng"
-                                                    />
-                                                    {canManageCouncil && (
-                                                        <>
-                                                            <Button
-                                                                size="small"
-                                                                icon={<EditOutlined />}
-                                                                onClick={() => showEditModal(council)}
-                                                                title="Sửa thông tin"
-                                                                aria-label="Sửa thông tin hội đồng"
-                                                                disabled={isSemesterCompleted}
-                                                            />
-                                                            {!isSemesterCompleted && (
-                                                                <Popconfirm
-                                                                    title="Xóa hội đồng này?"
-                                                                    description="Chỉ xóa được nếu hội đồng chưa có sinh viên nào."
-                                                                    onConfirm={() => handleDeleteCouncil(council.id)}
-                                                                    okText="Xóa"
-                                                                    cancelText="Hủy"
-                                                                    okButtonProps={{ danger: true }}
-                                                                >
+                                            {(() => {
+                                                const isCouncilLocked = isSemesterCompleted || isCouncilOutlineFinalized(council);
+                                                const councilLockReason = isSemesterCompleted
+                                                    ? 'Đợt đồ án đã kết thúc (Chỉ đọc)'
+                                                    : 'Hội đồng đề cương đã duyệt & công bố kết quả (Đã khóa)';
+                                                return (
+                                                    <div className="flex items-center justify-between pt-2 border-t border-slate-200 flex-wrap gap-2">
+                                                        {canManageCouncil ? (
+                                                            <div className="flex items-center gap-1.5">
+                                                                <Tooltip title={isCouncilLocked ? councilLockReason : ''}>
                                                                     <Button
                                                                         size="small"
-                                                                        danger
-                                                                        icon={<DeleteOutlined />}
-                                                                        disabled={assignedCount > 0}
-                                                                        title="Xóa hội đồng"
-                                                                        aria-label="Xóa hội đồng"
-                                                                    />
-                                                                </Popconfirm>
+                                                                        icon={<TeamOutlined />}
+                                                                        onClick={() => showMemberModal(council)}
+                                                                        disabled={isCouncilLocked}
+                                                                    >
+                                                                        Đổi thành viên HĐ
+                                                                    </Button>
+                                                                </Tooltip>
+                                                                <Tooltip title={isCouncilLocked ? councilLockReason : !isComplete ? 'Cần đủ 3 giảng viên trước' : ''}>
+                                                                    <Button
+                                                                        size="small"
+                                                                        type="primary"
+                                                                        icon={<LinkOutlined />}
+                                                                        onClick={() => showAssignModal(council)}
+                                                                        disabled={!isComplete || isCouncilLocked}
+                                                                    >
+                                                                        Gán Sinh viên
+                                                                    </Button>
+                                                                </Tooltip>
+                                                            </div>
+                                                        ) : (
+                                                            <Button
+                                                                size="small"
+                                                                type="primary"
+                                                                ghost
+                                                                icon={<EyeOutlined />}
+                                                                onClick={() => navigate(council.councilType === 'OUTLINE_REVIEW' ? `/admin/outline-councils/${council.id}` : `/admin/defense-councils/${council.id}`)}
+                                                            >
+                                                                Xem chi tiết hội đồng
+                                                            </Button>
+                                                        )}
+
+                                                        <div className="flex items-center gap-1">
+                                                            {canManageCouncil && council.councilType === 'OUTLINE_REVIEW' && (
+                                                                <Button
+                                                                    size="small"
+                                                                    icon={<UnlockOutlined />}
+                                                                    onClick={() => handleOpenReopenModal(council)}
+                                                                    style={{ color: '#b45309', borderColor: '#f59e0b', fontWeight: 600 }}
+                                                                    title="Mở khóa kết quả (Reopen)"
+                                                                    aria-label="Mở khóa kết quả hội đồng"
+                                                                    disabled={isSemesterCompleted}
+                                                                />
                                                             )}
-                                                        </>
-                                                    )}
-                                                </div>
-                                            </div>
+                                                            <Button
+                                                                size="small"
+                                                                icon={<HistoryOutlined />}
+                                                                onClick={() => showLogModal(council)}
+                                                                title="Nhật ký thao tác"
+                                                                aria-label="Xem nhật ký thao tác hội đồng"
+                                                            />
+                                                            {canManageCouncil && (
+                                                                <>
+                                                                    <Tooltip title={isCouncilLocked ? councilLockReason : 'Sửa thông tin'}>
+                                                                        <Button
+                                                                            size="small"
+                                                                            icon={<EditOutlined />}
+                                                                            onClick={() => showEditModal(council)}
+                                                                            title="Sửa thông tin"
+                                                                            aria-label="Sửa thông tin hội đồng"
+                                                                            disabled={isCouncilLocked}
+                                                                        />
+                                                                    </Tooltip>
+                                                                    {!isSemesterCompleted && (
+                                                                        <Popconfirm
+                                                                            title="Xóa hội đồng này?"
+                                                                            description="Chỉ xóa được nếu hội đồng chưa có sinh viên nào."
+                                                                            onConfirm={() => handleDeleteCouncil(council.id)}
+                                                                            okText="Xóa"
+                                                                            cancelText="Hủy"
+                                                                            okButtonProps={{ danger: true }}
+                                                                            disabled={assignedCount > 0 || isCouncilLocked}
+                                                                        >
+                                                                            <Button
+                                                                                size="small"
+                                                                                danger
+                                                                                icon={<DeleteOutlined />}
+                                                                                disabled={assignedCount > 0 || isCouncilLocked}
+                                                                                title={isCouncilLocked ? councilLockReason : 'Xóa hội đồng'}
+                                                                                aria-label="Xóa hội đồng"
+                                                                            />
+                                                                        </Popconfirm>
+                                                                    )}
+                                                                </>
+                                                            )}
+                                                        </div>
+                                                    </div>
+                                                );
+                                            })()}
                                         </div>
                                     );
                                 })
